@@ -15,6 +15,10 @@ import {
   ACADEMY_TRACKS,
   type AcademyTrackId,
 } from "../../domain/academy";
+import {
+  runJavaScriptInSandbox,
+  runPythonInPyodide,
+} from "../../domain/browser-runner";
 import type { User } from "../../domain/types";
 
 export default function LearningHubPage() {
@@ -29,6 +33,7 @@ export default function LearningHubPage() {
 
   const [code, setCode] = useState(topic.starterCode);
   const [traceStep, setTraceStep] = useState<number>(0);
+  const [running, setRunning] = useState(false);
   const [runOutput, setRunOutput] = useState<{ ok: boolean; text: string } | null>(
     null
   );
@@ -87,47 +92,74 @@ export default function LearningHubPage() {
   }
 
   async function handleRunPractice() {
-    if (trackId === "sql") {
-      const res = await fetch("/api/tools/sql", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sql: code }),
-      });
-      const data = (await res.json()) as {
-        ok: boolean;
-        error?: string;
-        plan?: string;
-        latency?: string;
-        rows?: Array<Record<string, string | number>>;
-      };
-      if (!data.ok) {
-        setRunOutput({ ok: false, text: `SQL Error: ${data.error}` });
-      } else {
-        setRunOutput({
-          ok: true,
-          text: `${data.plan} (${data.latency})\nRows:\n${JSON.stringify(data.rows, null, 2)}`,
+    setRunning(true);
+    try {
+      if (trackId === "sql") {
+        const res = await fetch("/api/tools/sql", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sql: code }),
         });
+        const data = (await res.json()) as {
+          ok: boolean;
+          error?: string;
+          plan?: string;
+          latency?: string;
+          rows?: Array<Record<string, string | number>>;
+        };
+        if (!data.ok) {
+          setRunOutput({ ok: false, text: `SQL Error: ${data.error}` });
+        } else {
+          setRunOutput({
+            ok: true,
+            text: `${data.plan} (${data.latency})\nRows:\n${JSON.stringify(data.rows, null, 2)}`,
+          });
+        }
+        return;
       }
-      return;
-    }
 
-    const lower = code.trim().toLowerCase();
-    const hasSyntax =
-      lower.length >= 10 &&
-      topic.checkKeywords.some((kw) => lower.includes(kw));
+      if (trackId === "js_react") {
+        const jsRes = await runJavaScriptInSandbox(code);
+        if (jsRes.runtime === "js-worker") {
+          setRunOutput({
+            ok: jsRes.ok,
+            text: `${jsRes.ok ? "Output" : "JS Error"}:\n> ${jsRes.output}\n\n[Ran in isolated Browser Web Worker — ₹0 server cost]`,
+          });
+          return;
+        }
+      }
 
-    if (!hasSyntax) {
+      if (trackId === "python" || trackId === "ml" || trackId === "llm") {
+        const pyRes = await runPythonInPyodide(code);
+        if (pyRes.runtime === "pyodide") {
+          setRunOutput({
+            ok: pyRes.ok,
+            text: `${pyRes.ok ? "Python 3.12 Output" : "Python Error"}:\n> ${pyRes.output}\n\n[Ran in Pyodide WebAssembly — ₹0 server cost]`,
+          });
+          return;
+        }
+      }
+
+      const lower = code.trim().toLowerCase();
+      const hasSyntax =
+        lower.length >= 10 &&
+        topic.checkKeywords.some((kw) => lower.includes(kw));
+
+      if (!hasSyntax) {
+        setRunOutput({
+          ok: false,
+          text: `Tip: Try using ${topic.checkKeywords.join(" / ")} like in the example on the left!`,
+        });
+        return;
+      }
+
       setRunOutput({
-        ok: false,
-        text: `Tip: Try using ${topic.checkKeywords.join(" / ")} like in the example on the left!`,
+        ok: true,
+        text: `Output:\n> ${topic.expectedOutput}\n\n[Success] Ran in browser sandbox — zero installation needed!`,
       });
-      return;
+    } finally {
+      setRunning(false);
     }
-
-    setRunOutput({
-      ok: true,
-      text: `Output:\n> ${topic.expectedOutput}\n\n[Success] Ran in browser sandbox — zero installation needed!`,
-    });
   }
 
   return (
@@ -367,11 +399,12 @@ export default function LearningHubPage() {
               <div className="flex gap-2">
                 <Button
                   variant="primary"
+                  disabled={running}
                   onClick={() => void handleRunPractice()}
                   className="flex-1"
                 >
                   <Play className="h-4 w-4" />
-                  Run Code
+                  {running ? "Running..." : "Run Code"}
                 </Button>
                 <Button
                   variant="accent"

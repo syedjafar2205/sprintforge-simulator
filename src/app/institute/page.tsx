@@ -116,6 +116,11 @@ export default function InstituteDashboardPage() {
 
   function handleSignOut() {
     localStorage.removeItem("sprintforge_institute");
+    void fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    });
     router.push("/");
   }
 

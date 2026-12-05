@@ -203,6 +203,11 @@ export default function LobbyPage() {
   function handleSignOut() {
     localStorage.removeItem("sprintforge_user");
     setCurrentUser(null);
+    void fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    });
   }
 
   async function handleJoinByInvite(e: React.FormEvent) {

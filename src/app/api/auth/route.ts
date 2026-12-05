@@ -25,7 +25,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
-      action: "register_student" | "login_student" | "login_institute";
+      action: "register_student" | "login_student" | "login_institute" | "logout";
       name?: string;
       email?: string;
       password?: string;
@@ -33,6 +33,12 @@ export async function POST(request: Request) {
       institutionCode?: string;
       adminEmail?: string;
     };
+
+    if (body.action === "logout") {
+      const res = NextResponse.json({ ok: true });
+      res.cookies.delete("sprintforge_session");
+      return res;
+    }
 
     if (body.action === "register_student") {
       if (!body.name || !body.email || !body.institutionCode) {

@@ -13,7 +13,7 @@ import React, {
 import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-const MIN_LOADER_DURATION_MS = 2200;
+const MIN_LOADER_DURATION_MS = 2000;
 const SAFETY_TIMEOUT_MS = 10000;
 const EXIT_TRANSITION_MS = 220;
 

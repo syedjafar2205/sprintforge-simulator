@@ -1,0 +1,181 @@
+export type RoleId =
+  | "po"
+  | "designer"
+  | "scrum_master"
+  | "frontend"
+  | "backend"
+  | "test_lead"
+  | "manual_qa"
+  | "auto_qa"
+  | "prod_ops";
+
+export type UserType = "student" | "mentor";
+
+export type JellykitAccent =
+  | "yellow"
+  | "lavender"
+  | "orange"
+  | "blue"
+  | "mint"
+  | "pink"
+  | "coral"
+  | "cyan"
+  | "acid";
+
+export interface RoleDefinition {
+  id: RoleId;
+  name: string;
+  shortLabel: string;
+  description: string;
+  deliverableType: string;
+  color: JellykitAccent;
+  baseMaxSeats: number;
+  expandedMaxSeats: number;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  userType: UserType;
+  githubUsername: string;
+  college: string;
+  graduationYear: number;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  inviteCode: string;
+  mentorId: string;
+  githubRepoUrl: string;
+  currentPhase: number;
+  currentSprint: number;
+  minSeats: number;
+  maxSeats: number;
+}
+
+export interface GroupMembership {
+  id: string;
+  groupId: string;
+  userId: string;
+  phaseNumber: number;
+  roleId: RoleId;
+  joinedAt: string;
+}
+
+export interface RoleAvailability {
+  roleId: RoleId;
+  name: string;
+  color: JellykitAccent;
+  maxSeats: number;
+  takenSeats: number;
+  available: boolean;
+  reason?: string;
+}
+
+export type SprintStatus = "active" | "closed";
+
+export interface Sprint {
+  id: string;
+  groupId: string;
+  phaseNumber: number;
+  sprintNumber: number;
+  status: SprintStatus;
+  startDate: string;
+  endDate: string;
+  goal: string;
+  retroNotes?: string[];
+}
+
+export type StoryStatus =
+  | "backlog"
+  | "ready_for_design"
+  | "in_sprint"
+  | "ready_for_release"
+  | "deployed"
+  | "sprint_done";
+
+export interface Story {
+  id: string;
+  sprintId: string;
+  storyKey: string;
+  title: string;
+  description: string;
+  acceptanceCriteria: string[];
+  status: StoryStatus;
+  priority: "P0" | "P1" | "P2";
+}
+
+export type SubtaskStatus =
+  | "todo"
+  | "in_progress"
+  | "peer_review"
+  | "done"
+  | "bug_rework";
+
+export type ArtifactType =
+  | "user_story"
+  | "design_spec"
+  | "sprint_ceremony"
+  | "github_pr"
+  | "manual_test_run"
+  | "bug_report"
+  | "auto_test_pr"
+  | "qa_signoff"
+  | "prod_release"
+  | "fallback_template";
+
+export type CiStatus = "pending" | "passed" | "failed" | "not_required";
+
+export interface Subtask {
+  id: string;
+  storyId: string;
+  roleId: RoleId;
+  title: string;
+  assigneeId: string | null;
+  status: SubtaskStatus;
+  isFallbackSimulated: boolean;
+  reworkCount: number;
+  prUrl?: string;
+  ciStatus: CiStatus;
+  peerReviewedBy?: string;
+}
+
+export interface SubtaskArtifact {
+  id: string;
+  subtaskId: string;
+  submittedBy: string;
+  artifactType: ArtifactType;
+  payload: Record<string, unknown>;
+  ciStatus: CiStatus;
+  createdAt: string;
+}
+
+export interface Standup {
+  id: string;
+  sprintId: string;
+  userId: string;
+  roleId: RoleId;
+  yesterday: string;
+  today: string;
+  blocker: string;
+  createdAt: string;
+}
+
+export interface StoryBlueprint {
+  storyKey: string;
+  title: string;
+  description: string;
+  acceptanceCriteria: string[];
+  priority: "P0" | "P1" | "P2";
+  roleTasks: Partial<Record<RoleId, string>>;
+}
+
+export interface SprintBlueprint {
+  phaseNumber: number;
+  sprintNumber: number;
+  phaseTheme: string;
+  goal: string;
+  stories: StoryBlueprint[];
+}

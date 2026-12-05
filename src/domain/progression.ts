@@ -48,6 +48,30 @@ export function getRoleForProject(
   return ROTATION_ROLES[idx];
 }
 
+export function canChooseRoleFreely(progress: StudentProgress): boolean {
+  return progress.completedProjectsCount >= 14 || progress.projectNumber > 14;
+}
+
+export function chooseSpecializationRole(
+  progress: StudentProgress,
+  roleId: RoleId
+): StudentProgress {
+  if (!canChooseRoleFreely(progress)) {
+    throw new Error(
+      `Role choice is locked until you complete all 14 roles (Projects 1–14). Currently on Project ${progress.projectNumber}/14.`
+    );
+  }
+  return {
+    ...progress,
+    roleId,
+    tasks: buildSprintDailyTasks(
+      progress.projectNumber,
+      progress.sprintNumber,
+      roleId
+    ),
+  };
+}
+
 export type ProjectDifficulty = "Easy" | "Intermediate" | "Advanced" | "Production";
 
 export function getProjectDifficulty(projectNumber: number): {

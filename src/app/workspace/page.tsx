@@ -68,6 +68,8 @@ interface DailyWorkspacePayload {
     message: string;
     artifactSnippet: string;
   };
+  canChooseRole: boolean;
+  rolesCoveredCount: number;
 }
 
 function getPrimaryToolForRole(roleId: RoleId): string {
@@ -160,7 +162,17 @@ function StrictRoleDailyWorkspaceContent() {
     );
   }
 
-  const { user, progress, projectTrack, roleDef, dailyState, roadmap, liveEvent } = data;
+  const {
+    user,
+    progress,
+    projectTrack,
+    roleDef,
+    dailyState,
+    roadmap,
+    liveEvent,
+    canChooseRole,
+    rolesCoveredCount,
+  } = data;
   const filteredRoadmap =
     tierFilter === "all"
       ? roadmap
@@ -369,6 +381,9 @@ function StrictRoleDailyWorkspaceContent() {
               <Mark color="acid">
                 Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
               </Mark>
+              <Mark color="lavender">
+                Roles Covered: {rolesCoveredCount} / 14
+              </Mark>
             </div>
             <div className="flex gap-2">
               <Button
@@ -398,10 +413,19 @@ function StrictRoleDailyWorkspaceContent() {
             {projectTrack.name} — {roleDef.name} Workspace
           </h1>
           <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-            You only see <strong>{roleDef.name}</strong> work. Complete all 10
-            working days to finish Sprint {progress.sprintNumber}/5; after
-            Sprint 5, you advance to Project {progress.projectNumber + 1} with
-            an auto-switched role.
+            {canChooseRole && !user.isSandboxTester ? (
+              <>
+                All 14 roles completed! You now have full freedom to choose any
+                role for Projects 15–100.
+              </>
+            ) : (
+              <>
+                You only see <strong>{roleDef.name}</strong> work. After
+                Sprint 5, you advance to Project {progress.projectNumber + 1}{" "}
+                with an auto-switched role ({rolesCoveredCount}/14 roles
+                covered; free role choice unlocks after Project 14).
+              </>
+            )}
           </p>
         </Card>
 
@@ -411,17 +435,23 @@ function StrictRoleDailyWorkspaceContent() {
           </Card>
         )}
 
-        {/* Sandbox Tester Only: Switch Any Role + Open Full Team Board */}
-        {user.isSandboxTester && (
+        {/* Sandbox Tester OR Post-Project-14 Specialization Role Picker */}
+        {canChooseRole && (
           <Card className="p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <Label>Sandbox Tester Controls (Test Any Role End-to-End)</Label>
-              <Link
-                href="/groups/group-alpha/workspace"
-                className="btn press !h-8 text-xs"
-              >
-                Open Full Team Board &amp; Standups
-              </Link>
+              <Label>
+                {user.isSandboxTester
+                  ? "Sandbox Tester Controls (Test Any Role End-to-End)"
+                  : "14 Roles Mastered — Choose Any Role for Specialization"}
+              </Label>
+              {user.isSandboxTester && (
+                <Link
+                  href="/groups/group-alpha/workspace"
+                  className="btn press !h-8 text-xs"
+                >
+                  Open Full Team Board &amp; Standups
+                </Link>
+              )}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {

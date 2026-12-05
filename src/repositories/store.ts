@@ -23,6 +23,8 @@ import { getDailyCompanyEvent } from "../domain/incidents";
 import {
   advanceToNextDemoDay,
   buildSprintDailyTasks,
+  canChooseRoleFreely,
+  chooseSpecializationRole,
   createInitialStudentProgress,
   getProjectRoadmap,
   getProjectTrack,
@@ -382,6 +384,8 @@ export function getStudentDailyWorkspace(userId: string) {
     dailyState,
     roadmap,
     liveEvent,
+    canChooseRole: Boolean(user.isSandboxTester) || canChooseRoleFreely(progress),
+    rolesCoveredCount: Math.min(14, progress.completedProjectsCount + 1),
   };
 }
 
@@ -434,19 +438,23 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
-  if (!user.isSandboxTester) {
-    throw new Error("Strict role isolation: students cannot manually switch roles.");
-  }
   const progress = getOrCreateStudentProgress(userId);
-  state.studentProgress[userId] = {
-    ...progress,
-    roleId,
-    tasks: buildSprintDailyTasks(
-      progress.projectNumber,
-      progress.sprintNumber,
-      roleId
-    ),
-  };
+
+  if (user.isSandboxTester) {
+    state.studentProgress[userId] = {
+      ...progress,
+      roleId,
+      tasks: buildSprintDailyTasks(
+        progress.projectNumber,
+        progress.sprintNumber,
+        roleId
+      ),
+    };
+  } else {
+    state.studentProgress[userId] = chooseSpecializationRole(progress, roleId);
+  }
+
+  persistState(state);
   return getStudentDailyWorkspace(userId);
 }
 

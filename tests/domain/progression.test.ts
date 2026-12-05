@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   advanceToNextDemoDay,
+  canChooseRoleFreely,
+  chooseSpecializationRole,
   createInitialStudentProgress,
   getProjectRoadmap,
   getRoleForProject,
@@ -117,5 +119,16 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
     expect(roadmap[14].difficulty).toBe("Intermediate");
     expect(roadmap[49].difficulty).toBe("Advanced");
     expect(roadmap[94].difficulty).toBe("Production");
+  });
+
+  it("locks role switching during Projects 1-14 and unlocks free role choice after Project 14", () => {
+    const p1 = createInitialStudentProgress("u-1", 0, "2026-12-01");
+    expect(canChooseRoleFreely(p1)).toBe(false);
+    expect(() => chooseSpecializationRole(p1, "security")).toThrow(/14 roles/i);
+
+    const p15 = { ...p1, projectNumber: 15, completedProjectsCount: 14 };
+    expect(canChooseRoleFreely(p15)).toBe(true);
+    const switched = chooseSpecializationRole(p15, "security");
+    expect(switched.roleId).toBe("security");
   });
 });

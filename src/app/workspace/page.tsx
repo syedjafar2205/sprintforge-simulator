@@ -36,6 +36,8 @@ interface RoadmapItem {
   difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
   color: "acid" | "blue" | "orange" | "coral";
   featureScope: string;
+  keyDeliverable?: string;
+  techStack?: string[];
   assignedRoleName: string;
   status: "completed" | "active" | "locked";
 }
@@ -51,6 +53,9 @@ interface DailyWorkspacePayload {
     difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
     tierLabel: string;
     color: "acid" | "blue" | "orange" | "coral";
+    realWorldScenario?: string;
+    keyDeliverable?: string;
+    techStack?: string[];
   };
   roleDef: RoleDefinition;
   dailyState: {
@@ -539,156 +544,166 @@ function StrictRoleDailyWorkspaceContent() {
       }
     >
       <div className="space-y-6">
-        {/* Strict Role & Project Header */}
-        <Card variant="accent" accentColor={roleDef.color} className="p-6 space-y-3">
-          {data.examHoliday?.paused && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
-              Semester Exam Pause Active ({data.examHoliday.reason}) — Missed-day penalties are paused so you can focus cleanly on exams.
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <Mark color="surface">Project {progress.projectNumber} / 100</Mark>
-            <Mark color={projectTrack.color}>{projectTrack.difficulty}</Mark>
-            <Mark color="yellow">Sprint {progress.sprintNumber} / 5 (2 Weeks)</Mark>
-            <Mark color="acid">
-              Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
-            </Mark>
-            <Mark color="lavender">
-              Roles Covered: {rolesCoveredCount} / 14
-            </Mark>
-          </div>
-          <h1 className="display text-2xl sm:text-3xl">
-            {projectTrack.name} — {roleDef.name} Workspace
-          </h1>
-          <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-            {canChooseRole && !user.isSandboxTester ? (
-              <>
-                All 14 roles completed! You now have full freedom to choose any
-                role for Projects 15–100.
-              </>
-            ) : (
-              <>
-                You only see <strong>{roleDef.name}</strong> work. After
-                Sprint 5, you advance to Project {progress.projectNumber + 1}{" "}
-                with an auto-switched role ({rolesCoveredCount}/14 roles
-                covered; free role choice unlocks after Project 14).
-              </>
-            )}
-          </p>
-        </Card>
-
-        {/* Sticky Workspace Mode Switcher Bar (stays pinned under top navbar while scrolling) */}
-        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <Button
-              size="sm"
-              variant={viewTab === "daily" ? "primary" : "default"}
-              className="w-full justify-center"
-              onClick={() => {
-                setViewTab("daily");
-                router.replace("/workspace", { scroll: false });
-              }}
-            >
-              Daily Work
-            </Button>
-            <Button
-              size="sm"
-              variant={viewTab === "standups" ? "primary" : "default"}
-              className="w-full justify-center"
-              onClick={() => {
-                setViewTab("standups");
-                router.replace("/workspace?tab=standups", { scroll: false });
-              }}
-            >
-              Squad Standup ({standups.length})
-            </Button>
-            <Button
-              size="sm"
-              variant={viewTab === "chat" ? "primary" : "default"}
-              className="w-full justify-center"
-              onClick={() => {
-                setViewTab("chat");
-                router.replace("/workspace?tab=chat", { scroll: false });
-              }}
-            >
-              Squad Chat
-            </Button>
-            <Button
-              size="sm"
-              variant={viewTab === "interview" ? "primary" : "default"}
-              className="w-full justify-center"
-              onClick={() => {
-                setViewTab("interview");
-                router.replace("/workspace?tab=interview", { scroll: false });
-              }}
-            >
-              Mock Interview
-            </Button>
-            <Button
-              size="sm"
-              variant={viewTab === "roadmap" ? "primary" : "default"}
-              className="col-span-2 sm:col-span-1 w-full justify-center"
-              onClick={() => {
-                setViewTab("roadmap");
-                router.replace("/workspace?tab=roadmap", { scroll: false });
-              }}
-            >
-              100-Project Roadmap
-            </Button>
-          </div>
-        </div>
-
-        {bannerMsg && (
-          <Card variant="accent" accentColor="acid" className="p-4 text-sm font-extrabold">
-            {bannerMsg}
-          </Card>
-        )}
-
-        {/* Sandbox Tester OR Post-Project-14 Specialization Role Picker */}
-        {canChooseRole && (
-          <Card className="p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <Label>
-                {user.isSandboxTester
-                  ? "Sandbox Tester Controls (Test Any Role End-to-End)"
-                  : "14 Roles Mastered — Choose Any Role for Specialization"}
-              </Label>
-              {user.isSandboxTester && (
-                <Link
-                  href="/groups/group-alpha/workspace"
-                  className="btn press !h-8 text-xs"
-                >
-                  Open Full Team Board &amp; Standups
-                </Link>
+        {viewTab !== "roadmap" && (
+          <>
+            {/* Strict Role & Project Header */}
+            <Card variant="accent" accentColor={roleDef.color} className="p-6 space-y-3">
+              {data.examHoliday?.paused && (
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
+                  Semester Exam Pause Active ({data.examHoliday.reason}) — Missed-day penalties are paused so you can focus cleanly on exams.
+                </div>
               )}
+              <div className="flex flex-wrap items-center gap-2">
+                <Mark color="surface">Project {progress.projectNumber} / 100</Mark>
+                <Mark color={projectTrack.color}>{projectTrack.difficulty}</Mark>
+                <Mark color="yellow">Sprint {progress.sprintNumber} / 5 (2 Weeks)</Mark>
+                <Mark color="acid">
+                  Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
+                </Mark>
+                <Mark color="lavender">
+                  Roles Covered: {rolesCoveredCount} / 14
+                </Mark>
+              </div>
+              <h1 className="display text-2xl sm:text-3xl">
+                {projectTrack.name} — {roleDef.name} Workspace
+              </h1>
+              {projectTrack.realWorldScenario && (
+                <p className="text-xs sm:text-sm font-bold text-[var(--ink)]">
+                  Mission: {projectTrack.realWorldScenario}
+                </p>
+              )}
+              <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+                {canChooseRole && !user.isSandboxTester ? (
+                  <>
+                    All 14 roles completed! You now have full freedom to choose any
+                    role for Projects 15–100.
+                  </>
+                ) : (
+                  <>
+                    You only see <strong>{roleDef.name}</strong> work. After
+                    Sprint 5, you advance to Project {progress.projectNumber + 1}{" "}
+                    with an auto-switched role ({rolesCoveredCount}/14 roles
+                    covered; free role choice unlocks after Project 14).
+                  </>
+                )}
+              </p>
+              {(projectTrack.techStack?.length ?? 0) > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {projectTrack.techStack!.map((tech) => (
+                    <span
+                      key={tech}
+                      className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-mono font-extrabold"
+                    >
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* Sticky 4-Tab Workspace Mode Dock (stays pinned beneath navbar) */}
+            <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <Button
+                  size="sm"
+                  variant={viewTab === "daily" ? "primary" : "default"}
+                  className="w-full justify-center"
+                  onClick={() => {
+                    setViewTab("daily");
+                    router.replace("/workspace", { scroll: false });
+                  }}
+                >
+                  Daily Work
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewTab === "standups" ? "primary" : "default"}
+                  className="w-full justify-center"
+                  onClick={() => {
+                    setViewTab("standups");
+                    router.replace("/workspace?tab=standups", { scroll: false });
+                  }}
+                >
+                  Squad Standup ({standups.length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewTab === "chat" ? "primary" : "default"}
+                  className="w-full justify-center"
+                  onClick={() => {
+                    setViewTab("chat");
+                    router.replace("/workspace?tab=chat", { scroll: false });
+                  }}
+                >
+                  Squad Chat
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewTab === "interview" ? "primary" : "default"}
+                  className="w-full justify-center"
+                  onClick={() => {
+                    setViewTab("interview");
+                    router.replace("/workspace?tab=interview", { scroll: false });
+                  }}
+                >
+                  Mock Interview
+                </Button>
+              </div>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
-              {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
-                const r = ROLE_CATALOG[rId];
-                const active = progress.roleId === rId;
-                return (
-                  <button
-                    key={rId}
-                    type="button"
-                    onClick={() => void handleSandboxRoleSwitch(rId)}
-                    disabled={busy}
-                    className={`press rounded-[var(--r-sm)] border-2 px-2.5 py-1 text-[11px] font-extrabold ${
-                      active
-                        ? "border-[var(--ink)] shadow-[var(--sh-sm)]"
-                        : "border-transparent bg-[var(--paper-2)] hover:border-[var(--ink)]"
-                    }`}
-                    style={
-                      active
-                        ? { backgroundColor: `var(--${r.color})`, color: "#111" }
-                        : undefined
-                    }
-                  >
-                    {r.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
+
+            {bannerMsg && (
+              <Card variant="accent" accentColor="acid" className="p-4 text-sm font-extrabold">
+                {bannerMsg}
+              </Card>
+            )}
+
+            {/* Sandbox Tester OR Post-Project-14 Specialization Role Picker */}
+            {canChooseRole && (
+              <Card className="p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <Label>
+                    {user.isSandboxTester
+                      ? "Sandbox Tester Controls (Test Any Role End-to-End)"
+                      : "14 Roles Mastered — Choose Any Role for Specialization"}
+                  </Label>
+                  {user.isSandboxTester && (
+                    <Link
+                      href="/groups/group-alpha/workspace"
+                      className="btn press !h-8 text-xs"
+                    >
+                      Open Full Team Board &amp; Standups
+                    </Link>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
+                  {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
+                    const r = ROLE_CATALOG[rId];
+                    const active = progress.roleId === rId;
+                    return (
+                      <button
+                        key={rId}
+                        type="button"
+                        onClick={() => void handleSandboxRoleSwitch(rId)}
+                        disabled={busy}
+                        className={`press rounded-[var(--r-sm)] border-2 px-2.5 py-1 text-[11px] font-extrabold ${
+                          active
+                            ? "border-[var(--ink)] shadow-[var(--sh-sm)]"
+                            : "border-transparent bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                        }`}
+                        style={
+                          active
+                            ? { backgroundColor: `var(--${r.color})`, color: "#111" }
+                            : undefined
+                        }
+                      >
+                        {r.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
+            )}
+          </>
         )}
 
         {viewTab === "standups" ? (
@@ -732,70 +747,100 @@ function StrictRoleDailyWorkspaceContent() {
             }
           />
         ) : viewTab === "roadmap" ? (
-          <Card className="p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line-soft)]">
-              <div>
-                <Label>Progressive Curriculum (1 → 100)</Label>
-                <h2 className="headline text-2xl mt-0.5">
-                  100-Project Roadmap (5 Sprints Each)
-                </h2>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
-                  (tier) => (
-                    <Button
-                      key={tier}
-                      size="sm"
-                      variant={tierFilter === tier ? "primary" : "default"}
-                      onClick={() => setTierFilter(tier)}
-                    >
-                      {tier === "all" ? "All 100" : tier}
-                    </Button>
-                  )
-                )}
-              </div>
+          <div className="space-y-4">
+            {/* Dedicated Sticky 100-Project Roadmap Header & Tier Filter */}
+            <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+              <Card className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-[var(--sh-sm)]">
+                <div>
+                  <Label>Progressive Real-World Engineering Curriculum (1 → 100)</Label>
+                  <h1 className="display text-2xl sm:text-3xl mt-0.5">
+                    100 Realistic Industry Projects (5 Sprints Each)
+                  </h1>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 shrink-0">
+                  {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
+                    (tier) => (
+                      <Button
+                        key={tier}
+                        size="sm"
+                        variant={tierFilter === tier ? "primary" : "default"}
+                        onClick={() => setTierFilter(tier)}
+                        className="justify-center"
+                      >
+                        {tier === "all" ? "All 100" : tier}
+                      </Button>
+                    )
+                  )}
+                </div>
+              </Card>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {filteredRoadmap.map((item) => (
                 <Card
                   key={item.projectNumber}
                   variant={item.status === "active" ? "accent" : "flat"}
                   accentColor={item.status === "active" ? item.color : undefined}
-                  className={`p-4 space-y-2 ${
-                    item.status === "locked" ? "opacity-75" : ""
+                  className={`p-4 flex flex-col justify-between gap-3 ${
+                    item.status === "locked" ? "opacity-80" : ""
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <Mark color={item.color}>
-                      #{item.projectNumber} · {item.difficulty}
-                    </Mark>
-                    <span className="label text-[10px]">
-                      {item.status === "locked" ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Lock className="h-3 w-3" /> Locked
-                        </span>
-                      ) : item.status === "active" ? (
-                        "Active"
-                      ) : (
-                        "Completed"
-                      )}
-                    </span>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Mark color={item.color}>
+                        #{item.projectNumber} · {item.difficulty}
+                      </Mark>
+                      <span className="label text-[10px]">
+                        {item.status === "locked" ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Lock className="h-3 w-3" /> Locked
+                          </span>
+                        ) : item.status === "active" ? (
+                          "Active"
+                        ) : (
+                          "Completed"
+                        )}
+                      </span>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-mono font-bold uppercase text-[var(--ink-3)]">
+                        {item.domain}
+                      </p>
+                      <h3 className="text-sm font-extrabold leading-snug">{item.name}</h3>
+                    </div>
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                      {item.featureScope}
+                    </p>
+                    {item.keyDeliverable && (
+                      <p className="text-[11px] font-semibold text-[var(--ink)] bg-[var(--paper-2)] rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
+                        <strong>Deliverable:</strong> {item.keyDeliverable}
+                      </p>
+                    )}
+                    {(item.techStack?.length ?? 0) > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {item.techStack!.map((tech) => (
+                          <span
+                            key={tech}
+                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                          >
+                            {tech}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <h3 className="text-sm font-extrabold">{item.name}</h3>
-                  <p className="text-xs text-[var(--ink-2)]">{item.featureScope}</p>
-                  <div className="pt-1 border-t border-[var(--line-soft)] flex justify-between text-[10px] font-mono">
+                  <div className="pt-2 border-t border-[var(--line-soft)] flex justify-between text-[10px] font-mono">
                     <span>Role: {item.assignedRoleName}</span>
-                    <span>5 Sprints</span>
+                    <span>5 Sprints · 10 Days</span>
                   </div>
                 </Card>
               ))}
             </div>
-          </Card>
+          </div>
         ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left (Sticky — eliminates empty space on scroll): Today's Work + Missed Days + 14-Day Calendar */}
-          <div className="lg:col-span-4 min-w-0 space-y-4 lg:sticky lg:top-20">
+          {/* Left (Sticky beneath 4-tab bar): Today's Work + Missed Days + 14-Day Calendar */}
+          <div className="lg:col-span-4 min-w-0 space-y-4 lg:sticky lg:top-[132px]">
             {/* Missed Days Catch-up */}
             {dailyState.missedTasks.length > 0 && (
               <Card className="p-4 space-y-3">

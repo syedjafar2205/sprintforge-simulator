@@ -1,4 +1,5 @@
 import { PROJECT_TRACKS } from "./blueprints";
+import { getDetailedProjectSpec } from "./projects-100";
 import {
   evaluateDailyTaskItem,
   evaluateSubmission,
@@ -115,11 +116,18 @@ export function getProjectDifficulty(projectNumber: number): {
 export function getProjectTrack(projectNumber: number) {
   const track = PROJECT_TRACKS[(projectNumber - 1) % PROJECT_TRACKS.length];
   const tier = getProjectDifficulty(projectNumber);
+  const spec = getDetailedProjectSpec(projectNumber);
   return {
     ...track,
     ...tier,
+    name: spec.name,
+    subtitle: spec.subtitle,
+    techStack: spec.techStack,
+    realWorldScenario: spec.realWorldScenario,
+    keyDeliverable: spec.keyDeliverable,
+    featureScope: spec.realWorldScenario,
     projectNumber,
-    displayName: `Project ${projectNumber}/100 · ${track.name}`,
+    displayName: `Project ${projectNumber}/100 · ${spec.name}`,
   };
 }
 
@@ -130,6 +138,8 @@ export interface RoadmapProjectItem {
   difficulty: ProjectDifficulty;
   color: "acid" | "blue" | "orange" | "coral";
   featureScope: string;
+  keyDeliverable: string;
+  techStack: string[];
   assignedRoleName: string;
   status: "completed" | "active" | "locked";
 }
@@ -148,7 +158,9 @@ export function getProjectRoadmap(
       domain: info.domain,
       difficulty: info.difficulty,
       color: info.color,
-      featureScope: info.featureScope,
+      featureScope: info.realWorldScenario,
+      keyDeliverable: info.keyDeliverable,
+      techStack: info.techStack,
       assignedRoleName: ROLE_CATALOG[roleId].name,
       status:
         num < currentProjectNumber

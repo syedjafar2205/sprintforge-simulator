@@ -1,0 +1,243 @@
+import type {
+  RoleId,
+  Sprint,
+  Story,
+  StoryStatus,
+  Subtask,
+  SubtaskArtifact,
+} from "./types";
+
+const DEV_PR_ROLES = new Set<RoleId>(["frontend", "backend", "auto_qa"]);
+
+const FALLBACK_TEMPLATES: Record<RoleId, Record<string, unknown>> = {
+  po: { summary: "Fallback PO acceptance criteria verified from blueprint." },
+  designer: {
+    apiContract: "POST /api/v1/resource -> 200 OK { id, status }",
+    schema: "Normalized PostgreSQL table with foreign keys",
+  },
+  scrum_master: { summary: "Sprint cadence & blocker log auto-synced." },
+  frontend: {
+    prUrl: "template://fallback/frontend-patch",
+    note: "Applied starter UI patch so QA & next sprint remain unblocked.",
+  },
+  backend: {
+    prUrl: "template://fallback/backend-mock-api",
+    note: "Applied deterministic API mock contract so Frontend & QA remain unblocked.",
+  },
+  test_lead: { signoff: "Fallback QA sign-off granted for baseline checks." },
+  manual_qa: {
+    testRun: "Baseline happy-path and boundary checks executed via template.",
+  },
+  auto_qa: {
+    prUrl: "template://fallback/playwright-smoke",
+    passedTests: 5,
+  },
+  prod_ops: {
+    checklist: ["Build verified", "Healthcheck 200 OK", "Post-prod logs clean"],
+  },
+};
+
+/**
+ * Advances a subtask when a user submits an artifact.
+ * Dev/Auto-QA PR submissions enter peer_review; other roles complete directly.
+ */
+export function advanceSubtask(
+  subtask: Subtask,
+  artifactInput: Omit<SubtaskArtifact, "id" | "createdAt">
+): { subtask: Subtask; artifact: SubtaskArtifact } {
+  const artifact: SubtaskArtifact = {
+    ...artifactInput,
+    id: `art-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  const needsPeerReview =
+    DEV_PR_ROLES.has(subtask.roleId) &&
+    (artifact.artifactType === "github_pr" ||
+      artifact.artifactType === "auto_test_pr");
+
+  const nextStatus = needsPeerReview ? "peer_review" : "done";
+  const prUrl =
+    typeof artifact.payload.prUrl === "string"
+      ? artifact.payload.prUrl
+      : subtask.prUrl;
+
+  return {
+    subtask: {
+      ...subtask,
+      status: nextStatus,
+      ciStatus: artifact.ciStatus,
+      prUrl,
+    },
+    artifact,
+  };
+}
+
+/**
+ * Peer code review gate: prevents self-review and requires CI not failed.
+ */
+export function approvePeerReview(
+  subtask: Subtask,
+  reviewerUserId: string
+): Subtask {
+  if (subtask.status !== "peer_review") {
+    throw new Error(`Subtask ${subtask.id} is not awaiting peer review`);
+  }
+  if (subtask.assigneeId && subtask.assigneeId === reviewerUserId) {
+    throw new Error("Self-review is not allowed; another teammate must approve");
+  }
+  if (subtask.ciStatus === "failed") {
+    throw new Error("Cannot approve peer review while CI checks are failing");
+  }
+  return {
+    ...subtask,
+    status: "done",
+    peerReviewedBy: reviewerUserId,
+  };
+}
+
+/**
+ * Manual QA / Prod Ops bug rework loop: reopens the target Dev subtask,
+ * increments reworkCount, and creates a bug_rework subtask for tracking.
+ */
+export function reportBugOnStory(
+  story: Story,
+  subtasks: Subtask[],
+  targetRole: "frontend" | "backend",
+  bugReport: {
+    title: string;
+    steps: string;
+    expected: string;
+    actual: string;
+  },
+  reporterId: string
+): { subtasks: Subtask[]; bugSubtask: Subtask } {
+  const updatedSubtasks = subtasks.map((st) => {
+    if (st.storyId === story.id && st.roleId === targetRole) {
+      return {
+        ...st,
+        status: "in_progress" as const,
+        reworkCount: st.reworkCount + 1,
+      };
+    }
+    return st;
+  });
+
+  const bugSubtask: Subtask = {
+    id: `bug-${story.id}-${Date.now()}`,
+    storyId: story.id,
+    roleId: targetRole,
+    title: `[BUG] ${bugReport.title} (reported by ${reporterId})`,
+    assigneeId:
+      updatedSubtasks.find((s) => s.storyId === story.id && s.roleId === targetRole)
+        ?.assigneeId ?? null,
+    status: "bug_rework",
+    isFallbackSimulated: false,
+    reworkCount: 1,
+    ciStatus: "pending",
+  };
+
+  return {
+    subtasks: [...updatedSubtasks, bugSubtask],
+    bugSubtask,
+  };
+}
+
+/**
+ * Deterministic fallback unblock when a teammate is absent or stalled.
+ */
+export function triggerFallbackUnblock(
+  subtask: Subtask,
+  triggeredByUserId: string,
+  actorRole: "scrum_master" | "mentor" | "quorum"
+): { subtask: Subtask; artifact: SubtaskArtifact } {
+  const template = FALLBACK_TEMPLATES[subtask.roleId];
+  const artifact: SubtaskArtifact = {
+    id: `fallback-${subtask.id}-${Date.now()}`,
+    subtaskId: subtask.id,
+    submittedBy: triggeredByUserId,
+    artifactType: "fallback_template",
+    payload: {
+      actorRole,
+      roleId: subtask.roleId,
+      template,
+    },
+    ciStatus: "passed",
+    createdAt: new Date().toISOString(),
+  };
+
+  return {
+    subtask: {
+      ...subtask,
+      status: "done",
+      isFallbackSimulated: true,
+      ciStatus: "passed",
+    },
+    artifact,
+  };
+}
+
+/**
+ * Derives a parent story's status from its role subtasks.
+ */
+export function computeStoryStatus(subtasks: Subtask[]): StoryStatus {
+  if (subtasks.length === 0) return "backlog";
+
+  const hasOpenBug = subtasks.some((s) => s.status === "bug_rework");
+  if (hasOpenBug) return "in_sprint";
+
+  const design = subtasks.find((s) => s.roleId === "designer");
+  if (design && design.status !== "done") return "ready_for_design";
+
+  const devAndQaRoles = new Set<RoleId>([
+    "frontend",
+    "backend",
+    "manual_qa",
+    "auto_qa",
+    "test_lead",
+  ]);
+  const devAndQa = subtasks.filter((s) => devAndQaRoles.has(s.roleId));
+  if (devAndQa.some((s) => s.status !== "done")) {
+    return "in_sprint";
+  }
+
+  const prod = subtasks.find((s) => s.roleId === "prod_ops");
+  if (prod && prod.status !== "done") {
+    return "ready_for_release";
+  }
+
+  return "deployed";
+}
+
+/**
+ * Closes a sprint, marking deployed stories as sprint_done and carrying
+ * unfinished stories forward to nextSprintId.
+ */
+export function closeSprintWithCarryover(
+  sprint: Sprint,
+  stories: Story[],
+  nextSprintId: string
+): {
+  closedSprint: Sprint;
+  completedCount: number;
+  completedStories: Story[];
+  carriedOverStories: Story[];
+} {
+  const completedStories: Story[] = [];
+  const carriedOverStories: Story[] = [];
+
+  for (const story of stories) {
+    if (story.status === "deployed" || story.status === "sprint_done") {
+      completedStories.push({ ...story, status: "sprint_done" });
+    } else {
+      carriedOverStories.push({ ...story, sprintId: nextSprintId });
+    }
+  }
+
+  return {
+    closedSprint: { ...sprint, status: "closed" },
+    completedCount: completedStories.length,
+    completedStories,
+    carriedOverStories,
+  };
+}

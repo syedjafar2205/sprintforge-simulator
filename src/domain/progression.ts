@@ -1,5 +1,9 @@
 import { PROJECT_TRACKS } from "./blueprints";
-import { evaluateSubmission, type EvaluationResult } from "./evaluator";
+import {
+  evaluateDailyTaskItem,
+  evaluateSubmission,
+  type EvaluationResult,
+} from "./evaluator";
 import { ROLE_CATALOG } from "./roles";
 import type { CiStatus, DailySubItem, DailyTask, RoleId, StudentProgress } from "./types";
 
@@ -526,33 +530,46 @@ export function submitStudentDailyWork(
   }
 
   const track = getProjectTrack(progress.projectNumber);
-  const evaluation = evaluateSubmission(
-    {
-      id: task.id,
-      storyId: `p${progress.projectNumber}-s${progress.sprintNumber}`,
-      roleId: progress.roleId,
-      title: task.title,
-      assigneeId: progress.userId,
-      status: "in_progress",
-      isFallbackSimulated: false,
-      reworkCount: 0,
-      ciStatus,
-    },
-    {
-      id: `p${progress.projectNumber}-s${progress.sprintNumber}`,
-      sprintId: `sp-${progress.sprintNumber}`,
-      storyKey: `P${progress.projectNumber}-S${progress.sprintNumber}`,
-      title: task.title,
-      description: task.description,
-      acceptanceCriteria: [task.description],
-      status: "in_sprint",
-      priority: "P0",
-    },
-    track.id,
-    progress.sprintNumber,
-    payload,
-    ciStatus
-  );
+  const notesText = typeof payload.notes === "string" ? payload.notes : "";
+  const slotMatch = subItemId?.match(/-t([1-4])$/);
+  const taskSlot = slotMatch ? (Number(slotMatch[1]) as 1 | 2 | 3 | 4) : null;
+
+  const evaluation = taskSlot
+    ? evaluateDailyTaskItem({
+        projectNumber: progress.projectNumber,
+        sprintNumber: progress.sprintNumber,
+        roleId: progress.roleId,
+        workingDay: task.workingDayNumber ?? 1,
+        taskSlot,
+        submissionText: notesText,
+      })
+    : evaluateSubmission(
+        {
+          id: task.id,
+          storyId: `p${progress.projectNumber}-s${progress.sprintNumber}`,
+          roleId: progress.roleId,
+          title: task.title,
+          assigneeId: progress.userId,
+          status: "in_progress",
+          isFallbackSimulated: false,
+          reworkCount: 0,
+          ciStatus,
+        },
+        {
+          id: `p${progress.projectNumber}-s${progress.sprintNumber}`,
+          sprintId: `sp-${progress.sprintNumber}`,
+          storyKey: `P${progress.projectNumber}-S${progress.sprintNumber}`,
+          title: task.title,
+          description: task.description,
+          acceptanceCriteria: [task.description],
+          status: "in_sprint",
+          priority: "P0",
+        },
+        track.id,
+        progress.sprintNumber,
+        payload,
+        ciStatus
+      );
 
   if (!evaluation.passed) {
     return { progress, evaluation };

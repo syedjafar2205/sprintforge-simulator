@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { evaluateSubmission } from "../../src/domain/evaluator";
+import {
+  evaluateDailyTaskItem,
+  evaluateSubmission,
+} from "../../src/domain/evaluator";
 import type { RoleId, Story, Subtask } from "../../src/domain/types";
 
 function makeStory(storyKey = "SHOP-101"): Story {
@@ -137,5 +140,55 @@ describe("Hidden expected-result evaluation engine", () => {
     expect(res.passed).toBe(false);
     expect(res.errors.some((e) => /pull request/i.test(e))).toBe(true);
     expect(res.errors.some((e) => /ci/i.test(e))).toBe(true);
+  });
+
+  it("evaluates code, SQL query, test cases, and STAR notes against hidden expected vault", () => {
+    // Weak SQL fails with explanation + hint
+    const badSql = evaluateDailyTaskItem({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "data_eng",
+      workingDay: 1,
+      taskSlot: 1,
+      submissionText: "done table",
+    });
+    expect(badSql.passed).toBe(false);
+    expect(badSql.suggestions.some((s) => /sql/i.test(s))).toBe(true);
+
+    // Valid SQL passes
+    const goodSql = evaluateDailyTaskItem({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "data_eng",
+      workingDay: 1,
+      taskSlot: 1,
+      submissionText:
+        "CREATE TABLE products (id UUID PRIMARY KEY, category TEXT NOT NULL);\nCREATE INDEX idx_cat ON products(category);",
+    });
+    expect(goodSql.passed).toBe(true);
+
+    // Valid Backend code passes
+    const goodCode = evaluateDailyTaskItem({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "backend",
+      workingDay: 1,
+      taskSlot: 1,
+      submissionText:
+        "export async function GET(req: Request) { if (!req) return Response.json({ error: 'bad' }, { status: 400 }); return Response.json({ ok: true }); }",
+    });
+    expect(goodCode.passed).toBe(true);
+
+    // Valid STAR note passes
+    const goodStar = evaluateDailyTaskItem({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "backend",
+      workingDay: 1,
+      taskSlot: 4,
+      submissionText:
+        "Situation: Checkout failed on 0 stock. Action: Added validation guard. Result: Zero double-charges.",
+    });
+    expect(goodStar.passed).toBe(true);
   });
 });

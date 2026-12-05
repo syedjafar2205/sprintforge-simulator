@@ -67,9 +67,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
   const [selectedSubItemId, setSelectedSubItemId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
-  const [prUrl, setPrUrl] = useState(
-    "https://github.com/sprintforge-templates/shopfast/pull/12"
-  );
+  const [prUrl, setPrUrl] = useState("");
   const [evalResult, setEvalResult] = useState<{
     passed: boolean;
     score: number;
@@ -127,10 +125,49 @@ function StrictRoleDailyWorkspaceContent() {
     tierFilter === "all"
       ? roadmap
       : roadmap.filter((r) => r.difficulty === tierFilter);
-  const isPrRole =
-    progress.roleId === "frontend" ||
-    progress.roleId === "backend" ||
-    progress.roleId === "auto_qa";
+  const activeSubItem =
+    selectedTask?.subItems.find((si) => si.id === selectedSubItemId) ??
+    selectedTask?.subItems[0] ??
+    null;
+
+  const activeSlot = activeSubItem?.id.match(/-t([1-4])$/)?.[1] ?? "1";
+  const showCodeOrSqlEditor =
+    activeSlot === "1" &&
+    (progress.roleId === "frontend" ||
+      progress.roleId === "backend" ||
+      progress.roleId === "data_eng" ||
+      progress.roleId === "auto_qa" ||
+      progress.roleId === "devops");
+
+  const editorLabel =
+    activeSlot === "4"
+      ? "Write Your Interview STAR Summary (Situation, Task, Action, Result)"
+      : activeSlot === "2"
+        ? "Write Edge-Case & Failure Handling"
+        : activeSlot === "3"
+          ? "Write Verification Evidence (Expected vs Actual / Status Codes)"
+          : progress.roleId === "data_eng"
+            ? "Write SQL Query / Schema Migration"
+            : progress.roleId === "manual_qa"
+              ? "Write Test Cases (Steps -> Expected -> Actual)"
+              : showCodeOrSqlEditor
+                ? `Write Your ${roleDef.name} Code / Config`
+                : `Write Your ${roleDef.name} Deliverable`;
+
+  const editorPlaceholder =
+    activeSlot === "4"
+      ? "Situation: ... Task: ... Action: ... Result: ..."
+      : activeSlot === "2"
+        ? "Handle null/empty input, 0 value, timeout, or 400/404 error..."
+        : activeSlot === "3"
+          ? "Expected: 200 OK with JSON... Actual: Verified 200 OK & 400 on invalid input..."
+          : progress.roleId === "data_eng"
+            ? "CREATE TABLE products (id UUID PRIMARY KEY, ...);\nCREATE INDEX idx_products_cat ON products(category);"
+            : progress.roleId === "manual_qa"
+              ? "Step 1: Enter 0 stock -> Expected: Disabled button -> Actual: Passed"
+              : progress.roleId === "backend"
+                ? "export async function GET(req: Request) {\n  if (!id) return Response.json({ error: 'Invalid' }, { status: 400 });\n  return Response.json({ ok: true }, { status: 200 });\n}"
+                : `Write your ${roleDef.name} work here...`;
 
   async function handleSubmitTask(e: React.FormEvent) {
     e.preventDefault();
@@ -148,8 +185,8 @@ function StrictRoleDailyWorkspaceContent() {
           userId: user.id,
           taskId: selectedTask.id,
           subItemId: selectedSubItemId ?? undefined,
-          ciStatus: isPrRole ? "passed" : "not_required",
-          payload: isPrRole ? { prUrl, notes } : { notes },
+          ciStatus: "passed",
+          payload: prUrl.trim() ? { prUrl: prUrl.trim(), notes } : { notes },
         }),
       });
       const body = (await res.json()) as {
@@ -622,15 +659,16 @@ function StrictRoleDailyWorkspaceContent() {
                 {evalResult && !evalResult.passed && (
                   <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
                     <Label>
-                      Evaluation Failed ({evalResult.score}%) — Not Matching Expected Result
+                      Not Matched With Expected Result ({evalResult.score}%)
                     </Label>
+                    <p className="text-xs font-extrabold">Explanation:</p>
                     <ul className="list-disc pl-4 text-xs space-y-0.5 font-bold">
                       {evalResult.errors.map((err) => (
                         <li key={err}>{err}</li>
                       ))}
                     </ul>
                     <div className="pt-2 border-t border-[var(--ink)]">
-                      <p className="text-xs font-extrabold">Suggestions:</p>
+                      <p className="text-xs font-extrabold">Hint to Fix:</p>
                       <ul className="list-disc pl-4 text-xs space-y-0.5">
                         {evalResult.suggestions.map((sug) => (
                           <li key={sug}>{sug}</li>
@@ -642,33 +680,33 @@ function StrictRoleDailyWorkspaceContent() {
 
                 {evalResult && evalResult.passed && (
                   <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">
-                    Evaluation Passed (100%) — Day marked complete!
+                    Matched Expected Result (100%) — Task completed!
                   </Card>
                 )}
 
                 <form onSubmit={handleSubmitTask} className="space-y-4">
-                  {isPrRole && (
+                  {showCodeOrSqlEditor && activeSlot === "1" && progress.roleId !== "data_eng" && (
                     <div className="space-y-1">
-                      <Label htmlFor="daily-pr">GitHub Pull Request URL</Label>
+                      <Label htmlFor="daily-pr">GitHub PR URL (Optional)</Label>
                       <Input
                         id="daily-pr"
+                        placeholder="https://github.com/org/repo/pull/12"
                         value={prUrl}
                         onChange={(e) => setPrUrl(e.target.value)}
-                        required
                       />
                     </div>
                   )}
                   <div className="space-y-1">
-                    <Label htmlFor="daily-notes">
-                      Submit Your {roleDef.deliverableType}
-                    </Label>
+                    <Label htmlFor="daily-notes">{editorLabel}</Label>
                     <textarea
                       id="daily-notes"
-                      rows={5}
+                      rows={6}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder={`Write your ${roleDef.name} work for ${selectedTask.title}...`}
-                      className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
+                      placeholder={editorPlaceholder}
+                      className={`w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm ${
+                        showCodeOrSqlEditor ? "font-mono text-xs" : ""
+                      }`}
                       required
                     />
                   </div>

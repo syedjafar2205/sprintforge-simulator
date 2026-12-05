@@ -1,3 +1,4 @@
+import { getHiddenExpectedSpec } from "./expected-vault";
 import type { CiStatus, RoleId, Story, Subtask } from "./types";
 
 export interface EvaluationResult {
@@ -341,6 +342,58 @@ export function evaluateSubmission(
   const total = Math.max(1, rules.length);
   const passedCount = total - errors.length;
   const score = Math.round((passedCount / total) * 100);
+
+  return {
+    passed: errors.length === 0,
+    score,
+    errors,
+    suggestions,
+  };
+}
+
+/**
+ * Evaluates a daily task submission (code, SQL query, test cases, or notes)
+ * against the pre-saved hidden expected result in expected-vault.ts.
+ */
+export function evaluateDailyTaskItem(params: {
+  projectNumber: number;
+  sprintNumber: number;
+  roleId: RoleId;
+  workingDay: number;
+  taskSlot: 1 | 2 | 3 | 4;
+  submissionText: string;
+}): EvaluationResult {
+  const spec = getHiddenExpectedSpec(
+    params.projectNumber,
+    params.sprintNumber,
+    params.roleId,
+    params.workingDay,
+    params.taskSlot
+  );
+
+  const text = params.submissionText.trim();
+  const errors: string[] = [];
+  const suggestions: string[] = [];
+
+  if (text.length < spec.minLength) {
+    errors.push(
+      `Submission is too short (${text.length} chars; expected at least ${spec.minLength} chars of real work).`
+    );
+    suggestions.push(
+      `Expand your ${spec.inputMode.replace("_", " ")} with complete, specific details.`
+    );
+  }
+
+  for (const rule of spec.requiredPatterns) {
+    if (!hasAny(text, rule.keywords)) {
+      errors.push(rule.explanation);
+      suggestions.push(rule.hint);
+    }
+  }
+
+  const totalChecks = spec.requiredPatterns.length + 1;
+  const passedCount = Math.max(0, totalChecks - errors.length);
+  const score = Math.round((passedCount / totalChecks) * 100);
 
   return {
     passed: errors.length === 0,

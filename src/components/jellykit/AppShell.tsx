@@ -68,10 +68,10 @@ export function AppShell({
         <p className="text-sm font-extrabold leading-snug">{groupName}</p>
         <div className="flex flex-wrap gap-1.5">
           <Mark color="yellow" className="text-[10px]">
-            Phase {phaseNumber}/10
+            Project {phaseNumber}/100
           </Mark>
           <Mark color="cyan" className="text-[10px]">
-            Sprint {sprintNumber}/100
+            Sprint {sprintNumber}/5
           </Mark>
         </div>
       </div>

@@ -768,9 +768,9 @@ export default function LearningHubPage() {
                         className={`w-full text-left rounded-[var(--r-sm)] border-2 px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
                           picked
                             ? isRight
-                              ? "border-[var(--ink)] bg-[var(--acid)]"
-                              : "border-[var(--ink)] bg-[var(--coral)]"
-                            : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                              ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
+                              : "border-[var(--ink)] bg-[var(--coral)] text-[#111]"
+                            : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
                         }`}
                       >
                         {opt}

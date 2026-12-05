@@ -68,7 +68,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           }
         : variant === "danger"
           ? {
-              backgroundColor: "var(--danger)",
+              backgroundColor: "#d4291b",
               color: "#ffffff",
             }
           : {};
@@ -143,18 +143,19 @@ export interface MarkProps extends React.HTMLAttributes<HTMLSpanElement> {
 export const Mark = React.forwardRef<HTMLSpanElement, MarkProps>(
   ({ color = "yellow", tone = "solid", className, style, children, ...props }, ref) => {
     const resolvedColor = resolveColorVar(color);
-    const customStyle: React.CSSProperties =
-      tone === "outline"
-        ? {
-            backgroundColor: "var(--surface)",
-            color: "var(--ink)",
-            ...style,
-          }
-        : {
-            backgroundColor: resolvedColor,
-            color: "var(--on-cat)",
-            ...style,
-          };
+    const isNeutralSurface =
+      tone === "outline" || color === "surface" || color === "paper" || color === "surface-2";
+    const customStyle: React.CSSProperties = isNeutralSurface
+      ? {
+          backgroundColor: tone === "outline" ? "var(--surface)" : resolvedColor,
+          color: "var(--ink)",
+          ...style,
+        }
+      : {
+          backgroundColor: resolvedColor,
+          color: "var(--on-cat)",
+          ...style,
+        };
 
     return (
       <span

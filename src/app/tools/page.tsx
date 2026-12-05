@@ -638,12 +638,12 @@ function CompanyToolsContent() {
             </Button>
           </div>
           {demoNotice && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-3 py-1.5 text-xs font-extrabold">
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] px-3 py-1.5 text-xs font-extrabold">
               {demoNotice}
             </div>
           )}
           {copiedToast && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] px-3 py-1 text-xs font-extrabold">
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] text-[#111] px-3 py-1 text-xs font-extrabold">
               {copiedToast}
             </div>
           )}
@@ -651,7 +651,10 @@ function CompanyToolsContent() {
 
         {/* 1. REAL JIRA UI */}
         {activeTool === "jira" && (
-          <div className="rounded-lg overflow-hidden border border-[#DFE1E6] shadow-md bg-[#F4F5F7] text-[#172B4D] font-sans">
+          <div
+            className="rounded-lg overflow-hidden border border-[#DFE1E6] shadow-md bg-[#F4F5F7] text-[#172B4D] font-sans"
+            style={{ colorScheme: "light" }}
+          >
             <div className="bg-[#0052CC] text-white px-4 py-2.5 flex items-center justify-between text-xs font-semibold">
               <div className="flex items-center gap-3">
                 <span className="font-bold tracking-tight text-sm">Jira Software</span>
@@ -815,7 +818,7 @@ function CompanyToolsContent() {
                   </div>
                   <div className="flex gap-1.5">
                     <input
-                      className="flex-1 rounded border border-[#DFE1E6] px-2 py-1 text-xs"
+                      className="flex-1 rounded border border-[#DFE1E6] bg-white text-[#172B4D] px-2 py-1 text-xs"
                       placeholder="Add Jira comment..."
                       value={newJiraComment}
                       onChange={(e) => setNewJiraComment(e.target.value)}
@@ -1050,7 +1053,10 @@ function CompanyToolsContent() {
 
         {/* 3. REAL CONTENTFUL CMS UI */}
         {activeTool === "contentful" && (
-          <div className="rounded-lg overflow-hidden border border-[#CFD9E0] shadow-md bg-[#F7F9FA] text-[#192532] font-sans">
+          <div
+            className="rounded-lg overflow-hidden border border-[#CFD9E0] shadow-md bg-[#F7F9FA] text-[#192532] font-sans"
+            style={{ colorScheme: "light" }}
+          >
             <div className="bg-[#192532] text-white px-4 py-2.5 flex items-center justify-between text-xs">
               <div className="flex items-center gap-3">
                 <span className="font-bold text-sm">Contentful</span>
@@ -1074,7 +1080,7 @@ function CompanyToolsContent() {
                     Headline ({cmsLocale}) *Required
                   </label>
                   <input
-                    className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
+                    className="w-full rounded border border-[#CFD9E0] bg-white text-[#192532] px-3 py-2 text-sm"
                     value={cmsHeadline}
                     onChange={(e) => {
                       setCmsHeadline(e.target.value);
@@ -1092,7 +1098,7 @@ function CompanyToolsContent() {
                     Subcopy ({cmsLocale})
                   </label>
                   <input
-                    className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
+                    className="w-full rounded border border-[#CFD9E0] bg-white text-[#192532] px-3 py-2 text-sm"
                     value={cmsSubcopy}
                     onChange={(e) => {
                       setCmsSubcopy(e.target.value);
@@ -1103,7 +1109,7 @@ function CompanyToolsContent() {
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-[#536171]">CTA Button Label</label>
                   <input
-                    className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
+                    className="w-full rounded border border-[#CFD9E0] bg-white text-[#192532] px-3 py-2 text-sm"
                     value={cmsCta}
                     onChange={(e) => {
                       setCmsCta(e.target.value);
@@ -1139,7 +1145,7 @@ function CompanyToolsContent() {
                     setCmsLocale(e.target.value);
                     persistToolPatch({ cmsLocale: e.target.value });
                   }}
-                  className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs font-semibold"
+                  className="w-full rounded border border-[#CFD9E0] bg-white text-[#192532] px-2.5 py-1.5 text-xs font-semibold"
                 >
                   <option value="en-IN">English (India)</option>
                   <option value="hi-IN">Hindi (India)</option>

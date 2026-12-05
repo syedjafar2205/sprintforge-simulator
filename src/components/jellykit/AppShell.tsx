@@ -285,7 +285,7 @@ export function AppShell({
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="ml-1 rounded-full bg-[var(--danger)] text-white px-1.5 text-[10px] font-black">
+                <span className="ml-1 rounded-full bg-[#d4291b] text-white px-1.5 text-[10px] font-black">
                   {unreadCount}
                 </span>
               )}

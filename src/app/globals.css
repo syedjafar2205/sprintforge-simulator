@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --paper: #eee9df;
   --paper-rgb: 238 233 223;
   --paper-2: #ece6da;
@@ -53,6 +54,7 @@
 }
 
 html[data-theme=dark] {
+  color-scheme: dark;
   --paper: #1b1b1a;
   --paper-rgb: 27 27 26;
   --paper-2: #151515;
@@ -63,10 +65,17 @@ html[data-theme=dark] {
   --ink-rgb: 245 242 234;
   --ink-2: #d4cfc4;
   --ink-3: #a9a397;
+  --ink-4: #7a746a;
   --line-soft: #f5f2ea29;
   --line-mid: #f5f2ea4d;
-  --hover: #f5f2ea12;
+  --hover: #f5f2ea14;
+  --active: #f5f2ea24;
   --shadow-color: #000000;
+  --accent: #6c83ff;
+  --focus: #6c83ff;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
 }
 
 * {
@@ -106,6 +115,13 @@ body {
   border: var(--bw) solid var(--ink);
   border-radius: var(--r);
   box-shadow: var(--sh);
+}
+
+html[data-theme=dark] .card-accent {
+  background-color: color-mix(in srgb, var(--cat) 22%, var(--surface));
+  color: var(--ink);
+  border-color: var(--cat);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--cat) 50%, #000000);
 }
 
 .card-ink {

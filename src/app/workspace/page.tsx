@@ -706,7 +706,7 @@ function StrictRoleDailyWorkspaceContent() {
                         setEvalResult(null);
                       }}
                       className={`card-flat press w-full text-left p-3 space-y-1 ${
-                        selectedTask?.id === t.id ? "bg-[var(--coral)]" : ""
+                        selectedTask?.id === t.id ? "!bg-[var(--coral)] !text-[#111]" : ""
                       }`}
                     >
                       <div className="flex justify-between items-center">
@@ -743,7 +743,7 @@ function StrictRoleDailyWorkspaceContent() {
                   }}
                   className={`card-flat press w-full text-left p-3.5 space-y-1.5 ${
                     selectedTask?.id === dailyState.todayTask.id
-                      ? "bg-[var(--yellow)]"
+                      ? "!bg-[var(--yellow)] !text-[#111]"
                       : ""
                   }`}
                 >
@@ -795,11 +795,11 @@ function StrictRoleDailyWorkspaceContent() {
                       key={d}
                       className={`rounded-[var(--r-sm)] border px-1 py-1.5 font-bold ${
                         isToday
-                          ? "border-[var(--ink)] bg-[var(--yellow)]"
+                          ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
                           : isWknd
                             ? "border-transparent bg-[var(--paper-2)] text-[var(--ink-3)]"
                             : isDone
-                              ? "border-[var(--ink)] bg-[var(--acid)]"
+                              ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
                               : "border-[var(--line-soft)] bg-[var(--surface)]"
                       }`}
                     >
@@ -980,9 +980,9 @@ function StrictRoleDailyWorkspaceContent() {
                             }}
                             className={`card-flat press text-left p-3 space-y-1 ${
                               si.status === "completed"
-                                ? "bg-[var(--acid)]"
+                                ? "!bg-[var(--acid)] !text-[#111]"
                                 : isPicked
-                                  ? "bg-[var(--yellow)]"
+                                  ? "!bg-[var(--yellow)] !text-[#111]"
                                   : ""
                             }`}
                           >

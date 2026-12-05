@@ -174,7 +174,7 @@ export function MockInterviewPanel({
                   <span
                     key={lbl}
                     className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border border-[var(--ink)] ${
-                      ok ? "bg-[var(--surface)]" : "bg-[var(--coral)]"
+                      ok ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-[var(--coral)] text-[#111]"
                     }`}
                   >
                     {ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}

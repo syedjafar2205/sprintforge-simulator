@@ -11,6 +11,7 @@ import {
   getInstituteDashboard,
   hydrateStoreFromPostgres,
   resetStudentPasswordByInstitute,
+  toggleInstituteExamHoliday,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
@@ -80,12 +81,18 @@ export async function POST(request: Request) {
   }
   try {
     const body = (await request.json()) as {
-      action: "bulk_import" | "mentor_note" | "reset_student_password";
+      action:
+        | "bulk_import"
+        | "mentor_note"
+        | "reset_student_password"
+        | "toggle_exam_holiday";
       institutionId?: string;
       csvText?: string;
       studentId?: string;
       note?: string;
       newPassword?: string;
+      paused?: boolean;
+      reason?: string;
     };
     const institutionId =
       session.type === "institute"
@@ -129,6 +136,15 @@ export async function POST(request: Request) {
         );
       }
       addInstituteMentorNote(institutionId, body.studentId, cleanNote);
+      return NextResponse.json({
+        ok: true,
+        dashboard: getInstituteDashboard(institutionId),
+      });
+    }
+
+    if (body.action === "toggle_exam_holiday") {
+      const cleanReason = sanitizeText(body.reason ?? "University Semester Exams", 140);
+      toggleInstituteExamHoliday(institutionId, Boolean(body.paused), cleanReason);
       return NextResponse.json({
         ok: true,
         dashboard: getInstituteDashboard(institutionId),

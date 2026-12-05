@@ -6,15 +6,19 @@ import {
 import {
   getStudentDailyWorkspace,
   hydrateStoreFromPostgres,
+  hydrateStudentWorkspaceFromPostgres,
   listStudentInterviewScores,
   saveMockInterviewScore,
 } from "../../../../repositories/store";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   return NextResponse.json({
     scores: listStudentInterviewScores(session.id),

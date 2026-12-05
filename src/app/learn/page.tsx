@@ -99,6 +99,14 @@ export default function LearningHubPage() {
       } catch {
         // ignore storage errors
       }
+      void fetch("/api/tools/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_state",
+          patch: { masteredTopicIds: next },
+        }),
+      }).catch(() => {});
       return next;
     });
   }
@@ -172,21 +180,44 @@ export default function LearningHubPage() {
   }
 
   useEffect(() => {
-    void fetch("/api/daily")
-      .then((r) => {
+    void Promise.all([
+      fetch("/api/daily").then((r) => {
         if (r.status === 401 || r.status === 403) {
           window.location.href = "/?login=required";
           return null;
         }
         return r.json();
-      })
-      .then((d: { projectTrack?: { displayName?: string } } | null) => {
-        if (!d) return;
-        if (d.projectTrack?.displayName) {
-          setCurrentProjectName(d.projectTrack.displayName);
+      }),
+      fetch("/api/tools/state")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ])
+      .then(
+        ([d, t]: [
+          { projectTrack?: { displayName?: string } } | null,
+          { workspace?: { masteredTopicIds?: string[] } } | null,
+        ]) => {
+          if (!d) return;
+          if (d.projectTrack?.displayName) {
+            setCurrentProjectName(d.projectTrack.displayName);
+          }
+          const cloudIds = Array.isArray(t?.workspace?.masteredTopicIds)
+            ? t!.workspace!.masteredTopicIds!
+            : [];
+          if (cloudIds.length > 0) {
+            setCompletedIds((localPrev) => {
+              const merged = Array.from(new Set([...localPrev, ...cloudIds]));
+              try {
+                localStorage.setItem("roleloop_learn_done", JSON.stringify(merged));
+              } catch {
+                // ignore storage errors
+              }
+              return merged;
+            });
+          }
+          setLearnReady(true);
         }
-        setLearnReady(true);
-      })
+      )
       .catch(() => {
         setLearnReady(true);
       });

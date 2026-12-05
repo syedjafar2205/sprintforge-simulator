@@ -340,4 +340,18 @@ html[data-theme=dark] .card-accent {
     transform: scaleX(1);
   }
 }
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .card,
+  .card-flat,
+  .card-accent {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}
 }

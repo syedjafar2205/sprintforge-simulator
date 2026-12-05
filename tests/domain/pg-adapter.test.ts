@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   chunkArray,
   hashPersistedPayload,
+  loadScopedGroupMessagesFromPostgres,
+  loadScopedStudentFromPostgres,
+  loadScopedUserByEmailFromPostgres,
   selectDirtyEntries,
 } from "../../src/repositories/pg-adapter";
 
@@ -38,5 +41,17 @@ describe("Postgres Adapter Hash-Diff & UNNEST Batching", () => {
     expect(chunks[0]).toHaveLength(500);
     expect(chunks[1]).toHaveLength(500);
     expect(chunks[2]).toHaveLength(250);
+  });
+
+  it("gracefully returns empty/null from scoped Postgres loaders when DATABASE_URL is absent", async () => {
+    const prevUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      expect(await loadScopedStudentFromPostgres("u-fe-1")).toBeNull();
+      expect(await loadScopedUserByEmailFromPostgres("fe@demo.edu")).toBeNull();
+      expect(await loadScopedGroupMessagesFromPostgres("g-demo")).toEqual([]);
+    } finally {
+      if (prevUrl) process.env.DATABASE_URL = prevUrl;
+    }
   });
 });

@@ -171,7 +171,11 @@ async function ensureTables(pool: Pool): Promise<void> {
           user_id TEXT PRIMARY KEY,
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );`
+        );
+        CREATE INDEX IF NOT EXISTS idx_sf_users_email ON sf_users(email);
+        CREATE INDEX IF NOT EXISTS idx_sf_squad_messages_channel ON sf_squad_messages(channel_key, created_at);
+        CREATE INDEX IF NOT EXISTS idx_sf_interview_requests_inst ON sf_interview_requests(institution_code, created_at);
+        CREATE INDEX IF NOT EXISTS idx_sf_interview_scores_user ON sf_interview_scores(user_id, created_at);`
       )
       .then(() => undefined);
   }
@@ -565,4 +569,96 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
   const next = prev.then(() => flushDiffedStateToPostgres(state));
   globalForPg.__sprintforgePgWriteQueue = next.catch(() => undefined);
   await next;
+}
+
+export interface ScopedStudentSnapshot {
+  user: User;
+  progress: StudentProgress | null;
+  toolWorkspace: StudentToolWorkspace | null;
+  interviewScores: InterviewScoreRecord[];
+}
+
+export async function loadScopedUserByEmailFromPostgres(email: string): Promise<User | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const lookup = hashEmailLookup(email);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_users WHERE email = $1 LIMIT 1`,
+      [lookup]
+    );
+    if (res.rows.length === 0) return null;
+    const user = decryptAtRest<User>(res.rows[0].data);
+    getHashCache().set(`user:${user.id}`, hashPersistedPayload(user));
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadScopedStudentFromPostgres(
+  userId: string
+): Promise<ScopedStudentSnapshot | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const [userRes, progRes, toolRes, scoresRes] = await Promise.all([
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_users WHERE id = $1 LIMIT 1`, [userId]),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_student_progress WHERE user_id = $1 LIMIT 1`,
+        [userId]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_tool_workspaces WHERE user_id = $1 LIMIT 1`,
+        [userId]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_interview_scores WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
+        [userId]
+      ),
+    ]);
+    if (userRes.rows.length === 0) return null;
+
+    const hashes = getHashCache();
+    const user = decryptAtRest<User>(userRes.rows[0].data);
+    hashes.set(`user:${user.id}`, hashPersistedPayload(user));
+
+    const progress =
+      progRes.rows.length > 0 ? decryptAtRest<StudentProgress>(progRes.rows[0].data) : null;
+    if (progress) {
+      hashes.set(`prog:${userId}`, hashPersistedPayload(progress));
+    }
+
+    const toolWorkspace =
+      toolRes.rows.length > 0
+        ? decryptAtRest<StudentToolWorkspace>(toolRes.rows[0].data)
+        : null;
+
+    const interviewScores = scoresRes.rows.map((r) => decryptAtRest<InterviewScoreRecord>(r.data));
+
+    return { user, progress, toolWorkspace, interviewScores };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadScopedGroupMessagesFromPostgres(
+  channelKey: string,
+  limit = 100
+): Promise<SquadMessage[]> {
+  const pool = getPool();
+  if (!pool) return [];
+  try {
+    await ensureTables(pool);
+    const safeLimit = Math.min(Math.max(limit, 1), 250);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_squad_messages WHERE channel_key = $1 ORDER BY created_at DESC LIMIT $2`,
+      [channelKey, safeLimit]
+    );
+    return res.rows.map((r) => decryptAtRest<SquadMessage>(r.data)).reverse();
+  } catch {
+    return [];
+  }
 }

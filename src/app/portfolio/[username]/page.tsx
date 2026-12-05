@@ -4,6 +4,7 @@ import { Award, CheckCircle2, ExternalLink, Mic, ShieldCheck } from "lucide-reac
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { Card, Label, Mark } from "../../../components/jellykit/ui";
+import { buildPortfolioResumeBullets } from "../../../domain/portfolio-export";
 import {
   getPortfolioByUsername,
   hydrateStoreFromPostgres,
@@ -21,6 +22,19 @@ export default async function PortfolioPage({
   const resolvedSearch = searchParams ? await searchParams : {};
   const isInstituteView = resolvedSearch.view === "institute";
   const portfolio = getPortfolioByUsername(username);
+  const resumeBullets = portfolio
+    ? buildPortfolioResumeBullets({
+        studentName: portfolio.user.name,
+        githubUsername: portfolio.user.githubUsername,
+        rolesCoveredCount: portfolio.rolesCoveredCount,
+        currentProjectNumber: portfolio.currentProjectNumber,
+        reliabilityScore: portfolio.reliabilityScore,
+        interviewAverageScore: portfolio.interviewAverageScore,
+        dailyDeliverables: portfolio.dailyDeliverables,
+        completedSubtasks: portfolio.completedSubtasks,
+        verificationHash: portfolio.verificationHash,
+      })
+    : [];
 
   if (!portfolio) {
     return (
@@ -73,7 +87,10 @@ export default async function PortfolioPage({
                 {portfolio.rolesCoveredCount}/14
               </p>
               <div className="pt-2">
-                <PortfolioActions username={portfolio.user.githubUsername} />
+                <PortfolioActions
+                  username={portfolio.user.githubUsername}
+                  resumeBullets={resumeBullets}
+                />
               </div>
             </div>
 
@@ -84,6 +101,19 @@ export default async function PortfolioPage({
               </p>
             </div>
           </div>
+        </Card>
+
+        {/* Auto-Generated ATS Resume Bullets ($0 deterministic export) */}
+        <Card className="p-5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label>ATS Resume Bullets (Auto-Built from Verified Sprints)</Label>
+            <Mark color="mint">Zero Hallucinations · 100% Verified</Mark>
+          </div>
+          <ul className="list-disc pl-5 text-xs space-y-1.5 text-[var(--ink-2)]">
+            {resumeBullets.map((bullet) => (
+              <li key={bullet}>{bullet}</li>
+            ))}
+          </ul>
         </Card>
 
         {/* Verified Printable Graduation Certificate */}
@@ -122,6 +152,19 @@ export default async function PortfolioPage({
               </div>
             </div>
           </div>
+        </Card>
+
+        {/* Auto-Generated ATS Resume Bullets ($0 deterministic export) */}
+        <Card className="p-5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label>ATS Resume Bullets (Auto-Built from Verified Sprints)</Label>
+            <Mark color="mint">Zero Hallucinations · 100% Verified</Mark>
+          </div>
+          <ul className="list-disc pl-5 text-xs space-y-1.5 text-[var(--ink-2)]">
+            {resumeBullets.map((bullet) => (
+              <li key={bullet}>{bullet}</li>
+            ))}
+          </ul>
         </Card>
 
         {/* Mock Interview Readiness History */}

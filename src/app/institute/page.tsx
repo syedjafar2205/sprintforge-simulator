@@ -44,11 +44,23 @@ interface InstituteStudentRow {
   mentorNote?: string;
 }
 
+interface DuplicateAlert {
+  id: string;
+  studentAName: string;
+  studentAGithub: string;
+  studentBName: string;
+  studentBGithub: string;
+  taskTitle: string;
+  similarityPct: number;
+  excerpt: string;
+}
+
 interface InstitutePayload {
   institution: Institution;
   projects: InstituteProject[];
   students: User[];
   studentRows: InstituteStudentRow[];
+  duplicateAlerts?: DuplicateAlert[];
   pagination: {
     page: number;
     limit: number;
@@ -92,6 +104,28 @@ export default function InstituteDashboardPage() {
   const [resetPasswordText, setResetPasswordText] = useState("");
   const [copiedRecruiterLink, setCopiedRecruiterLink] = useState(false);
   const [interviewRequests, setInterviewRequests] = useState<InterviewRequest[]>([]);
+  const [examReason, setExamReason] = useState("University Semester Exams");
+
+  async function handleToggleExamPause(nextPaused: boolean) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/institute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_exam_holiday",
+          institutionId,
+          paused: nextPaused,
+          reason: examReason,
+        }),
+      });
+      if (res.ok) {
+        await loadDashboard(institutionId);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleResetStudentPassword(studentId: string) {
     if (!resetPasswordText.trim()) return;
@@ -351,6 +385,18 @@ export default function InstituteDashboardPage() {
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
               <Button
+                variant={data?.institution.examHoliday?.paused ? "accent" : "default"}
+                accentColor="yellow"
+                disabled={busy}
+                onClick={() =>
+                  void handleToggleExamPause(!data?.institution.examHoliday?.paused)
+                }
+              >
+                {data?.institution.examHoliday?.paused
+                  ? "Resume Sprint Timers (Exam Pause Active)"
+                  : "Pause Sprints for Exams"}
+              </Button>
+              <Button
                 variant="primary"
                 onClick={() => setShowImport((v) => !v)}
               >
@@ -358,6 +404,22 @@ export default function InstituteDashboardPage() {
                 {showImport ? "Hide CSV Import" : "Bulk Import CSV"}
               </Button>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Label htmlFor="exam-reason">Exam Pause Reason:</Label>
+            <input
+              id="exam-reason"
+              value={examReason}
+              onChange={(e) => setExamReason(e.target.value)}
+              className="jk-input !w-auto min-w-[220px] !py-1.5 text-xs"
+              placeholder="e.g., End-Semester Exams Dec 10-20"
+            />
+            {data?.institution.examHoliday?.paused && (
+              <Mark color="yellow">
+                Paused: {data.institution.examHoliday.reason} (0 Missed Penalties)
+              </Mark>
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -770,6 +832,37 @@ export default function InstituteDashboardPage() {
               </Card>
             ))}
           </div>
+
+          {/* Academic Integrity · Batch Duplicate Submission Alerts */}
+          {(data?.duplicateAlerts?.length ?? 0) > 0 && (
+            <Card variant="accent" accentColor="coral" className="p-5 space-y-3 mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="flex items-center gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Academic Integrity · Near-Duplicate Batch Submissions ({data!.duplicateAlerts!.length})
+                </Label>
+                <Mark color="surface">Automated 5-Shingle Similarity (&gt;= 85%)</Mark>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {data!.duplicateAlerts!.slice(0, 6).map((alert) => (
+                  <Card key={alert.id} variant="flat" className="p-3 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold">
+                        {alert.studentAName} vs {alert.studentBName}
+                      </span>
+                      <Mark color="coral">{alert.similarityPct}% Match</Mark>
+                    </div>
+                    <p className="text-[11px] font-bold text-[var(--ink-2)]">
+                      Task: {alert.taskTitle}
+                    </p>
+                    <p className="font-mono text-[10px] text-[var(--ink-3)] truncate">
+                      {alert.excerpt}...
+                    </p>
+                  </Card>
+                ))}
+              </div>
+            </Card>
+          )}
 
           {/* Pagination Controls */}
           {data && data.pagination.totalPages > 1 && (

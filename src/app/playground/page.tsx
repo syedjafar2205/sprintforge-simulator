@@ -124,13 +124,34 @@ export default function ZeroInstallPlaygroundPage() {
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
 
   useEffect(() => {
-    void fetch("/api/daily")
-      .then((r) => {
+    void Promise.all([
+      fetch("/api/daily").then((r) => {
         if (r.status === 401 || r.status === 403) {
           window.location.href = "/?login=required";
           return null;
         }
         return r.json();
+      }),
+      fetch("/api/tools/state")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ])
+      .then(([, t]: [unknown, { workspace?: { playgroundSnippets?: SavedSnippet[] } } | null]) => {
+        const cloudSnippets = Array.isArray(t?.workspace?.playgroundSnippets)
+          ? t!.workspace!.playgroundSnippets!
+          : [];
+        if (cloudSnippets.length > 0) {
+          setSavedSnippets((localPrev) => {
+            const seen = new Set(localPrev.map((s) => s.id));
+            const merged = [...localPrev, ...cloudSnippets.filter((s) => !seen.has(s.id))].slice(0, 20);
+            try {
+              localStorage.setItem("roleloop_pg_snippets", JSON.stringify(merged));
+            } catch {
+              // ignore storage errors
+            }
+            return merged;
+          });
+        }
       })
       .finally(() => setReady(true));
 
@@ -232,6 +253,14 @@ export default function ZeroInstallPlaygroundPage() {
     } catch {
       // ignore storage errors
     }
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_state",
+        patch: { playgroundSnippets: next },
+      }),
+    }).catch(() => {});
   }
 
   function handleDeleteSnippet(id: string) {
@@ -242,6 +271,14 @@ export default function ZeroInstallPlaygroundPage() {
     } catch {
       // ignore storage errors
     }
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_state",
+        patch: { playgroundSnippets: next },
+      }),
+    }).catch(() => {});
   }
 
   const liveHtmlDoc = useMemo(

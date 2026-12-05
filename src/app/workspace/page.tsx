@@ -56,12 +56,14 @@ interface DailyWorkspacePayload {
   dailyState: {
     currentCalendarDay: number;
     isTodayWeekend: boolean;
+    examPaused?: boolean;
     todayTask: DailyTask | null;
     missedTasks: DailyTask[];
     completedTasks: DailyTask[];
     lockedCount: number;
     totalWorkingDays: number;
   };
+  examHoliday?: { paused: boolean; reason: string; pausedAt?: string } | null;
   roadmap: RoadmapItem[];
   liveEvent: {
     id: string;
@@ -444,6 +446,11 @@ function StrictRoleDailyWorkspaceContent() {
       <div className="space-y-6">
         {/* Strict Role & Project Header */}
         <Card variant="accent" accentColor={roleDef.color} className="p-6 space-y-3">
+          {data.examHoliday?.paused && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
+              Semester Exam Pause Active ({data.examHoliday.reason}) — Missed-day penalties are paused so you can focus cleanly on exams.
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Mark color="surface">Project {progress.projectNumber} / 100</Mark>

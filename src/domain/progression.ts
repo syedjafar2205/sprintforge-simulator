@@ -507,14 +507,17 @@ export function getCurrentCalendarDay(
  */
 export function getVisibleDailyState(
   progress: StudentProgress,
-  todayIsoDate = new Date().toISOString().slice(0, 10)
+  todayIsoDate = new Date().toISOString().slice(0, 10),
+  examPaused = false
 ) {
   const currentCalendarDay = getCurrentCalendarDay(progress, todayIsoDate);
   const workingTasks = progress.tasks.filter((t) => !t.isWeekend);
 
-  const missedTasks = workingTasks
-    .filter((t) => t.calendarDay < currentCalendarDay && t.status !== "completed")
-    .map((t) => ({ ...t, status: "missed" as const }));
+  const missedTasks = examPaused
+    ? []
+    : workingTasks
+        .filter((t) => t.calendarDay < currentCalendarDay && t.status !== "completed")
+        .map((t) => ({ ...t, status: "missed" as const }));
 
   const todayEntry = progress.tasks.find(
     (t) => t.calendarDay === currentCalendarDay
@@ -530,6 +533,7 @@ export function getVisibleDailyState(
   return {
     currentCalendarDay,
     isTodayWeekend,
+    examPaused,
     todayTask,
     missedTasks,
     completedTasks,

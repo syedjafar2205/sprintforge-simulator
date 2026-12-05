@@ -5,17 +5,25 @@ import {
   appendStudentSqlStatement,
   getStudentToolWorkspace,
   hydrateStoreFromPostgres,
+  hydrateStudentWorkspaceFromPostgres,
   resetStudentSqlSandbox,
 } from "../../../../repositories/store";
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || (session.type !== "student" && session.type !== "superadmin")) {
     return NextResponse.json(
       { ok: false, error: "Authentication required" },
       { status: 401 }
     );
+  }
+  if (session.type === "student") {
+    const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+    if (!scopedOk) {
+      await hydrateStoreFromPostgres();
+    }
+  } else {
+    await hydrateStoreFromPostgres();
   }
   try {
     const body = (await request.json()) as { sql?: string; action?: "reset" };

@@ -217,7 +217,7 @@ export function AppShell({
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
       {/* Desktop 248px Sidebar */}
       <aside
-        className="hidden lg:block shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
+        className="hidden lg:block print:hidden shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
         style={{ width: "var(--sidebar-width)" }}
       >
         <div className="sticky top-0 h-dvh overflow-y-auto overscroll-contain">
@@ -253,7 +253,7 @@ export function AppShell({
         )}
         {/* Sticky Responsive Header */}
         <header
-          className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
+          className="sticky top-0 z-30 print:hidden flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
         >
           <div className="flex items-center gap-3 min-w-0">
             <button

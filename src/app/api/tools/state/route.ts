@@ -8,20 +8,23 @@ import {
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
   hydrateStoreFromPostgres,
+  hydrateStudentWorkspaceFromPostgres,
   saveStudentToolWorkspace,
 } from "../../../../repositories/store";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   return NextResponse.json({ workspace: getStudentToolWorkspace(session.id) });
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
@@ -36,6 +39,7 @@ export async function POST(request: Request) {
     };
 
     if (body.action === "simulate_api") {
+      await hydrateStoreFromPostgres();
       const ws = getStudentDailyWorkspace(session.id);
       const endpoint = (body.endpoint ?? "").trim();
       const method = body.method ?? "GET";
@@ -123,19 +127,54 @@ export async function POST(request: Request) {
       });
     }
 
+    const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+    if (!scopedOk) {
+      await hydrateStoreFromPostgres();
+    }
     const patch = body.patch ?? {};
     const sanitizedPatch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">> = {
       ...patch,
-      jiraComments: patch.jiraComments
-        ?.slice(-20)
-        .map((c) => sanitizeText(String(c), 400)),
-      prComments: patch.prComments
-        ?.slice(-20)
-        .map((c) => sanitizeText(String(c), 400)),
-      cmsHeadline:
-        patch.cmsHeadline !== undefined ? sanitizeText(patch.cmsHeadline, 200) : undefined,
-      cmsSubcopy:
-        patch.cmsSubcopy !== undefined ? sanitizeText(patch.cmsSubcopy, 500) : undefined,
+      ...(patch.jiraComments !== undefined
+        ? { jiraComments: patch.jiraComments.slice(-20).map((c) => sanitizeText(String(c), 400)) }
+        : {}),
+      ...(patch.prComments !== undefined
+        ? { prComments: patch.prComments.slice(-20).map((c) => sanitizeText(String(c), 400)) }
+        : {}),
+      ...(patch.cmsHeadline !== undefined
+        ? { cmsHeadline: sanitizeText(patch.cmsHeadline, 200) }
+        : {}),
+      ...(patch.cmsSubcopy !== undefined
+        ? { cmsSubcopy: sanitizeText(patch.cmsSubcopy, 500) }
+        : {}),
+      ...(Array.isArray(patch.masteredTopicIds)
+        ? {
+            masteredTopicIds: Array.from(
+              new Set(
+                patch.masteredTopicIds
+                  .filter((id): id is string => typeof id === "string")
+                  .map((id) => sanitizeText(id, 80))
+                  .filter(Boolean)
+              )
+            ).slice(0, 300),
+          }
+        : {}),
+      ...(Array.isArray(patch.playgroundSnippets)
+        ? {
+            playgroundSnippets: patch.playgroundSnippets
+              .slice(0, 25)
+              .filter((s) => s && typeof s.id === "string" && typeof s.code === "string")
+              .map((s) => ({
+                id: sanitizeText(s.id, 60),
+                title: sanitizeText(String(s.title ?? "Snippet"), 80),
+                lang:
+                  s.lang === "python" || s.lang === "js" || s.lang === "sql" || s.lang === "html"
+                    ? s.lang
+                    : ("python" as const),
+                code: String(s.code).slice(0, 8000),
+                savedAt: sanitizeText(String(s.savedAt ?? ""), 40),
+              })),
+          }
+        : {}),
     };
 
     const updated = saveStudentToolWorkspace(session.id, sanitizedPatch);

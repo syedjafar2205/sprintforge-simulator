@@ -16,6 +16,12 @@ export type RoleId =
 
 export type UserType = "student" | "mentor" | "institute";
 
+export interface InstitutionExamHoliday {
+  paused: boolean;
+  reason: string;
+  pausedAt?: string;
+}
+
 export interface Institution {
   id: string;
   name: string;
@@ -27,6 +33,7 @@ export interface Institution {
   adminPasswordHash?: string;
   contactName?: string;
   contactPhone?: string;
+  examHoliday?: InstitutionExamHoliday;
 }
 
 export interface InstituteApplication {
@@ -314,6 +321,14 @@ export interface InterviewScoreRecord {
   createdAt: string;
 }
 
+export interface SavedPlaygroundSnippet {
+  id: string;
+  title: string;
+  lang: "python" | "js" | "sql" | "html";
+  code: string;
+  savedAt: string;
+}
+
 export interface StudentToolWorkspace {
   userId: string;
   jiraCol?: "todo" | "in_progress" | "in_review" | "done";
@@ -331,6 +346,8 @@ export interface StudentToolWorkspace {
   prComments?: string[];
   sentryResolved?: boolean;
   sqlStatements?: string[];
+  masteredTopicIds?: string[];
+  playgroundSnippets?: SavedPlaygroundSnippet[];
   updatedAt: string;
 }
 

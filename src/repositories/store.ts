@@ -2,6 +2,9 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import {
+  loadScopedGroupMessagesFromPostgres,
+  loadScopedStudentFromPostgres,
+  loadScopedUserByEmailFromPostgres,
   loadStateFromPostgres,
   saveStateToPostgres,
   saveStudentProgressRow,
@@ -31,6 +34,10 @@ import {
 } from "../domain/roles";
 import { evaluateSubmission, type EvaluationResult } from "../domain/evaluator";
 import { getDailyCompanyEvent } from "../domain/incidents";
+import {
+  detectBatchDuplicateSubmissions,
+  type SubmissionSample,
+} from "../domain/plagiarism";
 import {
   advanceToNextDemoDay,
   buildSprintDailyTasks,
@@ -296,7 +303,7 @@ const IS_TEST = Boolean(process.env.VITEST);
 
 function persistState(state: StoreState): void {
   if (IS_TEST) return;
-  if (process.env.DATABASE_URL) {
+  if (process.env.DATABASE_URL && pgHydrated) {
     void saveStateToPostgres(state);
   }
   try {
@@ -322,6 +329,71 @@ export async function hydrateStoreFromPostgres(): Promise<void> {
     const seed = getState();
     await saveStateToPostgres(seed);
   }
+}
+
+/**
+ * Cold-boot friendly scoped hydration for single-student routes (/api/tools/state, /api/tools/sql, etc.).
+ * Reads only the signed-in student's rows by primary key instead of scanning thousands of accounts.
+ */
+export async function hydrateStudentWorkspaceFromPostgres(userId: string): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const snapshot = await loadScopedStudentFromPostgres(userId);
+  if (!snapshot) return false;
+
+  const state = getState();
+  const userIdx = state.users.findIndex((u) => u.id === snapshot.user.id);
+  if (userIdx >= 0) {
+    state.users[userIdx] = snapshot.user;
+  } else {
+    state.users.push(snapshot.user);
+  }
+
+  if (snapshot.progress) {
+    state.studentProgress[userId] = snapshot.progress;
+  }
+  if (snapshot.toolWorkspace) {
+    if (!state.toolWorkspaces) state.toolWorkspaces = {};
+    state.toolWorkspaces[userId] = snapshot.toolWorkspace;
+  }
+  if (snapshot.interviewScores.length > 0) {
+    const existing = state.interviewScores ?? [];
+    const seenIds = new Set(snapshot.interviewScores.map((s) => s.id));
+    state.interviewScores = [
+      ...snapshot.interviewScores,
+      ...existing.filter((s) => !seenIds.has(s.id)),
+    ];
+  }
+  return true;
+}
+
+/**
+ * Indexed O(1) email lookup for auth checks when full store isn't hydrated yet.
+ */
+export async function hydrateUserByEmailFromPostgres(email: string): Promise<User | null> {
+  if (IS_TEST || !process.env.DATABASE_URL) return null;
+  const user = await loadScopedUserByEmailFromPostgres(email);
+  if (!user) return null;
+  const state = getState();
+  const idx = state.users.findIndex((u) => u.id === user.id);
+  if (idx >= 0) {
+    state.users[idx] = user;
+  } else {
+    state.users.push(user);
+  }
+  return user;
+}
+
+/**
+ * Indexed channel_key load for squad chat messages without loading all cohorts.
+ */
+export async function hydrateSquadChannelFromPostgres(channelKey: string): Promise<void> {
+  if (IS_TEST || !process.env.DATABASE_URL) return;
+  const rows = await loadScopedGroupMessagesFromPostgres(channelKey);
+  if (rows.length === 0) return;
+  const state = getState();
+  const existing = state.squadMessages ?? [];
+  const otherChannels = existing.filter((m) => m.channelKey !== channelKey);
+  state.squadMessages = [...otherChannels, ...rows];
 }
 
 function getState(): StoreState {
@@ -405,9 +477,13 @@ export function getStudentDailyWorkspace(userId: string) {
   if (!user) throw new Error(`User ${userId} not found`);
 
   const progress = getOrCreateStudentProgress(userId);
+  const institution = state.institutions.find(
+    (i) => i.id === user.institutionId || i.name === user.college
+  );
+  const examPaused = Boolean(institution?.examHoliday?.paused);
   const projectTrack = getProjectTrack(progress.projectNumber);
   const roleDef = ROLE_CATALOG[progress.roleId];
-  const dailyState = getVisibleDailyState(progress);
+  const dailyState = getVisibleDailyState(progress, undefined, examPaused);
   const roadmap = getProjectRoadmap(progress.projectNumber, progress.baseRoleIndex);
   const activeWorkingDay =
     dailyState.todayTask?.workingDayNumber ??
@@ -426,6 +502,7 @@ export function getStudentDailyWorkspace(userId: string) {
     projectTrack,
     roleDef,
     dailyState,
+    examHoliday: institution?.examHoliday ?? null,
     roadmap,
     liveEvent,
     canChooseRole: Boolean(user.isSandboxTester) || canChooseRoleFreely(progress),
@@ -723,6 +800,26 @@ export interface InstituteStudentRow {
   mentorNote?: string;
 }
 
+export function toggleInstituteExamHoliday(
+  institutionId: string,
+  paused: boolean,
+  reason = "University Semester Exams"
+): Institution {
+  const state = getState();
+  const institution = state.institutions.find(
+    (i) => i.id === institutionId || i.code === institutionId
+  );
+  if (!institution) throw new Error(`Institution ${institutionId} not found`);
+
+  institution.examHoliday = {
+    paused,
+    reason: reason.trim() || "University Semester Exams",
+    pausedAt: paused ? new Date().toISOString() : undefined,
+  };
+  persistState(state);
+  return institution;
+}
+
 export function getInstituteDashboard(
   institutionId: string,
   options?: {
@@ -770,8 +867,28 @@ export function getInstituteDashboard(
       (u.institutionId === institutionId || u.college === institution.name)
   );
 
+  const examPaused = Boolean(institution.examHoliday?.paused);
+  const duplicateSamples: SubmissionSample[] = [];
+
   const enrichedStudents: InstituteStudentRow[] = allStudents.map((u) => {
     const prog = state.studentProgress[u.id];
+    if (prog) {
+      for (const task of prog.tasks) {
+        const notes =
+          typeof task.submittedPayload?.notes === "string"
+            ? task.submittedPayload.notes
+            : "";
+        if (task.status === "completed" && notes.trim().length >= 50) {
+          duplicateSamples.push({
+            userId: u.id,
+            studentName: u.name,
+            githubUsername: u.githubUsername,
+            taskTitle: task.title,
+            notes,
+          });
+        }
+      }
+    }
     const projectNumber = prog?.projectNumber ?? 1;
     const sprintNumber = prog?.sprintNumber ?? 1;
     const roleId = prog?.roleId ?? "frontend";
@@ -780,7 +897,7 @@ export function getInstituteDashboard(
       ? prog.tasks.filter((t) => t.status === "completed").length
       : 0;
     const missedCount = prog
-      ? getVisibleDailyState(prog).missedTasks.length
+      ? getVisibleDailyState(prog, undefined, examPaused).missedTasks.length
       : 0;
     const status: InstituteStudentRow["status"] =
       projectNumber > 14 ? "specialized" : missedCount >= 2 ? "at_risk" : "active";
@@ -838,11 +955,14 @@ export function getInstituteDashboard(
   const start = (page - 1) * limit;
   const pagedRows = filtered.slice(start, start + limit);
 
+  const duplicateAlerts = detectBatchDuplicateSubmissions(duplicateSamples);
+
   return {
     institution,
     projects,
     students: pagedRows.map((r) => r.user),
     studentRows: pagedRows,
+    duplicateAlerts,
     filteredCount: filtered.length,
     pagination: {
       page,

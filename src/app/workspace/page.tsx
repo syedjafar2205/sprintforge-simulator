@@ -57,6 +57,15 @@ interface DailyWorkspacePayload {
     totalWorkingDays: number;
   };
   roadmap: RoadmapItem[];
+  liveEvent: {
+    id: string;
+    kind: "slack_ping" | "bug_ticket" | "prod_incident" | "architecture_review";
+    severity: "INFO" | "P1_BUG" | "P0_PROD";
+    sender: string;
+    title: string;
+    message: string;
+    artifactSnippet: string;
+  };
 }
 
 function StrictRoleDailyWorkspaceContent() {
@@ -120,7 +129,7 @@ function StrictRoleDailyWorkspaceContent() {
     );
   }
 
-  const { user, progress, projectTrack, roleDef, dailyState, roadmap } = data;
+  const { user, progress, projectTrack, roleDef, dailyState, roadmap, liveEvent } = data;
   const filteredRoadmap =
     tierFilter === "all"
       ? roadmap
@@ -597,6 +606,40 @@ function StrictRoleDailyWorkspaceContent() {
                     {selectedTask.description}
                   </p>
                 </div>
+
+                {/* Live Company Incident / Bug / Slack Alert */}
+                {liveEvent && (
+                  <Card
+                    variant="accent"
+                    accentColor={
+                      liveEvent.severity === "P0_PROD"
+                        ? "coral"
+                        : liveEvent.severity === "P1_BUG"
+                          ? "orange"
+                          : "cyan"
+                    }
+                    className="p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Mark color="surface">{liveEvent.severity}</Mark>
+                        <span className="label text-[10px]">
+                          From: {liveEvent.sender}
+                        </span>
+                      </div>
+                      <span className="label text-[10px]">
+                        LIVE REAL-TIME SCENARIO
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-extrabold">{liveEvent.title}</h3>
+                    <p className="text-xs text-[var(--ink-2)]">
+                      {liveEvent.message}
+                    </p>
+                    <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2.5 text-[11px] font-mono whitespace-pre-wrap">
+                      {liveEvent.artifactSnippet}
+                    </pre>
+                  </Card>
+                )}
 
                 {/* 4 Interview-Ready Learnings */}
                 {selectedTask.learnings.length > 0 && (

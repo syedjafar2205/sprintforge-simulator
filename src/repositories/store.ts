@@ -10,6 +10,7 @@ import {
   ROLE_CATALOG,
 } from "../domain/roles";
 import { evaluateSubmission, type EvaluationResult } from "../domain/evaluator";
+import { getDailyCompanyEvent } from "../domain/incidents";
 import {
   advanceToNextDemoDay,
   buildSprintDailyTasks,
@@ -286,6 +287,16 @@ export function getStudentDailyWorkspace(userId: string) {
   const roleDef = ROLE_CATALOG[progress.roleId];
   const dailyState = getVisibleDailyState(progress);
   const roadmap = getProjectRoadmap(progress.projectNumber, progress.baseRoleIndex);
+  const activeWorkingDay =
+    dailyState.todayTask?.workingDayNumber ??
+    dailyState.missedTasks[0]?.workingDayNumber ??
+    1;
+  const liveEvent = getDailyCompanyEvent(
+    progress.projectNumber,
+    progress.sprintNumber,
+    progress.roleId,
+    activeWorkingDay
+  );
 
   return {
     user,
@@ -294,6 +305,7 @@ export function getStudentDailyWorkspace(userId: string) {
     roleDef,
     dailyState,
     roadmap,
+    liveEvent,
   };
 }
 

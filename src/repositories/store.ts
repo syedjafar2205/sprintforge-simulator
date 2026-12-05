@@ -12,6 +12,7 @@ import {
 import { evaluateSubmission, type EvaluationResult } from "../domain/evaluator";
 import {
   advanceToNextDemoDay,
+  buildSprintDailyTasks,
   createInitialStudentProgress,
   getProjectTrack,
   getVisibleDailyState,
@@ -87,7 +88,8 @@ function createSeedState(): StoreState {
     { id: "u-po", name: "Ananya Sharma", email: "ananya@student.edu", userType: "student", githubUsername: "ananya_po", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-des", name: "Rohan Verma", email: "rohan@student.edu", userType: "student", githubUsername: "rohan_arch", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-sm", name: "Priya Patel", email: "priya@student.edu", userType: "student", githubUsername: "priya_scrum", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-fe-1", name: "Aarav Mehta", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true },
+    { id: "u-fe-1", name: "Aarav Mehta (Sandbox)", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true, isSandboxTester: true },
+    { id: "u-real-demo", name: "Priya Nair (Real Student)", email: "priya.strict@vit.ac.in", userType: "student", githubUsername: "priya_strict", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: false, isSandboxTester: false },
     { id: "u-fe-2", name: "Sneha Iyer", email: "sneha@student.edu", userType: "student", githubUsername: "sneha_ui", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-be-1", name: "Vikram Singh", email: "vikram@student.edu", userType: "student", githubUsername: "vikram_api", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-be-2", name: "Neha Gupta", email: "neha@student.edu", userType: "student", githubUsername: "neha_db", college: "VIT Vellore", graduationYear: 2027 },
@@ -310,6 +312,26 @@ export function advanceStudentDemoDay(userId: string) {
     Boolean(user.isDemoAdvanceEnabled)
   );
   state.studentProgress[userId] = next;
+  return getStudentDailyWorkspace(userId);
+}
+
+export function switchSandboxRole(userId: string, roleId: RoleId) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+  if (!user.isSandboxTester) {
+    throw new Error("Strict role isolation: students cannot manually switch roles.");
+  }
+  const progress = getOrCreateStudentProgress(userId);
+  state.studentProgress[userId] = {
+    ...progress,
+    roleId,
+    tasks: buildSprintDailyTasks(
+      progress.projectNumber,
+      progress.sprintNumber,
+      roleId
+    ),
+  };
   return getStudentDailyWorkspace(userId);
 }
 

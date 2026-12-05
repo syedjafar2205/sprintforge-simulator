@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -12,9 +13,11 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
 import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
+import { ROLE_CATALOG } from "../../domain/roles";
 import type {
   DailyTask,
   RoleDefinition,
+  RoleId,
   StudentProgress,
   User,
 } from "../../domain/types";
@@ -175,6 +178,38 @@ export default function StrictRoleDailyWorkspacePage() {
     }
   }
 
+  async function handleSandboxRoleSwitch(roleId: RoleId) {
+    setBusy(true);
+    setEvalResult(null);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "switch_sandbox_role",
+          userId: user.id,
+          roleId,
+        }),
+      });
+      const body = (await res.json()) as {
+        workspace?: DailyWorkspacePayload;
+        error?: string;
+      };
+      if (body.workspace) {
+        setData(body.workspace);
+        const nextActionable =
+          body.workspace.dailyState.missedTasks[0] ??
+          (body.workspace.dailyState.todayTask?.status !== "completed"
+            ? body.workspace.dailyState.todayTask
+            : null);
+        setSelectedTask(nextActionable);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <AppShell
       groupName={projectTrack.displayName}
@@ -227,6 +262,47 @@ export default function StrictRoleDailyWorkspacePage() {
         {bannerMsg && (
           <Card variant="accent" accentColor="acid" className="p-4 text-sm font-extrabold">
             {bannerMsg}
+          </Card>
+        )}
+
+        {/* Sandbox Tester Only: Switch Any Role + Open Full Team Board */}
+        {user.isSandboxTester && (
+          <Card className="p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <Label>Sandbox Tester Controls (Test Any Role End-to-End)</Label>
+              <Link
+                href="/groups/group-alpha/workspace"
+                className="btn press !h-8 text-xs"
+              >
+                Open Full Team Board &amp; Standups
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
+                const r = ROLE_CATALOG[rId];
+                const active = progress.roleId === rId;
+                return (
+                  <button
+                    key={rId}
+                    type="button"
+                    onClick={() => void handleSandboxRoleSwitch(rId)}
+                    disabled={busy}
+                    className={`press rounded-[var(--r-sm)] border-2 px-2.5 py-1 text-[11px] font-extrabold ${
+                      active
+                        ? "border-[var(--ink)] shadow-[var(--sh-sm)]"
+                        : "border-transparent bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: `var(--${r.color})`, color: "#111" }
+                        : undefined
+                    }
+                  >
+                    {r.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
           </Card>
         )}
 

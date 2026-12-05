@@ -162,8 +162,8 @@ export default function LobbyPage() {
     router.push("/institute");
   }
 
-  function handleDemoStudent() {
-    const demo = demoUsers.find((u) => u.id === "u-fe-1") ?? demoUsers[0];
+  function handleDemoStudent(userId: "u-real-demo" | "u-fe-1") {
+    const demo = demoUsers.find((u) => u.id === userId) ?? demoUsers[0];
     if (!demo) return;
     setCurrentUser(demo);
     localStorage.setItem("sprintforge_user", JSON.stringify(demo));
@@ -433,13 +433,23 @@ export default function LobbyPage() {
                     </form>
                   )}
 
-                  <div className="pt-2 border-t border-[var(--line-soft)]">
+                  <div className="pt-3 border-t border-[var(--line-soft)] space-y-2">
+                    <Label>2 Demo Modes</Label>
                     <Button
                       size="sm"
-                      onClick={handleDemoStudent}
+                      variant="accent"
+                      accentColor="acid"
+                      onClick={() => handleDemoStudent("u-real-demo")}
                       className="w-full"
                     >
-                      Quick Demo: Login as Aarav (@aarav_fe)
+                      Demo 1: Real Student (Strict Concept)
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => handleDemoStudent("u-fe-1")}
+                      className="w-full"
+                    >
+                      Demo 2: Full Sandbox Tester (All Roles + Next Day)
                     </Button>
                   </div>
                 </div>

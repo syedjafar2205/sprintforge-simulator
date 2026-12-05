@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import type { CiStatus } from "../../../domain/types";
+import type { CiStatus, RoleId } from "../../../domain/types";
 import {
   advanceStudentDemoDay,
   getStudentDailyWorkspace,
   submitStudentDailyTask,
+  switchSandboxRole,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
@@ -22,15 +23,24 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
-      action: "submit" | "advance_demo_day";
+      action: "submit" | "advance_demo_day" | "switch_sandbox_role";
       userId: string;
       taskId?: string;
+      roleId?: RoleId;
       payload?: Record<string, unknown>;
       ciStatus?: CiStatus;
     };
 
     if (!body.userId) {
       return NextResponse.json({ error: "userId is required" }, { status: 400 });
+    }
+
+    if (body.action === "switch_sandbox_role") {
+      if (!body.roleId) {
+        return NextResponse.json({ error: "roleId is required" }, { status: 400 });
+      }
+      const workspace = switchSandboxRole(body.userId, body.roleId);
+      return NextResponse.json({ workspace });
     }
 
     if (body.action === "advance_demo_day") {

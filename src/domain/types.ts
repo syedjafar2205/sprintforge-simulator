@@ -51,6 +51,7 @@ export interface User {
   institutionId?: string;
   graduationYear: number;
   isDemoAdvanceEnabled?: boolean;
+  isSandboxTester?: boolean;
 }
 
 export type DailyTaskStatus = "locked" | "pending" | "missed" | "completed";

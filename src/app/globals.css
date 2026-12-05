@@ -82,6 +82,12 @@ html[data-theme=dark] {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
 html,
 body {
   background-color: var(--paper);
@@ -89,6 +95,20 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   margin: 0;
   padding: 0;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 @layer components {
@@ -140,9 +160,11 @@ html[data-theme=dark] .card-accent {
     background-color var(--dur-fast) var(--ease);
 }
 
-.press:hover:not(:disabled) {
-  transform: translate(-2px, -2px);
-  box-shadow: var(--sh-lg);
+@media (hover: hover) and (pointer: fine) {
+  .press:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: var(--sh-lg);
+  }
 }
 
 .press:active:not(:disabled) {
@@ -167,11 +189,15 @@ html[data-theme=dark] .card-accent {
   line-height: 1.2;
   cursor: pointer;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   text-decoration: none;
 }
 
-.btn:hover:not(:disabled) {
-  background-color: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    background-color: var(--surface-2);
+  }
 }
 
 .btn:focus-visible {
@@ -195,9 +221,11 @@ html[data-theme=dark] .card-accent {
   color: var(--accent-fg);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background-color: var(--accent);
-  filter: brightness(1.06);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--accent);
+    filter: brightness(1.06);
+  }
 }
 
 /* Typography & Labels */
@@ -243,7 +271,9 @@ html[data-theme=dark] .card-accent {
   line-height: 1.2;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
 }
 
 /* Form Input */

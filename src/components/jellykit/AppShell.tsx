@@ -208,25 +208,25 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
+    <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
       {/* Desktop 248px Sidebar */}
       <aside
         className="hidden lg:block shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
         style={{ width: "var(--sidebar-width)" }}
       >
-        <div className="sticky top-0 h-screen overflow-y-auto">
+        <div className="sticky top-0 h-dvh overflow-y-auto overscroll-contain">
           {sidebarContent}
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile & Tablet Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
             className="fixed inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-[248px] border-r-2 border-[var(--ink)] bg-[var(--surface)]">
+          <aside className="relative z-10 w-[min(280px,82vw)] h-dvh overflow-y-auto overscroll-contain border-r-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -245,10 +245,9 @@ export function AppShell({
         {navigating && (
           <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-[var(--accent)] animate-pulse" />
         )}
-        {/* Sticky 56px Header */}
+        {/* Sticky Responsive Header */}
         <header
-          className="sticky top-0 z-30 flex items-center justify-between border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8"
-          style={{ height: "var(--header-height)" }}
+          className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
         >
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -291,7 +290,7 @@ export function AppShell({
               )}
             </button>
             {notifOpen && (
-              <div className="card absolute right-0 top-12 w-72 p-3 space-y-2 z-50">
+              <div className="card max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-16 sm:absolute sm:right-0 sm:top-12 sm:w-72 p-3 space-y-2 z-50">
                 <Label>Notifications</Label>
                 {notifications.length === 0 ? (
                   <p className="text-xs text-[var(--ink-3)]">No notifications yet.</p>

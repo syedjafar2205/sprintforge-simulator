@@ -655,8 +655,8 @@ function CompanyToolsContent() {
             className="rounded-lg overflow-hidden border border-[#DFE1E6] shadow-md bg-[#F4F5F7] text-[#172B4D] font-sans"
             style={{ colorScheme: "light" }}
           >
-            <div className="bg-[#0052CC] text-white px-4 py-2.5 flex items-center justify-between text-xs font-semibold">
-              <div className="flex items-center gap-3">
+            <div className="bg-[#0052CC] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <span className="font-bold tracking-tight text-sm">Jira Software</span>
                 <span className="opacity-80">/</span>
                 <span>{ws?.projectTrack.name ?? "ShopFast"}</span>
@@ -846,7 +846,7 @@ function CompanyToolsContent() {
         {/* 2. REAL FIGMA UI (Detailed Multi-Component Screen Mockup + Box Model Inspect) */}
         {activeTool === "figma" && (
           <div className="rounded-lg overflow-hidden border border-[#444] shadow-md bg-[#2C2C2C] text-[#E5E5E5] font-sans">
-            <div className="bg-[#1E1E1E] border-b border-[#3D3D3D] px-4 py-2 flex items-center justify-between text-xs">
+            <div className="bg-[#1E1E1E] border-b border-[#3D3D3D] px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-[#A259FF]">Figma</span>
                 <span className="text-[#888]">/</span>
@@ -881,8 +881,8 @@ function CompanyToolsContent() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 min-h-[340px]">
-              <div className="md:col-span-3 bg-[#252525] border-r border-[#3D3D3D] p-3 space-y-1.5 text-xs">
+            <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[340px]">
+              <div className="lg:col-span-3 bg-[#252525] border-b lg:border-b-0 lg:border-r border-[#3D3D3D] p-3 space-y-1.5 text-xs">
                 <div className="text-[10px] uppercase tracking-wider text-[#888] font-bold mb-2 flex items-center gap-1">
                   <Layers className="h-3 w-3" /> Layers
                 </div>
@@ -910,16 +910,17 @@ function CompanyToolsContent() {
               </div>
 
               <div
-                className="md:col-span-6 p-5 flex items-center justify-center"
+                className="lg:col-span-6 p-4 sm:p-5 flex items-center justify-center overflow-x-auto touch-pan-x"
                 style={{
                   backgroundImage: "radial-gradient(#444 1px, transparent 1px)",
                   backgroundSize: "16px 16px",
                 }}
               >
                 <div
-                  className="bg-[#FAFAFA] text-[#111] rounded-md overflow-hidden shadow-xl border-2 border-[#0D99FF] transition-transform"
+                  className="bg-[#FAFAFA] text-[#111] rounded-md overflow-hidden shadow-xl border-2 border-[#0D99FF] transition-transform shrink-0"
                   style={{
                     width: figmaViewport === "mobile" ? "260px" : "420px",
+                    maxWidth: "100%",
                     transform: `scale(${figmaZoom / 100})`,
                   }}
                 >
@@ -980,7 +981,7 @@ function CompanyToolsContent() {
                 </div>
               </div>
 
-              <div className="md:col-span-3 bg-[#252525] border-l border-[#3D3D3D] p-3 space-y-2 text-[11px] font-mono">
+              <div className="lg:col-span-3 bg-[#252525] border-t lg:border-t-0 lg:border-l border-[#3D3D3D] p-3 space-y-2 text-[11px] font-mono">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] uppercase tracking-wider text-[#888] font-bold font-sans">
                     Inspect · {selectedLayer}
@@ -1057,8 +1058,8 @@ function CompanyToolsContent() {
             className="rounded-lg overflow-hidden border border-[#CFD9E0] shadow-md bg-[#F7F9FA] text-[#192532] font-sans"
             style={{ colorScheme: "light" }}
           >
-            <div className="bg-[#192532] text-white px-4 py-2.5 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-3">
+            <div className="bg-[#192532] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <span className="font-bold text-sm">Contentful</span>
                 <span className="text-[#8FA3B8]">Space: {ws?.projectTrack.id ?? "shopfast"}</span>
               </div>
@@ -1192,7 +1193,7 @@ function CompanyToolsContent() {
         {/* 4. REAL DB / POSTGRESQL CONSOLE (NEW) */}
         {activeTool === "db" && (
           <div className="rounded-lg overflow-hidden border border-[#2D3748] shadow-md bg-[#0F172A] text-[#E2E8F0] font-sans">
-            <div className="bg-[#1E293B] border-b border-[#334155] px-4 py-2.5 flex items-center justify-between text-xs">
+            <div className="bg-[#1E293B] border-b border-[#334155] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-[#38BDF8]">PostgreSQL Studio</span>
                 <span className="text-[#64748B]">/</span>
@@ -1204,7 +1205,7 @@ function CompanyToolsContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12">
-              <div className="md:col-span-4 bg-[#1E293B]/60 border-r border-[#334155] p-3 space-y-2 text-xs font-mono">
+              <div className="md:col-span-4 min-w-0 bg-[#1E293B]/60 border-b md:border-b-0 md:border-r border-[#334155] p-3 space-y-2 text-xs font-mono">
                 <div className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-bold font-sans">
                   Tables &amp; Indexes
                 </div>

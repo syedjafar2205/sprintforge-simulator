@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import React, { Suspense } from "react";
 import { ScreenLoaderProvider } from "../components/jellykit/ScreenLoader";
 import GlobalLoading from "./loading";
@@ -8,6 +8,17 @@ export const metadata: Metadata = {
   title: "RoleLoop · 100-Project Company Simulator",
   description:
     "RoleLoop: 100-Project, 14-Role engineering company simulator with mandatory role rotation and verified proof-of-work portfolios.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8f5ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#232321" },
+  ],
 };
 
 const themeInitScript = `
@@ -31,7 +42,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen antialiased">
+      <body className="min-h-dvh antialiased">
         <Suspense fallback={<GlobalLoading />}>
           <ScreenLoaderProvider>{children}</ScreenLoaderProvider>
         </Suspense>

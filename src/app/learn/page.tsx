@@ -487,13 +487,13 @@ export default function LearningHubPage() {
         {/* Phase 1..10 Dropdown + Topic Pills */}
         <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="phase-select">Select Phase (1–10):</Label>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 flex-1">
+              <Label htmlFor="phase-select" className="shrink-0">Select Phase (1–10):</Label>
               <select
                 id="phase-select"
                 value={phaseIdx}
                 onChange={(e) => selectPhase(Number(e.target.value))}
-                className="h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold"
+                className="h-10 sm:h-9 w-full sm:w-auto max-w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold"
               >
                 {track.phases.map((p, idx) => (
                   <option key={p.phaseNumber} value={idx}>
@@ -580,7 +580,7 @@ export default function LearningHubPage() {
                 </div>
 
                 {/* SVG Pipeline Flow Banner */}
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 overflow-x-auto">
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 overflow-x-auto touch-pan-x">
                   <svg
                     viewBox="0 0 760 112"
                     className="w-full min-w-[540px] h-auto"

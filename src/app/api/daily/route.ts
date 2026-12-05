@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import type { CiStatus, RoleId } from "../../../domain/types";
-import { checkRateLimit, isSafeHttpsUrl, sanitizeText } from "../../../domain/security";
+import {
+  checkRateLimit,
+  isSafeHttpsUrl,
+  readVerifiedSessionFromRequest,
+  sanitizeText,
+} from "../../../domain/security";
 import {
   advanceStudentDemoDay,
   getStudentDailyWorkspace,
@@ -11,8 +16,16 @@ import {
 
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
+  const hasCookie = (request.headers.get("cookie") ?? "").includes("sprintforge_session=");
+  const session = readVerifiedSessionFromRequest(request);
+  if (hasCookie && !session) {
+    return NextResponse.json({ error: "Invalid session cookie" }, { status: 401 });
+  }
   const { searchParams } = new URL(request.url);
-  const userId = searchParams.get("userId") ?? "u-fe-1";
+  const userId =
+    session?.type === "student"
+      ? session.id
+      : searchParams.get("userId") ?? "u-fe-1";
   try {
     return NextResponse.json(getStudentDailyWorkspace(userId));
   } catch (err) {
@@ -24,6 +37,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  await hydrateStoreFromPostgres();
+  const hasCookie = (request.headers.get("cookie") ?? "").includes("sprintforge_session=");
+  const session = readVerifiedSessionFromRequest(request);
+  if (hasCookie && !session) {
+    return NextResponse.json({ error: "Invalid session cookie" }, { status: 401 });
+  }
   try {
     const body = (await request.json()) as {
       action: "submit" | "advance_demo_day" | "switch_sandbox_role";
@@ -35,7 +54,10 @@ export async function POST(request: Request) {
       ciStatus?: CiStatus;
     };
 
-    if (!body.userId) {
+    const effectiveUserId =
+      session?.type === "student" ? session.id : body.userId;
+
+    if (!effectiveUserId) {
       return NextResponse.json({ error: "userId is required" }, { status: 400 });
     }
 
@@ -43,16 +65,16 @@ export async function POST(request: Request) {
       if (!body.roleId) {
         return NextResponse.json({ error: "roleId is required" }, { status: 400 });
       }
-      const workspace = switchSandboxRole(body.userId, body.roleId);
+      const workspace = switchSandboxRole(effectiveUserId, body.roleId);
       return NextResponse.json({ workspace });
     }
 
     if (body.action === "advance_demo_day") {
-      const workspace = advanceStudentDemoDay(body.userId);
+      const workspace = advanceStudentDemoDay(effectiveUserId);
       return NextResponse.json({ workspace });
     }
 
-    if (!checkRateLimit(`daily:${body.userId}`, 120, 60_000)) {
+    if (!checkRateLimit(`daily:${effectiveUserId}`, 120, 60_000)) {
       return NextResponse.json(
         { error: "Rate limit exceeded. Please wait a moment." },
         { status: 429 }
@@ -81,7 +103,7 @@ export async function POST(request: Request) {
         cleanPayload.prUrl = rawPayload.prUrl.trim();
       }
       const res = submitStudentDailyTask(
-        body.userId,
+        effectiveUserId,
         body.taskId,
         cleanPayload,
         body.ciStatus ?? "not_required",

@@ -22,6 +22,8 @@ export interface Institution {
   code: string;
   adminEmail: string;
   city: string;
+  seatLimit?: number;
+  planName?: string;
 }
 
 export type JellykitAccent =

@@ -23,9 +23,11 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 const SESSION_SECRET =
   process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
 
+export type SessionPrincipalType = "student" | "institute" | "superadmin";
+
 export function signSessionToken(payload: {
   id: string;
-  type: "student" | "institute";
+  type: SessionPrincipalType;
 }): string {
   const data = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const sig = crypto
@@ -37,7 +39,7 @@ export function signSessionToken(payload: {
 
 export function verifySessionToken(
   token: string
-): { id: string; type: "student" | "institute" } | null {
+): { id: string; type: SessionPrincipalType } | null {
   const [data, sig] = token.split(".");
   if (!data || !sig) return null;
   const expected = crypto
@@ -51,11 +53,24 @@ export function verifySessionToken(
   try {
     return JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as {
       id: string;
-      type: "student" | "institute";
+      type: SessionPrincipalType;
     };
   } catch {
     return null;
   }
+}
+
+export function readVerifiedSessionFromRequest(
+  request: Request
+): { id: string; type: SessionPrincipalType } | null {
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  const match = cookieHeader
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("sprintforge_session="));
+  if (!match) return null;
+  const rawToken = decodeURIComponent(match.slice("sprintforge_session=".length));
+  return verifySessionToken(rawToken);
 }
 
 export function sanitizeText(input: string, maxLength = 4000): string {

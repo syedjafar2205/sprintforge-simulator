@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readVerifiedSessionFromRequest } from "../../../domain/security";
 import {
   addInstituteMentorNote,
   bulkRegisterStudentsFromCsv,
@@ -8,8 +9,18 @@ import {
 
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (session?.type === "student") {
+    return NextResponse.json(
+      { error: "Student accounts cannot access Institute Portal" },
+      { status: 403 }
+    );
+  }
   const { searchParams } = new URL(request.url);
-  const institutionId = searchParams.get("institutionId") ?? "inst-vit";
+  const institutionId =
+    session?.type === "institute"
+      ? session.id
+      : searchParams.get("institutionId") ?? "inst-vit";
   const search = searchParams.get("search") ?? undefined;
   const roleFilter = searchParams.get("roleFilter") ?? undefined;
   const statusFilter =
@@ -41,6 +52,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (session?.type === "student") {
+    return NextResponse.json(
+      { error: "Student accounts cannot modify Institute data" },
+      { status: 403 }
+    );
+  }
   try {
     const body = (await request.json()) as {
       action: "bulk_import" | "mentor_note";
@@ -49,7 +68,10 @@ export async function POST(request: Request) {
       studentId?: string;
       note?: string;
     };
-    const institutionId = body.institutionId ?? "inst-vit";
+    const institutionId =
+      session?.type === "institute"
+        ? session.id
+        : body.institutionId ?? "inst-vit";
 
     if (body.action === "bulk_import") {
       if (!body.csvText?.trim()) {

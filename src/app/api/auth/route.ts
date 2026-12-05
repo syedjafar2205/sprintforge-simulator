@@ -28,18 +28,58 @@ export async function POST(request: Request) {
   await hydrateStoreFromPostgres();
   try {
     const body = (await request.json()) as {
-      action: "register_student" | "login_student" | "login_institute" | "logout";
+      action:
+        | "register_student"
+        | "login_student"
+        | "login_institute"
+        | "demo_login"
+        | "login_superadmin"
+        | "logout";
       name?: string;
       email?: string;
       password?: string;
       githubUsername?: string;
       institutionCode?: string;
       adminEmail?: string;
+      userId?: string;
+      secret?: string;
     };
 
     if (body.action === "logout") {
       const res = NextResponse.json({ ok: true });
       res.cookies.delete("sprintforge_session");
+      return res;
+    }
+
+    if (body.action === "demo_login") {
+      const targetId = body.userId === "u-real-demo" ? "u-real-demo" : "u-fe-1";
+      const demo = listUsers().find((u) => u.id === targetId);
+      if (!demo) {
+        return NextResponse.json({ error: "Demo account not found" }, { status: 404 });
+      }
+      const res = NextResponse.json({ user: stripPassword(demo) });
+      res.cookies.set(
+        "sprintforge_session",
+        signSessionToken({ id: demo.id, type: "student" }),
+        { httpOnly: true, sameSite: "lax", path: "/" }
+      );
+      return res;
+    }
+
+    if (body.action === "login_superadmin") {
+      const expected =
+        process.env.ADMIN_SECRET ??
+        process.env.SESSION_SECRET ??
+        "sprintforge-admin-2026";
+      if (!body.secret || body.secret.trim() !== expected) {
+        return NextResponse.json({ error: "Invalid Super-Admin key" }, { status: 401 });
+      }
+      const res = NextResponse.json({ ok: true });
+      res.cookies.set(
+        "sprintforge_session",
+        signSessionToken({ id: "superadmin", type: "superadmin" }),
+        { httpOnly: true, sameSite: "lax", path: "/" }
+      );
       return res;
     }
 

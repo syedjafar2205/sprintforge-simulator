@@ -1,7 +1,11 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import { loadStateFromPostgres, saveStateToPostgres } from "./pg-adapter";
+import {
+  loadStateFromPostgres,
+  saveStateToPostgres,
+  saveStudentProgressRow,
+} from "./pg-adapter";
 import {
   clearFailedLogins,
   hashPassword,
@@ -289,7 +293,7 @@ let pgHydrated = false;
 export async function hydrateStoreFromPostgres(): Promise<void> {
   if (IS_TEST || pgHydrated || !process.env.DATABASE_URL) return;
   pgHydrated = true;
-  const remote = await loadStateFromPostgres<StoreState>();
+  const remote = await loadStateFromPostgres();
   if (remote) {
     globalForStore.__sprintSimStore = remote;
   } else {
@@ -431,8 +435,12 @@ export function submitStudentDailyTask(
       `Advanced to Project ${result.advancedTo.projectNumber} · Sprint ${result.advancedTo.sprintNumber}`,
       `Your active role is now ${ROLE_CATALOG[result.advancedTo.roleId].name}.`
     );
+    persistState(state);
+  } else if (process.env.DATABASE_URL) {
+    persistSingleStudentProgress(userId);
+  } else {
+    persistState(state);
   }
-  persistState(state);
   return {
     ...result,
     workspace: getStudentDailyWorkspace(userId),
@@ -449,6 +457,7 @@ export function advanceStudentDemoDay(userId: string) {
     Boolean(user.isDemoAdvanceEnabled)
   );
   state.studentProgress[userId] = next;
+  persistSingleStudentProgress(userId);
   return getStudentDailyWorkspace(userId);
 }
 
@@ -499,6 +508,18 @@ export function registerStudent(input: {
   if (!institution) {
     throw new Error(
       `Invalid institution code "${input.institutionCode}". Ask your college for the company-provided code (e.g., VIT-2026 or SRM-2026).`
+    );
+  }
+
+  const maxSeats = institution.seatLimit ?? 500;
+  const usedSeats = state.users.filter(
+    (u) =>
+      u.userType === "student" &&
+      (u.institutionId === institution.id || u.college === institution.name)
+  ).length;
+  if (usedSeats >= maxSeats) {
+    throw new Error(
+      `Seat limit (${maxSeats}) reached for ${institution.name}. Ask your placement cell to upgrade seats.`
     );
   }
 
@@ -1304,4 +1325,72 @@ export function getPortfolioByUsername(githubUsername: string) {
     reliabilityScore,
     verificationHash,
   };
+}
+
+export function getSuperAdminOverview() {
+  const state = getState();
+  const institutions = state.institutions.map((inst) => {
+    const studentCount = state.users.filter(
+      (u) =>
+        u.userType === "student" &&
+        (u.institutionId === inst.id || u.college === inst.name)
+    ).length;
+    const squadCount = state.groups.filter((g) => g.institutionId === inst.id).length;
+    return {
+      ...inst,
+      seatLimit: inst.seatLimit ?? 500,
+      planName: inst.planName ?? "Enterprise Campus",
+      studentCount,
+      squadCount,
+    };
+  });
+
+  return {
+    totalInstitutions: institutions.length,
+    totalStudents: state.users.filter((u) => u.userType === "student").length,
+    totalSquads: state.groups.length,
+    institutions,
+  };
+}
+
+export function createCommercialInstitution(input: {
+  name: string;
+  code: string;
+  adminEmail: string;
+  city: string;
+  seatLimit?: number;
+  planName?: string;
+}): Institution {
+  const state = getState();
+  const cleanCode = input.code.trim().toUpperCase();
+  if (!input.name.trim() || !cleanCode || !input.adminEmail.includes("@")) {
+    throw new Error("Valid institution name, code, and admin email are required");
+  }
+  const exists = state.institutions.some(
+    (i) => i.code.toUpperCase() === cleanCode
+  );
+  if (exists) {
+    throw new Error(`Institution code "${cleanCode}" already exists`);
+  }
+
+  const inst: Institution = {
+    id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    name: input.name.trim(),
+    code: cleanCode,
+    adminEmail: input.adminEmail.trim().toLowerCase(),
+    city: input.city.trim() || "India",
+    seatLimit: Math.max(10, Number(input.seatLimit) || 500),
+    planName: input.planName?.trim() || "Commercial Campus License",
+  };
+  state.institutions.push(inst);
+  persistState(state);
+  return inst;
+}
+
+export function persistSingleStudentProgress(userId: string): void {
+  const state = getState();
+  const prog = state.studentProgress[userId];
+  if (prog && process.env.DATABASE_URL && !IS_TEST) {
+    void saveStudentProgressRow(userId, prog);
+  }
 }

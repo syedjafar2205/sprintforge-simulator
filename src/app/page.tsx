@@ -41,11 +41,12 @@ export default function LobbyPage() {
   const [studentEmail, setStudentEmail] = useState("");
   const [studentPassword, setStudentPassword] = useState("");
   const [studentGithub, setStudentGithub] = useState("");
-  const [studentInstCode, setStudentInstCode] = useState("VIT-2026");
+  const [studentInstCode, setStudentInstCode] = useState("");
+  const [showDemoOptions, setShowDemoOptions] = useState(false);
 
   // Institute Login fields (provisioned by company)
-  const [instCode, setInstCode] = useState("VIT-2026");
-  const [instEmail, setInstEmail] = useState("placement@vit.ac.in");
+  const [instCode, setInstCode] = useState("");
+  const [instEmail, setInstEmail] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Lobby state
@@ -192,8 +193,14 @@ export default function LobbyPage() {
     router.push("/institute");
   }
 
-  function handleDemoStudent(userId: "u-real-demo" | "u-fe-1") {
-    const demo = demoUsers.find((u) => u.id === userId) ?? demoUsers[0];
+  async function handleDemoStudent(userId: "u-real-demo" | "u-fe-1") {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "demo_login", userId }),
+    });
+    const data = (await res.json()) as { user?: User };
+    const demo = data.user ?? demoUsers.find((u) => u.id === userId) ?? demoUsers[0];
     if (!demo) return;
     setCurrentUser(demo);
     localStorage.setItem("sprintforge_user", JSON.stringify(demo));
@@ -494,23 +501,35 @@ export default function LobbyPage() {
                   )}
 
                   <div className="pt-3 border-t border-[var(--line-soft)] space-y-2">
-                    <Label>2 Demo Modes</Label>
-                    <Button
-                      size="sm"
-                      variant="accent"
-                      accentColor="acid"
-                      onClick={() => handleDemoStudent("u-real-demo")}
-                      className="w-full"
+                    <button
+                      type="button"
+                      onClick={() => setShowDemoOptions((v) => !v)}
+                      className="text-xs font-bold text-[var(--ink-2)] underline"
                     >
-                      Demo 1: Real Student (Strict Concept)
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => handleDemoStudent("u-fe-1")}
-                      className="w-full"
-                    >
-                      Demo 2: Full Sandbox Tester (All Roles + Next Day)
-                    </Button>
+                      {showDemoOptions
+                        ? "Hide Product Demo Preview"
+                        : "Evaluator / College Preview? Try Interactive Demo →"}
+                    </button>
+                    {showDemoOptions && (
+                      <div className="space-y-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="accent"
+                          accentColor="acid"
+                          onClick={() => void handleDemoStudent("u-real-demo")}
+                          className="w-full"
+                        >
+                          Demo 1: Real Student (Strict 14-Role Rotation)
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => void handleDemoStudent("u-fe-1")}
+                          className="w-full"
+                        >
+                          Demo 2: Full Sandbox Tester (All Roles + Next Day)
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -563,6 +582,19 @@ export default function LobbyPage() {
                   </form>
                 </div>
               )}
+              <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-3)]">
+                <div className="flex gap-3">
+                  <Link href="/terms" className="hover:underline">
+                    Terms of Service
+                  </Link>
+                  <Link href="/privacy" className="hover:underline">
+                    Privacy Policy
+                  </Link>
+                </div>
+                <Link href="/admin" className="hover:underline">
+                  Company Admin
+                </Link>
+              </div>
             </Card>
           </div>
         </main>

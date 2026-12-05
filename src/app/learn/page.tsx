@@ -40,12 +40,16 @@ export default function LearningHubPage() {
   const [currentProjectName, setCurrentProjectName] = useState("ShopFast Commerce (Project 1)");
 
   useEffect(() => {
-    const saved = localStorage.getItem("sprintforge_user");
-    const userId = saved ? (JSON.parse(saved) as User).id : "u-fe-1";
-    void fetch(`/api/daily?userId=${encodeURIComponent(userId)}`)
-      .then((r) => r.json())
-      .then((d: { projectTrack?: { displayName?: string } }) => {
-        if (d.projectTrack?.displayName) {
+    void fetch("/api/daily")
+      .then((r) => {
+        if (r.status === 401 || r.status === 403) {
+          window.location.href = "/?login=required";
+          return null;
+        }
+        return r.json();
+      })
+      .then((d: { projectTrack?: { displayName?: string } } | null) => {
+        if (d?.projectTrack?.displayName) {
           setCurrentProjectName(d.projectTrack.displayName);
         }
       })

@@ -616,6 +616,10 @@ export function loginStudent(email: string, password?: string): User {
     recordFailedLogin(email);
     throw new Error("Incorrect password.");
   }
+  if (!user.passwordHash && password && password.length >= 6) {
+    user.passwordHash = hashPassword(password);
+    persistState(state);
+  }
   clearFailedLogins(email);
   return user;
 }

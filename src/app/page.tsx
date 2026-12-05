@@ -48,6 +48,7 @@ export default function LobbyPage() {
   const [instCode, setInstCode] = useState("");
   const [instEmail, setInstEmail] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
+  const [loginRequiredNotice, setLoginRequiredNotice] = useState(false);
 
   // Lobby state
   const [assignedInfo, setAssignedInfo] = useState<{
@@ -73,38 +74,89 @@ export default function LobbyPage() {
   const [error, setError] = useState<string | null>(null);
 
   async function loadGroups() {
-    const res = await fetch("/api/groups");
-    const data = (await res.json()) as { groups: Group[]; users: User[] };
-    setGroups(data.groups ?? []);
-    setDemoUsers(data.users ?? []);
-    const saved = localStorage.getItem("sprintforge_user");
-    if (saved) {
-      const parsed = JSON.parse(saved) as User;
-      setCurrentUser(parsed);
-      void fetch(`/api/daily?userId=${encodeURIComponent(parsed.id)}`)
-        .then((r) => r.json())
-        .then((d: {
-          progress?: { roleId: RoleId };
-          roleDef?: { name: string; color: "yellow" | "lavender" | "orange" | "blue" | "mint" | "pink" | "coral" | "cyan" | "acid" };
-          projectTrack?: { displayName: string };
-          canChooseRole?: boolean;
-        }) => {
+    try {
+      const authRes = await fetch("/api/auth");
+      const authJson = (await authRes.json()) as {
+        authenticated: boolean;
+        type?: "student" | "institute" | "superadmin";
+        user?: User;
+        institution?: Institution;
+      };
+
+      if (!authJson.authenticated) {
+        localStorage.removeItem("sprintforge_user");
+        localStorage.removeItem("sprintforge_institute");
+        setCurrentUser(null);
+        setAuthChecked(true);
+        return;
+      }
+
+      if (authJson.type === "institute" && authJson.institution) {
+        localStorage.setItem(
+          "sprintforge_institute",
+          JSON.stringify(authJson.institution)
+        );
+        router.replace("/institute");
+        return;
+      }
+
+      if (authJson.type === "student" && authJson.user) {
+        setCurrentUser(authJson.user);
+        localStorage.setItem("sprintforge_user", JSON.stringify(authJson.user));
+
+        const [grpRes, dailyRes] = await Promise.all([
+          fetch("/api/groups"),
+          fetch("/api/daily"),
+        ]);
+        if (grpRes.ok) {
+          const data = (await grpRes.json()) as { groups: Group[]; users: User[] };
+          setGroups(data.groups ?? []);
+          setDemoUsers(data.users ?? []);
+        }
+        if (dailyRes.ok) {
+          const d = (await dailyRes.json()) as {
+            progress?: { roleId: RoleId };
+            roleDef?: {
+              name: string;
+              color:
+                | "yellow"
+                | "lavender"
+                | "orange"
+                | "blue"
+                | "mint"
+                | "pink"
+                | "coral"
+                | "cyan"
+                | "acid";
+            };
+            projectTrack?: { displayName: string };
+            canChooseRole?: boolean;
+          };
           if (d.progress?.roleId && d.roleDef) {
             setActiveDailyRole({
               roleId: d.progress.roleId,
               roleName: d.roleDef.name,
               roleColor: d.roleDef.color,
-              projectDisplayName: d.projectTrack?.displayName ?? "Squad Alpha · ShopFast",
+              projectDisplayName:
+                d.projectTrack?.displayName ?? "Squad Alpha · ShopFast",
               canChooseRole: Boolean(d.canChooseRole),
             });
           }
-        })
-        .catch(() => {});
+        }
+      }
+    } catch {
+      setCurrentUser(null);
     }
     setAuthChecked(true);
   }
 
   useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.location.search.includes("login=required")
+    ) {
+      setLoginRequiredNotice(true);
+    }
     void loadGroups();
   }, []);
 
@@ -316,16 +368,26 @@ export default function LobbyPage() {
               </div>
 
               <div className="space-y-2 pt-4 border-t-2 border-[var(--ink)]">
-                <Label>Demo Institution Codes (Provisioned)</Label>
+                <Label>Verified Enterprise Access</Label>
                 <div className="flex flex-wrap gap-2">
-                  <Mark color="surface">VIT-2026</Mark>
-                  <Mark color="surface">SRM-2026</Mark>
+                  <Mark color="surface">14-Role Rotation</Mark>
+                  <Mark color="surface">Signed Session Auth</Mark>
+                  <Mark color="surface">Verified Proof Portfolio</Mark>
                 </div>
               </div>
             </Card>
 
             {/* Right Auth Card: 2 Options (Student | Institute) */}
             <Card className="p-6 lg:p-8 space-y-5">
+              {loginRequiredNotice && (
+                <Card
+                  variant="accent"
+                  accentColor="coral"
+                  className="p-3 text-xs font-extrabold"
+                >
+                  Authentication Required — Please sign in to access SprintForge.
+                </Card>
+              )}
               {/* 2-Option Selector: Student vs Institute */}
               <div className="grid grid-cols-2 gap-2">
                 <Button
@@ -414,7 +476,8 @@ export default function LobbyPage() {
                         <Input
                           id="st-pass"
                           type="password"
-                          placeholder="Create a password"
+                          minLength={8}
+                          placeholder="Min 8 chars with letter + number"
                           value={studentPassword}
                           onChange={(e) => setStudentPassword(e.target.value)}
                           required
@@ -480,6 +543,7 @@ export default function LobbyPage() {
                           placeholder="Enter password"
                           value={studentPassword}
                           onChange={(e) => setStudentPassword(e.target.value)}
+                          required
                         />
                       </div>
                       {authError && (

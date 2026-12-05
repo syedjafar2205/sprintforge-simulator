@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Kanban, Layers, Loader2, Map, Menu, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { Label, Mark, ThemeToggle } from "./ui";
 
@@ -90,12 +90,11 @@ export function AppShell({
     const saved = localStorage.getItem("sprintforge_user");
     const parsed = saved ? (JSON.parse(saved) as User) : null;
     setSavedUser(parsed);
-    const userId = parsed?.id ?? "u-fe-1";
-    void fetch(`/api/notifications?userId=${encodeURIComponent(userId)}`)
-      .then((r) => r.json())
-      .then((d: { notifications?: AppNotification[] }) =>
-        setNotifications(d.notifications ?? [])
-      )
+    void fetch("/api/notifications")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { notifications?: AppNotification[] } | null) => {
+        if (d) setNotifications(d.notifications ?? []);
+      })
       .catch(() => {});
   }, [pathname]);
 
@@ -105,18 +104,27 @@ export function AppShell({
     const next = !notifOpen;
     setNotifOpen(next);
     if (next && unreadCount > 0) {
-      const saved = localStorage.getItem("sprintforge_user");
-      const userId = saved ? (JSON.parse(saved) as User).id : "u-fe-1";
       const res = await fetch("/api/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({}),
       });
       if (res.ok) {
         const d = (await res.json()) as { notifications?: AppNotification[] };
         setNotifications(d.notifications ?? []);
       }
     }
+  }
+
+  async function handleUniversalSignOut() {
+    localStorage.removeItem("sprintforge_user");
+    localStorage.removeItem("sprintforge_institute");
+    await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    });
+    window.location.href = "/";
   }
 
   const effectivePortfolioUsername =
@@ -297,6 +305,17 @@ export function AppShell({
               </div>
             )}
             <ThemeToggle />
+            {pathname !== "/" && (
+              <button
+                type="button"
+                onClick={() => void handleUniversalSignOut()}
+                className="btn press !h-9 !px-2.5 text-xs font-bold"
+                title="Sign Out"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            )}
           </div>
         </header>
 

@@ -16,16 +16,14 @@ import {
 
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
-  const hasCookie = (request.headers.get("cookie") ?? "").includes("sprintforge_session=");
   const session = readVerifiedSessionFromRequest(request);
-  if (hasCookie && !session) {
-    return NextResponse.json({ error: "Invalid session cookie" }, { status: 401 });
+  if (!session || session.type !== "student") {
+    return NextResponse.json(
+      { error: "Student authentication required" },
+      { status: 401 }
+    );
   }
-  const { searchParams } = new URL(request.url);
-  const userId =
-    session?.type === "student"
-      ? session.id
-      : searchParams.get("userId") ?? "u-fe-1";
+  const userId = session.id;
   try {
     return NextResponse.json(getStudentDailyWorkspace(userId));
   } catch (err) {
@@ -38,15 +36,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   await hydrateStoreFromPostgres();
-  const hasCookie = (request.headers.get("cookie") ?? "").includes("sprintforge_session=");
   const session = readVerifiedSessionFromRequest(request);
-  if (hasCookie && !session) {
-    return NextResponse.json({ error: "Invalid session cookie" }, { status: 401 });
+  if (!session || session.type !== "student") {
+    return NextResponse.json(
+      { error: "Student authentication required" },
+      { status: 401 }
+    );
   }
   try {
     const body = (await request.json()) as {
       action: "submit" | "advance_demo_day" | "switch_sandbox_role";
-      userId: string;
+      userId?: string;
       taskId?: string;
       subItemId?: string;
       roleId?: RoleId;
@@ -54,8 +54,7 @@ export async function POST(request: Request) {
       ciStatus?: CiStatus;
     };
 
-    const effectiveUserId =
-      session?.type === "student" ? session.id : body.userId;
+    const effectiveUserId = session.id;
 
     if (!effectiveUserId) {
       return NextResponse.json({ error: "userId is required" }, { status: 400 });

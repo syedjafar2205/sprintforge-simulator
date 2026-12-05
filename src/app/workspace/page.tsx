@@ -144,13 +144,12 @@ function StrictRoleDailyWorkspaceContent() {
   }, [searchParams]);
 
   const loadWorkspace = useCallback(async () => {
-    const saved = localStorage.getItem("sprintforge_user");
-    if (!saved) {
-      router.push("/");
+    const res = await fetch("/api/daily");
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem("sprintforge_user");
+      router.replace("/?login=required");
       return;
     }
-    const user = JSON.parse(saved) as User;
-    const res = await fetch(`/api/daily?userId=${encodeURIComponent(user.id)}`);
     if (res.ok) {
       const json = (await res.json()) as DailyWorkspacePayload;
       setData(json);

@@ -98,6 +98,11 @@ export default function InstituteDashboardPage() {
         limit: "12",
       });
       const res = await fetch(`/api/institute?${params.toString()}`);
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("sprintforge_institute");
+        router.replace("/?login=required");
+        return;
+      }
       if (res.ok) {
         const json = (await res.json()) as InstitutePayload;
         setData(json);

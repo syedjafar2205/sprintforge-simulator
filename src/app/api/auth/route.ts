@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
-import { signSessionToken } from "../../../domain/security";
+import {
+  checkRateLimit,
+  DEFAULT_SESSION_TTL_MS,
+  isStrongPassword,
+  readVerifiedSessionFromRequest,
+  signSessionToken,
+  timingSafeSecretEquals,
+} from "../../../domain/security";
 import type { User } from "../../../domain/types";
 import {
   hydrateStoreFromPostgres,
@@ -10,22 +17,70 @@ import {
   registerStudent,
 } from "../../../repositories/store";
 
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
+};
+
 function stripPassword(user: User): Omit<User, "passwordHash"> {
   const safe = { ...user };
   delete safe.passwordHash;
   return safe;
 }
 
-export async function GET() {
+/**
+ * Returns ONLY the caller's verified session identity (no public user enumeration).
+ */
+export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ authenticated: false });
+  }
+
+  if (session.type === "student") {
+    const user = listUsers().find((u) => u.id === session.id);
+    if (!user) {
+      const res = NextResponse.json({ authenticated: false });
+      res.cookies.delete("sprintforge_session");
+      return res;
+    }
+    return NextResponse.json({
+      authenticated: true,
+      type: "student",
+      user: stripPassword(user),
+    });
+  }
+
+  if (session.type === "institute") {
+    const institution = listInstitutions().find((i) => i.id === session.id);
+    if (!institution) {
+      const res = NextResponse.json({ authenticated: false });
+      res.cookies.delete("sprintforge_session");
+      return res;
+    }
+    return NextResponse.json({
+      authenticated: true,
+      type: "institute",
+      institution,
+    });
+  }
+
   return NextResponse.json({
-    users: listUsers().map(stripPassword),
-    institutions: listInstitutions(),
+    authenticated: true,
+    type: "superadmin",
   });
 }
 
 export async function POST(request: Request) {
   await hydrateStoreFromPostgres();
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "local-client";
+
   try {
     const body = (await request.json()) as {
       action:
@@ -51,6 +106,13 @@ export async function POST(request: Request) {
       return res;
     }
 
+    if (!checkRateLimit(`auth-post:${ip}`, 15, 60_000)) {
+      return NextResponse.json(
+        { error: "Too many login attempts. Please wait 1 minute." },
+        { status: 429 }
+      );
+    }
+
     if (body.action === "demo_login") {
       const targetId = body.userId === "u-real-demo" ? "u-real-demo" : "u-fe-1";
       const demo = listUsers().find((u) => u.id === targetId);
@@ -61,7 +123,7 @@ export async function POST(request: Request) {
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: demo.id, type: "student" }),
-        { httpOnly: true, sameSite: "lax", path: "/" }
+        COOKIE_OPTIONS
       );
       return res;
     }
@@ -71,14 +133,14 @@ export async function POST(request: Request) {
         process.env.ADMIN_SECRET ??
         process.env.SESSION_SECRET ??
         "sprintforge-admin-2026";
-      if (!body.secret || body.secret.trim() !== expected) {
+      if (!body.secret || !timingSafeSecretEquals(body.secret.trim(), expected)) {
         return NextResponse.json({ error: "Invalid Super-Admin key" }, { status: 401 });
       }
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: "superadmin", type: "superadmin" }),
-        { httpOnly: true, sameSite: "lax", path: "/" }
+        COOKIE_OPTIONS
       );
       return res;
     }
@@ -87,6 +149,15 @@ export async function POST(request: Request) {
       if (!body.name || !body.email || !body.institutionCode) {
         return NextResponse.json(
           { error: "Student name, email, and institution code are required" },
+          { status: 400 }
+        );
+      }
+      if (!body.password || !isStrongPassword(body.password)) {
+        return NextResponse.json(
+          {
+            error:
+              "Password must be at least 8 characters and contain at least one letter and one number.",
+          },
           { status: 400 }
         );
       }
@@ -104,21 +175,24 @@ export async function POST(request: Request) {
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: result.user.id, type: "student" }),
-        { httpOnly: true, sameSite: "lax", path: "/" }
+        COOKIE_OPTIONS
       );
       return res;
     }
 
     if (body.action === "login_student") {
-      if (!body.email) {
-        return NextResponse.json({ error: "Email is required" }, { status: 400 });
+      if (!body.email || !body.password) {
+        return NextResponse.json(
+          { error: "Both email and password are required" },
+          { status: 400 }
+        );
       }
       const user = loginStudent(body.email, body.password);
       const res = NextResponse.json({ user: stripPassword(user) });
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: user.id, type: "student" }),
-        { httpOnly: true, sameSite: "lax", path: "/" }
+        COOKIE_OPTIONS
       );
       return res;
     }
@@ -138,7 +212,7 @@ export async function POST(request: Request) {
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: institution.id, type: "institute" }),
-        { httpOnly: true, sameSite: "lax", path: "/" }
+        COOKIE_OPTIONS
       );
       return res;
     }

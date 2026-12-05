@@ -10,15 +10,15 @@ import {
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
-  if (session?.type === "student") {
+  if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json(
-      { error: "Student accounts cannot access Institute Portal" },
-      { status: 403 }
+      { error: "Institute authentication required" },
+      { status: 401 }
     );
   }
   const { searchParams } = new URL(request.url);
   const institutionId =
-    session?.type === "institute"
+    session.type === "institute"
       ? session.id
       : searchParams.get("institutionId") ?? "inst-vit";
   const search = searchParams.get("search") ?? undefined;
@@ -54,10 +54,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
-  if (session?.type === "student") {
+  if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json(
-      { error: "Student accounts cannot modify Institute data" },
-      { status: 403 }
+      { error: "Institute authentication required" },
+      { status: 401 }
     );
   }
   try {
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       note?: string;
     };
     const institutionId =
-      session?.type === "institute"
+      session.type === "institute"
         ? session.id
         : body.institutionId ?? "inst-vit";
 

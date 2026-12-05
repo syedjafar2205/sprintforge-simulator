@@ -5,12 +5,15 @@ import {
   hashPassword,
   isAccountLocked,
   isSafeHttpsUrl,
+  isStrongPassword,
   recordFailedLogin,
   sanitizeText,
   signSessionToken,
+  timingSafeSecretEquals,
   verifyPassword,
   verifySessionToken,
 } from "../../src/domain/security";
+import { verifyEdgeSessionToken } from "../../src/domain/edge-security";
 
 describe("Application security hardening", () => {
   it("strips script/HTML tags and javascript: schemes from text input", () => {
@@ -54,5 +57,33 @@ describe("Application security hardening", () => {
     expect(isAccountLocked(email)).toBe(true);
     clearFailedLogins(email);
     expect(isAccountLocked(email)).toBe(false);
+  });
+
+  it("rejects expired session tokens and verifies tokens via Edge Web Crypto", async () => {
+    const expired = signSessionToken({ id: "u-9", type: "student" }, -1000);
+    expect(verifySessionToken(expired)).toBeNull();
+    expect(
+      await verifyEdgeSessionToken(
+        expired,
+        process.env.SESSION_SECRET ?? "sprintforge-local-session-secret"
+      )
+    ).toBeNull();
+
+    const valid = signSessionToken({ id: "u-9", type: "student" }, 60_000);
+    expect(
+      await verifyEdgeSessionToken(
+        valid,
+        process.env.SESSION_SECRET ?? "sprintforge-local-session-secret"
+      )
+    ).toEqual({ id: "u-9", type: "student" });
+  });
+
+  it("enforces strong passwords and constant-time secret comparison", () => {
+    expect(isStrongPassword("short1")).toBe(false);
+    expect(isStrongPassword("alllettersonly")).toBe(false);
+    expect(isStrongPassword("StrongPass99")).toBe(true);
+
+    expect(timingSafeSecretEquals("my-admin-key", "my-admin-key")).toBe(true);
+    expect(timingSafeSecretEquals("my-admin-key", "wrong-key")).toBe(false);
   });
 });

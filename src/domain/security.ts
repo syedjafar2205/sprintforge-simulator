@@ -25,11 +25,32 @@ const SESSION_SECRET =
 
 export type SessionPrincipalType = "student" | "institute" | "superadmin";
 
-export function signSessionToken(payload: {
-  id: string;
-  type: SessionPrincipalType;
-}): string {
-  const data = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+export const DEFAULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+export function isStrongPassword(password: string): boolean {
+  if (!password || password.length < 8 || password.length > 128) return false;
+  return /[a-zA-Z]/.test(password) && /[0-9]/.test(password);
+}
+
+export function timingSafeSecretEquals(input: string, expected: string): boolean {
+  const a = crypto.createHash("sha256").update(input).digest();
+  const b = crypto.createHash("sha256").update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function signSessionToken(
+  payload: {
+    id: string;
+    type: SessionPrincipalType;
+  },
+  ttlMs = DEFAULT_SESSION_TTL_MS
+): string {
+  const fullPayload = {
+    id: payload.id,
+    type: payload.type,
+    exp: Date.now() + ttlMs,
+  };
+  const data = Buffer.from(JSON.stringify(fullPayload), "utf8").toString("base64url");
   const sig = crypto
     .createHmac("sha256", SESSION_SECRET)
     .update(data)
@@ -51,10 +72,16 @@ export function verifySessionToken(
     return null;
   }
   try {
-    return JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as {
-      id: string;
-      type: SessionPrincipalType;
+    const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as {
+      id?: string;
+      type?: SessionPrincipalType;
+      exp?: number;
     };
+    if (!parsed.id || !parsed.type) return null;
+    if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
+      return null;
+    }
+    return { id: parsed.id, type: parsed.type };
   } catch {
     return null;
   }

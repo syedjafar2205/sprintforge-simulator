@@ -1,23 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { checkRateLimit } from "./domain/edge-security";
+import { checkRateLimit, verifyEdgeSessionToken } from "./domain/edge-security";
 
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+const SESSION_SECRET =
+  process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
 
-  if (pathname.startsWith("/api/")) {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      "local-client";
-    if (!checkRateLimit(`global:${ip}`, 300, 60_000)) {
-      return NextResponse.json(
-        { error: "Too many requests. Please slow down." },
-        { status: 429 }
-      );
-    }
-  }
-
-  const response = NextResponse.next();
+function applySecurityHeaders(response: NextResponse): NextResponse {
+  response.headers.set(
+    "Strict-Transport-Security",
+    "max-age=63072000; includeSubDomains; preload"
+  );
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -25,7 +17,105 @@ export function middleware(request: NextRequest) {
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()"
   );
+  response.headers.set(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self';"
+  );
   return response;
+}
+
+function isPublicPage(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/terms" ||
+    pathname === "/privacy" ||
+    pathname === "/admin" ||
+    pathname.startsWith("/portfolio/")
+  );
+}
+
+function isPublicApi(pathname: string): boolean {
+  return pathname === "/api/auth" || pathname === "/api/webhooks/github";
+}
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "local-client";
+
+  if (pathname.startsWith("/api/")) {
+    const limit = pathname === "/api/auth" && request.method === "POST" ? 15 : 240;
+    if (!checkRateLimit(`api:${pathname === "/api/auth" ? "auth" : "gen"}:${ip}`, limit, 60_000)) {
+      return applySecurityHeaders(
+        NextResponse.json(
+          { error: "Too many requests. Please wait a minute and try again." },
+          { status: 429 }
+        )
+      );
+    }
+
+    if (!isPublicApi(pathname)) {
+      const rawCookie = request.cookies.get("sprintforge_session")?.value;
+      const session = await verifyEdgeSessionToken(rawCookie, SESSION_SECRET);
+      if (!session) {
+        return applySecurityHeaders(
+          NextResponse.json(
+            { error: "Authentication required. Please log in." },
+            { status: 401 }
+          )
+        );
+      }
+      if (pathname.startsWith("/api/admin") && session.type !== "superadmin") {
+        return applySecurityHeaders(
+          NextResponse.json({ error: "Super-Admin access required" }, { status: 403 })
+        );
+      }
+      if (
+        pathname.startsWith("/api/institute") &&
+        session.type !== "institute" &&
+        session.type !== "superadmin"
+      ) {
+        return applySecurityHeaders(
+          NextResponse.json({ error: "Institute access required" }, { status: 403 })
+        );
+      }
+    }
+
+    return applySecurityHeaders(NextResponse.next());
+  }
+
+  // Page routes: enforce mandatory login on all non-public URLs
+  if (!isPublicPage(pathname)) {
+    const rawCookie = request.cookies.get("sprintforge_session")?.value;
+    const session = await verifyEdgeSessionToken(rawCookie, SESSION_SECRET);
+
+    if (!session) {
+      const loginUrl = new URL("/?login=required", request.url);
+      const res = NextResponse.redirect(loginUrl);
+      res.cookies.delete("sprintforge_session");
+      return applySecurityHeaders(res);
+    }
+
+    // Strict role-based page boundaries
+    if (pathname.startsWith("/institute") && session.type === "student") {
+      return applySecurityHeaders(
+        NextResponse.redirect(new URL("/workspace", request.url))
+      );
+    }
+    if (
+      (pathname.startsWith("/workspace") ||
+        pathname.startsWith("/tools") ||
+        pathname.startsWith("/learn")) &&
+      session.type === "institute"
+    ) {
+      return applySecurityHeaders(
+        NextResponse.redirect(new URL("/institute", request.url))
+      );
+    }
+  }
+
+  return applySecurityHeaders(NextResponse.next());
 }
 
 export const config = {

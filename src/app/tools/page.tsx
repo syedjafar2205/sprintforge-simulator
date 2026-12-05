@@ -253,11 +253,16 @@ function CompanyToolsContent() {
   }
 
   useEffect(() => {
-    const saved = localStorage.getItem("sprintforge_user");
-    const userId = saved ? (JSON.parse(saved) as User).id : "u-fe-1";
-    void fetch(`/api/daily?userId=${encodeURIComponent(userId)}`)
-      .then((r) => r.json())
-      .then((data: DailyWorkspacePayload) => {
+    void fetch("/api/daily")
+      .then((r) => {
+        if (r.status === 401 || r.status === 403) {
+          window.location.href = "/?login=required";
+          return null;
+        }
+        return r.json();
+      })
+      .then((data: DailyWorkspacePayload | null) => {
+        if (!data) return;
         setWs(data);
         const fullAccess =
           Boolean(data.user.isSandboxTester) || canChooseRoleFreely(data.progress);

@@ -1,0 +1,58 @@
+import crypto from "crypto";
+import { NextResponse } from "next/server";
+import { updateSubtaskCiByPrUrl } from "../../../../repositories/store";
+
+function verifySignature(
+  payload: string,
+  signatureHeader: string | null,
+  secret: string
+): boolean {
+  if (!signatureHeader || !signatureHeader.startsWith("sha256=")) {
+    return false;
+  }
+  const expected =
+    "sha256=" +
+    crypto.createHmac("sha256", secret).update(payload).digest("hex");
+
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(signatureHeader, "utf8");
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+export async function POST(request: Request) {
+  const rawBody = await request.text();
+  const signature = request.headers.get("x-hub-signature-256");
+  const secret = process.env.GITHUB_WEBHOOK_SECRET ?? "sprintforge-dev-secret";
+
+  if (!verifySignature(rawBody, signature, secret)) {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+
+  const event = JSON.parse(rawBody) as {
+    action?: string;
+    check_run?: {
+      conclusion?: string | null;
+      pull_requests?: Array<{ html_url?: string }>;
+    };
+    pull_request?: { html_url?: string };
+  };
+
+  if (event.check_run) {
+    const conclusion = event.check_run.conclusion;
+    const ciStatus =
+      conclusion === "success"
+        ? "passed"
+        : conclusion === "failure" || conclusion === "timed_out"
+          ? "failed"
+          : "pending";
+
+    for (const pr of event.check_run.pull_requests ?? []) {
+      if (pr.html_url) {
+        updateSubtaskCiByPrUrl(pr.html_url, ciStatus);
+      }
+    }
+  }
+
+  return NextResponse.json({ ok: true });
+}

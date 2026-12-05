@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   CalendarClock,
@@ -37,7 +37,7 @@ interface WorkspaceData {
   standups: Standup[];
 }
 
-export default function SprintWorkspacePage() {
+function SprintWorkspaceContent() {
   const params = useParams<{ groupId: string }>();
   const searchParams = useSearchParams();
   const groupId = params.groupId ?? "group-alpha";
@@ -304,5 +304,13 @@ export default function SprintWorkspacePage() {
         />
       )}
     </AppShell>
+  );
+}
+
+export default function SprintWorkspacePage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm font-bold">Loading workspace...</div>}>
+      <SprintWorkspaceContent />
+    </Suspense>
   );
 }

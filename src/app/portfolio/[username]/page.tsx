@@ -1,0 +1,130 @@
+import React from "react";
+import Link from "next/link";
+import { Award, CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
+import { AppShell } from "../../../components/jellykit/AppShell";
+import { Card, Label, Mark } from "../../../components/jellykit/ui";
+import { getPortfolioByUsername } from "../../../repositories/store";
+
+export default async function PortfolioPage({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}) {
+  const { username } = await params;
+  const portfolio = getPortfolioByUsername(username);
+
+  if (!portfolio) {
+    return (
+      <AppShell portfolioUsername={username}>
+        <Card className="p-8 text-center space-y-3">
+          <Label>404 · Portfolio Not Found</Label>
+          <h1 className="headline text-2xl">
+            No verified engineer found for @{username}
+          </h1>
+          <Link href="/" className="btn btn-primary press inline-flex">
+            Back to Cohort Lobby
+          </Link>
+        </Card>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell portfolioUsername={username}>
+      <div className="space-y-6">
+        {/* Verified Graduation Header */}
+        <Card variant="accent" accentColor="acid" className="p-6 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Mark color="surface">
+                  <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
+                  Verified Proof-of-Work
+                </Mark>
+                <Mark color="yellow">{portfolio.verificationHash}</Mark>
+              </div>
+              <h1 className="display text-3xl sm:text-4xl">
+                {portfolio.user.name}
+              </h1>
+              <p className="text-sm font-bold text-[var(--ink-2)]">
+                @{portfolio.user.githubUsername} · {portfolio.user.college} (Class
+                of {portfolio.user.graduationYear})
+              </p>
+            </div>
+
+            <div className="card p-4 text-center min-w-[160px]">
+              <Label>Reliability Score</Label>
+              <p className="display text-4xl mt-1">
+                {portfolio.reliabilityScore}%
+              </p>
+            </div>
+          </div>
+        </Card>
+
+        {/* Phases & Roles Completed */}
+        <section className="space-y-3">
+          <Label>10-Phase Role Rotation Record</Label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {portfolio.memberships.map((m) => (
+              <Card key={m.id} className="p-4 flex items-center justify-between">
+                <div>
+                  <Label>Phase {m.phaseNumber}</Label>
+                  <p className="text-base font-extrabold mt-0.5">{m.roleName}</p>
+                </div>
+                <Mark color={m.roleColor}>
+                  <Award className="h-3.5 w-3.5" />
+                </Mark>
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        {/* Verified Deliverables */}
+        <section className="space-y-3">
+          <Label>
+            Verified Sprint Deliverables ({portfolio.completedSubtasks.length})
+          </Label>
+          {portfolio.completedSubtasks.length === 0 ? (
+            <Card className="p-5 text-sm text-[var(--ink-2)]">
+              No completed subtasks yet—complete tickets in the Sprint Workspace
+              to populate this verified recruiter scorecard.
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {portfolio.completedSubtasks.map((sub) => (
+                <Card
+                  key={sub.id}
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
+                      <span className="text-sm font-extrabold">{sub.title}</span>
+                    </div>
+                    <p className="text-xs font-mono text-[var(--ink-3)]">
+                      CI: {sub.ciStatus} ·{" "}
+                      {sub.isFallbackSimulated
+                        ? "Fallback Template"
+                        : "Verified Student Work"}
+                    </p>
+                  </div>
+                  {sub.prUrl && (
+                    <a
+                      href={sub.prUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn press text-xs shrink-0"
+                    >
+                      View PR
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </Card>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </AppShell>
+  );
+}

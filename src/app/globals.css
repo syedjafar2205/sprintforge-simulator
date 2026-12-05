@@ -79,6 +79,7 @@ body {
   padding: 0;
 }
 
+@layer components {
 /* Jellykit Cards */
 .card {
   background-color: var(--surface);
@@ -247,4 +248,5 @@ body {
   outline: none;
   box-shadow: var(--sh-sm);
   border-color: var(--focus);
+}
 }

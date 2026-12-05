@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Activity,
-  ArrowLeft,
   Database,
   FileText,
   Figma,
@@ -17,6 +16,7 @@ import {
   Table2,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
+import { BackButton } from "../../components/jellykit/BackButton";
 import { ScreenLoaderCard, useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import { ContentfulTool } from "../../components/tools/ContentfulTool";
@@ -538,10 +538,11 @@ function CompanyToolsContent() {
             >
               Review in Academy
             </Link>
-            <Link href="/workspace" className="btn press btn-primary !h-9 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back &amp; Submit Task
-            </Link>
+            <BackButton
+              fallbackHref="/workspace"
+              label="Back & Submit Task"
+              variant="primary"
+            />
           </div>
         </div>
 

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
+import { BackButton } from "../../components/jellykit/BackButton";
 import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
@@ -442,10 +443,12 @@ function LearningHubContent() {
                 <FileCode2 className="h-3.5 w-3.5 shrink-0" />
                 <span>30 OA Judges</span>
               </Link>
-              <Link href="/workspace" className="btn press btn-primary !h-10 text-xs justify-center">
-                <Briefcase className="h-3.5 w-3.5 shrink-0" />
-                <span>Back to Work</span>
-              </Link>
+              <BackButton
+                fallbackHref="/workspace"
+                label="Back to Work"
+                variant="primary"
+                className="!h-10 w-full justify-center"
+              />
             </div>
           </div>
 

@@ -1,14 +1,12 @@
 import React from "react";
-import Link from "next/link";
+import { BackButton } from "../../components/jellykit/BackButton";
 import { Card, Label } from "../../components/jellykit/ui";
 
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] p-6 lg:p-12">
       <div className="max-w-3xl mx-auto space-y-6">
-        <Link href="/" className="btn press inline-flex text-xs">
-          ← Back to RoleLoop
-        </Link>
+        <BackButton fallbackHref="/" label="Back to RoleLoop" />
         <Card className="p-6 lg:p-8 space-y-4">
           <Label>Legal · Commercial Terms</Label>
           <h1 className="display text-3xl">Terms of Service</h1>

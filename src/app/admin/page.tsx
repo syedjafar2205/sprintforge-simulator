@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, ShieldCheck, XCircle } from "lucide-react";
+import { BackButton } from "../../components/jellykit/BackButton";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 
@@ -250,6 +251,7 @@ export default function SuperAdminPage() {
         className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
       >
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+          <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
           <Link href="/" className="mark text-sm font-black px-2 py-1 no-underline">
             ROLELOOP
           </Link>

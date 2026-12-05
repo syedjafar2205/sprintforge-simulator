@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
+import { BackButton } from "../../components/jellykit/BackButton";
 import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
@@ -409,9 +410,7 @@ export default function ZeroInstallPlaygroundPage() {
               <Mark color="acid">Zero Installation Needed</Mark>
               <Mark color="yellow">Ctrl+Enter to Run</Mark>
             </div>
-            <Link href="/workspace" className="btn press !h-8 text-xs">
-              Back to Workspace
-            </Link>
+            <BackButton fallbackHref="/workspace" label="Back to Workspace" />
           </div>
           <h1 className="display text-2xl sm:text-3xl flex items-center gap-2">
             <Code2 className="h-7 w-7 shrink-0" />

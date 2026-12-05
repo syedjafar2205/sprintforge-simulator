@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Award, Download, ExternalLink, Mail, Search, Send, ShieldCheck, X } from "lucide-react";
+import { BackButton } from "../jellykit/BackButton";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId } from "../../domain/types";
@@ -150,7 +151,8 @@ export function RecruiterShortlistClient({
       <header
         className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <BackButton fallbackHref="/" label="Back" hideLabelOnMobile />
           <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
           <Mark color="acid">
             <ShieldCheck className="h-3.5 w-3.5" />

@@ -17,6 +17,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import { BackButton } from "../../components/jellykit/BackButton";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
@@ -400,6 +401,7 @@ export default function InstituteDashboardPage() {
         className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
       >
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+          <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
           <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
           <Mark color="lavender">
             <Building2 className="h-3.5 w-3.5" />

@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { AppShell } from "../jellykit/AppShell";
+import { BackButton } from "../jellykit/BackButton";
 import { useScreenReady } from "../jellykit/ScreenLoader";
 import { Mark, ThemeToggle } from "../jellykit/ui";
 
@@ -47,7 +47,12 @@ export function PortfolioShell({
       <header
         className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <BackButton
+            fallbackHref={hasInstituteSession ? "/institute" : "/"}
+            label={hasInstituteSession ? "Back to Institute" : "Back"}
+            hideLabelOnMobile
+          />
           <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
           <Mark color="acid">
             <ShieldCheck className="h-3.5 w-3.5" />
@@ -55,12 +60,6 @@ export function PortfolioShell({
           </Mark>
         </div>
         <div className="flex items-center gap-2">
-          {hasInstituteSession && (
-            <Link href="/institute" className="btn press !h-9 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Institute Hub
-            </Link>
-          )}
           <ThemeToggle />
         </div>
       </header>

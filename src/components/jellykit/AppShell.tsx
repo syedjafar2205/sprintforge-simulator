@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Award, Bell, BookOpen, Code2, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
+import { BackButton } from "./BackButton";
 import { useScreenTransition } from "./ScreenLoader";
 import { Label, Mark, ThemeToggle } from "./ui";
 
@@ -209,6 +210,11 @@ export function AppShell({
             navItems={navItems}
             onNavigate={(href) => {
               setMobileOpen(false);
+              try {
+                window.sessionStorage.setItem("roleloop_has_navigated", "1");
+              } catch {
+                // ignore storage errors
+              }
               triggerScreenLoad(`Loading ${navItems.find((i) => i.href === href)?.label ?? "screen"}...`);
               if (href.split("?")[0] !== pathname) setNavigating(true);
             }}
@@ -260,7 +266,7 @@ export function AppShell({
         <header
           className="sticky top-0 z-40 print:hidden flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -269,6 +275,13 @@ export function AppShell({
             >
               <Menu className="h-4 w-4" />
             </button>
+            {pathname !== "/" && (
+              <BackButton
+                fallbackHref={pathname === "/workspace" ? "/" : "/workspace"}
+                label="Back"
+                hideLabelOnMobile
+              />
+            )}
             <span className="label hidden sm:inline truncate">
               {groupName}
             </span>

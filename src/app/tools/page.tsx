@@ -213,6 +213,7 @@ function CompanyToolsContent() {
   const [cmsJsonPreview, setCmsJsonPreview] = useState(false);
 
   // DB / SQL Console state
+  const [sqlStatementsHistory, setSqlStatementsHistory] = useState<string[]>([]);
   const [sqlQuery, setSqlQuery] = useState(
     "SELECT id, title, stock, price_paise FROM products WHERE stock = 0 LIMIT 5;"
   );
@@ -293,7 +294,9 @@ function CompanyToolsContent() {
         }
         if (st.cmsLocale) setCmsLocale(st.cmsLocale);
         if (st.cmsSubcopy) setCmsSubcopy(st.cmsSubcopy);
+        if (st.cmsCta) setCmsCta(st.cmsCta);
         if (st.cmsStatus) setCmsStatus(st.cmsStatus);
+        if (Array.isArray(st.sqlStatements)) setSqlStatementsHistory(st.sqlStatements);
         if (typeof st.prApproved === "boolean") setPrApproved(st.prApproved);
         if (typeof st.prMerged === "boolean") setPrMerged(st.prMerged);
         if (Array.isArray(st.prComments) && st.prComments.length > 0) {
@@ -343,10 +346,11 @@ function CompanyToolsContent() {
     : "SHOP-P1S1";
 
   async function handleRunSql(override?: string) {
+    const queryText = override ?? sqlQuery;
     const res = await fetch("/api/tools/sql", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sql: override ?? sqlQuery }),
+      body: JSON.stringify({ sql: queryText }),
     });
     const data = (await res.json()) as {
       ok: boolean;
@@ -355,8 +359,12 @@ function CompanyToolsContent() {
       latency: string;
       columns?: string[];
       rows: Array<Record<string, string | number>>;
+      mutatedStatements?: string[];
     };
     setSqlResult(data);
+    if (data.ok && data.mutatedStatements && data.mutatedStatements.length > 0) {
+      setSqlStatementsHistory((prev) => [...prev, ...(data.mutatedStatements ?? [])]);
+    }
   }
 
   async function handleResetSql() {
@@ -374,6 +382,7 @@ function CompanyToolsContent() {
       rows: Array<Record<string, string | number>>;
     };
     setSqlResult(data);
+    setSqlStatementsHistory([]);
   }
 
   async function handleRunApi(overrideUrl?: string, overrideMethod?: "GET" | "POST" | "PUT") {
@@ -421,12 +430,18 @@ function CompanyToolsContent() {
 
   function handleRunToolDemo() {
     if (activeTool === "jira") {
+      const nextComments = [
+        ...jiraComments,
+        "Demo: Verified all 3 Acceptance Criteria & moved ticket to IN REVIEW.",
+      ];
       setJiraCol("in_review");
       setJiraAcChecked([true, true, true]);
-      setJiraComments((prev) => [
-        ...prev,
-        "Demo: Verified all 3 Acceptance Criteria & moved ticket to IN REVIEW.",
-      ]);
+      setJiraComments(nextComments);
+      persistToolPatch({
+        jiraCol: "in_review",
+        jiraAcChecked: [true, true, true],
+        jiraComments: nextComments,
+      });
       setDemoNotice("Demo: All Acceptance Criteria checked & ticket moved to IN REVIEW.");
     } else if (activeTool === "figma") {
       setFigmaViewport("mobile");
@@ -436,24 +451,27 @@ function CompanyToolsContent() {
       setCmsLocale("hi-IN");
       setCmsJsonPreview(true);
       setCmsStatus("Published");
+      persistToolPatch({ cmsLocale: "hi-IN", cmsStatus: "Published" });
       setDemoNotice("Demo: Switched locale to hi-IN, opened JSON preview, and published.");
     } else if (activeTool === "db") {
       const q = "CREATE INDEX idx_orders_user_id ON orders(user_id);\nSELECT id, title, stock, price_paise FROM products WHERE stock = 0;";
       setSqlQuery(q);
-      handleRunSql(q);
-      setDemoNotice("Demo: Executed indexed query — latency dropped from 412ms to 1.8ms.");
+      void handleRunSql(q);
+      setDemoNotice("Demo: Executed indexed query — latency dropped from 412ms to 1.6ms.");
     } else if (activeTool === "postman") {
       const badUrl = `https://api.roleloop.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout?invalid=true`;
       setHttpMethod("POST");
       setApiEndpoint(badUrl);
       setReqTab("body");
-      handleRunApi(badUrl, "POST");
+      void handleRunApi(badUrl, "POST");
       setDemoNotice("Demo: Sent POST with invalid payload and verified 400 ValidationError.");
     } else if (activeTool === "github") {
       setPrApproved(true);
+      persistToolPatch({ prApproved: true });
       setDemoNotice("Demo: Reviewed diff, verified 3/3 CI checks passed, and approved PR #142.");
     } else if (activeTool === "sentry") {
       setSentryResolved(true);
+      persistToolPatch({ sentryResolved: true });
       setDemoNotice("Demo: Traced checkout.ts:28 stack frame and marked P0 Resolved.");
     }
   }
@@ -613,14 +631,14 @@ function CompanyToolsContent() {
                         <div className="flex items-center justify-between text-[10px]">
                           <span className="font-bold text-[#0052CC]">{ticketKey}</span>
                           <span className="rounded-full bg-[#DFE1E6] px-1.5 py-0.5 font-bold">
-                            5 pts
+                            {jiraPoints} pts
                           </span>
                         </div>
                         <p className="text-[11px] font-semibold leading-snug">
                           {activeTask?.title ?? "Sprint deliverable"}
                         </p>
                         <div className="flex flex-wrap gap-1">
-                          {(["in_progress", "in_review", "done"] as const)
+                          {(["todo", "in_progress", "in_review", "done"] as const)
                             .filter((c) => c !== col)
                             .map((target) => (
                               <button
@@ -649,7 +667,11 @@ function CompanyToolsContent() {
                   <div className="flex flex-wrap gap-1.5 items-center">
                     <select
                       value={jiraPriority}
-                      onChange={(e) => setJiraPriority(e.target.value as "P0 Critical" | "P1 High" | "P2 Medium")}
+                      onChange={(e) => {
+                        const val = e.target.value as "P0 Critical" | "P1 High" | "P2 Medium";
+                        setJiraPriority(val);
+                        persistToolPatch({ jiraPriority: val });
+                      }}
                       className="rounded bg-[#FFEBE6] text-[#BF2600] px-1.5 py-0.5 text-[10px] font-bold border border-[#FFBDAD]"
                     >
                       <option value="P0 Critical">P0 Critical</option>
@@ -658,7 +680,11 @@ function CompanyToolsContent() {
                     </select>
                     <select
                       value={jiraPoints}
-                      onChange={(e) => setJiraPoints(Number(e.target.value))}
+                      onChange={(e) => {
+                        const pts = Number(e.target.value);
+                        setJiraPoints(pts);
+                        persistToolPatch({ jiraPoints: pts });
+                      }}
                       className="rounded bg-[#F4F5F7] text-[#172B4D] px-1.5 py-0.5 text-[10px] font-bold border border-[#DFE1E6]"
                     >
                       {[1, 2, 3, 5, 8].map((pt) => (
@@ -681,9 +707,14 @@ function CompanyToolsContent() {
                 </div>
 
                 <div>
-                  <p className="font-bold text-[#5E6C84] text-[10px] uppercase mb-1">
-                    Acceptance Criteria
-                  </p>
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="font-bold text-[#5E6C84] text-[10px] uppercase">
+                      Acceptance Criteria
+                    </p>
+                    <span className="text-[10px] font-bold text-[#0052CC]">
+                      {jiraAcChecked.filter(Boolean).length}/3 Verified
+                    </span>
+                  </div>
                   {[
                     "Handles valid happy-path & renders expected UI/API output",
                     "Handles 0 / empty / invalid input with clear 400 or error state",
@@ -693,11 +724,11 @@ function CompanyToolsContent() {
                       <input
                         type="checkbox"
                         checked={jiraAcChecked[idx]}
-                        onChange={() =>
-                          setJiraAcChecked((prev) =>
-                            prev.map((v, i) => (i === idx ? !v : v))
-                          )
-                        }
+                        onChange={() => {
+                          const nextAc = jiraAcChecked.map((v, i) => (i === idx ? !v : v));
+                          setJiraAcChecked(nextAc);
+                          persistToolPatch({ jiraAcChecked: nextAc });
+                        }}
                       />
                       <span className={jiraAcChecked[idx] ? "line-through text-[#5E6C84]" : ""}>
                         {ac}
@@ -755,28 +786,6 @@ function CompanyToolsContent() {
                       Post
                     </button>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyWithNotice(
-                      `https://cdn.contentful.com/spaces/${ws?.projectTrack.id ?? "shopfast"}/entries/${ticketKey}?locale=${cmsLocale}`,
-                      "Contentful Delivery URL"
-                    )
-                  }
-                  className="w-full rounded border border-[#CFD9E0] bg-[#F7F9FA] hover:bg-[#EDF2F7] py-1.5 text-xs font-bold"
-                >
-                  Copy Delivery API URL
-                </button>
-                <div className="rounded border border-[#CFD9E0] bg-[#192532] text-white p-3 space-y-1">
-                  <span className="text-[10px] uppercase text-[#8FA3B8] font-bold">
-                    Live Banner Preview ({cmsLocale})
-                  </span>
-                  <p className="text-xs font-extrabold">{cmsHeadline || "Flash Banner"}</p>
-                  <p className="text-[11px] text-[#CFD9E0]">{cmsSubcopy}</p>
-                  <span className="inline-block mt-1 rounded bg-[#00853E] px-2 py-0.5 text-[10px] font-bold">
-                    {cmsCta}
-                  </span>
                 </div>
               </div>
             </div>
@@ -972,27 +981,19 @@ function CompanyToolsContent() {
                     </>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyWithNotice(
-                      `https://cdn.contentful.com/spaces/${ws?.projectTrack.id ?? "shopfast"}/entries/${ticketKey}?locale=${cmsLocale}`,
-                      "Contentful Delivery URL"
-                    )
-                  }
-                  className="w-full rounded border border-[#CFD9E0] bg-[#F7F9FA] hover:bg-[#EDF2F7] py-1.5 text-xs font-bold"
-                >
-                  Copy Delivery API URL
-                </button>
-                <div className="rounded border border-[#CFD9E0] bg-[#192532] text-white p-3 space-y-1">
-                  <span className="text-[10px] uppercase text-[#8FA3B8] font-bold">
-                    Live Banner Preview ({cmsLocale})
-                  </span>
-                  <p className="text-xs font-extrabold">{cmsHeadline || "Flash Banner"}</p>
-                  <p className="text-[11px] text-[#CFD9E0]">{cmsSubcopy}</p>
-                  <span className="inline-block mt-1 rounded bg-[#00853E] px-2 py-0.5 text-[10px] font-bold">
-                    {cmsCta}
-                  </span>
+                <div className="rounded bg-[#1E1E1E] p-2.5 space-y-1.5 text-[10px]">
+                  <span className="text-[#888] uppercase font-sans font-bold">Color Tokens &amp; Size</span>
+                  <div className="flex items-center gap-2 text-[#E5E5E5]">
+                    <span className="h-3 w-3 rounded-sm border border-white/30 bg-[#0D99FF]" />
+                    <span>Selection · #0D99FF</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[#E5E5E5]">
+                    <span className="h-3 w-3 rounded-sm border border-white/30 bg-[#BF2600]" />
+                    <span>Error Badge · #BF2600 (6.4:1 AAA)</span>
+                  </div>
+                  <p className="text-[#9CDCFE] pt-0.5">
+                    Frame: {figmaViewport === "mobile" ? "360px Mobile" : "1280px Desktop"} · Dev Mode
+                  </p>
                 </div>
               </div>
             </div>
@@ -1027,8 +1028,16 @@ function CompanyToolsContent() {
                   <input
                     className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
                     value={cmsHeadline}
-                    onChange={(e) => setCmsHeadline(e.target.value)}
+                    onChange={(e) => {
+                      setCmsHeadline(e.target.value);
+                      persistToolPatch({ cmsHeadline: e.target.value });
+                    }}
                   />
+                  {!cmsHeadline.trim() && (
+                    <span className="text-[11px] font-bold text-[#BF2600]">
+                      Required field before publishing.
+                    </span>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-[#536171]">
@@ -1037,7 +1046,10 @@ function CompanyToolsContent() {
                   <input
                     className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
                     value={cmsSubcopy}
-                    onChange={(e) => setCmsSubcopy(e.target.value)}
+                    onChange={(e) => {
+                      setCmsSubcopy(e.target.value);
+                      persistToolPatch({ cmsSubcopy: e.target.value });
+                    }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -1045,7 +1057,10 @@ function CompanyToolsContent() {
                   <input
                     className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
                     value={cmsCta}
-                    onChange={(e) => setCmsCta(e.target.value)}
+                    onChange={(e) => {
+                      setCmsCta(e.target.value);
+                      persistToolPatch({ cmsCta: e.target.value });
+                    }}
                   />
                 </div>
                 <button
@@ -1072,7 +1087,10 @@ function CompanyToolsContent() {
                 <div className="text-xs font-bold text-[#536171]">Publishing</div>
                 <select
                   value={cmsLocale}
-                  onChange={(e) => setCmsLocale(e.target.value)}
+                  onChange={(e) => {
+                    setCmsLocale(e.target.value);
+                    persistToolPatch({ cmsLocale: e.target.value });
+                  }}
                   className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs font-semibold"
                 >
                   <option value="en-IN">English (India)</option>
@@ -1081,7 +1099,11 @@ function CompanyToolsContent() {
                 <button
                   type="button"
                   disabled={!cmsHeadline.trim()}
-                  onClick={() => setCmsStatus((s) => (s === "Draft" ? "Published" : "Draft"))}
+                  onClick={() => {
+                    const nextStatus = cmsStatus === "Draft" ? "Published" : "Draft";
+                    setCmsStatus(nextStatus);
+                    persistToolPatch({ cmsStatus: nextStatus });
+                  }}
                   className="w-full rounded bg-[#00853E] hover:bg-[#006F33] text-white py-2 text-xs font-bold disabled:opacity-50"
                 >
                   {cmsStatus === "Draft" ? "Publish Changes" : "Unpublish Entry"}
@@ -1145,6 +1167,18 @@ function CompanyToolsContent() {
                   <p className="text-[11px]">user_id UUID [FK]</p>
                   <p className="text-[11px]">idempotency_key TEXT [UQ]</p>
                 </div>
+                {sqlStatementsHistory.length > 0 && (
+                  <div className="rounded bg-[#0F172A] p-2.5 space-y-1 border border-[#0284C7]">
+                    <p className="font-bold text-[#6EE7B7] text-[10px] uppercase font-sans">
+                      Your Persisted Changes ({sqlStatementsHistory.length})
+                    </p>
+                    {sqlStatementsHistory.slice(-4).map((stmt, idx) => (
+                      <p key={idx} className="text-[10px] text-[#CBD5E1] truncate" title={stmt}>
+                        ✓ {stmt}
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="md:col-span-8 p-4 space-y-3">
@@ -1236,28 +1270,6 @@ function CompanyToolsContent() {
                     )}
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyWithNotice(
-                      `https://cdn.contentful.com/spaces/${ws?.projectTrack.id ?? "shopfast"}/entries/${ticketKey}?locale=${cmsLocale}`,
-                      "Contentful Delivery URL"
-                    )
-                  }
-                  className="w-full rounded border border-[#CFD9E0] bg-[#F7F9FA] hover:bg-[#EDF2F7] py-1.5 text-xs font-bold"
-                >
-                  Copy Delivery API URL
-                </button>
-                <div className="rounded border border-[#CFD9E0] bg-[#192532] text-white p-3 space-y-1">
-                  <span className="text-[10px] uppercase text-[#8FA3B8] font-bold">
-                    Live Banner Preview ({cmsLocale})
-                  </span>
-                  <p className="text-xs font-extrabold">{cmsHeadline || "Flash Banner"}</p>
-                  <p className="text-[11px] text-[#CFD9E0]">{cmsSubcopy}</p>
-                  <span className="inline-block mt-1 rounded bg-[#00853E] px-2 py-0.5 text-[10px] font-bold">
-                    {cmsCta}
-                  </span>
-                </div>
               </div>
             </div>
           </div>
@@ -1365,6 +1377,15 @@ function CompanyToolsContent() {
                 <div className="flex gap-3 border-b border-[#333] text-xs">
                   <button
                     type="button"
+                    onClick={() => setReqTab("params")}
+                    className={`pb-1.5 font-semibold ${
+                      reqTab === "params" ? "border-b-2 border-[#FF6C37] text-white" : "text-[#888]"
+                    }`}
+                  >
+                    Params
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setReqTab("headers")}
                     className={`pb-1.5 font-semibold ${
                       reqTab === "headers" ? "border-b-2 border-[#FF6C37] text-white" : "text-[#888]"
@@ -1382,7 +1403,23 @@ function CompanyToolsContent() {
                     Body (JSON)
                   </button>
                 </div>
-                {reqTab === "headers" ? (
+                {reqTab === "params" ? (
+                  <div className="rounded bg-[#141414] p-2.5 text-xs font-mono text-[#CCC] space-y-1">
+                    {apiEndpoint.includes("?") ? (
+                      apiEndpoint
+                        .split("?")[1]
+                        .split("&")
+                        .map((kv) => (
+                          <p key={kv}>
+                            <span className="text-[#4EC9B0]">{kv.split("=")[0]}</span> ={" "}
+                            {kv.split("=")[1] ?? ""}
+                          </p>
+                        ))
+                    ) : (
+                      <p className="text-[#888]">No query parameters in URL.</p>
+                    )}
+                  </div>
+                ) : reqTab === "headers" ? (
                   <div className="rounded bg-[#141414] p-2.5 text-xs font-mono text-[#CCC] space-y-1">
                     <p>Content-Type: application/json</p>
                     <p>X-RoleLoop-Role: {ws?.roleDef.shortLabel ?? "DEV"}</p>
@@ -1470,7 +1507,11 @@ function CompanyToolsContent() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSentryResolved((v) => !v)}
+                  onClick={() => {
+                    const next = !sentryResolved;
+                    setSentryResolved(next);
+                    persistToolPatch({ sentryResolved: next });
+                  }}
                   className="rounded bg-[#6C5FC7] hover:bg-[#5B4EB5] text-white px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1478,16 +1519,27 @@ function CompanyToolsContent() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap gap-2 text-[11px] font-mono">
-                <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
-                  env: production
-                </span>
-                <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
-                  release: sprint-{ws?.progress.sprintNumber ?? 1}
-                </span>
-                <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
-                  users: 89 affected
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                <div className="flex flex-wrap gap-2">
+                  <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
+                    env: production
+                  </span>
+                  <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
+                    release: sprint-{ws?.progress.sprintNumber ?? 1}
+                  </span>
+                  <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
+                    users: 89 affected
+                  </span>
+                </div>
+                <div className="flex items-end gap-0.5 h-5" aria-label="24h event frequency">
+                  {[20, 35, 25, 60, 85, 100, 45, 30, sentryResolved ? 10 : 75].map((h, idx) => (
+                    <span
+                      key={idx}
+                      className={`w-1.5 rounded-t ${sentryResolved ? "bg-[#2DA44E]" : "bg-[#E1567C]"}`}
+                      style={{ height: `${h}%` }}
+                    />
+                  ))}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3B2E4A] pb-2">
@@ -1569,10 +1621,18 @@ function CompanyToolsContent() {
               </div>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  prApproved ? "bg-[#238636] text-white" : "bg-[#1F6FEB] text-white"
+                  prMerged
+                    ? "bg-[#8957E5] text-white"
+                    : prApproved
+                      ? "bg-[#238636] text-white"
+                      : "bg-[#1F6FEB] text-white"
                 }`}
               >
-                {prApproved ? "Approved · Ready to Merge" : "Open · Review Required"}
+                {prMerged
+                  ? "Merged into main"
+                  : prApproved
+                    ? "Approved · Ready to Merge"
+                    : "Open · Review Required"}
               </span>
             </div>
 

@@ -324,6 +324,7 @@ export interface StudentToolWorkspace {
   cmsLocale?: string;
   cmsHeadline?: string;
   cmsSubcopy?: string;
+  cmsCta?: string;
   cmsStatus?: "Draft" | "Published";
   prApproved?: boolean;
   prMerged?: boolean;

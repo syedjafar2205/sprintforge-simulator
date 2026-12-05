@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
@@ -8,6 +9,7 @@ import {
   CheckCircle2,
   Lightbulb,
   Play,
+  Wrench,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
@@ -130,7 +132,7 @@ export default function LearningHubPage() {
         return;
       }
 
-      if (trackId === "js_react") {
+      if (trackId === "js_react" || trackId === "tools") {
         const jsRes = await runJavaScriptInSandbox(code);
         if (jsRes.runtime === "js-worker") {
           setRunOutput({
@@ -273,9 +275,100 @@ export default function LearningHubPage() {
                 </ul>
               </div>
 
-              {/* Architecture Block Diagram / Blueprint */}
-              <div className="pt-2 space-y-2">
-                <Label className="block">Architecture Block Diagram &amp; Blueprint</Label>
+              {/* Visual Connected Architecture Block Diagram & Blueprint */}
+              <div className="pt-2 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label className="block">Connected Architecture Block Diagram &amp; Blueprint</Label>
+                  {trackId === "tools" && (
+                    <Link href="/tools" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
+                      <Wrench className="h-3 w-3" />
+                      Open Live Company Tools →
+                    </Link>
+                  )}
+                </div>
+
+                {/* SVG Pipeline Flow Banner */}
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 overflow-x-auto">
+                  <svg
+                    viewBox="0 0 760 112"
+                    className="w-full min-w-[540px] h-auto"
+                    role="img"
+                    aria-label={`Block diagram for ${topic.title}`}
+                  >
+                    <defs>
+                      <marker
+                        id="rl-arrow"
+                        viewBox="0 0 10 10"
+                        refX="9"
+                        refY="5"
+                        markerWidth="6"
+                        markerHeight="6"
+                        orient="auto-start-reverse"
+                      >
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+                      </marker>
+                    </defs>
+                    {topic.blueprintLayers.map((bl, idx) => {
+                      const x = idx * 195 + 6;
+                      const fills = ["#fadd7c", "#c9bcf5", "#8196f5", "#c9f07a"];
+                      const isActive = traceStep > 0 && traceStep - 1 === idx;
+                      return (
+                        <g key={bl.layer}>
+                          <rect
+                            x={x}
+                            y={10}
+                            width={162}
+                            height={90}
+                            rx={6}
+                            fill={fills[idx % fills.length]}
+                            stroke="#2b2a27"
+                            strokeWidth={isActive ? 3.5 : 2}
+                          />
+                          <text
+                            x={x + 10}
+                            y={29}
+                            fontSize="9"
+                            fontWeight="800"
+                            fill="#2b2a27"
+                          >
+                            {bl.layer.toUpperCase().slice(0, 22)}
+                          </text>
+                          <text
+                            x={x + 10}
+                            y={52}
+                            fontSize="12"
+                            fontWeight="900"
+                            fill="#111111"
+                          >
+                            {bl.component.slice(0, 20)}
+                          </text>
+                          <text
+                            x={x + 10}
+                            y={74}
+                            fontSize="9.5"
+                            fontWeight="600"
+                            fill="#2b2a27"
+                          >
+                            {bl.detail.slice(0, 25)}
+                          </text>
+                          {idx < topic.blueprintLayers.length - 1 && (
+                            <line
+                              x1={x + 164}
+                              y1={55}
+                              x2={x + 193}
+                              y2={55}
+                              stroke="#2b2a27"
+                              strokeWidth="2.5"
+                              markerEnd="url(#rl-arrow)"
+                            />
+                          )}
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+
+                {/* Detailed 4-Layer Blueprint Breakdown Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-stretch">
                   {topic.blueprintLayers.map((bl, idx) => (
                     <div
@@ -370,10 +463,34 @@ export default function LearningHubPage() {
                 </Label>
                 <Mark color="mint">Browser Sandbox</Mark>
               </div>
-              <p className="text-xs text-[var(--ink-2)]">
-                Edit the code below and click <strong>Run Code</strong> to
-                practice {topic.title} right in your browser.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-[var(--ink-2)]">
+                  Edit the code below and click <strong>Run Code</strong> to
+                  practice {topic.title} right in your browser.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setCode(topic.simpleExample.code);
+                      setRunOutput(null);
+                    }}
+                  >
+                    Load Simple Example
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setCode(topic.realWorldExample.code);
+                      setRunOutput(null);
+                    }}
+                  >
+                    Load Production Code
+                  </Button>
+                </div>
+              </div>
 
               {topic.nextLineHints.length > 0 && (
                 <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1.5">

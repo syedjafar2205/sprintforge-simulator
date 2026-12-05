@@ -532,7 +532,10 @@ function CompanyToolsContent() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link href="/learn" className="btn press !h-9 text-xs">
+            <Link
+              href={activeTool === "db" ? "/learn?track=sql&phase=1" : "/learn?track=tools&phase=1"}
+              className="btn press !h-9 text-xs"
+            >
               Review in Academy
             </Link>
             <Link href="/workspace" className="btn press btn-primary !h-9 text-xs">
@@ -585,9 +588,9 @@ function CompanyToolsContent() {
           )}
         </Card>
 
-        {/* Tool Switcher */}
+        {/* Tool Switcher (Unified 7-column desktop grid — zero ragged gaps) */}
         <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {allowedTools.map((t) => {
               const Icon = toolMeta[t].icon;
               const active = activeTool === t;
@@ -599,10 +602,10 @@ function CompanyToolsContent() {
                     setActiveTool(t);
                     setDemoNotice(null);
                   }}
-                  className={`btn press text-xs ${active ? "btn-primary" : ""}`}
+                  className={`btn press w-full justify-center text-xs ${active ? "btn-primary" : ""}`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  {toolMeta[t].label}
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{toolMeta[t].label}</span>
                 </button>
               );
             })}
@@ -610,10 +613,10 @@ function CompanyToolsContent() {
               <span
                 key={t}
                 title={`Unlocks in ${TOOL_OWNER_HINT[t]} role`}
-                className="inline-flex items-center gap-1.5 rounded-[var(--r)] border-2 border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1.5 text-xs font-bold text-[var(--ink-3)] opacity-75 cursor-not-allowed"
+                className="inline-flex items-center justify-center gap-1 rounded-[var(--r)] border-2 border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-2 text-xs font-bold text-[var(--ink-3)] opacity-75 cursor-not-allowed min-w-0"
               >
-                <Lock className="h-3 w-3" />
-                {toolMeta[t].label} ({TOOL_OWNER_HINT[t]})
+                <Lock className="h-3 w-3 shrink-0" />
+                <span className="truncate">{toolMeta[t].label}</span>
               </span>
             ))}
           </div>

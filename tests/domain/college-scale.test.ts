@@ -5,6 +5,7 @@ import portfolioOgImage from "../../src/app/portfolio/[username]/opengraph-image
 import recruiterOgImage from "../../src/app/recruiter/[code]/opengraph-image";
 import {
   buildOaJudgeScript,
+  judgeSqlOaChallenge,
   OA_CHALLENGES,
   parseOaJudgeOutput,
 } from "../../src/domain/oa-judge";
@@ -169,8 +170,15 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
     expect(bullets.at(-1)).toContain("SF-2026-99AB");
   });
 
-  it("verifies JS & Python OA judge passes all reference solutions and rejects unmodified starter stubs", async () => {
-    expect(OA_CHALLENGES.length).toBeGreaterThanOrEqual(24);
+  it("verifies JS, Python & SQL OA judge passes all 30 reference solutions and rejects unmodified starter stubs", async () => {
+    expect(OA_CHALLENGES.length).toBeGreaterThanOrEqual(30);
+    for (const challenge of OA_CHALLENGES.filter((c) => c.lang === "sql")) {
+      const refOutcome = judgeSqlOaChallenge(challenge, challenge.referenceSolution);
+      expect(refOutcome.allPassed, `SQL OA ref failed: ${challenge.title} -> ${refOutcome.firstFailure}`).toBe(true);
+      expect(refOutcome.passed).toBe(challenge.cases.length);
+      const stubOutcome = judgeSqlOaChallenge(challenge, challenge.starterCode);
+      expect(stubOutcome.allPassed, `SQL OA stub unexpectedly passed: ${challenge.title}`).toBe(false);
+    }
     for (const challenge of OA_CHALLENGES.filter((c) => c.lang === "js")) {
       const logs: string[] = [];
       const refScript = buildOaJudgeScript(challenge, challenge.referenceSolution);

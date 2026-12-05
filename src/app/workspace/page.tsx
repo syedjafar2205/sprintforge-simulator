@@ -99,6 +99,21 @@ function getPrimaryToolForRole(roleId: RoleId): string {
   }
 }
 
+function getLearnLinkForRole(roleId: RoleId): string {
+  switch (roleId) {
+    case "frontend":
+      return "/learn?track=js_react&phase=1";
+    case "backend":
+      return "/learn?track=python&phase=6";
+    case "data_eng":
+      return "/learn?track=sql&phase=3";
+    case "designer":
+      return "/learn?track=dsa&phase=1";
+    default:
+      return "/learn?track=tools&phase=1";
+  }
+}
+
 function StrictRoleDailyWorkspaceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -152,6 +167,7 @@ function StrictRoleDailyWorkspaceContent() {
     sqlStatements?: string[];
   } | null>(null);
   const [toolImportHint, setToolImportHint] = useState<string | null>(null);
+  const [beginnerGuideDismissed, setBeginnerGuideDismissed] = useState(false);
 
   useEffect(() => {
     const t = searchParams.get("tab");
@@ -639,7 +655,7 @@ function StrictRoleDailyWorkspaceContent() {
                 </Link>
               )}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
               {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
                 const r = ROLE_CATALOG[rId];
                 const active = progress.roleId === rId;
@@ -717,7 +733,7 @@ function StrictRoleDailyWorkspaceContent() {
                   100-Project Roadmap (5 Sprints Each)
                 </h2>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
                 {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
                   (tier) => (
                     <Button
@@ -894,10 +910,18 @@ function StrictRoleDailyWorkspaceContent() {
                   );
                 })}
               </div>
-              <Link href="/learn" className="btn press w-full !h-8 text-xs mt-1">
-                <BookOpen className="h-3.5 w-3.5" />
-                Open Zero-to-Hero Learning Hub
-              </Link>
+              <div className="grid grid-cols-1 gap-1.5 mt-2">
+                <Link
+                  href={getLearnLinkForRole(progress.roleId)}
+                  className="btn press btn-primary w-full !h-8 text-xs"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  Study {roleDef.shortLabel} Lesson in Academy
+                </Link>
+                <Link href="/playground" className="btn press w-full !h-8 text-xs">
+                  Practice Coding / SQL / OA Judge
+                </Link>
+              </div>
             </Card>
 
             {/* Completed Days */}
@@ -1090,6 +1114,43 @@ function StrictRoleDailyWorkspaceContent() {
                   </div>
                 )}
 
+                {/* Day-1 Guided Beginner Checklist (Zero -> First Shipped Deliverable) */}
+                {progress.projectNumber === 1 &&
+                  dailyState.completedTasks.length === 0 &&
+                  !beginnerGuideDismissed && (
+                    <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-[#111]">
+                          First-Time Beginner Checklist (3 Quick Steps to Ship Day 1)
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => setBeginnerGuideDismissed(true)}
+                          className="text-xs font-extrabold underline text-[#111]"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-[#111]">
+                        <Link
+                          href={getLearnLinkForRole(progress.roleId)}
+                          className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 font-bold hover:bg-[var(--yellow)] transition-colors"
+                        >
+                          1. Read your {roleDef.shortLabel} lesson &rarr;
+                        </Link>
+                        <Link
+                          href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                          className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 font-bold hover:bg-[var(--yellow)] transition-colors"
+                        >
+                          2. Try {getPrimaryToolForRole(progress.roleId).toUpperCase()} tool &amp; copy proof &rarr;
+                        </Link>
+                        <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 font-bold">
+                          3. Fill Tasks 1–4 below &amp; Submit!
+                        </div>
+                      </div>
+                    </Card>
+                  )}
+
                 {/* Clear Step-by-Step Task Brief + Beginner Guided Hints (Projects 1-2 / First 10 Sprints) */}
                 {activeSubItem && (
                   <Card variant="flat" className="p-4 space-y-3 border-2 border-[var(--ink)] bg-[var(--surface)]">
@@ -1151,6 +1212,15 @@ function StrictRoleDailyWorkspaceContent() {
                           <li key={sug}>{sug}</li>
                         ))}
                       </ul>
+                      <div className="pt-2">
+                        <Link
+                          href={getLearnLinkForRole(progress.roleId)}
+                          className="btn press !h-7 text-[11px] bg-white text-[#111]"
+                        >
+                          <BookOpen className="h-3 w-3" />
+                          Review {roleDef.shortLabel} Concept in Academy &rarr;
+                        </Link>
+                      </div>
                     </div>
                   </Card>
                 )}
@@ -1194,6 +1264,14 @@ function StrictRoleDailyWorkspaceContent() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Label htmlFor="daily-notes">{editorLabel}</Label>
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {showCodeOrSqlEditor && activeSlot === "1" && (
+                          <Link
+                            href="/playground"
+                            className="btn press !h-8 text-xs"
+                          >
+                            Test in Playground &rarr;
+                          </Link>
+                        )}
                         {toolState && (
                           <Button
                             type="button"

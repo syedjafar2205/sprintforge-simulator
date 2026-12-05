@@ -225,13 +225,18 @@ export async function POST(request: Request) {
     }
     if (Array.isArray(patch.oaResults)) {
       sanitizedPatch.oaResults = patch.oaResults
-        .slice(0, 32)
+        .slice(0, 40)
         .filter((r): r is NonNullable<StudentToolWorkspace["oaResults"]>[number] =>
           Boolean(r && typeof r === "object" && typeof (r as { challengeId?: unknown }).challengeId === "string")
         )
         .map((r) => ({
           challengeId: sanitizeText(r.challengeId, 60),
-          lang: r.lang === "js" ? ("js" as const) : ("python" as const),
+          lang:
+            r.lang === "js"
+              ? ("js" as const)
+              : r.lang === "sql"
+                ? ("sql" as const)
+                : ("python" as const),
           passed: Math.max(0, Math.min(20, Math.round(Number(r.passed ?? 0)))),
           total: Math.max(1, Math.min(20, Math.round(Number(r.total ?? 1)))),
           passedAt: sanitizeText(String(r.passedAt ?? ""), 40),

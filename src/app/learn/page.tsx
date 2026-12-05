@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   BookOpen,
@@ -30,17 +31,52 @@ import {
 } from "../../domain/browser-runner";
 import type { User } from "../../domain/types";
 
-export default function LearningHubPage() {
-  const [trackId, setTrackId] = useState<AcademyTrackId>("java");
+function LearningHubContent() {
+  const searchParams = useSearchParams();
+  const initialTrackParam = searchParams.get("track") as AcademyTrackId | null;
+  const initialPhaseParam = Number(searchParams.get("phase") ?? "1");
+
+  const validInitialTrack: AcademyTrackId = ACADEMY_TRACKS.some(
+    (t) => t.id === initialTrackParam
+  )
+    ? (initialTrackParam as AcademyTrackId)
+    : "java";
+
+  const [trackId, setTrackId] = useState<AcademyTrackId>(validInitialTrack);
   const track = ACADEMY_TRACKS.find((t) => t.id === trackId) ?? ACADEMY_TRACKS[0];
 
-  const [phaseIdx, setPhaseIdx] = useState(0);
+  const validInitialPhaseIdx =
+    Number.isFinite(initialPhaseParam) &&
+    initialPhaseParam >= 1 &&
+    initialPhaseParam <= track.phases.length
+      ? initialPhaseParam - 1
+      : 0;
+
+  const [phaseIdx, setPhaseIdx] = useState(validInitialPhaseIdx);
   const phase = track.phases[phaseIdx] ?? track.phases[0];
 
   const [topicIdx, setTopicIdx] = useState(0);
   const topic = phase.topics[topicIdx] ?? phase.topics[0];
 
   const [code, setCode] = useState(topic.starterCode);
+
+  useEffect(() => {
+    const tParam = searchParams.get("track") as AcademyTrackId | null;
+    if (tParam && ACADEMY_TRACKS.some((t) => t.id === tParam)) {
+      const targetTrack = ACADEMY_TRACKS.find((t) => t.id === tParam)!;
+      const pNum = Number(searchParams.get("phase") ?? "1");
+      const targetPhaseIdx =
+        Number.isFinite(pNum) && pNum >= 1 && pNum <= targetTrack.phases.length
+          ? pNum - 1
+          : 0;
+      setTrackId(tParam);
+      setPhaseIdx(targetPhaseIdx);
+      setTopicIdx(0);
+      setCode(targetTrack.phases[targetPhaseIdx].topics[0].starterCode);
+      setRunOutput(null);
+      setTraceStep(0);
+    }
+  }, [searchParams]);
   const [traceStep, setTraceStep] = useState<number>(0);
   const [running, setRunning] = useState(false);
   const [runOutput, setRunOutput] = useState<{ ok: boolean; text: string } | null>(
@@ -374,35 +410,47 @@ export default function LearningHubPage() {
             Zero-to-Hero Tech, AI &amp; Tooling Academy
           </h1>
           <p className="text-sm font-medium text-[var(--ink-2)]">
-            {track.tagline} Search all {totalTopicsCount} lessons below, inspect
+            {track.tagline}. Search all {totalTopicsCount} lessons below, inspect
             architecture blueprints &amp; diagrams, and run live code directly in your browser.
           </p>
 
-          {/* Global Cross-280 Topic Search */}
-          <div className="relative max-w-xl pt-1">
-            <Search className="h-4 w-4 text-[var(--ink-2)] absolute left-3 top-1/2 -translate-y-1/2 mt-0.5 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search all ${totalTopicsCount} topics (e.g., EXPLAIN, RAG, XSS, Idempotency, Docker, Bug)...`}
-              className="w-full h-10 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] pl-9 pr-9 text-xs font-semibold text-[var(--ink)]"
-              aria-label="Search all academy topics"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 mt-0.5 text-[var(--ink-2)] hover:text-[var(--ink)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+          {/* Balanced Search + Quick Action Strip (zero empty gaps on desktop/mobile) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center pt-1">
+            <div className="relative lg:col-span-8">
+              <Search className="h-4 w-4 text-[var(--ink-2)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Search all ${totalTopicsCount} topics (e.g., EXPLAIN, RAG, XSS, Binary Search, Docker)...`}
+                className="w-full h-10 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] pl-9 pr-9 text-xs font-semibold text-[var(--ink)]"
+                aria-label="Search all academy topics"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-2)] hover:text-[var(--ink)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <div className="lg:col-span-4 grid grid-cols-2 gap-2">
+              <Link href="/playground" className="btn press !h-10 text-xs justify-center">
+                <FileCode2 className="h-3.5 w-3.5 shrink-0" />
+                <span>30 OA Judges</span>
+              </Link>
+              <Link href="/workspace" className="btn press btn-primary !h-10 text-xs justify-center">
+                <Briefcase className="h-3.5 w-3.5 shrink-0" />
+                <span>Back to Work</span>
+              </Link>
+            </div>
           </div>
 
           {searchQuery.trim().length >= 2 && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1.5 max-w-xl">
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1.5 w-full">
               <Label>
                 Search Results ({searchResults.length}
                 {searchResults.length === 8 ? "+" : ""})
@@ -544,29 +592,30 @@ export default function LearningHubPage() {
           </Card>
         )}
 
-        {/* Language / Tool Picker */}
-        <div className="flex flex-wrap gap-2">
+        {/* Balanced 4x2 Desktop / 2x4 Mobile Track Grid (zero uneven gap) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {ACADEMY_TRACKS.map((t) => (
             <Button
               key={t.id}
               variant={trackId === t.id ? "primary" : "default"}
               onClick={() => selectTrack(t.id)}
+              className="w-full justify-center text-center !h-auto min-h-[42px] py-2 px-3 text-xs leading-tight"
             >
               {t.name}
             </Button>
           ))}
         </div>
 
-        {/* Phase 1..10 Dropdown + Topic Pills */}
+        {/* Phase 1..10 Dropdown + Equal-Width 4-Topic Grid */}
         <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 flex-1">
-              <Label htmlFor="phase-select" className="shrink-0">Select Phase (1–10):</Label>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+            <div className="md:col-span-8 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+              <Label htmlFor="phase-select" className="shrink-0">Phase (1–10):</Label>
               <select
                 id="phase-select"
                 value={phaseIdx}
                 onChange={(e) => selectPhase(Number(e.target.value))}
-                className="h-10 sm:h-9 w-full sm:w-auto max-w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold"
+                className="h-10 sm:h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold"
               >
                 {track.phases.map((p, idx) => (
                   <option key={p.phaseNumber} value={idx}>
@@ -575,13 +624,14 @@ export default function LearningHubPage() {
                 ))}
               </select>
             </div>
-            <Mark color={track.color}>
-              Showing {phase.topics.length} Topics in Phase {phase.phaseNumber}/10
-            </Mark>
+            <div className="md:col-span-4 flex md:justify-end">
+              <Mark color={track.color} className="w-full md:w-auto justify-center">
+                {phase.topics.length} Topics · Phase {phase.phaseNumber}/10
+              </Mark>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 items-center pt-1 border-t border-[var(--line-soft)]">
-            <Label className="mr-1">Topics:</Label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 pt-2 border-t border-[var(--line-soft)]">
             {phase.topics.map((tp, idx) => {
               const done = completedIds.includes(tp.id);
               return (
@@ -591,9 +641,12 @@ export default function LearningHubPage() {
                   variant={topicIdx === idx ? "accent" : "default"}
                   accentColor={track.color}
                   onClick={() => selectTopic(idx)}
+                  className="w-full justify-start text-left !h-auto min-h-[38px] py-1.5 px-3 text-xs"
                 >
-                  {done ? "✓ " : ""}
-                  {tp.title}
+                  <span className="truncate">
+                    {done ? "✓ " : ""}
+                    {tp.title}
+                  </span>
                 </Button>
               );
             })}
@@ -868,7 +921,7 @@ export default function LearningHubPage() {
                     type="button"
                     size="sm"
                     onClick={() => {
-                      setCode(topic.simpleExample.code);
+                      handlePracticeCodeChange(topic.simpleExample.code);
                       setRunOutput(null);
                     }}
                   >
@@ -878,7 +931,7 @@ export default function LearningHubPage() {
                     type="button"
                     size="sm"
                     onClick={() => {
-                      setCode(topic.realWorldExample.code);
+                      handlePracticeCodeChange(topic.realWorldExample.code);
                       setRunOutput(null);
                     }}
                   >
@@ -947,7 +1000,7 @@ export default function LearningHubPage() {
                   onClick={() => {
                     setCode(topic.starterCode);
                     try {
-                      localStorage.removeItem(`roleloop_learn_code_${topic.id}`);
+                      localStorage.removeItem(`roleloop_learn_code_${userScope}_${topic.id}`);
                     } catch {
                       // ignore storage errors
                     }
@@ -996,5 +1049,17 @@ export default function LearningHubPage() {
         </div>
       </div>
     </AppShell>
+  );
+}
+
+export default function LearningHubPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[var(--paper)]" aria-hidden="true" />
+      }
+    >
+      <LearningHubContent />
+    </Suspense>
   );
 }

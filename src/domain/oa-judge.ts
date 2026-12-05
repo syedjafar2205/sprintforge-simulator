@@ -1,4 +1,6 @@
-export type OaLanguage = "js" | "python";
+import { executeSandboxSql } from "./sql-sandbox";
+
+export type OaLanguage = "js" | "python" | "sql";
 
 export interface OaTestCase {
   label: string;
@@ -430,7 +432,261 @@ export const OA_CHALLENGES: OaChallenge[] = [
       { label: "Hidden 2 (Miss get)", argsJson: '[2, [["get",99]]]', expectedJson: "[-1]", hidden: true },
     ],
   },
+  {
+    id: "oa-sql-low-stock",
+    title: "25. Out-of-Stock Inventory Filter (SQL)",
+    lang: "sql",
+    difficulty: "Easy",
+    pattern: "SQL Filtering & Sort",
+    prompt:
+      "Write a SELECT query on `products` returning `id, title` for items with `stock = 0`, ordered by `id ASC`.",
+    starterCode: `-- Write your SELECT query on products below:\nSELECT id, title FROM products LIMIT 1;`,
+    referenceSolution: `SELECT id, title FROM products WHERE stock = 0 ORDER BY id ASC;`,
+    cases: [
+      {
+        label: "Sample 1 (Seeded Catalog)",
+        argsJson: "[]",
+        expectedJson: JSON.stringify([
+          { id: "prod_101", title: "Mechanical Keyboard" },
+          { id: "prod_102", title: "USB-C Hub 7-in-1" },
+        ]),
+        hidden: false,
+      },
+      {
+        label: "Hidden 1 (After Restock)",
+        argsJson: JSON.stringify(["UPDATE products SET stock = 5 WHERE id = 'prod_101'"]),
+        expectedJson: JSON.stringify([{ id: "prod_102", title: "USB-C Hub 7-in-1" }]),
+        hidden: true,
+      },
+      {
+        label: "Hidden 2 (New Zero-Stock Item)",
+        argsJson: JSON.stringify([
+          "INSERT INTO products (id, title, category, stock, price_paise) VALUES ('prod_105', 'Laptop Stand', 'accessories', 0, 149900)",
+        ]),
+        expectedJson: JSON.stringify([
+          { id: "prod_101", title: "Mechanical Keyboard" },
+          { id: "prod_102", title: "USB-C Hub 7-in-1" },
+          { id: "prod_105", title: "Laptop Stand" },
+        ]),
+        hidden: true,
+      },
+    ],
+  },
+  {
+    id: "oa-sql-paid-orders",
+    title: "26. Highest Paid Orders Join (SQL)",
+    lang: "sql",
+    difficulty: "Medium",
+    pattern: "INNER JOIN + ORDER BY",
+    prompt:
+      "Join `orders o` and `products p` (`o.product_id = p.id`) where `o.status = 'paid'`, returning `o.id, p.title, o.total_paise` ordered by `o.total_paise DESC`.",
+    starterCode: `-- Join orders and products for paid orders:\nSELECT id, total_paise FROM orders LIMIT 1;`,
+    referenceSolution: `SELECT o.id, p.title, o.total_paise FROM orders o INNER JOIN products p ON o.product_id = p.id WHERE o.status = 'paid' ORDER BY o.total_paise DESC;`,
+    cases: [
+      {
+        label: "Sample 1 (Paid Join)",
+        argsJson: "[]",
+        expectedJson: JSON.stringify([
+          { id: "ord_503", title: "27-inch IPS Monitor", total_paise: 1899900 },
+          { id: "ord_501", title: "Mechanical Keyboard", total_paise: 249900 },
+        ]),
+        hidden: false,
+      },
+      {
+        label: "Hidden 1 (New Paid + Ignored Pending)",
+        argsJson: JSON.stringify([
+          "INSERT INTO orders (id, user_id, product_id, total_paise, status) VALUES ('ord_504', 'u-be-1', 'prod_104', 2500000, 'paid')",
+          "INSERT INTO orders (id, user_id, product_id, total_paise, status) VALUES ('ord_505', 'u-be-1', 'prod_104', 9900000, 'pending')",
+        ]),
+        expectedJson: JSON.stringify([
+          { id: "ord_504", title: "Wireless Mouse", total_paise: 2500000 },
+          { id: "ord_503", title: "27-inch IPS Monitor", total_paise: 1899900 },
+          { id: "ord_501", title: "Mechanical Keyboard", total_paise: 249900 },
+        ]),
+        hidden: true,
+      },
+    ],
+  },
+  {
+    id: "oa-sql-revenue-cat",
+    title: "27. Category Revenue Aggregation (SQL)",
+    lang: "sql",
+    difficulty: "Medium",
+    pattern: "JOIN + GROUP BY + SUM",
+    prompt:
+      "Join `orders o` and `products p` (`o.product_id = p.id`) returning `p.category, SUM(o.total_paise) AS revenue_paise` grouped by `p.category` and ordered by `revenue_paise DESC`.",
+    starterCode: `-- Compute category revenue:\nSELECT category FROM products LIMIT 1;`,
+    referenceSolution: `SELECT p.category, SUM(o.total_paise) AS revenue_paise FROM orders o INNER JOIN products p ON o.product_id = p.id GROUP BY p.category ORDER BY revenue_paise DESC;`,
+    cases: [
+      {
+        label: "Sample 1 (Category Totals)",
+        argsJson: "[]",
+        expectedJson: JSON.stringify([
+          { category: "displays", revenue_paise: 1899900 },
+          { category: "peripherals", revenue_paise: 339800 },
+        ]),
+        hidden: false,
+      },
+      {
+        label: "Hidden 1 (With Accessory Order)",
+        argsJson: JSON.stringify([
+          "INSERT INTO orders (id, user_id, product_id, total_paise, status) VALUES ('ord_504', 'u-be-1', 'prod_102', 500000, 'paid')",
+        ]),
+        expectedJson: JSON.stringify([
+          { category: "displays", revenue_paise: 1899900 },
+          { category: "accessories", revenue_paise: 500000 },
+          { category: "peripherals", revenue_paise: 339800 },
+        ]),
+        hidden: true,
+      },
+    ],
+  },
+  {
+    id: "oa-sql-user-spend",
+    title: "28. Customer Total Spend Leaderboard (SQL)",
+    lang: "sql",
+    difficulty: "Medium",
+    pattern: "GROUP BY + COUNT + SUM",
+    prompt:
+      "Query `orders` returning `user_id, COUNT(*) AS order_count, SUM(total_paise) AS total_spent` grouped by `user_id` ordered by `total_spent DESC`.",
+    starterCode: `-- Aggregate spend per user_id:\nSELECT user_id FROM orders LIMIT 1;`,
+    referenceSolution: `SELECT user_id, COUNT(*) AS order_count, SUM(total_paise) AS total_spent FROM orders GROUP BY user_id ORDER BY total_spent DESC;`,
+    cases: [
+      {
+        label: "Sample 1 (Leaderboard)",
+        argsJson: "[]",
+        expectedJson: JSON.stringify([
+          { user_id: "u-fe-1", order_count: 2, total_spent: 2149800 },
+          { user_id: "u-be-1", order_count: 1, total_spent: 89900 },
+        ]),
+        hidden: false,
+      },
+      {
+        label: "Hidden 1 (New Top Buyer)",
+        argsJson: JSON.stringify([
+          "INSERT INTO orders (id, user_id, product_id, total_paise, status) VALUES ('ord_504', 'u-qa-1', 'prod_103', 3000000, 'paid')",
+        ]),
+        expectedJson: JSON.stringify([
+          { user_id: "u-qa-1", order_count: 1, total_spent: 3000000 },
+          { user_id: "u-fe-1", order_count: 2, total_spent: 2149800 },
+          { user_id: "u-be-1", order_count: 1, total_spent: 89900 },
+        ]),
+        hidden: true,
+      },
+    ],
+  },
+  {
+    id: "oa-sql-top-price",
+    title: "29. Top-2 Highest Priced Products (SQL)",
+    lang: "sql",
+    difficulty: "Easy",
+    pattern: "ORDER BY + LIMIT",
+    prompt:
+      "Query `products` returning `id, title, price_paise` ordered by `price_paise DESC LIMIT 2`.",
+    starterCode: `-- Return top 2 most expensive products:\nSELECT id, title, price_paise FROM products LIMIT 1;`,
+    referenceSolution: `SELECT id, title, price_paise FROM products ORDER BY price_paise DESC LIMIT 2;`,
+    cases: [
+      {
+        label: "Sample 1 (Top 2)",
+        argsJson: "[]",
+        expectedJson: JSON.stringify([
+          { id: "prod_103", title: "27-inch IPS Monitor", price_paise: 1899900 },
+          { id: "prod_101", title: "Mechanical Keyboard", price_paise: 249900 },
+        ]),
+        hidden: false,
+      },
+      {
+        label: "Hidden 1 (New Flagship Item)",
+        argsJson: JSON.stringify([
+          "INSERT INTO products (id, title, category, stock, price_paise) VALUES ('prod_999', 'Workstation Dock', 'accessories', 4, 2499900)",
+        ]),
+        expectedJson: JSON.stringify([
+          { id: "prod_999", title: "Workstation Dock", price_paise: 2499900 },
+          { id: "prod_103", title: "27-inch IPS Monitor", price_paise: 1899900 },
+        ]),
+        hidden: true,
+      },
+    ],
+  },
+  {
+    id: "oa-sql-unpurchased",
+    title: "30. Never-Ordered Catalog Audit (SQL)",
+    lang: "sql",
+    difficulty: "Medium",
+    pattern: "LEFT JOIN Unmatched Rows",
+    prompt:
+      "Use `LEFT JOIN` from `products p` to `orders o` (`p.id = o.product_id`) with `WHERE o.id IS NULL` returning `p.id, p.title` ordered by `p.id ASC`.",
+    starterCode: `-- Find products with zero orders:\nSELECT id, title FROM products LIMIT 1;`,
+    referenceSolution: `SELECT p.id, p.title FROM products p LEFT JOIN orders o ON p.id = o.product_id WHERE o.id IS NULL ORDER BY p.id ASC;`,
+    cases: [
+      {
+        label: "Sample 1 (Never Ordered)",
+        argsJson: "[]",
+        expectedJson: JSON.stringify([{ id: "prod_102", title: "USB-C Hub 7-in-1" }]),
+        hidden: false,
+      },
+      {
+        label: "Hidden 1 (Additional Unpurchased Item)",
+        argsJson: JSON.stringify([
+          "INSERT INTO products (id, title, category, stock, price_paise) VALUES ('prod_105', 'Laptop Stand', 'accessories', 9, 149900)",
+        ]),
+        expectedJson: JSON.stringify([
+          { id: "prod_102", title: "USB-C Hub 7-in-1" },
+          { id: "prod_105", title: "Laptop Stand" },
+        ]),
+        hidden: true,
+      },
+    ],
+  },
 ];
+
+export function judgeSqlOaChallenge(
+  challenge: OaChallenge,
+  studentSql: string
+): OaJudgeOutcome {
+  if (!studentSql.trim() || !/^\s*(SELECT|EXPLAIN)/i.test(studentSql.trim())) {
+    return {
+      found: true,
+      passed: 0,
+      total: challenge.cases.length,
+      allPassed: false,
+      firstFailure: "SQL OA answers must execute a valid SELECT query.",
+    };
+  }
+  let passed = 0;
+  let firstFailure: string | undefined;
+
+  for (const c of challenge.cases) {
+    const setupStmts = JSON.parse(c.argsJson) as string[];
+    const expectedRows = JSON.parse(c.expectedJson) as Array<Record<string, string | number>>;
+    const res = executeSandboxSql(studentSql, setupStmts);
+    if (!res.ok) {
+      if (!firstFailure) {
+        firstFailure = c.hidden
+          ? `${c.label} failed (SQL error on hidden data)`
+          : `${c.label}: ${res.error ?? "SQL error"}`;
+      }
+      continue;
+    }
+    const actualNorm = JSON.stringify(res.rows);
+    const expectedNorm = JSON.stringify(expectedRows);
+    if (actualNorm === expectedNorm) {
+      passed++;
+    } else if (!firstFailure) {
+      firstFailure = c.hidden
+        ? `${c.label} failed (hidden dataset assertion mismatch)`
+        : `${c.label} expected ${expectedNorm} got ${actualNorm}`;
+    }
+  }
+
+  return {
+    found: true,
+    passed,
+    total: challenge.cases.length,
+    allPassed: passed === challenge.cases.length,
+    firstFailure,
+  };
+}
 
 export function buildOaJudgeScript(
   challenge: OaChallenge,

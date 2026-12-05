@@ -80,6 +80,14 @@ function resolveColValue(row: SqlRow, colRef: string): CellVal {
 
 function evalWhere(row: SqlRow, whereRaw?: string): boolean {
   if (!whereRaw) return true;
+  const nullMatch = whereRaw
+    .trim()
+    .match(/^([\w.]+)\s+IS\s+(NOT\s+)?NULL$/i);
+  if (nullMatch) {
+    const colVal = resolveColValue(row, nullMatch[1]);
+    const isNull = colVal === "NULL" || colVal === undefined;
+    return nullMatch[2] ? !isNull : isNull;
+  }
   const m = whereRaw
     .trim()
     .match(/^([\w.]+)\s*(=|!=|<>|>=|<=|>|<)\s*(['"][^'"]*['"]|[\w.-]+)$/i);
@@ -408,6 +416,10 @@ function applyStatement(
           }
         }
         if (joinType === "LEFT" && !matchedAny) {
+          for (const k of rightTable.columns) {
+            scopedLeft[`${rightName}.${k}`] = "NULL";
+            scopedLeft[`${rightAlias}.${k}`] = "NULL";
+          }
           combinedRows.push(scopedLeft);
         }
       }

@@ -41,10 +41,59 @@ export interface PersistedStoreShape {
   interviewRequests?: InterviewRequest[];
 }
 
+const UNNEST_BATCH_SIZE = 500;
+
 const globalForPg = globalThis as unknown as {
   __sprintforgePgPool?: Pool;
   __sprintforgePgInit?: Promise<void>;
+  __sprintforgePgHashes?: Map<string, string>;
+  __sprintforgePgWriteQueue?: Promise<void>;
 };
+
+function getHashCache(): Map<string, string> {
+  if (!globalForPg.__sprintforgePgHashes) {
+    globalForPg.__sprintforgePgHashes = new Map<string, string>();
+  }
+  return globalForPg.__sprintforgePgHashes;
+}
+
+export function hashPersistedPayload(value: unknown): string {
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify(value))
+    .digest("hex");
+}
+
+export function chunkArray<T>(items: T[], size = UNNEST_BATCH_SIZE): T[][] {
+  if (items.length === 0) return [];
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+/**
+ * Computes only items whose SHA-256 content hash differs from `lastHashes`.
+ * Does NOT mutate `lastHashes`; callers commit hashes only after DB write succeeds.
+ */
+export function selectDirtyEntries<T>(
+  entries: Array<{ cacheKey: string; item: T }>,
+  lastHashes: ReadonlyMap<string, string>
+): Array<{ cacheKey: string; hash: string; item: T }> {
+  const dirty: Array<{ cacheKey: string; hash: string; item: T }> = [];
+  for (const { cacheKey, item } of entries) {
+    const hash = hashPersistedPayload(item);
+    if (lastHashes.get(cacheKey) !== hash) {
+      dirty.push({ cacheKey, hash, item });
+    }
+  }
+  return dirty;
+}
+
+export function clearPgHashCacheForTests(): void {
+  globalForPg.__sprintforgePgHashes?.clear();
+}
 
 function getPool(): Pool | null {
   const url = process.env.DATABASE_URL;
@@ -202,6 +251,7 @@ export async function saveStudentProgressRow(
        DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
       [userId, JSON.stringify(encrypted)]
     );
+    getHashCache().set(`prog:${userId}`, hashPersistedPayload(progress));
   } catch {
     // Non-fatal
   }
@@ -304,12 +354,33 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
       return null;
     }
 
-    const colMap = new Map<string, unknown>(
-      colRes.rows.map((r) => [r.key, decryptAtRest<unknown>(r.data)])
-    );
+    const hashes = getHashCache();
+    const institutions = instRes.rows.map((r) => decryptAtRest<Institution>(r.data));
+    const users = usersRes.rows.map((r) => decryptAtRest<User>(r.data));
+    const groups = groupsRes.rows.map((r) => decryptAtRest<Group>(r.data));
+
+    for (const inst of institutions) {
+      hashes.set(`inst:${inst.id}`, hashPersistedPayload(inst));
+    }
+    for (const u of users) {
+      hashes.set(`user:${u.id}`, hashPersistedPayload(u));
+    }
+    for (const g of groups) {
+      hashes.set(`group:${g.id}`, hashPersistedPayload(g));
+    }
+
+    const colMap = new Map<string, unknown>();
+    for (const row of colRes.rows) {
+      const val = decryptAtRest<unknown>(row.data);
+      colMap.set(row.key, val);
+      hashes.set(`col:${row.key}`, hashPersistedPayload(val));
+    }
+
     const studentProgress: Record<string, StudentProgress> = {};
     for (const row of progRes.rows) {
-      studentProgress[row.user_id] = decryptAtRest<StudentProgress>(row.data);
+      const prog = decryptAtRest<StudentProgress>(row.data);
+      studentProgress[row.user_id] = prog;
+      hashes.set(`prog:${row.user_id}`, hashPersistedPayload(prog));
     }
 
     const normalizedMessages = msgRes.rows.map((r) => decryptAtRest<SquadMessage>(r.data));
@@ -321,9 +392,9 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
     }
 
     return {
-      institutions: instRes.rows.map((r) => decryptAtRest<Institution>(r.data)),
-      users: usersRes.rows.map((r) => decryptAtRest<User>(r.data)),
-      groups: groupsRes.rows.map((r) => decryptAtRest<Group>(r.data)),
+      institutions,
+      users,
+      groups,
       memberships: (colMap.get("memberships") as GroupMembership[]) ?? [],
       sprints: (colMap.get("sprints") as Sprint[]) ?? [],
       stories: (colMap.get("stories") as Story[]) ?? [],
@@ -357,49 +428,88 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
   }
 }
 
-export async function saveStateToPostgres(state: PersistedStoreShape): Promise<void> {
+async function runBatchKeyValueUpsert(
+  pool: Pool,
+  table: "sf_institutions" | "sf_groups" | "sf_student_progress" | "sf_collections",
+  keyCol: "id" | "user_id" | "key",
+  dirty: Array<{ cacheKey: string; hash: string; id: string; item: unknown }>,
+  hashes: Map<string, string>
+): Promise<void> {
+  if (dirty.length === 0) return;
+  for (const batch of chunkArray(dirty)) {
+    const keys = batch.map((b) => b.id);
+    const payloads = batch.map((b) => JSON.stringify(encryptAtRest(b.item)));
+    await pool.query(
+      `INSERT INTO ${table} (${keyCol}, data, updated_at)
+       SELECT k, d::jsonb, NOW()
+       FROM UNNEST($1::text[], $2::text[]) AS t(k, d)
+       ON CONFLICT (${keyCol}) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [keys, payloads]
+    );
+    for (const row of batch) {
+      hashes.set(row.cacheKey, row.hash);
+    }
+  }
+}
+
+async function runBatchUsersUpsert(
+  pool: Pool,
+  dirty: Array<{ cacheKey: string; hash: string; item: User }>,
+  hashes: Map<string, string>
+): Promise<void> {
+  if (dirty.length === 0) return;
+  for (const batch of chunkArray(dirty)) {
+    const ids = batch.map((b) => b.item.id);
+    const emails = batch.map((b) => hashEmailLookup(b.item.email));
+    const payloads = batch.map((b) => JSON.stringify(encryptAtRest(b.item)));
+    await pool.query(
+      `INSERT INTO sf_users (id, email, data, updated_at)
+       SELECT i, e, d::jsonb, NOW()
+       FROM UNNEST($1::text[], $2::text[], $3::text[]) AS t(i, e, d)
+       ON CONFLICT (id) DO UPDATE
+         SET email = EXCLUDED.email, data = EXCLUDED.data, updated_at = NOW()`,
+      [ids, emails, payloads]
+    );
+    for (const row of batch) {
+      hashes.set(row.cacheKey, row.hash);
+    }
+  }
+}
+
+async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<void> {
   const pool = getPool();
   if (!pool) return;
   try {
     await ensureTables(pool);
+    const hashes = getHashCache();
 
-    for (const inst of state.institutions) {
-      await pool.query(
-        `INSERT INTO sf_institutions (id, data, updated_at)
-         VALUES ($1, $2::jsonb, NOW())
-         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [inst.id, JSON.stringify(encryptAtRest(inst))]
-      );
-    }
+    const dirtyInsts = selectDirtyEntries(
+      state.institutions.map((inst) => ({ cacheKey: `inst:${inst.id}`, item: inst })),
+      hashes
+    ).map((d) => ({ ...d, id: d.item.id }));
 
-    for (const u of state.users) {
-      await pool.query(
-        `INSERT INTO sf_users (id, email, data, updated_at)
-         VALUES ($1, $2, $3::jsonb, NOW())
-         ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, data = EXCLUDED.data, updated_at = NOW()`,
-        [u.id, hashEmailLookup(u.email), JSON.stringify(encryptAtRest(u))]
-      );
-    }
+    const dirtyUsers = selectDirtyEntries(
+      state.users.map((u) => ({ cacheKey: `user:${u.id}`, item: u })),
+      hashes
+    );
 
-    for (const g of state.groups) {
-      await pool.query(
-        `INSERT INTO sf_groups (id, data, updated_at)
-         VALUES ($1, $2::jsonb, NOW())
-         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [g.id, JSON.stringify(encryptAtRest(g))]
-      );
-    }
+    const dirtyGroups = selectDirtyEntries(
+      state.groups.map((g) => ({ cacheKey: `group:${g.id}`, item: g })),
+      hashes
+    ).map((d) => ({ ...d, id: d.item.id }));
 
-    for (const [userId, prog] of Object.entries(state.studentProgress)) {
-      await pool.query(
-        `INSERT INTO sf_student_progress (user_id, data, updated_at)
-         VALUES ($1, $2::jsonb, NOW())
-         ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [userId, JSON.stringify(encryptAtRest(prog))]
-      );
-    }
+    const dirtyProgress = selectDirtyEntries(
+      Object.entries(state.studentProgress).map(([userId, prog]) => ({
+        cacheKey: `prog:${userId}`,
+        item: prog,
+      })),
+      hashes
+    ).map((d) => ({
+      ...d,
+      id: d.cacheKey.slice("prog:".length),
+    }));
 
-    const collections: Array<[string, unknown]> = [
+    const collectionPairs: Array<[string, unknown]> = [
       ["memberships", state.memberships],
       ["sprints", state.sprints],
       ["stories", state.stories],
@@ -409,20 +519,50 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
       ["feedbacks", state.feedbacks],
       ["notifications", state.notifications],
       ["instituteApplications", state.instituteApplications ?? []],
-      ["squadMessages", state.squadMessages ?? []],
-      ["toolWorkspaces", state.toolWorkspaces ?? {}],
-      ["interviewScores", state.interviewScores ?? []],
-      ["interviewRequests", state.interviewRequests ?? []],
     ];
-    for (const [key, data] of collections) {
-      await pool.query(
-        `INSERT INTO sf_collections (key, data, updated_at)
-         VALUES ($1, $2::jsonb, NOW())
-         ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [key, JSON.stringify(encryptAtRest(data))]
-      );
+    // Preserve optional collections only if not yet stored or changed
+    if (state.squadMessages && !hashes.has("col:squadMessages")) {
+      collectionPairs.push(["squadMessages", state.squadMessages]);
     }
+    if (state.toolWorkspaces && !hashes.has("col:toolWorkspaces")) {
+      collectionPairs.push(["toolWorkspaces", state.toolWorkspaces]);
+    }
+    if (state.interviewScores && !hashes.has("col:interviewScores")) {
+      collectionPairs.push(["interviewScores", state.interviewScores]);
+    }
+    if (state.interviewRequests && !hashes.has("col:interviewRequests")) {
+      collectionPairs.push(["interviewRequests", state.interviewRequests]);
+    }
+
+    const dirtyCollections = selectDirtyEntries(
+      collectionPairs.map(([key, data]) => ({ cacheKey: `col:${key}`, item: data })),
+      hashes
+    ).map((d) => ({
+      ...d,
+      id: d.cacheKey.slice("col:".length),
+    }));
+
+    await Promise.all([
+      runBatchKeyValueUpsert(pool, "sf_institutions", "id", dirtyInsts, hashes),
+      runBatchUsersUpsert(pool, dirtyUsers, hashes),
+      runBatchKeyValueUpsert(pool, "sf_groups", "id", dirtyGroups, hashes),
+      runBatchKeyValueUpsert(
+        pool,
+        "sf_student_progress",
+        "user_id",
+        dirtyProgress,
+        hashes
+      ),
+      runBatchKeyValueUpsert(pool, "sf_collections", "key", dirtyCollections, hashes),
+    ]);
   } catch {
     // Non-fatal fallback
   }
+}
+
+export async function saveStateToPostgres(state: PersistedStoreShape): Promise<void> {
+  const prev = globalForPg.__sprintforgePgWriteQueue ?? Promise.resolve();
+  const next = prev.then(() => flushDiffedStateToPostgres(state));
+  globalForPg.__sprintforgePgWriteQueue = next.catch(() => undefined);
+  await next;
 }

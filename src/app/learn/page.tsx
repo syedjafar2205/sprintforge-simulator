@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -8,10 +8,13 @@ import {
   Briefcase,
   Bug,
   CheckCircle2,
+  FileCode2,
   HelpCircle,
   Lightbulb,
   Play,
+  Search,
   Wrench,
+  X,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
@@ -46,8 +49,106 @@ export default function LearningHubPage() {
   const [learnReady, setLearnReady] = useState(false);
   const [selectedBugOpt, setSelectedBugOpt] = useState<number | null>(null);
   const [showFlashAnswer, setShowFlashAnswer] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [showCheatSheet, setShowCheatSheet] = useState(false);
+  const [cheatTab, setCheatTab] = useState<"sql" | "http" | "git" | "arch">("sql");
 
   useScreenReady(learnReady, "Loading AI/ML Learning Hub...");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("roleloop_learn_done");
+      if (saved) {
+        const parsed = JSON.parse(saved) as unknown;
+        if (Array.isArray(parsed)) {
+          setCompletedIds(parsed.filter((x): x is string => typeof x === "string"));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function toggleCompleted(id: string) {
+    setCompletedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem("roleloop_learn_done", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
+
+  const totalTopicsCount = useMemo(
+    () =>
+      ACADEMY_TRACKS.reduce(
+        (acc, t) => acc + t.phases.reduce((pAcc, p) => pAcc + p.topics.length, 0),
+        0
+      ),
+    []
+  );
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const hits: Array<{
+      trackId: AcademyTrackId;
+      trackName: string;
+      phaseIdx: number;
+      phaseTitle: string;
+      topicIdx: number;
+      topicTitle: string;
+      topicId: string;
+    }> = [];
+    for (const tr of ACADEMY_TRACKS) {
+      for (let pI = 0; pI < tr.phases.length; pI++) {
+        const ph = tr.phases[pI];
+        for (let tI = 0; tI < ph.topics.length; tI++) {
+          const tp = ph.topics[tI];
+          if (
+            tp.title.toLowerCase().includes(q) ||
+            tp.kidAnalogy.toLowerCase().includes(q) ||
+            tp.whereUsedInRealProjects.some((w) => w.toLowerCase().includes(q))
+          ) {
+            hits.push({
+              trackId: tr.id,
+              trackName: tr.name,
+              phaseIdx: pI,
+              phaseTitle: ph.title,
+              topicIdx: tI,
+              topicTitle: tp.title,
+              topicId: tp.id,
+            });
+            if (hits.length >= 8) return hits;
+          }
+        }
+      }
+    }
+    return hits;
+  }, [searchQuery]);
+
+  function jumpToSearchResult(
+    nextTrackId: AcademyTrackId,
+    nextPhaseIdx: number,
+    nextTopicIdx: number
+  ) {
+    const nextTrack =
+      ACADEMY_TRACKS.find((t) => t.id === nextTrackId) ?? ACADEMY_TRACKS[0];
+    const nextPhase = nextTrack.phases[nextPhaseIdx] ?? nextTrack.phases[0];
+    const nextTopic = nextPhase.topics[nextTopicIdx] ?? nextPhase.topics[0];
+    setTrackId(nextTrackId);
+    setPhaseIdx(nextPhaseIdx);
+    setTopicIdx(nextTopicIdx);
+    setCode(nextTopic.starterCode);
+    setTraceStep(0);
+    setRunOutput(null);
+    setSelectedBugOpt(null);
+    setShowFlashAnswer(false);
+    setSearchQuery("");
+  }
 
   useEffect(() => {
     void fetch("/api/daily")
@@ -190,20 +291,185 @@ export default function LearningHubPage() {
     <AppShell groupName="Zero-to-Hero Academy" phaseNumber={phase.phaseNumber} sprintNumber={1}>
       <div className="space-y-6">
         {/* Hero */}
-        <Card variant="accent" accentColor="yellow" className="p-6 space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <Mark color="surface">10 Phases · 280+ Topics</Mark>
-            <Mark color="acid">Zero Installation Needed</Mark>
-            <Mark color="blue">All Languages &amp; MNC Tools</Mark>
+        <Card variant="accent" accentColor="yellow" className="p-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Mark color="surface">10 Phases · {totalTopicsCount} Topics</Mark>
+              <Mark color="acid">Zero Installation Needed</Mark>
+              <Mark color="blue">All Languages &amp; MNC Tools</Mark>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark color="mint">
+                {completedIds.length} / {totalTopicsCount} Mastered
+              </Mark>
+              <Button
+                type="button"
+                size="sm"
+                variant={showCheatSheet ? "primary" : "default"}
+                onClick={() => setShowCheatSheet((v) => !v)}
+              >
+                <FileCode2 className="h-3.5 w-3.5" />
+                {showCheatSheet ? "Hide Cheat Sheet" : "MNC Quick Cheat Sheet"}
+              </Button>
+            </div>
           </div>
           <h1 className="display text-3xl">
             Zero-to-Hero Tech, AI &amp; Tooling Academy
           </h1>
           <p className="text-sm font-medium text-[var(--ink-2)]">
-            {track.tagline} Pick any language or tool, choose Phase 1 to Phase 10
-            from the dropdown, and practice live in your browser.
+            {track.tagline} Search all {totalTopicsCount} lessons below, inspect
+            architecture blueprints &amp; diagrams, and run live code directly in your browser.
           </p>
+
+          {/* Global Cross-280 Topic Search */}
+          <div className="relative max-w-xl pt-1">
+            <Search className="h-4 w-4 text-[var(--ink-2)] absolute left-3 top-1/2 -translate-y-1/2 mt-0.5 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Search all ${totalTopicsCount} topics (e.g., EXPLAIN, RAG, XSS, Idempotency, Docker, Bug)...`}
+              className="w-full h-10 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] pl-9 pr-9 text-xs font-semibold text-[var(--ink)]"
+              aria-label="Search all academy topics"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 mt-0.5 text-[var(--ink-2)] hover:text-[var(--ink)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          {searchQuery.trim().length >= 2 && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1.5 max-w-xl">
+              <Label>
+                Search Results ({searchResults.length}
+                {searchResults.length === 8 ? "+" : ""})
+              </Label>
+              {searchResults.length === 0 ? (
+                <p className="text-xs text-[var(--ink-2)]">
+                  No lessons matched &quot;{searchQuery}&quot;. Try &quot;JOIN&quot;, &quot;CORS&quot;, &quot;RAG&quot;, or &quot;Sentry&quot;.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-1.5">
+                  {searchResults.map((hit) => (
+                    <button
+                      key={hit.topicId}
+                      type="button"
+                      onClick={() =>
+                        jumpToSearchResult(hit.trackId, hit.phaseIdx, hit.topicIdx)
+                      }
+                      className="flex items-center justify-between gap-2 text-left rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="font-bold text-[var(--ink)]">
+                        {hit.topicTitle.replace(/^\d+\.\s*/, "")}
+                      </span>
+                      <span className="text-[10px] font-mono text-[var(--ink-2)] shrink-0">
+                        {hit.trackName} · P{hit.phaseIdx + 1}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </Card>
+
+        {showCheatSheet && (
+          <Card variant="flat" className="p-5 bg-[var(--surface)] border-2 border-[var(--ink)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="flex items-center gap-1.5">
+                <FileCode2 className="h-3.5 w-3.5" />
+                All-In-One MNC Engineering Cheat Sheet (Keep Open While Working!)
+              </Label>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["sql", "SQL Order & Joins"],
+                    ["http", "HTTP Status Codes"],
+                    ["git", "Git & CI Flow"],
+                    ["arch", "System Blueprint"],
+                  ] as const
+                ).map(([k, lbl]) => (
+                  <Button
+                    key={k}
+                    type="button"
+                    size="sm"
+                    variant={cheatTab === k ? "primary" : "default"}
+                    onClick={() => setCheatTab(k)}
+                  >
+                    {lbl}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {cheatTab === "sql" && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-1">
+                  <p className="font-extrabold">True SQL Execution Order</p>
+                  <p className="font-mono text-[11px]">
+                    1. FROM / JOIN -&gt; 2. WHERE -&gt; 3. GROUP BY -&gt; 4. HAVING -&gt; 5. SELECT -&gt; 6. ORDER BY -&gt; 7. LIMIT
+                  </p>
+                  <p className="text-[var(--ink-2)]">
+                    That&apos;s why aliases defined in SELECT can&apos;t be filtered in WHERE, and why LEFT JOIN filters belong in ON!
+                  </p>
+                </div>
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-1">
+                  <p className="font-extrabold">Performance &amp; Integrity Checklist</p>
+                  <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-2)]">
+                    <li>Money in <strong>INTEGER paise</strong> (never floats!)</li>
+                    <li>Always parameterize (<code>$1</code>) — zero SQL interpolation</li>
+                    <li>Index foreign keys + verify <code>EXPLAIN ANALYZE</code> Index Scan</li>
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {cheatTab === "http" && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                {[
+                  ["200 / 201", "OK / Created", "Happy read or resource creation"],
+                  ["400 / 422", "Bad Input", "qty <= 0, missing fields, invalid JSON"],
+                  ["401 / 403", "Auth / IDOR", "Not signed in (401) vs Not owner (403)"],
+                  ["404 / 409 / 429", "Missing / Conflict", "Not found, out of stock, rate limited"],
+                ].map(([codeLabel, title, desc]) => (
+                  <div
+                    key={codeLabel}
+                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-0.5"
+                  >
+                    <p className="font-mono font-extrabold text-[var(--accent)]">{codeLabel}</p>
+                    <p className="font-bold">{title}</p>
+                    <p className="text-[11px] text-[var(--ink-2)]">{desc}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {cheatTab === "git" && (
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[#1B1B1A] text-[#F5F2EA] p-3 text-[11px] font-mono space-y-1 overflow-x-auto">
+                <p>git checkout main &amp;&amp; git pull origin main</p>
+                <p>git checkout -b feat/SHOP-104-qty-guard</p>
+                <p>npx tsc --noEmit &amp;&amp; npx vitest run   # Prove boundary + happy tests BEFORE push</p>
+                <p>git diff --staged   # Confirm zero .env secrets or leftover debug logs</p>
+                <p>git commit -m &quot;fix(checkout): reject qty &lt;= 0 with HTTP 400&quot;</p>
+              </div>
+            )}
+
+            {cheatTab === "arch" && (
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs space-y-1.5">
+                <p className="font-extrabold">Production MNC Request Blueprint (End-to-End)</p>
+                <p className="font-mono text-[11px] text-[var(--ink)]">
+                  Client (360px A11y + Disabled-while-busy) -&gt; Security Headers + Rate Limit -&gt; Signed HttpOnly Auth + CSRF -&gt; Zod/Pydantic Boundary (400/422) -&gt; Redis Cache (TTL) -&gt; Service Logic -&gt; Indexed PostgreSQL (ACID + RLS) -&gt; Background Queue/DLQ -&gt; Sentry Release Trace
+                </p>
+              </div>
+            )}
+          </Card>
+        )}
 
         {/* Language / Tool Picker */}
         <div className="flex flex-wrap gap-2">
@@ -243,17 +509,21 @@ export default function LearningHubPage() {
 
           <div className="flex flex-wrap gap-2 items-center pt-1 border-t border-[var(--line-soft)]">
             <Label className="mr-1">Topics:</Label>
-            {phase.topics.map((tp, idx) => (
-              <Button
-                key={tp.id}
-                size="sm"
-                variant={topicIdx === idx ? "accent" : "default"}
-                accentColor={track.color}
-                onClick={() => selectTopic(idx)}
-              >
-                {tp.title}
-              </Button>
-            ))}
+            {phase.topics.map((tp, idx) => {
+              const done = completedIds.includes(tp.id);
+              return (
+                <Button
+                  key={tp.id}
+                  size="sm"
+                  variant={topicIdx === idx ? "accent" : "default"}
+                  accentColor={track.color}
+                  onClick={() => selectTopic(idx)}
+                >
+                  {done ? "✓ " : ""}
+                  {tp.title}
+                </Button>
+              );
+            })}
           </div>
         </Card>
 
@@ -261,14 +531,26 @@ export default function LearningHubPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 min-w-0 space-y-5">
             <Card className="p-5 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">
                   <Lightbulb className="h-3.5 w-3.5" />
                   Plain-English Answer (Even a School Kid Can Understand)
                 </Label>
-                <Mark color={track.color}>
-                  {track.name} · Phase {phase.phaseNumber}
-                </Mark>
+                <div className="flex items-center gap-2">
+                  <Mark color={track.color}>
+                    {track.name} · Phase {phase.phaseNumber}
+                  </Mark>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={completedIds.includes(topic.id) ? "accent" : "default"}
+                    accentColor="acid"
+                    onClick={() => toggleCompleted(topic.id)}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {completedIds.includes(topic.id) ? "Mastered ✓" : "Mark Mastered"}
+                  </Button>
+                </div>
               </div>
               <h2 className="headline text-2xl">{topic.title}</h2>
               <p className="text-sm font-medium text-[var(--ink)] leading-relaxed">

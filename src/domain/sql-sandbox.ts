@@ -109,7 +109,18 @@ export function executeSandboxSql(
     applyStatement(tables, prevStmt);
   }
 
-  const statements = rawSql
+  const cleanedSql = rawSql
+    .split(/\r?\n/)
+    .map((line) => {
+      const idx = line.indexOf("--");
+      if (idx === -1) return line;
+      const before = line.slice(0, idx);
+      const singleQuotes = (before.match(/'/g) || []).length;
+      return singleQuotes % 2 === 0 ? before : line;
+    })
+    .join("\n");
+
+  const statements = cleanedSql
     .split(";")
     .map((s) => s.trim())
     .filter(Boolean);

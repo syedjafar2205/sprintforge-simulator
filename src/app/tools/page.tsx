@@ -518,11 +518,59 @@ function CompanyToolsContent() {
               {activeTask?.title ?? `Project ${ws?.progress.projectNumber ?? 1} Tooling`}
             </h1>
           </div>
-          <Link href="/workspace" className="btn press !h-9 text-xs shrink-0">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Daily Submission
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link href="/learn" className="btn press !h-9 text-xs">
+              Review in Academy
+            </Link>
+            <Link href="/workspace" className="btn press btn-primary !h-9 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back &amp; Submit Task
+            </Link>
+          </div>
         </div>
+
+        {/* Live MNC Sprint Task Context Strip */}
+        <Card variant="flat" className="p-3.5 bg-[var(--paper-2)] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Mark color={ws.roleDef.color}>
+                {ws.projectTrack.id.toUpperCase()}-P{ws.progress.projectNumber}S{ws.progress.sprintNumber}
+              </Mark>
+              <Mark color="surface">Jira: {jiraCol.toUpperCase()}</Mark>
+              <Mark color={prMerged || prApproved ? "acid" : "surface"}>
+                PR: {prMerged ? "Merged" : prApproved ? "Approved" : "Open"}
+              </Mark>
+              <Mark color="surface">SQL: {sqlStatementsHistory.length} ops</Mark>
+              <Mark color={sentryResolved ? "mint" : "surface"}>
+                Sentry: {sentryResolved ? "Resolved" : "Monitoring"}
+              </Mark>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const acDone = jiraAcChecked.filter(Boolean).length;
+                const acTotal = Math.max(3, jiraAcChecked.length);
+                const key = `${ws.projectTrack.id.toUpperCase()}-P${ws.progress.projectNumber}S${ws.progress.sprintNumber}`;
+                const summary = [
+                  `[MNC Workbench Evidence · ${key}]`,
+                  `- Jira: ${jiraCol.toUpperCase()} (${acDone}/${acTotal} AC checked, ${jiraPoints} pts, ${jiraPriority})`,
+                  `- GitHub PR: ${prMerged ? "Merged" : prApproved ? "Approved & CI Passed" : "Ready for Review"}`,
+                  `- PostgreSQL Studio: ${sqlStatementsHistory.length} persisted SQL operations`,
+                  `- Contentful CMS: ${cmsStatus} (${cmsLocale}) · Sentry: ${sentryResolved ? "P0 Resolved" : "Monitored"}`,
+                ].join("\n");
+                copyWithNotice(summary, "MNC Tool Proof");
+              }}
+              className="btn press !h-7 text-[11px]"
+            >
+              Copy Live Tool Proof
+            </button>
+          </div>
+          {activeTask?.description && (
+            <p className="text-xs text-[var(--ink-2)]">
+              <strong>Today&apos;s Deliverable:</strong> {activeTask.description}
+            </p>
+          )}
+        </Card>
 
         {/* Tool Switcher (Role-Restricted) */}
         <div className="space-y-2">
@@ -1780,13 +1828,18 @@ function CompanyToolsContent() {
               {ws?.roleDef.shortLabel ?? "ROLE"}
             </Mark>
             <span className="text-xs font-bold">
-              All tools above are synced to {ws?.projectTrack.displayName ?? "Project 1"} · Sprint{" "}
+              All changes saved cleanly to {ws?.projectTrack.displayName ?? "Project 1"} · Sprint{" "}
               {ws?.progress.sprintNumber ?? 1}/5.
             </span>
           </div>
-          <Link href="/workspace" className="text-xs font-extrabold underline">
-            Submit Your Work in Daily Workspace →
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-mono text-[var(--ink-2)]">
+              Tip: Click &quot;Import Tool Proof&quot; in Daily Submission!
+            </span>
+            <Link href="/workspace" className="btn press btn-primary !h-8 text-xs">
+              Import &amp; Submit in Workspace →
+            </Link>
+          </div>
         </Card>
       </div>
     </AppShell>

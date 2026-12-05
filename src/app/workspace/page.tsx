@@ -131,6 +131,19 @@ function StrictRoleDailyWorkspaceContent() {
   const [tierFilter, setTierFilter] = useState<
     "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
+  const [toolState, setToolState] = useState<{
+    jiraCol?: string;
+    jiraPriority?: string;
+    jiraPoints?: number;
+    jiraAcChecked?: boolean[];
+    cmsLocale?: string;
+    cmsStatus?: string;
+    prApproved?: boolean;
+    prMerged?: boolean;
+    sentryResolved?: boolean;
+    sqlStatements?: string[];
+  } | null>(null);
+  const [toolImportHint, setToolImportHint] = useState<string | null>(null);
 
   useEffect(() => {
     const t = searchParams.get("tab");
@@ -171,6 +184,24 @@ function StrictRoleDailyWorkspaceContent() {
       const gJson = (await gRes.json()) as { standups?: Standup[]; users?: User[] };
       setStandups(gJson.standups ?? []);
       setSquadUsers(gJson.users ?? []);
+    }
+    const tRes = await fetch("/api/tools/state");
+    if (tRes.ok) {
+      const tJson = (await tRes.json()) as {
+        workspace?: {
+          jiraCol?: string;
+          jiraPriority?: string;
+          jiraPoints?: number;
+          jiraAcChecked?: boolean[];
+          cmsLocale?: string;
+          cmsStatus?: string;
+          prApproved?: boolean;
+          prMerged?: boolean;
+          sentryResolved?: boolean;
+          sqlStatements?: string[];
+        };
+      };
+      setToolState(tJson.workspace ?? null);
     }
   }, [router]);
 
@@ -806,8 +837,8 @@ function StrictRoleDailyWorkspaceContent() {
               )}
             </Card>
 
-            {/* Role Quick-Reference (fills left column & helps students) */}
-            <Card variant="flat" className="p-4 space-y-2 bg-[var(--paper-2)]">
+            {/* Role Quick-Reference & Live MNC Tool Sync */}
+            <Card variant="flat" className="p-4 space-y-2.5 bg-[var(--paper-2)]">
               <Label>
                 {isBeginnerGuidedMode
                   ? "Guided Mode (Projects 1–2 · First 10 Sprints)"
@@ -818,12 +849,41 @@ function StrictRoleDailyWorkspaceContent() {
                 {getPrimaryToolForRole(progress.roleId).toUpperCase()} ·{" "}
                 <strong>Roles Covered:</strong> {rolesCoveredCount}/14
               </p>
+              {toolState && (
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-1 text-[11px]">
+                  <p className="font-extrabold text-[var(--ink)]">Live MNC Tooling Status:</p>
+                  <p className="text-[var(--ink-2)] font-mono">
+                    Jira: {(toolState.jiraCol ?? "in_progress").toUpperCase()} (
+                    {(toolState.jiraAcChecked ?? []).filter(Boolean).length}/
+                    {Math.max(3, (toolState.jiraAcChecked ?? []).length)} AC)
+                  </p>
+                  <p className="text-[var(--ink-2)] font-mono">
+                    PR: {toolState.prMerged ? "MERGED" : toolState.prApproved ? "APPROVED" : "OPEN"} · SQL:{" "}
+                    {toolState.sqlStatements?.length ?? 0} ops · Sentry:{" "}
+                    {toolState.sentryResolved ? "RESOLVED" : "OPEN"}
+                  </p>
+                </div>
+              )}
               <Link
                 href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
                 className="btn press w-full !h-8 text-xs"
               >
                 Open {getPrimaryToolForRole(progress.roleId).toUpperCase()} Tool
               </Link>
+              <div className="grid grid-cols-2 gap-1.5">
+                <Link href="/tools?tool=jira" className="btn press !h-7 text-[11px]">
+                  Jira Board
+                </Link>
+                <Link href="/tools?tool=postman" className="btn press !h-7 text-[11px]">
+                  Postman API
+                </Link>
+                <Link href="/tools?tool=db" className="btn press !h-7 text-[11px]">
+                  DB Studio
+                </Link>
+                <Link href="/tools?tool=github" className="btn press !h-7 text-[11px]">
+                  GitHub PR
+                </Link>
+              </div>
             </Card>
           </div>
 
@@ -1046,18 +1106,53 @@ function StrictRoleDailyWorkspaceContent() {
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Label htmlFor="daily-notes">{editorLabel}</Label>
-                      {isBeginnerGuidedMode && guidedSampleLines.length > 0 && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="accent"
-                          accentColor="mint"
-                          onClick={handleInsertNextGuidedLine}
-                        >
-                          Show / Insert Next Line (+1)
-                        </Button>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {toolState && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="default"
+                            onClick={() => {
+                              const acDone = (toolState.jiraAcChecked ?? []).filter(Boolean).length;
+                              const acTotal = Math.max(3, (toolState.jiraAcChecked ?? []).length);
+                              const ticketKey = `${projectTrack.id.toUpperCase()}-P${progress.projectNumber}S${progress.sprintNumber}`;
+                              const proofLines = [
+                                `[MNC Workbench Evidence · ${ticketKey}]`,
+                                `- Jira: ${(toolState.jiraCol ?? "in_progress").toUpperCase()} (${acDone}/${acTotal} AC checked, ${toolState.jiraPoints ?? 3} pts, ${toolState.jiraPriority ?? "P1 High"})`,
+                                `- GitHub PR: ${toolState.prMerged ? "Merged" : toolState.prApproved ? "Approved & CI Passed" : "Ready for Review"}`,
+                                `- PostgreSQL Studio: ${toolState.sqlStatements?.length ?? 0} persisted SQL changes`,
+                                `- Contentful CMS: ${toolState.cmsStatus ?? "Draft"} (${toolState.cmsLocale ?? "en-IN"}) · Sentry: ${toolState.sentryResolved ? "P0 Resolved" : "Monitored"}`,
+                              ].join("\n");
+                              setNotes((prev) =>
+                                prev.trim() ? `${prev.trim()}\n\n${proofLines}` : proofLines
+                              );
+                              if (showCodeOrSqlEditor && !prUrl.trim()) {
+                                setPrUrl(`https://github.com/roleloop/${projectTrack.id}/pull/142`);
+                              }
+                              setToolImportHint("Synced live MNC Tooling proof into your submission!");
+                            }}
+                          >
+                            Import Tool Proof
+                          </Button>
+                        )}
+                        {isBeginnerGuidedMode && guidedSampleLines.length > 0 && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="accent"
+                            accentColor="mint"
+                            onClick={handleInsertNextGuidedLine}
+                          >
+                            Show / Insert Next Line (+1)
+                          </Button>
+                        )}
+                      </div>
                     </div>
+                    {toolImportHint && (
+                      <p className="text-[11px] font-bold text-[var(--success)]">
+                        {toolImportHint}
+                      </p>
+                    )}
                     {isBeginnerGuidedMode && guidedSampleLines.length > 0 && (
                       <p className="text-[11px] font-mono text-[var(--ink-2)] bg-[var(--paper-2)] rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
                         Next Guided Line:{" "}

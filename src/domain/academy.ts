@@ -22,6 +22,17 @@ export interface AcademyTopic {
   nextLineHints: string[];
   expectedOutput: string;
   checkKeywords: string[];
+  bugHunt: {
+    buggyCode: string;
+    question: string;
+    options: string[];
+    answerIndex: number;
+    explanation: string;
+  };
+  flashcard: {
+    question: string;
+    answer: string;
+  };
 }
 
 export interface AcademyPhase {
@@ -397,6 +408,73 @@ function generateAuthenticTopicCode(
   };
 }
 
+function buildTopicBugAndFlashcard(
+  trackId: AcademyTrackId,
+  topicName: string,
+  realUse: string
+): Pick<AcademyTopic, "bugHunt" | "flashcard"> {
+  if (trackId === "sql") {
+    return {
+      bugHunt: {
+        buggyCode: `SELECT * FROM orders WHERE user_id = '\${req.userId}'; -- No index, string concat`,
+        question: `What is the #1 production bug when applying ${topicName} here?`,
+        options: [
+          "Raw string interpolation risks SQL injection & lacks B-Tree index lookup",
+          "SELECT * sorts rows in reverse alphabetical order",
+          "PostgreSQL automatically converts SQL strings into JSON",
+        ],
+        answerIndex: 0,
+        explanation:
+          "Always use parameterized queries ($1) and add a targeted B-Tree index (`CREATE INDEX`) verified with EXPLAIN ANALYZE.",
+      },
+      flashcard: {
+        question: `Interview Q: How does "${topicName}" improve query correctness or latency in production?`,
+        answer: `In RoleLoop sprints, ${topicName} prevents full-table scans or corrupted data for ${realUse}. Always verify with EXPLAIN ANALYZE.`,
+      },
+    };
+  }
+
+  if (trackId === "python" || trackId === "ml" || trackId === "llm") {
+    return {
+      bugHunt: {
+        buggyCode: `def process(payload):\n    return payload["qty"] * 100  # No null/KeyError or negative guard!`,
+        question: `Why would "${topicName}" fail in production with this code?`,
+        options: [
+          "Missing validation allows None/missing keys or negative numbers to crash with 500",
+          "Python integers cannot be multiplied by 100",
+          "Functions named process() are reserved keywords",
+        ],
+        answerIndex: 0,
+        explanation:
+          "Fail fast at the boundary: validate required keys, check <= 0 boundaries, and raise/return HTTP 400/422 cleanly.",
+      },
+      flashcard: {
+        question: `Interview Q: When implementing "${topicName}", what edge case do interviewers ask first?`,
+        answer: `How you handle empty/null inputs, leakage/hallucination bounds, and schema validation when ${realUse}.`,
+      },
+    };
+  }
+
+  return {
+    bugHunt: {
+      buggyCode: `async function submit(qty) {\n  return fetch("/api/checkout", { method: "POST", body: JSON.stringify({ qty }) }); // No <= 0 guard or error handling\n}`,
+      question: `Spot the production bug related to "${topicName}":`,
+      options: [
+        "Allows qty <= 0 without boundary validation or error status check",
+        "POST requests cannot send JSON numbers",
+        "async functions cannot call fetch()",
+      ],
+      answerIndex: 0,
+      explanation:
+        "Check invalid/0 inputs before mutation, handle non-2xx HTTP responses (400/404), and disable double-clicks while pending.",
+    },
+    flashcard: {
+      question: `Interview Q: Explain where you applied "${topicName}" in real sprint delivery.`,
+      answer: `Applied in ${realUse}, guarding 0/empty/null inputs cleanly and verifying happy + negative paths in tests.`,
+    },
+  };
+}
+
 function buildTrackPhases(
   trackId: AcademyTrackId,
   domainLabel: string,
@@ -437,6 +515,7 @@ function buildTrackPhases(
           nextLineHints: lines,
           expectedOutput: t.out,
           checkKeywords: t.kw,
+          ...buildTopicBugAndFlashcard(trackId, t.name, cleanRealUse),
         };
       }),
     }));
@@ -581,6 +660,7 @@ function buildTrackPhases(
         nextLineHints: lines,
         expectedOutput: sample.out,
         checkKeywords: kw,
+        ...buildTopicBugAndFlashcard(trackId, name, sample.realUse),
       };
     }),
   }));

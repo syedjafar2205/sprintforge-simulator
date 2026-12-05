@@ -20,7 +20,7 @@ import {
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
-import type { Group, Institution, RoleId, Sprint, User } from "../../domain/types";
+import type { Group, Institution, InterviewRequest, RoleId, Sprint, User } from "../../domain/types";
 
 interface InstituteProject {
   group: Group;
@@ -91,6 +91,7 @@ export default function InstituteDashboardPage() {
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [resetPasswordText, setResetPasswordText] = useState("");
   const [copiedRecruiterLink, setCopiedRecruiterLink] = useState(false);
+  const [interviewRequests, setInterviewRequests] = useState<InterviewRequest[]>([]);
 
   async function handleResetStudentPassword(studentId: string) {
     if (!resetPasswordText.trim()) return;
@@ -115,6 +116,22 @@ export default function InstituteDashboardPage() {
       }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleUpdateInterviewStatus(
+    requestId: string,
+    status: InterviewRequest["status"]
+  ) {
+    const res = await fetch("/api/recruiter", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId, status }),
+    });
+    if (res.ok) {
+      setInterviewRequests((prev) =>
+        prev.map((r) => (r.id === requestId ? { ...r, status } : r))
+      );
     }
   }
 
@@ -150,6 +167,11 @@ export default function InstituteDashboardPage() {
       if (res.ok) {
         const json = (await res.json()) as InstitutePayload;
         setData(json);
+      }
+      const reqRes = await fetch("/api/recruiter");
+      if (reqRes.ok) {
+        const reqJson = (await reqRes.json()) as { requests?: InterviewRequest[] };
+        if (reqJson.requests) setInterviewRequests(reqJson.requests);
       }
     },
     [search, roleFilter, statusFilter, page]
@@ -505,6 +527,62 @@ export default function InstituteDashboardPage() {
             })}
           </div>
         </section>
+
+        {/* Recruiter Interview Requests Pipeline */}
+        {interviewRequests.length > 0 && (
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <Label>Incoming Hiring Funnel ({interviewRequests.length})</Label>
+                <h2 className="headline text-lg mt-0.5">
+                  Recruiter Interview Requests
+                </h2>
+              </div>
+              <Mark color="acid">Active Drives</Mark>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {interviewRequests.slice(0, 6).map((req) => (
+                <Card key={req.id} variant="flat" className="p-3.5 space-y-2 bg-[var(--paper-2)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold">
+                      {req.companyName} → @{req.studentUsername}
+                    </span>
+                    <Mark
+                      color={
+                        req.status === "scheduled"
+                          ? "acid"
+                          : req.status === "accepted"
+                            ? "mint"
+                            : "yellow"
+                      }
+                      className="text-[10px]"
+                    >
+                      {req.status.toUpperCase()}
+                    </Mark>
+                  </div>
+                  <p className="text-[11px] text-[var(--ink-2)]">
+                    From {req.recruiterName} ({req.recruiterEmail}): &ldquo;{req.message}&rdquo;
+                  </p>
+                  <div className="flex gap-1.5 pt-1">
+                    <Button
+                      size="sm"
+                      onClick={() => void handleUpdateInterviewStatus(req.id, "accepted")}
+                    >
+                      Accept
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => void handleUpdateInterviewStatus(req.id, "scheduled")}
+                    >
+                      Mark Scheduled
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* Searchable, Filterable, Paginated Student Directory (1,000+ scale) */}
         <section className="space-y-4">

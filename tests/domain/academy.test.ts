@@ -9,6 +9,11 @@ describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
       expect(track.phases).toHaveLength(10);
       for (const phase of track.phases) {
         expect(phase.topics).toHaveLength(4);
+        for (const topic of phase.topics) {
+          expect(topic.bugHunt.options.length).toBe(3);
+          expect(topic.flashcard.question.length).toBeGreaterThan(5);
+          expect(topic.flashcard.answer.length).toBeGreaterThan(5);
+        }
         totalTopics += phase.topics.length;
       }
     }

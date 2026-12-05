@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { MessageSquare, Send } from "lucide-react";
+import { MessageSquare, Send, Users } from "lucide-react";
 import { Button, Card, Input, Label, Mark } from "../jellykit/ui";
 import type { SquadMessage } from "../../domain/types";
 
@@ -75,18 +75,34 @@ export function SquadChatPanel({
   ];
 
   const [messages, setMessages] = useState<ChatMessage[]>(defaultMessages);
+  const [groupId, setGroupId] = useState<string>("squad");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [askBotOnSend, setAskBotOnSend] = useState(false);
 
   useEffect(() => {
-    void fetch(`/api/workspace/chat?channel=${encodeURIComponent(channelKey)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { messages?: SquadMessage[] } | null) => {
-        if (d?.messages && d.messages.length > 0) {
+    let cancelled = false;
+    async function syncChat() {
+      try {
+        const r = await fetch(`/api/workspace/chat?channel=${encodeURIComponent(channelKey)}`);
+        if (!r.ok || cancelled) return;
+        const d = (await r.json()) as { groupId?: string; messages?: SquadMessage[] };
+        if (d.groupId) setGroupId(d.groupId);
+        if (d.messages && d.messages.length > 0 && !cancelled) {
           setMessages([...defaultMessages, ...d.messages.map(mapStoredMessage)]);
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Non-fatal
+      }
+    }
+    void syncChat();
+    const poll = setInterval(() => {
+      void syncChat();
+    }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelKey]);
 
@@ -133,9 +149,13 @@ export function SquadChatPanel({
   return (
     <Card className="p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <MessageSquare className="h-4 w-4" />
-          <Label>Live Squad Channel · #{channelKey}</Label>
+          <Label>Multiplayer Squad Channel · #{channelKey}</Label>
+          <Mark color="cyan" className="text-[10px]">
+            <Users className="h-3 w-3" />
+            Live Sync ({groupId})
+          </Mark>
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Button
@@ -197,20 +217,30 @@ export function SquadChatPanel({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void postStudentMessage(draft, "review");
+          void postStudentMessage(draft, askBotOnSend ? "review" : undefined);
         }}
-        className="flex gap-2"
+        className="space-y-2"
       >
-        <Input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Message your squad (#standup, #pr-reviews)..."
-          className="text-xs"
-        />
-        <Button type="submit" variant="primary" size="sm" disabled={sending}>
-          <Send className="h-3.5 w-3.5" />
-          Send
-        </Button>
+        <div className="flex gap-2">
+          <Input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Message your real squadmates or tag a mentor..."
+            className="text-xs"
+          />
+          <Button type="submit" variant="primary" size="sm" disabled={sending}>
+            <Send className="h-3.5 w-3.5" />
+            Send
+          </Button>
+        </div>
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-2)] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={askBotOnSend}
+            onChange={(e) => setAskBotOnSend(e.target.checked)}
+          />
+          Include automated Senior Tech Lead feedback reply
+        </label>
       </form>
     </Card>
   );

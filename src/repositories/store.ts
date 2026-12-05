@@ -5,6 +5,10 @@ import {
   loadStateFromPostgres,
   saveStateToPostgres,
   saveStudentProgressRow,
+  upsertNormalizedInterviewRequest,
+  upsertNormalizedInterviewScore,
+  upsertNormalizedSquadMessage,
+  upsertNormalizedToolWorkspace,
 } from "./pg-adapter";
 import {
   clearFailedLogins,
@@ -1829,6 +1833,9 @@ export function postSquadMessage(input: {
   if (state.squadMessages.length > 1000) {
     state.squadMessages = state.squadMessages.slice(-1000);
   }
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    void upsertNormalizedSquadMessage(msg);
+  }
   persistState(state);
   return msg;
 }
@@ -1858,6 +1865,9 @@ export function saveStudentToolWorkspace(
     updatedAt: new Date().toISOString(),
   };
   state.toolWorkspaces[userId] = next;
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    void upsertNormalizedToolWorkspace(next);
+  }
   persistState(state);
   return next;
 }
@@ -1896,6 +1906,9 @@ export function saveMockInterviewScore(input: {
     createdAt: new Date().toISOString(),
   };
   state.interviewScores.unshift(rec);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    void upsertNormalizedInterviewScore(rec);
+  }
   pushNotification(
     input.userId,
     `Mock Interview Graded (${input.score}%)`,
@@ -1945,6 +1958,9 @@ export function createInterviewRequest(input: {
     createdAt: new Date().toISOString(),
   };
   state.interviewRequests.unshift(reqRecord);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    void upsertNormalizedInterviewRequest(reqRecord);
+  }
   pushNotification(
     student.id,
     `Interview Request from ${input.companyName}`,
@@ -1952,6 +1968,34 @@ export function createInterviewRequest(input: {
   );
   persistState(state);
   return { request: reqRecord, student, institution: inst };
+}
+
+export function updateInterviewRequestStatus(input: {
+  requestId: string;
+  institutionId: string;
+  status: InterviewRequest["status"];
+}): InterviewRequest {
+  const state = getState();
+  const inst = state.institutions.find((i) => i.id === input.institutionId);
+  if (!inst) throw new Error("Institution not found");
+  const req = (state.interviewRequests ?? []).find(
+    (r) =>
+      r.id === input.requestId &&
+      r.institutionCode.toUpperCase() === inst.code.toUpperCase()
+  );
+  if (!req) throw new Error("Interview request not found");
+  req.status = input.status;
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    void upsertNormalizedInterviewRequest(req);
+  }
+  persistState(state);
+  return req;
+}
+
+export function getPrimaryGroupIdForStudent(userId: string): string {
+  const state = getState();
+  const mem = state.memberships.find((m) => m.userId === userId);
+  return mem?.groupId ?? "open-cohort";
 }
 
 export function listInterviewRequestsForInstitution(institutionId: string): InterviewRequest[] {

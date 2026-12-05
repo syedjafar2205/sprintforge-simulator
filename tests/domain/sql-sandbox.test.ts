@@ -43,4 +43,34 @@ describe("Relational SQL sandbox execution", () => {
     expect(query.ok).toBe(true);
     expect(query.rows).toEqual([{ code: "SAVE20", discount: 20 }]);
   });
+
+  it("supports INNER JOIN, GROUP BY, aggregates (COUNT/SUM), ORDER BY, UPDATE, and DELETE", () => {
+    const joined = executeSandboxSql(
+      "SELECT o.id, p.title, o.total_paise FROM orders o INNER JOIN products p ON o.product_id = p.id WHERE o.status = 'paid' ORDER BY o.total_paise DESC;"
+    );
+    expect(joined.ok).toBe(true);
+    expect(joined.rows.length).toBe(2);
+    expect(joined.rows[0].title).toBe("27-inch IPS Monitor");
+
+    const grouped = executeSandboxSql(
+      "SELECT status, COUNT(*) AS total_orders, SUM(total_paise) AS revenue FROM orders GROUP BY status ORDER BY revenue DESC;"
+    );
+    expect(grouped.ok).toBe(true);
+    expect(grouped.rows[0].status).toBe("paid");
+    expect(grouped.rows[0].total_orders).toBe(2);
+
+    const mutated = executeSandboxSql(
+      "UPDATE orders SET status = 'paid' WHERE id = 'ord_502'; DELETE FROM orders WHERE id = 'ord_501';"
+    );
+    expect(mutated.ok).toBe(true);
+    expect(mutated.mutatedStatements).toHaveLength(2);
+
+    const afterMutation = executeSandboxSql(
+      "SELECT id, status FROM orders ORDER BY id ASC;",
+      mutated.mutatedStatements
+    );
+    expect(afterMutation.ok).toBe(true);
+    expect(afterMutation.rows.map((r) => r.id)).toEqual(["ord_502", "ord_503"]);
+    expect(afterMutation.rows[0].status).toBe("paid");
+  });
 });

@@ -580,6 +580,16 @@ function StrictRoleDailyWorkspaceContent() {
               dailyState.todayTask?.title ??
               "Sprint Deliverable"
             }
+            submittedPrUrl={
+              typeof selectedTask?.subItems?.[0]?.submittedPayload?.prUrl === "string"
+                ? selectedTask.subItems[0].submittedPayload.prUrl
+                : undefined
+            }
+            submittedNotes={
+              typeof selectedTask?.subItems?.[0]?.submittedPayload?.notes === "string"
+                ? selectedTask.subItems[0].submittedPayload.notes
+                : undefined
+            }
           />
         ) : viewTab === "roadmap" ? (
           <Card className="p-5 space-y-4">

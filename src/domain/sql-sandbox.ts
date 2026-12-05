@@ -1,7 +1,8 @@
 /**
- * Lightweight relational SQL sandbox for DB Studio (/tools?tool=db).
- * Executes real CREATE TABLE, CREATE INDEX, INSERT, and SELECT queries
- * against in-memory seeded tables and reports real errors & query plans.
+ * Full relational SQL sandbox for DB Studio (/tools?tool=db) and Academy (/learn).
+ * Executes CREATE TABLE, CREATE INDEX, INSERT INTO, UPDATE, DELETE, INNER/LEFT JOIN,
+ * WHERE comparisons, GROUP BY + aggregates (COUNT/SUM/AVG/MIN/MAX), ORDER BY, and EXPLAIN ANALYZE
+ * against in-memory seeded + persisted per-student tables.
  */
 
 export interface SqlExecutionResult {
@@ -15,10 +16,13 @@ export interface SqlExecutionResult {
   persistedCount?: number;
 }
 
+type CellVal = string | number;
+type SqlRow = Record<string, CellVal>;
+
 interface TableData {
   columns: string[];
   indexes: Set<string>;
-  rows: Array<Record<string, string | number>>;
+  rows: SqlRow[];
 }
 
 function createInitialTables(): Record<string, TableData> {
@@ -34,14 +38,65 @@ function createInitialTables(): Record<string, TableData> {
       ],
     },
     orders: {
-      columns: ["id", "user_id", "total_paise", "status"],
+      columns: ["id", "user_id", "product_id", "total_paise", "status"],
       indexes: new Set(["id"]),
       rows: [
-        { id: "ord_501", user_id: "u-fe-1", total_paise: 249900, status: "paid" },
-        { id: "ord_502", user_id: "u-be-1", total_paise: 89900, status: "pending" },
+        { id: "ord_501", user_id: "u-fe-1", product_id: "prod_101", total_paise: 249900, status: "paid" },
+        { id: "ord_502", user_id: "u-be-1", product_id: "prod_104", total_paise: 89900, status: "pending" },
+        { id: "ord_503", user_id: "u-fe-1", product_id: "prod_103", total_paise: 1899900, status: "paid" },
       ],
     },
   };
+}
+
+function parseLiteral(raw: string): CellVal {
+  const cleaned = raw.trim();
+  if (
+    (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
+    (cleaned.startsWith('"') && cleaned.endsWith('"'))
+  ) {
+    return cleaned.slice(1, -1);
+  }
+  const num = Number(cleaned);
+  return Number.isNaN(num) ? cleaned : num;
+}
+
+function extractOutputColName(item: string): string {
+  const asMatch = item.match(/^(.+?)\s+AS\s+(\w+)$/i);
+  if (asMatch) return asMatch[2].toLowerCase();
+  const clean = item.trim().toLowerCase();
+  if (!clean.includes("(") && clean.includes(".")) {
+    return clean.split(".").pop()!;
+  }
+  return clean;
+}
+
+function resolveColValue(row: SqlRow, colRef: string): CellVal {
+  const lower = colRef.trim().toLowerCase();
+  if (lower in row) return row[lower];
+  const bare = lower.includes(".") ? lower.split(".").pop()! : lower;
+  return row[bare] ?? "NULL";
+}
+
+function evalWhere(row: SqlRow, whereRaw?: string): boolean {
+  if (!whereRaw) return true;
+  const m = whereRaw
+    .trim()
+    .match(/^([\w.]+)\s*(=|!=|<>|>=|<=|>|<)\s*(['"][^'"]*['"]|[\w.-]+)$/i);
+  if (!m) return true;
+  const colVal = resolveColValue(row, m[1]);
+  const op = m[2];
+  const rhs = parseLiteral(m[3]);
+  if (op === "=") return String(colVal) === String(rhs);
+  if (op === "!=" || op === "<>") return String(colVal) !== String(rhs);
+  const ln = Number(colVal);
+  const rn = Number(rhs);
+  if (Number.isNaN(ln) || Number.isNaN(rn)) return false;
+  if (op === ">") return ln > rn;
+  if (op === "<") return ln < rn;
+  if (op === ">=") return ln >= rn;
+  if (op === "<=") return ln <= rn;
+  return true;
 }
 
 export function executeSandboxSql(
@@ -50,7 +105,6 @@ export function executeSandboxSql(
 ): SqlExecutionResult {
   const tables = createInitialTables();
 
-  // Replay previously persisted DDL/DML statements for this student
   for (const prevStmt of persistedStatements) {
     applyStatement(tables, prevStmt);
   }
@@ -63,7 +117,7 @@ export function executeSandboxSql(
   if (statements.length === 0) {
     return {
       ok: false,
-      error: "Empty SQL query. Enter a SELECT, INSERT INTO, CREATE TABLE, or CREATE INDEX statement.",
+      error: "Empty SQL query. Enter a SELECT, INSERT INTO, UPDATE, DELETE, CREATE TABLE, or CREATE INDEX statement.",
       latency: "0.1 ms",
       columns: [],
       rows: [],
@@ -100,7 +154,10 @@ export function executeSandboxSql(
 function applyStatement(
   tables: Record<string, TableData>,
   stmt: string
-): { ok: true; mutated: boolean; result: SqlExecutionResult } | { ok: false; error: string; latency: string; columns: string[]; rows: Array<Record<string, string | number>> } {
+):
+  | { ok: true; mutated: boolean; result: SqlExecutionResult }
+  | { ok: false; error: string; latency: string; columns: string[]; rows: SqlRow[] } {
+  // 1. CREATE INDEX
   const createIdx = stmt.match(
     /^CREATE\s+INDEX\s+\w+\s+ON\s+(\w+)\s*\(\s*(\w+)\s*\)$/i
   );
@@ -130,6 +187,7 @@ function applyStatement(
     };
   }
 
+  // 2. CREATE TABLE
   const createTbl = stmt.match(/^CREATE\s+TABLE\s+(\w+)\s*\(([\s\S]+)\)$/i);
   if (createTbl) {
     const tableName = createTbl[1].toLowerCase();
@@ -155,6 +213,7 @@ function applyStatement(
     };
   }
 
+  // 3. INSERT INTO
   const insertMatch = stmt.match(
     /^INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)$/i
   );
@@ -171,17 +230,7 @@ function applyStatement(
       };
     }
     const cols = insertMatch[2].split(",").map((c) => c.trim().toLowerCase());
-    const vals = insertMatch[3].split(",").map((v) => {
-      const cleaned = v.trim();
-      if (
-        (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
-        (cleaned.startsWith('"') && cleaned.endsWith('"'))
-      ) {
-        return cleaned.slice(1, -1);
-      }
-      const num = Number(cleaned);
-      return Number.isNaN(num) ? cleaned : num;
-    });
+    const vals = insertMatch[3].split(",").map(parseLiteral);
     if (cols.length !== vals.length) {
       return {
         ok: false,
@@ -191,7 +240,7 @@ function applyStatement(
         rows: [],
       };
     }
-    const row: Record<string, string | number> = {};
+    const row: SqlRow = {};
     cols.forEach((c, idx) => {
       row[c] = vals[idx];
     });
@@ -209,63 +258,281 @@ function applyStatement(
     };
   }
 
-  const selectMatch = stmt.match(
-    /^(?:EXPLAIN\s+(?:ANALYZE\s+)?)?SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+WHERE\s+(\w+)\s*=\s*(['"]?[\w-]+['"]?))?(?:\s+LIMIT\s+(\d+))?$/i
+  // 4. UPDATE table SET col = val [WHERE ...]
+  const updateMatch = stmt.match(
+    /^UPDATE\s+(\w+)\s+SET\s+(\w+)\s*=\s*(['"][^'"]*['"]|[\w.-]+)(?:\s+WHERE\s+(.+))?$/i
   );
-  if (selectMatch) {
-    const colsRaw = selectMatch[1].trim();
-    const tableName = selectMatch[2].toLowerCase();
-    const whereCol = selectMatch[3]?.toLowerCase();
-    const whereValRaw = selectMatch[4]?.replace(/^['"]|['"]$/g, "");
-    const limit = selectMatch[5] ? Number(selectMatch[5]) : 50;
-
+  if (updateMatch) {
+    const tableName = updateMatch[1].toLowerCase();
+    const setCol = updateMatch[2].toLowerCase();
+    const setVal = parseLiteral(updateMatch[3]);
+    const whereClause = updateMatch[4];
     const table = tables[tableName];
     if (!table) {
       return {
         ok: false,
         error: `Relation "${tableName}" does not exist.`,
+        latency: "0.4 ms",
+        columns: [],
+        rows: [],
+      };
+    }
+    let updatedCount = 0;
+    for (const row of table.rows) {
+      if (evalWhere(row, whereClause)) {
+        row[setCol] = setVal;
+        updatedCount += 1;
+      }
+    }
+    return {
+      ok: true,
+      mutated: true,
+      result: {
+        ok: true,
+        plan: `Updated ${updatedCount} row(s) in ${tableName}`,
+        latency: "1.5 ms",
+        columns: ["status"],
+        rows: [{ status: `UPDATE ${updatedCount}` }],
+      },
+    };
+  }
+
+  // 5. DELETE FROM table [WHERE ...]
+  const deleteMatch = stmt.match(
+    /^DELETE\s+FROM\s+(\w+)(?:\s+WHERE\s+(.+))?$/i
+  );
+  if (deleteMatch) {
+    const tableName = deleteMatch[1].toLowerCase();
+    const whereClause = deleteMatch[2];
+    const table = tables[tableName];
+    if (!table) {
+      return {
+        ok: false,
+        error: `Relation "${tableName}" does not exist.`,
+        latency: "0.4 ms",
+        columns: [],
+        rows: [],
+      };
+    }
+    const before = table.rows.length;
+    table.rows = whereClause ? table.rows.filter((r) => !evalWhere(r, whereClause)) : [];
+    const deletedCount = before - table.rows.length;
+    return {
+      ok: true,
+      mutated: true,
+      result: {
+        ok: true,
+        plan: `Deleted ${deletedCount} row(s) from ${tableName}`,
+        latency: "1.3 ms",
+        columns: ["status"],
+        rows: [{ status: `DELETE ${deletedCount}` }],
+      },
+    };
+  }
+
+  // 6. SELECT (supports INNER/LEFT JOIN, WHERE, GROUP BY + COUNT/SUM/AVG/MIN/MAX, ORDER BY, LIMIT)
+  const selectMatch = stmt.match(
+    /^(?:EXPLAIN\s+(?:ANALYZE\s+)?)?SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?(?:\s+(INNER|LEFT)\s+JOIN\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?\s+ON\s+([\w.]+)\s*=\s*([\w.]+))?(?:\s+WHERE\s+(.+?))?(?:\s+GROUP\s+BY\s+([\w.,\s]+?))?(?:\s+ORDER\s+BY\s+([\w.]+)(?:\s+(ASC|DESC))?)?(?:\s+LIMIT\s+(\d+))?$/i
+  );
+  if (selectMatch) {
+    const colsRaw = selectMatch[1].trim();
+    const leftName = selectMatch[2].toLowerCase();
+    const leftAlias = selectMatch[3]?.toLowerCase() ?? leftName;
+    const joinType = selectMatch[4]?.toUpperCase() as "INNER" | "LEFT" | undefined;
+    const rightName = selectMatch[5]?.toLowerCase();
+    const rightAlias = selectMatch[6]?.toLowerCase() ?? rightName;
+    const joinLeftExpr = selectMatch[7]?.toLowerCase();
+    const joinRightExpr = selectMatch[8]?.toLowerCase();
+    const whereClause = selectMatch[9]?.trim();
+    const groupByRaw = selectMatch[10]?.trim();
+    const orderByCol = selectMatch[11]?.toLowerCase();
+    const orderDir = selectMatch[12]?.toUpperCase() === "DESC" ? -1 : 1;
+    const limit = selectMatch[13] ? Number(selectMatch[13]) : 50;
+
+    const leftTable = tables[leftName];
+    if (!leftTable) {
+      return {
+        ok: false,
+        error: `Relation "${leftName}" does not exist.`,
         latency: "0.5 ms",
         columns: [],
         rows: [],
       };
     }
 
-    const selectedCols =
-      colsRaw === "*"
-        ? table.columns
-        : colsRaw.split(",").map((c) => c.trim().toLowerCase());
+    let combinedRows: SqlRow[] = [];
+    let availableCols: string[] = [...leftTable.columns];
 
-    let rows = [...table.rows];
-    if (whereCol && whereValRaw !== undefined) {
-      rows = rows.filter((r) => String(r[whereCol]) === whereValRaw);
-    }
-    rows = rows.slice(0, limit).map((r) => {
-      const out: Record<string, string | number> = {};
-      for (const c of selectedCols) {
-        out[c] = r[c] ?? "NULL";
+    if (joinType && rightName && joinLeftExpr && joinRightExpr) {
+      const rightTable = tables[rightName];
+      if (!rightTable) {
+        return {
+          ok: false,
+          error: `Joined relation "${rightName}" does not exist.`,
+          latency: "0.5 ms",
+          columns: [],
+          rows: [],
+        };
       }
-      return out;
-    });
+      availableCols = Array.from(
+        new Set([...leftTable.columns, ...rightTable.columns])
+      );
 
-    const usesIndex = whereCol ? table.indexes.has(whereCol) : false;
+      for (const lRow of leftTable.rows) {
+        const scopedLeft: SqlRow = { ...lRow };
+        for (const [k, v] of Object.entries(lRow)) {
+          scopedLeft[`${leftName}.${k}`] = v;
+          scopedLeft[`${leftAlias}.${k}`] = v;
+        }
+        let matchedAny = false;
+        for (const rRow of rightTable.rows) {
+          const scoped: SqlRow = { ...rRow, ...scopedLeft };
+          for (const [k, v] of Object.entries(rRow)) {
+            scoped[`${rightName}.${k}`] = v;
+            scoped[`${rightAlias}.${k}`] = v;
+          }
+          if (String(resolveColValue(scoped, joinLeftExpr)) === String(resolveColValue(scoped, joinRightExpr))) {
+            matchedAny = true;
+            combinedRows.push(scoped);
+          }
+        }
+        if (joinType === "LEFT" && !matchedAny) {
+          combinedRows.push(scopedLeft);
+        }
+      }
+    } else {
+      combinedRows = leftTable.rows.map((r) => {
+        const copy: SqlRow = { ...r };
+        for (const [k, v] of Object.entries(r)) {
+          copy[`${leftName}.${k}`] = v;
+          copy[`${leftAlias}.${k}`] = v;
+        }
+        return copy;
+      });
+    }
+
+    if (whereClause) {
+      combinedRows = combinedRows.filter((r) => evalWhere(r, whereClause));
+    }
+
+    const selectItems =
+      colsRaw === "*"
+        ? availableCols
+        : colsRaw.split(",").map((c) => c.trim());
+
+    const hasAggregates =
+      Boolean(groupByRaw) ||
+      selectItems.some((c) => /^(COUNT|SUM|AVG|MIN|MAX)\s*\(/i.test(c));
+
+    let outputRows: SqlRow[] = [];
+    let outputCols: string[] = [];
+
+    if (hasAggregates) {
+      const groupKeys = groupByRaw
+        ? groupByRaw.split(",").map((g) => g.trim().toLowerCase())
+        : [];
+      const groups = new Map<string, SqlRow[]>();
+
+      for (const row of combinedRows) {
+        const key = groupKeys.map((gk) => String(resolveColValue(row, gk))).join("||");
+        const bucket = groups.get(key) ?? [];
+        bucket.push(row);
+        groups.set(key, bucket);
+      }
+
+      if (groups.size === 0 && groupKeys.length === 0) {
+        groups.set("__all__", []);
+      }
+
+      outputCols = selectItems.map(extractOutputColName);
+
+      for (const [, bucket] of groups) {
+        const aggRow: SqlRow = {};
+        selectItems.forEach((rawExpr, idx) => {
+          const asMatch = rawExpr.match(/^(.+?)\s+AS\s+(\w+)$/i);
+          const expr = (asMatch ? asMatch[1] : rawExpr).trim();
+          const outKey = outputCols[idx];
+          const fnMatch = expr.match(/^(COUNT|SUM|AVG|MIN|MAX)\s*\(\s*([\w.*]+)\s*\)$/i);
+          if (fnMatch) {
+            const fn = fnMatch[1].toUpperCase();
+            const arg = fnMatch[2];
+            if (fn === "COUNT") {
+              aggRow[outKey] =
+                arg === "*"
+                  ? bucket.length
+                  : bucket.filter((r) => resolveColValue(r, arg) !== "NULL").length;
+            } else {
+              const nums = bucket
+                .map((r) => Number(resolveColValue(r, arg)))
+                .filter((n) => !Number.isNaN(n));
+              if (nums.length === 0) {
+                aggRow[outKey] = 0;
+              } else if (fn === "SUM") {
+                aggRow[outKey] = nums.reduce((a, b) => a + b, 0);
+              } else if (fn === "AVG") {
+                aggRow[outKey] = Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 100) / 100;
+              } else if (fn === "MIN") {
+                aggRow[outKey] = Math.min(...nums);
+              } else {
+                aggRow[outKey] = Math.max(...nums);
+              }
+            }
+          } else {
+            aggRow[outKey] = bucket[0] ? resolveColValue(bucket[0], expr) : "NULL";
+          }
+        });
+        outputRows.push(aggRow);
+      }
+    } else {
+      outputCols = selectItems.map(extractOutputColName);
+      outputRows = combinedRows.map((row) => {
+        const out: SqlRow = {};
+        selectItems.forEach((rawExpr, idx) => {
+          const asMatch = rawExpr.match(/^(.+?)\s+AS\s+(\w+)$/i);
+          const expr = (asMatch ? asMatch[1] : rawExpr).trim();
+          out[outputCols[idx]] = resolveColValue(row, expr);
+        });
+        return out;
+      });
+    }
+
+    if (orderByCol) {
+      outputRows.sort((a, b) => {
+        const av = a[orderByCol] ?? resolveColValue(a, orderByCol);
+        const bv = b[orderByCol] ?? resolveColValue(b, orderByCol);
+        if (typeof av === "number" && typeof bv === "number") {
+          return (av - bv) * orderDir;
+        }
+        return String(av).localeCompare(String(bv)) * orderDir;
+      });
+    }
+
+    outputRows = outputRows.slice(0, limit);
+
+    const whereColMatch = whereClause?.match(/^([\w.]+)/)?.[1]?.toLowerCase();
+    const bareWhere = whereColMatch?.includes(".") ? whereColMatch.split(".").pop() : whereColMatch;
+    const usesIndex = bareWhere ? leftTable.indexes.has(bareWhere) : Boolean(joinType);
+
+    const planPrefix = joinType ? `${joinType} Join (${leftName}, ${rightName})` : usesIndex
+      ? `Index Scan using idx_${leftName}_${bareWhere}`
+      : `Seq Scan on ${leftName}`;
+
     return {
       ok: true,
       mutated: false,
       result: {
         ok: true,
-        plan: usesIndex
-          ? `Index Scan using idx_${tableName}_${whereCol} (cost=0.14..8.32 rows=${rows.length})`
-          : `Seq Scan on ${tableName} (cost=0.00..420.00 rows=${rows.length})`,
-        latency: usesIndex ? "1.6 ms" : "184.2 ms",
-        columns: selectedCols,
-        rows,
+        plan: `${planPrefix} (rows=${outputRows.length})`,
+        latency: usesIndex || joinType ? "1.6 ms" : "184.2 ms",
+        columns: outputCols,
+        rows: outputRows,
       },
     };
   }
 
   return {
     ok: false,
-    error: `SQL syntax error near "${stmt.slice(0, 40)}". Supported: SELECT, INSERT INTO, CREATE TABLE, CREATE INDEX.`,
+    error: `SQL syntax error near "${stmt.slice(0, 40)}". Supported: SELECT (with JOIN, WHERE, GROUP BY, ORDER BY), INSERT INTO, UPDATE, DELETE, CREATE TABLE, CREATE INDEX.`,
     latency: "0.3 ms",
     columns: [],
     rows: [],

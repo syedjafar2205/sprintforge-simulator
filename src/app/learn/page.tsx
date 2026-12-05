@@ -6,7 +6,9 @@ import {
   ArrowRight,
   BookOpen,
   Briefcase,
+  Bug,
   CheckCircle2,
+  HelpCircle,
   Lightbulb,
   Play,
   Wrench,
@@ -42,6 +44,8 @@ export default function LearningHubPage() {
   );
   const [currentProjectName, setCurrentProjectName] = useState("ShopFast Commerce (Project 1)");
   const [learnReady, setLearnReady] = useState(false);
+  const [selectedBugOpt, setSelectedBugOpt] = useState<number | null>(null);
+  const [showFlashAnswer, setShowFlashAnswer] = useState(false);
 
   useScreenReady(learnReady, "Loading AI/ML Learning Hub...");
 
@@ -74,6 +78,8 @@ export default function LearningHubPage() {
     setCode(nextTrack.phases[0].topics[0].starterCode);
     setTraceStep(0);
     setRunOutput(null);
+    setSelectedBugOpt(null);
+    setShowFlashAnswer(false);
   }
 
   function selectPhase(nextPhaseIdx: number) {
@@ -83,6 +89,8 @@ export default function LearningHubPage() {
     setCode(nextPhase.topics[0].starterCode);
     setTraceStep(0);
     setRunOutput(null);
+    setSelectedBugOpt(null);
+    setShowFlashAnswer(false);
   }
 
   function selectTopic(idx: number) {
@@ -90,6 +98,8 @@ export default function LearningHubPage() {
     setCode(phase.topics[idx].starterCode);
     setTraceStep(0);
     setRunOutput(null);
+    setSelectedBugOpt(null);
+    setShowFlashAnswer(false);
   }
 
   function handleInsertNextPracticeLine() {
@@ -452,6 +462,72 @@ export default function LearningHubPage() {
                 safely without crashing.
               </p>
             </Card>
+
+            {/* Spot the Production Bug Drill & Interview Flashcard */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card className="p-4 space-y-3">
+                <Label className="flex items-center gap-1.5 text-[var(--danger)]">
+                  <Bug className="h-3.5 w-3.5" />
+                  Spot the Production Bug
+                </Label>
+                <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#1B1B1A] text-[#F48771] p-2.5 text-[11px] font-mono overflow-x-auto">
+                  {topic.bugHunt.buggyCode}
+                </pre>
+                <p className="text-xs font-extrabold">{topic.bugHunt.question}</p>
+                <div className="space-y-1.5">
+                  {topic.bugHunt.options.map((opt, idx) => {
+                    const picked = selectedBugOpt === idx;
+                    const isRight = idx === topic.bugHunt.answerIndex;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setSelectedBugOpt(idx)}
+                        className={`w-full text-left rounded-[var(--r-sm)] border-2 px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                          picked
+                            ? isRight
+                              ? "border-[var(--ink)] bg-[var(--acid)]"
+                              : "border-[var(--ink)] bg-[var(--coral)]"
+                            : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedBugOpt !== null && (
+                  <p className="text-[11px] font-bold text-[var(--ink-2)] bg-[var(--paper)] p-2 rounded border border-[var(--line-mid)]">
+                    {topic.bugHunt.explanation}
+                  </p>
+                )}
+              </Card>
+
+              <Card className="p-4 space-y-3 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5">
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    Interview Active-Recall Flashcard
+                  </Label>
+                  <p className="text-sm font-extrabold leading-snug">
+                    {topic.flashcard.question}
+                  </p>
+                  {showFlashAnswer && (
+                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] p-3 text-xs font-semibold">
+                      {topic.flashcard.answer}
+                    </div>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={showFlashAnswer ? "default" : "primary"}
+                  onClick={() => setShowFlashAnswer((v) => !v)}
+                >
+                  {showFlashAnswer ? "Hide Answer" : "Reveal Interview Answer"}
+                </Button>
+              </Card>
+            </div>
           </div>
 
           <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20 space-y-4">

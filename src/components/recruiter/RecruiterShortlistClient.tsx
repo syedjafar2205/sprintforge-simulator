@@ -35,6 +35,30 @@ export function RecruiterShortlistClient({
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [stageMap, setStageMap] = useState<
+    Record<string, "Reviewing" | "Shortlisted" | "Interview Sent">
+  >(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = localStorage.getItem(`roleloop_stages_${institutionCode}`);
+      return raw ? (JSON.parse(raw) as Record<string, "Reviewing" | "Shortlisted" | "Interview Sent">) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  function setCandidateStage(
+    username: string,
+    stage: "Reviewing" | "Shortlisted" | "Interview Sent"
+  ) {
+    setStageMap((prev) => {
+      const next = { ...prev, [username]: stage };
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`roleloop_stages_${institutionCode}`, JSON.stringify(next));
+      }
+      return next;
+    });
+  }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -52,6 +76,7 @@ export function RecruiterShortlistClient({
     const headers = [
       "Name",
       "GitHub Username",
+      "Hiring Stage",
       "Role",
       "Project Progress",
       "Roles Covered",
@@ -64,6 +89,7 @@ export function RecruiterShortlistClient({
       [
         c.name,
         c.githubUsername,
+        stageMap[c.githubUsername] ?? "Reviewing",
         c.roleName,
         `${c.projectNumber}/100`,
         `${c.rolesCovered}/14`,
@@ -111,6 +137,7 @@ export function RecruiterShortlistClient({
       setNotice(
         `Interview request sent to ${selectedCandidate.name} (@${selectedCandidate.githubUsername})!`
       );
+      setCandidateStage(selectedCandidate.githubUsername, "Interview Sent");
       setSelectedCandidate(null);
       setMessage("");
     } finally {
@@ -223,6 +250,25 @@ export function RecruiterShortlistClient({
                   <span className="rounded bg-[var(--paper-2)] px-2 py-0.5">
                     Roles Covered: {c.rolesCovered}/14
                   </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                    Pipeline Stage:
+                  </span>
+                  <select
+                    value={stageMap[c.githubUsername] ?? "Reviewing"}
+                    onChange={(e) =>
+                      setCandidateStage(
+                        c.githubUsername,
+                        e.target.value as "Reviewing" | "Shortlisted" | "Interview Sent"
+                      )
+                    }
+                    className="rounded border border-[var(--ink)] bg-[var(--paper)] px-2 py-0.5 text-[10px] font-extrabold"
+                  >
+                    <option value="Reviewing">Reviewing</option>
+                    <option value="Shortlisted">Shortlisted</option>
+                    <option value="Interview Sent">Interview Sent</option>
+                  </select>
                 </div>
               </div>
 

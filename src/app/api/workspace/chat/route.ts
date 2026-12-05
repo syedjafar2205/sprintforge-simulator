@@ -3,7 +3,13 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
-import { getStudentDailyWorkspace, hydrateStoreFromPostgres, listSquadMessages, postSquadMessage } from "../../../../repositories/store";
+import {
+  getPrimaryGroupIdForStudent,
+  getStudentDailyWorkspace,
+  hydrateStoreFromPostgres,
+  listSquadMessages,
+  postSquadMessage,
+} from "../../../../repositories/store";
 
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
@@ -14,9 +20,12 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const channelKey = sanitizeText(url.searchParams.get("channel") ?? "default", 80);
   const ws = getStudentDailyWorkspace(session.id);
-  const messages = listSquadMessages(`${session.id}:${channelKey}`);
+  const groupId = getPrimaryGroupIdForStudent(session.id);
+  const sharedChannel = `squad:${groupId}:${channelKey}`;
+  const messages = listSquadMessages(sharedChannel);
   return NextResponse.json({
     channelKey,
+    groupId,
     roleName: ws.roleDef.name,
     projectName: ws.projectTrack.name,
     sprintNumber: ws.progress.sprintNumber,
@@ -41,13 +50,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Message text is required" }, { status: 400 });
     }
     const ws = getStudentDailyWorkspace(session.id);
-    const channel = `${session.id}:${sanitizeText(body.channelKey ?? "default", 80)}`;
+    const groupId = getPrimaryGroupIdForStudent(session.id);
+    const channel = `squad:${groupId}:${sanitizeText(body.channelKey ?? "default", 80)}`;
 
     const userMsg = postSquadMessage({
       channelKey: channel,
       userId: session.id,
-      senderName: `${ws.user.name} (${ws.roleDef.shortLabel})`,
-      roleBadge: "YOU",
+      senderName: `${ws.user.name} (@${ws.user.githubUsername})`,
+      roleBadge: ws.roleDef.shortLabel,
       badgeColor: "mint",
       text,
     });

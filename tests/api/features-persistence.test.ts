@@ -4,6 +4,7 @@ import {
   appendStudentSqlStatement,
   createInterviewRequest,
   getPortfolioByUsername,
+  getPrimaryGroupIdForStudent,
   getStudentToolWorkspace,
   listInterviewRequestsForInstitution,
   listNotifications,
@@ -13,6 +14,7 @@ import {
   resetStudentSqlSandbox,
   saveMockInterviewScore,
   saveStudentToolWorkspace,
+  updateInterviewRequestStatus,
   upsertGithubOAuthStudent,
 } from "../../src/repositories/store";
 
@@ -86,6 +88,31 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
 
     const studentNotifs = listNotifications("u-fe-1");
     expect(studentNotifs.some((n) => n.title.includes("Acme Corp"))).toBe(true);
+
+    const updatedReq = updateInterviewRequestStatus({
+      requestId: res.request.id,
+      institutionId: "inst-vit",
+      status: "scheduled",
+    });
+    expect(updatedReq.status).toBe("scheduled");
+  });
+
+  it("shares multiplayer squad chat channels across squad members", () => {
+    const gFe = getPrimaryGroupIdForStudent("u-fe-1");
+    const gBe = getPrimaryGroupIdForStudent("u-be-1");
+    expect(gFe).toBe(gBe);
+
+    const channel = `squad:${gFe}:shopfast-s1`;
+    postSquadMessage({
+      channelKey: channel,
+      userId: "u-be-1",
+      senderName: "Rohan (@rohan_be)",
+      roleBadge: "BE",
+      text: "Checkout API PR is ready for QA review!",
+    });
+
+    const visibleToTeam = listSquadMessages(channel);
+    expect(visibleToTeam.some((m) => m.senderName.includes("Rohan"))).toBe(true);
   });
 
   it("creates verified student account on GitHub OAuth login", () => {

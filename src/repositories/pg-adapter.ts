@@ -99,6 +99,29 @@ async function ensureTables(pool: Pool): Promise<void> {
           key TEXT PRIMARY KEY,
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_squad_messages (
+          id TEXT PRIMARY KEY,
+          channel_key TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_interview_requests (
+          id TEXT PRIMARY KEY,
+          institution_code TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_interview_scores (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_tool_workspaces (
+          user_id TEXT PRIMARY KEY,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );`
       )
       .then(() => undefined);
@@ -184,12 +207,86 @@ export async function saveStudentProgressRow(
   }
 }
 
+export async function upsertNormalizedSquadMessage(msg: SquadMessage): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_squad_messages (id, channel_key, data, created_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+      [msg.id, msg.channelKey, JSON.stringify(encryptAtRest(msg))]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedInterviewRequest(req: InterviewRequest): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_interview_requests (id, institution_code, data, created_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+      [req.id, req.institutionCode, JSON.stringify(encryptAtRest(req))]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedInterviewScore(rec: InterviewScoreRecord): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_interview_scores (id, user_id, data, created_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+      [rec.id, rec.userId, JSON.stringify(encryptAtRest(rec))]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedToolWorkspace(ws: StudentToolWorkspace): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_tool_workspaces (user_id, data, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [ws.userId, JSON.stringify(encryptAtRest(ws))]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
 export async function loadStateFromPostgres(): Promise<PersistedStoreShape | null> {
   const pool = getPool();
   if (!pool) return null;
   try {
     await ensureTables(pool);
-    const [instRes, usersRes, groupsRes, progRes, colRes] = await Promise.all([
+    const [
+      instRes,
+      usersRes,
+      groupsRes,
+      progRes,
+      colRes,
+      msgRes,
+      ireqRes,
+      iscoreRes,
+      toolRes,
+    ] = await Promise.all([
       pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`),
       pool.query<{ data: unknown }>(`SELECT data FROM sf_users`),
       pool.query<{ data: unknown }>(`SELECT data FROM sf_groups`),
@@ -197,6 +294,10 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
         `SELECT user_id, data FROM sf_student_progress`
       ),
       pool.query<{ key: string; data: unknown }>(`SELECT key, data FROM sf_collections`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_squad_messages ORDER BY created_at ASC`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_interview_requests ORDER BY created_at DESC`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_interview_scores ORDER BY created_at DESC`),
+      pool.query<{ user_id: string; data: unknown }>(`SELECT user_id, data FROM sf_tool_workspaces`),
     ]);
 
     if (instRes.rows.length === 0 && usersRes.rows.length === 0) {
@@ -209,6 +310,14 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
     const studentProgress: Record<string, StudentProgress> = {};
     for (const row of progRes.rows) {
       studentProgress[row.user_id] = decryptAtRest<StudentProgress>(row.data);
+    }
+
+    const normalizedMessages = msgRes.rows.map((r) => decryptAtRest<SquadMessage>(r.data));
+    const normalizedRequests = ireqRes.rows.map((r) => decryptAtRest<InterviewRequest>(r.data));
+    const normalizedScores = iscoreRes.rows.map((r) => decryptAtRest<InterviewScoreRecord>(r.data));
+    const normalizedTools: Record<string, StudentToolWorkspace> = {};
+    for (const row of toolRes.rows) {
+      normalizedTools[row.user_id] = decryptAtRest<StudentToolWorkspace>(row.data);
     }
 
     return {
@@ -226,11 +335,22 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
       notifications: (colMap.get("notifications") as AppNotification[]) ?? [],
       instituteApplications:
         (colMap.get("instituteApplications") as InstituteApplication[]) ?? [],
-      squadMessages: (colMap.get("squadMessages") as SquadMessage[]) ?? [],
+      squadMessages:
+        normalizedMessages.length > 0
+          ? normalizedMessages
+          : (colMap.get("squadMessages") as SquadMessage[]) ?? [],
       toolWorkspaces:
-        (colMap.get("toolWorkspaces") as Record<string, StudentToolWorkspace>) ?? {},
-      interviewScores: (colMap.get("interviewScores") as InterviewScoreRecord[]) ?? [],
-      interviewRequests: (colMap.get("interviewRequests") as InterviewRequest[]) ?? [],
+        Object.keys(normalizedTools).length > 0
+          ? normalizedTools
+          : (colMap.get("toolWorkspaces") as Record<string, StudentToolWorkspace>) ?? {},
+      interviewScores:
+        normalizedScores.length > 0
+          ? normalizedScores
+          : (colMap.get("interviewScores") as InterviewScoreRecord[]) ?? [],
+      interviewRequests:
+        normalizedRequests.length > 0
+          ? normalizedRequests
+          : (colMap.get("interviewRequests") as InterviewRequest[]) ?? [],
     };
   } catch {
     return null;

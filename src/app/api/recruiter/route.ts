@@ -12,7 +12,9 @@ import {
   createInterviewRequest,
   hydrateStoreFromPostgres,
   listInterviewRequestsForInstitution,
+  updateInterviewRequestStatus,
 } from "../../../repositories/store";
+import type { InterviewRequest } from "../../../domain/types";
 
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
@@ -23,6 +25,40 @@ export async function GET(request: Request) {
   return NextResponse.json({
     requests: listInterviewRequestsForInstitution(session.id),
   });
+}
+
+export async function PATCH(request: Request) {
+  await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || session.type !== "institute") {
+    return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
+  }
+  try {
+    const body = (await request.json()) as {
+      requestId?: string;
+      status?: InterviewRequest["status"];
+    };
+    if (
+      !body.requestId ||
+      (body.status !== "pending" && body.status !== "accepted" && body.status !== "scheduled")
+    ) {
+      return NextResponse.json(
+        { error: "Valid requestId and status (pending/accepted/scheduled) required" },
+        { status: 400 }
+      );
+    }
+    const updated = updateInterviewRequestStatus({
+      requestId: body.requestId,
+      institutionId: session.id,
+      status: body.status,
+    });
+    return NextResponse.json({ ok: true, request: updated });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Could not update status" },
+      { status: 400 }
+    );
+  }
 }
 
 export async function POST(request: Request) {

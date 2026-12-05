@@ -3,6 +3,7 @@ export type AcademyTrackId =
   | "python"
   | "sql"
   | "js_react"
+  | "dsa"
   | "ml"
   | "llm"
   | "tools";
@@ -45,7 +46,7 @@ export interface AcademyTrack {
   id: AcademyTrackId;
   name: string;
   tagline: string;
-  color: "orange" | "blue" | "mint" | "lavender" | "yellow" | "pink" | "acid";
+  color: "orange" | "blue" | "mint" | "lavender" | "yellow" | "pink" | "acid" | "cyan";
   phases: AcademyPhase[];
 }
 
@@ -97,7 +98,15 @@ export function buildRichAcademyTopic(
   const options = [...seed.bugWrongs];
   options.splice(answerIndex, 0, seed.bugFix);
 
-  const commentPrefix = trackId === "sql" ? "--" : trackId === "python" || trackId === "ml" || trackId === "llm" ? "#" : "//";
+  const commentPrefix =
+    trackId === "sql"
+      ? "--"
+      : trackId === "python" || trackId === "ml" || trackId === "llm"
+        ? "#"
+        : "//";
+  const lineSteps = lines
+    .slice(0, 4)
+    .map((line, i) => `Line ${i + 1}: \`${line.trim()}\` → feeds ${blueprintLayers[Math.min(i, blueprintLayers.length - 1)].component}`);
 
   return {
     id: `${trackId}-p${pIdx + 1}-t${tIdx + 1}`,
@@ -105,22 +114,26 @@ export function buildRichAcademyTopic(
     title: `${tIdx + 1}. ${seed.name}`,
     kidAnalogy: seed.analogy,
     studyNotes: [
-      `Plain English: ${seed.analogy}`,
-      `Architecture Blueprint: ${blueprintLayers.map((b) => `${b.layer} (${b.component})`).join(" -> ")}.`,
-      `Common Pitfall: ${seed.mistake}`,
-      `Real MNC Application: Used for ${cleanRealUse}.`,
+      `Mental Model (Simple): ${seed.analogy}`,
+      `Under the Hood Flow: ${blueprintLayers.map((b) => `${b.layer} [${b.component}: ${b.detail}]`).join(" -> ")}.`,
+      ...lineSteps,
+      `Pitfall to Guard: ${seed.mistake}`,
+      `Production Use (${domainLabel}): Built directly for ${cleanRealUse}.`,
     ],
     blueprintLayers,
     visualSteps,
     simpleExample: {
-      title: `Simple Example: ${seed.name}`,
+      title: `Starter Example: ${seed.name}`,
       code: seed.code,
       output: seed.out,
     },
     realWorldExample: {
-      title: `Production Blueprint: ${seed.name}`,
-      code: `${commentPrefix} Production Check (${domainLabel} · Phase ${pIdx + 1})\n${seed.code}\n${commentPrefix} Used for ${cleanRealUse}`,
-      output: `Expected: ${seed.out} (${cleanRealUse})`,
+      title: `Production Context: ${seed.name}`,
+      code:
+        trackId === "sql"
+          ? `${commentPrefix} Production Query (${domainLabel} · Phase ${pIdx + 1})\n${seed.code}`
+          : `${commentPrefix} Production Context (${domainLabel} · ${cleanRealUse})\n${seed.code}\n${commentPrefix} Verified Expected Output: ${seed.out}`,
+      output: `${seed.out} — applied to ${cleanRealUse}`,
     },
     whereUsedInRealProjects: [cleanRealUse],
     starterCode: seed.code,

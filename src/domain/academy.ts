@@ -9,6 +9,7 @@ import {
 import { PYTHON_PHASES } from "./academy-data-python";
 import { SQL_PHASES } from "./academy-data-sql";
 import { JS_REACT_PHASES } from "./academy-data-js";
+import { DSA_PHASES } from "./academy-data-dsa";
 import { ML_PHASES } from "./academy-data-ml";
 import { LLM_PHASES } from "./academy-data-llm";
 import { TOOLS_PHASES } from "./academy-data-tools";
@@ -568,6 +569,13 @@ export const ACADEMY_TRACKS: AcademyTrack[] = [
     tagline: "Accessible Components, Async Hooks, App Router, Security & Web Vitals",
     color: "lavender",
     phases: buildRichTrackPhases("js_react", "JS & React", JS_REACT_PHASES),
+  },
+  {
+    id: "dsa",
+    name: "DSA & Coding Interviews",
+    tagline: "Arrays, Hashing, Sliding Window, Stacks, Trees, Graphs & DP paired with Real Production Systems",
+    color: "cyan",
+    phases: buildRichTrackPhases("dsa", "DSA & Systems", DSA_PHASES),
   },
   {
     id: "ml",

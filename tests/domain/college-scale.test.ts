@@ -166,6 +166,7 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
   });
 
   it("verifies JS OA hidden test-case judge passes correct solutions and masks hidden details on wrong code", () => {
+    expect(OA_CHALLENGES.length).toBeGreaterThanOrEqual(24);
     for (const challenge of OA_CHALLENGES.filter((c) => c.lang === "js")) {
       const logs: string[] = [];
       const script = buildOaJudgeScript(challenge, challenge.starterCode);

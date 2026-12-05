@@ -5,6 +5,7 @@ import { PortfolioActions } from "../../../components/portfolio/PortfolioActions
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { Card, Label, Mark } from "../../../components/jellykit/ui";
 import { buildPortfolioResumeBullets } from "../../../domain/portfolio-export";
+import { OA_CHALLENGES } from "../../../domain/oa-judge";
 import {
   getPortfolioByUsername,
   hydrateStoreFromPostgres,
@@ -79,7 +80,7 @@ export default async function PortfolioPage({
                 )}
                 {portfolio.oaPassedCount > 0 && (
                   <Mark color="cyan">
-                    OA Hidden Tests: {portfolio.oaPassedCount}/6 Passed
+                    OA Hidden Tests: {portfolio.oaPassedCount}/{OA_CHALLENGES.length} Passed
                   </Mark>
                 )}
               </div>

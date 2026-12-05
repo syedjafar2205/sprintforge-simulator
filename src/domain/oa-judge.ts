@@ -12,6 +12,7 @@ export interface OaChallenge {
   title: string;
   lang: OaLanguage;
   difficulty: "Easy" | "Medium";
+  pattern?: string;
   prompt: string;
   starterCode: string;
   cases: OaTestCase[];
@@ -114,6 +115,294 @@ export const OA_CHALLENGES: OaChallenge[] = [
       { label: "Sample 2", argsJson: '["Dormitory", "Dirty room"]', expectedJson: "true", hidden: false },
       { label: "Hidden 1 (Mismatch)", argsJson: '["RoleLoop", "LoopRolex"]', expectedJson: "false", hidden: true },
       { label: "Hidden 2 (Different counts)", argsJson: '["aabb", "ababx"]', expectedJson: "false", hidden: true },
+    ],
+  },
+  {
+    id: "oa-prefix-range-js",
+    title: "7. Prefix Range Revenue Sum (JS)",
+    lang: "js",
+    difficulty: "Easy",
+    pattern: "Prefix Sums",
+    prompt:
+      "Implement solve(nums, left, right) returning inclusive sum nums[left..right]. Assume valid 0 <= left <= right < nums.length.",
+    starterCode: `function solve(nums, left, right) {\n  const pre = [0];\n  for (const x of nums) pre.push(pre[pre.length - 1] + x);\n  return pre[right + 1] - pre[left];\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[10, 20, 30, 40], 1, 3]", expectedJson: "90", hidden: false },
+      { label: "Sample 2", argsJson: "[[5, 10, 15], 0, 2]", expectedJson: "30", hidden: false },
+      { label: "Hidden 1 (Single elem)", argsJson: "[[-4, 9, 2], 1, 1]", expectedJson: "9", hidden: true },
+      { label: "Hidden 2 (All negative)", argsJson: "[[-2, -5, -1], 0, 1]", expectedJson: "-7", hidden: true },
+    ],
+  },
+  {
+    id: "oa-move-zeroes-js",
+    title: "8. Move Idle Zeroes Right (JS)",
+    lang: "js",
+    difficulty: "Easy",
+    pattern: "Two Pointers",
+    prompt:
+      "Implement solve(nums) returning array with all zeroes shifted to the end while keeping non-zero order.",
+    starterCode: `function solve(nums) {\n  const arr = [...nums];\n  let w = 0;\n  for (let r = 0; r < arr.length; r++) {\n    if (arr[r] !== 0) { [arr[w], arr[r]] = [arr[r], arr[w]]; w++; }\n  }\n  return arr;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[0, 1, 0, 3, 12]]", expectedJson: "[1, 3, 12, 0, 0]", hidden: false },
+      { label: "Sample 2", argsJson: "[[0]]", expectedJson: "[0]", hidden: false },
+      { label: "Hidden 1 (All zero)", argsJson: "[[0, 0, 2]]", expectedJson: "[2, 0, 0]", hidden: true },
+      { label: "Hidden 2 (No zeroes)", argsJson: "[[4, 5]]", expectedJson: "[4, 5]", hidden: true },
+    ],
+  },
+  {
+    id: "oa-max-window-js",
+    title: "9. Peak K-Window Requests (JS)",
+    lang: "js",
+    difficulty: "Easy",
+    pattern: "Sliding Window",
+    prompt:
+      "Implement solve(arr, k) returning maximum sum among all contiguous subarrays of fixed size k.",
+    starterCode: `function solve(arr, k) {\n  let sum = 0;\n  for (let i = 0; i < k; i++) sum += arr[i];\n  let best = sum;\n  for (let i = k; i < arr.length; i++) {\n    sum += arr[i] - arr[i - k];\n    best = Math.max(best, sum);\n  }\n  return best;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[2, 1, 5, 1, 3, 2], 3]", expectedJson: "9", hidden: false },
+      { label: "Sample 2", argsJson: "[[-5, -2, -9], 2]", expectedJson: "-7", hidden: false },
+      { label: "Hidden 1 (k=1)", argsJson: "[[4, 9, 2], 1]", expectedJson: "9", hidden: true },
+      { label: "Hidden 2 (k=len)", argsJson: "[[1, 2, 3], 3]", expectedJson: "6", hidden: true },
+    ],
+  },
+  {
+    id: "oa-longest-unique-js",
+    title: "10. Longest Unique Token Stretch (JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "Sliding Window",
+    prompt:
+      "Implement solve(s) returning length of longest substring without repeating characters.",
+    starterCode: `function solve(s) {\n  let left = 0, best = 0;\n  const seen = new Map();\n  for (let r = 0; r < s.length; r++) {\n    if (seen.has(s[r]) && seen.get(s[r]) >= left) left = seen.get(s[r]) + 1;\n    seen.set(s[r], r);\n    best = Math.max(best, r - left + 1);\n  }\n  return best;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: '["abcabcbb"]', expectedJson: "3", hidden: false },
+      { label: "Sample 2", argsJson: '["bbbbb"]', expectedJson: "1", hidden: false },
+      { label: "Hidden 1 (Empty)", argsJson: '[""]', expectedJson: "0", hidden: true },
+      { label: "Hidden 2 (Overlap jump)", argsJson: '["abba"]', expectedJson: "2", hidden: true },
+    ],
+  },
+  {
+    id: "oa-next-greater-js",
+    title: "11. Next Spike Monotonic Stack (JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "Monotonic Stack",
+    prompt:
+      "Given nums, implement solve(nums) returning array where res[i] is the next strictly greater element to the right, or -1 if none.",
+    starterCode: `function solve(nums) {\n  const res = Array(nums.length).fill(-1);\n  const st = [];\n  for (let i = 0; i < nums.length; i++) {\n    while (st.length && nums[st[st.length - 1]] < nums[i]) res[st.pop()] = nums[i];\n    st.push(i);\n  }\n  return res;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[2, 1, 5, 3]]", expectedJson: "[5, 5, -1, -1]", hidden: false },
+      { label: "Sample 2", argsJson: "[[4, 3, 2, 1]]", expectedJson: "[-1, -1, -1, -1]", hidden: false },
+      { label: "Hidden 1 (Sorted asc)", argsJson: "[[1, 2, 3]]", expectedJson: "[2, 3, -1]", hidden: true },
+      { label: "Hidden 2 (Duplicates)", argsJson: "[[2, 2, 5]]", expectedJson: "[5, 5, -1]", hidden: true },
+    ],
+  },
+  {
+    id: "oa-binary-search-js",
+    title: "12. First Commit Occurrence Bound (JS)",
+    lang: "js",
+    difficulty: "Easy",
+    pattern: "Binary Search",
+    prompt:
+      "Implement solve(arr, target) returning leftmost 0-based index of target in sorted arr, or -1 if absent.",
+    starterCode: `function solve(arr, target) {\n  let l = 0, r = arr.length - 1, ans = -1;\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (arr[m] >= target) { if (arr[m] === target) ans = m; r = m - 1; }\n    else l = m + 1;\n  }\n  return ans;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[1, 5, 5, 5, 9], 5]", expectedJson: "1", hidden: false },
+      { label: "Sample 2", argsJson: "[[1, 2, 3], 4]", expectedJson: "-1", hidden: false },
+      { label: "Hidden 1 (Empty)", argsJson: "[[], 1]", expectedJson: "-1", hidden: true },
+      { label: "Hidden 2 (At index 0)", argsJson: "[[2, 2, 4], 2]", expectedJson: "0", hidden: true },
+    ],
+  },
+  {
+    id: "oa-rotated-search-js",
+    title: "13. Rotated Shard Lookup (JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "Binary Search",
+    prompt:
+      "Implement solve(nums, target) searching rotated distinct sorted array nums in O(log n), returning index or -1.",
+    starterCode: `function solve(nums, target) {\n  let l = 0, r = nums.length - 1;\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (nums[m] === target) return m;\n    if (nums[l] <= nums[m]) {\n      if (nums[l] <= target && target < nums[m]) r = m - 1; else l = m + 1;\n    } else {\n      if (nums[m] < target && target <= nums[r]) l = m + 1; else r = m - 1;\n    }\n  }\n  return -1;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[4, 5, 6, 7, 0, 1, 2], 0]", expectedJson: "4", hidden: false },
+      { label: "Sample 2", argsJson: "[[3, 1], 1]", expectedJson: "1", hidden: false },
+      { label: "Hidden 1 (Missing)", argsJson: "[[4, 5, 6, 7, 0, 1, 2], 3]", expectedJson: "-1", hidden: true },
+      { label: "Hidden 2 (Unrotated)", argsJson: "[[1, 2, 3], 2]", expectedJson: "1", hidden: true },
+    ],
+  },
+  {
+    id: "oa-ship-capacity-js",
+    title: "14. Min Daily Worker Capacity (JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "Binary Search on Answer",
+    prompt:
+      "Implement solve(weights, days) returning minimum single-batch capacity to ship weights in order within `days`.",
+    starterCode: `function solve(weights, days) {\n  let l = Math.max(...weights), r = weights.reduce((a, b) => a + b, 0), ans = r;\n  const ok = (cap) => {\n    let d = 1, cur = 0;\n    for (const w of weights) { if (cur + w > cap) { d++; cur = 0; } cur += w; }\n    return d <= days;\n  };\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (ok(m)) { ans = m; r = m - 1; } else l = m + 1;\n  }\n  return ans;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[1, 2, 3, 4, 5], 2]", expectedJson: "9", hidden: false },
+      { label: "Sample 2", argsJson: "[[3, 2, 2, 4, 1, 4], 3]", expectedJson: "6", hidden: false },
+      { label: "Hidden 1 (1 day)", argsJson: "[[5, 5, 5], 1]", expectedJson: "15", hidden: true },
+      { label: "Hidden 2 (n days)", argsJson: "[[10, 2, 3], 3]", expectedJson: "10", hidden: true },
+    ],
+  },
+  {
+    id: "oa-count-islands-js",
+    title: "15. Cluster Islands Flood Fill (JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "DFS / Matrices",
+    prompt:
+      "Implement solve(grid) counting connected 4-directional components of 1s in 2D grid of 0s and 1s.",
+    starterCode: `function solve(grid) {\n  if (!grid.length) return 0;\n  const g = grid.map((r) => [...r]);\n  let res = 0;\n  const dfs = (r, c) => {\n    if (r < 0 || c < 0 || r >= g.length || c >= g[0].length || g[r][c] !== 1) return;\n    g[r][c] = 0;\n    dfs(r + 1, c); dfs(r - 1, c); dfs(r, c + 1); dfs(r, c - 1);\n  };\n  for (let r = 0; r < g.length; r++) for (let c = 0; c < g[0].length; c++) {\n    if (g[r][c] === 1) { res++; dfs(r, c); }\n  }\n  return res;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[[1,1,0],[0,1,0],[0,0,1]]]", expectedJson: "2", hidden: false },
+      { label: "Sample 2", argsJson: "[[[0,0],[0,0]]]", expectedJson: "0", hidden: false },
+      { label: "Hidden 1 (All 1s)", argsJson: "[[[1,1],[1,1]]]", expectedJson: "1", hidden: true },
+      { label: "Hidden 2 (Diagonal)", argsJson: "[[[1,0],[0,1]]]", expectedJson: "2", hidden: true },
+    ],
+  },
+  {
+    id: "oa-merge-intervals-js",
+    title: "16. Merge Busy Time Windows (JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "Greedy & Intervals",
+    prompt:
+      "Implement solve(intervals) returning sorted merged overlapping [start, end] intervals.",
+    starterCode: `function solve(intervals) {\n  if (intervals.length <= 1) return intervals;\n  const arr = [...intervals].sort((a, b) => a[0] - b[0]);\n  const out = [[...arr[0]]];\n  for (let i = 1; i < arr.length; i++) {\n    const last = out[out.length - 1];\n    if (arr[i][0] <= last[1]) last[1] = Math.max(last[1], arr[i][1]);\n    else out.push([...arr[i]]);\n  }\n  return out;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[[1,3],[2,6],[8,10]]]", expectedJson: "[[1,6],[8,10]]", hidden: false },
+      { label: "Sample 2", argsJson: "[[[1,4],[4,5]]]", expectedJson: "[[1,5]]", hidden: false },
+      { label: "Hidden 1 (Unsorted)", argsJson: "[[[5,7],[1,3],[2,6]]]", expectedJson: "[[1,7]]", hidden: true },
+      { label: "Hidden 2 (Single)", argsJson: "[[[2,9]]]", expectedJson: "[[2,9]]", hidden: true },
+    ],
+  },
+  {
+    id: "oa-topo-sort-js",
+    title: "17. CI/CD Build Cycle Check (JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "Graphs / Topological Sort",
+    prompt:
+      "Given n tasks and [pre, next] dependency pairs, implement solve(n, deps) returning true if ALL n tasks can finish cleanly (no cycles).",
+    starterCode: `function solve(n, deps) {\n  const adj = Array.from({ length: n }, () => []), ind = Array(n).fill(0);\n  for (const [u, v] of deps) { adj[u].push(v); ind[v]++; }\n  const q = []; for (let i = 0; i < n; i++) if (ind[i] === 0) q.push(i);\n  let head = 0, done = 0;\n  while (head < q.length) {\n    const u = q[head++]; done++;\n    for (const v of adj[u]) if (--ind[v] === 0) q.push(v);\n  }\n  return done === n;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[3, [[0,1],[1,2]]]", expectedJson: "true", hidden: false },
+      { label: "Sample 2", argsJson: "[2, [[0,1],[1,0]]]", expectedJson: "false", hidden: false },
+      { label: "Hidden 1 (Independent)", argsJson: "[4, []]", expectedJson: "true", hidden: true },
+      { label: "Hidden 2 (3-cycle)", argsJson: "[4, [[0,1],[1,2],[2,0]]]", expectedJson: "false", hidden: true },
+    ],
+  },
+  {
+    id: "oa-climb-stairs-js",
+    title: "18. Staircase Paths DP (JS)",
+    lang: "js",
+    difficulty: "Easy",
+    pattern: "Dynamic Programming",
+    prompt:
+      "Implement solve(n) returning count of distinct ways to climb n stairs taking 1 or 2 steps at a time.",
+    starterCode: `function solve(n) {\n  if (n <= 2) return n;\n  let a = 1, b = 2;\n  for (let i = 3; i <= n; i++) [a, b] = [b, a + b];\n  return b;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[2]", expectedJson: "2", hidden: false },
+      { label: "Sample 2", argsJson: "[5]", expectedJson: "8", hidden: false },
+      { label: "Hidden 1 (n=1)", argsJson: "[1]", expectedJson: "1", hidden: true },
+      { label: "Hidden 2 (n=10)", argsJson: "[10]", expectedJson: "89", hidden: true },
+    ],
+  },
+  {
+    id: "oa-coin-change-js",
+    title: "19. Coin Change Optimal DP (JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "Dynamic Programming",
+    prompt:
+      "Implement solve(coins, amount) returning fewest coins needed to total amount, or -1 if impossible.",
+    starterCode: `function solve(coins, amount) {\n  const dp = Array(amount + 1).fill(Infinity);\n  dp[0] = 0;\n  for (let a = 1; a <= amount; a++) {\n    for (const c of coins) if (a - c >= 0) dp[a] = Math.min(dp[a], dp[a - c] + 1);\n  }\n  return dp[amount] === Infinity ? -1 : dp[amount];\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[1, 3, 4], 6]", expectedJson: "2", hidden: false },
+      { label: "Sample 2", argsJson: "[[2], 3]", expectedJson: "-1", hidden: false },
+      { label: "Hidden 1 (0 amount)", argsJson: "[[1, 5], 0]", expectedJson: "0", hidden: true },
+      { label: "Hidden 2 (Std coins)", argsJson: "[[1, 2, 5], 11]", expectedJson: "3", hidden: true },
+    ],
+  },
+  {
+    id: "oa-kadane-subarray-js",
+    title: "20. Max Continuous Gain (Kadane, JS)",
+    lang: "js",
+    difficulty: "Medium",
+    pattern: "Greedy / DP",
+    prompt:
+      "Implement solve(nums) returning maximum sum of a non-empty contiguous subarray (handles all-negative inputs cleanly).",
+    starterCode: `function solve(nums) {\n  let cur = nums[0], best = nums[0];\n  for (let i = 1; i < nums.length; i++) {\n    cur = Math.max(nums[i], cur + nums[i]);\n    best = Math.max(best, cur);\n  }\n  return best;\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[-2,1,-3,4,-1,2,1,-5,4]]", expectedJson: "6", hidden: false },
+      { label: "Sample 2", argsJson: "[[-3, -1, -7]]", expectedJson: "-1", hidden: false },
+      { label: "Hidden 1 (Single elem)", argsJson: "[[-9]]", expectedJson: "-9", hidden: true },
+      { label: "Hidden 2 (All positive)", argsJson: "[[2, 3, 4]]", expectedJson: "9", hidden: true },
+    ],
+  },
+  {
+    id: "oa-subsets-count-py",
+    title: "21. Feature Flag Combinations (Python)",
+    lang: "python",
+    difficulty: "Medium",
+    pattern: "Backtracking",
+    prompt:
+      "Implement solve(nums) in Python returning all subsets sorted lexicographically by size and values (or count for n items -> all 2^n lists).",
+    starterCode: `def solve(nums):\n    res = [[]]\n    for x in nums:\n        res += [r + [x] for r in res]\n    return len(res)`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[1, 2, 3]]", expectedJson: "8", hidden: false },
+      { label: "Sample 2", argsJson: "[[]]", expectedJson: "1", hidden: false },
+      { label: "Hidden 1 (n=4)", argsJson: "[[1, 2, 3, 4]]", expectedJson: "16", hidden: true },
+      { label: "Hidden 2 (n=1)", argsJson: "[[9]]", expectedJson: "2", hidden: true },
+    ],
+  },
+  {
+    id: "oa-top-k-py",
+    title: "22. Top-K Frequent Logs (Python)",
+    lang: "python",
+    difficulty: "Medium",
+    pattern: "Hashing / Heap",
+    prompt:
+      "Implement solve(nums, k) returning sorted list of the k most frequent elements in nums.",
+    starterCode: `def solve(nums, k):\n    freq = {}\n    for x in nums:\n        freq[x] = freq.get(x, 0) + 1\n    top = sorted(freq.keys(), key=lambda x: (-freq[x], x))[:k]\n    return sorted(top)`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[1, 1, 1, 2, 2, 3], 2]", expectedJson: "[1, 2]", hidden: false },
+      { label: "Sample 2", argsJson: "[[5], 1]", expectedJson: "[5]", hidden: false },
+      { label: "Hidden 1 (Tie break)", argsJson: "[[4, 4, 2, 2, 9], 2]", expectedJson: "[2, 4]", hidden: true },
+      { label: "Hidden 2 (Negatives)", argsJson: "[[-1, -1, 3, 3, 3], 1]", expectedJson: "[3]", hidden: true },
+    ],
+  },
+  {
+    id: "oa-shortest-bfs-py",
+    title: "23. Shortest Hop Graph BFS (Python)",
+    lang: "python",
+    difficulty: "Medium",
+    pattern: "Graphs / BFS",
+    prompt:
+      "Implement solve(edges, start, end) on unweighted undirected edges returning minimum hop count from start to end, or -1 if unreachable.",
+    starterCode: `from collections import deque\ndef solve(edges, start, end):\n    if start == end: return 0\n    adj = {}\n    for u, v in edges:\n        adj.setdefault(u, []).append(v)\n        adj.setdefault(v, []).append(u)\n    q = deque([(start, 0)])\n    seen = {start}\n    while q:\n        node, d = q.popleft()\n        for nxt in adj.get(node, []):\n            if nxt == end: return d + 1\n            if nxt not in seen:\n                seen.add(nxt); q.append((nxt, d + 1))\n    return -1`,
+    cases: [
+      { label: "Sample 1", argsJson: '[[["A","B"],["A","C"],["B","D"],["C","D"]], "A", "D"]', expectedJson: "2", hidden: false },
+      { label: "Sample 2", argsJson: '[[["A","B"]], "A", "Z"]', expectedJson: "-1", hidden: false },
+      { label: "Hidden 1 (Same node)", argsJson: '[[["A","B"]], "A", "A"]', expectedJson: "0", hidden: true },
+      { label: "Hidden 2 (Chain)", argsJson: '[[["1","2"],["2","3"],["3","4"]], "1", "4"]', expectedJson: "3", hidden: true },
+    ],
+  },
+  {
+    id: "oa-lru-sim-py",
+    title: "24. LRU Eviction Sequence (Python)",
+    lang: "python",
+    difficulty: "Medium",
+    pattern: "Design / OrderedDict",
+    prompt:
+      "Implement solve(cap, ops) processing [['put', k, v], ['get', k]] and returning list of results for every 'get' (-1 on miss).",
+    starterCode: `from collections import OrderedDict\ndef solve(cap, ops):\n    c = OrderedDict()\n    out = []\n    for op in ops:\n        if op[0] == "put":\n            k, v = op[1], op[2]\n            if k in c: c.move_to_end(k)\n            c[k] = v\n            if len(c) > cap: c.popitem(last=False)\n        else:\n            k = op[1]\n            if k not in c: out.append(-1)\n            else:\n                c.move_to_end(k); out.append(c[k])\n    return out`,
+    cases: [
+      { label: "Sample 1", argsJson: '[2, [["put",1,1],["put",2,2],["get",1],["put",3,3],["get",2],["get",1]]]', expectedJson: "[1, -1, 1]", hidden: false },
+      { label: "Sample 2", argsJson: '[1, [["put",1,9],["put",2,5],["get",1],["get",2]]]', expectedJson: "[-1, 5]", hidden: false },
+      { label: "Hidden 1 (Update refresh)", argsJson: '[2, [["put",1,1],["put",2,2],["put",1,10],["put",3,3],["get",1],["get",2]]]', expectedJson: "[10, -1]", hidden: true },
+      { label: "Hidden 2 (Miss get)", argsJson: '[2, [["get",99]]]', expectedJson: "[-1]", hidden: true },
     ],
   },
 ];

@@ -1,10 +1,11 @@
+import vm from "vm";
 import { describe, expect, it } from "vitest";
 import { ACADEMY_TRACKS } from "../../src/domain/academy";
 import { executeSandboxSql } from "../../src/domain/sql-sandbox";
 
 describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
-  it("covers all 7 languages & tools with all 10 phases and 40 topics each (280 total)", () => {
-    expect(ACADEMY_TRACKS).toHaveLength(7);
+  it("covers all 8 tracks including DSA with 10 phases and 40 topics each (320 total)", () => {
+    expect(ACADEMY_TRACKS).toHaveLength(8);
     let totalTopics = 0;
     const seenIds = new Set<string>();
 
@@ -40,7 +41,21 @@ describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
         totalTopics += phase.topics.length;
       }
     }
-    expect(totalTopics).toBe(280);
+    expect(totalTopics).toBe(320);
+  });
+
+  it("executes all 40 DSA lessons cleanly in isolated JavaScript VM", () => {
+    const dsaTrack = ACADEMY_TRACKS.find((t) => t.id === "dsa");
+    expect(dsaTrack).toBeDefined();
+    for (const phase of dsaTrack!.phases) {
+      for (const topic of phase.topics) {
+        const logs: string[] = [];
+        vm.runInNewContext(topic.simpleExample.code, {
+          console: { log: (...a: unknown[]) => logs.push(a.map(String).join(" ")) },
+        });
+        expect(logs.join(" ").trim().length, `No output for ${topic.title}`).toBeGreaterThan(0);
+      }
+    }
   });
 
   it("executes every single SQL track lesson query cleanly in SQL Sandbox", () => {

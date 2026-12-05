@@ -155,7 +155,7 @@ export async function POST(request: Request) {
                   .map((id) => sanitizeText(id, 80))
                   .filter(Boolean)
               )
-            ).slice(0, 300),
+            ).slice(0, 360),
           }
         : {}),
       ...(Array.isArray(patch.playgroundSnippets)
@@ -178,7 +178,7 @@ export async function POST(request: Request) {
       ...(Array.isArray(patch.oaResults)
         ? {
             oaResults: patch.oaResults
-              .slice(0, 20)
+              .slice(0, 32)
               .filter((r) => r && typeof r.challengeId === "string")
               .map((r) => ({
                 challengeId: sanitizeText(r.challengeId, 60),

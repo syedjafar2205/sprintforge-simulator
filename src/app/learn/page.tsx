@@ -53,7 +53,7 @@ export default function LearningHubPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [showCheatSheet, setShowCheatSheet] = useState(false);
-  const [cheatTab, setCheatTab] = useState<"sql" | "http" | "git" | "arch">("sql");
+  const [cheatTab, setCheatTab] = useState<"sql" | "http" | "git" | "arch" | "dsa">("sql");
 
   useScreenReady(learnReady, "Loading AI/ML Learning Hub...");
 
@@ -295,7 +295,7 @@ export default function LearningHubPage() {
         return;
       }
 
-      if (trackId === "js_react" || trackId === "tools") {
+      if (trackId === "js_react" || trackId === "tools" || trackId === "dsa") {
         const jsRes = await runJavaScriptInSandbox(code);
         if (jsRes.runtime === "js-worker") {
           setRunOutput({
@@ -442,6 +442,7 @@ export default function LearningHubPage() {
                 {(
                   [
                     ["sql", "SQL Order & Joins"],
+                    ["dsa", "DSA Patterns & Big-O"],
                     ["http", "HTTP Status Codes"],
                     ["git", "Git & CI Flow"],
                     ["arch", "System Blueprint"],
@@ -518,6 +519,21 @@ export default function LearningHubPage() {
                 <p className="font-mono text-[11px] text-[var(--ink)]">
                   Client (360px A11y + Disabled-while-busy) -&gt; Security Headers + Rate Limit -&gt; Signed HttpOnly Auth + CSRF -&gt; Zod/Pydantic Boundary (400/422) -&gt; Redis Cache (TTL) -&gt; Service Logic -&gt; Indexed PostgreSQL (ACID + RLS) -&gt; Background Queue/DLQ -&gt; Sentry Release Trace
                 </p>
+              </div>
+            )}
+
+            {cheatTab === "dsa" && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                {[
+                  ["n <= 10^5 -> O(n) / O(n log n)", "Use HashMap, Two Pointers, Sliding Window, Binary Search, or Prefix Sums."],
+                  ["Shortest Hops / Dependencies", "Queue BFS for shortest unweighted hops; Kahn's inDegree Queue for DAG build order."],
+                  ["Subsets / Decisions / Optimal Cost", "Backtracking for n <= 20 permutations; Bottom-Up 1D DP when choices overlap."],
+                ].map(([pat, how]) => (
+                  <div key={pat} className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+                    <p className="font-mono font-extrabold text-[var(--accent)]">{pat}</p>
+                    <p className="text-[11px] text-[var(--ink-2)]">{how}</p>
+                  </div>
+                ))}
               </div>
             )}
           </Card>
@@ -619,118 +635,77 @@ export default function LearningHubPage() {
                 </ul>
               </div>
 
-              {/* Visual Connected Architecture Block Diagram & Blueprint */}
+              {/* Interactive Connected Architecture Block Diagram & Full-Detail Blueprint */}
               <div className="pt-2 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label className="block">Connected Architecture Block Diagram &amp; Blueprint</Label>
-                  {trackId === "tools" && (
-                    <Link href="/tools" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
-                      <Wrench className="h-3 w-3" />
-                      Open Live Company Tools →
-                    </Link>
-                  )}
+                  <Label className="block">Connected Architecture Blueprint &amp; Step Trace</Label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTraceStep((s) => (s >= topic.blueprintLayers.length ? 1 : s + 1))
+                      }
+                      className="btn press !h-7 text-[11px]"
+                    >
+                      {traceStep === 0 ? "Trace Step 1 →" : `Trace Step ${traceStep}/${topic.blueprintLayers.length} (Next)`}
+                    </button>
+                    {traceStep > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTraceStep(0)}
+                        className="text-[11px] font-bold underline text-[var(--ink-2)]"
+                      >
+                        Reset Trace
+                      </button>
+                    )}
+                    {trackId === "tools" && (
+                      <Link href="/tools" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
+                        <Wrench className="h-3 w-3" />
+                        Open Live Tools →
+                      </Link>
+                    )}
+                    {trackId === "dsa" && (
+                      <Link href="/playground" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
+                        <FileCode2 className="h-3 w-3" />
+                        Practice 24+ OA Judges →
+                      </Link>
+                    )}
+                  </div>
                 </div>
 
-                {/* SVG Pipeline Flow Banner */}
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 overflow-x-auto touch-pan-x">
-                  <svg
-                    viewBox="0 0 760 112"
-                    className="w-full min-w-[540px] h-auto"
-                    role="img"
-                    aria-label={`Block diagram for ${topic.title}`}
-                  >
-                    <defs>
-                      <marker
-                        id="rl-arrow"
-                        viewBox="0 0 10 10"
-                        refX="9"
-                        refY="5"
-                        markerWidth="6"
-                        markerHeight="6"
-                        orient="auto-start-reverse"
-                      >
-                        <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
-                      </marker>
-                    </defs>
+                {/* Zero-Truncation Responsive Architecture Flow Blueprint */}
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
                     {topic.blueprintLayers.map((bl, idx) => {
-                      const x = idx * 195 + 6;
-                      const fills = ["#fadd7c", "#c9bcf5", "#8196f5", "#c9f07a"];
+                      const fills = ["bg-[#fadd7c]", "bg-[#c9bcf5]", "bg-[#8196f5]", "bg-[#c9f07a]"];
                       const isActive = traceStep > 0 && traceStep - 1 === idx;
                       return (
-                        <g key={bl.layer}>
-                          <rect
-                            x={x}
-                            y={10}
-                            width={162}
-                            height={90}
-                            rx={6}
-                            fill={fills[idx % fills.length]}
-                            stroke="#2b2a27"
-                            strokeWidth={isActive ? 3.5 : 2}
-                          />
-                          <text
-                            x={x + 10}
-                            y={29}
-                            fontSize="9"
-                            fontWeight="800"
-                            fill="#2b2a27"
-                          >
-                            {bl.layer.toUpperCase().slice(0, 22)}
-                          </text>
-                          <text
-                            x={x + 10}
-                            y={52}
-                            fontSize="12"
-                            fontWeight="900"
-                            fill="#111111"
-                          >
-                            {bl.component.slice(0, 20)}
-                          </text>
-                          <text
-                            x={x + 10}
-                            y={74}
-                            fontSize="9.5"
-                            fontWeight="600"
-                            fill="#2b2a27"
-                          >
-                            {bl.detail.slice(0, 25)}
-                          </text>
-                          {idx < topic.blueprintLayers.length - 1 && (
-                            <line
-                              x1={x + 164}
-                              y1={55}
-                              x2={x + 193}
-                              y2={55}
-                              stroke="#2b2a27"
-                              strokeWidth="2.5"
-                              markerEnd="url(#rl-arrow)"
-                            />
-                          )}
-                        </g>
+                        <button
+                          key={bl.layer}
+                          type="button"
+                          onClick={() => setTraceStep(idx + 1)}
+                          className={`text-left rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 flex flex-col justify-between gap-1.5 text-[#111] transition-transform ${
+                            fills[idx % fills.length]
+                          } ${isActive ? "ring-4 ring-[var(--accent)] -translate-y-0.5" : "hover:-translate-y-0.5"}`}
+                        >
+                          <div className="space-y-1">
+                            <span className="inline-block rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-black uppercase">
+                              {bl.layer}
+                            </span>
+                            <p className="text-xs font-black leading-snug">{bl.component}</p>
+                            <p className="text-[11px] font-semibold leading-snug text-[#232321]">
+                              {bl.detail}
+                            </p>
+                          </div>
+                          <span className="text-[10px] font-mono font-extrabold pt-1 border-t border-[#232321]/20">
+                            {idx < topic.blueprintLayers.length - 1
+                              ? `Data flows → Step ${idx + 2}`
+                              : "Verified Output ✓"}
+                          </span>
+                        </button>
                       );
                     })}
-                  </svg>
-                </div>
-
-                {/* Detailed 4-Layer Blueprint Breakdown Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-stretch">
-                  {topic.blueprintLayers.map((bl, idx) => (
-                    <div
-                      key={bl.layer}
-                      className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] p-2.5 space-y-1 flex flex-col justify-between"
-                    >
-                      <span className="text-[10px] font-mono font-black uppercase text-[var(--ink-3)]">
-                        {bl.layer}
-                      </span>
-                      <p className="text-xs font-extrabold">{bl.component}</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">{bl.detail}</p>
-                      {idx < topic.blueprintLayers.length - 1 && (
-                        <span className="text-[10px] font-mono text-[var(--accent)] font-bold">
-                          Flows to Step {idx + 2} →
-                        </span>
-                      )}
-                    </div>
-                  ))}
+                  </div>
                 </div>
               </div>
 

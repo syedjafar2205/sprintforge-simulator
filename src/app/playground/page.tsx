@@ -433,7 +433,10 @@ export default function ZeroInstallPlaygroundPage() {
           <Card variant="accent" accentColor="yellow" className="p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <Label>Round-1 OA Coding Verification (Browser Hidden Tests)</Label>
+                <Label>
+                  Round-1 OA Coding Verification{" "}
+                  {activeChallenge.pattern ? `· Pattern: ${activeChallenge.pattern}` : "(Browser Hidden Tests)"}
+                </Label>
                 <h2 className="text-sm font-extrabold mt-0.5">{activeChallenge.title}</h2>
               </div>
               <select

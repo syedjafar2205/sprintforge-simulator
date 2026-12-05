@@ -3,9 +3,11 @@ import {
   addInstituteMentorNote,
   bulkRegisterStudentsFromCsv,
   getInstituteDashboard,
+  hydrateStoreFromPostgres,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
+  await hydrateStoreFromPostgres();
   const { searchParams } = new URL(request.url);
   const institutionId = searchParams.get("institutionId") ?? "inst-vit";
   const search = searchParams.get("search") ?? undefined;

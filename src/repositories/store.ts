@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { loadStateFromPostgres, saveStateToPostgres } from "./pg-adapter";
 import {
   clearFailedLogins,
   hashPassword,
@@ -270,6 +271,9 @@ const IS_TEST = Boolean(process.env.VITEST);
 
 function persistState(state: StoreState): void {
   if (IS_TEST) return;
+  if (process.env.DATABASE_URL) {
+    void saveStateToPostgres(state);
+  }
   try {
     fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
     const tmpFile = `${DB_FILE}.${process.pid}.tmp`;
@@ -277,6 +281,20 @@ function persistState(state: StoreState): void {
     fs.renameSync(tmpFile, DB_FILE);
   } catch {
     // Non-fatal in read-only environments
+  }
+}
+
+let pgHydrated = false;
+
+export async function hydrateStoreFromPostgres(): Promise<void> {
+  if (IS_TEST || pgHydrated || !process.env.DATABASE_URL) return;
+  pgHydrated = true;
+  const remote = await loadStateFromPostgres<StoreState>();
+  if (remote) {
+    globalForStore.__sprintSimStore = remote;
+  } else {
+    const seed = getState();
+    await saveStateToPostgres(seed);
   }
 }
 

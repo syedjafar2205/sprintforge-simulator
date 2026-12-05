@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { signSessionToken } from "../../../domain/security";
 import type { User } from "../../../domain/types";
 import {
+  hydrateStoreFromPostgres,
   listInstitutions,
   listUsers,
   loginInstitute,
@@ -16,6 +17,7 @@ function stripPassword(user: User): Omit<User, "passwordHash"> {
 }
 
 export async function GET() {
+  await hydrateStoreFromPostgres();
   return NextResponse.json({
     users: listUsers().map(stripPassword),
     institutions: listInstitutions(),
@@ -23,6 +25,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  await hydrateStoreFromPostgres();
   try {
     const body = (await request.json()) as {
       action: "register_student" | "login_student" | "login_institute" | "logout";

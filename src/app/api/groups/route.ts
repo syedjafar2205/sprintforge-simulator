@@ -3,6 +3,7 @@ import {
   createGroup,
   findGroupByInviteCode,
   getGroupWorkspace,
+  hydrateStoreFromPostgres,
   joinGroupWithRole,
   listGroups,
   listUsers,
@@ -10,6 +11,7 @@ import {
 import type { RoleId } from "../../../domain/types";
 
 export async function GET(request: Request) {
+  await hydrateStoreFromPostgres();
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId");
   if (groupId) {

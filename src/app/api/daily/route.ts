@@ -4,11 +4,13 @@ import { checkRateLimit, isSafeHttpsUrl, sanitizeText } from "../../../domain/se
 import {
   advanceStudentDemoDay,
   getStudentDailyWorkspace,
+  hydrateStoreFromPostgres,
   submitStudentDailyTask,
   switchSandboxRole,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
+  await hydrateStoreFromPostgres();
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get("userId") ?? "u-fe-1";
   try {

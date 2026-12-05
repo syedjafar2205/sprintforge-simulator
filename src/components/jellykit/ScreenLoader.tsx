@@ -11,7 +11,7 @@ import React, {
   useState,
 } from "react";
 import { usePathname } from "next/navigation";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 const MIN_LOADER_DURATION_MS = 2200;
 const SAFETY_TIMEOUT_MS = 10000;
@@ -30,45 +30,22 @@ interface ScreenLoaderContextValue {
 const ScreenLoaderContext = createContext<ScreenLoaderContextValue | null>(null);
 
 export function ScreenLoaderCard({
-  label = "Preparing your RoleLoop screen...",
-  sublabel = "Syncing encrypted session & role permissions",
+  label = "Loading screen...",
 }: {
   label?: string;
-  sublabel?: string;
 }) {
   return (
     <div
-      className="card p-6 sm:p-7 max-w-sm w-full space-y-4"
-      style={{ boxShadow: "var(--sh-lg)" }}
+      className="card p-5 w-56 flex flex-col items-center gap-3.5"
+      style={{ boxShadow: "var(--sh)" }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="mark text-xs font-black px-2 py-0.5">ROLELOOP</span>
-          <span className="label text-[10px]">100 PROJECTS</span>
-        </div>
-        <span className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] px-2 py-0.5 text-[10px] font-black text-[#111]">
-          <ShieldCheck className="h-3 w-3" />
-          AES-256
-        </span>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
-          <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-extrabold tracking-tight text-[var(--ink)]">
-            {label}
-          </p>
-          <p className="text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
-            {sublabel}
-          </p>
-        </div>
-      </div>
-
+      <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+        <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
+      </span>
       <div className="h-2.5 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] overflow-hidden">
         <div className="screen-loader-progress" />
       </div>
+      <span className="sr-only">{label}</span>
     </div>
   );
 }

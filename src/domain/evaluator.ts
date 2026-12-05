@@ -1,4 +1,5 @@
 import { getHiddenExpectedSpec } from "./expected-vault";
+import { executeSandboxSql } from "./sql-sandbox";
 import type { CiStatus, RoleId, Story, Subtask } from "./types";
 
 export interface EvaluationResult {
@@ -388,6 +389,14 @@ export function evaluateDailyTaskItem(params: {
     if (!hasAny(text, rule.keywords)) {
       errors.push(rule.explanation);
       suggestions.push(rule.hint);
+    }
+  }
+
+  if (spec.inputMode === "sql" && text.length >= spec.minLength) {
+    const sqlRes = executeSandboxSql(text);
+    if (!sqlRes.ok && sqlRes.error) {
+      errors.push(`SQL Execution Error: ${sqlRes.error}`);
+      suggestions.push("Fix the SQL syntax or table name and test in DB Studio (/tools?tool=db).");
     }
   }
 

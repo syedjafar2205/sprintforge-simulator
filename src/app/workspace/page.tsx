@@ -15,10 +15,12 @@ import {
 import { AppShell } from "../../components/jellykit/AppShell";
 import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
+import { StandupPanel } from "../../components/workspace/StandupPanel";
 import type {
   DailyTask,
   RoleDefinition,
   RoleId,
+  Standup,
   StudentProgress,
   User,
 } from "../../domain/types";
@@ -106,7 +108,9 @@ function StrictRoleDailyWorkspaceContent() {
   } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [viewTab, setViewTab] = useState<"daily" | "roadmap">(initialTab);
+  const [viewTab, setViewTab] = useState<"daily" | "standups" | "roadmap">(initialTab);
+  const [standups, setStandups] = useState<Standup[]>([]);
+  const [squadUsers, setSquadUsers] = useState<User[]>([]);
   const [tierFilter, setTierFilter] = useState<
     "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
@@ -135,6 +139,12 @@ function StrictRoleDailyWorkspaceContent() {
       setSelectedSubItemId(
         firstActionable?.subItems.find((si) => si.status !== "completed")?.id ?? null
       );
+    }
+    const gRes = await fetch("/api/sprints?groupId=group-alpha");
+    if (gRes.ok) {
+      const gJson = (await gRes.json()) as { standups?: Standup[]; users?: User[] };
+      setStandups(gJson.standups ?? []);
+      setSquadUsers(gJson.users ?? []);
     }
   }, [router]);
 
@@ -370,6 +380,13 @@ function StrictRoleDailyWorkspaceContent() {
               </Button>
               <Button
                 size="sm"
+                variant={viewTab === "standups" ? "primary" : "default"}
+                onClick={() => setViewTab("standups")}
+              >
+                Squad Standup ({standups.length})
+              </Button>
+              <Button
+                size="sm"
                 variant={viewTab === "roadmap" ? "primary" : "default"}
                 onClick={() => setViewTab("roadmap")}
               >
@@ -435,7 +452,16 @@ function StrictRoleDailyWorkspaceContent() {
           </Card>
         )}
 
-        {viewTab === "roadmap" ? (
+        {viewTab === "standups" ? (
+          <StandupPanel
+            sprintId="sp-group-alpha-1"
+            standups={standups}
+            users={squadUsers}
+            activeUserId={user.id}
+            activeRoleId={progress.roleId}
+            onSubmitted={loadWorkspace}
+          />
+        ) : viewTab === "roadmap" ? (
           <Card className="p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line-soft)]">
               <div>

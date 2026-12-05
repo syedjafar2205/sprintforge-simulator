@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkPostgresHealth,
   chunkArray,
   hashPersistedPayload,
   loadScopedGroupMessagesFromPostgres,
+  loadScopedInstitutionFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedUserByEmailFromPostgres,
   selectDirtyEntries,
@@ -49,7 +51,12 @@ describe("Postgres Adapter Hash-Diff & UNNEST Batching", () => {
     try {
       expect(await loadScopedStudentFromPostgres("u-fe-1")).toBeNull();
       expect(await loadScopedUserByEmailFromPostgres("fe@demo.edu")).toBeNull();
+      expect(await loadScopedInstitutionFromPostgres("inst-vit")).toBeNull();
       expect(await loadScopedGroupMessagesFromPostgres("g-demo")).toEqual([]);
+      expect(await checkPostgresHealth()).toEqual({
+        configured: false,
+        reachable: false,
+      });
     } finally {
       if (prevUrl) process.env.DATABASE_URL = prevUrl;
     }

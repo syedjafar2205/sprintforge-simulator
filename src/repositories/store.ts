@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import {
   loadScopedGroupMessagesFromPostgres,
+  loadScopedInstitutionFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedUserByEmailFromPostgres,
   loadStateFromPostgres,
@@ -36,6 +37,8 @@ import { evaluateSubmission, type EvaluationResult } from "../domain/evaluator";
 import { getDailyCompanyEvent } from "../domain/incidents";
 import {
   detectBatchDuplicateSubmissions,
+  detectSoloPasteRisk,
+  type PasteTelemetrySample,
   type SubmissionSample,
 } from "../domain/plagiarism";
 import {
@@ -394,6 +397,42 @@ export async function hydrateSquadChannelFromPostgres(channelKey: string): Promi
   const existing = state.squadMessages ?? [];
   const otherChannels = existing.filter((m) => m.channelKey !== channelKey);
   state.squadMessages = [...otherChannels, ...rows];
+}
+
+/**
+ * Institution-scoped Postgres refresh for large multi-college deployments (5,000+ students).
+ */
+export async function hydrateInstitutionFromPostgres(
+  institutionIdOrCode: string
+): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const snap = await loadScopedInstitutionFromPostgres(institutionIdOrCode);
+  if (!snap) return false;
+  const state = getState();
+
+  const instIdx = state.institutions.findIndex((i) => i.id === snap.institution.id);
+  if (instIdx >= 0) state.institutions[instIdx] = snap.institution;
+  else state.institutions.push(snap.institution);
+
+  const userMap = new Map(state.users.map((u) => [u.id, u]));
+  for (const u of snap.users) userMap.set(u.id, u);
+  state.users = Array.from(userMap.values());
+
+  const grpMap = new Map(state.groups.map((g) => [g.id, g]));
+  for (const g of snap.groups) grpMap.set(g.id, g);
+  state.groups = Array.from(grpMap.values());
+
+  for (const [uid, prog] of Object.entries(snap.studentProgress)) {
+    state.studentProgress[uid] = prog;
+  }
+
+  if (snap.interviewRequests.length > 0) {
+    const reqMap = new Map((state.interviewRequests ?? []).map((r) => [r.id, r]));
+    for (const r of snap.interviewRequests) reqMap.set(r.id, r);
+    state.interviewRequests = Array.from(reqMap.values());
+  }
+
+  return true;
 }
 
 function getState(): StoreState {
@@ -869,6 +908,7 @@ export function getInstituteDashboard(
 
   const examPaused = Boolean(institution.examHoliday?.paused);
   const duplicateSamples: SubmissionSample[] = [];
+  const pasteSamples: PasteTelemetrySample[] = [];
 
   const enrichedStudents: InstituteStudentRow[] = allStudents.map((u) => {
     const prog = state.studentProgress[u.id];
@@ -886,6 +926,21 @@ export function getInstituteDashboard(
             taskTitle: task.title,
             notes,
           });
+          const tel = task.submittedPayload?.telemetry as
+            | { pastedChars?: number; typedChars?: number; runCount?: number }
+            | undefined;
+          if (tel && typeof tel === "object") {
+            pasteSamples.push({
+              userId: u.id,
+              studentName: u.name,
+              githubUsername: u.githubUsername,
+              taskTitle: task.title,
+              pastedChars: Number(tel.pastedChars ?? 0),
+              typedChars: Number(tel.typedChars ?? 0),
+              runCount: Number(tel.runCount ?? 0),
+              totalChars: notes.trim().length,
+            });
+          }
         }
       }
     }
@@ -956,6 +1011,7 @@ export function getInstituteDashboard(
   const pagedRows = filtered.slice(start, start + limit);
 
   const duplicateAlerts = detectBatchDuplicateSubmissions(duplicateSamples);
+  const pasteRiskAlerts = detectSoloPasteRisk(pasteSamples);
 
   return {
     institution,
@@ -963,6 +1019,7 @@ export function getInstituteDashboard(
     students: pagedRows.map((r) => r.user),
     studentRows: pagedRows,
     duplicateAlerts,
+    pasteRiskAlerts,
     filteredCount: filtered.length,
     pagination: {
       page,
@@ -1550,6 +1607,10 @@ export function getPortfolioByUsername(githubUsername: string) {
   delete (publicUser as Partial<User>).passwordHash;
   publicUser.email = "";
 
+  const oaPassedCount = (state.toolWorkspaces?.[user.id]?.oaResults ?? []).filter(
+    (r) => r.passed === r.total
+  ).length;
+
   return {
     user: publicUser,
     groups,
@@ -1566,6 +1627,7 @@ export function getPortfolioByUsername(githubUsername: string) {
     feedbacks,
     interviewScores: studentInterviews,
     interviewAverageScore,
+    oaPassedCount,
     reliabilityScore,
     verificationHash,
   };

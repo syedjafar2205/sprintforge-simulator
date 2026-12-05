@@ -36,6 +36,8 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/admin" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/recruiter/")
   );
@@ -44,6 +46,7 @@ function isPublicPage(pathname: string): boolean {
 function isPublicApi(pathname: string, method: string): boolean {
   return (
     pathname.startsWith("/api/auth") ||
+    (pathname === "/api/health" && method === "GET") ||
     pathname === "/api/webhooks/github" ||
     (pathname === "/api/recruiter" && method === "POST")
   );

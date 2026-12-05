@@ -329,6 +329,21 @@ export interface SavedPlaygroundSnippet {
   savedAt: string;
 }
 
+export interface OaChallengeResult {
+  challengeId: string;
+  lang: "js" | "python";
+  passed: number;
+  total: number;
+  passedAt: string;
+}
+
+export interface SubmissionTelemetry {
+  pastedChars: number;
+  typedChars: number;
+  runCount: number;
+  pasteRatioPct: number;
+}
+
 export interface StudentToolWorkspace {
   userId: string;
   jiraCol?: "todo" | "in_progress" | "in_review" | "done";
@@ -348,6 +363,7 @@ export interface StudentToolWorkspace {
   sqlStatements?: string[];
   masteredTopicIds?: string[];
   playgroundSnippets?: SavedPlaygroundSnippet[];
+  oaResults?: OaChallengeResult[];
   updatedAt: string;
 }
 

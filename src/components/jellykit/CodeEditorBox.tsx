@@ -6,6 +6,7 @@ export interface CodeEditorBoxProps {
   value: string;
   onChange: (next: string) => void;
   onRun?: () => void;
+  onPasteChars?: (chars: number) => void;
   rows?: number;
   placeholder?: string;
   ariaLabel?: string;
@@ -20,6 +21,7 @@ export function CodeEditorBox({
   value,
   onChange,
   onRun,
+  onPasteChars,
   rows = 10,
   placeholder,
   ariaLabel = "Code editor",
@@ -100,6 +102,10 @@ export function CodeEditorBox({
         rows={rows}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onPaste={(e) => {
+          const text = e.clipboardData?.getData("text") ?? "";
+          if (text.length > 0 && onPasteChars) onPasteChars(text.length);
+        }}
         onScroll={syncScroll}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}

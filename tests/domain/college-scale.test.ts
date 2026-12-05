@@ -1,5 +1,14 @@
+import vm from "vm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { detectBatchDuplicateSubmissions } from "../../src/domain/plagiarism";
+import {
+  buildOaJudgeScript,
+  OA_CHALLENGES,
+  parseOaJudgeOutput,
+} from "../../src/domain/oa-judge";
+import {
+  detectBatchDuplicateSubmissions,
+  detectSoloPasteRisk,
+} from "../../src/domain/plagiarism";
 import { buildPortfolioResumeBullets } from "../../src/domain/portfolio-export";
 import {
   createInitialStudentProgress,
@@ -7,6 +16,7 @@ import {
 } from "../../src/domain/progression";
 import {
   getInstituteDashboard,
+  getPortfolioByUsername,
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
   resetStoreForTests,
@@ -153,5 +163,86 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
     expect(bullets[1]).toContain("https://github.com/acme/repo/pull/42");
     expect(bullets.at(-1)).toContain("88% average STAR rubric score");
     expect(bullets.at(-1)).toContain("SF-2026-99AB");
+  });
+
+  it("verifies JS OA hidden test-case judge passes correct solutions and masks hidden details on wrong code", () => {
+    for (const challenge of OA_CHALLENGES.filter((c) => c.lang === "js")) {
+      const logs: string[] = [];
+      const script = buildOaJudgeScript(challenge, challenge.starterCode);
+      vm.runInNewContext(script, {
+        console: { log: (...args: unknown[]) => logs.push(args.map(String).join(" ")) },
+      });
+      const outcome = parseOaJudgeOutput(logs.join("\n"));
+      expect(outcome.found).toBe(true);
+      expect(outcome.allPassed).toBe(true);
+      expect(outcome.passed).toBe(challenge.cases.length);
+    }
+
+    // Wrong code fails cleanly with hidden assertion masking
+    const twoSum = OA_CHALLENGES[0];
+    const logs: string[] = [];
+    const buggyScript = buildOaJudgeScript(twoSum, "function solve() { return [0, 1]; }");
+    vm.runInNewContext(buggyScript, {
+      console: { log: (...args: unknown[]) => logs.push(args.map(String).join(" ")) },
+    });
+    const outcome = parseOaJudgeOutput(logs.join("\n"));
+    expect(outcome.allPassed).toBe(false);
+    expect(outcome.passed).toBeLessThan(twoSum.cases.length);
+  });
+
+  it("flags solo high-paste zero-run submissions while clearing active coders and links OA count into portfolio", () => {
+    const pasteAlerts = detectSoloPasteRisk([
+      {
+        userId: "u-paste",
+        studentName: "Paste User",
+        githubUsername: "paste_u",
+        taskTitle: "Implement Auth",
+        pastedChars: 240,
+        typedChars: 10,
+        runCount: 0,
+        totalChars: 250,
+      },
+      {
+        userId: "u-coder",
+        studentName: "Coder User",
+        githubUsername: "coder_u",
+        taskTitle: "Implement Auth",
+        pastedChars: 240,
+        typedChars: 10,
+        runCount: 3,
+        totalChars: 250,
+      },
+    ]);
+    expect(pasteAlerts).toHaveLength(1);
+    expect(pasteAlerts[0].githubUsername).toBe("paste_u");
+    expect(pasteAlerts[0].pasteRatioPct).toBeGreaterThanOrEqual(90);
+
+    saveStudentToolWorkspace("u-fe-1", {
+      oaResults: [
+        {
+          challengeId: "oa-two-sum-js",
+          lang: "js",
+          passed: 4,
+          total: 4,
+          passedAt: "2026-12-06T00:00:00Z",
+        },
+      ],
+    });
+    const portfolio = getPortfolioByUsername("aarav_fe");
+    expect(portfolio?.oaPassedCount).toBe(1);
+
+    const bullets = buildPortfolioResumeBullets({
+      studentName: "Aarav",
+      githubUsername: "aarav_fe",
+      rolesCoveredCount: 2,
+      currentProjectNumber: 1,
+      reliabilityScore: 100,
+      interviewAverageScore: null,
+      oaPassedCount: portfolio?.oaPassedCount,
+      dailyDeliverables: [],
+      completedSubtasks: [],
+      verificationHash: "PROOF-123",
+    });
+    expect(bullets.some((b) => b.includes("Online Assessment"))).toBe(true);
   });
 });

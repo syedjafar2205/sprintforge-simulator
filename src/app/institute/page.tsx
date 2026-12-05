@@ -55,12 +55,22 @@ interface DuplicateAlert {
   excerpt: string;
 }
 
+interface PasteRiskAlert {
+  id: string;
+  studentName: string;
+  githubUsername: string;
+  taskTitle: string;
+  pasteRatioPct: number;
+  runCount: number;
+}
+
 interface InstitutePayload {
   institution: Institution;
   projects: InstituteProject[];
   students: User[];
   studentRows: InstituteStudentRow[];
   duplicateAlerts?: DuplicateAlert[];
+  pasteRiskAlerts?: PasteRiskAlert[];
   pagination: {
     page: number;
     limit: number;
@@ -857,6 +867,34 @@ export default function InstituteDashboardPage() {
                     </p>
                     <p className="font-mono text-[10px] text-[var(--ink-3)] truncate">
                       {alert.excerpt}...
+                    </p>
+                  </Card>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {/* Academic Integrity · Solo High-Paste Risk Alerts */}
+          {(data?.pasteRiskAlerts?.length ?? 0) > 0 && (
+            <Card variant="accent" accentColor="yellow" className="p-5 space-y-3 mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="flex items-center gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Solo Paste / Zero-Run Cadence Alerts ({data!.pasteRiskAlerts!.length})
+                </Label>
+                <Mark color="surface">&gt;= 75% Pasted · 0 Sandbox Runs</Mark>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {data!.pasteRiskAlerts!.slice(0, 6).map((alert) => (
+                  <Card key={alert.id} variant="flat" className="p-3 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold">
+                        {alert.studentName} (@{alert.githubUsername})
+                      </span>
+                      <Mark color="coral">{alert.pasteRatioPct}% Pasted</Mark>
+                    </div>
+                    <p className="text-[11px] font-bold text-[var(--ink-2)]">
+                      Task: {alert.taskTitle} · Sandbox Runs: {alert.runCount}
                     </p>
                   </Card>
                 ))}

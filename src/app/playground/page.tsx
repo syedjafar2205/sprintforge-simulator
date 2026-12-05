@@ -4,10 +4,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookmarkPlus,
+  CheckCircle2,
   Code2,
   Eye,
   Play,
   RotateCcw,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
@@ -19,6 +21,13 @@ import {
   runJavaScriptInSandbox,
   runPythonInPyodide,
 } from "../../domain/browser-runner";
+import {
+  buildOaJudgeScript,
+  OA_CHALLENGES,
+  parseOaJudgeOutput,
+  type OaJudgeOutcome,
+} from "../../domain/oa-judge";
+import type { OaChallengeResult } from "../../domain/types";
 
 type PlaygroundLang = "python" | "js" | "sql" | "html";
 
@@ -119,6 +128,15 @@ export default function ZeroInstallPlaygroundPage() {
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop">("mobile");
   const [snippetTitle, setSnippetTitle] = useState("");
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
+  const [oaMode, setOaMode] = useState(false);
+  const [selectedOaId, setSelectedOaId] = useState(OA_CHALLENGES[0].id);
+  const [oaCodeById, setOaCodeById] = useState<Record<string, string>>(() =>
+    Object.fromEntries(OA_CHALLENGES.map((c) => [c.id, c.starterCode]))
+  );
+  const [oaResults, setOaResults] = useState<OaChallengeResult[]>([]);
+  const [oaOutcome, setOaOutcome] = useState<OaJudgeOutcome | null>(null);
+  const [runCount, setRunCount] = useState(0);
+  const [pastedChars, setPastedChars] = useState(0);
   const [ready, setReady] = useState(false);
 
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
@@ -136,7 +154,13 @@ export default function ZeroInstallPlaygroundPage() {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ])
-      .then(([, t]: [unknown, { workspace?: { playgroundSnippets?: SavedSnippet[] } } | null]) => {
+      .then(([, t]: [unknown, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[] } } | null]) => {
+        const cloudOa = Array.isArray(t?.workspace?.oaResults)
+          ? t!.workspace!.oaResults!
+          : [];
+        if (cloudOa.length > 0) {
+          setOaResults(cloudOa);
+        }
         const cloudSnippets = Array.isArray(t?.workspace?.playgroundSnippets)
           ? t!.workspace!.playgroundSnippets!
           : [];
@@ -174,9 +198,20 @@ export default function ZeroInstallPlaygroundPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const currentCode = codeByLang[lang];
+  const activeChallenge = useMemo(
+    () => OA_CHALLENGES.find((c) => c.id === selectedOaId) ?? OA_CHALLENGES[0],
+    [selectedOaId]
+  );
+
+  const currentCode = oaMode
+    ? oaCodeById[activeChallenge.id] ?? activeChallenge.starterCode
+    : codeByLang[lang];
 
   function updateCode(next: string) {
+    if (oaMode) {
+      setOaCodeById((prev) => ({ ...prev, [activeChallenge.id]: next }));
+      return;
+    }
     setCodeByLang((prev) => ({ ...prev, [lang]: next }));
     try {
       localStorage.setItem(`roleloop_pg_draft_${lang}`, next);
@@ -187,7 +222,56 @@ export default function ZeroInstallPlaygroundPage() {
 
   async function handleRun() {
     setRunning(true);
+    setRunCount((c) => c + 1);
+    setOaOutcome(null);
     try {
+      if (oaMode) {
+        const script = buildOaJudgeScript(activeChallenge, currentCode);
+        const rawRes =
+          activeChallenge.lang === "js"
+            ? await runJavaScriptInSandbox(script)
+            : await runPythonInPyodide(script);
+        const outcome = parseOaJudgeOutput(rawRes.output);
+        if (!rawRes.ok && !outcome.found) {
+          setOutput({ ok: false, text: rawRes.output });
+          return;
+        }
+        setOaOutcome(outcome);
+        setOutput({
+          ok: outcome.allPassed,
+          text: outcome.allPassed
+            ? `PASSED ALL ${outcome.passed}/${outcome.total} SAMPLE & HIDDEN TESTS ✓`
+            : `${outcome.passed}/${outcome.total} Tests Passed · ${
+                outcome.firstFailure ?? "Check edge cases"
+              }`,
+        });
+        if (outcome.found) {
+          const nextEntry: OaChallengeResult = {
+            challengeId: activeChallenge.id,
+            lang: activeChallenge.lang,
+            passed: outcome.passed,
+            total: outcome.total,
+            passedAt: new Date().toISOString(),
+          };
+          setOaResults((prev) => {
+            const merged = [
+              nextEntry,
+              ...prev.filter((r) => r.challengeId !== nextEntry.challengeId),
+            ];
+            void fetch("/api/tools/state", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "save_state",
+                patch: { oaResults: merged },
+              }),
+            }).catch(() => {});
+            return merged;
+          });
+        }
+        return;
+      }
+
       if (lang === "html") {
         setOutput({
           ok: true,
@@ -311,34 +395,115 @@ export default function ZeroInstallPlaygroundPage() {
           </p>
         </Card>
 
-        {/* Runtime Tabs */}
-        <div className="flex flex-wrap gap-2">
-          {(["python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
-            <Button
-              key={k}
-              variant={lang === k ? "primary" : "default"}
-              onClick={() => {
-                setLang(k);
-                setOutput(null);
-              }}
-            >
-              {STARTERS[k].label}
-            </Button>
-          ))}
+        {/* Runtime & OA Judge Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
+            {(["python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
+              <Button
+                key={k}
+                variant={!oaMode && lang === k ? "primary" : "default"}
+                onClick={() => {
+                  setOaMode(false);
+                  setLang(k);
+                  setOutput(null);
+                  setOaOutcome(null);
+                }}
+              >
+                {STARTERS[k].label}
+              </Button>
+            ))}
+          </div>
+          <Button
+            variant={oaMode ? "accent" : "default"}
+            accentColor="acid"
+            onClick={() => {
+              setOaMode((v) => !v);
+              setLang(activeChallenge.lang);
+              setOutput(null);
+              setOaOutcome(null);
+            }}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            OA Hidden Test Judge ({oaResults.filter((r) => r.passed === r.total).length}/
+            {OA_CHALLENGES.length})
+          </Button>
         </div>
+
+        {oaMode && (
+          <Card variant="accent" accentColor="yellow" className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <Label>Round-1 OA Coding Verification (Browser Hidden Tests)</Label>
+                <h2 className="text-sm font-extrabold mt-0.5">{activeChallenge.title}</h2>
+              </div>
+              <select
+                value={selectedOaId}
+                onChange={(e) => {
+                  const ch =
+                    OA_CHALLENGES.find((x) => x.id === e.target.value) ?? OA_CHALLENGES[0];
+                  setSelectedOaId(ch.id);
+                  setLang(ch.lang);
+                  setOutput(null);
+                  setOaOutcome(null);
+                }}
+                className="h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
+              >
+                {OA_CHALLENGES.map((c) => {
+                  const done = oaResults.find(
+                    (r) => r.challengeId === c.id && r.passed === r.total
+                  );
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {done ? "✓ " : ""}
+                      {c.title} ({c.difficulty})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <p className="text-xs font-medium text-[var(--ink-2)]">
+              {activeChallenge.prompt}
+            </p>
+            <div className="flex flex-wrap gap-2 text-[11px] font-mono">
+              {activeChallenge.cases.map((c) => (
+                <Mark key={c.label} color={c.hidden ? "surface" : "mint"}>
+                  {c.hidden
+                    ? `${c.label} (Hidden)`
+                    : `${c.label}: (${c.argsJson}) => ${c.expectedJson}`}
+                </Mark>
+              ))}
+            </div>
+            {oaOutcome?.found && (
+              <Mark color={oaOutcome.allPassed ? "acid" : "coral"}>
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1 inline" />
+                {oaOutcome.passed}/{oaOutcome.total} Cases Passed
+                {oaOutcome.allPassed ? " · Saved to Verified Transcript!" : ""}
+              </Mark>
+            )}
+          </Card>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Editor */}
           <Card className="lg:col-span-7 min-w-0 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <Label>{STARTERS[lang].label}</Label>
+                <Label>
+                  {oaMode
+                    ? `${activeChallenge.title} · Hidden Assertions`
+                    : STARTERS[lang].label}
+                </Label>
                 <p className="text-[11px] text-[var(--ink-2)]">
-                  {STARTERS[lang].runtimeNote}
+                  {oaMode
+                    ? `Runs ${activeChallenge.cases.length} visible + hidden tests inside browser`
+                    : STARTERS[lang].runtimeNote}{" "}
+                  · Runs: {runCount}
+                  {pastedChars > 0 ? ` · Pasted: ${pastedChars} chars` : ""}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {STARTERS[lang].templates.map((tpl) => (
+                {!oaMode &&
+                  STARTERS[lang].templates.map((tpl) => (
                   <Button
                     key={tpl.title}
                     size="sm"
@@ -353,8 +518,11 @@ export default function ZeroInstallPlaygroundPage() {
                 <Button
                   size="sm"
                   onClick={() => {
-                    updateCode(STARTERS[lang].code);
+                    updateCode(
+                      oaMode ? activeChallenge.starterCode : STARTERS[lang].code
+                    );
                     setOutput(null);
+                    setOaOutcome(null);
                   }}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -368,6 +536,7 @@ export default function ZeroInstallPlaygroundPage() {
                 rows={13}
                 value={currentCode}
                 onChange={updateCode}
+                onPasteChars={(chars) => setPastedChars((p) => p + chars)}
                 onRun={() => void handleRun()}
                 ariaLabel={`${STARTERS[lang].label} playground editor`}
               />
@@ -381,7 +550,11 @@ export default function ZeroInstallPlaygroundPage() {
                 className="flex-1 sm:flex-none"
               >
                 <Play className="h-4 w-4" />
-                {running ? "Running..." : `Run ${STARTERS[lang].label}`}
+                {running
+                  ? "Running..."
+                  : oaMode
+                    ? "Run Hidden OA Tests"
+                    : `Run ${STARTERS[lang].label}`}
               </Button>
               <input
                 value={snippetTitle}

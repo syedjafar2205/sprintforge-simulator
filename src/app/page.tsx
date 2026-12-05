@@ -549,19 +549,86 @@ export default function LobbyPage() {
               accentColor="yellow"
               className="p-6 lg:p-8 flex flex-col justify-between gap-6"
             >
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
                   <Mark color="surface">Students &amp; Institutes</Mark>
-                  <Mark color="acid">100 Projects</Mark>
+                  <Mark color="acid">100 Projects · 14 Roles</Mark>
                 </div>
                 <h1 className="display text-3xl sm:text-4xl">
-                  Real Company Workflow. Zero Toy Clones.
+                  {portalMode === "institute"
+                    ? "Audit Your Batch. Prove Placement Readiness."
+                    : "Real Company Workflow. Zero Toy Clones."}
                 </h1>
                 <p className="text-sm font-medium text-[var(--ink-2)]">
-                  Students register using the Institution Code provided by their
-                  college and ship 2-week sprints across all 14 company roles across 100 real-world projects.
-                  Institutes track every project and sprint in real time.
+                  {portalMode === "institute"
+                    ? "Verify 100–2,000+ students with zero-install Python/JS/SQL sprints, automated >=85% copy-detection, exam-holiday pauses, and a shareable Recruiter Shortlist link."
+                    : "Master how real software teams build end-to-end across 14 roles (BA, PO, UX, Architecture, Backend, SQL, Security, QA, DevOps) inside your browser and graduate with clickable proof."}
                 </p>
+
+                {/* Clean Dual-Audience Quick Switch */}
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortalMode("student");
+                      setAuthError(null);
+                    }}
+                    className={`rounded-[var(--r)] border-2 border-[var(--ink)] p-2.5 text-left transition-colors ${
+                      portalMode === "student"
+                        ? "bg-[var(--surface)]"
+                        : "bg-[var(--paper-2)] opacity-85 hover:opacity-100"
+                    }`}
+                  >
+                    <p className="text-[10px] font-black uppercase tracking-wider">
+                      For Students
+                    </p>
+                    <p className="text-xs font-extrabold mt-0.5">
+                      Learn All 14 Roles &amp; Build Proof
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortalMode("institute");
+                      setAuthError(null);
+                    }}
+                    className={`rounded-[var(--r)] border-2 border-[var(--ink)] p-2.5 text-left transition-colors ${
+                      portalMode === "institute"
+                        ? "bg-[var(--surface)]"
+                        : "bg-[var(--paper-2)] opacity-85 hover:opacity-100"
+                    }`}
+                  >
+                    <p className="text-[10px] font-black uppercase tracking-wider">
+                      For College TPOs
+                    </p>
+                    <p className="text-xs font-extrabold mt-0.5">
+                      Anti-Cheat &amp; Shortlist Portal
+                    </p>
+                  </button>
+                </div>
+
+                {/* Public 1-Click Showcase (Zero Login Required) */}
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-2">
+                  <Label className="text-[10px]">
+                    Inspect Live Verified Output (No Login Needed)
+                  </Label>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/portfolio/priya_strict"
+                      className="btn press !h-8 text-xs flex-1 min-w-[165px]"
+                    >
+                      Sample Verified Portfolio
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <Link
+                      href="/recruiter/VIT-2026"
+                      className="btn btn-primary press !h-8 text-xs flex-1 min-w-[165px]"
+                    >
+                      Sample Recruiter Portal
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-2 pt-4 border-t-2 border-[var(--ink)]">

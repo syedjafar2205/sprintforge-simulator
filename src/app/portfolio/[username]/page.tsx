@@ -30,6 +30,7 @@ export default async function PortfolioPage({
         currentProjectNumber: portfolio.currentProjectNumber,
         reliabilityScore: portfolio.reliabilityScore,
         interviewAverageScore: portfolio.interviewAverageScore,
+        oaPassedCount: portfolio.oaPassedCount,
         dailyDeliverables: portfolio.dailyDeliverables,
         completedSubtasks: portfolio.completedSubtasks,
         verificationHash: portfolio.verificationHash,
@@ -74,6 +75,11 @@ export default async function PortfolioPage({
                 {portfolio.interviewAverageScore !== null && (
                   <Mark color="lavender">
                     Mock Interview Avg: {portfolio.interviewAverageScore}%
+                  </Mark>
+                )}
+                {portfolio.oaPassedCount > 0 && (
+                  <Mark color="cyan">
+                    OA Hidden Tests: {portfolio.oaPassedCount}/6 Passed
                   </Mark>
                 )}
               </div>

@@ -116,6 +116,9 @@ function StrictRoleDailyWorkspaceContent() {
   useScreenReady(Boolean(data), "Loading your role workspace...");
   const [selectedSubItemId, setSelectedSubItemId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
+  const [pastedChars, setPastedChars] = useState(0);
+  const [typedChars, setTypedChars] = useState(0);
+  const [ideSyncCount, setIdeSyncCount] = useState(0);
   const [prUrl, setPrUrl] = useState("");
   const [evalResult, setEvalResult] = useState<{
     passed: boolean;
@@ -311,7 +314,19 @@ function StrictRoleDailyWorkspaceContent() {
           taskId: selectedTask.id,
           subItemId: selectedSubItemId ?? undefined,
           ciStatus: "passed",
-          payload: prUrl.trim() ? { prUrl: prUrl.trim(), notes } : { notes },
+          payload: (() => {
+            const total = Math.max(1, pastedChars + typedChars);
+            const pasteRatioPct = Math.min(100, Math.round((pastedChars / total) * 100));
+            const telemetry = {
+              pastedChars,
+              typedChars,
+              runCount: ideSyncCount,
+              pasteRatioPct,
+            };
+            return prUrl.trim()
+              ? { prUrl: prUrl.trim(), notes, telemetry }
+              : { notes, telemetry };
+          })(),
         }),
       });
       const body = (await res.json()) as {
@@ -337,6 +352,9 @@ function StrictRoleDailyWorkspaceContent() {
         setData(body.workspace);
         if (body.evaluation?.passed) {
           setNotes("");
+          setPastedChars(0);
+          setTypedChars(0);
+          setIdeSyncCount(0);
           const nextActionable =
             body.workspace.dailyState.missedTasks[0] ??
             (body.workspace.dailyState.todayTask?.status !== "completed"
@@ -1088,6 +1106,7 @@ function StrictRoleDailyWorkspaceContent() {
                     projectSlug={projectTrack.id}
                     onSyncToSubmission={(ideCode, idePrUrl) => {
                       setNotes(ideCode);
+                      setIdeSyncCount((c) => c + 1);
                       if (idePrUrl) setPrUrl(idePrUrl);
                     }}
                   />
@@ -1177,7 +1196,19 @@ function StrictRoleDailyWorkspaceContent() {
                       id="daily-notes"
                       rows={6}
                       value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
+                      onChange={(e) => {
+                        const diff = e.target.value.length - notes.length;
+                        if (diff > 0 && diff <= 4) {
+                          setTypedChars((t) => t + diff);
+                        }
+                        setNotes(e.target.value);
+                      }}
+                      onPaste={(e) => {
+                        const text = e.clipboardData?.getData("text") ?? "";
+                        if (text.length > 0) {
+                          setPastedChars((p) => p + text.length);
+                        }
+                      }}
                       placeholder={editorPlaceholder}
                       className={`w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm ${
                         showCodeOrSqlEditor ? "font-mono text-xs" : ""

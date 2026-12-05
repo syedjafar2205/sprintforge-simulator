@@ -175,6 +175,20 @@ export async function POST(request: Request) {
               })),
           }
         : {}),
+      ...(Array.isArray(patch.oaResults)
+        ? {
+            oaResults: patch.oaResults
+              .slice(0, 20)
+              .filter((r) => r && typeof r.challengeId === "string")
+              .map((r) => ({
+                challengeId: sanitizeText(r.challengeId, 60),
+                lang: r.lang === "js" ? ("js" as const) : ("python" as const),
+                passed: Math.max(0, Math.min(20, Math.round(Number(r.passed ?? 0)))),
+                total: Math.max(1, Math.min(20, Math.round(Number(r.total ?? 1)))),
+                passedAt: sanitizeText(String(r.passedAt ?? ""), 40),
+              })),
+          }
+        : {}),
     };
 
     const updated = saveStudentToolWorkspace(session.id, sanitizedPatch);

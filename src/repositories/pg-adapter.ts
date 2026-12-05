@@ -662,3 +662,108 @@ export async function loadScopedGroupMessagesFromPostgres(
     return [];
   }
 }
+
+export async function checkPostgresHealth(): Promise<{
+  configured: boolean;
+  reachable: boolean;
+}> {
+  const pool = getPool();
+  if (!pool) return { configured: false, reachable: false };
+  try {
+    await pool.query("SELECT 1");
+    return { configured: true, reachable: true };
+  } catch {
+    return { configured: true, reachable: false };
+  }
+}
+
+export interface ScopedInstitutionSnapshot {
+  institution: Institution;
+  groups: Group[];
+  users: User[];
+  studentProgress: Record<string, StudentProgress>;
+  interviewRequests: InterviewRequest[];
+}
+
+/**
+ * Loads one college's institution metadata, squads, matching students,
+ * strictly their sf_student_progress rows (via ANY($1)), and indexed interview requests
+ * without loading other colleges' progress, tool workspaces, or chat logs.
+ */
+export async function loadScopedInstitutionFromPostgres(
+  institutionIdOrCode: string
+): Promise<ScopedInstitutionSnapshot | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const [instRes, groupsRes, usersRes] = await Promise.all([
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_groups`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_users`),
+    ]);
+
+    const institutions = instRes.rows.map((r) => decryptAtRest<Institution>(r.data));
+    const institution = institutions.find(
+      (i) => i.id === institutionIdOrCode || i.code === institutionIdOrCode
+    );
+    if (!institution) return null;
+
+    const hashes = getHashCache();
+    hashes.set(`inst:${institution.id}`, hashPersistedPayload(institution));
+
+    const groups = groupsRes.rows
+      .map((r) => decryptAtRest<Group>(r.data))
+      .filter((g) => g.institutionId === institution.id);
+    for (const g of groups) {
+      hashes.set(`group:${g.id}`, hashPersistedPayload(g));
+    }
+
+    const users = usersRes.rows
+      .map((r) => decryptAtRest<User>(r.data))
+      .filter(
+        (u) =>
+          u.institutionId === institution.id ||
+          u.college === institution.name ||
+          u.userType === "mentor"
+      );
+    for (const u of users) {
+      hashes.set(`user:${u.id}`, hashPersistedPayload(u));
+    }
+
+    const studentIds = users.filter((u) => u.userType === "student").map((u) => u.id);
+    const [progRes, reqRes] = await Promise.all([
+      studentIds.length > 0
+        ? pool.query<{ user_id: string; data: unknown }>(
+            `SELECT user_id, data FROM sf_student_progress WHERE user_id = ANY($1::text[])`,
+            [studentIds]
+          )
+        : Promise.resolve({ rows: [] as Array<{ user_id: string; data: unknown }> }),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_interview_requests WHERE institution_code = $1 ORDER BY created_at DESC LIMIT 100`,
+        [institution.code]
+      ),
+    ]);
+
+    const studentProgress: Record<string, StudentProgress> = {};
+    for (const row of progRes.rows) {
+      const prog = decryptAtRest<StudentProgress>(row.data);
+      studentProgress[row.user_id] = prog;
+      hashes.set(`prog:${row.user_id}`, hashPersistedPayload(prog));
+    }
+
+    const interviewRequests = reqRes.rows.map((r) =>
+      decryptAtRest<InterviewRequest>(r.data)
+    );
+
+    return {
+      institution,
+      groups,
+      users,
+      studentProgress,
+      interviewRequests,
+    };
+  } catch {
+    return null;
+  }
+}

@@ -5,6 +5,7 @@ export interface PortfolioBulletInput {
   currentProjectNumber: number;
   reliabilityScore: number;
   interviewAverageScore: number | null;
+  oaPassedCount?: number;
   dailyDeliverables: Array<{
     title: string;
     roleName: string;
@@ -48,6 +49,12 @@ export function buildPortfolioResumeBullets(
   for (const sub of input.completedSubtasks.slice(0, Math.max(0, 4 - input.dailyDeliverables.length))) {
     bullets.push(
       `Shipped verified sprint subtask "${sub.title}" with CI verification (${sub.ciStatus})${sub.prUrl ? ` (${sub.prUrl})` : ""}.`
+    );
+  }
+
+  if ((input.oaPassedCount ?? 0) > 0) {
+    bullets.push(
+      `Cleared ${input.oaPassedCount} browser-executed Python/JS Online Assessment challenges with 100% hidden test-case verification.`
     );
   }
 

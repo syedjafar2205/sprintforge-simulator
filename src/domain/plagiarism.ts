@@ -111,3 +111,52 @@ export function detectBatchDuplicateSubmissions(
 
   return alerts.sort((x, y) => y.similarityPct - x.similarityPct).slice(0, 25);
 }
+
+export interface PasteTelemetrySample {
+  userId: string;
+  studentName: string;
+  githubUsername: string;
+  taskTitle: string;
+  pastedChars: number;
+  typedChars: number;
+  runCount: number;
+  totalChars: number;
+}
+
+export interface PasteRiskAlert {
+  id: string;
+  studentName: string;
+  githubUsername: string;
+  taskTitle: string;
+  pasteRatioPct: number;
+  runCount: number;
+}
+
+/**
+ * Flags solo submissions where >=75% of content was pasted in large blocks with 0 local runs,
+ * providing $0 behavioral signal alongside cross-student duplicate checks.
+ */
+export function detectSoloPasteRisk(
+  samples: PasteTelemetrySample[],
+  minChars = 80,
+  minPasteRatioPct = 75
+): PasteRiskAlert[] {
+  const alerts: PasteRiskAlert[] = [];
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i];
+    if (s.totalChars < minChars) continue;
+    const denom = Math.max(1, s.pastedChars + s.typedChars);
+    const ratio = Math.min(100, Math.round((s.pastedChars / denom) * 100));
+    if (ratio >= minPasteRatioPct && s.runCount === 0) {
+      alerts.push({
+        id: `paste-${s.userId}-${i}`,
+        studentName: s.studentName,
+        githubUsername: s.githubUsername,
+        taskTitle: s.taskTitle,
+        pasteRatioPct: ratio,
+        runCount: s.runCount,
+      });
+    }
+  }
+  return alerts.sort((a, b) => b.pasteRatioPct - a.pasteRatioPct).slice(0, 25);
+}

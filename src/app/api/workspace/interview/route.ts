@@ -1,0 +1,57 @@
+import { NextResponse } from "next/server";
+import {
+  readVerifiedSessionFromRequest,
+  sanitizeText,
+} from "../../../../domain/security";
+import {
+  getStudentDailyWorkspace,
+  hydrateStoreFromPostgres,
+  listStudentInterviewScores,
+  saveMockInterviewScore,
+} from "../../../../repositories/store";
+
+export async function GET(request: Request) {
+  await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || session.type !== "student") {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  return NextResponse.json({
+    scores: listStudentInterviewScores(session.id),
+  });
+}
+
+export async function POST(request: Request) {
+  await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || session.type !== "student") {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  try {
+    const body = (await request.json()) as {
+      taskTitle?: string;
+      score?: number;
+      feedback?: string[];
+    };
+    const score = Math.max(0, Math.min(100, Math.round(Number(body.score ?? 0))));
+    const ws = getStudentDailyWorkspace(session.id);
+    const saved = saveMockInterviewScore({
+      userId: session.id,
+      projectNumber: ws.progress.projectNumber,
+      sprintNumber: ws.progress.sprintNumber,
+      roleId: ws.progress.roleId,
+      taskTitle: sanitizeText(body.taskTitle ?? "Daily Sprint Interview", 180),
+      score,
+      feedback: (body.feedback ?? []).slice(0, 6).map((f) => sanitizeText(String(f), 300)),
+    });
+    return NextResponse.json({
+      record: saved,
+      scores: listStudentInterviewScores(session.id),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to save interview score" },
+      { status: 400 }
+    );
+  }
+}

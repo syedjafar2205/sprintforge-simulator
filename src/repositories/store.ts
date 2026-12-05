@@ -45,13 +45,17 @@ import type {
   GroupMembership,
   InstituteApplication,
   Institution,
+  InterviewRequest,
+  InterviewScoreRecord,
   MentorFeedback,
   RoleId,
   Sprint,
   SprintDemo,
+  SquadMessage,
   Standup,
   Story,
   StudentProgress,
+  StudentToolWorkspace,
   Subtask,
   SubtaskArtifact,
   User,
@@ -80,6 +84,10 @@ interface StoreState {
   studentProgress: Record<string, StudentProgress>;
   notifications: AppNotification[];
   instituteApplications?: InstituteApplication[];
+  squadMessages?: SquadMessage[];
+  toolWorkspaces?: Record<string, StudentToolWorkspace>;
+  interviewScores?: InterviewScoreRecord[];
+  interviewRequests?: InterviewRequest[];
 }
 
 function createSeedState(): StoreState {
@@ -271,6 +279,10 @@ function createSeedState(): StoreState {
       },
     ],
     instituteApplications: [],
+    squadMessages: [],
+    toolWorkspaces: {},
+    interviewScores: [],
+    interviewRequests: [],
   };
 }
 
@@ -1399,6 +1411,17 @@ export function getPortfolioByUsername(githubUsername: string) {
       };
     });
 
+  const studentInterviews = (state.interviewScores ?? []).filter(
+    (r) => r.userId === user.id
+  );
+  const interviewAverageScore =
+    studentInterviews.length === 0
+      ? null
+      : Math.round(
+          studentInterviews.reduce((acc, r) => acc + r.score, 0) /
+            studentInterviews.length
+        );
+
   return {
     user,
     groups,
@@ -1413,6 +1436,8 @@ export function getPortfolioByUsername(githubUsername: string) {
     rolesCoveredCount: prog ? Math.min(14, Math.max(1, prog.projectNumber)) : 1,
     artifacts: state.artifacts.filter((a) => a.submittedBy === user.id),
     feedbacks,
+    interviewScores: studentInterviews,
+    interviewAverageScore,
     reliabilityScore,
     verificationHash,
   };
@@ -1771,4 +1796,231 @@ export function persistSingleStudentProgress(userId: string): void {
   if (prog && process.env.DATABASE_URL && !IS_TEST) {
     void saveStudentProgressRow(userId, prog);
   }
+}
+
+export function listSquadMessages(channelKey: string): SquadMessage[] {
+  const state = getState();
+  return (state.squadMessages ?? []).filter((m) => m.channelKey === channelKey);
+}
+
+export function postSquadMessage(input: {
+  channelKey: string;
+  userId: string;
+  senderName: string;
+  roleBadge: string;
+  badgeColor?: SquadMessage["badgeColor"];
+  text: string;
+  isAutoReply?: boolean;
+}): SquadMessage {
+  const state = getState();
+  if (!state.squadMessages) state.squadMessages = [];
+  const msg: SquadMessage = {
+    id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    channelKey: input.channelKey,
+    userId: input.userId,
+    senderName: input.senderName,
+    roleBadge: input.roleBadge,
+    badgeColor: input.badgeColor ?? "mint",
+    text: input.text,
+    createdAt: new Date().toISOString(),
+    isAutoReply: input.isAutoReply,
+  };
+  state.squadMessages.push(msg);
+  if (state.squadMessages.length > 1000) {
+    state.squadMessages = state.squadMessages.slice(-1000);
+  }
+  persistState(state);
+  return msg;
+}
+
+export function getStudentToolWorkspace(userId: string): StudentToolWorkspace {
+  const state = getState();
+  if (!state.toolWorkspaces) state.toolWorkspaces = {};
+  return (
+    state.toolWorkspaces[userId] ?? {
+      userId,
+      updatedAt: new Date().toISOString(),
+    }
+  );
+}
+
+export function saveStudentToolWorkspace(
+  userId: string,
+  patch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>
+): StudentToolWorkspace {
+  const state = getState();
+  if (!state.toolWorkspaces) state.toolWorkspaces = {};
+  const existing = getStudentToolWorkspace(userId);
+  const next: StudentToolWorkspace = {
+    ...existing,
+    ...patch,
+    userId,
+    updatedAt: new Date().toISOString(),
+  };
+  state.toolWorkspaces[userId] = next;
+  persistState(state);
+  return next;
+}
+
+export function appendStudentSqlStatement(userId: string, sql: string): string[] {
+  const existing = getStudentToolWorkspace(userId);
+  const statements = [...(existing.sqlStatements ?? []), sql].slice(-50);
+  saveStudentToolWorkspace(userId, { sqlStatements: statements });
+  return statements;
+}
+
+export function resetStudentSqlSandbox(userId: string): void {
+  saveStudentToolWorkspace(userId, { sqlStatements: [] });
+}
+
+export function saveMockInterviewScore(input: {
+  userId: string;
+  projectNumber: number;
+  sprintNumber: number;
+  roleId: RoleId;
+  taskTitle: string;
+  score: number;
+  feedback: string[];
+}): InterviewScoreRecord {
+  const state = getState();
+  if (!state.interviewScores) state.interviewScores = [];
+  const rec: InterviewScoreRecord = {
+    id: `int-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    userId: input.userId,
+    projectNumber: input.projectNumber,
+    sprintNumber: input.sprintNumber,
+    roleId: input.roleId,
+    taskTitle: input.taskTitle,
+    score: input.score,
+    feedback: input.feedback,
+    createdAt: new Date().toISOString(),
+  };
+  state.interviewScores.unshift(rec);
+  pushNotification(
+    input.userId,
+    `Mock Interview Graded (${input.score}%)`,
+    `Project ${input.projectNumber} (${ROLE_CATALOG[input.roleId].name}) score saved to your Proof Portfolio.`
+  );
+  persistState(state);
+  return rec;
+}
+
+export function listStudentInterviewScores(userId: string): InterviewScoreRecord[] {
+  const state = getState();
+  return (state.interviewScores ?? []).filter((r) => r.userId === userId);
+}
+
+export function createInterviewRequest(input: {
+  institutionCode: string;
+  studentUsername: string;
+  recruiterName: string;
+  recruiterEmail: string;
+  companyName: string;
+  message: string;
+}): { request: InterviewRequest; student: User; institution: Institution } {
+  const state = getState();
+  const cleanCode = input.institutionCode.trim().toUpperCase();
+  const inst = state.institutions.find((i) => i.code.toUpperCase() === cleanCode);
+  if (!inst) throw new Error("Institution not found");
+
+  const student = state.users.find(
+    (u) =>
+      u.githubUsername.toLowerCase() === input.studentUsername.trim().toLowerCase() &&
+      u.userType === "student" &&
+      (u.institutionId === inst.id || u.college === inst.name)
+  );
+  if (!student) throw new Error("Candidate not found in this campus shortlist");
+
+  if (!state.interviewRequests) state.interviewRequests = [];
+  const reqRecord: InterviewRequest = {
+    id: `ireq-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    institutionCode: inst.code,
+    studentUsername: student.githubUsername,
+    studentUserId: student.id,
+    recruiterName: input.recruiterName,
+    recruiterEmail: input.recruiterEmail,
+    companyName: input.companyName,
+    message: input.message,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+  state.interviewRequests.unshift(reqRecord);
+  pushNotification(
+    student.id,
+    `Interview Request from ${input.companyName}`,
+    `${input.recruiterName} (${input.recruiterEmail}) requested an interview: "${input.message.slice(0, 120)}"`
+  );
+  persistState(state);
+  return { request: reqRecord, student, institution: inst };
+}
+
+export function listInterviewRequestsForInstitution(institutionId: string): InterviewRequest[] {
+  const state = getState();
+  const inst = state.institutions.find((i) => i.id === institutionId);
+  if (!inst) return [];
+  return (state.interviewRequests ?? []).filter(
+    (r) => r.institutionCode.toUpperCase() === inst.code.toUpperCase()
+  );
+}
+
+export function upsertGithubOAuthStudent(input: {
+  githubOAuthId: string;
+  githubUsername: string;
+  name: string;
+  email: string;
+}): User {
+  const state = getState();
+  const cleanEmail = input.email.trim().toLowerCase();
+  const existing = state.users.find(
+    (u) =>
+      (u.githubOAuthId && u.githubOAuthId === input.githubOAuthId) ||
+      u.email.toLowerCase() === cleanEmail ||
+      u.githubUsername.toLowerCase() === input.githubUsername.toLowerCase()
+  );
+  if (existing) {
+    existing.githubOAuthId = input.githubOAuthId;
+    existing.githubUsername = input.githubUsername;
+    existing.githubVerified = true;
+    getOrCreateStudentProgress(existing.id);
+    persistState(state);
+    return existing;
+  }
+
+  let openInst = state.institutions.find((i) => i.code === "OPEN-COHORT");
+  if (!openInst) {
+    openInst = {
+      id: "inst-open-cohort",
+      name: "RoleLoop Open Cohort",
+      code: "OPEN-COHORT",
+      adminEmail: "open@roleloop.local",
+      city: "Global / Remote",
+      seatLimit: 10000,
+      planName: "Individual Self-Taught Track",
+    };
+    state.institutions.push(openInst);
+  }
+
+  const user: User = {
+    id: `u-gh-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    name: input.name || input.githubUsername,
+    email: cleanEmail,
+    userType: "student",
+    githubUsername: input.githubUsername,
+    githubOAuthId: input.githubOAuthId,
+    githubVerified: true,
+    college: openInst.name,
+    institutionId: openInst.id,
+    department: "Self-Taught",
+    graduationYear: new Date().getFullYear(),
+    isDemoAdvanceEnabled: false,
+  };
+  state.users.push(user);
+  getOrCreateStudentProgress(user.id);
+  pushNotification(
+    user.id,
+    "GitHub Verified & Welcome to RoleLoop!",
+    `Signed in as @${user.githubUsername}. Your Project 1 tasks are ready.`
+  );
+  persistState(state);
+  return user;
 }

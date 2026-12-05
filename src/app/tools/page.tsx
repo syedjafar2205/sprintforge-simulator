@@ -28,6 +28,7 @@ import type {
   RoleDefinition,
   RoleId,
   StudentProgress,
+  StudentToolWorkspace,
   User,
 } from "../../domain/types";
 
@@ -255,35 +256,74 @@ function CompanyToolsContent() {
     setTimeout(() => setCopiedToast(null), 2000);
   }
 
+  function persistToolPatch(
+    patch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>
+  ) {
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save_state", patch }),
+    }).catch(() => {});
+  }
+
   useEffect(() => {
-    void fetch("/api/daily")
-      .then((r) => {
+    void Promise.all([
+      fetch("/api/daily").then((r) => {
         if (r.status === 401 || r.status === 403) {
           window.location.href = "/?login=required";
           return null;
         }
-        return r.json();
-      })
-      .then((data: DailyWorkspacePayload | null) => {
-        if (!data) return;
-        setWs(data);
-        const fullAccess =
-          Boolean(data.user.isSandboxTester) || canChooseRoleFreely(data.progress);
-        const allowed = getAllowedToolsForRole(data.progress.roleId, fullAccess);
-        if (requestedTool && allowed.includes(requestedTool)) {
-          setActiveTool(requestedTool);
-          setRestrictedNotice(null);
-        } else {
-          if (requestedTool && !allowed.includes(requestedTool)) {
-            setRestrictedNotice(
-              `Role Restriction: ${requestedTool.toUpperCase()} is locked for ${data.roleDef.name}. Only your assigned role's tools are enabled during Projects 1–14.`
-            );
-          }
-          setActiveTool(allowed[0]);
+        return r.json() as Promise<DailyWorkspacePayload>;
+      }),
+      fetch("/api/tools/state")
+        .then((r) => (r.ok ? (r.json() as Promise<{ workspace?: StudentToolWorkspace }>) : null))
+        .catch(() => null),
+    ]).then(([data, savedState]) => {
+      if (!data) return;
+      const st = savedState?.workspace;
+      if (st) {
+        if (st.jiraCol) setJiraCol(st.jiraCol);
+        if (st.jiraPriority) setJiraPriority(st.jiraPriority);
+        if (typeof st.jiraPoints === "number") setJiraPoints(st.jiraPoints);
+        if (Array.isArray(st.jiraAcChecked) && st.jiraAcChecked.length === 3) {
+          setJiraAcChecked(st.jiraAcChecked);
         }
-        setCmsHeadline(`${data.projectTrack.name} · Sprint ${data.progress.sprintNumber} Flash Banner`);
-        setApiEndpoint(`https://api.roleloop.local/v1/${data.projectTrack.id}/items?sprint=${data.progress.sprintNumber}`);
-      });
+        if (Array.isArray(st.jiraComments) && st.jiraComments.length > 0) {
+          setJiraComments(st.jiraComments);
+        }
+        if (st.cmsLocale) setCmsLocale(st.cmsLocale);
+        if (st.cmsSubcopy) setCmsSubcopy(st.cmsSubcopy);
+        if (st.cmsStatus) setCmsStatus(st.cmsStatus);
+        if (typeof st.prApproved === "boolean") setPrApproved(st.prApproved);
+        if (typeof st.prMerged === "boolean") setPrMerged(st.prMerged);
+        if (Array.isArray(st.prComments) && st.prComments.length > 0) {
+          setPrComments(st.prComments);
+        }
+        if (typeof st.sentryResolved === "boolean") setSentryResolved(st.sentryResolved);
+      }
+      setWs(data);
+      const fullAccess =
+        Boolean(data.user.isSandboxTester) || canChooseRoleFreely(data.progress);
+      const allowed = getAllowedToolsForRole(data.progress.roleId, fullAccess);
+      if (requestedTool && allowed.includes(requestedTool)) {
+        setActiveTool(requestedTool);
+        setRestrictedNotice(null);
+      } else {
+        if (requestedTool && !allowed.includes(requestedTool)) {
+          setRestrictedNotice(
+            `Role Restriction: ${requestedTool.toUpperCase()} is locked for ${data.roleDef.name}. Only your assigned role's tools are enabled during Projects 1–14.`
+          );
+        }
+        setActiveTool(allowed[0]);
+      }
+      setCmsHeadline(
+        st?.cmsHeadline ||
+          `${data.projectTrack.name} · Sprint ${data.progress.sprintNumber} Flash Banner`
+      );
+      setApiEndpoint(
+        `https://api.roleloop.local/v1/${data.projectTrack.id}/items?sprint=${data.progress.sprintNumber}`
+      );
+    });
   }, [requestedTool]);
 
   const allowedTools = useMemo(() => {
@@ -319,34 +359,49 @@ function CompanyToolsContent() {
     setSqlResult(data);
   }
 
-  function handleRunApi(overrideUrl?: string, overrideMethod?: "GET" | "POST" | "PUT") {
+  async function handleResetSql() {
+    const res = await fetch("/api/tools/sql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "reset" }),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      error?: string;
+      plan?: string;
+      latency: string;
+      columns?: string[];
+      rows: Array<Record<string, string | number>>;
+    };
+    setSqlResult(data);
+  }
+
+  async function handleRunApi(overrideUrl?: string, overrideMethod?: "GET" | "POST" | "PUT") {
     const url = overrideUrl ?? apiEndpoint;
     const method = overrideMethod ?? httpMethod;
-    if (url.includes("invalid") || url.includes("error")) {
-      setApiResponse({
-        status: 400,
-        time: "18 ms",
-        size: "142 B",
-        body: JSON.stringify(
-          { error: "ValidationError", message: "Invalid query or coupon payload", code: "ERR_BAD_INPUT" },
-          null,
-          2
-        ),
+    try {
+      const res = await fetch("/api/tools/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "simulate_api",
+          method,
+          endpoint: url,
+          reqBody,
+        }),
       });
-      return;
-    }
-    if (url.includes("missing")) {
-      setApiResponse({
-        status: 404,
-        time: "14 ms",
-        size: "118 B",
-        body: JSON.stringify(
-          { error: "NotFound", message: "Order ID not found", code: "ERR_NOT_FOUND" },
-          null,
-          2
-        ),
-      });
-      return;
+      if (res.ok) {
+        const data = (await res.json()) as {
+          status: number;
+          time: string;
+          size: string;
+          body: string;
+        };
+        setApiResponse(data);
+        return;
+      }
+    } catch {
+      // Fallback
     }
     setApiResponse({
       status: method === "POST" ? 201 : 200,
@@ -357,10 +412,6 @@ function CompanyToolsContent() {
           project: ws?.projectTrack.name ?? "ShopFast Commerce",
           sprint: ws?.progress.sprintNumber ?? 1,
           role: ws?.roleDef.shortLabel ?? "DEV",
-          items: [
-            { id: "item_101", status: "active", stock: 0, badge: "Out of Stock" },
-            { id: "item_102", status: "active", stock: 14, badge: "In Stock" },
-          ],
         },
         null,
         2
@@ -575,7 +626,10 @@ function CompanyToolsContent() {
                               <button
                                 key={target}
                                 type="button"
-                                onClick={() => setJiraCol(target)}
+                                onClick={() => {
+                                  setJiraCol(target);
+                                  persistToolPatch({ jiraCol: target });
+                                }}
                                 className="rounded bg-[#DEEBFF] text-[#0052CC] px-1.5 py-0.5 text-[10px] font-bold"
                               >
                                 → {target.replace("_", " ")}
@@ -691,8 +745,10 @@ function CompanyToolsContent() {
                       type="button"
                       onClick={() => {
                         if (!newJiraComment.trim()) return;
-                        setJiraComments((p) => [...p, newJiraComment.trim()]);
+                        const nextComments = [...jiraComments, newJiraComment.trim()];
+                        setJiraComments(nextComments);
                         setNewJiraComment("");
+                        persistToolPatch({ jiraComments: nextComments });
                       }}
                       className="rounded bg-[#0052CC] text-white px-2.5 py-1 text-xs font-bold"
                     >
@@ -1126,14 +1182,23 @@ function CompanyToolsContent() {
                   onChange={(e) => setSqlQuery(e.target.value)}
                   className="w-full rounded bg-[#020617] border border-[#334155] p-3 text-xs font-mono text-[#A5F3FC]"
                 />
-                <button
-                  type="button"
-                  onClick={() => handleRunSql()}
-                  className="rounded bg-[#0284C7] hover:bg-[#0369A1] text-white px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  Run Query &amp; Explain
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleRunSql()}
+                    className="rounded bg-[#0284C7] hover:bg-[#0369A1] text-white px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Run Query &amp; Explain
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleResetSql()}
+                    className="rounded border border-[#334155] bg-[#1E293B] hover:bg-[#334155] text-[#CBD5E1] px-3 py-2 text-xs font-bold"
+                  >
+                    Reset DB
+                  </button>
+                </div>
 
                 {sqlResult && (
                   <div className="space-y-2 pt-2 border-t border-[#334155]">
@@ -1524,7 +1589,11 @@ function CompanyToolsContent() {
                 <div className="flex gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setPrApproved((v) => !v)}
+                    onClick={() => {
+                      const next = !prApproved;
+                      setPrApproved(next);
+                      persistToolPatch({ prApproved: next });
+                    }}
                     className="rounded bg-[#238636] hover:bg-[#2EA043] text-white px-4 py-1.5 text-xs font-bold"
                   >
                     {prApproved ? "Approved ✓" : "Approve PR"}
@@ -1532,7 +1601,10 @@ function CompanyToolsContent() {
                   <button
                     type="button"
                     disabled={!prApproved || prMerged}
-                    onClick={() => setPrMerged(true)}
+                    onClick={() => {
+                      setPrMerged(true);
+                      persistToolPatch({ prMerged: true });
+                    }}
                     className="rounded bg-[#8957E5] hover:bg-[#7A46D9] text-white px-4 py-1.5 text-xs font-bold disabled:opacity-40"
                   >
                     {prMerged ? "Merged" : "Merge PR"}
@@ -1623,8 +1695,13 @@ function CompanyToolsContent() {
                       type="button"
                       onClick={() => {
                         if (!newPrComment.trim()) return;
-                        setPrComments((p) => [...p, `@${ws?.user.githubUsername ?? "reviewer"}: ${newPrComment.trim()}`]);
+                        const nextComments = [
+                          ...prComments,
+                          `@${ws?.user.githubUsername ?? "reviewer"}: ${newPrComment.trim()}`,
+                        ];
+                        setPrComments(nextComments);
                         setNewPrComment("");
+                        persistToolPatch({ prComments: nextComments });
                       }}
                       className="rounded bg-[#238636] text-white px-3 py-1.5 text-xs font-bold"
                     >

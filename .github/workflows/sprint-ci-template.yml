@@ -1,4 +1,4 @@
-name: SprintForge Starter CI
+name: RoleLoop Starter CI
 
 on:
   pull_request:

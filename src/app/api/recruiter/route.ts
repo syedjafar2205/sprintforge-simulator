@@ -1,0 +1,96 @@
+import { NextResponse } from "next/server";
+import {
+  buildInterviewRequestEmailHtml,
+  sendRoleLoopEmail,
+} from "../../../domain/email";
+import {
+  checkRateLimit,
+  readVerifiedSessionFromRequest,
+  sanitizeText,
+} from "../../../domain/security";
+import {
+  createInterviewRequest,
+  hydrateStoreFromPostgres,
+  listInterviewRequestsForInstitution,
+} from "../../../repositories/store";
+
+export async function GET(request: Request) {
+  await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || session.type !== "institute") {
+    return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
+  }
+  return NextResponse.json({
+    requests: listInterviewRequestsForInstitution(session.id),
+  });
+}
+
+export async function POST(request: Request) {
+  await hydrateStoreFromPostgres();
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "recruiter";
+  if (!checkRateLimit(`recruiter:${ip}`, 20, 60_000)) {
+    return NextResponse.json(
+      { error: "Too many interview requests. Please wait a minute." },
+      { status: 429 }
+    );
+  }
+
+  try {
+    const body = (await request.json()) as {
+      institutionCode?: string;
+      studentUsername?: string;
+      recruiterName?: string;
+      recruiterEmail?: string;
+      companyName?: string;
+      message?: string;
+    };
+
+    const recruiterName = sanitizeText(body.recruiterName ?? "", 80);
+    const recruiterEmail = sanitizeText(body.recruiterEmail ?? "", 120);
+    const companyName = sanitizeText(body.companyName ?? "", 100);
+    const message = sanitizeText(body.message ?? "", 800);
+
+    if (
+      !body.institutionCode ||
+      !body.studentUsername ||
+      !recruiterName ||
+      !recruiterEmail.includes("@") ||
+      !companyName
+    ) {
+      return NextResponse.json(
+        { error: "Company name, recruiter name, and valid recruiter email are required." },
+        { status: 400 }
+      );
+    }
+
+    const result = createInterviewRequest({
+      institutionCode: body.institutionCode,
+      studentUsername: body.studentUsername,
+      recruiterName,
+      recruiterEmail,
+      companyName,
+      message: message || `Interested in interviewing @${body.studentUsername} for an engineering role.`,
+    });
+
+    void sendRoleLoopEmail({
+      to: result.student.email,
+      subject: `RoleLoop Interview Request from ${companyName}`,
+      heading: `${companyName} Wants to Interview You!`,
+      bodyHtml: buildInterviewRequestEmailHtml({
+        studentName: result.student.name,
+        companyName,
+        recruiterName,
+        recruiterEmail,
+        message: result.request.message,
+      }),
+    });
+
+    return NextResponse.json({ ok: true, request: result.request }, { status: 201 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Could not send interview request" },
+      { status: 400 }
+    );
+  }
+}

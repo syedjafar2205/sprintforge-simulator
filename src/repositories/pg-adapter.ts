@@ -7,11 +7,15 @@ import type {
   GroupMembership,
   InstituteApplication,
   Institution,
+  InterviewRequest,
+  InterviewScoreRecord,
   MentorFeedback,
   Sprint,
+  SquadMessage,
   Standup,
   Story,
   StudentProgress,
+  StudentToolWorkspace,
   Subtask,
   SubtaskArtifact,
   User,
@@ -31,6 +35,10 @@ export interface PersistedStoreShape {
   studentProgress: Record<string, StudentProgress>;
   notifications: AppNotification[];
   instituteApplications?: InstituteApplication[];
+  squadMessages?: SquadMessage[];
+  toolWorkspaces?: Record<string, StudentToolWorkspace>;
+  interviewScores?: InterviewScoreRecord[];
+  interviewRequests?: InterviewRequest[];
 }
 
 const globalForPg = globalThis as unknown as {
@@ -42,9 +50,15 @@ function getPool(): Pool | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
   if (!globalForPg.__sprintforgePgPool) {
+    const caCert = process.env.PGSSL_CA_CERT?.replace(/\\n/g, "\n");
+    const ssl = caCert
+      ? { ca: caCert, rejectUnauthorized: true }
+      : url.includes("localhost")
+        ? undefined
+        : { rejectUnauthorized: false };
     globalForPg.__sprintforgePgPool = new Pool({
       connectionString: url,
-      ssl: url.includes("localhost") ? undefined : { rejectUnauthorized: false },
+      ssl,
       max: 8,
     });
   }
@@ -80,6 +94,11 @@ async function ensureTables(pool: Pool): Promise<void> {
           key TEXT PRIMARY KEY,
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_auth_state (
+          key TEXT PRIMARY KEY,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );`
       )
       .then(() => undefined);
@@ -92,6 +111,53 @@ function hashEmailLookup(email: string): string {
     .createHash("sha256")
     .update(email.trim().toLowerCase())
     .digest("hex");
+}
+
+/**
+ * Persists encrypted ephemeral auth state (OTPs, login lockouts) across serverless instances.
+ */
+export async function saveEncryptedAuthState(key: string, payload: unknown): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    const encrypted = encryptAtRest(payload);
+    await pool.query(
+      `INSERT INTO sf_auth_state (key, data, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [key, JSON.stringify(encrypted)]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function loadEncryptedAuthState<T>(key: string): Promise<T | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_auth_state WHERE key = $1 LIMIT 1`,
+      [key]
+    );
+    if (res.rows.length === 0) return null;
+    return decryptAtRest<T>(res.rows[0].data);
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteEncryptedAuthState(key: string): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(`DELETE FROM sf_auth_state WHERE key = $1`, [key]);
+  } catch {
+    // Non-fatal
+  }
 }
 
 /**
@@ -160,6 +226,11 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
       notifications: (colMap.get("notifications") as AppNotification[]) ?? [],
       instituteApplications:
         (colMap.get("instituteApplications") as InstituteApplication[]) ?? [],
+      squadMessages: (colMap.get("squadMessages") as SquadMessage[]) ?? [],
+      toolWorkspaces:
+        (colMap.get("toolWorkspaces") as Record<string, StudentToolWorkspace>) ?? {},
+      interviewScores: (colMap.get("interviewScores") as InterviewScoreRecord[]) ?? [],
+      interviewRequests: (colMap.get("interviewRequests") as InterviewRequest[]) ?? [],
     };
   } catch {
     return null;
@@ -218,6 +289,10 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
       ["feedbacks", state.feedbacks],
       ["notifications", state.notifications],
       ["instituteApplications", state.instituteApplications ?? []],
+      ["squadMessages", state.squadMessages ?? []],
+      ["toolWorkspaces", state.toolWorkspaces ?? {}],
+      ["interviewScores", state.interviewScores ?? []],
+      ["interviewRequests", state.interviewRequests ?? []],
     ];
     for (const [key, data] of collections) {
       await pool.query(

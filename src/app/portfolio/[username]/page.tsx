@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
+import { Award, CheckCircle2, ExternalLink, Mic, ShieldCheck } from "lucide-react";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { Card, Label, Mark } from "../../../components/jellykit/ui";
@@ -54,6 +54,14 @@ export default async function PortfolioPage({
                   Verified Proof-of-Work
                 </Mark>
                 <Mark color="yellow">{portfolio.verificationHash}</Mark>
+                {portfolio.user.githubVerified && (
+                  <Mark color="mint">GitHub OAuth Verified</Mark>
+                )}
+                {portfolio.interviewAverageScore !== null && (
+                  <Mark color="lavender">
+                    Mock Interview Avg: {portfolio.interviewAverageScore}%
+                  </Mark>
+                )}
               </div>
               <h1 className="display text-3xl sm:text-4xl">
                 {portfolio.user.name}
@@ -77,6 +85,67 @@ export default async function PortfolioPage({
             </div>
           </div>
         </Card>
+
+        {/* Verified Printable Graduation Certificate */}
+        <Card className="p-6 border-2 border-[var(--ink)] bg-[var(--surface)] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="mark text-[10px]">ROLELOOP CERTIFICATE</span>
+                <span className="text-[11px] font-mono text-[var(--ink-3)]">
+                  ID: {portfolio.verificationHash}
+                </span>
+              </div>
+              <h2 className="headline text-lg">
+                Official Engineering Simulation Transcript · {portfolio.user.name}
+              </h2>
+              <p className="text-xs text-[var(--ink-2)]">
+                Covers {portfolio.rolesCoveredCount}/14 rotating company roles · Project{" "}
+                {portfolio.currentProjectNumber}/100 · Reliability{" "}
+                {portfolio.reliabilityScore}%
+                {portfolio.interviewAverageScore !== null
+                  ? ` · Mock Interview Avg ${portfolio.interviewAverageScore}%`
+                  : ""}
+              </p>
+            </div>
+            <div className="shrink-0 flex items-center gap-3 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2">
+              <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+                <rect x="2" y="2" width="7" height="7" fill="currentColor" />
+                <rect x="15" y="2" width="7" height="7" fill="currentColor" />
+                <rect x="2" y="15" width="7" height="7" fill="currentColor" />
+                <rect x="11" y="11" width="4" height="4" fill="currentColor" />
+                <rect x="17" y="15" width="5" height="7" fill="currentColor" />
+              </svg>
+              <div className="text-[10px] font-mono leading-tight">
+                <p className="font-bold">VERIFY LIVE</p>
+                <p className="text-[var(--ink-2)]">/portfolio/{portfolio.user.githubUsername}</p>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        {/* Mock Interview Readiness History */}
+        {portfolio.interviewScores.length > 0 && (
+          <section className="space-y-3">
+            <Label className="flex items-center gap-1.5">
+              <Mic className="h-3.5 w-3.5" />
+              Verified Mock Interview Evaluations ({portfolio.interviewScores.length})
+            </Label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {portfolio.interviewScores.map((iv) => (
+                <Card key={iv.id} className="p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold truncate">{iv.taskTitle}</p>
+                    <p className="text-[11px] text-[var(--ink-2)]">
+                      Project {iv.projectNumber} · Sprint {iv.sprintNumber}
+                    </p>
+                  </div>
+                  <Mark color={iv.score >= 67 ? "acid" : "orange"}>{iv.score}%</Mark>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Squads & Teams */}
         <section className="space-y-3">

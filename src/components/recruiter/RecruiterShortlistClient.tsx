@@ -2,11 +2,16 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Award, ExternalLink, Search, ShieldCheck } from "lucide-react";
-import { Card, Input, Label, Mark, ThemeToggle } from "../jellykit/ui";
+import { Award, Download, ExternalLink, Mail, Search, Send, ShieldCheck, X } from "lucide-react";
+import { Button, Card, Input, Label, Mark, ThemeToggle } from "../jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId } from "../../domain/types";
 import type { RecruiterShortlistCandidate } from "../../repositories/store";
+
+function csvCell(val: string | number): string {
+  const s = String(val).replace(/"/g, '""');
+  return `"${s}"`;
+}
 
 export function RecruiterShortlistClient({
   institutionName,
@@ -20,18 +25,98 @@ export function RecruiterShortlistClient({
   candidates: RecruiterShortlistCandidate[];
 }) {
   const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [minReliability, setMinReliability] = useState<number>(0);
   const [search, setSearch] = useState("");
+  const [selectedCandidate, setSelectedCandidate] =
+    useState<RecruiterShortlistCandidate | null>(null);
+  const [recruiterName, setRecruiterName] = useState("");
+  const [recruiterEmail, setRecruiterEmail] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return candidates.filter((c) => {
       if (roleFilter !== "all" && c.roleId !== roleFilter) return false;
+      if (c.reliabilityScore < minReliability) return false;
       if (q && !`${c.name} ${c.githubUsername} ${c.roleName}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [candidates, roleFilter, search]);
+  }, [candidates, roleFilter, minReliability, search]);
+
+  function handleExportCsv() {
+    const headers = [
+      "Name",
+      "GitHub Username",
+      "Role",
+      "Project Progress",
+      "Roles Covered",
+      "Completed Tasks",
+      "Reliability Score %",
+      "Graduation Year",
+      "Portfolio URL",
+    ];
+    const rows = filtered.map((c) =>
+      [
+        c.name,
+        c.githubUsername,
+        c.roleName,
+        `${c.projectNumber}/100`,
+        `${c.rolesCovered}/14`,
+        c.completedTasksCount,
+        c.reliabilityScore,
+        c.graduationYear,
+        `${window.location.origin}/portfolio/${c.githubUsername}?view=institute`,
+      ]
+        .map(csvCell)
+        .join(",")
+    );
+    const csv = [headers.map(csvCell).join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `roleloop-${institutionCode.toLowerCase()}-shortlist.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleSendInterviewRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedCandidate) return;
+    setSending(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/recruiter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institutionCode,
+          studentUsername: selectedCandidate.githubUsername,
+          recruiterName,
+          recruiterEmail,
+          companyName,
+          message,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice(json.error ?? "Could not submit interview request");
+        return;
+      }
+      setNotice(
+        `Interview request sent to ${selectedCandidate.name} (@${selectedCandidate.githubUsername})!`
+      );
+      setSelectedCandidate(null);
+      setMessage("");
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col">
@@ -65,6 +150,12 @@ export function RecruiterShortlistClient({
           </p>
         </Card>
 
+        {notice && (
+          <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">
+            {notice}
+          </Card>
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Label>Showing {filtered.length} Shortlisted Engineers</Label>
           <div className="flex flex-wrap gap-2">
@@ -89,6 +180,20 @@ export function RecruiterShortlistClient({
                 </option>
               ))}
             </select>
+            <select
+              value={String(minReliability)}
+              onChange={(e) => setMinReliability(Number(e.target.value))}
+              className="h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-bold"
+            >
+              <option value="0">Any Score</option>
+              <option value="80">80%+ Reliability</option>
+              <option value="90">90%+ Reliability</option>
+              <option value="100">100% Perfect Score</option>
+            </select>
+            <Button size="sm" onClick={handleExportCsv} className="!h-9 text-xs">
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
           </div>
         </div>
 
@@ -121,17 +226,96 @@ export function RecruiterShortlistClient({
                 </div>
               </div>
 
-              <Link
-                href={`/portfolio/${c.githubUsername}?view=institute`}
-                className="btn btn-primary press w-full text-xs"
-              >
-                Inspect Verified Portfolio
-                <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
+              <div className="flex flex-col gap-2">
+                <Link
+                  href={`/portfolio/${c.githubUsername}?view=institute`}
+                  className="btn btn-primary press w-full text-xs"
+                >
+                  Inspect Verified Portfolio
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+                <Button
+                  size="sm"
+                  onClick={() => setSelectedCandidate(c)}
+                  className="w-full text-xs"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Request Interview
+                </Button>
+              </div>
             </Card>
           ))}
         </div>
       </main>
+
+      {selectedCandidate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <Card className="max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Direct Interview Invite</Label>
+                <h2 className="headline text-lg mt-0.5">
+                  Invite {selectedCandidate.name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedCandidate(null)}
+                className="btn press !h-8 !px-2"
+                aria-label="Close modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={(e) => void handleSendInterviewRequest(e)} className="space-y-3">
+              <div className="space-y-1">
+                <Label>Company Name</Label>
+                <Input
+                  placeholder="Acme Tech Pvt Ltd"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <Label>Your Name</Label>
+                  <Input
+                    placeholder="Hiring Lead"
+                    value={recruiterName}
+                    onChange={(e) => setRecruiterName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Work Email</Label>
+                  <Input
+                    type="email"
+                    placeholder="hiring@company.com"
+                    value={recruiterEmail}
+                    onChange={(e) => setRecruiterEmail(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label>Role / Scheduling Note</Label>
+                <textarea
+                  rows={3}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="We reviewed your verified RoleLoop projects and would like to schedule a 30-min engineering round."
+                  className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-2.5 text-xs"
+                />
+              </div>
+              <Button type="submit" variant="primary" className="w-full" disabled={sending}>
+                <Send className="h-3.5 w-3.5" />
+                {sending ? "Sending Invite..." : "Send Interview Request"}
+              </Button>
+            </form>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

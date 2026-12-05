@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { runHiddenUnitTestsAsync } from "../../src/domain/code-runner";
+import {
+  appendStudentSqlStatement,
+  createInterviewRequest,
+  getPortfolioByUsername,
+  getStudentToolWorkspace,
+  listInterviewRequestsForInstitution,
+  listNotifications,
+  listSquadMessages,
+  postSquadMessage,
+  resetStoreForTests,
+  resetStudentSqlSandbox,
+  saveMockInterviewScore,
+  saveStudentToolWorkspace,
+  upsertGithubOAuthStudent,
+} from "../../src/repositories/store";
+
+describe("Persisted workspace, tools, interviews, recruiter & code assertions", () => {
+  beforeEach(() => {
+    resetStoreForTests();
+  });
+
+  it("persists squad chat messages, tool state, and SQL statements per user", () => {
+    postSquadMessage({
+      channelKey: "u-fe-1:shopfast-s1",
+      userId: "u-fe-1",
+      senderName: "Aarav (FE)",
+      roleBadge: "YOU",
+      text: "Added null guard to checkout handler.",
+    });
+
+    const msgs = listSquadMessages("u-fe-1:shopfast-s1");
+    expect(msgs.length).toBe(1);
+    expect(msgs[0].text).toContain("null guard");
+
+    saveStudentToolWorkspace("u-fe-1", {
+      jiraCol: "in_review",
+      prApproved: true,
+    });
+    const stmts = appendStudentSqlStatement(
+      "u-fe-1",
+      "CREATE TABLE coupons (code TEXT PRIMARY KEY, discount INT)"
+    );
+    expect(stmts).toHaveLength(1);
+
+    const saved = getStudentToolWorkspace("u-fe-1");
+    expect(saved.jiraCol).toBe("in_review");
+    expect(saved.prApproved).toBe(true);
+    expect(saved.sqlStatements).toHaveLength(1);
+
+    resetStudentSqlSandbox("u-fe-1");
+    expect(getStudentToolWorkspace("u-fe-1").sqlStatements).toEqual([]);
+  });
+
+  it("records mock interview scores and exposes them on the student portfolio", () => {
+    saveMockInterviewScore({
+      userId: "u-fe-1",
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "frontend",
+      taskTitle: "Checkout Validation",
+      score: 100,
+      feedback: ["Q1: Strong technical answer."],
+    });
+
+    const portfolio = getPortfolioByUsername("aarav_fe");
+    expect(portfolio).not.toBeNull();
+    expect(portfolio?.interviewAverageScore).toBe(100);
+    expect(portfolio?.interviewScores.length).toBe(1);
+  });
+
+  it("records recruiter interview requests and notifies student & institution", () => {
+    const res = createInterviewRequest({
+      institutionCode: "VIT-2026",
+      studentUsername: "aarav_fe",
+      recruiterName: "Neha HR",
+      recruiterEmail: "neha@acme.io",
+      companyName: "Acme Corp",
+      message: "Would love to schedule a React/TS round this Friday.",
+    });
+
+    expect(res.request.companyName).toBe("Acme Corp");
+    const instRequests = listInterviewRequestsForInstitution("inst-vit");
+    expect(instRequests.length).toBe(1);
+
+    const studentNotifs = listNotifications("u-fe-1");
+    expect(studentNotifs.some((n) => n.title.includes("Acme Corp"))).toBe(true);
+  });
+
+  it("creates verified student account on GitHub OAuth login", () => {
+    const user = upsertGithubOAuthStudent({
+      githubOAuthId: "gh-998877",
+      githubUsername: "octo_dev",
+      name: "Octo Dev",
+      email: "octo@github.example",
+    });
+
+    expect(user.githubVerified).toBe(true);
+    expect(user.githubOAuthId).toBe("gh-998877");
+    const portfolio = getPortfolioByUsername("octo_dev");
+    expect(portfolio?.user.githubVerified).toBe(true);
+  });
+
+  it("executes real async POST handler runtime assertions in code-runner", async () => {
+    const validHandler = `
+      export async function POST(req: Request) {
+        const body = await req.json();
+        if (!body || !body.id || Number(body.qty) <= 0) {
+          return Response.json({ error: "Invalid input" }, { status: 400 });
+        }
+        return Response.json({ ok: true, id: body.id }, { status: 201 });
+      }
+    `;
+    const passResults = await runHiddenUnitTestsAsync("backend", validHandler);
+    expect(passResults.every((r) => r.passed)).toBe(true);
+
+    const brokenHandler = `
+      export async function POST(req: Request) {
+        const body = await req.json();
+        return Response.json({ ok: true, id: body?.id }, { status: 200 });
+      }
+    `;
+    const failResults = await runHiddenUnitTestsAsync("backend", brokenHandler);
+    const edgeCheck = failResults.find((r) => r.name.includes("zero/empty"));
+    expect(edgeCheck?.passed).toBe(false);
+  });
+});

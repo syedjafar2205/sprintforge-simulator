@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Award, CheckCircle2, Mic } from "lucide-react";
 import { Button, Card, Label, Mark } from "../jellykit/ui";
+import type { InterviewScoreRecord } from "../../domain/types";
 
 export function MockInterviewPanel({
   projectName,
@@ -18,26 +19,40 @@ export function MockInterviewPanel({
       id: "q1",
       prompt: `1. As ${roleName} on ${projectName}, how did you handle edge cases (0, empty, null, or timeouts) in "${taskTitle}"?`,
       keywords: ["400", "null", "empty", "0", "error", "invalid", "timeout", "guard"],
-      sample: "We added an input validation guard for null/0 values and returned HTTP 400 with a clear error message.",
+      sample:
+        "We added an input validation guard for null/0 values and returned HTTP 400 with a clear error message.",
     },
     {
       id: "q2",
       prompt: `2. How did you verify your ${roleName} work before merging or handing it off to QA?`,
       keywords: ["test", "200", "400", "postman", "verify", "expected", "actual", "ci"],
-      sample: "We tested both happy-path (200/201) and negative cases (400/404) in Postman and unit tests.",
+      sample:
+        "We tested both happy-path (200/201) and negative cases (400/404) in Postman and unit tests.",
     },
     {
       id: "q3",
       prompt: `3. Give a 2-line STAR summary (Situation, Task, Action, Result) of your work on ${projectName}.`,
       keywords: ["situation", "action", "result", "fixed", "built", "verified", "prevented"],
-      sample: "Situation: Checkout crashed on invalid input. Action: Added validation + tests. Result: 100% pass rate with zero 500s.",
+      sample:
+        "Situation: Checkout crashed on invalid input. Action: Added validation + tests. Result: 100% pass rate with zero 500s.",
     },
   ];
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [score, setScore] = useState<{ total: number; feedback: string[] } | null>(null);
+  const [history, setHistory] = useState<InterviewScoreRecord[]>([]);
+  const [saving, setSaving] = useState(false);
 
-  function evaluateInterview(e: React.FormEvent) {
+  useEffect(() => {
+    void fetch("/api/workspace/interview")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { scores?: InterviewScoreRecord[] } | null) => {
+        if (d?.scores) setHistory(d.scores);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function evaluateInterview(e: React.FormEvent) {
     e.preventDefault();
     let hits = 0;
     const feedback: string[] = [];
@@ -53,7 +68,23 @@ export function MockInterviewPanel({
         );
       }
     }
-    setScore({ total: Math.round((hits / questions.length) * 100), feedback });
+    const total = Math.round((hits / questions.length) * 100);
+    setScore({ total, feedback });
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/workspace/interview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ taskTitle, score: total, feedback }),
+      });
+      if (res.ok) {
+        const d = (await res.json()) as { scores?: InterviewScoreRecord[] };
+        if (d.scores) setHistory(d.scores);
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -62,16 +93,16 @@ export function MockInterviewPanel({
         <div>
           <Label className="flex items-center gap-1.5">
             <Mic className="h-3.5 w-3.5" />
-            AI Technical &amp; STAR Mock Interviewer
+            Technical &amp; STAR Mock Interviewer
           </Label>
           <h2 className="headline text-xl mt-0.5">
             {projectName} · {roleName} Interview Drill
           </h2>
         </div>
-        <Mark color="lavender">3 Real Interview Questions</Mark>
+        <Mark color="lavender">Saved to Proof Portfolio</Mark>
       </div>
 
-      <form onSubmit={evaluateInterview} className="space-y-4">
+      <form onSubmit={(e) => void evaluateInterview(e)} className="space-y-4">
         {questions.map((q) => (
           <div key={q.id} className="space-y-1.5">
             <p className="text-xs font-extrabold">{q.prompt}</p>
@@ -87,9 +118,9 @@ export function MockInterviewPanel({
             />
           </div>
         ))}
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" disabled={saving}>
           <Award className="h-4 w-4" />
-          Grade My Interview Answers
+          {saving ? "Grading & Saving..." : "Grade & Save to Portfolio"}
         </Button>
       </form>
 
@@ -109,6 +140,23 @@ export function MockInterviewPanel({
             ))}
           </ul>
         </Card>
+      )}
+
+      {history.length > 0 && (
+        <div className="pt-2 border-t border-[var(--line-soft)] space-y-1.5">
+          <Label>Saved Interview Attempts ({history.length})</Label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {history.slice(0, 4).map((h) => (
+              <div
+                key={h.id}
+                className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex items-center justify-between text-xs"
+              >
+                <span className="font-bold truncate pr-2">{h.taskTitle}</span>
+                <Mark color={h.score >= 67 ? "acid" : "orange"}>{h.score}%</Mark>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </Card>
   );

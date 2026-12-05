@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { verifyPublicGithubPrUrl } from "../../../domain/github-verify";
 import type { CiStatus, RoleId } from "../../../domain/types";
 import {
   checkRateLimit,
@@ -101,6 +102,13 @@ export async function POST(request: Request) {
         }
         cleanPayload.prUrl = rawPayload.prUrl.trim();
       }
+      let prVerification = undefined;
+      if (typeof cleanPayload.prUrl === "string") {
+        prVerification = await verifyPublicGithubPrUrl(cleanPayload.prUrl);
+        if (prVerification.status === "verified") {
+          cleanPayload.prVerification = prVerification;
+        }
+      }
       const res = submitStudentDailyTask(
         effectiveUserId,
         body.taskId,
@@ -108,9 +116,12 @@ export async function POST(request: Request) {
         body.ciStatus ?? "not_required",
         body.subItemId
       );
-      return NextResponse.json(res, {
-        status: res.evaluation.passed ? 200 : 422,
-      });
+      return NextResponse.json(
+        { ...res, prVerification },
+        {
+          status: res.evaluation.passed ? 200 : 422,
+        }
+      );
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });

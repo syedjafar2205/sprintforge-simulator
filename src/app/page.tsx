@@ -32,6 +32,7 @@ export default function LobbyPage() {
   const [demoUsers, setDemoUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [githubOAuthEnabled, setGithubOAuthEnabled] = useState(false);
 
   useScreenReady(authChecked, "Securing your RoleLoop session...");
 
@@ -99,9 +100,11 @@ export default function LobbyPage() {
       const authJson = (await authRes.json()) as {
         authenticated: boolean;
         type?: "student" | "institute" | "superadmin";
+        githubOAuthEnabled?: boolean;
         user?: User;
         institution?: Institution;
       };
+      setGithubOAuthEnabled(Boolean(authJson.githubOAuthEnabled));
 
       if (!authJson.authenticated) {
         localStorage.removeItem("sprintforge_user");
@@ -746,6 +749,18 @@ export default function LobbyPage() {
                         <ArrowRight className="h-4 w-4" />
                       </Button>
                     </form>
+                  )}
+
+                  {githubOAuthEnabled && (
+                    <div className="pt-2">
+                      <a
+                        href="/api/auth/github"
+                        className="btn press w-full justify-center text-xs bg-[var(--surface)]"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        Continue with GitHub (OAuth)
+                      </a>
+                    </div>
                   )}
 
                   <div className="pt-3 border-t border-[var(--line-soft)] space-y-2">

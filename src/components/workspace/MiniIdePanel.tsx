@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { CheckCircle2, FileCode2, GitBranch, Play, Terminal, XCircle } from "lucide-react";
 import {
   getStarterIdeFiles,
-  runHiddenUnitTests,
+  runHiddenUnitTestsAsync,
   type IdeFile,
   type TestCaseResult,
 } from "../../domain/code-runner";
@@ -50,8 +50,8 @@ export function MiniIdePanel({
     );
   }
 
-  function handleRunTests() {
-    const results = runHiddenUnitTests(roleId, files[0]?.content ?? "");
+  async function handleRunTests() {
+    const results = await runHiddenUnitTestsAsync(roleId, files[0]?.content ?? "");
     setTestResults(results);
     const passedCount = results.filter((r) => r.passed).length;
     setTerminalLog((prev) => [

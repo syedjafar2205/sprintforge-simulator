@@ -1,10 +1,44 @@
 import { NextResponse } from "next/server";
+import { readVerifiedSessionFromRequest } from "../../../../domain/security";
 import { executeSandboxSql } from "../../../../domain/sql-sandbox";
+import {
+  appendStudentSqlStatement,
+  getStudentToolWorkspace,
+  hydrateStoreFromPostgres,
+  resetStudentSqlSandbox,
+} from "../../../../repositories/store";
 
 export async function POST(request: Request) {
+  await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
   try {
-    const body = (await request.json()) as { sql?: string };
-    const result = executeSandboxSql(body.sql ?? "");
+    const body = (await request.json()) as { sql?: string; action?: "reset" };
+
+    if (body.action === "reset") {
+      if (session?.type === "student") {
+        resetStudentSqlSandbox(session.id);
+      }
+      return NextResponse.json({
+        ok: true,
+        plan: "Sandbox tables reset to default seed",
+        latency: "0.4 ms",
+        columns: ["status"],
+        rows: [{ status: "SANDBOX RESET" }],
+      });
+    }
+
+    const persisted =
+      session?.type === "student"
+        ? (getStudentToolWorkspace(session.id).sqlStatements ?? [])
+        : [];
+    const result = executeSandboxSql(body.sql ?? "", persisted);
+
+    if (result.ok && session?.type === "student" && result.mutatedStatements?.length) {
+      for (const stmt of result.mutatedStatements) {
+        appendStudentSqlStatement(session.id, stmt);
+      }
+    }
+
     return NextResponse.json(result, { status: result.ok ? 200 : 400 });
   } catch (err) {
     return NextResponse.json(

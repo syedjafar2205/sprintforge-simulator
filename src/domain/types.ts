@@ -71,6 +71,8 @@ export interface User {
   email: string;
   userType: UserType;
   githubUsername: string;
+  githubOAuthId?: string;
+  githubVerified?: boolean;
   college: string;
   institutionId?: string;
   department?: string;
@@ -286,4 +288,60 @@ export interface SprintBlueprint {
   phaseTheme: string;
   goal: string;
   stories: StoryBlueprint[];
+}
+
+export interface SquadMessage {
+  id: string;
+  channelKey: string;
+  userId: string;
+  senderName: string;
+  roleBadge: string;
+  badgeColor: JellykitAccent;
+  text: string;
+  createdAt: string;
+  isAutoReply?: boolean;
+}
+
+export interface InterviewScoreRecord {
+  id: string;
+  userId: string;
+  projectNumber: number;
+  sprintNumber: number;
+  roleId: RoleId;
+  taskTitle: string;
+  score: number;
+  feedback: string[];
+  createdAt: string;
+}
+
+export interface StudentToolWorkspace {
+  userId: string;
+  jiraCol?: "todo" | "in_progress" | "in_review" | "done";
+  jiraPriority?: "P0 Critical" | "P1 High" | "P2 Medium";
+  jiraPoints?: number;
+  jiraAcChecked?: boolean[];
+  jiraComments?: string[];
+  cmsLocale?: string;
+  cmsHeadline?: string;
+  cmsSubcopy?: string;
+  cmsStatus?: "Draft" | "Published";
+  prApproved?: boolean;
+  prMerged?: boolean;
+  prComments?: string[];
+  sentryResolved?: boolean;
+  sqlStatements?: string[];
+  updatedAt: string;
+}
+
+export interface InterviewRequest {
+  id: string;
+  institutionCode: string;
+  studentUsername: string;
+  studentUserId: string;
+  recruiterName: string;
+  recruiterEmail: string;
+  companyName: string;
+  message: string;
+  status: "pending" | "accepted" | "scheduled";
+  createdAt: string;
 }

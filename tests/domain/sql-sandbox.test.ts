@@ -28,4 +28,19 @@ describe("Relational SQL sandbox execution", () => {
     expect(bad.ok).toBe(false);
     expect(bad.error).toMatch(/syntax error/i);
   });
+
+  it("replays persisted CREATE TABLE and INSERT INTO statements across queries", () => {
+    const ddl = executeSandboxSql(
+      "CREATE TABLE coupons (code TEXT, discount INT); INSERT INTO coupons (code, discount) VALUES ('SAVE20', 20);"
+    );
+    expect(ddl.ok).toBe(true);
+    expect(ddl.mutatedStatements?.length).toBe(2);
+
+    const query = executeSandboxSql(
+      "SELECT code, discount FROM coupons WHERE code = 'SAVE20';",
+      ddl.mutatedStatements
+    );
+    expect(query.ok).toBe(true);
+    expect(query.rows).toEqual([{ code: "SAVE20", discount: 20 }]);
+  });
 });

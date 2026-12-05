@@ -1,3 +1,4 @@
+import { executeSandboxSql } from "./sql-sandbox";
 import type { RoleId } from "./types";
 
 export interface IdeFile {
@@ -61,7 +62,15 @@ export function runHiddenUnitTests(roleId: RoleId, code: string): TestCaseResult
   const lower = code.toLowerCase();
 
   if (roleId === "data_eng") {
+    const sqlExec = executeSandboxSql(code);
     return [
+      {
+        name: "SQL parser & execution check",
+        passed: sqlExec.ok,
+        detail: sqlExec.ok
+          ? `${sqlExec.plan ?? "Executed cleanly"} (${sqlExec.latency})`
+          : sqlExec.error ?? "SQL syntax error.",
+      },
       {
         name: "Schema defines PRIMARY KEY & NOT NULL",
         passed: lower.includes("primary key") && lower.includes("not null"),
@@ -127,4 +136,80 @@ export function runHiddenUnitTests(roleId: RoleId, code: string): TestCaseResult
       detail: "Defensive error handling verified.",
     },
   ];
+}
+
+/**
+ * Executes real async runtime unit assertions against student JS/TS API handlers
+ * in an isolated sandboxed Function scope, falling back cleanly when syntax
+ * cannot be executed directly.
+ */
+export async function runHiddenUnitTestsAsync(
+  roleId: RoleId,
+  code: string
+): Promise<TestCaseResult[]> {
+  const staticResults = runHiddenUnitTests(roleId, code);
+  if (roleId === "data_eng" || roleId === "frontend" || roleId === "ui_ux") {
+    return staticResults;
+  }
+
+  try {
+    const jsBody = code
+      .replace(/export\s+async\s+function\s+POST\s*\(\s*req\s*:\s*Request\s*\)/g, "async function POST(req)")
+      .replace(/export\s+async\s+function\s+POST/g, "async function POST")
+      .replace(/:\s*(Request|Response|string|number|boolean|unknown|any)\b/g, "");
+
+    if (!jsBody.includes("function POST")) {
+      return staticResults;
+    }
+
+    const mockResponse = {
+      json: (body: unknown, init?: { status?: number }) => ({
+        status: init?.status ?? 200,
+        body,
+      }),
+    };
+
+    const factory = new Function(
+      "Response",
+      "window",
+      "document",
+      "globalThis",
+      "process",
+      "fetch",
+      `"use strict"; ${jsBody}; return typeof POST === "function" ? POST : null;`
+    );
+    const handler = factory(
+      mockResponse,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    ) as ((req: { json: () => Promise<unknown> }) => Promise<{ status: number; body: unknown }>) | null;
+
+    if (!handler) return staticResults;
+
+    const okRes = await handler({
+      json: async () => ({ id: "item_101", qty: 2 }),
+    });
+    const badRes = await handler({
+      json: async () => ({ id: "", qty: 0 }),
+    });
+
+    return [
+      {
+        name: "Runtime test: valid POST returns 200/201",
+        passed: okRes && (okRes.status === 200 || okRes.status === 201),
+        detail: `POST({ id: "item_101", qty: 2 }) -> HTTP ${okRes?.status ?? "err"}`,
+      },
+      {
+        name: "Runtime test: zero/empty input returns 400",
+        passed: badRes && badRes.status === 400,
+        detail: `POST({ id: "", qty: 0 }) -> HTTP ${badRes?.status ?? "err"}`,
+      },
+      ...staticResults.slice(2),
+    ];
+  } catch {
+    return staticResults;
+  }
 }

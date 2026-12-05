@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import {
+  buildCampusApprovalEmailHtml,
+  sendRoleLoopEmail,
+} from "../../../domain/email";
+import {
   isStrongPassword,
   readVerifiedSessionFromRequest,
 } from "../../../domain/security";
@@ -78,6 +82,16 @@ export async function POST(request: Request) {
         code: body.code,
         seatLimit: body.seatLimit,
         planName: body.planName,
+      });
+      void sendRoleLoopEmail({
+        to: institution.adminEmail,
+        subject: `RoleLoop Campus Approved · Code ${institution.code}`,
+        heading: "Your Campus Pilot Is Now Active",
+        bodyHtml: buildCampusApprovalEmailHtml(
+          institution.name,
+          institution.code,
+          institution.seatLimit ?? 14
+        ),
       });
       const safe = { ...institution };
       delete safe.adminPasswordHash;

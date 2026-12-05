@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { MessageSquare, Send } from "lucide-react";
 import { Button, Card, Input, Label, Mark } from "../jellykit/ui";
+import type { SquadMessage } from "../../domain/types";
 
 interface ChatMessage {
   id: string;
@@ -11,6 +12,24 @@ interface ChatMessage {
   badgeColor: "yellow" | "blue" | "coral" | "mint";
   text: string;
   time: string;
+}
+
+function mapStoredMessage(m: SquadMessage): ChatMessage {
+  const color: ChatMessage["badgeColor"] =
+    m.badgeColor === "yellow" || m.badgeColor === "blue" || m.badgeColor === "coral"
+      ? m.badgeColor
+      : "mint";
+  return {
+    id: m.id,
+    sender: m.senderName,
+    role: m.roleBadge,
+    badgeColor: color,
+    text: m.text,
+    time: new Date(m.createdAt).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  };
 }
 
 export function SquadChatPanel({
@@ -24,7 +43,11 @@ export function SquadChatPanel({
   sprintNumber: number;
   taskTitle: string;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const channelKey = `${projectName}-s${sprintNumber}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
+
+  const defaultMessages: ChatMessage[] = [
     {
       id: "m1",
       sender: "Priya · Product Manager",
@@ -49,53 +72,61 @@ export function SquadChatPanel({
       text: `I'll verify your ${roleName} deliverable in Postman/UI as soon as you submit today's 4 tasks.`,
       time: "10:05 AM",
     },
-  ]);
+  ];
+
+  const [messages, setMessages] = useState<ChatMessage[]>(defaultMessages);
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
 
-  function postStudentMessage(text: string, autoReplyType?: "review" | "qa" | "blocker") {
+  useEffect(() => {
+    void fetch(`/api/workspace/chat?channel=${encodeURIComponent(channelKey)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { messages?: SquadMessage[] } | null) => {
+        if (d?.messages && d.messages.length > 0) {
+          setMessages([...defaultMessages, ...d.messages.map(mapStoredMessage)]);
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channelKey]);
+
+  async function postStudentMessage(
+    text: string,
+    autoReplyType?: "review" | "qa" | "blocker"
+  ) {
     const clean = text.trim();
-    if (!clean) return;
-    const now = "Just now";
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      sender: `You (${roleName})`,
-      role: "YOU",
-      badgeColor: "mint",
-      text: clean,
-      time: now,
-    };
-
-    const reply: ChatMessage | null =
-      autoReplyType === "review"
-        ? {
-            id: `r-${Date.now() + 1}`,
-            sender: "Arjun · Senior Tech Lead",
-            role: "LEAD",
-            badgeColor: "blue",
-            text: `Reviewed! Make sure your edge-case guard handles null/0 inputs and includes expected vs actual verification in Task 3.`,
-            time: now,
-          }
-        : autoReplyType === "qa"
-          ? {
-              id: `r-${Date.now() + 1}`,
-              sender: "Meera · QA Engineer",
-              role: "QA",
-              badgeColor: "coral",
-              text: `On it! I ran boundary checks—ensure your error message is clear and returns HTTP 400 / disabled UI state.`,
-              time: now,
-            }
-          : autoReplyType === "blocker"
-            ? {
-                id: `r-${Date.now() + 1}`,
-                sender: "Priya · Product Manager",
-                role: "PM",
-                badgeColor: "yellow",
-                text: `Thanks for flagging early! Check the Zero-to-Hero Learning Hub or Company Tools tab for the exact spec, and drop your STAR note once unblocked.`,
-                time: now,
-              }
-            : null;
-
-    setMessages((prev) => (reply ? [...prev, userMsg, reply] : [...prev, userMsg]));
+    if (!clean || sending) return;
+    setSending(true);
+    try {
+      const res = await fetch("/api/workspace/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channelKey, text: clean, autoReplyType }),
+      });
+      if (res.ok) {
+        const d = (await res.json()) as { messages?: SquadMessage[] };
+        if (d.messages) {
+          setMessages([...defaultMessages, ...d.messages.map(mapStoredMessage)]);
+        }
+        setDraft("");
+        return;
+      }
+    } catch {
+      // Fall back to optimistic display
+    } finally {
+      setSending(false);
+    }
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `u-${Date.now()}`,
+        sender: `You (${roleName})`,
+        role: "YOU",
+        badgeColor: "mint",
+        text: clean,
+        time: "Just now",
+      },
+    ]);
     setDraft("");
   }
 
@@ -104,13 +135,14 @@ export function SquadChatPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-4 w-4" />
-          <Label>Live Squad Channel · #{projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}</Label>
+          <Label>Live Squad Channel · #{channelKey}</Label>
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Button
             size="sm"
+            disabled={sending}
             onClick={() =>
-              postStudentMessage(
+              void postStudentMessage(
                 "Hey @Arjun, can you review my approach for today's task?",
                 "review"
               )
@@ -120,16 +152,21 @@ export function SquadChatPanel({
           </Button>
           <Button
             size="sm"
+            disabled={sending}
             onClick={() =>
-              postStudentMessage("Hey @Meera, ready for QA boundary check!", "qa")
+              void postStudentMessage("Hey @Meera, ready for QA boundary check!", "qa")
             }
           >
             Ping QA Engineer
           </Button>
           <Button
             size="sm"
+            disabled={sending}
             onClick={() =>
-              postStudentMessage("Flagging a blocker on edge-case validation.", "blocker")
+              void postStudentMessage(
+                "Flagging a blocker on edge-case validation.",
+                "blocker"
+              )
             }
           >
             Flag Blocker
@@ -160,7 +197,7 @@ export function SquadChatPanel({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          postStudentMessage(draft, "review");
+          void postStudentMessage(draft, "review");
         }}
         className="flex gap-2"
       >
@@ -170,7 +207,7 @@ export function SquadChatPanel({
           placeholder="Message your squad (#standup, #pr-reviews)..."
           className="text-xs"
         />
-        <Button type="submit" variant="primary" size="sm">
+        <Button type="submit" variant="primary" size="sm" disabled={sending}>
           <Send className="h-3.5 w-3.5" />
           Send
         </Button>

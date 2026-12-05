@@ -1,18 +1,24 @@
 import { NextResponse } from "next/server";
 import {
+  buildWelcomeEmailHtml,
+  sendRoleLoopEmail,
+} from "../../../domain/email";
+import {
   checkRateLimit,
-  clearFailedLogins,
-  createPasswordResetOtp,
   DEFAULT_SESSION_TTL_MS,
-  isAccountLocked,
   isStrongPassword,
   readVerifiedSessionFromRequest,
-  recordFailedLogin,
   signSessionToken,
   timingSafeSecretEquals,
-  verifyAndConsumePasswordResetOtp,
 } from "../../../domain/security";
 import type { Institution, User } from "../../../domain/types";
+import {
+  clearPersistedFailedLogins,
+  isPersistedAccountLocked,
+  issuePersistedPasswordResetOtp,
+  recordPersistedFailedLogin,
+  verifyAndConsumePersistedOtp,
+} from "../../../repositories/auth-state";
 import {
   flagPasswordResetRequest,
   hydrateStoreFromPostgres,
@@ -50,21 +56,25 @@ function stripInstPassword(inst: Institution): Omit<Institution, "adminPasswordH
  */
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
+  const githubOAuthEnabled = Boolean(
+    process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
+  );
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
-    return NextResponse.json({ authenticated: false });
+    return NextResponse.json({ authenticated: false, githubOAuthEnabled });
   }
 
   if (session.type === "student") {
     const user = listUsers().find((u) => u.id === session.id);
     if (!user) {
-      const res = NextResponse.json({ authenticated: false });
+      const res = NextResponse.json({ authenticated: false, githubOAuthEnabled });
       res.cookies.delete("sprintforge_session");
       return res;
     }
     return NextResponse.json({
       authenticated: true,
       type: "student",
+      githubOAuthEnabled,
       user: stripPassword(user),
     });
   }
@@ -72,13 +82,14 @@ export async function GET(request: Request) {
   if (session.type === "institute") {
     const institution = listInstitutions().find((i) => i.id === session.id);
     if (!institution) {
-      const res = NextResponse.json({ authenticated: false });
+      const res = NextResponse.json({ authenticated: false, githubOAuthEnabled });
       res.cookies.delete("sprintforge_session");
       return res;
     }
     return NextResponse.json({
       authenticated: true,
       type: "institute",
+      githubOAuthEnabled,
       institution: stripInstPassword(institution),
     });
   }
@@ -86,6 +97,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     authenticated: true,
     type: "superadmin",
+    githubOAuthEnabled,
   });
 }
 
@@ -158,21 +170,22 @@ export async function POST(request: Request) {
 
     if (body.action === "login_superadmin") {
       const lockKey = `superadmin:${ip}`;
-      if (isAccountLocked(lockKey)) {
+      if (await isPersistedAccountLocked(lockKey)) {
         return NextResponse.json(
           { error: "Super-Admin temporarily locked after 5 failed attempts. Wait 5 minutes." },
           { status: 429 }
         );
       }
       const expected =
+        process.env.SUPERADMIN_KEY ??
         process.env.ADMIN_SECRET ??
         process.env.SESSION_SECRET ??
         "sprintforge-admin-2026";
       if (!body.secret || !timingSafeSecretEquals(body.secret.trim(), expected)) {
-        recordFailedLogin(lockKey);
+        await recordPersistedFailedLogin(lockKey);
         return NextResponse.json({ error: "Invalid Super-Admin key" }, { status: 401 });
       }
-      clearFailedLogins(lockKey);
+      await clearPersistedFailedLogins(lockKey);
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
         "sprintforge_session",
@@ -190,22 +203,13 @@ export async function POST(request: Request) {
       const resendKey = process.env.RESEND_API_KEY;
 
       if (resendKey) {
-        const otp = createPasswordResetOtp(body.email);
-        const fromAddr =
-          process.env.RESEND_FROM_EMAIL ?? "RoleLoop <onboarding@resend.dev>";
-        await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${resendKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: fromAddr,
-            to: [body.email.trim()],
-            subject: "RoleLoop Password Reset Code",
-            html: `<p>Your RoleLoop 6-digit password reset code is: <strong>${otp}</strong> (valid for 10 minutes).</p>`,
-          }),
-        }).catch(() => {});
+        const otp = await issuePersistedPasswordResetOtp(body.email);
+        await sendRoleLoopEmail({
+          to: body.email,
+          subject: "RoleLoop Password Reset Code",
+          heading: "Password Reset Verification",
+          bodyHtml: `<p>Your RoleLoop 6-digit password reset code is: <strong style="font-size:18px;letter-spacing:2px;">${otp}</strong></p><p>This code expires in 10 minutes.</p>`,
+        });
 
         return NextResponse.json({
           ok: true,
@@ -239,7 +243,7 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const validOtp = verifyAndConsumePasswordResetOtp(body.email, body.otp);
+      const validOtp = await verifyAndConsumePersistedOtp(body.email, body.otp);
       if (!validOtp) {
         return NextResponse.json(
           { error: "Invalid or expired 6-digit reset code." },
@@ -287,6 +291,16 @@ export async function POST(request: Request) {
         githubUsername: body.githubUsername,
         password: body.password,
       });
+      void sendRoleLoopEmail({
+        to: result.user.email,
+        subject: "Welcome to RoleLoop!",
+        heading: "Your Engineering Workspace Is Ready",
+        bodyHtml: buildWelcomeEmailHtml(
+          result.user.name,
+          result.institution.name,
+          result.user.githubUsername
+        ),
+      });
       const res = NextResponse.json(
         { ...result, user: stripPassword(result.user) },
         { status: 201 }
@@ -306,14 +320,26 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const user = loginStudent(body.email, body.password);
-      const res = NextResponse.json({ user: stripPassword(user) });
-      res.cookies.set(
-        "sprintforge_session",
-        signSessionToken({ id: user.id, type: "student" }),
-        COOKIE_OPTIONS
-      );
-      return res;
+      if (await isPersistedAccountLocked(body.email)) {
+        return NextResponse.json(
+          { error: "Account temporarily locked due to repeated failed attempts. Try again in 5 minutes." },
+          { status: 429 }
+        );
+      }
+      try {
+        const user = loginStudent(body.email, body.password);
+        await clearPersistedFailedLogins(body.email);
+        const res = NextResponse.json({ user: stripPassword(user) });
+        res.cookies.set(
+          "sprintforge_session",
+          signSessionToken({ id: user.id, type: "student" }),
+          COOKIE_OPTIONS
+        );
+        return res;
+      } catch (err) {
+        await recordPersistedFailedLogin(body.email);
+        throw err;
+      }
     }
 
     if (body.action === "apply_institute") {
@@ -351,18 +377,31 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const institution = loginInstitute({
-        code: body.institutionCode,
-        adminEmail: body.adminEmail,
-        password: body.password,
-      });
-      const res = NextResponse.json({ institution: stripInstPassword(institution) });
-      res.cookies.set(
-        "sprintforge_session",
-        signSessionToken({ id: institution.id, type: "institute" }),
-        COOKIE_OPTIONS
-      );
-      return res;
+      const lockKey = `inst:${body.institutionCode.toUpperCase()}:${body.adminEmail.toLowerCase()}`;
+      if (await isPersistedAccountLocked(lockKey)) {
+        return NextResponse.json(
+          { error: "Account temporarily locked due to repeated failed attempts. Try again in 5 minutes." },
+          { status: 429 }
+        );
+      }
+      try {
+        const institution = loginInstitute({
+          code: body.institutionCode,
+          adminEmail: body.adminEmail,
+          password: body.password,
+        });
+        await clearPersistedFailedLogins(lockKey);
+        const res = NextResponse.json({ institution: stripInstPassword(institution) });
+        res.cookies.set(
+          "sprintforge_session",
+          signSessionToken({ id: institution.id, type: "institute" }),
+          COOKIE_OPTIONS
+        );
+        return res;
+      } catch (err) {
+        await recordPersistedFailedLogin(lockKey);
+        throw err;
+      }
     }
 
     return NextResponse.json({ error: "Invalid auth action" }, { status: 400 });

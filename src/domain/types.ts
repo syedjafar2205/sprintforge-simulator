@@ -49,6 +49,7 @@ export interface Group {
   inviteCode: string;
   mentorId: string;
   githubRepoUrl: string;
+  isOpenTeam: boolean;
   currentPhase: number;
   currentSprint: number;
   minSeats: number;
@@ -76,6 +77,15 @@ export interface RoleAvailability {
 
 export type SprintStatus = "active" | "closed";
 
+export interface SprintDemo {
+  demoUrl: string;
+  summary: string;
+  retroWentWell: string;
+  retroImprove: string;
+  submittedBy: string;
+  submittedAt: string;
+}
+
 export interface Sprint {
   id: string;
   groupId: string;
@@ -85,7 +95,17 @@ export interface Sprint {
   startDate: string;
   endDate: string;
   goal: string;
+  demo?: SprintDemo;
   retroNotes?: string[];
+}
+
+export interface MentorFeedback {
+  id: string;
+  subtaskId: string;
+  mentorId: string;
+  mentorName: string;
+  comment: string;
+  createdAt: string;
 }
 
 export type StoryStatus =

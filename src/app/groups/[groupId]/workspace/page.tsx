@@ -17,6 +17,7 @@ import { ROLE_CATALOG } from "../../../../domain/roles";
 import type {
   Group,
   GroupMembership,
+  MentorFeedback,
   RoleId,
   Sprint,
   Standup,
@@ -35,6 +36,7 @@ interface WorkspaceData {
   subtasks: Subtask[];
   artifacts: SubtaskArtifact[];
   standups: Standup[];
+  feedbacks: MentorFeedback[];
 }
 
 function SprintWorkspaceContent() {
@@ -47,9 +49,14 @@ function SprintWorkspaceContent() {
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [selectedRole, setSelectedRole] = useState<RoleId>(initialRole);
   const [viewMode, setViewMode] = useState<"my_role" | "full_team">("my_role");
-  const [activeTab, setActiveTab] = useState<"board" | "standups">(initialTab);
+  const [activeTab, setActiveTab] = useState<"board" | "standups" | "demo">(initialTab);
   const [openSubtaskId, setOpenSubtaskId] = useState<string | null>(null);
   const [closingSprint, setClosingSprint] = useState(false);
+  const [demoUrl, setDemoUrl] = useState("https://loom.com/share/sprint-demo-1");
+  const [demoSummary, setDemoSummary] = useState("");
+  const [retroWentWell, setRetroWentWell] = useState("");
+  const [retroImprove, setRetroImprove] = useState("");
+  const [demoSaved, setDemoSaved] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     const res = await fetch(`/api/sprints?groupId=${encodeURIComponent(groupId)}`);
@@ -98,6 +105,28 @@ function SprintWorkspaceContent() {
     }
   }
 
+  async function handleSubmitDemo(e: React.FormEvent) {
+    e.preventDefault();
+    setDemoSaved(false);
+    const res = await fetch("/api/sprints", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "submit_demo",
+        groupId,
+        demoUrl,
+        summary: demoSummary,
+        retroWentWell,
+        retroImprove,
+        submittedBy: activeRoleUser,
+      }),
+    });
+    if (res.ok) {
+      setDemoSaved(true);
+      await loadWorkspace();
+    }
+  }
+
   return (
     <AppShell
       groupId={groupId}
@@ -143,6 +172,12 @@ function SprintWorkspaceContent() {
                 onClick={() => setActiveTab("standups")}
               >
                 Standups ({data?.standups.length ?? 0})
+              </Button>
+              <Button
+                variant={activeTab === "demo" ? "primary" : "default"}
+                onClick={() => setActiveTab("demo")}
+              >
+                Demo &amp; Retro
               </Button>
               <Button
                 variant="accent"
@@ -215,6 +250,73 @@ function SprintWorkspaceContent() {
             activeRoleId={selectedRole}
             onSubmitted={loadWorkspace}
           />
+        ) : activeTab === "demo" && data ? (
+          <Card className="p-6 space-y-4">
+            <div>
+              <Label>End-of-Sprint Demo &amp; Retrospective</Label>
+              <h2 className="headline text-2xl mt-1">
+                Sprint {data.activeSprint.sprintNumber} Review
+              </h2>
+            </div>
+            {data.activeSprint.demo && (
+              <Card variant="accent" accentColor="acid" className="p-4 space-y-1 text-xs">
+                <span className="font-extrabold">Demo Recorded:</span>{" "}
+                <span>{data.activeSprint.demo.demoUrl}</span>
+                <p>{data.activeSprint.demo.summary}</p>
+              </Card>
+            )}
+            <form onSubmit={handleSubmitDemo} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="demo-url">Sprint Demo Video / Preview URL</Label>
+                <input
+                  id="demo-url"
+                  className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-sm"
+                  value={demoUrl}
+                  onChange={(e) => setDemoUrl(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="demo-summary">What Did the Squad Ship?</Label>
+                <input
+                  id="demo-summary"
+                  className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-sm"
+                  placeholder="e.g., Catalog Grid + Stock API + Playwright E2E"
+                  value={demoSummary}
+                  onChange={(e) => setDemoSummary(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="retro-well">Retro: What Went Well</Label>
+                <input
+                  id="retro-well"
+                  className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-sm"
+                  value={retroWentWell}
+                  onChange={(e) => setRetroWentWell(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="retro-improve">Retro: What to Improve Next Sprint</Label>
+                <input
+                  id="retro-improve"
+                  className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-sm"
+                  value={retroImprove}
+                  onChange={(e) => setRetroImprove(e.target.value)}
+                />
+              </div>
+              <div className="md:col-span-2 flex items-center gap-3">
+                <Button type="submit" variant="accent" accentColor="yellow">
+                  Save Sprint Demo &amp; Retro
+                </Button>
+                {demoSaved && (
+                  <span className="text-xs font-bold text-[var(--success)]">
+                    Saved! Ready to close Sprint {data.activeSprint.sprintNumber}.
+                  </span>
+                )}
+              </div>
+            </form>
+          </Card>
         ) : (
           /* Stories & Role-Filtered Subtasks */
           <div className="space-y-5">
@@ -296,6 +398,9 @@ function SprintWorkspaceContent() {
           story={data.stories.find((s) => s.id === openSubtask.storyId)}
           artifacts={data.artifacts.filter(
             (a) => a.subtaskId === openSubtask.id
+          )}
+          feedbacks={data.feedbacks.filter(
+            (f) => f.subtaskId === openSubtask.id
           )}
           users={data.users}
           activeUserId={activeRoleUser}

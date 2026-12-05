@@ -61,6 +61,33 @@ export default async function PortfolioPage({
           </div>
         </Card>
 
+        {/* Squads & Teams */}
+        <section className="space-y-3">
+          <Label>Teams &amp; Projects ({portfolio.groups.length})</Label>
+          <div className="flex flex-wrap gap-2">
+            {portfolio.groups.map((g) => (
+              <Mark key={g.id} color={g.isOpenTeam ? "cyan" : "yellow"}>
+                {g.name}
+              </Mark>
+            ))}
+          </div>
+        </section>
+
+        {/* Mentor Feedback Quotes */}
+        {portfolio.feedbacks.length > 0 && (
+          <section className="space-y-3">
+            <Label>Mentor &amp; Instructor Feedback ({portfolio.feedbacks.length})</Label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {portfolio.feedbacks.map((fb) => (
+                <Card key={fb.id} className="p-4 space-y-1.5">
+                  <span className="text-xs font-extrabold">{fb.mentorName}</span>
+                  <p className="text-xs text-[var(--ink-2)]">&ldquo;{fb.comment}&rdquo;</p>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Phases & Roles Completed */}
         <section className="space-y-3">
           <Label>10-Phase Role Rotation Record</Label>

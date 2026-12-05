@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  addMentorFeedback,
   addStandup,
   approveSubtaskPeerReview,
   closeActiveSprint,
   createGroup,
+  findGroupByInviteCode,
   getGroupWorkspace,
   getPortfolioByUsername,
   joinGroupWithRole,
+  loginOrRegisterUser,
   reportSubtaskBug,
   resetStoreForTests,
+  submitSprintDemo,
   submitSubtaskArtifact,
   triggerSubtaskFallback,
 } from "../../src/repositories/store";
@@ -78,5 +82,37 @@ describe("Store & end-to-end sprint workflow", () => {
     const portfolio = getPortfolioByUsername("aarav_fe");
     expect(portfolio).not.toBeNull();
     expect(portfolio?.verificationHash).toMatch(/^PROOF-/);
+  });
+
+  it("supports portable login, invite lookup, sprint demos, and mentor feedback", () => {
+    resetStoreForTests();
+    const user = loginOrRegisterUser({
+      name: "Kiran Nair",
+      email: "kiran@fresh.dev",
+      githubUsername: "kiran_dev",
+      userType: "student",
+    });
+    expect(user.id).toBeTruthy();
+
+    const found = findGroupByInviteCode("ALPHA-2026");
+    expect(found.id).toBe("group-alpha");
+
+    const updatedSprint = submitSprintDemo("group-alpha", {
+      demoUrl: "https://loom.com/share/demo-1",
+      summary: "Shipped Catalog Grid & API",
+      retroWentWell: "Fast PR reviews",
+      retroImprove: "Earlier API contract handoff",
+      submittedBy: "u-sm",
+    });
+    expect(updatedSprint.demo?.demoUrl).toBe("https://loom.com/share/demo-1");
+
+    const ws = getGroupWorkspace("group-alpha");
+    const feSub = ws.subtasks.find((s) => s.roleId === "frontend")!;
+    const fb = addMentorFeedback({
+      subtaskId: feSub.id,
+      mentorId: "mentor-1",
+      comment: "Clean error boundary implementation!",
+    });
+    expect(fb.mentorName).toBe("Prof. Karthik Nair");
   });
 });

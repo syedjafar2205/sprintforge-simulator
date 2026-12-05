@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   createGroup,
+  findGroupByInviteCode,
   getGroupWorkspace,
   joinGroupWithRole,
   listGroups,
@@ -27,10 +28,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
-      action: "create" | "join";
+      action: "create" | "join" | "join_by_invite";
       name?: string;
       mentorId?: string;
       githubRepoUrl?: string;
+      isOpenTeam?: boolean;
+      inviteCode?: string;
       groupId?: string;
       userId?: string;
       roleId?: RoleId;
@@ -48,8 +51,20 @@ export async function POST(request: Request) {
         mentorId: body.mentorId,
         githubRepoUrl:
           body.githubRepoUrl ?? "https://github.com/sprintforge-templates/shopfast",
+        isOpenTeam: body.isOpenTeam ?? false,
       });
       return NextResponse.json(created, { status: 201 });
+    }
+
+    if (body.action === "join_by_invite") {
+      if (!body.inviteCode) {
+        return NextResponse.json(
+          { error: "inviteCode is required" },
+          { status: 400 }
+        );
+      }
+      const group = findGroupByInviteCode(body.inviteCode);
+      return NextResponse.json({ group });
     }
 
     if (body.action === "join") {

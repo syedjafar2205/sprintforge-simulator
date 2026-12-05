@@ -103,6 +103,45 @@ export const ROLE_CATALOG: Record<RoleId, RoleDefinition> = {
   },
 };
 
+export const ROLE_HINTS: Record<RoleId, string[]> = {
+  po: [
+    "Write acceptance criteria as testable Given/When/Then behaviors, not vague wishes.",
+    "Include at least 1 negative/edge-case criterion (e.g., empty input, 0 stock, network timeout).",
+  ],
+  designer: [
+    "Always specify HTTP status codes (200, 400, 404, 409) and exact JSON field types.",
+    "Think about idempotency and how Frontend will handle loading/error states.",
+  ],
+  scrum_master: [
+    "Check daily standups for 'waiting on...' blockers and trigger fallback if a seat is stalled.",
+    "Ensure unfinished stories are carried over cleanly when closing the sprint.",
+  ],
+  frontend: [
+    "Handle loading skeletons, empty states, and API error messages—not just the happy path.",
+    "Disable submit buttons while requests are in flight to prevent double submissions.",
+  ],
+  backend: [
+    "Validate all request inputs at the boundary and return clear 400 errors.",
+    "Use integer minor units (paise/cents) for money math and idempotency keys for mutations.",
+  ],
+  test_lead: [
+    "Verify both Manual QA edge-case evidence and Automation QA CI pass before granting Sign-Off.",
+    "Check that zero P0/P1 bug_rework subtasks remain open.",
+  ],
+  manual_qa: [
+    "Test slow 3G throttling, rapid double-clicks, boundary values (0, -1, max), and mobile widths.",
+    "If you find a defect, use 'Report Bug -> Dev' with exact reproduction steps.",
+  ],
+  auto_qa: [
+    "Assert user-visible behavior and network responses rather than brittle CSS classes.",
+    "Include at least one negative/failure-mode assertion in your Playwright/API test.",
+  ],
+  prod_ops: [
+    "Confirm CI build, lint, and tests are green before marking the release checklist complete.",
+    "Check simulated post-prod telemetry for 5xx spikes or latency regressions.",
+  ],
+};
+
 export function getRoleSeatLimit(roleId: RoleId, groupMaxSeats = 15): number {
   const def = ROLE_CATALOG[roleId];
   return groupMaxSeats > 9 ? def.expandedMaxSeats : def.baseMaxSeats;

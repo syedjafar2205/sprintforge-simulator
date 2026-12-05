@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ArtifactType, CiStatus } from "../../../../domain/types";
 import {
+  addMentorFeedback,
   approveSubtaskPeerReview,
   reportSubtaskBug,
   submitSubtaskArtifact,
@@ -14,7 +15,12 @@ export async function POST(
   const { id } = await context.params;
   try {
     const body = (await request.json()) as {
-      action: "submit_artifact" | "approve_peer_review" | "report_bug" | "trigger_fallback";
+      action:
+        | "submit_artifact"
+        | "approve_peer_review"
+        | "report_bug"
+        | "trigger_fallback"
+        | "add_feedback";
       submittedBy?: string;
       artifactType?: ArtifactType;
       payload?: Record<string, unknown>;
@@ -24,6 +30,8 @@ export async function POST(
       targetRole?: "frontend" | "backend";
       bugReport?: { title: string; steps: string; expected: string; actual: string };
       actorRole?: "scrum_master" | "mentor" | "quorum";
+      mentorId?: string;
+      comment?: string;
     };
 
     if (body.action === "submit_artifact") {
@@ -64,6 +72,18 @@ export async function POST(
         body.actorRole ?? "scrum_master"
       );
       return NextResponse.json(res);
+    }
+
+    if (body.action === "add_feedback") {
+      if (!body.comment?.trim()) {
+        return NextResponse.json({ error: "comment is required" }, { status: 400 });
+      }
+      const feedback = addMentorFeedback({
+        subtaskId: id,
+        mentorId: body.mentorId ?? "mentor-1",
+        comment: body.comment.trim(),
+      });
+      return NextResponse.json({ feedback }, { status: 201 });
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

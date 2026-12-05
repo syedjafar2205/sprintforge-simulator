@@ -5,14 +5,17 @@ import {
   AlertTriangle,
   CheckCircle2,
   GitPullRequest,
+  HelpCircle,
+  MessageSquareHeart,
   ShieldAlert,
   Wrench,
   X,
 } from "lucide-react";
 import { Button, Card, Input, Label, Mark } from "../jellykit/ui";
-import { ROLE_CATALOG } from "../../domain/roles";
+import { ROLE_CATALOG, ROLE_HINTS } from "../../domain/roles";
 import type {
   ArtifactType,
+  MentorFeedback,
   Story,
   Subtask,
   SubtaskArtifact,
@@ -23,6 +26,7 @@ interface SubtaskDrawerProps {
   subtask: Subtask;
   story?: Story;
   artifacts: SubtaskArtifact[];
+  feedbacks: MentorFeedback[];
   users: User[];
   activeUserId: string;
   onClose: () => void;
@@ -55,12 +59,14 @@ export function SubtaskDrawer({
   subtask,
   story,
   artifacts,
+  feedbacks,
   users,
   activeUserId,
   onClose,
   onUpdated,
 }: SubtaskDrawerProps) {
   const roleDef = ROLE_CATALOG[subtask.roleId];
+  const hints = ROLE_HINTS[subtask.roleId];
   const [notes, setNotes] = useState("");
   const [prUrl, setPrUrl] = useState(
     subtask.prUrl ?? "https://github.com/sprintforge-templates/shopfast-alpha/pull/42"
@@ -69,6 +75,8 @@ export function SubtaskDrawer({
   const [bugSteps, setBugSteps] = useState("");
   const [bugTarget, setBugTarget] = useState<"frontend" | "backend">("frontend");
   const [showBugForm, setShowBugForm] = useState(false);
+  const [showHints, setShowHints] = useState(false);
+  const [feedbackComment, setFeedbackComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -143,6 +151,17 @@ export function SubtaskDrawer({
       submittedBy: "u-sm",
       actorRole: "scrum_master",
     });
+  }
+
+  async function handleAddFeedback(e: React.FormEvent) {
+    e.preventDefault();
+    if (!feedbackComment.trim()) return;
+    await postSubtaskAction({
+      action: "add_feedback",
+      mentorId: "mentor-1",
+      comment: feedbackComment.trim(),
+    });
+    setFeedbackComment("");
   }
 
   return (
@@ -331,6 +350,26 @@ export function SubtaskDrawer({
           </Card>
         )}
 
+        {/* Role Hints (Between Reviews) */}
+        <Card variant="flat" className="p-3.5 space-y-2">
+          <div className="flex items-center justify-between">
+            <Label className="flex items-center gap-1.5">
+              <HelpCircle className="h-3.5 w-3.5" />
+              Stuck? Role Hints
+            </Label>
+            <Button size="sm" onClick={() => setShowHints((v) => !v)}>
+              {showHints ? "Hide Hints" : "Show Hints"}
+            </Button>
+          </div>
+          {showHints && (
+            <ul className="list-disc pl-4 text-xs space-y-1 text-[var(--ink-2)]">
+              {hints.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
         {/* Artifact History */}
         <div className="space-y-2">
           <Label>Submitted Artifacts ({artifacts.length})</Label>
@@ -350,6 +389,33 @@ export function SubtaskDrawer({
             ))
           )}
         </div>
+
+        {/* Mentor / Instructor Feedback */}
+        <Card className="p-4 space-y-3">
+          <Label className="flex items-center gap-1.5">
+            <MessageSquareHeart className="h-3.5 w-3.5" />
+            Mentor Feedback ({feedbacks.length})
+          </Label>
+          {feedbacks.map((fb) => (
+            <div
+              key={fb.id}
+              className="rounded-[var(--r)] border-2 border-[var(--line-mid)] bg-[var(--field)] p-2.5 text-xs space-y-1"
+            >
+              <span className="font-extrabold">{fb.mentorName}</span>
+              <p className="text-[var(--ink-2)]">{fb.comment}</p>
+            </div>
+          ))}
+          <form onSubmit={handleAddFeedback} className="flex gap-2">
+            <Input
+              placeholder="Leave mentor feedback on this deliverable..."
+              value={feedbackComment}
+              onChange={(e) => setFeedbackComment(e.target.value)}
+            />
+            <Button type="submit" size="sm" variant="primary" disabled={busy}>
+              Send
+            </Button>
+          </form>
+        </Card>
 
         {subtask.isFallbackSimulated && (
           <div className="flex items-center gap-2 text-xs font-bold text-[var(--warning)]">

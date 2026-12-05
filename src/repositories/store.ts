@@ -4,13 +4,16 @@ import { assignRoleForPhase, ROLE_CATALOG } from "../domain/roles";
 import type {
   Group,
   GroupMembership,
+  MentorFeedback,
   RoleId,
   Sprint,
+  SprintDemo,
   Standup,
   Story,
   Subtask,
   SubtaskArtifact,
   User,
+  UserType,
 } from "../domain/types";
 import {
   advanceSubtask,
@@ -30,6 +33,7 @@ interface StoreState {
   subtasks: Subtask[];
   artifacts: SubtaskArtifact[];
   standups: Standup[];
+  feedbacks: MentorFeedback[];
 }
 
 function createSeedState(): StoreState {
@@ -63,6 +67,20 @@ function createSeedState(): StoreState {
     inviteCode: "ALPHA-2026",
     mentorId: "mentor-1",
     githubRepoUrl: "https://github.com/sprintforge-templates/shopfast-alpha",
+    isOpenTeam: false,
+    currentPhase: 1,
+    currentSprint: 1,
+    minSeats: 10,
+    maxSeats: 15,
+  };
+
+  const openGroup: Group = {
+    id: "group-open-1",
+    name: "Open Squad Beta · FinTrack Wallet",
+    inviteCode: "OPEN-BETA",
+    mentorId: "mentor-1",
+    githubRepoUrl: "https://github.com/sprintforge-templates/fintrack-open",
+    isOpenTeam: true,
     currentPhase: 1,
     currentSprint: 1,
     minSeats: 10,
@@ -135,15 +153,42 @@ function createSeedState(): StoreState {
     },
   ];
 
+  const bp2 = getSprintBlueprint(1);
+  const sprintOpen1: Sprint = {
+    id: "sp-group-open-1-1",
+    groupId: openGroup.id,
+    phaseNumber: 1,
+    sprintNumber: 1,
+    status: "active",
+    startDate: "2026-12-03",
+    endDate: "2026-12-17",
+    goal: bp2.goal,
+    retroNotes: [],
+  };
+  const openInstantiated = instantiateSprintStories(sprintOpen1.id, bp2);
+
+  const feedbacks: MentorFeedback[] = [
+    {
+      id: "fb-1",
+      subtaskId: assignedSubtasks.find((s) => s.roleId === "frontend")?.id ?? "sub-1",
+      mentorId: "mentor-1",
+      mentorName: "Prof. Karthik Nair",
+      comment:
+        "Great attention to slow-3G skeleton states—keep your PR description concise with before/after screenshots.",
+      createdAt: "2026-12-04T10:30:00Z",
+    },
+  ];
+
   return {
     users,
-    groups: [group],
+    groups: [group, openGroup],
     memberships,
-    sprints: [sprint1],
-    stories,
-    subtasks: assignedSubtasks,
+    sprints: [sprint1, sprintOpen1],
+    stories: [...stories, ...openInstantiated.stories],
+    subtasks: [...assignedSubtasks, ...openInstantiated.subtasks],
     artifacts: [],
     standups,
+    feedbacks,
   };
 }
 
@@ -168,6 +213,32 @@ export function listUsers(): User[] {
   return getState().users;
 }
 
+export function loginOrRegisterUser(input: {
+  name: string;
+  email: string;
+  githubUsername: string;
+  userType: UserType;
+  college?: string;
+}): User {
+  const state = getState();
+  const existing = state.users.find(
+    (u) => u.email.toLowerCase() === input.email.toLowerCase()
+  );
+  if (existing) return existing;
+
+  const user: User = {
+    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    name: input.name,
+    email: input.email,
+    userType: input.userType,
+    githubUsername: input.githubUsername,
+    college: input.college ?? "Independent",
+    graduationYear: 2027,
+  };
+  state.users.push(user);
+  return user;
+}
+
 export function getGroupWorkspace(groupId: string) {
   const state = getState();
   const group = state.groups.find((g) => g.id === groupId);
@@ -183,6 +254,7 @@ export function getGroupWorkspace(groupId: string) {
   const subtaskIds = new Set(subtasks.map((s) => s.id));
   const artifacts = state.artifacts.filter((a) => subtaskIds.has(a.subtaskId));
   const standups = state.standups.filter((st) => st.sprintId === activeSprint.id);
+  const feedbacks = state.feedbacks.filter((f) => subtaskIds.has(f.subtaskId));
 
   return {
     group,
@@ -194,6 +266,7 @@ export function getGroupWorkspace(groupId: string) {
     subtasks,
     artifacts,
     standups,
+    feedbacks,
   };
 }
 
@@ -201,6 +274,7 @@ export function createGroup(input: {
   name: string;
   mentorId: string;
   githubRepoUrl: string;
+  isOpenTeam?: boolean;
 }): { group: Group; activeSprint: Sprint } {
   const state = getState();
   const id = `group-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -212,6 +286,7 @@ export function createGroup(input: {
     inviteCode,
     mentorId: input.mentorId,
     githubRepoUrl: input.githubRepoUrl,
+    isOpenTeam: input.isOpenTeam ?? false,
     currentPhase: 1,
     currentSprint: 1,
     minSeats: 10,
@@ -392,6 +467,57 @@ export function addStandup(input: Omit<Standup, "id" | "createdAt">): Standup {
   return standup;
 }
 
+export function findGroupByInviteCode(inviteCode: string): Group {
+  const state = getState();
+  const group = state.groups.find(
+    (g) => g.inviteCode.toUpperCase() === inviteCode.trim().toUpperCase()
+  );
+  if (!group) {
+    throw new Error(`No squad found with invite code "${inviteCode}"`);
+  }
+  return group;
+}
+
+export function submitSprintDemo(
+  groupId: string,
+  demo: Omit<SprintDemo, "submittedAt">
+): Sprint {
+  const state = getState();
+  const activeSprint = state.sprints.find(
+    (s) => s.groupId === groupId && s.status === "active"
+  );
+  if (!activeSprint) throw new Error("No active sprint found");
+
+  const updated: Sprint = {
+    ...activeSprint,
+    demo: {
+      ...demo,
+      submittedAt: new Date().toISOString(),
+    },
+  };
+  state.sprints = state.sprints.map((s) => (s.id === updated.id ? updated : s));
+  return updated;
+}
+
+export function addMentorFeedback(input: {
+  subtaskId: string;
+  mentorId: string;
+  comment: string;
+}): MentorFeedback {
+  const state = getState();
+  const mentor = state.users.find((u) => u.id === input.mentorId);
+  const feedback: MentorFeedback = {
+    id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    subtaskId: input.subtaskId,
+    mentorId: input.mentorId,
+    mentorName: mentor?.name ?? "Squad Mentor",
+    comment: input.comment,
+    createdAt: new Date().toISOString(),
+  };
+  state.feedbacks.push(feedback);
+  return feedback;
+}
+
 export function closeActiveSprint(groupId: string) {
   const state = getState();
   const group = state.groups.find((g) => g.id === groupId);
@@ -471,8 +597,15 @@ export function getPortfolioByUsername(githubUsername: string) {
     "PROOF-" +
     crypto.createHash("sha256").update(hashPayload).digest("hex").slice(0, 12).toUpperCase();
 
+  const userSubtaskIds = new Set(userSubtasks.map((s) => s.id));
+  const feedbacks = state.feedbacks.filter((f) => userSubtaskIds.has(f.subtaskId));
+  const groups = Array.from(
+    new Set(memberships.map((m) => m.groupId))
+  ).map((gId) => state.groups.find((g) => g.id === gId)).filter(Boolean) as Group[];
+
   return {
     user,
+    groups,
     memberships: memberships.map((m) => ({
       ...m,
       roleName: ROLE_CATALOG[m.roleId].name,
@@ -480,6 +613,7 @@ export function getPortfolioByUsername(githubUsername: string) {
     })),
     completedSubtasks,
     artifacts: state.artifacts.filter((a) => a.submittedBy === user.id),
+    feedbacks,
     reliabilityScore,
     verificationHash,
   };

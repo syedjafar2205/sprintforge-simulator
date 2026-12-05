@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, Kanban, Layers, Map, Menu, X } from "lucide-react";
+import { Award, Kanban, Layers, Map, Menu, Wrench, X } from "lucide-react";
 import { Label, Mark, ThemeToggle } from "./ui";
 
 export interface AppShellProps {
@@ -45,6 +45,12 @@ export function AppShell({
       label: "100-Project Roadmap",
       icon: Map,
       color: "lavender",
+    },
+    {
+      href: "/tools",
+      label: "Company Tools",
+      icon: Wrench,
+      color: "orange",
     },
     {
       href: `/portfolio/${portfolioUsername}`,

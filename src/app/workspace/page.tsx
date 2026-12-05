@@ -68,6 +68,26 @@ interface DailyWorkspacePayload {
   };
 }
 
+function getPrimaryToolForRole(roleId: RoleId): string {
+  switch (roleId) {
+    case "ui_ux":
+    case "frontend":
+      return "figma";
+    case "designer":
+    case "backend":
+    case "data_eng":
+    case "manual_qa":
+    case "auto_qa":
+      return "postman";
+    case "security":
+    case "devops":
+    case "prod_ops":
+      return "sentry";
+    default:
+      return "jira";
+  }
+}
+
 function StrictRoleDailyWorkspaceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -594,17 +614,25 @@ function StrictRoleDailyWorkspaceContent() {
           <div className="lg:col-span-2">
             {selectedTask && selectedTask.status !== "completed" ? (
               <Card className="p-6 space-y-5">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap gap-2">
-                    <Mark color={roleDef.color}>{roleDef.name}</Mark>
-                    <Mark color="surface">
-                      Calendar Day {selectedTask.calendarDay} / 14
-                    </Mark>
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap gap-2">
+                      <Mark color={roleDef.color}>{roleDef.name}</Mark>
+                      <Mark color="surface">
+                        Calendar Day {selectedTask.calendarDay} / 14
+                      </Mark>
+                    </div>
+                    <h2 className="headline text-2xl">{selectedTask.title}</h2>
+                    <p className="text-sm text-[var(--ink-2)]">
+                      {selectedTask.description}
+                    </p>
                   </div>
-                  <h2 className="headline text-2xl">{selectedTask.title}</h2>
-                  <p className="text-sm text-[var(--ink-2)]">
-                    {selectedTask.description}
-                  </p>
+                  <Link
+                    href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                    className="btn press !h-9 text-xs shrink-0"
+                  >
+                    Open Sprint Tool ({getPrimaryToolForRole(progress.roleId).toUpperCase()})
+                  </Link>
                 </div>
 
                 {/* Live Company Incident / Bug / Slack Alert */}

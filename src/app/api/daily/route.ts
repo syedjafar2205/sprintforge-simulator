@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { CiStatus, RoleId } from "../../../domain/types";
+import { checkRateLimit, isSafeHttpsUrl, sanitizeText } from "../../../domain/security";
 import {
   advanceStudentDemoDay,
   getStudentDailyWorkspace,
@@ -49,14 +50,38 @@ export async function POST(request: Request) {
       return NextResponse.json({ workspace });
     }
 
+    if (!checkRateLimit(`daily:${body.userId}`, 120, 60_000)) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded. Please wait a moment." },
+        { status: 429 }
+      );
+    }
+
     if (body.action === "submit") {
       if (!body.taskId) {
         return NextResponse.json({ error: "taskId is required" }, { status: 400 });
       }
+      const rawPayload = body.payload ?? {};
+      const cleanPayload: Record<string, unknown> = {
+        ...rawPayload,
+        notes:
+          typeof rawPayload.notes === "string"
+            ? sanitizeText(rawPayload.notes)
+            : "",
+      };
+      if (typeof rawPayload.prUrl === "string" && rawPayload.prUrl.trim()) {
+        if (!isSafeHttpsUrl(rawPayload.prUrl)) {
+          return NextResponse.json(
+            { error: "Invalid PR URL scheme; must be http(s)://" },
+            { status: 400 }
+          );
+        }
+        cleanPayload.prUrl = rawPayload.prUrl.trim();
+      }
       const res = submitStudentDailyTask(
         body.userId,
         body.taskId,
-        body.payload ?? {},
+        cleanPayload,
         body.ciStatus ?? "not_required",
         body.subItemId
       );

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Activity,
   ArrowLeft,
@@ -9,12 +10,14 @@ import {
   Database,
   FileText,
   Figma,
+  Info,
   Kanban,
   Layers,
+  Play,
   Send,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
-import { Card, Label, Mark } from "../../components/jellykit/ui";
+import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import type {
   DailyTask,
   RoleDefinition,
@@ -44,6 +47,57 @@ interface DailyWorkspacePayload {
   };
 }
 
+const TOOL_GUIDES: Record<
+  ToolTab,
+  {
+    name: string;
+    whatItIs: string;
+    sprintUse: string;
+    demoLabel: string;
+  }
+> = {
+  jira: {
+    name: "Jira Software",
+    whatItIs:
+      "Atlassian's sprint & issue tracker used by IT MNCs to manage stories, story points, priorities, and status transitions.",
+    sprintUse:
+      "Inspect acceptance criteria, add comments, and move your Sprint ticket from Todo -> In Progress -> In Review -> Done.",
+    demoLabel: "Run Demo: Move Ticket to In Review & Add Comment",
+  },
+  figma: {
+    name: "Figma Design & Inspect",
+    whatItIs:
+      "Collaborative UI/UX design tool used to inspect mobile/desktop frames, spacing, typography, and CSS tokens.",
+    sprintUse:
+      "Switch between Mobile (360px) and Desktop (1280px), select layers, and copy exact CSS tokens for your UI.",
+    demoLabel: "Run Demo: Inspect Mobile Out-of-Stock Badge Tokens",
+  },
+  contentful: {
+    name: "Contentful Headless CMS",
+    whatItIs:
+      "API-first CMS used by product & engineering teams to manage localized copy, banners, and structured JSON content.",
+    sprintUse:
+      "Edit localized copy (en-IN / hi-IN), preview the API JSON payload, and publish changes without redeploying code.",
+    demoLabel: "Run Demo: Preview JSON & Publish Banner",
+  },
+  postman: {
+    name: "Postman API Platform",
+    whatItIs:
+      "Industry-standard API client for testing REST endpoints, HTTP headers, JSON request bodies, and error codes.",
+    sprintUse:
+      "Send GET/POST requests with custom headers/body to verify 200 OK and 400 validation responses.",
+    demoLabel: "Run Demo: Test 400 Validation Error",
+  },
+  sentry: {
+    name: "Sentry Error Monitoring",
+    whatItIs:
+      "Real-time production error tracking & telemetry tool used by SRE, DevOps, and Backend teams to debug live outages.",
+    sprintUse:
+      "Inspect stack traces, breadcrumbs, affected user counts, and release tags to triage and resolve P0 incidents.",
+    demoLabel: "Run Demo: Inspect Breadcrumbs & Resolve P0",
+  },
+};
+
 function getAllowedToolsForRole(roleId: RoleId, isSandbox?: boolean): ToolTab[] {
   if (isSandbox) return ["jira", "figma", "contentful", "postman", "sentry"];
   switch (roleId) {
@@ -70,12 +124,17 @@ function getAllowedToolsForRole(roleId: RoleId, isSandbox?: boolean): ToolTab[] 
   }
 }
 
-export default function CompanyToolsPage() {
+function CompanyToolsContent() {
+  const searchParams = useSearchParams();
+  const requestedTool = searchParams.get("tool") as ToolTab | null;
+
   const [ws, setWs] = useState<DailyWorkspacePayload | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab>("jira");
+  const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
   // Jira state
   const [jiraCol, setJiraCol] = useState<"todo" | "in_progress" | "in_review" | "done">("in_progress");
+  const [jiraComment, setJiraComment] = useState("Checked edge cases on slow 3G.");
 
   // Figma state
   const [figmaViewport, setFigmaViewport] = useState<"mobile" | "desktop">("mobile");
@@ -85,10 +144,14 @@ export default function CompanyToolsPage() {
   const [cmsHeadline, setCmsHeadline] = useState("");
   const [cmsLocale, setCmsLocale] = useState("en-IN");
   const [cmsStatus, setCmsStatus] = useState<"Draft" | "Published">("Draft");
+  const [cmsJsonPreview, setCmsJsonPreview] = useState(false);
 
   // Postman state
   const [httpMethod, setHttpMethod] = useState<"GET" | "POST" | "PUT">("GET");
   const [apiEndpoint, setApiEndpoint] = useState("");
+  const [reqTab, setReqTab] = useState<"headers" | "body">("headers");
+  const [reqBody, setReqBody] = useState('{\n  "couponCode": "SAVE20"\n}');
+  const [resTab, setResTab] = useState<"body" | "headers">("body");
   const [apiResponse, setApiResponse] = useState<{ status: number; time: string; body: string } | null>(null);
 
   // Sentry state
@@ -105,11 +168,15 @@ export default function CompanyToolsPage() {
           data.progress.roleId,
           data.user.isSandboxTester
         );
-        setActiveTool(allowed[0]);
+        if (requestedTool && allowed.includes(requestedTool)) {
+          setActiveTool(requestedTool);
+        } else {
+          setActiveTool(allowed[0]);
+        }
         setCmsHeadline(`${data.projectTrack.name} · Sprint ${data.progress.sprintNumber} Launch Banner`);
         setApiEndpoint(`https://api.sprintforge.local/v1/${data.projectTrack.id}/items?sprint=${data.progress.sprintNumber}`);
       });
-  }, []);
+  }, [requestedTool]);
 
   const allowedTools = useMemo(() => {
     if (!ws) return ["jira", "figma", "contentful", "postman", "sentry"] as ToolTab[];
@@ -125,8 +192,9 @@ export default function CompanyToolsPage() {
     ? `${ws.projectTrack.id.toUpperCase().slice(0, 4)}-P${ws.progress.projectNumber}S${ws.progress.sprintNumber}`
     : "SHOP-P1S1";
 
-  function handleRunApi() {
-    const isError = apiEndpoint.includes("invalid") || apiEndpoint.includes("error");
+  function handleRunApi(overrideUrl?: string) {
+    const url = overrideUrl ?? apiEndpoint;
+    const isError = url.includes("invalid") || url.includes("error");
     if (isError) {
       setApiResponse({
         status: 400,
@@ -158,6 +226,30 @@ export default function CompanyToolsPage() {
     });
   }
 
+  function handleRunToolDemo() {
+    if (activeTool === "jira") {
+      setJiraCol("in_review");
+      setJiraComment("PR #12 verified against acceptance criteria. Ready for QA.");
+      setDemoNotice("Demo: Moved ticket to IN REVIEW and added review comment.");
+    } else if (activeTool === "figma") {
+      setFigmaViewport("mobile");
+      setSelectedLayer("badge");
+      setDemoNotice("Demo: Switched to Mobile 360px and inspected Badge / OutOfStock CSS tokens.");
+    } else if (activeTool === "contentful") {
+      setCmsJsonPreview(true);
+      setCmsStatus("Published");
+      setDemoNotice("Demo: Opened JSON API payload preview and published entry.");
+    } else if (activeTool === "postman") {
+      const badUrl = `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/items?invalid=true`;
+      setApiEndpoint(badUrl);
+      handleRunApi(badUrl);
+      setDemoNotice("Demo: Sent invalid query parameter and observed 400 ValidationError.");
+    } else if (activeTool === "sentry") {
+      setSentryResolved(true);
+      setDemoNotice("Demo: Inspected breadcrumbs & marked P0 incident Resolved.");
+    }
+  }
+
   const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType }> = {
     jira: { label: "Jira", icon: Kanban },
     figma: { label: "Figma", icon: Figma },
@@ -165,6 +257,8 @@ export default function CompanyToolsPage() {
     postman: { label: "Postman", icon: Database },
     sentry: { label: "Sentry", icon: Activity },
   };
+
+  const guide = TOOL_GUIDES[activeTool];
 
   return (
     <AppShell
@@ -202,7 +296,10 @@ export default function CompanyToolsPage() {
               <button
                 key={t}
                 type="button"
-                onClick={() => setActiveTool(t)}
+                onClick={() => {
+                  setActiveTool(t);
+                  setDemoNotice(null);
+                }}
                 className={`btn press text-xs ${active ? "btn-primary" : ""}`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -212,7 +309,38 @@ export default function CompanyToolsPage() {
           })}
         </div>
 
-        {/* 1. REAL JIRA UI (Atlassian Blue #0052CC + #F4F5F7 Board) */}
+        {/* Tool Info + Quick Interactive Demo Bar */}
+        <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-2.5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <Label className="flex items-center gap-1.5">
+                <Info className="h-3.5 w-3.5" />
+                About {guide.name}
+              </Label>
+              <p className="text-xs font-semibold text-[var(--ink)]">{guide.whatItIs}</p>
+              <p className="text-xs text-[var(--ink-2)]">
+                <strong>In this Sprint:</strong> {guide.sprintUse}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="accent"
+              accentColor="yellow"
+              onClick={handleRunToolDemo}
+              className="shrink-0"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {guide.demoLabel}
+            </Button>
+          </div>
+          {demoNotice && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-3 py-1.5 text-xs font-extrabold">
+              {demoNotice}
+            </div>
+          )}
+        </Card>
+
+        {/* 1. REAL JIRA UI */}
         {activeTool === "jira" && (
           <div className="rounded-lg overflow-hidden border border-[#DFE1E6] shadow-md bg-[#F4F5F7] text-[#172B4D] font-sans">
             <div className="bg-[#0052CC] text-white px-4 py-2.5 flex items-center justify-between text-xs font-semibold">
@@ -230,68 +358,76 @@ export default function CompanyToolsPage() {
               </span>
             </div>
 
-            <div className="p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-              {(["todo", "in_progress", "in_review", "done"] as const).map((col) => (
-                <div
-                  key={col}
-                  className="rounded bg-[#EBECF0] p-2.5 space-y-2.5 min-h-[210px]"
-                >
-                  <div className="flex items-center justify-between text-[11px] font-bold uppercase text-[#5E6C84] px-1">
-                    <span>{col.replace("_", " ")}</span>
-                    <span>{jiraCol === col ? 1 : 0}</span>
-                  </div>
-                  {jiraCol === col && (
-                    <div className="rounded bg-white p-3 shadow-sm border border-[#DFE1E6] space-y-2.5">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-[#0052CC]">{ticketKey}</span>
-                        <span className="rounded-full bg-[#DFE1E6] px-2 py-0.5 font-bold text-[#172B4D]">
-                          5 pts
-                        </span>
-                      </div>
-                      <p className="text-xs font-semibold leading-snug text-[#172B4D]">
-                        {activeTask?.title ?? "Implement sprint deliverable"}
-                      </p>
-                      <p className="text-[11px] text-[#5E6C84]">
-                        Assignee: {ws?.user.name ?? "Student"} ({ws?.roleDef.shortLabel})
-                      </p>
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {col !== "in_progress" && (
-                          <button
-                            type="button"
-                            onClick={() => setJiraCol("in_progress")}
-                            className="rounded bg-[#DEEBFF] text-[#0052CC] px-2 py-1 text-[10px] font-bold hover:bg-[#B3D4FF]"
-                          >
-                            In Progress
-                          </button>
-                        )}
-                        {col !== "in_review" && (
-                          <button
-                            type="button"
-                            onClick={() => setJiraCol("in_review")}
-                            className="rounded bg-[#EAE6FF] text-[#403294] px-2 py-1 text-[10px] font-bold"
-                          >
-                            In Review
-                          </button>
-                        )}
-                        {col !== "done" && (
-                          <button
-                            type="button"
-                            onClick={() => setJiraCol("done")}
-                            className="rounded bg-[#E3FCEF] text-[#006644] px-2 py-1 text-[10px] font-bold"
-                          >
-                            Done
-                          </button>
-                        )}
-                      </div>
+            <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {(["todo", "in_progress", "in_review", "done"] as const).map((col) => (
+                  <div
+                    key={col}
+                    className="rounded bg-[#EBECF0] p-2 space-y-2 min-h-[210px]"
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase text-[#5E6C84] px-1">
+                      <span>{col.replace("_", " ")}</span>
+                      <span>{jiraCol === col ? 1 : 0}</span>
                     </div>
-                  )}
+                    {jiraCol === col && (
+                      <div className="rounded bg-white p-2.5 shadow-sm border border-[#DFE1E6] space-y-2">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="font-bold text-[#0052CC]">{ticketKey}</span>
+                          <span className="rounded-full bg-[#DFE1E6] px-1.5 py-0.5 font-bold">
+                            5 pts
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-semibold leading-snug">
+                          {activeTask?.title ?? "Sprint task"}
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {(["in_progress", "in_review", "done"] as const)
+                            .filter((c) => c !== col)
+                            .map((target) => (
+                              <button
+                                key={target}
+                                type="button"
+                                onClick={() => setJiraCol(target)}
+                                className="rounded bg-[#DEEBFF] text-[#0052CC] px-1.5 py-0.5 text-[10px] font-bold"
+                              >
+                                → {target.replace("_", " ")}
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Jira Issue Detail Panel */}
+              <div className="lg:col-span-4 rounded bg-white border border-[#DFE1E6] p-3.5 space-y-3 text-xs">
+                <div className="flex items-center justify-between border-b border-[#DFE1E6] pb-2">
+                  <span className="font-bold text-[#0052CC]">{ticketKey}</span>
+                  <span className="rounded bg-[#FFEBE6] text-[#BF2600] px-2 py-0.5 text-[10px] font-bold">
+                    Priority: P0
+                  </span>
                 </div>
-              ))}
+                <div>
+                  <p className="font-bold text-[#5E6C84] text-[10px] uppercase">Assignee</p>
+                  <p className="font-semibold mt-0.5">
+                    {ws?.user.name ?? "Student"} ({ws?.roleDef.name})
+                  </p>
+                </div>
+                <div>
+                  <p className="font-bold text-[#5E6C84] text-[10px] uppercase">Latest Comment</p>
+                  <input
+                    className="mt-1 w-full rounded border border-[#DFE1E6] px-2 py-1 text-xs"
+                    value={jiraComment}
+                    onChange={(e) => setJiraComment(e.target.value)}
+                  />
+                </div>
+              </div>
             </div>
           </div>
         )}
 
-        {/* 2. REAL FIGMA UI (Dark #2C2C2C Canvas + Layers + Inspect Panel) */}
+        {/* 2. REAL FIGMA UI */}
         {activeTool === "figma" && (
           <div className="rounded-lg overflow-hidden border border-[#444] shadow-md bg-[#2C2C2C] text-[#E5E5E5] font-sans">
             <div className="bg-[#1E1E1E] border-b border-[#3D3D3D] px-4 py-2 flex items-center justify-between text-xs">
@@ -327,7 +463,6 @@ export default function CompanyToolsPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 min-h-[280px]">
-              {/* Layers */}
               <div className="md:col-span-3 bg-[#252525] border-r border-[#3D3D3D] p-3 space-y-1.5 text-xs">
                 <div className="text-[10px] uppercase tracking-wider text-[#888] font-bold mb-2 flex items-center gap-1">
                   <Layers className="h-3 w-3" /> Layers
@@ -348,12 +483,10 @@ export default function CompanyToolsPage() {
                 ))}
               </div>
 
-              {/* Infinite Canvas */}
               <div
                 className="md:col-span-6 p-6 flex items-center justify-center"
                 style={{
-                  backgroundImage:
-                    "radial-gradient(#444 1px, transparent 1px)",
+                  backgroundImage: "radial-gradient(#444 1px, transparent 1px)",
                   backgroundSize: "16px 16px",
                 }}
               >
@@ -380,31 +513,32 @@ export default function CompanyToolsPage() {
                 </div>
               </div>
 
-              {/* Inspect Panel */}
               <div className="md:col-span-3 bg-[#252525] border-l border-[#3D3D3D] p-3 space-y-2 text-[11px] font-mono">
                 <div className="text-[10px] uppercase tracking-wider text-[#888] font-bold font-sans">
-                  Inspect · CSS
+                  Inspect · Properties
                 </div>
                 <div className="rounded bg-[#1E1E1E] p-2.5 space-y-1 text-[#9CDCFE]">
                   {selectedLayer === "card" && (
                     <>
                       <p>width: {figmaViewport === "mobile" ? "360px" : "1280px"};</p>
-                      <p>padding: 16px;</p>
-                      <p>border-radius: 6px;</p>
+                      <p>padding: 16px; gap: 10px;</p>
+                      <p>border: 2px solid #0D99FF;</p>
+                      <p>font: Inter 14px / 700;</p>
                     </>
                   )}
                   {selectedLayer === "badge" && (
                     <>
-                      <p>background: #FFEBE6;</p>
+                      <p>fill: #FFEBE6;</p>
                       <p>color: #BF2600;</p>
-                      <p>font-weight: 700;</p>
+                      <p>radius: 4px;</p>
+                      <p>contrast: 6.4:1 (AAA)</p>
                     </>
                   )}
                   {selectedLayer === "cta" && (
                     <>
                       <p>disabled: true;</p>
+                      <p>bg: #DFE1E6;</p>
                       <p>cursor: not-allowed;</p>
-                      <p>contrast: 4.6:1 (AA)</p>
                     </>
                   )}
                 </div>
@@ -436,7 +570,7 @@ export default function CompanyToolsPage() {
               <div className="md:col-span-2 bg-white rounded border border-[#CFD9E0] p-4 space-y-4">
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-[#536171]">
-                    Entry Title ({cmsLocale})
+                    Entry Title ({cmsLocale}) *Required
                   </label>
                   <input
                     className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
@@ -444,14 +578,30 @@ export default function CompanyToolsPage() {
                     onChange={(e) => setCmsHeadline(e.target.value)}
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-[#536171]">
-                    Content Type
-                  </label>
-                  <div className="rounded bg-[#F7F9FA] border border-[#CFD9E0] px-3 py-2 text-xs font-mono">
-                    sprintBanner · Project {ws?.progress.projectNumber ?? 1}
-                  </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono text-[#536171]">
+                    Model: sprintBanner · v1.2
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCmsJsonPreview((v) => !v)}
+                    className="text-xs font-bold text-[#0059C8] underline"
+                  >
+                    {cmsJsonPreview ? "Hide JSON Preview" : "Show JSON Preview"}
+                  </button>
                 </div>
+                {cmsJsonPreview && (
+                  <pre className="rounded bg-[#192532] text-[#A8FF60] p-3 text-xs font-mono overflow-x-auto">
+                    {JSON.stringify(
+                      {
+                        sys: { id: ticketKey, locale: cmsLocale, status: cmsStatus },
+                        fields: { headline: cmsHeadline, sprint: ws?.progress.sprintNumber ?? 1 },
+                      },
+                      null,
+                      2
+                    )}
+                  </pre>
+                )}
               </div>
               <div className="bg-white rounded border border-[#CFD9E0] p-4 space-y-3 h-fit">
                 <div className="text-xs font-bold text-[#536171]">Publishing</div>
@@ -465,10 +615,11 @@ export default function CompanyToolsPage() {
                 </select>
                 <button
                   type="button"
+                  disabled={!cmsHeadline.trim()}
                   onClick={() =>
                     setCmsStatus((s) => (s === "Draft" ? "Published" : "Draft"))
                   }
-                  className="w-full rounded bg-[#00853E] hover:bg-[#006F33] text-white py-2 text-xs font-bold"
+                  className="w-full rounded bg-[#00853E] hover:bg-[#006F33] text-white py-2 text-xs font-bold disabled:opacity-50"
                 >
                   {cmsStatus === "Draft" ? "Publish Changes" : "Unpublish Entry"}
                 </button>
@@ -477,7 +628,7 @@ export default function CompanyToolsPage() {
           </div>
         )}
 
-        {/* 4. REAL POSTMAN UI (Dark #1E1E1E + Orange #FF6C37 Send) */}
+        {/* 4. REAL POSTMAN UI */}
         {activeTool === "postman" && (
           <div className="rounded-lg overflow-hidden border border-[#333] shadow-md bg-[#1E1E1E] text-[#EAEAEA] font-sans">
             <div className="bg-[#252526] border-b border-[#333] px-4 py-2 flex items-center justify-between text-xs">
@@ -505,7 +656,7 @@ export default function CompanyToolsPage() {
                 />
                 <button
                   type="button"
-                  onClick={handleRunApi}
+                  onClick={() => handleRunApi()}
                   className="rounded bg-[#FF6C37] hover:bg-[#E55A28] text-white px-5 py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5"
                 >
                   <Send className="h-3.5 w-3.5" />
@@ -513,20 +664,77 @@ export default function CompanyToolsPage() {
                 </button>
               </div>
 
+              {/* Request Tabs: Headers / Body */}
+              <div className="space-y-2">
+                <div className="flex gap-3 border-b border-[#333] text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setReqTab("headers")}
+                    className={`pb-1.5 font-semibold ${
+                      reqTab === "headers" ? "border-b-2 border-[#FF6C37] text-white" : "text-[#888]"
+                    }`}
+                  >
+                    Headers (2)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReqTab("body")}
+                    className={`pb-1.5 font-semibold ${
+                      reqTab === "body" ? "border-b-2 border-[#FF6C37] text-white" : "text-[#888]"
+                    }`}
+                  >
+                    Body (JSON)
+                  </button>
+                </div>
+                {reqTab === "headers" ? (
+                  <div className="rounded bg-[#141414] p-2.5 text-xs font-mono text-[#CCC] space-y-1">
+                    <p>Content-Type: application/json</p>
+                    <p>X-SprintForge-Role: {ws?.roleDef.shortLabel ?? "DEV"}</p>
+                  </div>
+                ) : (
+                  <textarea
+                    rows={3}
+                    value={reqBody}
+                    onChange={(e) => setReqBody(e.target.value)}
+                    className="w-full rounded bg-[#141414] border border-[#333] p-2.5 text-xs font-mono text-[#9CDCFE]"
+                  />
+                )}
+              </div>
+
               {apiResponse && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-3 text-xs font-mono">
-                    <span
-                      className={`font-bold ${
-                        apiResponse.status === 200 ? "text-[#4EC9B0]" : "text-[#F48771]"
-                      }`}
-                    >
-                      Status: {apiResponse.status}
-                    </span>
-                    <span className="text-[#888]">Time: {apiResponse.time}</span>
+                <div className="space-y-2 pt-2 border-t border-[#333]">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setResTab("body")}
+                        className={resTab === "body" ? "text-white font-bold" : "text-[#888]"}
+                      >
+                        Response Body
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setResTab("headers")}
+                        className={resTab === "headers" ? "text-white font-bold" : "text-[#888]"}
+                      >
+                        Response Headers
+                      </button>
+                    </div>
+                    <div className="flex gap-3">
+                      <span
+                        className={`font-bold ${
+                          apiResponse.status === 200 ? "text-[#4EC9B0]" : "text-[#F48771]"
+                        }`}
+                      >
+                        Status: {apiResponse.status}
+                      </span>
+                      <span className="text-[#888]">Time: {apiResponse.time}</span>
+                    </div>
                   </div>
                   <pre className="rounded bg-[#141414] border border-[#333] p-3 text-xs font-mono text-[#9CDCFE] overflow-x-auto">
-                    {apiResponse.body}
+                    {resTab === "body"
+                      ? apiResponse.body
+                      : "content-type: application/json\ncache-control: no-store\nx-frame-options: DENY"}
                   </pre>
                 </div>
               )}
@@ -534,7 +742,7 @@ export default function CompanyToolsPage() {
           </div>
         )}
 
-        {/* 5. REAL SENTRY UI (Dark Plum #1F1926 + Stack Trace) */}
+        {/* 5. REAL SENTRY UI */}
         {activeTool === "sentry" && (
           <div className="rounded-lg overflow-hidden border border-[#3B2E4A] shadow-md bg-[#1F1926] text-[#F2EFF7] font-sans">
             <div className="bg-[#2B2233] border-b border-[#3B2E4A] px-4 py-2.5 flex items-center justify-between text-xs">
@@ -573,10 +781,29 @@ export default function CompanyToolsPage() {
                   {sentryResolved ? "Reopen Issue" : "Resolve"}
                 </button>
               </div>
+
+              <div className="flex flex-wrap gap-2 text-[11px] font-mono">
+                <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
+                  env: production
+                </span>
+                <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
+                  release: sprint-{ws?.progress.sprintNumber ?? 1}
+                </span>
+                <span className="rounded bg-[#2B2233] border border-[#3B2E4A] px-2 py-0.5">
+                  users: 89 affected
+                </span>
+              </div>
+
               <pre className="rounded bg-[#141019] border border-[#3B2E4A] p-3 text-xs font-mono text-[#F7A8B8] overflow-x-auto">
                 {ws?.liveEvent?.artifactSnippet ??
                   "at handler (src/app/api/checkout/route.ts:28)"}
               </pre>
+
+              <div className="rounded bg-[#141019] border border-[#3B2E4A] p-3 text-[11px] font-mono text-[#C7BBD6] space-y-1">
+                <div className="text-[#888] uppercase text-[10px]">Breadcrumbs</div>
+                <p>13:58:01 · HTTP POST /api/checkout → 500</p>
+                <p>13:58:00 · UI Click: button#pay-now</p>
+              </div>
             </div>
           </div>
         )}
@@ -598,5 +825,13 @@ export default function CompanyToolsPage() {
         </Card>
       </div>
     </AppShell>
+  );
+}
+
+export default function CompanyToolsPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm font-bold">Loading tools...</div>}>
+      <CompanyToolsContent />
+    </Suspense>
   );
 }

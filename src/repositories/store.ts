@@ -1,6 +1,14 @@
 import crypto from "crypto";
-import { getSprintBlueprint, instantiateSprintStories } from "../domain/blueprints";
-import { assignRoleForPhase, ROLE_CATALOG } from "../domain/roles";
+import {
+  getSprintBlueprint,
+  instantiateSprintStories,
+  PROJECT_TRACKS,
+} from "../domain/blueprints";
+import {
+  assignRoleForPhase,
+  getAvailableRolesForMember,
+  ROLE_CATALOG,
+} from "../domain/roles";
 import type {
   Group,
   GroupMembership,
@@ -81,30 +89,30 @@ function createSeedState(): StoreState {
 
   const group: Group = {
     id: "group-alpha",
-    name: "Squad Alpha · ShopFast Commerce",
-    inviteCode: "ALPHA-2026",
+    name: "VIT Squad #1 · ShopFast Commerce",
+    inviteCode: "VIT-SQ1",
     institutionId: "inst-vit",
     mentorId: "mentor-1",
-    githubRepoUrl: "https://github.com/sprintforge-templates/shopfast-alpha",
+    githubRepoUrl: "https://github.com/sprintforge-templates/shopfast-vit-1",
     isOpenTeam: false,
     currentPhase: 1,
     currentSprint: 1,
-    minSeats: 10,
-    maxSeats: 15,
+    minSeats: 7,
+    maxSeats: 8,
   };
 
   const openGroup: Group = {
     id: "group-open-1",
-    name: "Open Squad Beta · FinTrack Wallet",
-    inviteCode: "OPEN-BETA",
+    name: "SRM Squad #1 · FinTrack UPI Wallet",
+    inviteCode: "SRM-SQ1",
     institutionId: "inst-srm",
     mentorId: "mentor-1",
-    githubRepoUrl: "https://github.com/sprintforge-templates/fintrack-open",
+    githubRepoUrl: "https://github.com/sprintforge-templates/fintrack-srm-1",
     isOpenTeam: true,
     currentPhase: 1,
     currentSprint: 1,
-    minSeats: 10,
-    maxSeats: 15,
+    minSeats: 7,
+    maxSeats: 8,
   };
 
   const rolePairs: Array<[string, RoleId]> = [
@@ -112,14 +120,10 @@ function createSeedState(): StoreState {
     ["u-des", "designer"],
     ["u-sm", "scrum_master"],
     ["u-fe-1", "frontend"],
-    ["u-fe-2", "frontend"],
     ["u-be-1", "backend"],
-    ["u-be-2", "backend"],
     ["u-tl", "test_lead"],
     ["u-mqa-1", "manual_qa"],
-    ["u-mqa-2", "manual_qa"],
     ["u-aqa", "auto_qa"],
-    ["u-ops", "prod_ops"],
   ];
 
   let memberships: GroupMembership[] = [];
@@ -243,7 +247,12 @@ export function registerStudent(input: {
   email: string;
   institutionCode: string;
   githubUsername?: string;
-}): { user: User; institution: Institution } {
+}): {
+  user: User;
+  institution: Institution;
+  assignedGroup: Group;
+  assignedRole: RoleId;
+} {
   const state = getState();
   const institution = state.institutions.find(
     (inst) => inst.code.toUpperCase() === input.institutionCode.trim().toUpperCase()
@@ -276,7 +285,50 @@ export function registerStudent(input: {
     graduationYear: 2027,
   };
   state.users.push(user);
-  return { user, institution };
+
+  // Auto-Squad Partitioning (7-8 members max per squad, unique project per team)
+  const instGroups = state.groups.filter((g) => g.institutionId === institution.id);
+  let targetGroup = instGroups.find((g) => {
+    const seatsTaken = state.memberships.filter(
+      (m) => m.groupId === g.id && m.phaseNumber === g.currentPhase
+    ).length;
+    return seatsTaken < g.maxSeats;
+  });
+
+  if (!targetGroup) {
+    const squadIndex = state.groups.length;
+    const track = PROJECT_TRACKS[squadIndex % PROJECT_TRACKS.length];
+    const instSquadNumber = instGroups.length + 1;
+    const prefix = institution.code.split("-")[0];
+    const created = createGroup({
+      name: `${prefix} Squad #${instSquadNumber} · ${track.name}`,
+      mentorId: "mentor-1",
+      institutionId: institution.id,
+      githubRepoUrl: `https://github.com/sprintforge-templates/${track.repoSlug}-${prefix.toLowerCase()}-${instSquadNumber}`,
+      isOpenTeam: false,
+    });
+    targetGroup = created.group;
+  }
+
+  const groupMemberships = state.memberships.filter(
+    (m) => m.groupId === targetGroup!.id
+  );
+  const availableRole = getAvailableRolesForMember(
+    groupMemberships,
+    user.id,
+    targetGroup.currentPhase,
+    targetGroup.maxSeats
+  ).find((r) => r.available);
+
+  const assignedRole = availableRole?.roleId ?? "frontend";
+  joinGroupWithRole(targetGroup.id, user.id, assignedRole);
+
+  return {
+    user,
+    institution,
+    assignedGroup: targetGroup,
+    assignedRole,
+  };
 }
 
 export function loginStudent(email: string): User {
@@ -419,18 +471,23 @@ export function createGroup(input: {
   const id = `group-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const inviteCode = `SQD-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
+  const squadIndex = state.groups.length;
+  const track = PROJECT_TRACKS[squadIndex % PROJECT_TRACKS.length];
+
   const group: Group = {
     id,
-    name: input.name,
+    name: input.name || `Squad #${squadIndex + 1} · ${track.name}`,
     inviteCode,
     institutionId: input.institutionId ?? "inst-vit",
     mentorId: input.mentorId,
-    githubRepoUrl: input.githubRepoUrl,
+    githubRepoUrl:
+      input.githubRepoUrl ||
+      `https://github.com/sprintforge-templates/${track.repoSlug}-${squadIndex + 1}`,
     isOpenTeam: input.isOpenTeam ?? false,
     currentPhase: 1,
     currentSprint: 1,
-    minSeats: 10,
-    maxSeats: 15,
+    minSeats: 7,
+    maxSeats: 8,
   };
 
   const bp = getSprintBlueprint(1);

@@ -48,8 +48,12 @@ export default function LobbyPage() {
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Lobby state
+  const [assignedInfo, setAssignedInfo] = useState<{
+    group: Group;
+    roleId: RoleId;
+  } | null>(null);
   const [startTab, setStartTab] = useState<"open" | "invite" | "create">("open");
-  const [inviteCode, setInviteCode] = useState("ALPHA-2026");
+  const [inviteCode, setInviteCode] = useState("VIT-SQ1");
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [groupName, setGroupName] = useState("");
   const [repoUrl, setRepoUrl] = useState(
@@ -89,13 +93,25 @@ export default function LobbyPage() {
         institutionCode: studentInstCode,
       }),
     });
-    const data = (await res.json()) as { user?: User; error?: string };
+    const data = (await res.json()) as {
+      user?: User;
+      assignedGroup?: Group;
+      assignedRole?: RoleId;
+      error?: string;
+    };
     if (!res.ok || !data.user) {
       setAuthError(data.error ?? "Registration failed");
       return;
     }
     setCurrentUser(data.user);
     localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+    if (data.assignedGroup && data.assignedRole) {
+      setAssignedInfo({
+        group: data.assignedGroup,
+        roleId: data.assignedRole,
+      });
+    }
+    await loadGroups();
   }
 
   async function handleStudentLogin(e: React.FormEvent) {
@@ -536,6 +552,29 @@ export default function LobbyPage() {
             </div>
           </div>
         </Card>
+
+        {/* Auto-Assigned Squad Banner (after Student Registration) */}
+        {assignedInfo && (
+          <Card variant="accent" accentColor="acid" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <Label>Auto-Assigned Squad &amp; Unique Project (7–8 Members)</Label>
+              <h2 className="headline text-xl">
+                {assignedInfo.group.name} · Role:{" "}
+                {ROLE_CATALOG[assignedInfo.roleId].name}
+              </h2>
+              <p className="text-xs text-[var(--ink-2)]">
+                Repo: {assignedInfo.group.githubRepoUrl}
+              </p>
+            </div>
+            <Link
+              href={`/groups/${assignedInfo.group.id}/workspace?role=${assignedInfo.roleId}`}
+              className="btn btn-primary press shrink-0"
+            >
+              Start My Sprint
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Card>
+        )}
 
         {/* Single Tabbed "Get Started" Card */}
         <Card className="p-5 lg:p-6 space-y-5">

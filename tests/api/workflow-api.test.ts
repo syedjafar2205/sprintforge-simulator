@@ -22,12 +22,14 @@ import {
 } from "../../src/repositories/store";
 
 describe("Store & end-to-end sprint workflow", () => {
-  it("seeds a 12-student demo group with Sprint 1 active", () => {
+  it("seeds an 8-member demo squad with Sprint 1 active", () => {
     resetStoreForTests();
     const ws = getGroupWorkspace("group-alpha");
     expect(ws.group.currentPhase).toBe(1);
     expect(ws.group.currentSprint).toBe(1);
-    expect(ws.memberships.length).toBeGreaterThanOrEqual(10);
+    expect(ws.group.minSeats).toBe(7);
+    expect(ws.group.maxSeats).toBe(8);
+    expect(ws.memberships).toHaveLength(8);
     expect(ws.stories.length).toBeGreaterThanOrEqual(2);
     expect(ws.subtasks.length).toBeGreaterThanOrEqual(9);
   });
@@ -98,7 +100,7 @@ describe("Store & end-to-end sprint workflow", () => {
     });
     expect(user.id).toBeTruthy();
 
-    const found = findGroupByInviteCode("ALPHA-2026");
+    const found = findGroupByInviteCode("VIT-SQ1");
     expect(found.id).toBe("group-alpha");
 
     const updatedSprint = submitSprintDemo("group-alpha", {
@@ -132,13 +134,18 @@ describe("Store & end-to-end sprint workflow", () => {
       })
     ).toThrow(/invalid institution code/i);
 
-    // Valid company-provisioned code succeeds
-    const { user, institution } = registerStudent({
+    // Valid company-provisioned code succeeds and auto-spawns Squad #2 with unique project
+    // because Squad #1 already has 8/8 members
+    const { user, institution, assignedGroup, assignedRole } = registerStudent({
       name: "Riya Sen",
       email: "riya@vit.ac.in",
       institutionCode: "VIT-2026",
     });
     expect(institution.id).toBe("inst-vit");
+    expect(assignedGroup.id).not.toBe("group-alpha");
+    expect(assignedGroup.maxSeats).toBe(8);
+    expect(assignedGroup.name).toContain("VIT Squad #2");
+    expect(assignedRole).toBeTruthy();
     expect(loginStudent("riya@vit.ac.in").id).toBe(user.id);
 
     // Institute login & dashboard

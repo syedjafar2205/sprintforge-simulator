@@ -6,6 +6,26 @@ import type {
   Subtask,
 } from "./types";
 
+export interface ProjectTrack {
+  id: string;
+  name: string;
+  domain: string;
+  repoSlug: string;
+}
+
+export const PROJECT_TRACKS: ProjectTrack[] = [
+  { id: "shopfast", name: "ShopFast Commerce", domain: "E-Commerce & Coupons", repoSlug: "shopfast" },
+  { id: "fintrack", name: "FinTrack UPI Wallet", domain: "FinTech & Payments", repoSlug: "fintrack" },
+  { id: "medibook", name: "MediBook Clinic", domain: "Healthcare Scheduling", repoSlug: "medibook" },
+  { id: "edustream", name: "EduStream LMS", domain: "EdTech & Video", repoSlug: "edustream" },
+  { id: "fleetops", name: "FleetOps Delivery", domain: "Logistics & Tracking", repoSlug: "fleetops" },
+  { id: "hirepulse", name: "HirePulse ATS", domain: "HR & Recruitment", repoSlug: "hirepulse" },
+  { id: "renteasy", name: "RentEasy PG", domain: "PropTech & Billing", repoSlug: "renteasy" },
+  { id: "agrolink", name: "AgroLink Supply", domain: "AgriTech Marketplace", repoSlug: "agrolink" },
+  { id: "eventpass", name: "EventPass Ticketing", domain: "Live Events & QR", repoSlug: "eventpass" },
+  { id: "docvault", name: "DocVault Health", domain: "Records & Encryption", repoSlug: "docvault" },
+];
+
 export interface PhaseTheme {
   phaseNumber: number;
   title: string;

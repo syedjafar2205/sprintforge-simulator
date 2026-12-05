@@ -21,8 +21,11 @@ export default function LearningHubPage() {
   const [trackId, setTrackId] = useState<AcademyTrackId>("java");
   const track = ACADEMY_TRACKS.find((t) => t.id === trackId) ?? ACADEMY_TRACKS[0];
 
+  const [phaseIdx, setPhaseIdx] = useState(0);
+  const phase = track.phases[phaseIdx] ?? track.phases[0];
+
   const [topicIdx, setTopicIdx] = useState(0);
-  const topic = track.topics[topicIdx] ?? track.topics[0];
+  const topic = phase.topics[topicIdx] ?? phase.topics[0];
 
   const [code, setCode] = useState(topic.starterCode);
   const [runOutput, setRunOutput] = useState<{ ok: boolean; text: string } | null>(
@@ -32,14 +35,23 @@ export default function LearningHubPage() {
   function selectTrack(id: AcademyTrackId) {
     const nextTrack = ACADEMY_TRACKS.find((t) => t.id === id) ?? ACADEMY_TRACKS[0];
     setTrackId(id);
+    setPhaseIdx(0);
     setTopicIdx(0);
-    setCode(nextTrack.topics[0].starterCode);
+    setCode(nextTrack.phases[0].topics[0].starterCode);
+    setRunOutput(null);
+  }
+
+  function selectPhase(nextPhaseIdx: number) {
+    const nextPhase = track.phases[nextPhaseIdx] ?? track.phases[0];
+    setPhaseIdx(nextPhaseIdx);
+    setTopicIdx(0);
+    setCode(nextPhase.topics[0].starterCode);
     setRunOutput(null);
   }
 
   function selectTopic(idx: number) {
     setTopicIdx(idx);
-    setCode(track.topics[idx].starterCode);
+    setCode(phase.topics[idx].starterCode);
     setRunOutput(null);
   }
 
@@ -70,7 +82,7 @@ export default function LearningHubPage() {
 
     const lower = code.trim().toLowerCase();
     const hasSyntax =
-      lower.length >= 12 &&
+      lower.length >= 10 &&
       topic.checkKeywords.some((kw) => lower.includes(kw));
 
     if (!hasSyntax) {
@@ -88,26 +100,25 @@ export default function LearningHubPage() {
   }
 
   return (
-    <AppShell groupName="Zero-to-Hero Academy" phaseNumber={1} sprintNumber={1}>
+    <AppShell groupName="Zero-to-Hero Academy" phaseNumber={phase.phaseNumber} sprintNumber={1}>
       <div className="space-y-6">
         {/* Hero */}
         <Card variant="accent" accentColor="yellow" className="p-6 space-y-2">
           <div className="flex flex-wrap gap-2">
-            <Mark color="surface">No Day Lock — Learn Any Topic Anytime</Mark>
+            <Mark color="surface">10 Phases · 280+ Topics</Mark>
             <Mark color="acid">Zero Installation Needed</Mark>
-            <Mark color="blue">Kid-Simple Explanations</Mark>
+            <Mark color="blue">All Languages &amp; MNC Tools</Mark>
           </div>
           <h1 className="display text-3xl">
-            Zero-to-Hero Tech &amp; AI Learning Academy
+            Zero-to-Hero Tech, AI &amp; Tooling Academy
           </h1>
           <p className="text-sm font-medium text-[var(--ink-2)]">
-            Pick Java, Python, SQL, React, Machine Learning, or LLMs. Understand
-            every concept with simple analogies, diagrams, real-project use
-            cases, and instant browser practice.
+            {track.tagline} Pick any language or tool, choose Phase 1 to Phase 10
+            from the dropdown, and practice live in your browser.
           </p>
         </Card>
 
-        {/* Language / Technology Picker */}
+        {/* Language / Tool Picker */}
         <div className="flex flex-wrap gap-2">
           {ACADEMY_TRACKS.map((t) => (
             <Button
@@ -120,41 +131,63 @@ export default function LearningHubPage() {
           ))}
         </div>
 
-        {/* Topic Pills (Unrestricted — switch to any topic!) */}
-        <Card variant="flat" className="p-3 bg-[var(--paper-2)] flex flex-wrap gap-2 items-center">
-          <Label className="mr-1">Topics:</Label>
-          {track.topics.map((tp, idx) => (
-            <Button
-              key={tp.id}
-              size="sm"
-              variant={topicIdx === idx ? "accent" : "default"}
-              accentColor={track.color}
-              onClick={() => selectTopic(idx)}
-            >
-              {tp.title}
-            </Button>
-          ))}
+        {/* Phase 1..10 Dropdown + Topic Pills */}
+        <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="phase-select">Select Phase (1–10):</Label>
+              <select
+                id="phase-select"
+                value={phaseIdx}
+                onChange={(e) => selectPhase(Number(e.target.value))}
+                className="h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold"
+              >
+                {track.phases.map((p, idx) => (
+                  <option key={p.phaseNumber} value={idx}>
+                    {p.title} ({p.topics.length} Topics)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Mark color={track.color}>
+              Showing {phase.topics.length} Topics in Phase {phase.phaseNumber}/10
+            </Mark>
+          </div>
+
+          <div className="flex flex-wrap gap-2 items-center pt-1 border-t border-[var(--line-soft)]">
+            <Label className="mr-1">Topics:</Label>
+            {phase.topics.map((tp, idx) => (
+              <Button
+                key={tp.id}
+                size="sm"
+                variant={topicIdx === idx ? "accent" : "default"}
+                accentColor={track.color}
+                onClick={() => selectTopic(idx)}
+              >
+                {tp.title}
+              </Button>
+            ))}
+          </div>
         </Card>
 
         {/* Main 2-Column Split: Left = Kid-Simple Lesson + Diagrams + Real Project Use; Right = Zero-Install Practice */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Explanation Column */}
           <div className="lg:col-span-7 space-y-5">
-            {/* Simple Analogy */}
             <Card className="p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <Label className="flex items-center gap-1.5">
                   <Lightbulb className="h-3.5 w-3.5" />
                   Simple Explanation (Easy to Understand)
                 </Label>
-                <Mark color={track.color}>{track.name}</Mark>
+                <Mark color={track.color}>
+                  {track.name} · Phase {phase.phaseNumber}
+                </Mark>
               </div>
               <h2 className="headline text-2xl">{topic.title}</h2>
               <p className="text-sm font-medium text-[var(--ink)] leading-relaxed">
                 {topic.kidAnalogy}
               </p>
 
-              {/* Visual Flow Diagram */}
               <div className="pt-2">
                 <Label className="mb-2 block">Visual Diagram</Label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
@@ -177,7 +210,6 @@ export default function LearningHubPage() {
               </div>
             </Card>
 
-            {/* Examples: Simple + Real Company */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Card className="p-4 space-y-2">
                 <Label>{topic.simpleExample.title}</Label>
@@ -200,7 +232,6 @@ export default function LearningHubPage() {
               </Card>
             </div>
 
-            {/* Where You Use This in Real Projects */}
             <Card variant="accent" accentColor="acid" className="p-5 space-y-2">
               <Label className="flex items-center gap-1.5">
                 <Briefcase className="h-3.5 w-3.5" />
@@ -219,7 +250,6 @@ export default function LearningHubPage() {
             </Card>
           </div>
 
-          {/* Right Zero-Install Live Practice Column (Sticky) */}
           <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
             <Card className="p-5 space-y-4">
               <div className="flex items-center justify-between">

@@ -1,7 +1,13 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import { hashPassword, verifyPassword } from "../domain/security";
+import {
+  clearFailedLogins,
+  hashPassword,
+  isAccountLocked,
+  recordFailedLogin,
+  verifyPassword,
+} from "../domain/security";
 import {
   getSprintBlueprint,
   instantiateSprintStories,
@@ -264,7 +270,9 @@ function persistState(state: StoreState): void {
   if (IS_TEST) return;
   try {
     fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify(state, null, 2), "utf8");
+    const tmpFile = `${DB_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), "utf8");
+    fs.renameSync(tmpFile, DB_FILE);
   } catch {
     // Non-fatal in read-only environments
   }
@@ -544,6 +552,9 @@ export function registerStudent(input: {
 }
 
 export function loginStudent(email: string, password?: string): User {
+  if (isAccountLocked(email)) {
+    throw new Error("Account temporarily locked due to 5 failed login attempts. Try again in 5 minutes.");
+  }
   const state = getState();
   const user = state.users.find(
     (u) =>
@@ -551,11 +562,14 @@ export function loginStudent(email: string, password?: string): User {
       u.userType === "student"
   );
   if (!user) {
+    recordFailedLogin(email);
     throw new Error("No registered student found with that email. Please register first.");
   }
   if (user.passwordHash && (!password || !verifyPassword(password, user.passwordHash))) {
+    recordFailedLogin(email);
     throw new Error("Incorrect password.");
   }
+  clearFailedLogins(email);
   return user;
 }
 

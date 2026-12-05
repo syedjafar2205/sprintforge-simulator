@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   checkRateLimit,
+  clearFailedLogins,
   hashPassword,
+  isAccountLocked,
   isSafeHttpsUrl,
+  recordFailedLogin,
   sanitizeText,
   signSessionToken,
   verifyPassword,
@@ -38,5 +41,18 @@ describe("Application security hardening", () => {
     const token = signSessionToken({ id: "u-1", type: "student" });
     expect(verifySessionToken(token)).toEqual({ id: "u-1", type: "student" });
     expect(verifySessionToken(`${token}tampered`)).toBeNull();
+  });
+
+  it("locks account after 5 failed login attempts and clears on reset", () => {
+    const email = "locktest@vit.ac.in";
+    clearFailedLogins(email);
+    for (let i = 0; i < 4; i++) {
+      recordFailedLogin(email);
+      expect(isAccountLocked(email)).toBe(false);
+    }
+    recordFailedLogin(email);
+    expect(isAccountLocked(email)).toBe(true);
+    clearFailedLogins(email);
+    expect(isAccountLocked(email)).toBe(false);
   });
 });

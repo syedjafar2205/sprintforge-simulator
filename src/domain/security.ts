@@ -94,3 +94,30 @@ export function checkRateLimit(
   bucket.count += 1;
   return true;
 }
+
+const failedLoginBuckets = new Map<string, { failures: number; lockedUntil: number }>();
+
+export function isAccountLocked(email: string): boolean {
+  const rec = failedLoginBuckets.get(email.toLowerCase());
+  if (!rec || rec.failures < 5) return false;
+  if (Date.now() > rec.lockedUntil) {
+    failedLoginBuckets.delete(email.toLowerCase());
+    return false;
+  }
+  return true;
+}
+
+export function recordFailedLogin(email: string): number {
+  const key = email.toLowerCase();
+  const prev = failedLoginBuckets.get(key) ?? { failures: 0, lockedUntil: 0 };
+  const failures = prev.failures + 1;
+  failedLoginBuckets.set(key, {
+    failures,
+    lockedUntil: failures >= 5 ? Date.now() + 5 * 60_000 : 0,
+  });
+  return failures;
+}
+
+export function clearFailedLogins(email: string): void {
+  failedLoginBuckets.delete(email.toLowerCase());
+}

@@ -30,7 +30,8 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/admin" ||
-    pathname.startsWith("/portfolio/")
+    pathname.startsWith("/portfolio/") ||
+    pathname.startsWith("/recruiter/")
   );
 }
 

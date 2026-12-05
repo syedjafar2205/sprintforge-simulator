@@ -3,6 +3,7 @@ import type {
   AppNotification,
   Group,
   GroupMembership,
+  InstituteApplication,
   Institution,
   MentorFeedback,
   Sprint,
@@ -27,6 +28,7 @@ export interface PersistedStoreShape {
   feedbacks: MentorFeedback[];
   studentProgress: Record<string, StudentProgress>;
   notifications: AppNotification[];
+  instituteApplications?: InstituteApplication[];
 }
 
 const globalForPg = globalThis as unknown as {
@@ -146,6 +148,8 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
       feedbacks: (colMap.get("feedbacks") as MentorFeedback[]) ?? [],
       studentProgress,
       notifications: (colMap.get("notifications") as AppNotification[]) ?? [],
+      instituteApplications:
+        (colMap.get("instituteApplications") as InstituteApplication[]) ?? [],
     };
   } catch {
     return null;
@@ -203,6 +207,7 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
       ["standups", state.standups],
       ["feedbacks", state.feedbacks],
       ["notifications", state.notifications],
+      ["instituteApplications", state.instituteApplications ?? []],
     ];
     for (const [key, data] of collections) {
       await pool.query(

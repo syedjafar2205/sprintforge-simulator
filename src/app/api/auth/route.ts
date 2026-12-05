@@ -7,7 +7,7 @@ import {
   signSessionToken,
   timingSafeSecretEquals,
 } from "../../../domain/security";
-import type { User } from "../../../domain/types";
+import type { Institution, User } from "../../../domain/types";
 import {
   hydrateStoreFromPostgres,
   listInstitutions,
@@ -15,6 +15,7 @@ import {
   loginInstitute,
   loginStudent,
   registerStudent,
+  submitInstituteApplication,
 } from "../../../repositories/store";
 
 const COOKIE_OPTIONS = {
@@ -28,6 +29,12 @@ const COOKIE_OPTIONS = {
 function stripPassword(user: User): Omit<User, "passwordHash"> {
   const safe = { ...user };
   delete safe.passwordHash;
+  return safe;
+}
+
+function stripInstPassword(inst: Institution): Omit<Institution, "adminPasswordHash"> {
+  const safe = { ...inst };
+  delete safe.adminPasswordHash;
   return safe;
 }
 
@@ -65,7 +72,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       authenticated: true,
       type: "institute",
-      institution,
+      institution: stripInstPassword(institution),
     });
   }
 
@@ -87,6 +94,7 @@ export async function POST(request: Request) {
         | "register_student"
         | "login_student"
         | "login_institute"
+        | "apply_institute"
         | "demo_login"
         | "login_superadmin"
         | "logout";
@@ -96,6 +104,11 @@ export async function POST(request: Request) {
       githubUsername?: string;
       institutionCode?: string;
       adminEmail?: string;
+      institutionName?: string;
+      contactName?: string;
+      contactPhone?: string;
+      city?: string;
+      requestedSeats?: number;
       userId?: string;
       secret?: string;
     };
@@ -197,18 +210,47 @@ export async function POST(request: Request) {
       return res;
     }
 
-    if (body.action === "login_institute") {
-      if (!body.institutionCode || !body.adminEmail) {
+    if (body.action === "apply_institute") {
+      if (!body.institutionName || !body.adminEmail) {
         return NextResponse.json(
-          { error: "Institution code and admin email are required" },
+          { error: "College name and official admin email are required" },
+          { status: 400 }
+        );
+      }
+      if (!body.password || !isStrongPassword(body.password)) {
+        return NextResponse.json(
+          {
+            error:
+              "Admin password must be at least 8 characters and include a letter and a number.",
+          },
+          { status: 400 }
+        );
+      }
+      const application = submitInstituteApplication({
+        institutionName: body.institutionName,
+        adminEmail: body.adminEmail,
+        contactName: body.contactName ?? "Placement Officer",
+        contactPhone: body.contactPhone ?? "",
+        city: body.city ?? "",
+        requestedSeats: body.requestedSeats,
+        password: body.password,
+      });
+      return NextResponse.json({ ok: true, application }, { status: 201 });
+    }
+
+    if (body.action === "login_institute") {
+      if (!body.institutionCode || !body.adminEmail || !body.password) {
+        return NextResponse.json(
+          { error: "Institution code, admin email, and admin password are required" },
           { status: 400 }
         );
       }
       const institution = loginInstitute({
         code: body.institutionCode,
         adminEmail: body.adminEmail,
+        password: body.password,
       });
-      const res = NextResponse.json({ institution });
+      const res = NextResponse.json({ institution: stripInstPassword(institution) });
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: institution.id, type: "institute" }),

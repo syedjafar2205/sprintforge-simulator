@@ -44,9 +44,17 @@ export default function LobbyPage() {
   const [studentInstCode, setStudentInstCode] = useState("");
   const [showDemoOptions, setShowDemoOptions] = useState(false);
 
-  // Institute Login fields (provisioned by company)
+  // Institute Login / Campus Pilot Application fields
+  const [instTab, setInstTab] = useState<"login" | "apply">("login");
   const [instCode, setInstCode] = useState("");
   const [instEmail, setInstEmail] = useState("");
+  const [instPassword, setInstPassword] = useState("");
+  const [applyCollegeName, setApplyCollegeName] = useState("");
+  const [applyContactName, setApplyContactName] = useState("");
+  const [applyPhone, setApplyPhone] = useState("");
+  const [applyCity, setApplyCity] = useState("");
+  const [applySeats, setApplySeats] = useState("100");
+  const [applySuccess, setApplySuccess] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [loginRequiredNotice, setLoginRequiredNotice] = useState(false);
 
@@ -228,6 +236,7 @@ export default function LobbyPage() {
         action: "login_institute",
         institutionCode: instCode,
         adminEmail: instEmail,
+        password: instPassword,
       }),
     });
     const data = (await res.json()) as {
@@ -243,6 +252,39 @@ export default function LobbyPage() {
       JSON.stringify(data.institution)
     );
     router.push("/institute");
+  }
+
+  async function handleInstituteApply(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    setApplySuccess(null);
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "apply_institute",
+        institutionName: applyCollegeName,
+        adminEmail: instEmail,
+        contactName: applyContactName,
+        contactPhone: applyPhone,
+        city: applyCity,
+        requestedSeats: Number(applySeats) || 100,
+        password: instPassword,
+      }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok) {
+      setAuthError(data.error ?? "Could not submit campus application");
+      return;
+    }
+    setApplySuccess(
+      "Campus Pilot application received! Our team will verify your institution and share your active Campus Code shortly."
+    );
+    setApplyCollegeName("");
+    setApplyContactName("");
+    setApplyPhone("");
+    setApplyCity("");
+    setInstPassword("");
   }
 
   async function handleDemoStudent(userId: "u-real-demo" | "u-fe-1") {
@@ -598,52 +640,187 @@ export default function LobbyPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="border-b border-[var(--line-soft)] pb-3">
-                    <h2 className="headline text-xl">Institute Login</h2>
-                    <p className="text-xs text-[var(--ink-2)] mt-1">
-                      Institute accounts are provisioned by our company. Sign in
-                      to view all projects and sprint progress.
-                    </p>
+                  <div className="flex gap-2 border-b border-[var(--line-soft)] pb-3">
+                    <Button
+                      size="sm"
+                      variant={instTab === "login" ? "primary" : "default"}
+                      onClick={() => {
+                        setInstTab("login");
+                        setAuthError(null);
+                        setApplySuccess(null);
+                      }}
+                      className="flex-1"
+                    >
+                      Sign In
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={instTab === "apply" ? "primary" : "default"}
+                      onClick={() => {
+                        setInstTab("apply");
+                        setAuthError(null);
+                        setApplySuccess(null);
+                      }}
+                      className="flex-1"
+                    >
+                      Apply for Campus Pilot
+                    </Button>
                   </div>
 
-                  <form onSubmit={handleInstituteLogin} className="space-y-3">
-                    <div className="space-y-1">
-                      <Label htmlFor="inst-code">Institution Code</Label>
-                      <Input
-                        id="inst-code"
-                        placeholder="e.g., VIT-2026"
-                        value={instCode}
-                        onChange={(e) => setInstCode(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="inst-email">Admin Email</Label>
-                      <Input
-                        id="inst-email"
-                        type="email"
-                        placeholder="placement@vit.ac.in"
-                        value={instEmail}
-                        onChange={(e) => setInstEmail(e.target.value)}
-                        required
-                      />
-                    </div>
-                    {authError && (
-                      <p className="text-xs font-bold text-[var(--danger)]">
-                        {authError}
-                      </p>
-                    )}
-                    <Button
-                      type="submit"
-                      variant="accent"
-                      accentColor="lavender"
-                      size="lg"
-                      className="w-full"
-                    >
-                      View Projects &amp; Sprint Progress
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </form>
+                  {instTab === "login" ? (
+                    <form onSubmit={handleInstituteLogin} className="space-y-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="inst-code">Institution Code</Label>
+                        <Input
+                          id="inst-code"
+                          placeholder="e.g., ANNA-2026"
+                          value={instCode}
+                          onChange={(e) => setInstCode(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="inst-email">Placement / Admin Email</Label>
+                        <Input
+                          id="inst-email"
+                          type="email"
+                          placeholder="tpo@college.ac.in"
+                          value={instEmail}
+                          onChange={(e) => setInstEmail(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="inst-pass">Admin Password</Label>
+                        <Input
+                          id="inst-pass"
+                          type="password"
+                          placeholder="Enter institute admin password"
+                          value={instPassword}
+                          onChange={(e) => setInstPassword(e.target.value)}
+                          required
+                        />
+                      </div>
+                      {authError && (
+                        <p className="text-xs font-bold text-[var(--danger)]">
+                          {authError}
+                        </p>
+                      )}
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        accentColor="lavender"
+                        size="lg"
+                        className="w-full"
+                      >
+                        Sign In to Institute Hub
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleInstituteApply} className="space-y-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="app-college">College / Institute Name</Label>
+                        <Input
+                          id="app-college"
+                          placeholder="e.g., Anna University"
+                          value={applyCollegeName}
+                          onChange={(e) => setApplyCollegeName(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="space-y-1">
+                          <Label htmlFor="app-email">Official Admin Email</Label>
+                          <Input
+                            id="app-email"
+                            type="email"
+                            placeholder="tpo@annauniv.ac.in"
+                            value={instEmail}
+                            onChange={(e) => setInstEmail(e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="app-city">City</Label>
+                          <Input
+                            id="app-city"
+                            placeholder="Chennai"
+                            value={applyCity}
+                            onChange={(e) => setApplyCity(e.target.value)}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="space-y-1">
+                          <Label htmlFor="app-contact">TPO / HOD Name</Label>
+                          <Input
+                            id="app-contact"
+                            placeholder="Dr. Ramesh"
+                            value={applyContactName}
+                            onChange={(e) => setApplyContactName(e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="app-phone">Phone / WhatsApp</Label>
+                          <Input
+                            id="app-phone"
+                            placeholder="+91 98765 43210"
+                            value={applyPhone}
+                            onChange={(e) => setApplyPhone(e.target.value)}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="space-y-1">
+                          <Label htmlFor="app-seats">Expected Students</Label>
+                          <Input
+                            id="app-seats"
+                            type="number"
+                            min={14}
+                            value={applySeats}
+                            onChange={(e) => setApplySeats(e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="app-pass">Create Admin Password</Label>
+                          <Input
+                            id="app-pass"
+                            type="password"
+                            minLength={8}
+                            placeholder="Min 8 chars (letter + digit)"
+                            value={instPassword}
+                            onChange={(e) => setInstPassword(e.target.value)}
+                            required
+                          />
+                        </div>
+                      </div>
+                      {authError && (
+                        <p className="text-xs font-bold text-[var(--danger)]">
+                          {authError}
+                        </p>
+                      )}
+                      {applySuccess && (
+                        <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">
+                          {applySuccess}
+                        </Card>
+                      )}
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        accentColor="acid"
+                        size="lg"
+                        className="w-full"
+                      >
+                        Request Campus Pilot License
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </form>
+                  )}
                 </div>
               )}
               <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-3)]">

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addMentorFeedback,
   addStandup,
+  approveInstituteApplication,
   approveSubtaskPeerReview,
   closeActiveSprint,
   createGroup,
@@ -9,6 +10,7 @@ import {
   getGroupWorkspace,
   getInstituteDashboard,
   getPortfolioByUsername,
+  getRecruiterShortlistByCode,
   joinGroupWithRole,
   loginInstitute,
   loginOrRegisterUser,
@@ -16,6 +18,7 @@ import {
   registerStudent,
   reportSubtaskBug,
   resetStoreForTests,
+  submitInstituteApplication,
   submitSprintDemo,
   submitSubtaskArtifact,
   triggerSubtaskFallback,
@@ -173,5 +176,60 @@ describe("Store & end-to-end sprint workflow", () => {
     const dash = getInstituteDashboard(inst.id);
     expect(dash.projects.length).toBeGreaterThanOrEqual(1);
     expect(dash.students.some((s) => s.email === "riya@vit.ac.in")).toBe(true);
+  });
+
+  it("supports Campus Pilot application, Super-Admin approval, password-locked Institute login, and Recruiter Shortlist", () => {
+    resetStoreForTests();
+
+    const app = submitInstituteApplication({
+      institutionName: "Anna University",
+      adminEmail: "tpo@annauniv.ac.in",
+      contactName: "Dr. Ramesh",
+      contactPhone: "9876543210",
+      city: "Chennai",
+      requestedSeats: 14,
+      password: "AnnaSecret99",
+    });
+    expect(app.status).toBe("pending");
+
+    const approved = approveInstituteApplication({
+      applicationId: app.id,
+      code: "ANNA-2026",
+      seatLimit: 14,
+    });
+    expect(approved.code).toBe("ANNA-2026");
+
+    // Wrong password must fail
+    expect(() =>
+      loginInstitute({
+        code: "ANNA-2026",
+        adminEmail: "tpo@annauniv.ac.in",
+        password: "WrongPassword1",
+      })
+    ).toThrow(/incorrect institute admin password/i);
+
+    // Correct password succeeds
+    const loggedIn = loginInstitute({
+      code: "ANNA-2026",
+      adminEmail: "tpo@annauniv.ac.in",
+      password: "AnnaSecret99",
+    });
+    expect(loggedIn.id).toBe(approved.id);
+
+    // Register a student under ANNA-2026 and verify Recruiter Shortlist Room
+    registerStudent({
+      name: "Meenakshi Sundaram",
+      email: "meenakshi@annauniv.ac.in",
+      institutionCode: "ANNA-2026",
+      githubUsername: "meenakshi_dev",
+      password: "StudentPass99",
+    });
+
+    const shortlist = getRecruiterShortlistByCode("ANNA-2026");
+    expect(shortlist).not.toBeNull();
+    expect(shortlist?.institutionName).toBe("Anna University");
+    expect(
+      shortlist?.candidates.some((c) => c.githubUsername === "meenakshi_dev")
+    ).toBe(true);
   });
 });

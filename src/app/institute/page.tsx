@@ -9,6 +9,7 @@ import {
   Building2,
   Download,
   FolderKanban,
+  Link2,
   LogOut,
   MessageSquarePlus,
   Search,
@@ -83,6 +84,17 @@ export default function InstituteDashboardPage() {
   // Faculty Note Modal/Inline state
   const [noteTargetId, setNoteTargetId] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
+  const [copiedRecruiterLink, setCopiedRecruiterLink] = useState(false);
+
+  function handleCopyRecruiterLink() {
+    if (!data?.institution.code) return;
+    const url = `${window.location.origin}/recruiter/${data.institution.code}`;
+    if (navigator.clipboard) {
+      void navigator.clipboard.writeText(url);
+    }
+    setCopiedRecruiterLink(true);
+    setTimeout(() => setCopiedRecruiterLink(false), 2500);
+  }
 
   const loadDashboard = useCallback(
     async (
@@ -248,7 +260,16 @@ export default function InstituteDashboardPage() {
             <Mark color="yellow">Code: {data.institution.code}</Mark>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="accent"
+            accentColor="acid"
+            onClick={handleCopyRecruiterLink}
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            {copiedRecruiterLink ? "Recruiter Link Copied!" : "Copy Recruiter Link"}
+          </Button>
           <Button size="sm" onClick={() => void handleExportPlacementCsv()}>
             <Download className="h-3.5 w-3.5" />
             Export Placement CSV

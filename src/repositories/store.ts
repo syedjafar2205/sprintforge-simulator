@@ -41,6 +41,7 @@ import type {
   CiStatus,
   Group,
   GroupMembership,
+  InstituteApplication,
   Institution,
   MentorFeedback,
   RoleId,
@@ -76,6 +77,7 @@ interface StoreState {
   feedbacks: MentorFeedback[];
   studentProgress: Record<string, StudentProgress>;
   notifications: AppNotification[];
+  instituteApplications?: InstituteApplication[];
 }
 
 function createSeedState(): StoreState {
@@ -266,6 +268,7 @@ function createSeedState(): StoreState {
         createdAt: "2026-12-05T09:00:00Z",
       },
     ],
+    instituteApplications: [],
   };
 }
 
@@ -627,7 +630,14 @@ export function loginStudent(email: string, password?: string): User {
 export function loginInstitute(input: {
   code: string;
   adminEmail: string;
+  password?: string;
 }): Institution {
+  const lockKey = `inst:${input.adminEmail.trim().toLowerCase()}`;
+  if (isAccountLocked(lockKey)) {
+    throw new Error(
+      "Institute login temporarily locked after 5 failed attempts. Try again in 5 minutes."
+    );
+  }
   const state = getState();
   const inst = state.institutions.find(
     (i) =>
@@ -635,10 +645,23 @@ export function loginInstitute(input: {
       i.adminEmail.toLowerCase() === input.adminEmail.trim().toLowerCase()
   );
   if (!inst) {
+    recordFailedLogin(lockKey);
     throw new Error(
-      "Invalid institution code or admin email. Institutions are provisioned by SprintForge."
+      "Invalid institution code or admin email. Apply for a Campus Pilot if your college is not yet provisioned."
     );
   }
+  if (
+    inst.adminPasswordHash &&
+    (!input.password || !verifyPassword(input.password, inst.adminPasswordHash))
+  ) {
+    recordFailedLogin(lockKey);
+    throw new Error("Incorrect institute admin password.");
+  }
+  if (!inst.adminPasswordHash && input.password && input.password.length >= 6) {
+    inst.adminPasswordHash = hashPassword(input.password);
+    persistState(state);
+  }
+  clearFailedLogins(lockKey);
   return inst;
 }
 
@@ -1340,19 +1363,37 @@ export function getSuperAdminOverview() {
         (u.institutionId === inst.id || u.college === inst.name)
     ).length;
     const squadCount = state.groups.filter((g) => g.institutionId === inst.id).length;
+    const safeInst = { ...inst };
+    delete safeInst.adminPasswordHash;
     return {
-      ...inst,
+      ...safeInst,
       seatLimit: inst.seatLimit ?? 500,
       planName: inst.planName ?? "Enterprise Campus",
+      hasPassword: Boolean(inst.adminPasswordHash),
       studentCount,
       squadCount,
     };
   });
 
+  const applications = (state.instituteApplications ?? []).map((app) => ({
+    id: app.id,
+    institutionName: app.institutionName,
+    adminEmail: app.adminEmail,
+    contactName: app.contactName,
+    contactPhone: app.contactPhone,
+    city: app.city,
+    requestedSeats: app.requestedSeats,
+    status: app.status,
+    approvedCode: app.approvedCode,
+    createdAt: app.createdAt,
+  }));
+
   return {
     totalInstitutions: institutions.length,
     totalStudents: state.users.filter((u) => u.userType === "student").length,
     totalSquads: state.groups.length,
+    pendingApplicationsCount: applications.filter((a) => a.status === "pending").length,
+    applications,
     institutions,
   };
 }
@@ -1364,6 +1405,9 @@ export function createCommercialInstitution(input: {
   city: string;
   seatLimit?: number;
   planName?: string;
+  adminPassword?: string;
+  contactName?: string;
+  contactPhone?: string;
 }): Institution {
   const state = getState();
   const cleanCode = input.code.trim().toUpperCase();
@@ -1385,10 +1429,190 @@ export function createCommercialInstitution(input: {
     city: input.city.trim() || "India",
     seatLimit: Math.max(10, Number(input.seatLimit) || 500),
     planName: input.planName?.trim() || "Commercial Campus License",
+    adminPasswordHash: input.adminPassword
+      ? hashPassword(input.adminPassword)
+      : undefined,
+    contactName: input.contactName?.trim(),
+    contactPhone: input.contactPhone?.trim(),
   };
   state.institutions.push(inst);
   persistState(state);
   return inst;
+}
+
+export function submitInstituteApplication(input: {
+  institutionName: string;
+  adminEmail: string;
+  contactName: string;
+  contactPhone: string;
+  city: string;
+  requestedSeats?: number;
+  password: string;
+}): Omit<InstituteApplication, "adminPasswordHash"> {
+  const state = getState();
+  if (!state.instituteApplications) {
+    state.instituteApplications = [];
+  }
+  const cleanEmail = input.adminEmail.trim().toLowerCase();
+  if (!input.institutionName.trim() || !cleanEmail.includes("@")) {
+    throw new Error("Institution name and official email are required");
+  }
+  const existingPending = state.instituteApplications.find(
+    (a) => a.adminEmail.toLowerCase() === cleanEmail && a.status === "pending"
+  );
+  if (existingPending) {
+    throw new Error(
+      "An application with this email is already pending review."
+    );
+  }
+
+  const app: InstituteApplication = {
+    id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    institutionName: input.institutionName.trim(),
+    adminEmail: cleanEmail,
+    contactName: input.contactName.trim() || "Placement Cell",
+    contactPhone: input.contactPhone.trim() || "N/A",
+    city: input.city.trim() || "India",
+    requestedSeats: Math.max(14, Math.min(10000, Number(input.requestedSeats) || 100)),
+    adminPasswordHash: hashPassword(input.password),
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+  state.instituteApplications.unshift(app);
+  persistState(state);
+
+  const safe = { ...app };
+  delete (safe as Partial<InstituteApplication>).adminPasswordHash;
+  return safe;
+}
+
+export function approveInstituteApplication(input: {
+  applicationId: string;
+  code: string;
+  seatLimit?: number;
+  planName?: string;
+}): Institution {
+  const state = getState();
+  const app = (state.instituteApplications ?? []).find(
+    (a) => a.id === input.applicationId
+  );
+  if (!app) throw new Error("Application not found");
+  if (app.status === "approved") {
+    throw new Error("Application is already approved");
+  }
+
+  const cleanCode = input.code.trim().toUpperCase();
+  if (!cleanCode) throw new Error("Institution code is required");
+  if (state.institutions.some((i) => i.code.toUpperCase() === cleanCode)) {
+    throw new Error(`Institution code "${cleanCode}" is already in use`);
+  }
+
+  const inst: Institution = {
+    id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    name: app.institutionName,
+    code: cleanCode,
+    adminEmail: app.adminEmail,
+    city: app.city,
+    seatLimit: Math.max(14, Number(input.seatLimit) || app.requestedSeats || 14),
+    planName: input.planName?.trim() || "Approved Campus Pilot",
+    adminPasswordHash: app.adminPasswordHash,
+    contactName: app.contactName,
+    contactPhone: app.contactPhone,
+  };
+
+  state.institutions.push(inst);
+  app.status = "approved";
+  app.approvedCode = cleanCode;
+  persistState(state);
+  return inst;
+}
+
+export function rejectInstituteApplication(applicationId: string): void {
+  const state = getState();
+  const app = (state.instituteApplications ?? []).find(
+    (a) => a.id === applicationId
+  );
+  if (!app) throw new Error("Application not found");
+  app.status = "rejected";
+  persistState(state);
+}
+
+export interface RecruiterShortlistCandidate {
+  name: string;
+  githubUsername: string;
+  graduationYear: number;
+  roleId: RoleId;
+  roleName: string;
+  roleColor: Institution["city"] extends string ? typeof ROLE_CATALOG[RoleId]["color"] : never;
+  projectNumber: number;
+  rolesCovered: number;
+  completedTasksCount: number;
+  reliabilityScore: number;
+}
+
+export function getRecruiterShortlistByCode(code: string): {
+  institutionName: string;
+  institutionCode: string;
+  city: string;
+  candidates: RecruiterShortlistCandidate[];
+} | null {
+  const state = getState();
+  const cleanCode = code.trim().toUpperCase();
+  const inst = state.institutions.find(
+    (i) => i.code.toUpperCase() === cleanCode
+  );
+  if (!inst) return null;
+
+  const students = state.users.filter(
+    (u) =>
+      u.userType === "student" &&
+      !u.isSandboxTester &&
+      (u.institutionId === inst.id || u.college === inst.name)
+  );
+
+  const candidates: RecruiterShortlistCandidate[] = students.map((u) => {
+    const prog = state.studentProgress[u.id];
+    const projectNumber = prog?.projectNumber ?? 1;
+    const roleId = prog?.roleId ?? "backend";
+    const rolesCovered = Math.min(14, Math.max(1, projectNumber));
+    const completedTasksCount = prog
+      ? prog.tasks.filter((t) => t.status === "completed").length
+      : 0;
+    const missedCount = prog
+      ? getVisibleDailyState(prog).missedTasks.length
+      : 0;
+    const reliabilityScore = Math.max(
+      70,
+      Math.min(100, 100 - missedCount * 5)
+    );
+
+    return {
+      name: u.name,
+      githubUsername: u.githubUsername,
+      graduationYear: u.graduationYear,
+      roleId,
+      roleName: ROLE_CATALOG[roleId].name,
+      roleColor: ROLE_CATALOG[roleId].color,
+      projectNumber,
+      rolesCovered,
+      completedTasksCount,
+      reliabilityScore,
+    };
+  });
+
+  candidates.sort(
+    (a, b) =>
+      b.projectNumber - a.projectNumber ||
+      b.completedTasksCount - a.completedTasksCount ||
+      b.reliabilityScore - a.reliabilityScore
+  );
+
+  return {
+    institutionName: inst.name,
+    institutionCode: inst.code,
+    city: inst.city,
+    candidates,
+  };
 }
 
 export function persistSingleStudentProgress(userId: string): void {

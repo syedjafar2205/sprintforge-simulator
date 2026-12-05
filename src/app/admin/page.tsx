@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, KeyRound, LogOut, Plus, ShieldCheck } from "lucide-react";
+import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, ShieldCheck, XCircle } from "lucide-react";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 
 interface AdminInstitutionRow {
@@ -13,15 +13,43 @@ interface AdminInstitutionRow {
   city: string;
   seatLimit: number;
   planName: string;
+  hasPassword?: boolean;
   studentCount: number;
   squadCount: number;
+}
+
+interface AdminApplicationRow {
+  id: string;
+  institutionName: string;
+  adminEmail: string;
+  contactName: string;
+  contactPhone: string;
+  city: string;
+  requestedSeats: number;
+  status: "pending" | "approved" | "rejected";
+  approvedCode?: string;
+  createdAt: string;
 }
 
 interface AdminOverview {
   totalInstitutions: number;
   totalStudents: number;
   totalSquads: number;
+  pendingApplicationsCount: number;
+  applications: AdminApplicationRow[];
   institutions: AdminInstitutionRow[];
+}
+
+function suggestCode(collegeName: string): string {
+  const prefix = collegeName
+    .replace(/[^a-zA-Z0-9\s]/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 5);
+  return `${prefix.length >= 3 ? prefix : collegeName.slice(0, 4).toUpperCase()}-2026`;
 }
 
 export default function SuperAdminPage() {
@@ -30,10 +58,16 @@ export default function SuperAdminPage() {
   const [secret, setSecret] = useState("");
   const [authErr, setAuthErr] = useState<string | null>(null);
 
-  // Create new commercial college license
+  // Per-application editable code & seat overrides
+  const [approvalDrafts, setApprovalDrafts] = useState<
+    Record<string, { code: string; seats: string }>
+  >({});
+
+  // Manual commercial college provisioning
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
   const [city, setCity] = useState("");
   const [seatLimit, setSeatLimit] = useState("500");
   const [planName, setPlanName] = useState("Commercial Campus License");
@@ -45,6 +79,16 @@ export default function SuperAdminPage() {
       const json = (await res.json()) as AdminOverview;
       setOverview(json);
       setAuthorized(true);
+      const drafts: Record<string, { code: string; seats: string }> = {};
+      for (const app of json.applications ?? []) {
+        if (app.status === "pending") {
+          drafts[app.id] = {
+            code: suggestCode(app.institutionName),
+            seats: String(app.requestedSeats || 14),
+          };
+        }
+      }
+      setApprovalDrafts(drafts);
     } else {
       setAuthorized(false);
     }
@@ -78,9 +122,11 @@ export default function SuperAdminPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        action: "create_institution",
         name,
         code,
         adminEmail,
+        adminPassword,
         city,
         seatLimit: Number(seatLimit) || 500,
         planName,
@@ -102,7 +148,53 @@ export default function SuperAdminPage() {
     setName("");
     setCode("");
     setAdminEmail("");
+    setAdminPassword("");
     setCity("");
+  }
+
+  async function handleApproveApp(appId: string) {
+    setNotice(null);
+    const draft = approvalDrafts[appId];
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "approve_application",
+        applicationId: appId,
+        code: draft?.code ?? "CAMPUS-2026",
+        seatLimit: Number(draft?.seats) || 14,
+        planName: Number(draft?.seats) <= 20 ? "14-Seat Campus Pilot" : "Commercial Campus License",
+      }),
+    });
+    const json = (await res.json()) as {
+      institution?: { name: string; code: string; adminEmail: string };
+      overview?: AdminOverview;
+      error?: string;
+    };
+    if (!res.ok) {
+      setNotice(json.error ?? "Approval failed");
+      return;
+    }
+    if (json.overview) setOverview(json.overview);
+    setNotice(
+      `Approved ${json.institution?.name}! Active Code: ${json.institution?.code} (share with ${json.institution?.adminEmail})`
+    );
+  }
+
+  async function handleRejectApp(appId: string) {
+    setNotice(null);
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "reject_application",
+        applicationId: appId,
+      }),
+    });
+    const json = (await res.json()) as { overview?: AdminOverview };
+    if (res.ok && json.overview) {
+      setOverview(json.overview);
+    }
   }
 
   async function handleLogout() {
@@ -114,6 +206,10 @@ export default function SuperAdminPage() {
     setAuthorized(false);
     setOverview(null);
   }
+
+  const pendingApps = (overview?.applications ?? []).filter(
+    (a) => a.status === "pending"
+  );
 
   return (
     <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col">
@@ -152,7 +248,7 @@ export default function SuperAdminPage() {
               <h1 className="headline text-2xl">Super-Admin Sign In</h1>
               <p className="text-xs text-[var(--ink-2)]">
                 Enter your <code>ADMIN_SECRET</code> (or <code>SESSION_SECRET</code>)
-                to provision commercial college licenses and seat caps.
+                to approve campus pilot requests and provision commercial college licenses.
               </p>
             </div>
             <form onSubmit={handleLogin} className="space-y-3">
@@ -175,9 +271,15 @@ export default function SuperAdminPage() {
           <>
             <Card variant="accent" accentColor="yellow" className="p-6 space-y-4">
               <h1 className="display text-3xl">
-                Commercial Licensing &amp; Institution Provisioning
+                Commercial Licensing &amp; Campus Approvals
               </h1>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Card className="p-4 text-center">
+                  <Label>Pending Requests</Label>
+                  <p className="display text-3xl mt-1 text-[var(--accent)]">
+                    {overview?.pendingApplicationsCount ?? 0}
+                  </p>
+                </Card>
                 <Card className="p-4 text-center">
                   <Label>Licensed Colleges</Label>
                   <p className="display text-3xl mt-1">
@@ -199,11 +301,112 @@ export default function SuperAdminPage() {
               </div>
             </Card>
 
+            {notice && (
+              <Card variant="accent" accentColor="acid" className="p-3.5 text-xs font-extrabold">
+                {notice}
+              </Card>
+            )}
+
+            {/* Pending Campus Pilot Applications Queue */}
+            <Card className="p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" />
+                    Inbound College Leads ({pendingApps.length})
+                  </Label>
+                  <h2 className="headline text-xl mt-0.5">
+                    Pending Campus Pilot Applications
+                  </h2>
+                </div>
+              </div>
+
+              {pendingApps.length === 0 ? (
+                <p className="text-xs text-[var(--ink-3)]">
+                  No pending college applications right now. Colleges applying on the login page appear here for 1-click approval.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {pendingApps.map((app) => {
+                    const draft = approvalDrafts[app.id] ?? {
+                      code: suggestCode(app.institutionName),
+                      seats: String(app.requestedSeats),
+                    };
+                    return (
+                      <Card
+                        key={app.id}
+                        variant="flat"
+                        className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                      >
+                        <div className="space-y-1">
+                          <h3 className="text-base font-extrabold">
+                            {app.institutionName} ({app.city})
+                          </h3>
+                          <p className="text-xs text-[var(--ink-2)]">
+                            <strong>{app.contactName}</strong> · {app.adminEmail} ·{" "}
+                            Phone: <strong>{app.contactPhone}</strong> · Requested:{" "}
+                            <strong>{app.requestedSeats} seats</strong>
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-end gap-2">
+                          <div className="space-y-1">
+                            <Label>Assign Code</Label>
+                            <Input
+                              value={draft.code}
+                              onChange={(e) =>
+                                setApprovalDrafts((prev) => ({
+                                  ...prev,
+                                  [app.id]: { ...draft, code: e.target.value },
+                                }))
+                              }
+                              className="!h-9 text-xs w-36"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label>Seat Cap</Label>
+                            <Input
+                              type="number"
+                              min={14}
+                              value={draft.seats}
+                              onChange={(e) =>
+                                setApprovalDrafts((prev) => ({
+                                  ...prev,
+                                  [app.id]: { ...draft, seats: e.target.value },
+                                }))
+                              }
+                              className="!h-9 text-xs w-24"
+                            />
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="accent"
+                            accentColor="acid"
+                            onClick={() => void handleApproveApp(app.id)}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Approve &amp; Activate
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => void handleRejectApp(app.id)}
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Reject
+                          </Button>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+
+            {/* Manual Direct License Provisioning */}
             <Card className="p-5 space-y-4">
               <div>
-                <Label>Onboard Paying College / Bootcamp</Label>
+                <Label>Direct B2B Onboarding</Label>
                 <h2 className="headline text-xl mt-0.5">
-                  Provision New Institution License
+                  Provision New Institution License Manually
                 </h2>
               </div>
               <form
@@ -239,6 +442,17 @@ export default function SuperAdminPage() {
                   />
                 </div>
                 <div className="space-y-1">
+                  <Label>Admin Password</Label>
+                  <Input
+                    type="password"
+                    minLength={8}
+                    placeholder="Set institute password"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
                   <Label>City</Label>
                   <Input
                     placeholder="e.g., Chennai"
@@ -248,21 +462,13 @@ export default function SuperAdminPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Licensed Seat Cap</Label>
-                  <Input
-                    type="number"
-                    min={10}
-                    value={seatLimit}
-                    onChange={(e) => setSeatLimit(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Plan Tier</Label>
+                  <Label>Seat Cap &amp; Create</Label>
                   <div className="flex gap-2">
                     <Input
-                      value={planName}
-                      onChange={(e) => setPlanName(e.target.value)}
+                      type="number"
+                      min={14}
+                      value={seatLimit}
+                      onChange={(e) => setSeatLimit(e.target.value)}
                       required
                     />
                     <Button type="submit" variant="primary" className="shrink-0">
@@ -272,11 +478,6 @@ export default function SuperAdminPage() {
                   </div>
                 </div>
               </form>
-              {notice && (
-                <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">
-                  {notice}
-                </Card>
-              )}
             </Card>
 
             <section className="space-y-3">
@@ -297,7 +498,7 @@ export default function SuperAdminPage() {
                       {inst.name} ({inst.city})
                     </h3>
                     <p className="text-xs text-[var(--ink-2)]">
-                      Admin Login: <strong>{inst.adminEmail}</strong> · Plan:{" "}
+                      Admin: <strong>{inst.adminEmail}</strong> · Plan:{" "}
                       {inst.planName} · Squads: {inst.squadCount}
                     </p>
                   </Card>

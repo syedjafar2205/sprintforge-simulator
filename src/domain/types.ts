@@ -24,6 +24,23 @@ export interface Institution {
   city: string;
   seatLimit?: number;
   planName?: string;
+  adminPasswordHash?: string;
+  contactName?: string;
+  contactPhone?: string;
+}
+
+export interface InstituteApplication {
+  id: string;
+  institutionName: string;
+  adminEmail: string;
+  contactName: string;
+  contactPhone: string;
+  city: string;
+  requestedSeats: number;
+  adminPasswordHash: string;
+  status: "pending" | "approved" | "rejected";
+  approvedCode?: string;
+  createdAt: string;
 }
 
 export type JellykitAccent =

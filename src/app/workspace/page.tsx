@@ -685,6 +685,11 @@ function StrictRoleDailyWorkspaceContent() {
                 )}
 
                 <form onSubmit={handleSubmitTask} className="space-y-4">
+                  <Card variant="flat" className="p-3 bg-[var(--paper-2)] text-xs font-bold text-[var(--ink-2)]">
+                    Note: Don&apos;t use AI to copy answers. This is for your real
+                    learning—if you cheat here, you&apos;re only cheating yourself
+                    in real interviews.
+                  </Card>
                   {showCodeOrSqlEditor && activeSlot === "1" && progress.roleId !== "data_eng" && (
                     <div className="space-y-1">
                       <Label htmlFor="daily-pr">GitHub PR URL (Optional)</Label>

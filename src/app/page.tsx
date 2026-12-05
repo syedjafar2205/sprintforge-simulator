@@ -401,6 +401,10 @@ export default function LobbyPage() {
                         Register &amp; Enter
                         <ArrowRight className="h-4 w-4" />
                       </Button>
+                      <p className="text-[11px] font-bold text-[var(--ink-3)] text-center pt-1">
+                        Don&apos;t use AI to copy answers—if you cheat here,
+                        you&apos;re cheating yourself in real interviews.
+                      </p>
                     </form>
                   ) : (
                     <form onSubmit={handleStudentLogin} className="space-y-3">

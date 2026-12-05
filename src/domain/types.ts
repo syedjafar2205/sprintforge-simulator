@@ -75,6 +75,8 @@ export interface DailySubItem {
   id: string;
   label: string;
   promptHint: string;
+  steps: string[];
+  exampleFormat: string;
   status: "pending" | "completed";
   submittedPayload?: Record<string, unknown>;
 }

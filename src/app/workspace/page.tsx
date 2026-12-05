@@ -497,9 +497,9 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
           </Card>
         ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left: Today's Work + Missed Days + Locked Future Days */}
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          {/* Left (Sticky — eliminates empty space on scroll): Today's Work + Missed Days + 14-Day Calendar */}
+          <div className="space-y-4 lg:sticky lg:top-20">
             {/* Missed Days Catch-up */}
             {dailyState.missedTasks.length > 0 && (
               <Card className="p-4 space-y-3">
@@ -591,6 +591,40 @@ function StrictRoleDailyWorkspaceContent() {
                 Future days unlock strictly one day at a time on your next-day
                 login.
               </p>
+            </Card>
+
+            {/* 14-Day Sprint Calendar Grid (Sat/Sun Off) */}
+            <Card variant="flat" className="p-4 space-y-2.5">
+              <Label>14-Day Sprint Calendar (Sat/Sun Off)</Label>
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono">
+                {Array.from({ length: 14 }, (_, idx) => {
+                  const d = idx + 1;
+                  const isWknd = d === 6 || d === 7 || d === 13 || d === 14;
+                  const isToday = d === dailyState.currentCalendarDay;
+                  const taskForDay = progress.tasks.find((t) => t.calendarDay === d);
+                  const isDone = !isWknd && taskForDay?.status === "completed";
+                  return (
+                    <div
+                      key={d}
+                      className={`rounded-[var(--r-sm)] border px-1 py-1.5 font-bold ${
+                        isToday
+                          ? "border-[var(--ink)] bg-[var(--yellow)]"
+                          : isWknd
+                            ? "border-transparent bg-[var(--paper-2)] text-[var(--ink-3)]"
+                            : isDone
+                              ? "border-[var(--ink)] bg-[var(--acid)]"
+                              : "border-[var(--line-soft)] bg-[var(--surface)]"
+                      }`}
+                    >
+                      {isWknd ? "OFF" : `D${d}`}
+                    </div>
+                  );
+                })}
+              </div>
+              <Link href="/learn" className="btn press w-full !h-8 text-xs mt-1">
+                <BookOpen className="h-3.5 w-3.5" />
+                Open Zero-to-Hero Learning Hub
+              </Link>
             </Card>
 
             {/* Completed Days */}
@@ -726,6 +760,26 @@ function StrictRoleDailyWorkspaceContent() {
                       })}
                     </div>
                   </div>
+                )}
+
+                {/* Clear Step-by-Step Task Brief (What to Do + Exact Example) */}
+                {activeSubItem && (
+                  <Card variant="flat" className="p-4 space-y-2.5 border-2 border-[var(--ink)] bg-[var(--surface)]">
+                    <Label>How to Complete: {activeSubItem.label}</Label>
+                    <ol className="list-decimal pl-4 text-xs space-y-1 text-[var(--ink)]">
+                      {(activeSubItem.steps ?? []).map((st) => (
+                        <li key={st}>{st}</li>
+                      ))}
+                    </ol>
+                    {activeSubItem.exampleFormat && (
+                      <div className="pt-1">
+                        <span className="label text-[10px]">Example Expected Format:</span>
+                        <pre className="mt-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 text-[11px] font-mono whitespace-pre-wrap">
+                          {activeSubItem.exampleFormat}
+                        </pre>
+                      </div>
+                    )}
+                  </Card>
                 )}
 
                 {evalResult && !evalResult.passed && (

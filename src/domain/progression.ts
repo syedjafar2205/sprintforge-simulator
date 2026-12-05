@@ -315,10 +315,10 @@ function buildDailyLearnings(
 ): string[] {
   const roleName = ROLE_CATALOG[roleId].name;
   return [
-    `Core Concept (${difficulty}): Why "${focus}" matters in real ${roleName} production work.`,
-    `Edge-Case Thinking: How failures, invalid inputs, and timeouts affect ${focus}.`,
-    `Team Handoff: What upstream/downstream roles expect from your ${roleName} artifact on Day ${workingDay}.`,
-    `Interview Prep: How to explain "${focus}" in a 60-second STAR story during technical interviews.`,
+    `Core Engineering (${difficulty}): Why "${focus}" matters in real ${roleName} production systems.`,
+    `Failure & Edge-Case Thinking: How null/empty inputs, timeouts, and race conditions break ${focus}.`,
+    `AI / ML & LLM Connection: How modern teams apply LLMs, embeddings, or anomaly detection to automate ${focus}.`,
+    `Interview Readiness (Zero-Degree Proof): How to explain "${focus}" in 60 seconds with metrics (STAR format).`,
   ];
 }
 
@@ -332,25 +332,54 @@ function buildDailySubItems(
     {
       id: `${taskIdPrefix}-t1`,
       label: `1. Core Deliverable — ${focus}`,
-      promptHint: `Implement or draft the primary ${roleName} deliverable for ${focus}.`,
+      promptHint: `Build or write the primary ${roleName} deliverable for "${focus}".`,
+      steps: [
+        `Read the Live Real-Time Scenario card above carefully.`,
+        `Open the aligned Company Tool (Jira / Figma / DB / Postman / Sentry) if needed to inspect specs.`,
+        `Write your concrete ${roleName} output (code, SQL, test steps, or spec) below—avoid vague 1-line answers.`,
+      ],
+      exampleFormat:
+        roleId === "backend"
+          ? "export async function GET(req: Request) { if (!id) return Response.json({ error: 'Invalid' }, { status: 400 }); return Response.json({ ok: true }, { status: 200 }); }"
+          : roleId === "data_eng"
+            ? "CREATE TABLE orders (id UUID PRIMARY KEY, user_id UUID NOT NULL); CREATE INDEX idx_orders_user ON orders(user_id);"
+            : `Rule / Spec: Given valid input, when ${focus}, then return expected output and handle 400/error states.`,
       status: "pending",
     },
     {
       id: `${taskIdPrefix}-t2`,
       label: `2. Edge-Case & Failure Handling`,
-      promptHint: `Document or handle negative cases (0, empty, invalid, timeout, or error states).`,
+      promptHint: `Handle or test at least 1 negative/failure case (null, 0, timeout, 400/404).`,
+      steps: [
+        `Identify what happens if input is empty, 0, negative, or the network times out.`,
+        `Write how your solution rejects or recovers from that failure safely.`,
+      ],
+      exampleFormat:
+        "If input is null or stock === 0, return 400 Bad Request / disable button and show a clear error toast without crashing.",
       status: "pending",
     },
     {
       id: `${taskIdPrefix}-t3`,
       label: `3. Verification & Evidence`,
-      promptHint: `Attach expected vs actual verification, status codes, or PR/CI evidence.`,
+      promptHint: `Record Expected vs Actual result, HTTP status codes (200/400), or test assertions.`,
+      steps: [
+        `Test your work in the aligned tool (Postman / DB Studio / Figma / Sentry).`,
+        `Write down the exact Expected result vs Actual observed output.`,
+      ],
+      exampleFormat:
+        "Expected: 200 OK for valid payload and 400 on missing field. Actual: Verified both 200 and 400 responses in Postman.",
       status: "pending",
     },
     {
       id: `${taskIdPrefix}-t4`,
       label: `4. Interview Summary (STAR Note)`,
-      promptHint: `Write a 2-line interview-ready summary of what you built/verified and why.`,
+      promptHint: `Write a clear 2–3 sentence STAR summary you can say in an interview.`,
+      steps: [
+        `State the Situation/problem you faced today.`,
+        `State the Action you took and the measurable Result/impact.`,
+      ],
+      exampleFormat:
+        "Situation: Checkout failed with 500 on empty coupon. Action: Added boundary validation returning 400. Result: Eliminated 500 crashes and passed regression tests.",
       status: "pending",
     },
   ];

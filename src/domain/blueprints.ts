@@ -16,14 +16,14 @@ export interface ProjectTrack {
 export const PROJECT_TRACKS: ProjectTrack[] = [
   { id: "shopfast", name: "ShopFast Commerce", domain: "E-Commerce & Coupons", repoSlug: "shopfast" },
   { id: "fintrack", name: "FinTrack UPI Wallet", domain: "FinTech & Payments", repoSlug: "fintrack" },
+  { id: "ragbot", name: "SupportAI RAG Copilot", domain: "LLM & Vector Search (AI)", repoSlug: "ragbot" },
   { id: "medibook", name: "MediBook Clinic", domain: "Healthcare Scheduling", repoSlug: "medibook" },
+  { id: "mlfraud", name: "ShieldML Fraud Detector", domain: "Machine Learning & Risk (ML)", repoSlug: "mlfraud" },
   { id: "edustream", name: "EduStream LMS", domain: "EdTech & Video", repoSlug: "edustream" },
+  { id: "llmhire", name: "TalentLLM Resume Matcher", domain: "LLM Agents & Embeddings (AI)", repoSlug: "llmhire" },
   { id: "fleetops", name: "FleetOps Delivery", domain: "Logistics & Tracking", repoSlug: "fleetops" },
-  { id: "hirepulse", name: "HirePulse ATS", domain: "HR & Recruitment", repoSlug: "hirepulse" },
-  { id: "renteasy", name: "RentEasy PG", domain: "PropTech & Billing", repoSlug: "renteasy" },
-  { id: "agrolink", name: "AgroLink Supply", domain: "AgriTech Marketplace", repoSlug: "agrolink" },
-  { id: "eventpass", name: "EventPass Ticketing", domain: "Live Events & QR", repoSlug: "eventpass" },
-  { id: "docvault", name: "DocVault Health", domain: "Records & Encryption", repoSlug: "docvault" },
+  { id: "docvault", name: "DocVault Health AI", domain: "OCR, LLM Summary & Security", repoSlug: "docvault" },
+  { id: "eventpass", name: "EventPass Ticketing", domain: "High-Concurrency Events", repoSlug: "eventpass" },
 ];
 
 export interface PhaseTheme {

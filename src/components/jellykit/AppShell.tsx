@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, Bell, Kanban, Layers, Map, Menu, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Kanban, Layers, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { Label, Mark, ThemeToggle } from "./ui";
 
@@ -85,6 +85,12 @@ export function AppShell({
       label: "Company Tools",
       icon: Wrench,
       color: "orange",
+    },
+    {
+      href: "/learn",
+      label: "Learning Hub (AI/ML)",
+      icon: BookOpen,
+      color: "pink",
     },
     {
       href: `/portfolio/${portfolioUsername}`,

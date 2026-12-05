@@ -1,0 +1,449 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  FastForward,
+  Lock,
+  Send,
+} from "lucide-react";
+import { AppShell } from "../../components/jellykit/AppShell";
+import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
+import type {
+  DailyTask,
+  RoleDefinition,
+  StudentProgress,
+  User,
+} from "../../domain/types";
+
+interface DailyWorkspacePayload {
+  user: User;
+  progress: StudentProgress;
+  projectTrack: { id: string; name: string; domain: string; displayName: string };
+  roleDef: RoleDefinition;
+  dailyState: {
+    currentCalendarDay: number;
+    isTodayWeekend: boolean;
+    todayTask: DailyTask | null;
+    missedTasks: DailyTask[];
+    completedTasks: DailyTask[];
+    lockedCount: number;
+    totalWorkingDays: number;
+  };
+}
+
+export default function StrictRoleDailyWorkspacePage() {
+  const router = useRouter();
+  const [data, setData] = useState<DailyWorkspacePayload | null>(null);
+  const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
+  const [notes, setNotes] = useState("");
+  const [prUrl, setPrUrl] = useState(
+    "https://github.com/sprintforge-templates/shopfast/pull/12"
+  );
+  const [evalResult, setEvalResult] = useState<{
+    passed: boolean;
+    score: number;
+    errors: string[];
+    suggestions: string[];
+  } | null>(null);
+  const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadWorkspace = useCallback(async () => {
+    const saved = localStorage.getItem("sprintforge_user");
+    if (!saved) {
+      router.push("/");
+      return;
+    }
+    const user = JSON.parse(saved) as User;
+    const res = await fetch(`/api/daily?userId=${encodeURIComponent(user.id)}`);
+    if (res.ok) {
+      const json = (await res.json()) as DailyWorkspacePayload;
+      setData(json);
+      const firstActionable =
+        json.dailyState.missedTasks[0] ??
+        (json.dailyState.todayTask?.status !== "completed"
+          ? json.dailyState.todayTask
+          : null);
+      setSelectedTask(firstActionable);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    void loadWorkspace();
+  }, [loadWorkspace]);
+
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-[var(--paper)] flex items-center justify-center p-6">
+        <Card className="p-6 text-sm font-bold">Loading your role workspace...</Card>
+      </div>
+    );
+  }
+
+  const { user, progress, projectTrack, roleDef, dailyState } = data;
+  const isPrRole =
+    progress.roleId === "frontend" ||
+    progress.roleId === "backend" ||
+    progress.roleId === "auto_qa";
+
+  async function handleSubmitTask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedTask) return;
+    setBusy(true);
+    setEvalResult(null);
+    setBannerMsg(null);
+
+    try {
+      const res = await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "submit",
+          userId: user.id,
+          taskId: selectedTask.id,
+          ciStatus: isPrRole ? "passed" : "not_required",
+          payload: isPrRole ? { prUrl, notes } : { notes },
+        }),
+      });
+      const body = (await res.json()) as {
+        evaluation?: {
+          passed: boolean;
+          score: number;
+          errors: string[];
+          suggestions: string[];
+        };
+        advancedTo?: { projectNumber: number; sprintNumber: number; roleId: string };
+        workspace?: DailyWorkspacePayload;
+      };
+
+      if (body.evaluation) {
+        setEvalResult(body.evaluation);
+      }
+      if (body.advancedTo) {
+        setBannerMsg(
+          `Sprint completed! Advanced to Project ${body.advancedTo.projectNumber}/100 · Sprint ${body.advancedTo.sprintNumber}/5 (Role: ${body.advancedTo.roleId.toUpperCase()}).`
+        );
+      }
+      if (body.workspace) {
+        setData(body.workspace);
+        if (body.evaluation?.passed) {
+          setNotes("");
+          const nextActionable =
+            body.workspace.dailyState.missedTasks[0] ??
+            (body.workspace.dailyState.todayTask?.status !== "completed"
+              ? body.workspace.dailyState.todayTask
+              : null);
+          setSelectedTask(nextActionable);
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAdvanceDemoDay() {
+    setBusy(true);
+    setEvalResult(null);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "advance_demo_day", userId: user.id }),
+      });
+      const body = (await res.json()) as {
+        workspace?: DailyWorkspacePayload;
+        error?: string;
+      };
+      if (body.workspace) {
+        setData(body.workspace);
+        const nextActionable =
+          body.workspace.dailyState.missedTasks[0] ??
+          (body.workspace.dailyState.todayTask?.status !== "completed"
+            ? body.workspace.dailyState.todayTask
+            : null);
+        setSelectedTask(nextActionable);
+      } else if (body.error) {
+        setBannerMsg(body.error);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AppShell
+      groupName={projectTrack.displayName}
+      phaseNumber={progress.projectNumber}
+      sprintNumber={progress.sprintNumber}
+      activeRoleLabel={`${roleDef.name} (Strict Role View)`}
+      activeRoleColor={roleDef.color}
+      portfolioUsername={user.githubUsername}
+      headerRight={
+        user.isDemoAdvanceEnabled ? (
+          <Button
+            size="sm"
+            variant="accent"
+            accentColor="orange"
+            onClick={handleAdvanceDemoDay}
+            disabled={busy}
+          >
+            <FastForward className="h-3.5 w-3.5" />
+            Demo: Next Day (Day {dailyState.currentCalendarDay}/14)
+          </Button>
+        ) : (
+          <Mark color="surface">
+            <CalendarDays className="h-3 w-3" />
+            Day {dailyState.currentCalendarDay} / 14
+          </Mark>
+        )
+      }
+    >
+      <div className="space-y-6">
+        {/* Strict Role & Project Header */}
+        <Card variant="accent" accentColor={roleDef.color} className="p-6 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Mark color="surface">Project {progress.projectNumber} / 100</Mark>
+            <Mark color="yellow">Sprint {progress.sprintNumber} / 5 (2 Weeks)</Mark>
+            <Mark color="acid">
+              Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
+            </Mark>
+          </div>
+          <h1 className="display text-2xl sm:text-3xl">
+            {projectTrack.name} — {roleDef.name} Workspace
+          </h1>
+          <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+            You only see <strong>{roleDef.name}</strong> work. Complete all 10
+            working days to finish Sprint {progress.sprintNumber}/5; after
+            Sprint 5, you advance to Project {progress.projectNumber + 1} with
+            an auto-switched role.
+          </p>
+        </Card>
+
+        {bannerMsg && (
+          <Card variant="accent" accentColor="acid" className="p-4 text-sm font-extrabold">
+            {bannerMsg}
+          </Card>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left: Today's Work + Missed Days + Locked Future Days */}
+          <div className="space-y-4">
+            {/* Missed Days Catch-up */}
+            {dailyState.missedTasks.length > 0 && (
+              <Card className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[var(--danger)] flex items-center gap-1">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    Missed / Incomplete Days ({dailyState.missedTasks.length})
+                  </Label>
+                </div>
+                <div className="space-y-2">
+                  {dailyState.missedTasks.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTask(t);
+                        setEvalResult(null);
+                      }}
+                      className={`card-flat press w-full text-left p-3 space-y-1 ${
+                        selectedTask?.id === t.id ? "bg-[var(--coral)]" : ""
+                      }`}
+                    >
+                      <div className="flex justify-between items-center">
+                        <Mark color="coral" className="text-[10px]">
+                          MISSED · CAL DAY {t.calendarDay}
+                        </Mark>
+                      </div>
+                      <p className="text-xs font-extrabold">{t.title}</p>
+                    </button>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            {/* Present Day Work */}
+            <Card className="p-4 space-y-3">
+              <Label>Today&apos;s Work (Calendar Day {dailyState.currentCalendarDay})</Label>
+              {dailyState.isTodayWeekend ? (
+                <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-1">
+                  <p className="text-sm font-extrabold">
+                    Weekend Off (Saturday / Sunday)
+                  </p>
+                  <p className="text-xs text-[var(--ink-2)]">
+                    No new task today. You can still catch up on any missed days
+                    above!
+                  </p>
+                </Card>
+              ) : dailyState.todayTask ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTask(dailyState.todayTask);
+                    setEvalResult(null);
+                  }}
+                  className={`card-flat press w-full text-left p-3.5 space-y-1.5 ${
+                    selectedTask?.id === dailyState.todayTask.id
+                      ? "bg-[var(--yellow)]"
+                      : ""
+                  }`}
+                >
+                  <div className="flex justify-between items-center">
+                    <Mark
+                      color={
+                        dailyState.todayTask.status === "completed"
+                          ? "acid"
+                          : "blue"
+                      }
+                      className="text-[10px]"
+                    >
+                      {dailyState.todayTask.status === "completed"
+                        ? "COMPLETED TODAY"
+                        : "PRESENT DAY"}
+                    </Mark>
+                  </div>
+                  <p className="text-sm font-extrabold">
+                    {dailyState.todayTask.title}
+                  </p>
+                </button>
+              ) : null}
+            </Card>
+
+            {/* Locked Future Days */}
+            <Card variant="flat" className="p-4 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4" />
+                <Label>Upcoming Days Locked ({dailyState.lockedCount})</Label>
+              </div>
+              <p className="text-xs text-[var(--ink-2)]">
+                Future days unlock strictly one day at a time on your next-day
+                login.
+              </p>
+            </Card>
+
+            {/* Completed Days */}
+            <Card variant="flat" className="p-4 space-y-2">
+              <Label>
+                Completed This Sprint ({dailyState.completedTasks.length}/
+                {dailyState.totalWorkingDays})
+              </Label>
+              {dailyState.completedTasks.map((t) => (
+                <div
+                  key={t.id}
+                  className="flex items-center gap-2 text-xs font-bold text-[var(--success)]"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{t.title}</span>
+                </div>
+              ))}
+            </Card>
+          </div>
+
+          {/* Right: Active Task Submission & Hidden Evaluator Feedback */}
+          <div className="lg:col-span-2">
+            {selectedTask && selectedTask.status !== "completed" ? (
+              <Card className="p-6 space-y-5">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap gap-2">
+                    <Mark color={roleDef.color}>{roleDef.name}</Mark>
+                    <Mark color="surface">
+                      Calendar Day {selectedTask.calendarDay} / 14
+                    </Mark>
+                  </div>
+                  <h2 className="headline text-2xl">{selectedTask.title}</h2>
+                  <p className="text-sm text-[var(--ink-2)]">
+                    {selectedTask.description}
+                  </p>
+                </div>
+
+                {evalResult && !evalResult.passed && (
+                  <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
+                    <Label>
+                      Evaluation Failed ({evalResult.score}%) — Not Matching Expected Result
+                    </Label>
+                    <ul className="list-disc pl-4 text-xs space-y-0.5 font-bold">
+                      {evalResult.errors.map((err) => (
+                        <li key={err}>{err}</li>
+                      ))}
+                    </ul>
+                    <div className="pt-2 border-t border-[var(--ink)]">
+                      <p className="text-xs font-extrabold">Suggestions:</p>
+                      <ul className="list-disc pl-4 text-xs space-y-0.5">
+                        {evalResult.suggestions.map((sug) => (
+                          <li key={sug}>{sug}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </Card>
+                )}
+
+                {evalResult && evalResult.passed && (
+                  <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">
+                    Evaluation Passed (100%) — Day marked complete!
+                  </Card>
+                )}
+
+                <form onSubmit={handleSubmitTask} className="space-y-4">
+                  {isPrRole && (
+                    <div className="space-y-1">
+                      <Label htmlFor="daily-pr">GitHub Pull Request URL</Label>
+                      <Input
+                        id="daily-pr"
+                        value={prUrl}
+                        onChange={(e) => setPrUrl(e.target.value)}
+                        required
+                      />
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <Label htmlFor="daily-notes">
+                      Submit Your {roleDef.deliverableType}
+                    </Label>
+                    <textarea
+                      id="daily-notes"
+                      rows={5}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder={`Write your ${roleDef.name} work for ${selectedTask.title}...`}
+                      className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
+                      required
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    disabled={busy}
+                    className="w-full"
+                  >
+                    <Send className="h-4 w-4" />
+                    {busy ? "Evaluating..." : "Submit & Evaluate Against Expected Result"}
+                  </Button>
+                </form>
+              </Card>
+            ) : (
+              <Card className="p-8 text-center space-y-3">
+                <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />
+                <h2 className="headline text-2xl">
+                  All Available Work Completed!
+                </h2>
+                <p className="text-sm text-[var(--ink-2)]">
+                  {dailyState.lockedCount > 0
+                    ? `Come back on your next login day to unlock Day ${
+                        dailyState.currentCalendarDay + 1
+                      }.`
+                    : "Sprint complete!"}
+                </p>
+              </Card>
+            )}
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

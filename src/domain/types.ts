@@ -50,6 +50,36 @@ export interface User {
   college: string;
   institutionId?: string;
   graduationYear: number;
+  isDemoAdvanceEnabled?: boolean;
+}
+
+export type DailyTaskStatus = "locked" | "pending" | "missed" | "completed";
+
+export interface DailyTask {
+  id: string;
+  projectNumber: number;
+  sprintNumber: number;
+  calendarDay: number;
+  workingDayNumber: number | null;
+  isWeekend: boolean;
+  roleId: RoleId;
+  title: string;
+  description: string;
+  status: DailyTaskStatus;
+  submittedPayload?: Record<string, unknown>;
+}
+
+export interface StudentProgress {
+  userId: string;
+  baseRoleIndex: number;
+  projectNumber: number;
+  sprintNumber: number;
+  roleId: RoleId;
+  sprintStartDate: string;
+  demoDayOffset: number;
+  tasks: DailyTask[];
+  completedProjectsCount: number;
+  completedSprintsCount: number;
 }
 
 export interface Group {

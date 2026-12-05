@@ -111,7 +111,7 @@ export default function LobbyPage() {
         roleId: data.assignedRole,
       });
     }
-    await loadGroups();
+    router.push("/workspace");
   }
 
   async function handleStudentLogin(e: React.FormEvent) {
@@ -132,6 +132,7 @@ export default function LobbyPage() {
     }
     setCurrentUser(data.user);
     localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+    router.push("/workspace");
   }
 
   async function handleInstituteLogin(e: React.FormEvent) {
@@ -166,6 +167,7 @@ export default function LobbyPage() {
     if (!demo) return;
     setCurrentUser(demo);
     localStorage.setItem("sprintforge_user", JSON.stringify(demo));
+    router.push("/workspace");
   }
 
   function handleSignOut() {

@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import {
+  advanceToNextDemoDay,
+  createInitialStudentProgress,
+  getRoleForProject,
+  getVisibleDailyState,
+  isWeekendCalendarDay,
+  submitStudentDailyWork,
+} from "../../src/domain/progression";
+
+describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
+  it("treats days 6, 7, 13, 14 as Sat/Sun weekend off and creates 10 working tasks", () => {
+    expect(isWeekendCalendarDay(6)).toBe(true);
+    expect(isWeekendCalendarDay(7)).toBe(true);
+    expect(isWeekendCalendarDay(13)).toBe(true);
+    expect(isWeekendCalendarDay(14)).toBe(true);
+    expect(isWeekendCalendarDay(5)).toBe(false);
+    expect(isWeekendCalendarDay(8)).toBe(false);
+
+    const progress = createInitialStudentProgress("u-1", 0, "2026-12-01");
+    expect(progress.projectNumber).toBe(1);
+    expect(progress.sprintNumber).toBe(1);
+    expect(progress.tasks.filter((t) => !t.isWeekend)).toHaveLength(10);
+    // Strict role isolation: all tasks belong only to student's assigned role
+    expect(progress.tasks.every((t) => t.roleId === progress.roleId)).toBe(true);
+  });
+
+  it("locks future days and surfaces missed days on next-day login", () => {
+    const progress = createInitialStudentProgress("u-1", 0, "2026-12-01");
+
+    // On Day 1 (2026-12-01): only Day 1 is accessible; Day 2+ are locked
+    const day1State = getVisibleDailyState(progress, "2026-12-01");
+    expect(day1State.currentCalendarDay).toBe(1);
+    expect(day1State.todayTask?.calendarDay).toBe(1);
+    expect(day1State.missedTasks).toHaveLength(0);
+    expect(day1State.lockedCount).toBe(9);
+
+    // Student does NOT submit Day 1, logs in on Day 3 (2026-12-03)
+    const day3State = getVisibleDailyState(progress, "2026-12-03");
+    expect(day3State.currentCalendarDay).toBe(3);
+    expect(day3State.todayTask?.calendarDay).toBe(3);
+    expect(day3State.missedTasks.map((t) => t.calendarDay)).toEqual([1, 2]);
+  });
+
+  it("blocks future-day submission and advances sprint/project + auto-switches role", () => {
+    let progress = createInitialStudentProgress("u-1", 0, "2026-12-01");
+    const day2Task = progress.tasks.find((t) => t.calendarDay === 2)!;
+
+    // Cannot submit Day 2 on Day 1
+    expect(() =>
+      submitStudentDailyWork(
+        progress,
+        day2Task.id,
+        { notes: "Given x when y then z error" },
+        "not_required",
+        "2026-12-01"
+      )
+    ).toThrow(/locked until/i);
+
+    // Complete all 10 working days across 5 sprints of Project 1 using demo day advance
+    const startRole = progress.roleId;
+    expect(getRoleForProject(0, 2)).not.toBe(startRole);
+
+    // Simulate completing all 5 sprints of Project 1
+    for (let sprint = 1; sprint <= 5; sprint++) {
+      expect(progress.projectNumber).toBe(1);
+      expect(progress.sprintNumber).toBe(sprint);
+
+      const workingTasks = progress.tasks.filter((t) => !t.isWeekend);
+      for (const task of workingTasks) {
+        // Advance demo offset to match task.calendarDay
+        while (
+          getVisibleDailyState(progress, "2026-12-01").currentCalendarDay <
+          task.calendarDay
+        ) {
+          progress = advanceToNextDemoDay(progress, true);
+        }
+        const res = submitStudentDailyWork(
+          progress,
+          task.id,
+          {
+            notes:
+              "Given valid input when user submits then show success and handle error/empty/0 edge cases.",
+            prUrl: "https://github.com/sprintforge-templates/shopfast/pull/1",
+          },
+          "passed",
+          "2026-12-01"
+        );
+        expect(res.evaluation.passed).toBe(true);
+        progress = res.progress;
+      }
+    }
+
+    // After Sprint 5 of Project 1, student moves to Project 2 Sprint 1 with a NEW role
+    expect(progress.projectNumber).toBe(2);
+    expect(progress.sprintNumber).toBe(1);
+    expect(progress.roleId).not.toBe(startRole);
+  });
+
+  it("forbids demo day advance for non-demo accounts", () => {
+    const progress = createInitialStudentProgress("u-real", 0, "2026-12-01");
+    expect(() => advanceToNextDemoDay(progress, false)).toThrow(/strict/i);
+  });
+});

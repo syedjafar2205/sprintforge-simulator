@@ -1,0 +1,412 @@
+import { PROJECT_TRACKS } from "./blueprints";
+import { evaluateSubmission, type EvaluationResult } from "./evaluator";
+import { ROLE_CATALOG } from "./roles";
+import type { CiStatus, DailyTask, RoleId, StudentProgress } from "./types";
+
+const ROTATION_ROLES: RoleId[] = [
+  "po",
+  "designer",
+  "scrum_master",
+  "frontend",
+  "backend",
+  "manual_qa",
+  "auto_qa",
+  "test_lead",
+  "prod_ops",
+];
+
+export const MAX_PROJECTS = 100;
+export const SPRINTS_PER_PROJECT = 5;
+export const SPRINT_CALENDAR_DAYS = 14;
+
+/**
+ * Days 6, 7 (Sat/Sun Week 1) and 13, 14 (Sat/Sun Week 2) are weekend off.
+ */
+export function isWeekendCalendarDay(calendarDay: number): boolean {
+  return (
+    calendarDay === 6 ||
+    calendarDay === 7 ||
+    calendarDay === 13 ||
+    calendarDay === 14
+  );
+}
+
+export function getRoleForProject(
+  baseRoleIndex: number,
+  projectNumber: number
+): RoleId {
+  const idx = (baseRoleIndex + (projectNumber - 1)) % ROTATION_ROLES.length;
+  return ROTATION_ROLES[idx];
+}
+
+export function getProjectTrack(projectNumber: number) {
+  const track = PROJECT_TRACKS[(projectNumber - 1) % PROJECT_TRACKS.length];
+  return {
+    ...track,
+    projectNumber,
+    displayName: `Project ${projectNumber}/100 · ${track.name}`,
+  };
+}
+
+const DAILY_FOCUS_TEMPLATES: Record<RoleId, string[]> = {
+  po: [
+    "Draft user story & business value",
+    "Define positive acceptance criteria",
+    "Add negative & edge-case criteria",
+    "Prioritize backlog & dependencies",
+    "Review design spec alignment",
+    "Validate mid-sprint scope changes",
+    "Triage QA edge-case questions",
+    "Review staging build against AC",
+    "Prepare Sprint Demo acceptance notes",
+    "Sign off sprint stories for release",
+  ],
+  designer: [
+    "Map system flow & entity diagram",
+    "Publish REST API endpoint contract",
+    "Define request/response JSON schemas",
+    "Document HTTP error codes (400/404/409)",
+    "Review DB indexing & constraints",
+    "Clarify edge-case API behavior for Dev",
+    "Verify API contract adherence in PRs",
+    "Review security & rate-limit specs",
+    "Update architecture docs for Sprint Demo",
+    "Approve technical design sign-off",
+  ],
+  scrum_master: [
+    "Run Sprint Kickoff & capacity check",
+    "Facilitate Day 2 standup & blockers",
+    "Audit cross-role handoffs (Design->Dev)",
+    "Resolve mid-week dependency blockers",
+    "Track Week 1 burndown & velocity",
+    "Coordinate Week 2 QA handoff readiness",
+    "Check automation & manual QA progress",
+    "Prepare Sprint Demo & Retro agenda",
+    "Facilitate Sprint Retrospective notes",
+    "Verify carryover & close 2-week sprint",
+  ],
+  frontend: [
+    "Scaffold UI layout & component shell",
+    "Implement loading skeleton & empty state",
+    "Connect API integration & form state",
+    "Add client validation & disabled states",
+    "Handle API error fallback & retries",
+    "Polish mobile responsiveness (360px)",
+    "Open Frontend PR & verify CI build",
+    "Address peer code review feedback",
+    "Fix QA-reported UI bugs",
+    "Verify final UI on staging build",
+  ],
+  backend: [
+    "Define DB schema & migration",
+    "Implement core API route handler",
+    "Add boundary input validation (400)",
+    "Implement idempotency & race-condition lock",
+    "Write unit & API integration tests",
+    "Optimize indexed DB queries",
+    "Open Backend PR & verify CI tests",
+    "Address peer code review feedback",
+    "Fix QA-reported API edge-case bugs",
+    "Verify API healthcheck on staging",
+  ],
+  manual_qa: [
+    "Review PO acceptance criteria & test plan",
+    "Write positive & negative test matrix",
+    "Test boundary values (0, empty, max)",
+    "Test slow 3G & offline error recovery",
+    "Test rapid double-click / concurrency",
+    "Execute cross-browser & mobile checks",
+    "Log reproducible bugs with steps/actual",
+    "Re-test Dev bug fixes (rework verify)",
+    "Run full exploratory regression pass",
+    "Submit final Manual QA test report",
+  ],
+  auto_qa: [
+    "Set up Playwright/API test spec file",
+    "Automate primary happy-path E2E flow",
+    "Add negative & 404/400 assertions",
+    "Automate edge-case & retry scenario",
+    "Add API contract response assertions",
+    "Stabilize selectors & remove flakiness",
+    "Open Automation PR & run CI suite",
+    "Address peer review on test assertions",
+    "Run full regression suite on staging",
+    "Publish green CI automation report",
+  ],
+  test_lead: [
+    "Draft 2-week Sprint Test Strategy",
+    "Assign manual & automation coverage",
+    "Review test matrix for edge-case gaps",
+    "Monitor defect inflow & bug triage",
+    "Track Week 1 QA readiness metrics",
+    "Audit automation CI pass rate",
+    "Verify P0/P1 bug rework closure",
+    "Review staging regression evidence",
+    "Conduct pre-release Go/No-Go review",
+    "Issue formal QA Release Sign-Off",
+  ],
+  prod_ops: [
+    "Verify staging environment config",
+    "Check CI/CD pipeline & build scripts",
+    "Audit env secrets & healthcheck routes",
+    "Prepare release & rollback checklist",
+    "Verify staging build artifact",
+    "Run pre-deploy smoke & latency check",
+    "Execute production release checklist",
+    "Monitor post-prod logs for 5xx spikes",
+    "Resolve simulated post-prod incident",
+    "Publish post-release stability sign-off",
+  ],
+};
+
+/**
+ * Builds the 14-calendar-day schedule (10 working days, Sat/Sun off)
+ * strictly for the student's assigned role.
+ */
+export function buildSprintDailyTasks(
+  projectNumber: number,
+  sprintNumber: number,
+  roleId: RoleId
+): DailyTask[] {
+  const track = getProjectTrack(projectNumber);
+  const roleDef = ROLE_CATALOG[roleId];
+  const templates = DAILY_FOCUS_TEMPLATES[roleId];
+  const tasks: DailyTask[] = [];
+
+  let workingDay = 0;
+  for (let calDay = 1; calDay <= SPRINT_CALENDAR_DAYS; calDay++) {
+    const weekend = isWeekendCalendarDay(calDay);
+    if (weekend) {
+      tasks.push({
+        id: `dt-p${projectNumber}-s${sprintNumber}-d${calDay}-${roleId}`,
+        projectNumber,
+        sprintNumber,
+        calendarDay: calDay,
+        workingDayNumber: null,
+        isWeekend: true,
+        roleId,
+        title: calDay === 6 || calDay === 13 ? "Saturday Off" : "Sunday Off",
+        description: "Weekend rest day — no tasks scheduled.",
+        status: "completed",
+      });
+    } else {
+      workingDay += 1;
+      const focus = templates[(workingDay - 1) % templates.length];
+      tasks.push({
+        id: `dt-p${projectNumber}-s${sprintNumber}-d${calDay}-${roleId}`,
+        projectNumber,
+        sprintNumber,
+        calendarDay: calDay,
+        workingDayNumber: workingDay,
+        isWeekend: false,
+        roleId,
+        title: `Day ${workingDay}: ${focus}`,
+        description: `${track.name} · Sprint ${sprintNumber}/5 · ${roleDef.name} deliverable (${roleDef.deliverableType}).`,
+        status: "pending",
+      });
+    }
+  }
+
+  return tasks;
+}
+
+export function createInitialStudentProgress(
+  userId: string,
+  baseRoleIndex = 0,
+  todayIsoDate = new Date().toISOString().slice(0, 10)
+): StudentProgress {
+  const roleId = getRoleForProject(baseRoleIndex, 1);
+  return {
+    userId,
+    baseRoleIndex,
+    projectNumber: 1,
+    sprintNumber: 1,
+    roleId,
+    sprintStartDate: todayIsoDate,
+    demoDayOffset: 0,
+    tasks: buildSprintDailyTasks(1, 1, roleId),
+    completedProjectsCount: 0,
+    completedSprintsCount: 0,
+  };
+}
+
+function diffDays(startIso: string, endIso: string): number {
+  const start = new Date(`${startIso}T00:00:00Z`).getTime();
+  const end = new Date(`${endIso}T00:00:00Z`).getTime();
+  return Math.max(0, Math.floor((end - start) / 86400000));
+}
+
+export function getCurrentCalendarDay(
+  progress: StudentProgress,
+  todayIsoDate = new Date().toISOString().slice(0, 10)
+): number {
+  const elapsed = diffDays(progress.sprintStartDate, todayIsoDate);
+  return Math.min(SPRINT_CALENDAR_DAYS, 1 + elapsed + progress.demoDayOffset);
+}
+
+/**
+ * Computes what the student sees on today's login:
+ * - Today's task (or Weekend Off)
+ * - Missed/incomplete tasks from previous days (so they can catch up)
+ * - Future days remain locked (count only, never accessible early)
+ */
+export function getVisibleDailyState(
+  progress: StudentProgress,
+  todayIsoDate = new Date().toISOString().slice(0, 10)
+) {
+  const currentCalendarDay = getCurrentCalendarDay(progress, todayIsoDate);
+  const workingTasks = progress.tasks.filter((t) => !t.isWeekend);
+
+  const missedTasks = workingTasks
+    .filter((t) => t.calendarDay < currentCalendarDay && t.status !== "completed")
+    .map((t) => ({ ...t, status: "missed" as const }));
+
+  const todayEntry = progress.tasks.find(
+    (t) => t.calendarDay === currentCalendarDay
+  );
+  const isTodayWeekend = isWeekendCalendarDay(currentCalendarDay);
+  const todayTask = !isTodayWeekend && todayEntry ? todayEntry : null;
+
+  const completedTasks = workingTasks.filter((t) => t.status === "completed");
+  const lockedCount = workingTasks.filter(
+    (t) => t.calendarDay > currentCalendarDay
+  ).length;
+
+  return {
+    currentCalendarDay,
+    isTodayWeekend,
+    todayTask,
+    missedTasks,
+    completedTasks,
+    lockedCount,
+    totalWorkingDays: workingTasks.length,
+  };
+}
+
+/**
+ * Demo-only day advance. Strictly forbidden for normal student accounts.
+ */
+export function advanceToNextDemoDay(
+  progress: StudentProgress,
+  isDemoAdvanceEnabled: boolean
+): StudentProgress {
+  if (!isDemoAdvanceEnabled) {
+    throw new Error(
+      "Strict calendar mode: only the designated demo account can advance days manually."
+    );
+  }
+  return {
+    ...progress,
+    demoDayOffset: progress.demoDayOffset + 1,
+  };
+}
+
+/**
+ * Submits work for today or a missed previous day, evaluates against hidden expected
+ * criteria, and advances Sprint (1..5) -> Project (1..100) with auto role switch!
+ */
+export function submitStudentDailyWork(
+  progress: StudentProgress,
+  taskId: string,
+  payload: Record<string, unknown>,
+  ciStatus: CiStatus = "not_required",
+  todayIsoDate = new Date().toISOString().slice(0, 10)
+): {
+  progress: StudentProgress;
+  evaluation: EvaluationResult;
+  advancedTo?: { projectNumber: number; sprintNumber: number; roleId: RoleId };
+} {
+  const currentCalendarDay = getCurrentCalendarDay(progress, todayIsoDate);
+  const task = progress.tasks.find((t) => t.id === taskId);
+  if (!task) throw new Error(`Daily task ${taskId} not found`);
+
+  if (task.calendarDay > currentCalendarDay) {
+    throw new Error(
+      `Day ${task.calendarDay} is locked until your next day login (currently Day ${currentCalendarDay}).`
+    );
+  }
+
+  const track = getProjectTrack(progress.projectNumber);
+  const evaluation = evaluateSubmission(
+    {
+      id: task.id,
+      storyId: `p${progress.projectNumber}-s${progress.sprintNumber}`,
+      roleId: progress.roleId,
+      title: task.title,
+      assigneeId: progress.userId,
+      status: "in_progress",
+      isFallbackSimulated: false,
+      reworkCount: 0,
+      ciStatus,
+    },
+    {
+      id: `p${progress.projectNumber}-s${progress.sprintNumber}`,
+      sprintId: `sp-${progress.sprintNumber}`,
+      storyKey: `P${progress.projectNumber}-S${progress.sprintNumber}`,
+      title: task.title,
+      description: task.description,
+      acceptanceCriteria: [task.description],
+      status: "in_sprint",
+      priority: "P0",
+    },
+    track.id,
+    progress.sprintNumber,
+    payload,
+    ciStatus
+  );
+
+  if (!evaluation.passed) {
+    return { progress, evaluation };
+  }
+
+  const updatedTasks = progress.tasks.map((t) =>
+    t.id === taskId
+      ? { ...t, status: "completed" as const, submittedPayload: payload }
+      : t
+  );
+
+  const allWorkingDone = updatedTasks
+    .filter((t) => !t.isWeekend)
+    .every((t) => t.status === "completed");
+
+  if (!allWorkingDone) {
+    return {
+      progress: { ...progress, tasks: updatedTasks },
+      evaluation,
+    };
+  }
+
+  // Sprint completed! Advance to next Sprint (1..5) or next Project (1..100) + auto role switch
+  let nextProject = progress.projectNumber;
+  let nextSprint = progress.sprintNumber + 1;
+  let completedProjectsCount = progress.completedProjectsCount;
+
+  if (nextSprint > SPRINTS_PER_PROJECT) {
+    completedProjectsCount += 1;
+    nextProject = Math.min(MAX_PROJECTS, progress.projectNumber + 1);
+    nextSprint = 1;
+  }
+
+  const nextRoleId = getRoleForProject(progress.baseRoleIndex, nextProject);
+  const nextProgress: StudentProgress = {
+    ...progress,
+    projectNumber: nextProject,
+    sprintNumber: nextSprint,
+    roleId: nextRoleId,
+    sprintStartDate: todayIsoDate,
+    demoDayOffset: 0,
+    tasks: buildSprintDailyTasks(nextProject, nextSprint, nextRoleId),
+    completedProjectsCount,
+    completedSprintsCount: progress.completedSprintsCount + 1,
+  };
+
+  return {
+    progress: nextProgress,
+    evaluation,
+    advancedTo: {
+      projectNumber: nextProject,
+      sprintNumber: nextSprint,
+      roleId: nextRoleId,
+    },
+  };
+}

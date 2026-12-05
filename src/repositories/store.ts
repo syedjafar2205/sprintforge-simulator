@@ -10,7 +10,15 @@ import {
   ROLE_CATALOG,
 } from "../domain/roles";
 import { evaluateSubmission, type EvaluationResult } from "../domain/evaluator";
+import {
+  advanceToNextDemoDay,
+  createInitialStudentProgress,
+  getProjectTrack,
+  getVisibleDailyState,
+  submitStudentDailyWork,
+} from "../domain/progression";
 import type {
+  CiStatus,
   Group,
   GroupMembership,
   Institution,
@@ -20,6 +28,7 @@ import type {
   SprintDemo,
   Standup,
   Story,
+  StudentProgress,
   Subtask,
   SubtaskArtifact,
   User,
@@ -45,6 +54,7 @@ interface StoreState {
   artifacts: SubtaskArtifact[];
   standups: Standup[];
   feedbacks: MentorFeedback[];
+  studentProgress: Record<string, StudentProgress>;
 }
 
 function createSeedState(): StoreState {
@@ -77,7 +87,7 @@ function createSeedState(): StoreState {
     { id: "u-po", name: "Ananya Sharma", email: "ananya@student.edu", userType: "student", githubUsername: "ananya_po", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-des", name: "Rohan Verma", email: "rohan@student.edu", userType: "student", githubUsername: "rohan_arch", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-sm", name: "Priya Patel", email: "priya@student.edu", userType: "student", githubUsername: "priya_scrum", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-fe-1", name: "Aarav Mehta", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-fe-1", name: "Aarav Mehta", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true },
     { id: "u-fe-2", name: "Sneha Iyer", email: "sneha@student.edu", userType: "student", githubUsername: "sneha_ui", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-be-1", name: "Vikram Singh", email: "vikram@student.edu", userType: "student", githubUsername: "vikram_api", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-be-2", name: "Neha Gupta", email: "neha@student.edu", userType: "student", githubUsername: "neha_db", college: "VIT Vellore", graduationYear: 2027 },
@@ -215,6 +225,7 @@ function createSeedState(): StoreState {
     artifacts: [],
     standups,
     feedbacks,
+    studentProgress: {},
   };
 }
 
@@ -237,6 +248,69 @@ export function listGroups(): Group[] {
 
 export function listUsers(): User[] {
   return getState().users;
+}
+
+export function getOrCreateStudentProgress(userId: string): StudentProgress {
+  const state = getState();
+  if (!state.studentProgress[userId]) {
+    const studentIndex = state.users
+      .filter((u) => u.userType === "student")
+      .findIndex((u) => u.id === userId);
+    const baseRoleIndex = studentIndex >= 0 ? studentIndex % 9 : 0;
+    state.studentProgress[userId] = createInitialStudentProgress(
+      userId,
+      baseRoleIndex
+    );
+  }
+  return state.studentProgress[userId];
+}
+
+export function getStudentDailyWorkspace(userId: string) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+
+  const progress = getOrCreateStudentProgress(userId);
+  const projectTrack = getProjectTrack(progress.projectNumber);
+  const roleDef = ROLE_CATALOG[progress.roleId];
+  const dailyState = getVisibleDailyState(progress);
+
+  return {
+    user,
+    progress,
+    projectTrack,
+    roleDef,
+    dailyState,
+  };
+}
+
+export function submitStudentDailyTask(
+  userId: string,
+  taskId: string,
+  payload: Record<string, unknown>,
+  ciStatus: CiStatus = "not_required"
+) {
+  const state = getState();
+  const progress = getOrCreateStudentProgress(userId);
+  const result = submitStudentDailyWork(progress, taskId, payload, ciStatus);
+  state.studentProgress[userId] = result.progress;
+  return {
+    ...result,
+    workspace: getStudentDailyWorkspace(userId),
+  };
+}
+
+export function advanceStudentDemoDay(userId: string) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+  const progress = getOrCreateStudentProgress(userId);
+  const next = advanceToNextDemoDay(
+    progress,
+    Boolean(user.isDemoAdvanceEnabled)
+  );
+  state.studentProgress[userId] = next;
+  return getStudentDailyWorkspace(userId);
 }
 
 export function listInstitutions(): Institution[] {

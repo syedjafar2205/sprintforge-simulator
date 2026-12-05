@@ -35,8 +35,8 @@ export function AppShell({
   const navItems = [
     { href: "/", label: "Cohort Lobby", icon: Layers, color: "yellow" },
     {
-      href: `/groups/${groupId}/workspace`,
-      label: "Sprint Board",
+      href: "/workspace",
+      label: "My Daily Workspace",
       icon: Kanban,
       color: "blue",
     },

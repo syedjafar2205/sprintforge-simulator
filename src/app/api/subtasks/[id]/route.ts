@@ -41,7 +41,9 @@ export async function POST(
         payload: body.payload ?? {},
         ciStatus: body.ciStatus ?? "not_required",
       });
-      return NextResponse.json(res);
+      return NextResponse.json(res, {
+        status: res.evaluation.passed ? 200 : 422,
+      });
     }
 
     if (body.action === "approve_peer_review") {

@@ -49,12 +49,29 @@ describe("Store & end-to-end sprint workflow", () => {
     );
 
     const feSubtask = ws.subtasks.find((s) => s.roleId === "frontend")!;
+
+    // Weak submission fails hidden evaluation with errors & suggestions
+    const failedEval = submitSubtaskArtifact(feSubtask.id, {
+      submittedBy: "student-fe",
+      artifactType: "github_pr",
+      payload: { prUrl: "bad-url", notes: "done" },
+      ciStatus: "pending",
+    });
+    expect(failedEval.evaluation.passed).toBe(false);
+    expect(failedEval.evaluation.errors.length).toBeGreaterThan(0);
+    expect(failedEval.evaluation.suggestions.length).toBeGreaterThan(0);
+    expect(failedEval.subtask.status).toBe("in_progress");
+
     const afterPr = submitSubtaskArtifact(feSubtask.id, {
       submittedBy: "student-fe",
       artifactType: "github_pr",
-      payload: { prUrl: "https://github.com/demo/cohort-b/pull/1" },
+      payload: {
+        prUrl: "https://github.com/demo/cohort-b/pull/1",
+        notes: "Built ProductGrid with loading skeleton, error state, and disabled stock button.",
+      },
       ciStatus: "passed",
     });
+    expect(afterPr.evaluation.passed).toBe(true);
     expect(afterPr.subtask.status).toBe("peer_review");
 
     const approved = approveSubtaskPeerReview(feSubtask.id, "student-be");

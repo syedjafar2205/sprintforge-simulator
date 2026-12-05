@@ -9,6 +9,7 @@ import {
   getAvailableRolesForMember,
   ROLE_CATALOG,
 } from "../domain/roles";
+import { evaluateSubmission, type EvaluationResult } from "../domain/evaluator";
 import type {
   Group,
   GroupMembership,
@@ -562,10 +563,51 @@ function syncStoryStatus(storyId: string): void {
 export function submitSubtaskArtifact(
   subtaskId: string,
   artifactInput: Omit<SubtaskArtifact, "id" | "createdAt" | "subtaskId">
-): { subtask: Subtask; artifact: SubtaskArtifact } {
+): {
+  subtask: Subtask;
+  artifact?: SubtaskArtifact;
+  evaluation: EvaluationResult;
+} {
   const state = getState();
   const existing = state.subtasks.find((s) => s.id === subtaskId);
   if (!existing) throw new Error(`Subtask ${subtaskId} not found`);
+
+  const story = state.stories.find((st) => st.id === existing.storyId);
+  const sprint = story
+    ? state.sprints.find((sp) => sp.id === story.sprintId)
+    : undefined;
+  const group = sprint
+    ? state.groups.find((g) => g.id === sprint.groupId)
+    : undefined;
+
+  const projectTrackId =
+    PROJECT_TRACKS.find((t) => group?.name.includes(t.name))?.id ?? "shopfast";
+
+  const evaluation = evaluateSubmission(
+    existing,
+    story ?? {
+      id: existing.storyId,
+      sprintId: "sp-1",
+      storyKey: "TASK-1",
+      title: existing.title,
+      description: "",
+      acceptanceCriteria: [],
+      status: "in_sprint",
+      priority: "P0",
+    },
+    projectTrackId,
+    sprint?.sprintNumber ?? 1,
+    artifactInput.payload,
+    artifactInput.ciStatus
+  );
+
+  if (!evaluation.passed) {
+    const keptInProgress: Subtask = { ...existing, status: "in_progress" };
+    state.subtasks = state.subtasks.map((s) =>
+      s.id === subtaskId ? keptInProgress : s
+    );
+    return { subtask: keptInProgress, evaluation };
+  }
 
   const { subtask, artifact } = advanceSubtask(existing, {
     ...artifactInput,
@@ -576,7 +618,7 @@ export function submitSubtaskArtifact(
   state.artifacts.push(artifact);
   syncStoryStatus(subtask.storyId);
 
-  return { subtask, artifact };
+  return { subtask, artifact, evaluation };
 }
 
 export function approveSubtaskPeerReview(

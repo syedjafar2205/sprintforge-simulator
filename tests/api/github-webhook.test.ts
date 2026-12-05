@@ -38,8 +38,11 @@ describe("GitHub PR/CI webhook endpoint", () => {
     submitSubtaskArtifact(feSubtask.id, {
       submittedBy: "u-fe-1",
       artifactType: "github_pr",
-      payload: { prUrl },
-      ciStatus: "pending",
+      payload: {
+        prUrl,
+        notes: "Built ProductGrid with loading skeleton and error boundary.",
+      },
+      ciStatus: "passed",
     });
 
     const secret = process.env.GITHUB_WEBHOOK_SECRET ?? "sprintforge-dev-secret";

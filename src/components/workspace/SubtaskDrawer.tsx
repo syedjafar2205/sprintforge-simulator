@@ -77,6 +77,12 @@ export function SubtaskDrawer({
   const [showBugForm, setShowBugForm] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [feedbackComment, setFeedbackComment] = useState("");
+  const [evalResult, setEvalResult] = useState<{
+    passed: boolean;
+    score: number;
+    errors: string[];
+    suggestions: string[];
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,13 +94,29 @@ export function SubtaskDrawer({
   async function postSubtaskAction(payload: Record<string, unknown>) {
     setBusy(true);
     setError(null);
+    setEvalResult(null);
     try {
       const res = await fetch(`/api/subtasks/${subtask.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        evaluation?: {
+          passed: boolean;
+          score: number;
+          errors: string[];
+          suggestions: string[];
+        };
+      };
+      if (data.evaluation) {
+        setEvalResult(data.evaluation);
+        if (!data.evaluation.passed) {
+          await onUpdated();
+          return;
+        }
+      }
       if (!res.ok) throw new Error(data.error ?? "Action failed");
       await onUpdated();
     } catch (err) {
@@ -211,6 +233,37 @@ export function SubtaskDrawer({
         {error && (
           <Card variant="accent" accentColor="coral" className="p-3 text-xs font-bold">
             {error}
+          </Card>
+        )}
+
+        {evalResult && !evalResult.passed && (
+          <Card variant="accent" accentColor="coral" className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <Label>Evaluation Failed ({evalResult.score}%)</Label>
+              <Mark color="surface">Needs Fixes</Mark>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-extrabold">Errors Found:</p>
+              <ul className="list-disc pl-4 text-xs space-y-0.5">
+                {evalResult.errors.map((err) => (
+                  <li key={err}>{err}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="space-y-1 pt-1 border-t border-[var(--ink)]">
+              <p className="text-xs font-extrabold">Suggestions to Fix:</p>
+              <ul className="list-disc pl-4 text-xs space-y-0.5">
+                {evalResult.suggestions.map((sug) => (
+                  <li key={sug}>{sug}</li>
+                ))}
+              </ul>
+            </div>
+          </Card>
+        )}
+
+        {evalResult && evalResult.passed && (
+          <Card variant="accent" accentColor="acid" className="p-3 text-xs font-bold">
+            Evaluation Passed ({evalResult.score}%) — Submitted work matches expected criteria!
           </Card>
         )}
 

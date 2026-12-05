@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { evaluateSubmission } from "../../src/domain/evaluator";
+import type { RoleId, Story, Subtask } from "../../src/domain/types";
+
+function makeStory(storyKey = "SHOP-101"): Story {
+  return {
+    id: "story-1",
+    sprintId: "sp-1",
+    storyKey,
+    title: "Product Catalog Grid & Stock Badge",
+    description: "Customers need a responsive product grid with stock badges.",
+    acceptanceCriteria: ["Renders product cards", "Disables Add when stock === 0"],
+    status: "in_sprint",
+    priority: "P0",
+  };
+}
+
+function makeSubtask(roleId: RoleId): Subtask {
+  return {
+    id: `sub-${roleId}`,
+    storyId: "story-1",
+    roleId,
+    title: `Task for ${roleId}`,
+    assigneeId: "u-1",
+    status: "in_progress",
+    isFallbackSimulated: false,
+    reworkCount: 0,
+    ciStatus: roleId === "frontend" || roleId === "backend" || roleId === "auto_qa" ? "pending" : "not_required",
+  };
+}
+
+describe("Hidden expected-result evaluation engine", () => {
+  it("rejects vague PO submission with specific errors and suggestions", () => {
+    const res = evaluateSubmission(
+      makeSubtask("po"),
+      makeStory(),
+      "shopfast",
+      1,
+      { notes: "looks good" }
+    );
+    expect(res.passed).toBe(false);
+    expect(res.errors.length).toBeGreaterThan(0);
+    expect(res.suggestions.length).toBeGreaterThan(0);
+    // Never leaks raw expected spec object
+    expect((res as unknown as Record<string, unknown>).expectedSpec).toBeUndefined();
+  });
+
+  it("accepts complete submissions across all 9 roles", () => {
+    const validPayloads: Record<RoleId, Record<string, unknown>> = {
+      po: {
+        notes:
+          "Given stock === 0, when user views card, then show Out of Stock badge and handle empty/error state.",
+      },
+      designer: {
+        notes:
+          "GET /api/products returns 200 OK with { id, price, stock } and 400 on invalid query params.",
+      },
+      scrum_master: {
+        notes:
+          "Sprint 1 daily standup completed, blocker on API schema resolved, zero carryover risk.",
+      },
+      frontend: {
+        prUrl: "https://github.com/sprintforge-templates/shopfast/pull/12",
+        notes:
+          "Built ProductGrid with loading skeleton, disabled button on 0 stock, and error fallback.",
+      },
+      backend: {
+        prUrl: "https://github.com/sprintforge-templates/shopfast/pull/13",
+        notes:
+          "Implemented GET /api/products with input validation (400), indexed query, and DB stock check.",
+      },
+      manual_qa: {
+        notes:
+          "Executed boundary test with stock=0, slow 3G throttling, and invalid filter: expected error shown, actual matched.",
+      },
+      auto_qa: {
+        prUrl: "https://github.com/sprintforge-templates/shopfast/pull/14",
+        notes:
+          "Added Playwright spec with expect assertions for catalog grid and 0-stock negative case.",
+      },
+      test_lead: {
+        notes:
+          "Verified manual + automation regression suite passed with zero P0/P1 bugs; QA sign-off approved.",
+      },
+      prod_ops: {
+        notes:
+          "Build green, healthcheck 200 OK on staging, post-prod logs show zero 5xx errors.",
+      },
+    };
+
+    const story = makeStory();
+    for (const roleId of Object.keys(validPayloads) as RoleId[]) {
+      const isPrRole =
+        roleId === "frontend" || roleId === "backend" || roleId === "auto_qa";
+      const res = evaluateSubmission(
+        makeSubtask(roleId),
+        story,
+        "fintrack",
+        42,
+        validPayloads[roleId],
+        isPrRole ? "passed" : "not_required"
+      );
+      expect(res.passed).toBe(true);
+      expect(res.errors).toHaveLength(0);
+    }
+  });
+
+  it("rejects Dev PR submission when PR URL is invalid or CI failed", () => {
+    const res = evaluateSubmission(
+      makeSubtask("frontend"),
+      makeStory(),
+      "shopfast",
+      1,
+      { prUrl: "not-a-github-pr", notes: "done" },
+      "failed"
+    );
+    expect(res.passed).toBe(false);
+    expect(res.errors.some((e) => /pull request/i.test(e))).toBe(true);
+    expect(res.errors.some((e) => /ci/i.test(e))).toBe(true);
+  });
+});

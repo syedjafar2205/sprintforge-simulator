@@ -1,9 +1,14 @@
 export type EdgePrincipalType = "student" | "institute" | "superadmin";
 
+export const CAMPUS_NAT_AUTH_IP_LIMIT = 1500;
+export const CAMPUS_NAT_API_IP_LIMIT = 4000;
+export const PER_ACCOUNT_AUTH_LIMIT = 15;
+
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 /**
  * Edge-safe sliding-window rate limiter (no Node crypto dependency).
+ * Prunes expired buckets lazily above threshold to bound RAM cleanly.
  */
 export function checkRateLimit(
   key: string,
@@ -11,6 +16,11 @@ export function checkRateLimit(
   windowMs = 60_000
 ): boolean {
   const now = Date.now();
+  if (rateBuckets.size > 4000) {
+    for (const [k, v] of rateBuckets) {
+      if (now > v.resetAt) rateBuckets.delete(k);
+    }
+  }
   const bucket = rateBuckets.get(key);
   if (!bucket || now > bucket.resetAt) {
     rateBuckets.set(key, { count: 1, resetAt: now + windowMs });

@@ -229,7 +229,12 @@ export function isSafeHttpsUrl(url: string): boolean {
   }
 }
 
-export { checkRateLimit } from "./edge-security";
+export {
+  CAMPUS_NAT_API_IP_LIMIT,
+  CAMPUS_NAT_AUTH_IP_LIMIT,
+  checkRateLimit,
+  PER_ACCOUNT_AUTH_LIMIT,
+} from "./edge-security";
 
 const failedLoginBuckets = new Map<string, { failures: number; lockedUntil: number }>();
 

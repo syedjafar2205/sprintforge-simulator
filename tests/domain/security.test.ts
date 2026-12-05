@@ -20,7 +20,9 @@ import {
   verifySessionToken,
 } from "../../src/domain/security";
 import {
+  CAMPUS_NAT_AUTH_IP_LIMIT,
   isValidSameOriginRequest,
+  PER_ACCOUNT_AUTH_LIMIT,
   verifyEdgeSessionToken,
 } from "../../src/domain/edge-security";
 import { getPortfolioByUsername } from "../../src/repositories/store";
@@ -180,5 +182,22 @@ describe("Application security hardening", () => {
     expect(portfolio).not.toBeNull();
     expect(portfolio?.user.email).toBe("");
     expect(portfolio?.user.passwordHash).toBeUndefined();
+  });
+
+  it("supports 1,000+ simultaneous logins from a shared campus NAT IP while throttling per-account abuse", () => {
+    const campusIpKey = `campus-auth-${Date.now()}`;
+    for (let i = 0; i < 1050; i++) {
+      expect(checkRateLimit(campusIpKey, CAMPUS_NAT_AUTH_IP_LIMIT, 60_000)).toBe(true);
+    }
+
+    const victimKey = `target-victim-${Date.now()}`;
+    for (let i = 0; i < PER_ACCOUNT_AUTH_LIMIT; i++) {
+      expect(checkRateLimit(victimKey, PER_ACCOUNT_AUTH_LIMIT, 60_000)).toBe(true);
+    }
+    expect(checkRateLimit(victimKey, PER_ACCOUNT_AUTH_LIMIT, 60_000)).toBe(false);
+    // Classmate on same campus Wi-Fi remains completely unblocked
+    expect(checkRateLimit(`target-classmate-${Date.now()}`, PER_ACCOUNT_AUTH_LIMIT, 60_000)).toBe(
+      true
+    );
   });
 });

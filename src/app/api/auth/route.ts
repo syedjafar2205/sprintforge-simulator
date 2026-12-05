@@ -4,9 +4,11 @@ import {
   sendRoleLoopEmail,
 } from "../../../domain/email";
 import {
+  CAMPUS_NAT_AUTH_IP_LIMIT,
   checkRateLimit,
   DEFAULT_SESSION_TTL_MS,
   isStrongPassword,
+  PER_ACCOUNT_AUTH_LIMIT,
   readVerifiedSessionFromRequest,
   signSessionToken,
   timingSafeSecretEquals,
@@ -163,9 +165,21 @@ export async function POST(request: Request) {
       return res;
     }
 
-    if (!checkRateLimit(`auth-post:${ip}`, 15, 60_000)) {
+    // Allow large shared campus Wi-Fi/NAT labs (1,000+ students/min per IP)
+    // while enforcing strict per-account brute-force limits individually.
+    if (!checkRateLimit(`auth-post:${ip}`, CAMPUS_NAT_AUTH_IP_LIMIT, 60_000)) {
       return NextResponse.json(
-        { error: "Too many login attempts. Please wait 1 minute." },
+        { error: "Too many login attempts from network. Please wait 1 minute." },
+        { status: 429 }
+      );
+    }
+
+    const authTarget = (body.email ?? body.adminEmail ?? body.institutionCode ?? "")
+      .trim()
+      .toLowerCase();
+    if (authTarget && !checkRateLimit(`auth-target:${ip}:${authTarget}`, PER_ACCOUNT_AUTH_LIMIT, 60_000)) {
+      return NextResponse.json(
+        { error: "Too many attempts for this account. Please wait 1 minute." },
         { status: 429 }
       );
     }

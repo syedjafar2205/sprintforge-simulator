@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import {
+  CAMPUS_NAT_API_IP_LIMIT,
+  CAMPUS_NAT_AUTH_IP_LIMIT,
   checkRateLimit,
   isValidSameOriginRequest,
   verifyEdgeSessionToken,
@@ -65,7 +67,10 @@ export async function middleware(request: NextRequest) {
         )
       );
     }
-    const limit = pathname === "/api/auth" && request.method === "POST" ? 15 : 240;
+    const limit =
+      pathname === "/api/auth" && request.method === "POST"
+        ? CAMPUS_NAT_AUTH_IP_LIMIT
+        : CAMPUS_NAT_API_IP_LIMIT;
     if (!checkRateLimit(`api:${pathname === "/api/auth" ? "auth" : "gen"}:${ip}`, limit, 60_000)) {
       return applySecurityHeaders(
         NextResponse.json(

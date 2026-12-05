@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkRateLimit,
   clearFailedLogins,
+  createPasswordResetOtp,
   hashPassword,
   isAccountLocked,
   isSafeHttpsUrl,
@@ -10,6 +11,7 @@ import {
   sanitizeText,
   signSessionToken,
   timingSafeSecretEquals,
+  verifyAndConsumePasswordResetOtp,
   verifyPassword,
   verifySessionToken,
 } from "../../src/domain/security";
@@ -85,5 +87,14 @@ describe("Application security hardening", () => {
 
     expect(timingSafeSecretEquals("my-admin-key", "my-admin-key")).toBe(true);
     expect(timingSafeSecretEquals("my-admin-key", "wrong-key")).toBe(false);
+  });
+
+  it("generates single-use 6-digit password reset OTPs and rejects reuse or wrong codes", () => {
+    const code = createPasswordResetOtp("student@vit.ac.in");
+    expect(code).toMatch(/^\d{6}$/);
+    expect(verifyAndConsumePasswordResetOtp("student@vit.ac.in", "000000")).toBe(false);
+    expect(verifyAndConsumePasswordResetOtp("student@vit.ac.in", code)).toBe(true);
+    // Single-use: second attempt with same code must fail
+    expect(verifyAndConsumePasswordResetOtp("student@vit.ac.in", code)).toBe(false);
   });
 });

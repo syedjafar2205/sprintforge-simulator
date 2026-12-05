@@ -59,6 +59,12 @@ export default function LobbyPage() {
   const [applySeats, setApplySeats] = useState("100");
   const [applySuccess, setApplySuccess] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [forgotMode, setForgotMode] = useState<"none" | "student" | "institute">("none");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotOtp, setForgotOtp] = useState("");
+  const [forgotNewPass, setForgotNewPass] = useState("");
+  const [forgotStage, setForgotStage] = useState<"request" | "otp">("request");
+  const [forgotMsg, setForgotMsg] = useState<string | null>(null);
   const [loginRequiredNotice, setLoginRequiredNotice] = useState(false);
 
   // Lobby state
@@ -291,6 +297,66 @@ export default function LobbyPage() {
     setApplyPhone("");
     setApplyCity("");
     setInstPassword("");
+  }
+
+  async function handleForgotRequest(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    setForgotMsg(null);
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "forgot_password_request",
+        email: forgotEmail,
+        accountType: forgotMode === "institute" ? "institute" : "student",
+      }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      mode?: "email_otp" | "admin_queue";
+      message?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      setAuthError(data.error ?? "Could not process reset request");
+      return;
+    }
+    setForgotMsg(data.message ?? "Reset request submitted.");
+    if (data.mode === "email_otp") {
+      setForgotStage("otp");
+    }
+  }
+
+  async function handleForgotConfirm(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    setForgotMsg(null);
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "forgot_password_confirm",
+        email: forgotEmail,
+        otp: forgotOtp,
+        newPassword: forgotNewPass,
+        accountType: forgotMode === "institute" ? "institute" : "student",
+      }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      setAuthError(data.error ?? "Invalid code or password");
+      return;
+    }
+    setForgotMsg(data.message ?? "Password updated!");
+    setForgotMode("none");
+    setForgotStage("request");
+    setForgotOtp("");
+    setForgotNewPass("");
   }
 
   async function handleDemoStudent(userId: "u-real-demo" | "u-fe-1") {
@@ -640,7 +706,22 @@ export default function LobbyPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="login-pass">Password</Label>
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="login-pass">Password</Label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotMode(forgotMode === "student" ? "none" : "student");
+                              setForgotEmail(studentEmail);
+                              setForgotStage("request");
+                              setForgotMsg(null);
+                              setAuthError(null);
+                            }}
+                            className="text-[11px] font-bold text-[var(--accent)] underline"
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
                         <Input
                           id="login-pass"
                           type="password"
@@ -753,7 +834,22 @@ export default function LobbyPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="inst-pass">Admin Password</Label>
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="inst-pass">Admin Password</Label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotMode(forgotMode === "institute" ? "none" : "institute");
+                              setForgotEmail(instEmail);
+                              setForgotStage("request");
+                              setForgotMsg(null);
+                              setAuthError(null);
+                            }}
+                            className="text-[11px] font-bold text-[var(--accent)] underline"
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
                         <Input
                           id="inst-pass"
                           type="password"
@@ -885,6 +981,63 @@ export default function LobbyPage() {
                   )}
                 </div>
               )}
+              {forgotMode !== "none" && (
+                <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label>
+                      Reset {forgotMode === "institute" ? "Institute" : "Student"} Password
+                    </Label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotMode("none");
+                        setForgotMsg(null);
+                      }}
+                      className="text-[11px] font-bold underline"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  {forgotStage === "request" ? (
+                    <form onSubmit={handleForgotRequest} className="space-y-2.5">
+                      <Input
+                        type="email"
+                        placeholder="Enter your registered email"
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        required
+                      />
+                      <Button type="submit" size="sm" variant="primary" className="w-full">
+                        Send Password Reset
+                      </Button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleForgotConfirm} className="space-y-2.5">
+                      <Input
+                        placeholder="6-digit reset code from email"
+                        value={forgotOtp}
+                        onChange={(e) => setForgotOtp(e.target.value)}
+                        required
+                      />
+                      <Input
+                        type="password"
+                        minLength={8}
+                        placeholder="New password (8+ chars, letter + number)"
+                        value={forgotNewPass}
+                        onChange={(e) => setForgotNewPass(e.target.value)}
+                        required
+                      />
+                      <Button type="submit" size="sm" variant="primary" className="w-full">
+                        Verify Code &amp; Update Password
+                      </Button>
+                    </form>
+                  )}
+                  {forgotMsg && (
+                    <p className="text-xs font-bold text-[var(--ink)]">{forgotMsg}</p>
+                  )}
+                </Card>
+              )}
+
               <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-3)]">
                 <div className="flex gap-3">
                   <Link href="/terms" className="hover:underline">
@@ -894,9 +1047,7 @@ export default function LobbyPage() {
                     Privacy Policy
                   </Link>
                 </div>
-                <Link href="/admin" className="hover:underline">
-                  Company Admin
-                </Link>
+                <span>Secured by Signed Session Auth</span>
               </div>
             </Card>
           </div>

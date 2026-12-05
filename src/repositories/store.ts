@@ -1450,6 +1450,57 @@ export function resetInstitutePasswordByAdmin(
   persistState(state);
 }
 
+export function resetPasswordByVerifiedEmail(
+  email: string,
+  accountType: "student" | "institute",
+  newPassword: string
+): boolean {
+  const state = getState();
+  const cleanEmail = email.trim().toLowerCase();
+  if (accountType === "student") {
+    const student = state.users.find(
+      (u) => u.userType === "student" && u.email.toLowerCase() === cleanEmail
+    );
+    if (!student) return false;
+    student.passwordHash = hashPassword(newPassword);
+    clearFailedLogins(student.email);
+    persistState(state);
+    return true;
+  }
+  const inst = state.institutions.find(
+    (i) => i.adminEmail.toLowerCase() === cleanEmail
+  );
+  if (!inst) return false;
+  inst.adminPasswordHash = hashPassword(newPassword);
+  clearFailedLogins(`inst:${inst.adminEmail}`);
+  persistState(state);
+  return true;
+}
+
+export function flagPasswordResetRequest(
+  email: string,
+  accountType: "student" | "institute"
+): void {
+  const state = getState();
+  const cleanEmail = email.trim().toLowerCase();
+  if (accountType === "student") {
+    const student = state.users.find(
+      (u) => u.userType === "student" && u.email.toLowerCase() === cleanEmail
+    );
+    if (student) {
+      state.notifications.unshift({
+        id: `notif-rst-${Date.now()}`,
+        userId: student.id,
+        title: "Faculty Feedback · Password Reset Requested",
+        message: "Student requested a password reset on the login screen.",
+        read: false,
+        createdAt: new Date().toISOString(),
+      });
+      persistState(state);
+    }
+  }
+}
+
 export function getSuperAdminOverview() {
   const state = getState();
   const institutions = state.institutions.map((inst) => {

@@ -145,3 +145,42 @@ export function recordFailedLogin(email: string): number {
 export function clearFailedLogins(email: string): void {
   failedLoginBuckets.delete(email.toLowerCase());
 }
+
+const resetOtpBuckets = new Map<
+  string,
+  { codeHash: Buffer; expiresAt: number; attempts: number }
+>();
+
+export function createPasswordResetOtp(email: string, ttlMs = 10 * 60_000): string {
+  const code = String(crypto.randomInt(100_000, 999_999));
+  const codeHash = crypto.createHash("sha256").update(code).digest();
+  resetOtpBuckets.set(email.trim().toLowerCase(), {
+    codeHash,
+    expiresAt: Date.now() + ttlMs,
+    attempts: 0,
+  });
+  return code;
+}
+
+export function verifyAndConsumePasswordResetOtp(
+  email: string,
+  code: string
+): boolean {
+  const key = email.trim().toLowerCase();
+  const entry = resetOtpBuckets.get(key);
+  if (!entry) return false;
+  if (Date.now() > entry.expiresAt || entry.attempts >= 5) {
+    resetOtpBuckets.delete(key);
+    return false;
+  }
+  entry.attempts += 1;
+  const candidateHash = crypto
+    .createHash("sha256")
+    .update(code.trim())
+    .digest();
+  if (!crypto.timingSafeEqual(entry.codeHash, candidateHash)) {
+    return false;
+  }
+  resetOtpBuckets.delete(key);
+  return true;
+}

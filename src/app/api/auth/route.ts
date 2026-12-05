@@ -1,20 +1,27 @@
 import { NextResponse } from "next/server";
 import {
   checkRateLimit,
+  clearFailedLogins,
+  createPasswordResetOtp,
   DEFAULT_SESSION_TTL_MS,
+  isAccountLocked,
   isStrongPassword,
   readVerifiedSessionFromRequest,
+  recordFailedLogin,
   signSessionToken,
   timingSafeSecretEquals,
+  verifyAndConsumePasswordResetOtp,
 } from "../../../domain/security";
 import type { Institution, User } from "../../../domain/types";
 import {
+  flagPasswordResetRequest,
   hydrateStoreFromPostgres,
   listInstitutions,
   listUsers,
   loginInstitute,
   loginStudent,
   registerStudent,
+  resetPasswordByVerifiedEmail,
   submitInstituteApplication,
 } from "../../../repositories/store";
 
@@ -95,12 +102,17 @@ export async function POST(request: Request) {
         | "login_student"
         | "login_institute"
         | "apply_institute"
+        | "forgot_password_request"
+        | "forgot_password_confirm"
         | "demo_login"
         | "login_superadmin"
         | "logout";
       name?: string;
       email?: string;
       password?: string;
+      newPassword?: string;
+      otp?: string;
+      accountType?: "student" | "institute";
       githubUsername?: string;
       institutionCode?: string;
       isIndividualLearner?: boolean;
@@ -145,13 +157,22 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "login_superadmin") {
+      const lockKey = `superadmin:${ip}`;
+      if (isAccountLocked(lockKey)) {
+        return NextResponse.json(
+          { error: "Super-Admin temporarily locked after 5 failed attempts. Wait 5 minutes." },
+          { status: 429 }
+        );
+      }
       const expected =
         process.env.ADMIN_SECRET ??
         process.env.SESSION_SECRET ??
         "sprintforge-admin-2026";
       if (!body.secret || !timingSafeSecretEquals(body.secret.trim(), expected)) {
+        recordFailedLogin(lockKey);
         return NextResponse.json({ error: "Invalid Super-Admin key" }, { status: 401 });
       }
+      clearFailedLogins(lockKey);
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
         "sprintforge_session",
@@ -159,6 +180,78 @@ export async function POST(request: Request) {
         COOKIE_OPTIONS
       );
       return res;
+    }
+
+    if (body.action === "forgot_password_request") {
+      if (!body.email || !body.email.includes("@")) {
+        return NextResponse.json({ error: "Valid email is required" }, { status: 400 });
+      }
+      const accType = body.accountType === "institute" ? "institute" : "student";
+      const resendKey = process.env.RESEND_API_KEY;
+
+      if (resendKey) {
+        const otp = createPasswordResetOtp(body.email);
+        const fromAddr =
+          process.env.RESEND_FROM_EMAIL ?? "SprintForge <onboarding@resend.dev>";
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: fromAddr,
+            to: [body.email.trim()],
+            subject: "SprintForge Password Reset Code",
+            html: `<p>Your SprintForge 6-digit password reset code is: <strong>${otp}</strong> (valid for 10 minutes).</p>`,
+          }),
+        }).catch(() => {});
+
+        return NextResponse.json({
+          ok: true,
+          mode: "email_otp",
+          message:
+            "If an account matches this email, a 6-digit reset code was sent (valid for 10 minutes).",
+        });
+      }
+
+      flagPasswordResetRequest(body.email, accType);
+      return NextResponse.json({
+        ok: true,
+        mode: "admin_queue",
+        message:
+          accType === "student"
+            ? "Password reset request sent to your Institution Placement Cell! Your admin can issue a new password from their Institute Portal."
+            : "Password reset request logged—contact SprintForge support to reset your Institute Admin password.",
+      });
+    }
+
+    if (body.action === "forgot_password_confirm") {
+      if (!body.email || !body.otp || !body.newPassword) {
+        return NextResponse.json(
+          { error: "Email, 6-digit code, and new password are required" },
+          { status: 400 }
+        );
+      }
+      if (!isStrongPassword(body.newPassword)) {
+        return NextResponse.json(
+          { error: "New password must be 8+ characters with a letter and a number." },
+          { status: 400 }
+        );
+      }
+      const validOtp = verifyAndConsumePasswordResetOtp(body.email, body.otp);
+      if (!validOtp) {
+        return NextResponse.json(
+          { error: "Invalid or expired 6-digit reset code." },
+          { status: 400 }
+        );
+      }
+      const accType = body.accountType === "institute" ? "institute" : "student";
+      resetPasswordByVerifiedEmail(body.email, accType, body.newPassword);
+      return NextResponse.json({
+        ok: true,
+        message: "Password updated! You can now sign in with your new password.",
+      });
     }
 
     if (body.action === "register_student") {

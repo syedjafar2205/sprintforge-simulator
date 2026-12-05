@@ -397,7 +397,7 @@ export default function InstituteDashboardPage() {
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
+        className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
       >
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
           <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
@@ -707,9 +707,9 @@ export default function InstituteDashboardPage() {
           </Card>
         )}
 
-        {/* Searchable, Filterable, Paginated Student Directory (1,000+ scale) */}
+        {/* Searchable, Filterable, Paginated Student Directory (sticky filter dock under navbar) */}
         <section className="space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="md:sticky md:top-[56px] z-20 -mx-1 px-2 py-2.5 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Users className="h-5 w-5" />
               <h2 className="headline text-xl">

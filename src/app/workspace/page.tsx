@@ -546,70 +546,16 @@ function StrictRoleDailyWorkspaceContent() {
               Semester Exam Pause Active ({data.examHoliday.reason}) — Missed-day penalties are paused so you can focus cleanly on exams.
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Mark color="surface">Project {progress.projectNumber} / 100</Mark>
-              <Mark color={projectTrack.color}>{projectTrack.difficulty}</Mark>
-              <Mark color="yellow">Sprint {progress.sprintNumber} / 5 (2 Weeks)</Mark>
-              <Mark color="acid">
-                Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
-              </Mark>
-              <Mark color="lavender">
-                Roles Covered: {rolesCoveredCount} / 14
-              </Mark>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant={viewTab === "daily" ? "primary" : "default"}
-                onClick={() => {
-                  setViewTab("daily");
-                  router.replace("/workspace", { scroll: false });
-                }}
-              >
-                Daily Work
-              </Button>
-              <Button
-                size="sm"
-                variant={viewTab === "standups" ? "primary" : "default"}
-                onClick={() => {
-                  setViewTab("standups");
-                  router.replace("/workspace?tab=standups", { scroll: false });
-                }}
-              >
-                Squad Standup ({standups.length})
-              </Button>
-              <Button
-                size="sm"
-                variant={viewTab === "chat" ? "primary" : "default"}
-                onClick={() => {
-                  setViewTab("chat");
-                  router.replace("/workspace?tab=chat", { scroll: false });
-                }}
-              >
-                Squad Chat
-              </Button>
-              <Button
-                size="sm"
-                variant={viewTab === "interview" ? "primary" : "default"}
-                onClick={() => {
-                  setViewTab("interview");
-                  router.replace("/workspace?tab=interview", { scroll: false });
-                }}
-              >
-                Mock Interview
-              </Button>
-              <Button
-                size="sm"
-                variant={viewTab === "roadmap" ? "primary" : "default"}
-                onClick={() => {
-                  setViewTab("roadmap");
-                  router.replace("/workspace?tab=roadmap", { scroll: false });
-                }}
-              >
-                100-Project Roadmap
-              </Button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Mark color="surface">Project {progress.projectNumber} / 100</Mark>
+            <Mark color={projectTrack.color}>{projectTrack.difficulty}</Mark>
+            <Mark color="yellow">Sprint {progress.sprintNumber} / 5 (2 Weeks)</Mark>
+            <Mark color="acid">
+              Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
+            </Mark>
+            <Mark color="lavender">
+              Roles Covered: {rolesCoveredCount} / 14
+            </Mark>
           </div>
           <h1 className="display text-2xl sm:text-3xl">
             {projectTrack.name} — {roleDef.name} Workspace
@@ -630,6 +576,67 @@ function StrictRoleDailyWorkspaceContent() {
             )}
           </p>
         </Card>
+
+        {/* Sticky Workspace Mode Switcher Bar (stays pinned under top navbar while scrolling) */}
+        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <Button
+              size="sm"
+              variant={viewTab === "daily" ? "primary" : "default"}
+              className="w-full justify-center"
+              onClick={() => {
+                setViewTab("daily");
+                router.replace("/workspace", { scroll: false });
+              }}
+            >
+              Daily Work
+            </Button>
+            <Button
+              size="sm"
+              variant={viewTab === "standups" ? "primary" : "default"}
+              className="w-full justify-center"
+              onClick={() => {
+                setViewTab("standups");
+                router.replace("/workspace?tab=standups", { scroll: false });
+              }}
+            >
+              Squad Standup ({standups.length})
+            </Button>
+            <Button
+              size="sm"
+              variant={viewTab === "chat" ? "primary" : "default"}
+              className="w-full justify-center"
+              onClick={() => {
+                setViewTab("chat");
+                router.replace("/workspace?tab=chat", { scroll: false });
+              }}
+            >
+              Squad Chat
+            </Button>
+            <Button
+              size="sm"
+              variant={viewTab === "interview" ? "primary" : "default"}
+              className="w-full justify-center"
+              onClick={() => {
+                setViewTab("interview");
+                router.replace("/workspace?tab=interview", { scroll: false });
+              }}
+            >
+              Mock Interview
+            </Button>
+            <Button
+              size="sm"
+              variant={viewTab === "roadmap" ? "primary" : "default"}
+              className="col-span-2 sm:col-span-1 w-full justify-center"
+              onClick={() => {
+                setViewTab("roadmap");
+                router.replace("/workspace?tab=roadmap", { scroll: false });
+              }}
+            >
+              100-Project Roadmap
+            </Button>
+          </div>
+        </div>
 
         {bannerMsg && (
           <Card variant="accent" accentColor="acid" className="p-4 text-sm font-extrabold">
@@ -733,7 +740,7 @@ function StrictRoleDailyWorkspaceContent() {
                   100-Project Roadmap (5 Sprints Each)
                 </h2>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                 {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
                   (tier) => (
                     <Button

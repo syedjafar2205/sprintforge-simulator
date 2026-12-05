@@ -148,7 +148,7 @@ export function RecruiterShortlistClient({
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
+        className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
       >
         <div className="flex items-center gap-3">
           <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
@@ -182,7 +182,7 @@ export function RecruiterShortlistClient({
           </Card>
         )}
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-2 py-2.5 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Label>Showing {filtered.length} Shortlisted Engineers</Label>
           <div className="flex flex-wrap gap-2">
             <div className="relative">

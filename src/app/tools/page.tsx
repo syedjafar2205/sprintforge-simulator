@@ -588,9 +588,9 @@ function CompanyToolsContent() {
           )}
         </Card>
 
-        {/* Tool Switcher (Unified 7-column desktop grid — zero ragged gaps) */}
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        {/* Tool Switcher (Pinned sticky under navbar + unified 7-column desktop grid) */}
+        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)] space-y-2">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {allowedTools.map((t) => {
               const Icon = toolMeta[t].icon;
               const active = activeTool === t;

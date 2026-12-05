@@ -424,8 +424,9 @@ export default function ZeroInstallPlaygroundPage() {
           </p>
         </Card>
 
-        {/* Runtime & OA Judge Tabs (Balanced 5-Column Desktop Row — Zero Gap) */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+        {/* Sticky Runtime & OA Judge Switcher Bar (stays pinned under top navbar) */}
+        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 lg:grid-cols-5 gap-2">
           {(["python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
             <Button
               key={k}
@@ -458,6 +459,7 @@ export default function ZeroInstallPlaygroundPage() {
               {OA_CHALLENGES.length})
             </span>
           </Button>
+          </div>
         </div>
 
         {oaMode && (
@@ -639,8 +641,8 @@ export default function ZeroInstallPlaygroundPage() {
             </div>
           </Card>
 
-          {/* Right Console / Live Preview & Bookmarks */}
-          <div className="lg:col-span-5 min-w-0 space-y-4">
+          {/* Right Console / Live Preview & Bookmarks (docks neatly beneath sticky bar) */}
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[132px] space-y-4">
             {lang === "html" && !oaMode ? (
               <Card className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

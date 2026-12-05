@@ -606,52 +606,69 @@ function LearningHubContent() {
           ))}
         </div>
 
-        {/* Phase 1..10 Dropdown + Equal-Width 4-Topic Grid */}
-        <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-            <div className="md:col-span-8 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
-              <Label htmlFor="phase-select" className="shrink-0">Phase (1–10):</Label>
-              <select
-                id="phase-select"
-                value={phaseIdx}
-                onChange={(e) => selectPhase(Number(e.target.value))}
-                className="h-10 sm:h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold"
-              >
-                {track.phases.map((p, idx) => (
-                  <option key={p.phaseNumber} value={idx}>
-                    {p.title} ({p.topics.length} Topics)
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="md:col-span-4 flex md:justify-end">
-              <Mark color={track.color} className="w-full md:w-auto justify-center">
-                {phase.topics.length} Topics · Phase {phase.phaseNumber}/10
-              </Mark>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 pt-2 border-t border-[var(--line-soft)]">
-            {phase.topics.map((tp, idx) => {
-              const done = completedIds.includes(tp.id);
-              return (
-                <Button
-                  key={tp.id}
-                  size="sm"
-                  variant={topicIdx === idx ? "accent" : "default"}
-                  accentColor={track.color}
-                  onClick={() => selectTopic(idx)}
-                  className="w-full justify-start text-left !h-auto min-h-[38px] py-1.5 px-3 text-xs"
+        {/* Sticky Phase 1..10 + Track + 4 Topics Bar (stays pinned under top navbar while reading/coding) */}
+        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+          <Card variant="flat" className="p-3.5 sm:p-4 bg-[var(--paper-2)] space-y-2.5 shadow-[var(--sh-sm)]">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <Label htmlFor="sticky-track-select" className="shrink-0">Track:</Label>
+                <select
+                  id="sticky-track-select"
+                  value={trackId}
+                  onChange={(e) => selectTrack(e.target.value as AcademyTrackId)}
+                  className="h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold"
                 >
-                  <span className="truncate">
-                    {done ? "✓ " : ""}
-                    {tp.title}
-                  </span>
-                </Button>
-              );
-            })}
-          </div>
-        </Card>
+                  {ACADEMY_TRACKS.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+                <Label htmlFor="phase-select" className="shrink-0">Phase:</Label>
+                <select
+                  id="phase-select"
+                  value={phaseIdx}
+                  onChange={(e) => selectPhase(Number(e.target.value))}
+                  className="h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold"
+                >
+                  {track.phases.map((p, idx) => (
+                    <option key={p.phaseNumber} value={idx}>
+                      {p.title} ({p.topics.length} Topics)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-3 flex md:justify-end">
+                <Mark color={track.color} className="w-full md:w-auto justify-center">
+                  {phase.topics.length} Topics · Phase {phase.phaseNumber}/10
+                </Mark>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 pt-2 border-t border-[var(--line-soft)]">
+              {phase.topics.map((tp, idx) => {
+                const done = completedIds.includes(tp.id);
+                return (
+                  <Button
+                    key={tp.id}
+                    size="sm"
+                    variant={topicIdx === idx ? "accent" : "default"}
+                    accentColor={track.color}
+                    onClick={() => selectTopic(idx)}
+                    className="w-full justify-start text-left !h-auto min-h-[36px] py-1.5 px-3 text-xs"
+                  >
+                    <span className="truncate">
+                      {done ? "✓ " : ""}
+                      {tp.title}
+                    </span>
+                  </Button>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
 
         {/* Main 2-Column Split: Left = Kid-Simple Lesson + Diagrams + Real Project Use; Right = Zero-Install Practice */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -897,7 +914,7 @@ function LearningHubContent() {
             </div>
           </div>
 
-          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20 space-y-4">
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[196px] lg:max-h-[calc(100dvh-212px)] lg:overflow-y-auto space-y-4">
             <Card className="p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">

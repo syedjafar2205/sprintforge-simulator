@@ -1,0 +1,250 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #eee9df;
+  --paper-2: #ece6da;
+  --surface: #f8f5ee;
+  --surface-2: #e4ddd0;
+  --field: #faf7f1;
+  --ink: #2b2a27;
+  --ink-rgb: 43 42 39;
+  --ink-2: #4a463f;
+  --ink-3: #6b665c;
+  --ink-4: #9a958a;
+  --line-soft: #2b2a2724;
+  --line-mid: #2b2a274d;
+  --hover: #2b2a270e;
+  --active: #1111111a;
+  --on-cat: #111;
+  --shadow-color: #3a3833;
+
+  --blue: #8196f5;
+  --coral: #fa9387;
+  --acid: #c9f07a;
+  --yellow: #fadd7c;
+  --lavender: #c9bcf5;
+  --pink: #faaccf;
+  --mint: #8be4b6;
+  --orange: #fab775;
+  --cyan: #7cdbe4;
+  --accent: #3554f5;
+  --accent-fg: #fff;
+  --focus: #3554f5;
+  --cat: var(--yellow);
+  --success: #12804a;
+  --warning: #9a6500;
+  --danger: #d4291b;
+
+  --r-sm: 3px;
+  --r: 6px;
+  --r-lg: 10px;
+  --bw: 2px;
+  --sh-sm: 2px 2px 0 var(--shadow-color);
+  --sh: 4px 4px 0 var(--shadow-color);
+  --sh-lg: 6px 6px 0 var(--shadow-color);
+  --sh-xl: 8px 8px 0 var(--shadow-color);
+  --dur-fast: 90ms;
+  --dur: .15s;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --sidebar-width: 248px;
+  --header-height: 56px;
+}
+
+html[data-theme=dark] {
+  --paper: #1b1b1a;
+  --paper-2: #151515;
+  --surface: #232321;
+  --surface-2: #2c2c29;
+  --field: #181817;
+  --ink: #f5f2ea;
+  --ink-rgb: 245 242 234;
+  --ink-2: #d4cfc4;
+  --ink-3: #a9a397;
+  --line-soft: #f5f2ea29;
+  --line-mid: #f5f2ea4d;
+  --hover: #f5f2ea12;
+  --shadow-color: #000000;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+/* Jellykit Cards */
+.card {
+  background-color: var(--surface);
+  color: var(--ink);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r);
+  box-shadow: var(--sh);
+}
+
+.card-flat {
+  background-color: var(--surface);
+  color: var(--ink);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r);
+  box-shadow: none;
+}
+
+.card-accent {
+  background-color: var(--cat);
+  color: var(--on-cat);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r);
+  box-shadow: var(--sh);
+}
+
+.card-ink {
+  background-color: var(--ink);
+  color: var(--paper);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r);
+  box-shadow: var(--sh);
+}
+
+/* Tactile press interaction */
+.press {
+  transition:
+    transform var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+
+.press:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--sh-lg);
+}
+
+.press:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.9rem;
+  background-color: var(--surface);
+  color: var(--ink);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r);
+  box-shadow: var(--sh-sm);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+}
+
+.btn:hover:not(:disabled) {
+  background-color: var(--surface-2);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-lg {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.95rem;
+  box-shadow: var(--sh);
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent);
+  filter: brightness(1.06);
+}
+
+/* Typography & Labels */
+.label {
+  display: inline-block;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.headline {
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.display {
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+/* Category / Status Marks */
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  background-color: var(--cat);
+  color: var(--on-cat);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Form Input */
+.jk-input {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  background-color: var(--field);
+  color: var(--ink);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.jk-input::placeholder {
+  color: var(--ink-3);
+}
+
+.jk-input:focus {
+  outline: none;
+  box-shadow: var(--sh-sm);
+  border-color: var(--focus);
+}

@@ -1,0 +1,271 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
+
+export type JellykitColor =
+  | "blue"
+  | "coral"
+  | "acid"
+  | "yellow"
+  | "lavender"
+  | "pink"
+  | "mint"
+  | "orange"
+  | "cyan";
+
+function resolveColorVar(color?: JellykitColor | string): string | undefined {
+  if (!color) return undefined;
+  if (color.startsWith("var(") || color.startsWith("#")) return color;
+  return `var(--${color})`;
+}
+
+function cx(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(" ");
+}
+
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "default" | "primary" | "accent" | "danger" | "ghost";
+  size?: "sm" | "md" | "lg";
+  accentColor?: JellykitColor | string;
+}
+
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  (
+    {
+      variant = "default",
+      size = "md",
+      accentColor,
+      className,
+      style,
+      type = "button",
+      children,
+      ...props
+    },
+    ref
+  ) => {
+    const sizeClass =
+      size === "lg"
+        ? "btn-lg"
+        : size === "sm"
+          ? "!px-2.5 !py-1 !text-xs"
+          : "";
+
+    const variantClass =
+      variant === "primary"
+        ? "btn-primary"
+        : variant === "ghost"
+          ? "!bg-transparent !shadow-none hover:!bg-[var(--hover)]"
+          : "";
+
+    const resolvedAccent = resolveColorVar(accentColor);
+    const variantStyle: React.CSSProperties =
+      variant === "accent"
+        ? {
+            backgroundColor: resolvedAccent ?? "var(--cat)",
+            color: "var(--on-cat)",
+          }
+        : variant === "danger"
+          ? {
+              backgroundColor: "var(--danger)",
+              color: "#ffffff",
+            }
+          : {};
+
+    return (
+      <button
+        ref={ref}
+        type={type}
+        className={cx("btn press", sizeClass, variantClass, className)}
+        style={{ ...variantStyle, ...style }}
+        {...props}
+      >
+        {children}
+      </button>
+    );
+  }
+);
+Button.displayName = "Button";
+
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  variant?: "default" | "flat" | "accent" | "ink";
+  interactive?: boolean;
+  accentColor?: JellykitColor | string;
+}
+
+export const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  (
+    {
+      variant = "default",
+      interactive = false,
+      accentColor,
+      className,
+      style,
+      children,
+      ...props
+    },
+    ref
+  ) => {
+    const variantClass =
+      variant === "flat"
+        ? "card-flat"
+        : variant === "accent"
+          ? "card-accent"
+          : variant === "ink"
+            ? "card-ink"
+            : "card";
+
+    const resolvedAccent = resolveColorVar(accentColor);
+    const customStyle: React.CSSProperties | undefined = resolvedAccent
+      ? ({ "--cat": resolvedAccent, ...style } as React.CSSProperties)
+      : style;
+
+    return (
+      <div
+        ref={ref}
+        className={cx(variantClass, interactive && "press cursor-pointer", className)}
+        style={customStyle}
+        {...props}
+      >
+        {children}
+      </div>
+    );
+  }
+);
+Card.displayName = "Card";
+
+export interface MarkProps extends React.HTMLAttributes<HTMLSpanElement> {
+  color?: JellykitColor | string;
+  tone?: "solid" | "outline";
+}
+
+export const Mark = React.forwardRef<HTMLSpanElement, MarkProps>(
+  ({ color = "yellow", tone = "solid", className, style, children, ...props }, ref) => {
+    const resolvedColor = resolveColorVar(color);
+    const customStyle: React.CSSProperties =
+      tone === "outline"
+        ? {
+            backgroundColor: "var(--surface)",
+            color: "var(--ink)",
+            ...style,
+          }
+        : {
+            backgroundColor: resolvedColor,
+            color: "var(--on-cat)",
+            ...style,
+          };
+
+    return (
+      <span
+        ref={ref}
+        className={cx("mark", className)}
+        style={customStyle}
+        {...props}
+      >
+        {children}
+      </span>
+    );
+  }
+);
+Mark.displayName = "Mark";
+
+export interface LabelProps
+  extends React.LabelHTMLAttributes<HTMLLabelElement> {}
+
+export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
+  ({ className, children, ...props }, ref) => {
+    return (
+      <label ref={ref} className={cx("label", className)} {...props}>
+        {children}
+      </label>
+    );
+  }
+);
+Label.displayName = "Label";
+
+export interface InputProps
+  extends React.InputHTMLAttributes<HTMLInputElement> {
+  label?: string;
+  error?: string;
+}
+
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ label, error, id, className, ...props }, ref) => {
+    const inputId = id ?? (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
+
+    return (
+      <div className="flex flex-col gap-1.5">
+        {label ? <Label htmlFor={inputId}>{label}</Label> : null}
+        <input
+          ref={ref}
+          id={inputId}
+          className={cx(
+            "jk-input",
+            error && "!border-[var(--danger)]",
+            className
+          )}
+          {...props}
+        />
+        {error ? (
+          <span className="text-xs font-semibold text-[var(--danger)]">
+            {error}
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+);
+Input.displayName = "Input";
+
+export interface ThemeToggleProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
+
+export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const isDark =
+      document.documentElement.getAttribute("data-theme") === "dark";
+    setTheme(isDark ? "dark" : "light");
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    if (next === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    try {
+      localStorage.setItem("jellykit-theme", next);
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      size="sm"
+      onClick={toggleTheme}
+      aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+      title={theme === "dark" ? "Light mode" : "Dark mode"}
+      className={cx("gap-1.5", className)}
+      {...props}
+    >
+      {theme === "dark" ? (
+        <>
+          <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="font-mono text-[11px] uppercase">Light</span>
+        </>
+      ) : (
+        <>
+          <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="font-mono text-[11px] uppercase">Dark</span>
+        </>
+      )}
+    </Button>
+  );
+}

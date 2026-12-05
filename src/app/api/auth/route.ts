@@ -103,6 +103,9 @@ export async function POST(request: Request) {
       password?: string;
       githubUsername?: string;
       institutionCode?: string;
+      isIndividualLearner?: boolean;
+      department?: string;
+      graduationYear?: number;
       adminEmail?: string;
       institutionName?: string;
       contactName?: string;
@@ -159,9 +162,16 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "register_student") {
-      if (!body.name || !body.email || !body.institutionCode) {
+      if (
+        !body.name ||
+        !body.email ||
+        (!body.isIndividualLearner && !body.institutionCode)
+      ) {
         return NextResponse.json(
-          { error: "Student name, email, and institution code are required" },
+          {
+            error:
+              "Student name, email, and institution code (or Individual Learner mode) are required",
+          },
           { status: 400 }
         );
       }
@@ -178,6 +188,9 @@ export async function POST(request: Request) {
         name: body.name,
         email: body.email,
         institutionCode: body.institutionCode,
+        isIndividualLearner: Boolean(body.isIndividualLearner),
+        department: body.department,
+        graduationYear: body.graduationYear,
         githubUsername: body.githubUsername,
         password: body.password,
       });

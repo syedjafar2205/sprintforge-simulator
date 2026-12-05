@@ -73,6 +73,7 @@ export interface User {
   githubUsername: string;
   college: string;
   institutionId?: string;
+  department?: string;
   graduationYear: number;
   passwordHash?: string;
   isDemoAdvanceEnabled?: boolean;

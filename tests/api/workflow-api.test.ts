@@ -11,15 +11,19 @@ import {
   getInstituteDashboard,
   getPortfolioByUsername,
   getRecruiterShortlistByCode,
+  getStudentDailyWorkspace,
   joinGroupWithRole,
   loginInstitute,
   loginOrRegisterUser,
   loginStudent,
   registerStudent,
   reportSubtaskBug,
+  resetInstitutePasswordByAdmin,
   resetStoreForTests,
+  resetStudentPasswordByInstitute,
   submitInstituteApplication,
   submitSprintDemo,
+  submitStudentDailyTask,
   submitSubtaskArtifact,
   triggerSubtaskFallback,
 } from "../../src/repositories/store";
@@ -231,5 +235,62 @@ describe("Store & end-to-end sprint workflow", () => {
     expect(
       shortlist?.candidates.some((c) => c.githubUsername === "meenakshi_dev")
     ).toBe(true);
+  });
+
+  it("supports Individual Self-Taught registration, daily portfolio deliverables, and admin password resets", () => {
+    resetStoreForTests();
+
+    const { user, institution } = registerStudent({
+      name: "Kiran SelfTaught",
+      email: "kiran@gmail.com",
+      isIndividualLearner: true,
+      department: "Self-Taught",
+      graduationYear: 2026,
+      githubUsername: "kiran_open",
+      password: "OldPassword99",
+    });
+    expect(institution.code).toBe("OPEN-COHORT");
+    expect(user.department).toBe("Self-Taught");
+
+    // Complete subItem 1 on today's task and verify it surfaces on Recruiter Portfolio
+    const ws = getStudentDailyWorkspace(user.id);
+    const todayTask = ws.dailyState.todayTask!;
+    submitStudentDailyTask(
+      user.id,
+      todayTask.id,
+      {
+        notes:
+          "export async function GET(req: Request) { if (!id) return Response.json({ error: 'Invalid' }, { status: 400 }); return Response.json({ ok: true }, { status: 200 }); }",
+        prUrl: "https://github.com/sprintforge/shopfast/pull/1",
+      },
+      "passed",
+      todayTask.subItems[0].id
+    );
+
+    const portfolio = getPortfolioByUsername("kiran_open");
+    expect(portfolio).not.toBeNull();
+    expect(portfolio?.dailyDeliverables.length).toBeGreaterThanOrEqual(1);
+
+    // Reset student password via Institute admin helper
+    resetStudentPasswordByInstitute(institution.id, user.id, "NewStrong99");
+    expect(() => loginStudent("kiran@gmail.com", "OldPassword99")).toThrow();
+    expect(loginStudent("kiran@gmail.com", "NewStrong99").id).toBe(user.id);
+
+    // Reset institute password via Super-Admin helper
+    resetInstitutePasswordByAdmin("inst-vit", "VitAdminPass99");
+    expect(() =>
+      loginInstitute({
+        code: "VIT-2026",
+        adminEmail: "placement@vit.ac.in",
+        password: "WrongPassword99",
+      })
+    ).toThrow();
+    expect(
+      loginInstitute({
+        code: "VIT-2026",
+        adminEmail: "placement@vit.ac.in",
+        password: "VitAdminPass99",
+      }).id
+    ).toBe("inst-vit");
   });
 });

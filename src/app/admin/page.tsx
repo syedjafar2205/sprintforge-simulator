@@ -72,6 +72,31 @@ export default function SuperAdminPage() {
   const [seatLimit, setSeatLimit] = useState("500");
   const [planName, setPlanName] = useState("Commercial Campus License");
   const [notice, setNotice] = useState<string | null>(null);
+  const [resetInstId, setResetInstId] = useState<string | null>(null);
+  const [resetInstPassword, setResetInstPassword] = useState("");
+
+  async function handleResetInstitutePassword(instId: string) {
+    if (!resetInstPassword.trim()) return;
+    setNotice(null);
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "reset_institute_password",
+        institutionId: instId,
+        newPassword: resetInstPassword.trim(),
+      }),
+    });
+    const json = (await res.json()) as { overview?: AdminOverview; error?: string };
+    if (!res.ok) {
+      setNotice(json.error ?? "Password reset failed");
+      return;
+    }
+    if (json.overview) setOverview(json.overview);
+    setResetInstId(null);
+    setResetInstPassword("");
+    setNotice("Institute admin password updated.");
+  }
 
   async function loadOverview() {
     const res = await fetch("/api/admin");
@@ -501,6 +526,37 @@ export default function SuperAdminPage() {
                       Admin: <strong>{inst.adminEmail}</strong> · Plan:{" "}
                       {inst.planName} · Squads: {inst.squadCount}
                     </p>
+                    {resetInstId === inst.id ? (
+                      <div className="flex gap-1.5 pt-1">
+                        <Input
+                          type="password"
+                          placeholder="New admin password (8+ chars, A1)..."
+                          value={resetInstPassword}
+                          onChange={(e) => setResetInstPassword(e.target.value)}
+                          className="!h-8 text-xs"
+                        />
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => void handleResetInstitutePassword(inst.id)}
+                        >
+                          Save
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="pt-1">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setResetInstId(inst.id);
+                            setResetInstPassword("");
+                          }}
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          Reset Admin Password
+                        </Button>
+                      </div>
+                    )}
                   </Card>
                 ))}
               </div>

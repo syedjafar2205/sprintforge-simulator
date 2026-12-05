@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
-import { readVerifiedSessionFromRequest } from "../../../domain/security";
+import {
+  isStrongPassword,
+  readVerifiedSessionFromRequest,
+} from "../../../domain/security";
 import {
   addInstituteMentorNote,
   bulkRegisterStudentsFromCsv,
   getInstituteDashboard,
   hydrateStoreFromPostgres,
+  resetStudentPasswordByInstitute,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
@@ -62,16 +66,31 @@ export async function POST(request: Request) {
   }
   try {
     const body = (await request.json()) as {
-      action: "bulk_import" | "mentor_note";
+      action: "bulk_import" | "mentor_note" | "reset_student_password";
       institutionId?: string;
       csvText?: string;
       studentId?: string;
       note?: string;
+      newPassword?: string;
     };
     const institutionId =
       session.type === "institute"
         ? session.id
         : body.institutionId ?? "inst-vit";
+
+    if (body.action === "reset_student_password") {
+      if (!body.studentId || !body.newPassword || !isStrongPassword(body.newPassword)) {
+        return NextResponse.json(
+          { error: "Student ID and a strong password (min 8 chars, letter + number) are required" },
+          { status: 400 }
+        );
+      }
+      resetStudentPasswordByInstitute(institutionId, body.studentId, body.newPassword);
+      return NextResponse.json({
+        ok: true,
+        dashboard: getInstituteDashboard(institutionId),
+      });
+    }
 
     if (body.action === "bulk_import") {
       if (!body.csvText?.trim()) {

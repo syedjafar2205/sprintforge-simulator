@@ -9,6 +9,7 @@ import {
   Building2,
   Download,
   FolderKanban,
+  KeyRound,
   Link2,
   LogOut,
   MessageSquarePlus,
@@ -81,10 +82,38 @@ export default function InstituteDashboardPage() {
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Faculty Note Modal/Inline state
+  // Faculty Note & Student Password Reset state
   const [noteTargetId, setNoteTargetId] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
+  const [resetTargetId, setResetTargetId] = useState<string | null>(null);
+  const [resetPasswordText, setResetPasswordText] = useState("");
   const [copiedRecruiterLink, setCopiedRecruiterLink] = useState(false);
+
+  async function handleResetStudentPassword(studentId: string) {
+    if (!resetPasswordText.trim()) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/institute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset_student_password",
+          institutionId,
+          studentId,
+          newPassword: resetPasswordText.trim(),
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setImportNotice(json.error ?? "Password reset failed");
+      } else {
+        setResetTargetId(null);
+        setResetPasswordText("");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function handleCopyRecruiterLink() {
     if (!data?.institution.code) return;
@@ -569,6 +598,11 @@ export default function InstituteDashboardPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
+                  {row.user.department && (
+                    <span className="rounded bg-[var(--yellow)] text-[#111] px-1.5 py-0.5 font-bold">
+                      {row.user.department}
+                    </span>
+                  )}
                   <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5 font-bold">
                     {row.roleName}
                   </span>
@@ -603,8 +637,26 @@ export default function InstituteDashboardPage() {
                       Send
                     </Button>
                   </div>
+                ) : resetTargetId === row.user.id ? (
+                  <div className="flex gap-1.5 pt-1">
+                    <Input
+                      type="password"
+                      placeholder="New password (8+ chars, A1)..."
+                      value={resetPasswordText}
+                      onChange={(e) => setResetPasswordText(e.target.value)}
+                      className="!h-8 text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => void handleResetStudentPassword(row.user.id)}
+                      disabled={busy}
+                    >
+                      Save
+                    </Button>
+                  </div>
                 ) : (
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex gap-1.5 pt-1">
                     <Link
                       href={`/portfolio/${row.user.githubUsername}?view=institute`}
                       className="btn press !h-8 text-xs flex-1"
@@ -614,12 +666,24 @@ export default function InstituteDashboardPage() {
                     <Button
                       size="sm"
                       onClick={() => {
+                        setResetTargetId(null);
                         setNoteTargetId(row.user.id);
                         setNoteText("");
                       }}
                     >
                       <MessageSquarePlus className="h-3.5 w-3.5" />
                       Note
+                    </Button>
+                    <Button
+                      size="sm"
+                      title="Reset Student Password"
+                      onClick={() => {
+                        setNoteTargetId(null);
+                        setResetTargetId(row.user.id);
+                        setResetPasswordText("");
+                      }}
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 )}

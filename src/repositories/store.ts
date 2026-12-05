@@ -495,7 +495,10 @@ export function listInstitutions(): Institution[] {
 export function registerStudent(input: {
   name: string;
   email: string;
-  institutionCode: string;
+  institutionCode?: string;
+  isIndividualLearner?: boolean;
+  department?: string;
+  graduationYear?: number;
   githubUsername?: string;
   password?: string;
 }): {
@@ -505,20 +508,42 @@ export function registerStudent(input: {
   assignedRole: RoleId;
 } {
   const state = getState();
-  const institution = state.institutions.find(
-    (inst) => inst.code.toUpperCase() === input.institutionCode.trim().toUpperCase()
-  );
-  if (!institution) {
-    throw new Error(
-      `Invalid institution code "${input.institutionCode}". Ask your college for the company-provided code (e.g., VIT-2026 or SRM-2026).`
+  let institution: Institution | undefined;
+
+  if (
+    input.isIndividualLearner ||
+    input.institutionCode?.trim().toUpperCase() === "OPEN-COHORT"
+  ) {
+    institution = state.institutions.find((i) => i.code === "OPEN-COHORT");
+    if (!institution) {
+      institution = {
+        id: "inst-open-cohort",
+        name: "Independent / Open Cohort",
+        code: "OPEN-COHORT",
+        adminEmail: "cohort@sprintforge.local",
+        city: "Global",
+        seatLimit: 100_000,
+        planName: "Individual Learner Cohort",
+      };
+      state.institutions.push(institution);
+    }
+  } else {
+    const rawCode = input.institutionCode?.trim() ?? "";
+    institution = state.institutions.find(
+      (inst) => inst.code.toUpperCase() === rawCode.toUpperCase()
     );
+    if (!institution) {
+      throw new Error(
+        `Invalid institution code "${rawCode}". Ask your college for your code, or switch to Individual / Self-Taught Learner.`
+      );
+    }
   }
 
   const maxSeats = institution.seatLimit ?? 500;
   const usedSeats = state.users.filter(
     (u) =>
       u.userType === "student" &&
-      (u.institutionId === institution.id || u.college === institution.name)
+      (u.institutionId === institution!.id || u.college === institution!.name)
   ).length;
   if (usedSeats >= maxSeats) {
     throw new Error(
@@ -545,7 +570,8 @@ export function registerStudent(input: {
     githubUsername: cleanGh,
     college: institution.name,
     institutionId: institution.id,
-    graduationYear: 2027,
+    department: input.department?.trim() || "CSE",
+    graduationYear: Number(input.graduationYear) || 2027,
     passwordHash: input.password ? hashPassword(input.password) : undefined,
   };
   state.users.push(user);
@@ -843,7 +869,7 @@ export function bulkRegisterStudentsFromCsv(
       errors.push(`Line ${i + 1}: expected "name, email[, github]"`);
       continue;
     }
-    const [name, email, githubUsername] = parts;
+    const [name, email, githubUsername, department, gradYear] = parts;
     if (
       i === 0 &&
       name.toLowerCase() === "name" &&
@@ -861,6 +887,8 @@ export function bulkRegisterStudentsFromCsv(
         email,
         institutionCode: institution.code,
         githubUsername,
+        department: department || "CSE",
+        graduationYear: gradYear ? Number(gradYear) : 2027,
       });
       createdCount += 1;
     } catch {
@@ -1338,6 +1366,36 @@ export function getPortfolioByUsername(githubUsername: string) {
     new Set(memberships.map((m) => m.groupId))
   ).map((gId) => state.groups.find((g) => g.id === gId)).filter(Boolean) as Group[];
 
+  const prog = state.studentProgress[user.id];
+  const dailyDeliverables = (prog?.tasks ?? [])
+    .filter(
+      (t) =>
+        t.status === "completed" ||
+        t.subItems.some((si) => si.status === "completed")
+    )
+    .map((t) => {
+      const coreItem = t.subItems[0];
+      const starItem = t.subItems[3];
+      return {
+        id: t.id,
+        title: t.title,
+        projectNumber: t.projectNumber,
+        sprintNumber: t.sprintNumber,
+        calendarDay: t.calendarDay,
+        roleName: ROLE_CATALOG[t.roleId].name,
+        roleColor: ROLE_CATALOG[t.roleId].color,
+        status: t.status,
+        prUrl:
+          typeof coreItem?.submittedPayload?.prUrl === "string"
+            ? coreItem.submittedPayload.prUrl
+            : undefined,
+        starSummary:
+          typeof starItem?.submittedPayload?.notes === "string"
+            ? starItem.submittedPayload.notes
+            : undefined,
+      };
+    });
+
   return {
     user,
     groups,
@@ -1347,11 +1405,49 @@ export function getPortfolioByUsername(githubUsername: string) {
       roleColor: ROLE_CATALOG[m.roleId].color,
     })),
     completedSubtasks,
+    dailyDeliverables,
+    currentProjectNumber: prog?.projectNumber ?? 1,
+    rolesCoveredCount: prog ? Math.min(14, Math.max(1, prog.projectNumber)) : 1,
     artifacts: state.artifacts.filter((a) => a.submittedBy === user.id),
     feedbacks,
     reliabilityScore,
     verificationHash,
   };
+}
+
+export function resetStudentPasswordByInstitute(
+  institutionId: string,
+  studentId: string,
+  newPassword: string
+): void {
+  const state = getState();
+  const inst = state.institutions.find((i) => i.id === institutionId);
+  const student = state.users.find(
+    (u) =>
+      u.id === studentId &&
+      u.userType === "student" &&
+      (u.institutionId === institutionId || (inst && u.college === inst.name))
+  );
+  if (!student) {
+    throw new Error("Student not found in this institution");
+  }
+  student.passwordHash = hashPassword(newPassword);
+  clearFailedLogins(student.email);
+  persistState(state);
+}
+
+export function resetInstitutePasswordByAdmin(
+  institutionId: string,
+  newPassword: string
+): void {
+  const state = getState();
+  const inst = state.institutions.find((i) => i.id === institutionId);
+  if (!inst) {
+    throw new Error("Institution not found");
+  }
+  inst.adminPasswordHash = hashPassword(newPassword);
+  clearFailedLogins(`inst:${inst.adminEmail}`);
+  persistState(state);
 }
 
 export function getSuperAdminOverview() {

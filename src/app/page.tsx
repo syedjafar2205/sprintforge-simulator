@@ -42,6 +42,9 @@ export default function LobbyPage() {
   const [studentPassword, setStudentPassword] = useState("");
   const [studentGithub, setStudentGithub] = useState("");
   const [studentInstCode, setStudentInstCode] = useState("");
+  const [isIndividualLearner, setIsIndividualLearner] = useState(false);
+  const [studentDept, setStudentDept] = useState("CSE");
+  const [studentGradYear, setStudentGradYear] = useState("2027");
   const [showDemoOptions, setShowDemoOptions] = useState(false);
 
   // Institute Login / Campus Pilot Application fields
@@ -180,7 +183,10 @@ export default function LobbyPage() {
         email: studentEmail,
         password: studentPassword,
         githubUsername: studentGithub,
-        institutionCode: studentInstCode,
+        institutionCode: isIndividualLearner ? "OPEN-COHORT" : studentInstCode,
+        isIndividualLearner,
+        department: studentDept,
+        graduationYear: Number(studentGradYear) || 2027,
       }),
     });
     const data = (await res.json()) as {
@@ -492,6 +498,26 @@ export default function LobbyPage() {
 
                   {studentAuthTab === "register" ? (
                     <form onSubmit={handleStudentRegister} className="space-y-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={!isIndividualLearner ? "accent" : "default"}
+                          accentColor="yellow"
+                          onClick={() => setIsIndividualLearner(false)}
+                        >
+                          College Student (Code)
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={isIndividualLearner ? "accent" : "default"}
+                          accentColor="mint"
+                          onClick={() => setIsIndividualLearner(true)}
+                        >
+                          Individual / Self-Taught
+                        </Button>
+                      </div>
                       <div className="space-y-1">
                         <Label htmlFor="st-name">Student Name</Label>
                         <Input
@@ -525,15 +551,51 @@ export default function LobbyPage() {
                           required
                         />
                       </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="st-code">Institution Code</Label>
-                        <Input
-                          id="st-code"
-                          placeholder="Code given by your college (e.g. VIT-2026)"
-                          value={studentInstCode}
-                          onChange={(e) => setStudentInstCode(e.target.value)}
-                          required
-                        />
+                      {!isIndividualLearner && (
+                        <div className="space-y-1">
+                          <Label htmlFor="st-code">Institution Code</Label>
+                          <Input
+                            id="st-code"
+                            placeholder="Code given by your college (e.g. VIT-2026)"
+                            value={studentInstCode}
+                            onChange={(e) => setStudentInstCode(e.target.value)}
+                            required={!isIndividualLearner}
+                          />
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="space-y-1">
+                          <Label htmlFor="st-dept">Department / Track</Label>
+                          <select
+                            id="st-dept"
+                            value={studentDept}
+                            onChange={(e) => setStudentDept(e.target.value)}
+                            className="w-full h-10 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-xs font-bold"
+                          >
+                            {["CSE", "IT", "AIML", "ECE", "BCA / MCA", "Self-Taught"].map(
+                              (d) => (
+                                <option key={d} value={d}>
+                                  {d}
+                                </option>
+                              )
+                            )}
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="st-year">Graduation Year</Label>
+                          <select
+                            id="st-year"
+                            value={studentGradYear}
+                            onChange={(e) => setStudentGradYear(e.target.value)}
+                            className="w-full h-10 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-xs font-bold"
+                          >
+                            {["2025", "2026", "2027", "2028", "2029"].map((y) => (
+                              <option key={y} value={y}>
+                                {y}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="st-gh">GitHub Username (Optional)</Label>

@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
-import { readVerifiedSessionFromRequest } from "../../../domain/security";
+import {
+  isStrongPassword,
+  readVerifiedSessionFromRequest,
+} from "../../../domain/security";
 import {
   approveInstituteApplication,
   createCommercialInstitution,
   getSuperAdminOverview,
   hydrateStoreFromPostgres,
   rejectInstituteApplication,
+  resetInstitutePasswordByAdmin,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
@@ -31,8 +35,14 @@ export async function POST(request: Request) {
   }
   try {
     const body = (await request.json()) as {
-      action?: "create_institution" | "approve_application" | "reject_application";
+      action?:
+        | "create_institution"
+        | "approve_application"
+        | "reject_application"
+        | "reset_institute_password";
       applicationId?: string;
+      institutionId?: string;
+      newPassword?: string;
       name?: string;
       code?: string;
       adminEmail?: string;
@@ -41,6 +51,20 @@ export async function POST(request: Request) {
       planName?: string;
       adminPassword?: string;
     };
+
+    if (body.action === "reset_institute_password") {
+      if (!body.institutionId || !body.newPassword || !isStrongPassword(body.newPassword)) {
+        return NextResponse.json(
+          { error: "Institution ID and strong password (min 8 chars, letter + number) are required" },
+          { status: 400 }
+        );
+      }
+      resetInstitutePasswordByAdmin(body.institutionId, body.newPassword);
+      return NextResponse.json({
+        ok: true,
+        overview: getSuperAdminOverview(),
+      });
+    }
 
     if (body.action === "approve_application") {
       if (!body.applicationId || !body.code) {

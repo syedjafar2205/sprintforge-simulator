@@ -4,7 +4,10 @@ import { Award, CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { Card, Label, Mark } from "../../../components/jellykit/ui";
-import { getPortfolioByUsername } from "../../../repositories/store";
+import {
+  getPortfolioByUsername,
+  hydrateStoreFromPostgres,
+} from "../../../repositories/store";
 
 export default async function PortfolioPage({
   params,
@@ -13,6 +16,7 @@ export default async function PortfolioPage({
   params: Promise<{ username: string }>;
   searchParams?: Promise<{ view?: string }>;
 }) {
+  await hydrateStoreFromPostgres();
   const { username } = await params;
   const resolvedSearch = searchParams ? await searchParams : {};
   const isInstituteView = resolvedSearch.view === "institute";
@@ -55,8 +59,10 @@ export default async function PortfolioPage({
                 {portfolio.user.name}
               </h1>
               <p className="text-sm font-bold text-[var(--ink-2)]">
-                @{portfolio.user.githubUsername} · {portfolio.user.college} (Class
-                of {portfolio.user.graduationYear})
+                @{portfolio.user.githubUsername} · {portfolio.user.college}
+                {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class
+                of {portfolio.user.graduationYear}) · Roles Covered:{" "}
+                {portfolio.rolesCoveredCount}/14
               </p>
               <div className="pt-2">
                 <PortfolioActions username={portfolio.user.githubUsername} />
@@ -117,18 +123,53 @@ export default async function PortfolioPage({
           </div>
         </section>
 
-        {/* Verified Deliverables */}
+        {/* Daily Sprint Deliverables & STAR Interview Stories */}
         <section className="space-y-3">
           <Label>
-            Verified Sprint Deliverables ({portfolio.completedSubtasks.length})
+            Verified Daily Sprint Deliverables &amp; STAR Notes (
+            {portfolio.dailyDeliverables.length + portfolio.completedSubtasks.length})
           </Label>
-          {portfolio.completedSubtasks.length === 0 ? (
+          {portfolio.dailyDeliverables.length === 0 &&
+          portfolio.completedSubtasks.length === 0 ? (
             <Card className="p-5 text-sm text-[var(--ink-2)]">
-              No completed subtasks yet—complete tickets in the Sprint Workspace
-              to populate this verified recruiter scorecard.
+              No completed sprint deliverables yet—complete daily tasks in your
+              Role Workspace to populate this verified recruiter scorecard.
             </Card>
           ) : (
             <div className="space-y-3">
+              {portfolio.dailyDeliverables.map((dd) => (
+                <Card key={dd.id} className="p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
+                      <span className="text-sm font-extrabold">{dd.title}</span>
+                      <Mark color={dd.roleColor} className="text-[10px]">
+                        {dd.roleName}
+                      </Mark>
+                    </div>
+                    <span className="text-xs font-mono text-[var(--ink-3)]">
+                      Project {dd.projectNumber} · Sprint {dd.sprintNumber} · Day{" "}
+                      {dd.calendarDay}
+                    </span>
+                  </div>
+                  {dd.starSummary && (
+                    <p className="text-xs text-[var(--ink-2)] bg-[var(--paper-2)] rounded p-2.5">
+                      <strong>Interview STAR Summary:</strong> {dd.starSummary}
+                    </p>
+                  )}
+                  {dd.prUrl && (
+                    <a
+                      href={dd.prUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn press text-xs inline-flex"
+                    >
+                      View Submitted PR
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </Card>
+              ))}
               {portfolio.completedSubtasks.map((sub) => (
                 <Card
                   key={sub.id}

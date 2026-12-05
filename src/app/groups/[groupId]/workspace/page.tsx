@@ -65,6 +65,10 @@ function SprintWorkspaceContent() {
   const loadWorkspace = useCallback(async () => {
     try {
       const res = await fetch(`/api/sprints?groupId=${encodeURIComponent(groupId)}`);
+      if (res.status === 401 || res.status === 403) {
+        window.location.href = "/?login=required";
+        return;
+      }
       if (res.ok) {
         const json = (await res.json()) as WorkspaceData;
         setData(json);

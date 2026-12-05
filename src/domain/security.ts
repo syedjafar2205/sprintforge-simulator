@@ -91,7 +91,7 @@ export function decryptAtRest<T>(raw: unknown): T {
 
 export type SessionPrincipalType = "student" | "institute" | "superadmin";
 
-export const DEFAULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+export const DEFAULT_SESSION_TTL_MS = 5 * 60 * 1000; // 5-minute inactivity timeout
 
 export function isStrongPassword(password: string): boolean {
   if (!password || password.length < 8 || password.length > 128) return false;

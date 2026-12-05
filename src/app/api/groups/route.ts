@@ -35,9 +35,26 @@ export async function GET(request: Request) {
   }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId");
+  const caller =
+    session.type === "student"
+      ? listUsers().find((u) => u.id === session.id)
+      : null;
+  const callerInstId =
+    session.type === "institute"
+      ? session.id
+      : caller?.institutionId;
+
   if (groupId) {
     try {
       const ws = getGroupWorkspace(groupId);
+      if (
+        session.type !== "superadmin" &&
+        callerInstId &&
+        ws.group.institutionId !== callerInstId &&
+        !ws.group.isOpenTeam
+      ) {
+        return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
+      }
       return NextResponse.json({
         ...ws,
         users: ws.users.map(toPublicTeammateSummary),
@@ -49,9 +66,22 @@ export async function GET(request: Request) {
       );
     }
   }
+  const allGroups = listGroups();
+  const scopedGroups =
+    session.type === "superadmin" || !callerInstId
+      ? allGroups
+      : allGroups.filter(
+          (g) => g.institutionId === callerInstId || g.isOpenTeam
+        );
+  const scopedUsers =
+    session.type === "superadmin" || !callerInstId
+      ? listUsers()
+      : listUsers().filter(
+          (u) => u.institutionId === callerInstId || u.id === session.id
+        );
   return NextResponse.json({
-    groups: listGroups(),
-    users: listUsers().map(toPublicTeammateSummary),
+    groups: scopedGroups,
+    users: scopedUsers.map(toPublicTeammateSummary),
   });
 }
 

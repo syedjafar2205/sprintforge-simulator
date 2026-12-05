@@ -29,6 +29,10 @@ export default function RoleRotationPage() {
   async function loadData() {
     try {
       const res = await fetch(`/api/groups?groupId=${encodeURIComponent(groupId)}`);
+      if (res.status === 401 || res.status === 403) {
+        window.location.href = "/?login=required";
+        return;
+      }
       if (res.ok) {
         const json = (await res.json()) as WorkspacePayload;
         setData(json);
@@ -96,18 +100,18 @@ export default function RoleRotationPage() {
           <div>
             <Label>Mandatory 14-Role Rotation (Projects 1–14)</Label>
             <h1 className="display text-3xl mt-1">
-              Phase {data?.group.currentPhase ?? 1} Seat Allocation
+              Project {data?.group.currentPhase ?? 1} Seat Allocation
             </h1>
             <p className="text-sm text-[var(--ink-2)] mt-1">
-              Students must rotate into a new role every 10 sprints across
-              Phases 1–9. Phase 10 unlocks Capstone specialization.
+              Students rotate into a new role each project across
+              Projects 1–14. Project 15+ unlocks free role specialization.
             </p>
           </div>
           <div className="card-flat px-3 py-2 flex items-center gap-2">
             <Users className="h-4 w-4" />
             <span className="text-xs font-bold">
               {data?.memberships.filter((m) => m.phaseNumber === data.group.currentPhase).length ?? 0}{" "}
-              / {data?.group.maxSeats ?? 15} Seats Filled
+              / {data?.group.maxSeats ?? 14} Seats Filled
             </span>
           </div>
         </div>

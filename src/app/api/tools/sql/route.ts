@@ -11,11 +11,17 @@ import {
 export async function POST(request: Request) {
   await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
+  if (!session || (session.type !== "student" && session.type !== "superadmin")) {
+    return NextResponse.json(
+      { ok: false, error: "Authentication required" },
+      { status: 401 }
+    );
+  }
   try {
     const body = (await request.json()) as { sql?: string; action?: "reset" };
 
     if (body.action === "reset") {
-      if (session?.type === "student") {
+      if (session.type === "student") {
         resetStudentSqlSandbox(session.id);
       }
       return NextResponse.json({
@@ -28,12 +34,12 @@ export async function POST(request: Request) {
     }
 
     const persisted =
-      session?.type === "student"
+      session.type === "student"
         ? (getStudentToolWorkspace(session.id).sqlStatements ?? [])
         : [];
     const result = executeSandboxSql(body.sql ?? "", persisted);
 
-    if (result.ok && session?.type === "student" && result.mutatedStatements?.length) {
+    if (result.ok && session.type === "student" && result.mutatedStatements?.length) {
       for (const stmt of result.mutatedStatements) {
         appendStudentSqlStatement(session.id, stmt);
       }

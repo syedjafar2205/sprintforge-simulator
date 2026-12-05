@@ -39,8 +39,12 @@ function isPublicPage(pathname: string): boolean {
   );
 }
 
-function isPublicApi(pathname: string): boolean {
-  return pathname === "/api/auth" || pathname === "/api/webhooks/github";
+function isPublicApi(pathname: string, method: string): boolean {
+  return (
+    pathname.startsWith("/api/auth") ||
+    pathname === "/api/webhooks/github" ||
+    (pathname === "/api/recruiter" && method === "POST")
+  );
 }
 
 export async function middleware(request: NextRequest) {
@@ -71,7 +75,7 @@ export async function middleware(request: NextRequest) {
       );
     }
 
-    if (!isPublicApi(pathname)) {
+    if (!isPublicApi(pathname, request.method.toUpperCase())) {
       const rawCookie = request.cookies.get("sprintforge_session")?.value;
       const session = await verifyEdgeSessionToken(rawCookie, SESSION_SECRET);
       if (!session) {
@@ -88,7 +92,8 @@ export async function middleware(request: NextRequest) {
         );
       }
       if (
-        pathname.startsWith("/api/institute") &&
+        (pathname.startsWith("/api/institute") ||
+          (pathname.startsWith("/api/recruiter") && request.method !== "POST")) &&
         session.type !== "institute" &&
         session.type !== "superadmin"
       ) {

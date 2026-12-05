@@ -23,8 +23,9 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Security:</strong> Passwords are hashed with cryptographic
-              scrypt salts, sessions use HMAC-signed HTTP-only cookies, and
-              database connections are encrypted via TLS.
+              scrypt salts, sessions use AES-256-GCM encrypted HTTP-only cookies
+              with 5-minute inactivity auto-logoff, and all stored records are
+              encrypted with AES-256-GCM at rest over TLS.
             </li>
             <li>
               <strong>Access &amp; Deletion:</strong> Students and partner

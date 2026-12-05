@@ -118,6 +118,7 @@ export async function POST(request: Request) {
         | "forgot_password_confirm"
         | "demo_login"
         | "login_superadmin"
+        | "refresh_session"
         | "logout";
       name?: string;
       email?: string;
@@ -143,6 +144,22 @@ export async function POST(request: Request) {
     if (body.action === "logout") {
       const res = NextResponse.json({ ok: true });
       res.cookies.delete("sprintforge_session");
+      return res;
+    }
+
+    if (body.action === "refresh_session") {
+      const session = readVerifiedSessionFromRequest(request);
+      if (!session) {
+        const res = NextResponse.json({ error: "Session expired" }, { status: 401 });
+        res.cookies.delete("sprintforge_session");
+        return res;
+      }
+      const res = NextResponse.json({ ok: true });
+      res.cookies.set(
+        "sprintforge_session",
+        signSessionToken({ id: session.id, type: session.type }),
+        COOKIE_OPTIONS
+      );
       return res;
     }
 

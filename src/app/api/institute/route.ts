@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import {
+  checkRateLimit,
   isStrongPassword,
   readVerifiedSessionFromRequest,
+  sanitizeText,
 } from "../../../domain/security";
 import {
   addInstituteMentorNote,
@@ -18,6 +20,12 @@ export async function GET(request: Request) {
     return NextResponse.json(
       { error: "Institute authentication required" },
       { status: 401 }
+    );
+  }
+  if (!checkRateLimit(`inst-post:${session.id}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
     );
   }
   const { searchParams } = new URL(request.url);
@@ -64,6 +72,12 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
+  if (!checkRateLimit(`inst-post:${session.id}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
+  }
   try {
     const body = (await request.json()) as {
       action: "bulk_import" | "mentor_note" | "reset_student_password";
@@ -107,13 +121,14 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "mentor_note") {
-      if (!body.studentId || !body.note) {
+      const cleanNote = sanitizeText(body.note ?? "", 500);
+      if (!body.studentId || !cleanNote) {
         return NextResponse.json(
           { error: "studentId and note are required" },
           { status: 400 }
         );
       }
-      addInstituteMentorNote(institutionId, body.studentId, body.note);
+      addInstituteMentorNote(institutionId, body.studentId, cleanNote);
       return NextResponse.json({
         ok: true,
         dashboard: getInstituteDashboard(institutionId),

@@ -121,6 +121,7 @@ export function AppShell({
   async function handleUniversalSignOut() {
     localStorage.removeItem("sprintforge_user");
     localStorage.removeItem("sprintforge_institute");
+    localStorage.removeItem("roleloop_last_active");
     await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

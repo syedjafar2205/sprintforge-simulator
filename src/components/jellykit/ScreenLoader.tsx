@@ -12,6 +12,7 @@ import React, {
 } from "react";
 import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { SessionGuard } from "./SessionGuard";
 
 const MIN_LOADER_DURATION_MS = 2000;
 const SAFETY_TIMEOUT_MS = 10000;
@@ -199,6 +200,7 @@ export function ScreenLoaderProvider({
 
   return (
     <ScreenLoaderContext.Provider value={ctxValue}>
+      <SessionGuard />
       <div aria-busy={shouldHoldOpen}>{children}</div>
       {showOverlay && (
         <div

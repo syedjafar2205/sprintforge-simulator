@@ -4,6 +4,7 @@ import {
   clearFailedLogins,
   createPasswordResetOtp,
   decryptAtRest,
+  DEFAULT_SESSION_TTL_MS,
   encryptAtRest,
   hashPassword,
   isAccountLocked,
@@ -22,6 +23,7 @@ import {
   isValidSameOriginRequest,
   verifyEdgeSessionToken,
 } from "../../src/domain/edge-security";
+import { getPortfolioByUsername } from "../../src/repositories/store";
 
 describe("Application security hardening", () => {
   it("strips script/HTML tags and javascript: schemes from text input", () => {
@@ -170,5 +172,13 @@ describe("Application security hardening", () => {
       },
     });
     expect(isValidSameOriginRequest(crossOriginPost)).toBe(false);
+  });
+
+  it("enforces 5-minute default idle session TTL and strips PII from public portfolios", () => {
+    expect(DEFAULT_SESSION_TTL_MS).toBe(5 * 60 * 1000);
+    const portfolio = getPortfolioByUsername("aarav_fe");
+    expect(portfolio).not.toBeNull();
+    expect(portfolio?.user.email).toBe("");
+    expect(portfolio?.user.passwordHash).toBeUndefined();
   });
 });

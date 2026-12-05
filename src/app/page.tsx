@@ -38,7 +38,14 @@ export default function LobbyPage() {
 
   // Login screen state: Student vs Institute
   const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
-  const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("register");
+  const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
+  const [saveStudentLogin, setSaveStudentLogin] = useState(true);
+  const [saveInstLogin, setSaveInstLogin] = useState(true);
+  const [savedLoginInfo, setSavedLoginInfo] = useState<{
+    studentEmail?: string;
+    instCode?: string;
+    instEmail?: string;
+  }>({});
 
   // Student Register / Login fields
   const [studentName, setStudentName] = useState("");
@@ -70,6 +77,7 @@ export default function LobbyPage() {
   const [forgotStage, setForgotStage] = useState<"request" | "otp">("request");
   const [forgotMsg, setForgotMsg] = useState<string | null>(null);
   const [loginRequiredNotice, setLoginRequiredNotice] = useState(false);
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
 
   // Lobby state
   const [assignedInfo, setAssignedInfo] = useState<{
@@ -174,11 +182,29 @@ export default function LobbyPage() {
   }
 
   useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.location.search.includes("login=required")
-    ) {
-      setLoginRequiredNotice(true);
+    if (typeof window !== "undefined") {
+      if (window.location.search.includes("login=required")) {
+        setLoginRequiredNotice(true);
+      }
+      if (window.location.search.includes("session=expired")) {
+        setSessionExpiredNotice(true);
+      }
+      try {
+        const rawSaved = localStorage.getItem("roleloop_saved_login");
+        if (rawSaved) {
+          const parsed = JSON.parse(rawSaved) as {
+            studentEmail?: string;
+            instCode?: string;
+            instEmail?: string;
+          };
+          setSavedLoginInfo(parsed);
+          if (parsed.studentEmail) setStudentEmail(parsed.studentEmail);
+          if (parsed.instCode) setInstCode(parsed.instCode);
+          if (parsed.instEmail) setInstEmail(parsed.instEmail);
+        }
+      } catch {
+        // Ignore malformed saved login cache
+      }
     }
     void loadGroups();
   }, []);
@@ -213,6 +239,7 @@ export default function LobbyPage() {
     }
     setCurrentUser(data.user);
     localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+    localStorage.setItem("roleloop_last_active", String(Date.now()));
     if (data.assignedGroup && data.assignedRole) {
       setAssignedInfo({
         group: data.assignedGroup,
@@ -220,6 +247,44 @@ export default function LobbyPage() {
       });
     }
     router.push("/workspace");
+  }
+
+  function updateSavedLogin(patch: {
+    studentEmail?: string;
+    instCode?: string;
+    instEmail?: string;
+  }) {
+    try {
+      const prev = JSON.parse(
+        localStorage.getItem("roleloop_saved_login") ?? "{}"
+      ) as Record<string, string>;
+      const next = { ...prev, ...patch };
+      localStorage.setItem("roleloop_saved_login", JSON.stringify(next));
+      setSavedLoginInfo(next);
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  function clearSavedLogin(target: "student" | "institute") {
+    try {
+      const prev = JSON.parse(
+        localStorage.getItem("roleloop_saved_login") ?? "{}"
+      ) as Record<string, string>;
+      if (target === "student") {
+        delete prev.studentEmail;
+        setStudentEmail("");
+      } else {
+        delete prev.instCode;
+        delete prev.instEmail;
+        setInstCode("");
+        setInstEmail("");
+      }
+      localStorage.setItem("roleloop_saved_login", JSON.stringify(prev));
+      setSavedLoginInfo(prev);
+    } catch {
+      // Non-fatal
+    }
   }
 
   async function handleStudentLogin(e: React.FormEvent) {
@@ -239,8 +304,14 @@ export default function LobbyPage() {
       setAuthError(data.error ?? "Login failed");
       return;
     }
+    if (saveStudentLogin) {
+      updateSavedLogin({ studentEmail: studentEmail.trim() });
+    } else {
+      clearSavedLogin("student");
+    }
     setCurrentUser(data.user);
     localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+    localStorage.setItem("roleloop_last_active", String(Date.now()));
     router.push("/workspace");
   }
 
@@ -265,10 +336,19 @@ export default function LobbyPage() {
       setAuthError(data.error ?? "Invalid institution credentials");
       return;
     }
+    if (saveInstLogin) {
+      updateSavedLogin({
+        instCode: instCode.trim().toUpperCase(),
+        instEmail: instEmail.trim(),
+      });
+    } else {
+      clearSavedLogin("institute");
+    }
     localStorage.setItem(
       "sprintforge_institute",
       JSON.stringify(data.institution)
     );
+    localStorage.setItem("roleloop_last_active", String(Date.now()));
     router.push("/institute");
   }
 
@@ -376,11 +456,13 @@ export default function LobbyPage() {
     if (!demo) return;
     setCurrentUser(demo);
     localStorage.setItem("sprintforge_user", JSON.stringify(demo));
+    localStorage.setItem("roleloop_last_active", String(Date.now()));
     router.push("/workspace");
   }
 
   function handleSignOut() {
     localStorage.removeItem("sprintforge_user");
+    localStorage.removeItem("roleloop_last_active");
     setCurrentUser(null);
     void fetch("/api/auth", {
       method: "POST",
@@ -487,14 +569,23 @@ export default function LobbyPage() {
                 <Label>Verified Enterprise Access</Label>
                 <div className="flex flex-wrap gap-2">
                   <Mark color="surface">14-Role Rotation</Mark>
-                  <Mark color="surface">Signed Session Auth</Mark>
-                  <Mark color="surface">Verified Proof Portfolio</Mark>
+                  <Mark color="surface">AES-256 Encrypted</Mark>
+                  <Mark color="surface">5-Min Idle Auto-Lock</Mark>
                 </div>
               </div>
             </Card>
 
             {/* Right Auth Card: 2 Options (Student | Institute) */}
             <Card className="p-6 lg:p-8 space-y-5">
+              {sessionExpiredNotice && (
+                <Card
+                  variant="accent"
+                  accentColor="yellow"
+                  className="p-3 text-xs font-extrabold"
+                >
+                  Session Expired — You were automatically logged off after 5 minutes of inactivity. Please sign in again.
+                </Card>
+              )}
               {loginRequiredNotice && (
                 <Card
                   variant="accent"
@@ -696,6 +787,29 @@ export default function LobbyPage() {
                     </form>
                   ) : (
                     <form onSubmit={handleStudentLogin} className="space-y-3">
+                      {savedLoginInfo.studentEmail && (
+                        <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold truncate">
+                            Saved Login: {savedLoginInfo.studentEmail}
+                          </span>
+                          <div className="flex gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setStudentEmail(savedLoginInfo.studentEmail ?? "")}
+                              className="font-extrabold text-[var(--accent)] underline"
+                            >
+                              Use
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => clearSavedLogin("student")}
+                              className="font-bold text-[var(--ink-3)] underline"
+                            >
+                              Forget
+                            </button>
+                          </div>
+                        </div>
+                      )}
                       <div className="space-y-1">
                         <Label htmlFor="login-email">Registered Student Email</Label>
                         <Input
@@ -733,6 +847,14 @@ export default function LobbyPage() {
                           required
                         />
                       </div>
+                      <label className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-2)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={saveStudentLogin}
+                          onChange={(e) => setSaveStudentLogin(e.target.checked)}
+                        />
+                        Saved Login (remember email/username only)
+                      </label>
                       {authError && (
                         <p className="text-xs font-bold text-[var(--danger)]">
                           {authError}
@@ -826,6 +948,32 @@ export default function LobbyPage() {
 
                   {instTab === "login" ? (
                     <form onSubmit={handleInstituteLogin} className="space-y-3">
+                      {savedLoginInfo.instEmail && (
+                        <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold truncate">
+                            Saved Login: {savedLoginInfo.instCode} · {savedLoginInfo.instEmail}
+                          </span>
+                          <div className="flex gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInstCode(savedLoginInfo.instCode ?? "");
+                                setInstEmail(savedLoginInfo.instEmail ?? "");
+                              }}
+                              className="font-extrabold text-[var(--accent)] underline"
+                            >
+                              Use
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => clearSavedLogin("institute")}
+                              className="font-bold text-[var(--ink-3)] underline"
+                            >
+                              Forget
+                            </button>
+                          </div>
+                        </div>
+                      )}
                       <div className="space-y-1">
                         <Label htmlFor="inst-code">Institution Code</Label>
                         <Input
@@ -873,6 +1021,14 @@ export default function LobbyPage() {
                           required
                         />
                       </div>
+                      <label className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-2)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={saveInstLogin}
+                          onChange={(e) => setSaveInstLogin(e.target.checked)}
+                        />
+                        Saved Login (remember campus code &amp; email)
+                      </label>
                       {authError && (
                         <p className="text-xs font-bold text-[var(--danger)]">
                           {authError}

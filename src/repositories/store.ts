@@ -1426,8 +1426,12 @@ export function getPortfolioByUsername(githubUsername: string) {
             studentInterviews.length
         );
 
+  const publicUser = { ...user };
+  delete (publicUser as Partial<User>).passwordHash;
+  publicUser.email = "";
+
   return {
-    user,
+    user: publicUser,
     groups,
     memberships: memberships.map((m) => ({
       ...m,

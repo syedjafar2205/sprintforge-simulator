@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Award, Bell, BookOpen, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
+import { useScreenTransition } from "./ScreenLoader";
 import { Label, Mark, ThemeToggle } from "./ui";
 
 export interface AppShellProps {
@@ -79,6 +80,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const { triggerScreenLoad } = useScreenTransition();
   const [savedUser, setSavedUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [navigating, setNavigating] = useState(false);
@@ -195,6 +197,7 @@ export function AppShell({
             navItems={navItems}
             onNavigate={(href) => {
               setMobileOpen(false);
+              triggerScreenLoad(`Loading ${navItems.find((i) => i.href === href)?.label ?? "screen"}...`);
               if (href.split("?")[0] !== pathname) setNavigating(true);
             }}
           />

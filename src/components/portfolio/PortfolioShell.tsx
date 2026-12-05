@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { AppShell } from "../jellykit/AppShell";
+import { useScreenReady } from "../jellykit/ScreenLoader";
 import { Mark, ThemeToggle } from "../jellykit/ui";
 
 export function PortfolioShell({
@@ -21,6 +22,9 @@ export function PortfolioShell({
   const [hasInstituteSession, setHasInstituteSession] = useState(
     Boolean(isInstituteView)
   );
+  const [shellReady, setShellReady] = useState(false);
+
+  useScreenReady(shellReady, "Loading verified proof-of-work portfolio...");
 
   useEffect(() => {
     const inst = localStorage.getItem("sprintforge_institute");
@@ -31,6 +35,7 @@ export function PortfolioShell({
     } else {
       setViewerMode("readonly");
     }
+    setShellReady(true);
   }, [isInstituteView]);
 
   if (viewerMode === "student") {

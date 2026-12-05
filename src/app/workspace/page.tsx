@@ -13,6 +13,7 @@ import {
   Send,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
+import { ScreenLoaderCard, useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
@@ -109,6 +110,8 @@ function StrictRoleDailyWorkspaceContent() {
       : "daily";
   const [data, setData] = useState<DailyWorkspacePayload | null>(null);
   const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
+
+  useScreenReady(Boolean(data), "Loading your role workspace...");
   const [selectedSubItemId, setSelectedSubItemId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [prUrl, setPrUrl] = useState("");
@@ -176,11 +179,7 @@ function StrictRoleDailyWorkspaceContent() {
   }, [loadWorkspace]);
 
   if (!data) {
-    return (
-      <div className="min-h-screen bg-[var(--paper)] flex items-center justify-center p-6">
-        <Card className="p-6 text-sm font-bold">Loading your role workspace...</Card>
-      </div>
-    );
+    return <div className="min-h-screen bg-[var(--paper)]" aria-hidden="true" />;
   }
 
   const {
@@ -1111,7 +1110,13 @@ function StrictRoleDailyWorkspaceContent() {
 
 export default function StrictRoleDailyWorkspacePage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm font-bold">Loading workspace...</div>}>
+    <Suspense
+      fallback={
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop">
+          <ScreenLoaderCard label="Loading your role workspace..." />
+        </div>
+      }
+    >
       <StrictRoleDailyWorkspaceContent />
     </Suspense>
   );

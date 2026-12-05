@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "../components/jellykit/AppShell";
+import { useScreenReady } from "../components/jellykit/ScreenLoader";
 import {
   Button,
   Card,
@@ -31,6 +32,8 @@ export default function LobbyPage() {
   const [demoUsers, setDemoUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+
+  useScreenReady(authChecked, "Securing your RoleLoop session...");
 
   // Login screen state: Student vs Institute
   const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
@@ -432,11 +435,7 @@ export default function LobbyPage() {
   }
 
   if (!authChecked) {
-    return (
-      <div className="min-h-screen bg-[var(--paper)] flex items-center justify-center p-6">
-        <Card className="p-6 text-sm font-bold">Loading RoleLoop...</Card>
-      </div>
-    );
+    return <div className="min-h-screen bg-[var(--paper)]" aria-hidden="true" />;
   }
 
   // First Screen: Student / Institute Portal

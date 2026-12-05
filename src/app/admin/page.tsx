@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, ShieldCheck, XCircle } from "lucide-react";
+import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 
 interface AdminInstitutionRow {
@@ -55,6 +56,9 @@ function suggestCode(collegeName: string): string {
 export default function SuperAdminPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [authorized, setAuthorized] = useState(false);
+  const [adminReady, setAdminReady] = useState(false);
+
+  useScreenReady(adminReady, "Verifying Super-Admin console...");
   const [secret, setSecret] = useState("");
   const [authErr, setAuthErr] = useState<string | null>(null);
 
@@ -99,23 +103,27 @@ export default function SuperAdminPage() {
   }
 
   async function loadOverview() {
-    const res = await fetch("/api/admin");
-    if (res.ok) {
-      const json = (await res.json()) as AdminOverview;
-      setOverview(json);
-      setAuthorized(true);
-      const drafts: Record<string, { code: string; seats: string }> = {};
-      for (const app of json.applications ?? []) {
-        if (app.status === "pending") {
-          drafts[app.id] = {
-            code: suggestCode(app.institutionName),
-            seats: String(app.requestedSeats || 14),
-          };
+    try {
+      const res = await fetch("/api/admin");
+      if (res.ok) {
+        const json = (await res.json()) as AdminOverview;
+        setOverview(json);
+        setAuthorized(true);
+        const drafts: Record<string, { code: string; seats: string }> = {};
+        for (const app of json.applications ?? []) {
+          if (app.status === "pending") {
+            drafts[app.id] = {
+              code: suggestCode(app.institutionName),
+              seats: String(app.requestedSeats || 14),
+            };
+          }
         }
+        setApprovalDrafts(drafts);
+      } else {
+        setAuthorized(false);
       }
-      setApprovalDrafts(drafts);
-    } else {
-      setAuthorized(false);
+    } finally {
+      setAdminReady(true);
     }
   }
 

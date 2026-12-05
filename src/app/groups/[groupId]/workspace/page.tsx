@@ -10,6 +10,7 @@ import {
   Layers,
 } from "lucide-react";
 import { AppShell } from "../../../../components/jellykit/AppShell";
+import { ScreenLoaderCard, useScreenReady } from "../../../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../../../components/jellykit/ui";
 import { StandupPanel } from "../../../../components/workspace/StandupPanel";
 import { SubtaskDrawer } from "../../../../components/workspace/SubtaskDrawer";
@@ -47,6 +48,9 @@ function SprintWorkspaceContent() {
   const initialTab = searchParams.get("tab") === "standups" ? "standups" : "board";
 
   const [data, setData] = useState<WorkspaceData | null>(null);
+  const [boardLoaded, setBoardLoaded] = useState(false);
+
+  useScreenReady(boardLoaded, "Loading squad sprint board...");
   const [selectedRole, setSelectedRole] = useState<RoleId>(initialRole);
   const [viewMode, setViewMode] = useState<"my_role" | "full_team">("my_role");
   const [activeTab, setActiveTab] = useState<"board" | "standups" | "demo">(initialTab);
@@ -59,10 +63,14 @@ function SprintWorkspaceContent() {
   const [demoSaved, setDemoSaved] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
-    const res = await fetch(`/api/sprints?groupId=${encodeURIComponent(groupId)}`);
-    if (res.ok) {
-      const json = (await res.json()) as WorkspaceData;
-      setData(json);
+    try {
+      const res = await fetch(`/api/sprints?groupId=${encodeURIComponent(groupId)}`);
+      if (res.ok) {
+        const json = (await res.json()) as WorkspaceData;
+        setData(json);
+      }
+    } finally {
+      setBoardLoaded(true);
     }
   }, [groupId]);
 
@@ -414,7 +422,13 @@ function SprintWorkspaceContent() {
 
 export default function SprintWorkspacePage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm font-bold">Loading workspace...</div>}>
+    <Suspense
+      fallback={
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop">
+          <ScreenLoaderCard label="Loading squad sprint board..." />
+        </div>
+      }
+    >
       <SprintWorkspaceContent />
     </Suspense>
   );

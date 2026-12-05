@@ -17,6 +17,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { Group, Institution, RoleId, Sprint, User } from "../../domain/types";
@@ -67,6 +68,8 @@ export default function InstituteDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<InstitutePayload | null>(null);
   const [institutionId, setInstitutionId] = useState("inst-vit");
+
+  useScreenReady(Boolean(data), "Loading Institute Placement Hub...");
 
   // Search, Filters & Pagination (handles 1,000+ students cleanly)
   const [search, setSearch] = useState("");

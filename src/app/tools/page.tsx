@@ -20,6 +20,7 @@ import {
   Table2,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
+import { ScreenLoaderCard, useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import { canChooseRoleFreely } from "../../domain/progression";
 import type {
@@ -182,8 +183,10 @@ function CompanyToolsContent() {
   const requestedTool = searchParams.get("tool") as ToolTab | null;
 
   const [ws, setWs] = useState<DailyWorkspacePayload | null>(null);
-  const [activeTool, setActiveTool] = useState<ToolTab>("jira");
+  const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
+
+  useScreenReady(Boolean(ws && activeTool), "Loading your role-aligned tools...");
 
   // Jira state
   const [jiraCol, setJiraCol] = useState<"todo" | "in_progress" | "in_review" | "done">("in_progress");
@@ -284,7 +287,7 @@ function CompanyToolsContent() {
   }, [requestedTool]);
 
   const allowedTools = useMemo(() => {
-    if (!ws) return ["jira", "github", "figma", "contentful", "db", "postman", "sentry"] as ToolTab[];
+    if (!ws) return [] as ToolTab[];
     const fullAccess =
       Boolean(ws.user.isSandboxTester) || canChooseRoleFreely(ws.progress);
     return getAllowedToolsForRole(ws.progress.roleId, fullAccess);
@@ -415,6 +418,14 @@ function CompanyToolsContent() {
   };
   const allToolsList: ToolTab[] = ["jira", "github", "figma", "contentful", "db", "postman", "sentry"];
   const lockedTools = allToolsList.filter((t) => !allowedTools.includes(t));
+
+  if (!ws || !activeTool) {
+    return (
+      <AppShell groupName="Company Tools" phaseNumber={1} sprintNumber={1}>
+        <div className="min-h-[60vh]" aria-hidden="true" />
+      </AppShell>
+    );
+  }
 
   const guide = TOOL_GUIDES[activeTool];
 
@@ -1647,7 +1658,13 @@ function CompanyToolsContent() {
 
 export default function CompanyToolsPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm font-bold">Loading tools...</div>}>
+    <Suspense
+      fallback={
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop">
+          <ScreenLoaderCard label="Loading your role-aligned tools..." />
+        </div>
+      }
+    >
       <CompanyToolsContent />
     </Suspense>
   );

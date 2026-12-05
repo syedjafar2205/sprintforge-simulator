@@ -1,15 +1,10 @@
 import React from "react";
-import { Loader2 } from "lucide-react";
+import { ScreenLoaderCard } from "../components/jellykit/ScreenLoader";
 
 export default function GlobalLoading() {
   return (
-    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col items-center justify-center p-6">
-      <div className="card p-6 flex items-center gap-3">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
-        <span className="text-sm font-extrabold tracking-tight">
-          Loading RoleLoop workspace...
-        </span>
-      </div>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop">
+      <ScreenLoaderCard label="Loading RoleLoop workspace..." />
     </div>
   );
 }

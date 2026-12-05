@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import React, { Suspense } from "react";
+import { ScreenLoaderProvider } from "../components/jellykit/ScreenLoader";
+import GlobalLoading from "./loading";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,7 +31,11 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <Suspense fallback={<GlobalLoading />}>
+          <ScreenLoaderProvider>{children}</ScreenLoaderProvider>
+        </Suspense>
+      </body>
     </html>
   );
 }

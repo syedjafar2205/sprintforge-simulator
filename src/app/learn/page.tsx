@@ -10,6 +10,7 @@ import {
   Play,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
+import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import {
   ACADEMY_TRACKS,
@@ -38,6 +39,9 @@ export default function LearningHubPage() {
     null
   );
   const [currentProjectName, setCurrentProjectName] = useState("ShopFast Commerce (Project 1)");
+  const [learnReady, setLearnReady] = useState(false);
+
+  useScreenReady(learnReady, "Loading AI/ML Learning Hub...");
 
   useEffect(() => {
     void fetch("/api/daily")
@@ -49,11 +53,15 @@ export default function LearningHubPage() {
         return r.json();
       })
       .then((d: { projectTrack?: { displayName?: string } } | null) => {
-        if (d?.projectTrack?.displayName) {
+        if (!d) return;
+        if (d.projectTrack?.displayName) {
           setCurrentProjectName(d.projectTrack.displayName);
         }
+        setLearnReady(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        setLearnReady(true);
+      });
   }, []);
 
   function selectTrack(id: AcademyTrackId) {

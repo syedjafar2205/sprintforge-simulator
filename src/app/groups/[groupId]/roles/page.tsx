@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { CheckCircle2, Lock, RotateCw, Users } from "lucide-react";
 import { AppShell } from "../../../../components/jellykit/AppShell";
+import { useScreenReady } from "../../../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../../../components/jellykit/ui";
 import { ROLE_CATALOG, getAvailableRolesForMember } from "../../../../domain/roles";
 import type { Group, GroupMembership, RoleId, User } from "../../../../domain/types";
@@ -19,14 +20,21 @@ export default function RoleRotationPage() {
   const groupId = params.groupId ?? "group-alpha";
 
   const [data, setData] = useState<WorkspacePayload | null>(null);
+  const [rolesLoaded, setRolesLoaded] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string>("u-fe-1");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  useScreenReady(rolesLoaded, "Loading squad role matrix...");
+
   async function loadData() {
-    const res = await fetch(`/api/groups?groupId=${encodeURIComponent(groupId)}`);
-    if (res.ok) {
-      const json = (await res.json()) as WorkspacePayload;
-      setData(json);
+    try {
+      const res = await fetch(`/api/groups?groupId=${encodeURIComponent(groupId)}`);
+      if (res.ok) {
+        const json = (await res.json()) as WorkspacePayload;
+        setData(json);
+      }
+    } finally {
+      setRolesLoaded(true);
     }
   }
 

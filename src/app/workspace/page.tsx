@@ -113,7 +113,11 @@ function getLearnLinkForRole(roleId: RoleId): string {
     case "data_eng":
       return "/learn?track=sql&phase=3";
     case "designer":
-      return "/learn?track=dsa&phase=1";
+      return "/learn?track=sysdesign&phase=1";
+    case "devops":
+    case "prod_ops":
+    case "security":
+      return "/learn?track=devops&phase=1";
     default:
       return "/learn?track=tools&phase=1";
   }

@@ -204,7 +204,7 @@ export async function POST(request: Request) {
             .map((id) => sanitizeText(id, 80))
             .filter(Boolean)
         )
-      ).slice(0, 360);
+      ).slice(0, 450);
     }
     if (Array.isArray(patch.playgroundSnippets)) {
       sanitizedPatch.playgroundSnippets = patch.playgroundSnippets

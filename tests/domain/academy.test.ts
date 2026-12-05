@@ -4,8 +4,8 @@ import { ACADEMY_TRACKS } from "../../src/domain/academy";
 import { executeSandboxSql } from "../../src/domain/sql-sandbox";
 
 describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
-  it("covers all 8 tracks including DSA with 10 phases and 40 topics each (320 total)", () => {
-    expect(ACADEMY_TRACKS).toHaveLength(8);
+  it("covers all 10 tracks including DSA, System Design & DevOps with 10 phases and 40 topics each (400 total)", () => {
+    expect(ACADEMY_TRACKS).toHaveLength(10);
     let totalTopics = 0;
     const seenIds = new Set<string>();
 
@@ -41,19 +41,24 @@ describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
         totalTopics += phase.topics.length;
       }
     }
-    expect(totalTopics).toBe(320);
+    expect(totalTopics).toBe(400);
   });
 
-  it("executes all 40 DSA lessons cleanly in isolated JavaScript VM", () => {
-    const dsaTrack = ACADEMY_TRACKS.find((t) => t.id === "dsa");
-    expect(dsaTrack).toBeDefined();
-    for (const phase of dsaTrack!.phases) {
-      for (const topic of phase.topics) {
-        const logs: string[] = [];
-        vm.runInNewContext(topic.simpleExample.code, {
-          console: { log: (...a: unknown[]) => logs.push(a.map(String).join(" ")) },
-        });
-        expect(logs.join(" ").trim().length, `No output for ${topic.title}`).toBeGreaterThan(0);
+  it("executes all 40 DSA, 40 System Design & 40 DevOps lessons cleanly in isolated JavaScript VM", () => {
+    for (const tid of ["dsa", "sysdesign", "devops"] as const) {
+      const targetTrack = ACADEMY_TRACKS.find((t) => t.id === tid);
+      expect(targetTrack).toBeDefined();
+      for (const phase of targetTrack!.phases) {
+        for (const topic of phase.topics) {
+          const logs: string[] = [];
+          vm.runInNewContext(topic.simpleExample.code, {
+            console: { log: (...a: unknown[]) => logs.push(a.map(String).join(" ")) },
+          });
+          expect(
+            logs.join(" ").trim().length,
+            `No output for ${tid} -> ${topic.title}`
+          ).toBeGreaterThan(0);
+        }
       }
     }
   });

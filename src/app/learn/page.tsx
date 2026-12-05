@@ -337,7 +337,13 @@ function LearningHubContent() {
         return;
       }
 
-      if (trackId === "js_react" || trackId === "tools" || trackId === "dsa") {
+      if (
+        trackId === "js_react" ||
+        trackId === "tools" ||
+        trackId === "dsa" ||
+        trackId === "sysdesign" ||
+        trackId === "devops"
+      ) {
         const jsRes = await runJavaScriptInSandbox(code);
         if (jsRes.runtime === "js-worker") {
           setRunOutput({
@@ -595,8 +601,8 @@ function LearningHubContent() {
           </Card>
         )}
 
-        {/* Balanced 4x2 Desktop / 2x4 Mobile Track Grid (zero uneven gap) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        {/* Balanced 5x2 Desktop / 2x5 Mobile Grid for All 10 Tracks (zero uneven gap) */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
           {ACADEMY_TRACKS.map((t) => (
             <Button
               key={t.id}
@@ -745,7 +751,19 @@ function LearningHubContent() {
                     {trackId === "dsa" && (
                       <Link href="/playground" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
                         <FileCode2 className="h-3 w-3" />
-                        Practice 24+ OA Judges →
+                        Practice 30 OA Judges →
+                      </Link>
+                    )}
+                    {trackId === "sysdesign" && (
+                      <Link href="/workspace?tab=roadmap" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
+                        <Briefcase className="h-3 w-3" />
+                        See Scale Projects #41–100 →
+                      </Link>
+                    )}
+                    {trackId === "devops" && (
+                      <Link href="/tools?tool=sentry" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
+                        <Wrench className="h-3 w-3" />
+                        Open CI &amp; Sentry Tools →
                       </Link>
                     )}
                   </div>

@@ -6,7 +6,9 @@ export type AcademyTrackId =
   | "dsa"
   | "ml"
   | "llm"
-  | "tools";
+  | "tools"
+  | "sysdesign"
+  | "devops";
 
 export interface AcademyTopic {
   id: string;
@@ -139,7 +141,7 @@ export function buildRichAcademyTopic(
     starterCode: seed.code,
     nextLineHints: lines,
     expectedOutput: seed.out,
-    checkKeywords: seed.kw,
+    checkKeywords: seed.kw.map((k) => k.toLowerCase()),
     bugHunt: {
       buggyCode: seed.bugCode,
       question: seed.bugQ,

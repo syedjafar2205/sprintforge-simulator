@@ -13,6 +13,8 @@ import { DSA_PHASES } from "./academy-data-dsa";
 import { ML_PHASES } from "./academy-data-ml";
 import { LLM_PHASES } from "./academy-data-llm";
 import { TOOLS_PHASES } from "./academy-data-tools";
+import { SYSDESIGN_PHASES } from "./academy-data-sysdesign";
+import { DEVOPS_PHASES } from "./academy-data-devops";
 
 export type { AcademyTrackId, AcademyTopic, AcademyPhase, AcademyTrack };
 
@@ -597,5 +599,19 @@ export const ACADEMY_TRACKS: AcademyTrack[] = [
     tagline: "Full MNC Workflow: Planning, Design Tokens, API Testing, E2E Specs, Docker & Observability",
     color: "acid",
     phases: buildRichTrackPhases("tools", "MNC Tools", TOOLS_PHASES),
+  },
+  {
+    id: "sysdesign",
+    name: "System Design (LLD & HLD)",
+    tagline: "P99 Latency, Caching Stampedes, Sharding, CAP, Idempotency, Queues & High-Scale MNC Blueprints",
+    color: "cyan",
+    phases: buildRichTrackPhases("sysdesign", "System Design", SYSDESIGN_PHASES),
+  },
+  {
+    id: "devops",
+    name: "Cloud, Linux, Docker & DevOps",
+    tagline: "Linux Signals, Nginx TLS, Multi-Stage Docker, GitHub CI/CD, Kubernetes, Tracing & Zero-Downtime Rollouts",
+    color: "mint",
+    phases: buildRichTrackPhases("devops", "Cloud & DevOps", DEVOPS_PHASES),
   },
 ];

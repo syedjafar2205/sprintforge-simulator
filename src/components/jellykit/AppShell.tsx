@@ -196,7 +196,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex overflow-x-hidden">
+    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
       {/* Desktop 248px Sidebar */}
       <aside
         className="hidden lg:block shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"

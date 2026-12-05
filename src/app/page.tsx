@@ -380,7 +380,7 @@ export default function LobbyPage() {
               SPRINTFORGE
             </span>
             <span className="label text-[10px] hidden sm:inline">
-              10-Phase Company Sprint Simulator
+              100-Project · 14-Role Company Simulator
             </span>
           </div>
           <ThemeToggle />
@@ -397,14 +397,14 @@ export default function LobbyPage() {
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
                   <Mark color="surface">Students &amp; Institutes</Mark>
-                  <Mark color="acid">100 Sprints</Mark>
+                  <Mark color="acid">100 Projects</Mark>
                 </div>
                 <h1 className="display text-3xl sm:text-4xl">
                   Real Company Workflow. Zero Toy Clones.
                 </h1>
                 <p className="text-sm font-medium text-[var(--ink-2)]">
                   Students register using the Institution Code provided by their
-                  college and ship 2-week sprints across all 9 tech roles.
+                  college and ship 2-week sprints across all 14 company roles across 100 real-world projects.
                   Institutes track every project and sprint in real time.
                 </p>
               </div>

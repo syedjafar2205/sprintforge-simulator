@@ -396,7 +396,7 @@ export default function InstituteDashboardPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {data?.projects.map((p) => {
-              const sprintPct = Math.round((p.group.currentSprint / 100) * 100);
+              const sprintPct = Math.round((p.group.currentPhase / 100) * 100);
               const taskPct =
                 p.totalSubtasks === 0
                   ? 0
@@ -406,8 +406,8 @@ export default function InstituteDashboardPage() {
                 <Card key={p.group.id} className="p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <Mark color="yellow">
-                      Phase {p.group.currentPhase}/10 · Sprint{" "}
-                      {p.group.currentSprint}/100
+                      Project {p.group.currentPhase}/100 · Sprint{" "}
+                      {p.group.currentSprint}/5
                     </Mark>
                     <Mark color="mint">Invite: {p.group.inviteCode}</Mark>
                   </div>
@@ -421,7 +421,7 @@ export default function InstituteDashboardPage() {
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-xs font-bold">
-                      <span>100-Sprint Degree Progress</span>
+                      <span>100-Project Roadmap Progress</span>
                       <span>{sprintPct}%</span>
                     </div>
                     <div className="h-3 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] overflow-hidden">

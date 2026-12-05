@@ -86,7 +86,7 @@ export default function RoleRotationPage() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <Label>Mandatory 10-Phase Role Rotation</Label>
+            <Label>Mandatory 14-Role Rotation (Projects 1–14)</Label>
             <h1 className="display text-3xl mt-1">
               Phase {data?.group.currentPhase ?? 1} Seat Allocation
             </h1>

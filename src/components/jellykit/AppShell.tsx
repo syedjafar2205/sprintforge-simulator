@@ -172,7 +172,7 @@ export function AppShell({
         <span className="mark text-sm font-black tracking-tight px-2 py-1">
           SPRINTFORGE
         </span>
-        <span className="label text-[10px]">100 SPRINTS</span>
+        <span className="label text-[10px]">100 PROJECTS</span>
       </Link>
 
       <div className="card-flat p-3 space-y-2">

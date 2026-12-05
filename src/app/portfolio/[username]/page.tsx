@@ -99,14 +99,14 @@ export default async function PortfolioPage({
           </section>
         )}
 
-        {/* Phases & Roles Completed */}
+        {/* Projects & Roles Completed */}
         <section className="space-y-3">
-          <Label>10-Phase Role Rotation Record</Label>
+          <Label>14-Role Rotation Record (100 Projects)</Label>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {portfolio.memberships.map((m) => (
               <Card key={m.id} className="p-4 flex items-center justify-between">
                 <div>
-                  <Label>Phase {m.phaseNumber}</Label>
+                  <Label>Project {m.phaseNumber}</Label>
                   <p className="text-base font-extrabold mt-0.5">{m.roleName}</p>
                 </div>
                 <Mark color={m.roleColor}>

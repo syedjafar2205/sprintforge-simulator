@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Award, Bell, BookOpen, Kanban, Layers, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { Label, Mark, ThemeToggle } from "./ui";
@@ -31,13 +31,20 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const [tabParam, setTabParam] = useState<string | null>(null);
+  const [savedUser, setSavedUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      setTabParam(new URLSearchParams(window.location.search).get("tab"));
+    }
     const saved = localStorage.getItem("sprintforge_user");
-    const userId = saved ? (JSON.parse(saved) as User).id : "u-fe-1";
+    const parsed = saved ? (JSON.parse(saved) as User) : null;
+    setSavedUser(parsed);
+    const userId = parsed?.id ?? "u-fe-1";
     void fetch(`/api/notifications?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: { notifications?: AppNotification[] }) =>
@@ -66,6 +73,11 @@ export function AppShell({
     }
   }
 
+  const effectivePortfolioUsername =
+    portfolioUsername !== "aarav_fe"
+      ? portfolioUsername
+      : savedUser?.githubUsername ?? portfolioUsername;
+
   const navItems = [
     { href: "/", label: "Lobby", icon: Layers, color: "yellow" },
     {
@@ -93,7 +105,7 @@ export function AppShell({
       color: "pink",
     },
     {
-      href: `/portfolio/${portfolioUsername}`,
+      href: `/portfolio/${effectivePortfolioUsername}`,
       label: "Proof Portfolio",
       icon: Award,
       color: "acid",
@@ -129,7 +141,11 @@ export function AppShell({
           const isActive =
             item.href === "/"
               ? pathname === "/"
-              : pathname.startsWith(item.href);
+              : item.href === "/workspace?tab=roadmap"
+                ? pathname === "/workspace" && tabParam === "roadmap"
+                : item.href === "/workspace"
+                  ? pathname === "/workspace" && tabParam !== "roadmap"
+                  : pathname.startsWith(item.href);
           return (
             <Link
               key={item.href}

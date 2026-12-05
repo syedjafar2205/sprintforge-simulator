@@ -53,6 +53,13 @@ export default function LobbyPage() {
     group: Group;
     roleId: RoleId;
   } | null>(null);
+  const [activeDailyRole, setActiveDailyRole] = useState<{
+    roleId: RoleId;
+    roleName: string;
+    roleColor: "yellow" | "lavender" | "orange" | "blue" | "mint" | "pink" | "coral" | "cyan" | "acid";
+    projectDisplayName: string;
+    canChooseRole: boolean;
+  } | null>(null);
   const [startTab, setStartTab] = useState<"open" | "invite" | "create">("open");
   const [inviteCode, setInviteCode] = useState("VIT-SQ1");
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -71,7 +78,27 @@ export default function LobbyPage() {
     setDemoUsers(data.users ?? []);
     const saved = localStorage.getItem("sprintforge_user");
     if (saved) {
-      setCurrentUser(JSON.parse(saved) as User);
+      const parsed = JSON.parse(saved) as User;
+      setCurrentUser(parsed);
+      void fetch(`/api/daily?userId=${encodeURIComponent(parsed.id)}`)
+        .then((r) => r.json())
+        .then((d: {
+          progress?: { roleId: RoleId };
+          roleDef?: { name: string; color: "yellow" | "lavender" | "orange" | "blue" | "mint" | "pink" | "coral" | "cyan" | "acid" };
+          projectTrack?: { displayName: string };
+          canChooseRole?: boolean;
+        }) => {
+          if (d.progress?.roleId && d.roleDef) {
+            setActiveDailyRole({
+              roleId: d.progress.roleId,
+              roleName: d.roleDef.name,
+              roleColor: d.roleDef.color,
+              projectDisplayName: d.projectTrack?.displayName ?? "Squad Alpha · ShopFast",
+              canChooseRole: Boolean(d.canChooseRole),
+            });
+          }
+        })
+        .catch(() => {});
     }
     setAuthChecked(true);
   }
@@ -540,9 +567,26 @@ export default function LobbyPage() {
 
   const openTeams = groups.filter((g) => g.isOpenTeam);
   const collegeTeams = groups.filter((g) => !g.isOpenTeam);
+  const hasAssignedRole = Boolean(assignedInfo || activeDailyRole);
+  const showSquadSwitcher =
+    Boolean(currentUser.isSandboxTester) ||
+    Boolean(activeDailyRole?.canChooseRole) ||
+    !hasAssignedRole;
+  const assignedRoleDef = assignedInfo
+    ? ROLE_CATALOG[assignedInfo.roleId]
+    : activeDailyRole
+      ? ROLE_CATALOG[activeDailyRole.roleId]
+      : null;
 
   return (
     <AppShell
+      groupName={
+        assignedInfo?.group.name ??
+        activeDailyRole?.projectDisplayName ??
+        "Squad Alpha · ShopFast"
+      }
+      activeRoleLabel={assignedRoleDef ? `${assignedRoleDef.name} (Assigned)` : undefined}
+      activeRoleColor={assignedRoleDef?.color}
       portfolioUsername={currentUser.githubUsername}
       headerRight={
         <div className="flex items-center gap-2">
@@ -565,29 +609,37 @@ export default function LobbyPage() {
                 <Mark color="surface">
                   {currentUser.name} · {currentUser.college}
                 </Mark>
-                <Mark color="acid">10 Phases × 10 Sprints</Mark>
+                {assignedRoleDef && (
+                  <Mark color={assignedRoleDef.color}>
+                    Assigned Role: {assignedRoleDef.name}
+                  </Mark>
+                )}
+                <Mark color="acid">100 Projects · 14-Role Rotation</Mark>
               </div>
               <h1 className="display text-3xl sm:text-4xl">
-                Pick Your Squad &amp; Start Shipping.
+                {showSquadSwitcher
+                  ? "Pick Your Squad & Start Shipping."
+                  : `Welcome, ${currentUser.name.split(" ")[0]} — Your ${assignedRoleDef?.name ?? "Sprint"} Desk Is Ready.`}
               </h1>
               <p className="text-sm font-medium text-[var(--ink-2)]">
-                Join a college squad with an invite code or jump into an open
-                team—every sprint builds your verified Proof-of-Work portfolio.
+                {showSquadSwitcher
+                  ? "Join a college squad with an invite code or jump into an open team—every sprint builds your verified Proof-of-Work portfolio."
+                  : "Your squad and role are auto-assigned for Projects 1–14 so you master every company role without switching. Open your workspace to start today's guided tasks."}
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
               <Link
-                href="/groups/group-alpha/workspace"
+                href="/workspace"
                 className="btn btn-lg btn-primary press"
               >
-                Open Sprint Board
+                Open My Role Workspace
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href={`/portfolio/${currentUser.githubUsername}`}
+                href="/learn"
                 className="btn btn-lg press bg-[var(--surface)]"
               >
-                My Portfolio
+                Zero-to-Hero Academy
               </Link>
             </div>
           </div>
@@ -616,8 +668,9 @@ export default function LobbyPage() {
           </Card>
         )}
 
-        {/* Single Tabbed "Get Started" Card */}
-        <Card className="p-5 lg:p-6 space-y-5">
+        {/* Only show Squad/Role Switcher for unassigned users or Sandbox Testers */}
+        {showSquadSwitcher && (
+          <Card className="p-5 lg:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--line-soft)]">
             <div>
               <Label>Get Started</Label>
@@ -785,6 +838,7 @@ export default function LobbyPage() {
             </form>
           )}
         </Card>
+        )}
 
         {/* Strict Role-Only Notice (no cross-role switching for students) */}
         <Card variant="flat" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

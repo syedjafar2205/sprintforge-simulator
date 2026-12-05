@@ -12,11 +12,14 @@ export interface AcademyTopic {
   phaseNumber: number;
   title: string;
   kidAnalogy: string;
+  studyNotes: string[];
+  blueprintLayers: Array<{ layer: string; component: string; detail: string }>;
   visualSteps: Array<{ box: string; note: string }>;
   simpleExample: { title: string; code: string; output: string };
   realWorldExample: { title: string; code: string; output: string };
   whereUsedInRealProjects: string[];
   starterCode: string;
+  nextLineHints: string[];
   expectedOutput: string;
   checkKeywords: string[];
 }
@@ -166,23 +169,42 @@ function buildTrackPhases(
     return custom.map((p, pIdx) => ({
       phaseNumber: pIdx + 1,
       title: p.phaseTitle,
-      topics: p.topics.map((t, tIdx) => ({
-        id: `${trackId}-p${pIdx + 1}-t${tIdx + 1}`,
-        phaseNumber: pIdx + 1,
-        title: `${tIdx + 1}. ${t.name}`,
-        kidAnalogy: t.analogy,
-        visualSteps: [
-          { box: "Input / Trigger", note: "User or System" },
-          { box: t.name, note: domainLabel },
-          { box: t.out, note: "Verified Result" },
-        ],
-        simpleExample: { title: `Simple Example: ${t.name}`, code: t.code, output: t.out },
-        realWorldExample: { title: `Real Project Example`, code: t.code, output: t.out },
-        whereUsedInRealProjects: [t.realUse],
-        starterCode: t.code,
-        expectedOutput: t.out,
-        checkKeywords: t.kw,
-      })),
+      topics: p.topics.map((t, tIdx) => {
+        const lines = t.code.split("\n").filter(Boolean);
+        return {
+          id: `${trackId}-p${pIdx + 1}-t${tIdx + 1}`,
+          phaseNumber: pIdx + 1,
+          title: `${tIdx + 1}. ${t.name}`,
+          kidAnalogy: t.analogy,
+          studyNotes: [
+            `Core Rule: ${t.analogy}`,
+            `Common Mistake: Skipping input/null checks before using ${t.name} in production.`,
+            `Interview Tip: Explain how ${t.name} prevents bugs in ${t.realUse}`,
+          ],
+          blueprintLayers: [
+            { layer: "1. Client / Input", component: "User Action / HTTP", detail: "Sends raw input or event" },
+            { layer: "2. Validation Guard", component: t.name, detail: "Checks type, null & boundary" },
+            { layer: "3. Business Logic", component: domainLabel, detail: "Executes safe core rule" },
+            { layer: "4. Verified Output", component: t.out, detail: "Returns clean result/status" },
+          ],
+          visualSteps: [
+            { box: "Input / Trigger", note: "User or System" },
+            { box: t.name, note: domainLabel },
+            { box: t.out, note: "Verified Result" },
+          ],
+          simpleExample: { title: `Simple Example: ${t.name}`, code: t.code, output: t.out },
+          realWorldExample: {
+            title: `Production Blueprint: ${t.name}`,
+            code: `// Production Guard (${domainLabel} · Phase ${pIdx + 1})\n${t.code}\n// Verified for ${t.realUse}`,
+            output: `Used in ${t.realUse}`,
+          },
+          whereUsedInRealProjects: [t.realUse],
+          starterCode: lines[0] ?? t.code,
+          nextLineHints: lines,
+          expectedOutput: t.out,
+          checkKeywords: t.kw,
+        };
+      }),
     }));
   }
 
@@ -267,17 +289,29 @@ function buildTrackPhases(
     phaseNumber: pIdx + 1,
     title: PHASE_NAMES_1_TO_10[pIdx],
     topics: topicNames.map((name, tIdx) => {
-      const sqlSample = `SELECT id, title, stock FROM products WHERE stock = 0 LIMIT 5;`;
+      const sqlSample = `SELECT id, title, stock\nFROM products\nWHERE stock = 0\nLIMIT 5;`;
       const code =
         trackId === "sql"
           ? sqlSample
-          : `${starterPrefix} // ${name} (Phase ${pIdx + 1})\nconsole.log("${name} ready!");`;
+          : `${starterPrefix} // Step 1: Initialize ${name}\nconst topic = "${name}";\nconsole.log(topic + " ready!");`;
+      const lines = code.split("\n").filter(Boolean);
       const out = trackId === "sql" ? "2 rows returned (1.6 ms)" : `${name} ready!`;
       return {
         id: `${trackId}-p${pIdx + 1}-t${tIdx + 1}`,
         phaseNumber: pIdx + 1,
         title: `${tIdx + 1}. ${name}`,
         kidAnalogy: `"${name}" helps ${domainLabel} teams solve real problems cleanly—even a beginner can master it step by step.`,
+        studyNotes: [
+          `Key Concept: ${name} is a core building block in Phase ${pIdx + 1} (${domainLabel}).`,
+          `Watch Out: Always test empty, 0, and invalid inputs when using ${name}.`,
+          `Interview Angle: Be ready to draw the 4-layer flow for ${name} on a whiteboard.`,
+        ],
+        blueprintLayers: [
+          { layer: "1. Input / Request", component: "Client / Caller", detail: `Triggers ${name}` },
+          { layer: "2. Processing", component: name, detail: `Applies ${domainLabel} logic` },
+          { layer: "3. State / Data", component: "Store / Model", detail: "Reads or updates safely" },
+          { layer: "4. Output / Proof", component: out, detail: "Verified in Sprint tests" },
+        ],
         visualSteps: [
           { box: "Input / Request", note: `Phase ${pIdx + 1}` },
           { box: name, note: domainLabel },
@@ -285,14 +319,18 @@ function buildTrackPhases(
         ],
         simpleExample: { title: `Simple Example: ${name}`, code, output: out },
         realWorldExample: {
-          title: `Real Company Example`,
-          code,
+          title: `Production Blueprint: ${name}`,
+          code:
+            trackId === "sql"
+              ? `-- Production Query with Index Check\nEXPLAIN ANALYZE\n${sqlSample}`
+              : `// Real Sprint Service (${domainLabel})\nfunction run${tIdx + 1}() {\n  ${lines.slice(1).join("\n  ")}\n}\nrun${tIdx + 1}();`,
           output: `Used in ${domainLabel} Sprint ${((pIdx % 5) + 1)}`,
         },
         whereUsedInRealProjects: [
           `Applied directly in SprintForge ${domainLabel} projects (Phase ${pIdx + 1}) and tested in real interviews.`,
         ],
-        starterCode: code,
+        starterCode: lines[0] ?? code,
+        nextLineHints: lines,
         expectedOutput: out,
         checkKeywords: kw,
       };

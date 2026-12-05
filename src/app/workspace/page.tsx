@@ -221,6 +221,26 @@ function StrictRoleDailyWorkspaceContent() {
                 ? "export async function GET(req: Request) {\n  if (!id) return Response.json({ error: 'Invalid' }, { status: 400 });\n  return Response.json({ ok: true }, { status: 200 });\n}"
                 : `Write your ${roleDef.name} work here...`;
 
+  const isBeginnerGuidedMode = progress.projectNumber <= 2;
+  const guidedSampleLines = (
+    activeSubItem?.exampleFormat || editorPlaceholder
+  )
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter(Boolean);
+
+  function handleInsertNextGuidedLine() {
+    if (guidedSampleLines.length === 0) return;
+    const currentLines = notes ? notes.split("\n") : [];
+    const nextIdx = Math.min(currentLines.length, guidedSampleLines.length - 1);
+    const nextLine = guidedSampleLines[nextIdx];
+    if (!notes.trim()) {
+      setNotes(nextLine);
+    } else if (currentLines.length < guidedSampleLines.length) {
+      setNotes(`${notes}\n${nextLine}`);
+    }
+  }
+
   async function handleSubmitTask(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedTask) return;
@@ -689,15 +709,41 @@ function StrictRoleDailyWorkspaceContent() {
                 Completed This Sprint ({dailyState.completedTasks.length}/
                 {dailyState.totalWorkingDays})
               </Label>
-              {dailyState.completedTasks.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex items-center gap-2 text-xs font-bold text-[var(--success)]"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{t.title}</span>
-                </div>
-              ))}
+              {dailyState.completedTasks.length === 0 ? (
+                <p className="text-xs text-[var(--ink-3)]">
+                  Complete all 4 tasks on the right to finish today&apos;s work.
+                </p>
+              ) : (
+                dailyState.completedTasks.map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex items-center gap-2 text-xs font-bold text-[var(--success)]"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{t.title}</span>
+                  </div>
+                ))
+              )}
+            </Card>
+
+            {/* Role Quick-Reference (fills left column & helps students) */}
+            <Card variant="flat" className="p-4 space-y-2 bg-[var(--paper-2)]">
+              <Label>
+                {isBeginnerGuidedMode
+                  ? "Guided Mode (Projects 1–2 · First 10 Sprints)"
+                  : "Independent Mode (Project 3+)"}
+              </Label>
+              <p className="text-xs text-[var(--ink-2)]">
+                <strong>Primary Tool:</strong>{" "}
+                {getPrimaryToolForRole(progress.roleId).toUpperCase()} ·{" "}
+                <strong>Roles Covered:</strong> {rolesCoveredCount}/14
+              </p>
+              <Link
+                href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                className="btn press w-full !h-8 text-xs"
+              >
+                Open {getPrimaryToolForRole(progress.roleId).toUpperCase()} Tool
+              </Link>
             </Card>
           </div>
 
@@ -818,10 +864,33 @@ function StrictRoleDailyWorkspaceContent() {
                   </div>
                 )}
 
-                {/* Clear Step-by-Step Task Brief (What to Do + Exact Example) */}
+                {/* Clear Step-by-Step Task Brief + Beginner Guided Hints (Projects 1-2 / First 10 Sprints) */}
                 {activeSubItem && (
-                  <Card variant="flat" className="p-4 space-y-2.5 border-2 border-[var(--ink)] bg-[var(--surface)]">
-                    <Label>How to Complete: {activeSubItem.label}</Label>
+                  <Card variant="flat" className="p-4 space-y-3 border-2 border-[var(--ink)] bg-[var(--surface)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Label>How to Complete: {activeSubItem.label}</Label>
+                      {isBeginnerGuidedMode && (
+                        <Mark color="yellow" className="text-[10px]">
+                          Guided Hint Mode · Sprint {progress.sprintNumber}/5 (Projects 1–2)
+                        </Mark>
+                      )}
+                    </div>
+                    {isBeginnerGuidedMode && (
+                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs space-y-1">
+                        <p className="font-extrabold text-[var(--ink)]">
+                          Plain-English Explanation &amp; Hint:
+                        </p>
+                        <p className="text-[var(--ink-2)] leading-relaxed">
+                          {activeSlot === "1"
+                            ? `Write a real ${roleDef.name} deliverable for "${selectedTask.title}". Include concrete field names, endpoints, status codes, or UI states—not just a generic sentence.`
+                            : activeSlot === "2"
+                              ? "Think about what breaks in production: empty inputs, 0 quantity, null IDs, or network timeouts. Write the exact check and error response (e.g. HTTP 400 or error banner)."
+                              : activeSlot === "3"
+                                ? "Record proof that your fix works: write what you tested (e.g. GET /api/... -> 200 OK, invalid input -> 400 Bad Request) so QA & peers can verify."
+                                : "Summarize your work in 2 interview-ready lines using STAR: Situation (the bug/feature), Action (what you built), Result (verified outcome)."}
+                        </p>
+                      </div>
+                    )}
                     <ol className="list-decimal pl-4 text-xs space-y-1 text-[var(--ink)]">
                       {(activeSubItem.steps ?? []).map((st) => (
                         <li key={st}>{st}</li>
@@ -883,8 +952,34 @@ function StrictRoleDailyWorkspaceContent() {
                       />
                     </div>
                   )}
-                  <div className="space-y-1">
-                    <Label htmlFor="daily-notes">{editorLabel}</Label>
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Label htmlFor="daily-notes">{editorLabel}</Label>
+                      {isBeginnerGuidedMode && guidedSampleLines.length > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="accent"
+                          accentColor="mint"
+                          onClick={handleInsertNextGuidedLine}
+                        >
+                          Show / Insert Next Line (+1)
+                        </Button>
+                      )}
+                    </div>
+                    {isBeginnerGuidedMode && guidedSampleLines.length > 0 && (
+                      <p className="text-[11px] font-mono text-[var(--ink-2)] bg-[var(--paper-2)] rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
+                        Next Guided Line:{" "}
+                        <span className="font-bold text-[var(--ink)]">
+                          {guidedSampleLines[
+                            Math.min(
+                              notes ? notes.split("\n").length : 0,
+                              guidedSampleLines.length - 1
+                            )
+                          ]}
+                        </span>
+                      </p>
+                    )}
                     <textarea
                       id="daily-notes"
                       rows={6}

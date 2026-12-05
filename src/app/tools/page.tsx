@@ -10,15 +10,18 @@ import {
   Database,
   FileText,
   Figma,
+  GitBranch,
   Info,
   Kanban,
   Layers,
+  Lock,
   Play,
   Send,
   Table2,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
+import { canChooseRoleFreely } from "../../domain/progression";
 import type {
   DailyTask,
   RoleDefinition,
@@ -27,7 +30,7 @@ import type {
   User,
 } from "../../domain/types";
 
-type ToolTab = "jira" | "figma" | "contentful" | "db" | "postman" | "sentry";
+type ToolTab = "jira" | "github" | "figma" | "contentful" | "db" | "postman" | "sentry";
 
 interface DailyWorkspacePayload {
   user: User;
@@ -67,6 +70,17 @@ const TOOL_GUIDES: Record<
       "3. Log comments with your PR link or QA findings.",
     ],
     demoLabel: "Run Demo: Check AC & Move to In Review",
+  },
+  github: {
+    name: "GitHub Pull Request & CI",
+    whyWeUse:
+      "Engineering teams review code diffs, verify automated GitHub Actions CI checks, and approve Pull Requests before anything merges to main.",
+    howToUse: [
+      "1. Inspect the changed file diff (+ added green lines, - removed red lines).",
+      "2. Verify all CI checks (Typecheck, Unit Tests, Lint) are green.",
+      "3. Click Approve PR to complete peer code review.",
+    ],
+    demoLabel: "Run Demo: Inspect Diff & Approve PR",
   },
   figma: {
     name: "Figma Design & Inspect",
@@ -125,8 +139,8 @@ const TOOL_GUIDES: Record<
   },
 };
 
-function getAllowedToolsForRole(roleId: RoleId, isSandbox?: boolean): ToolTab[] {
-  if (isSandbox) return ["jira", "figma", "contentful", "db", "postman", "sentry"];
+function getAllowedToolsForRole(roleId: RoleId, fullAccess?: boolean): ToolTab[] {
+  if (fullAccess) return ["jira", "github", "figma", "contentful", "db", "postman", "sentry"];
   switch (roleId) {
     case "ba":
     case "po":
@@ -134,24 +148,34 @@ function getAllowedToolsForRole(roleId: RoleId, isSandbox?: boolean): ToolTab[] 
     case "ui_ux":
       return ["figma", "jira"];
     case "frontend":
-      return ["figma", "jira", "contentful"];
+      return ["figma", "github", "jira", "contentful"];
     case "designer":
     case "backend":
-      return ["postman", "db", "jira"];
+      return ["postman", "db", "github", "jira"];
     case "data_eng":
       return ["db", "postman", "jira"];
     case "manual_qa":
     case "auto_qa":
-      return ["postman", "jira"];
+      return ["postman", "github", "jira"];
     case "scrum_master":
     case "test_lead":
       return ["jira", "sentry"];
     case "security":
     case "devops":
     case "prod_ops":
-      return ["sentry", "postman", "db", "jira"];
+      return ["sentry", "github", "postman", "db", "jira"];
   }
 }
+
+const TOOL_OWNER_HINT: Record<ToolTab, string> = {
+  jira: "All Roles",
+  github: "Frontend / Backend / QA / DevOps / Security",
+  figma: "UI/UX & Frontend",
+  contentful: "BA / PO / Frontend",
+  db: "Backend / Data Eng / DevOps",
+  postman: "Backend / QA / Data Eng / Ops",
+  sentry: "Scrum / Test Lead / Security / Ops",
+};
 
 function CompanyToolsContent() {
   const searchParams = useSearchParams();
@@ -205,6 +229,10 @@ function CompanyToolsContent() {
   // Sentry state
   const [sentryResolved, setSentryResolved] = useState(false);
 
+  // GitHub PR state
+  const [prApproved, setPrApproved] = useState(false);
+  const [restrictedNotice, setRestrictedNotice] = useState<string | null>(null);
+
   useEffect(() => {
     const saved = localStorage.getItem("sprintforge_user");
     const userId = saved ? (JSON.parse(saved) as User).id : "u-fe-1";
@@ -212,13 +240,18 @@ function CompanyToolsContent() {
       .then((r) => r.json())
       .then((data: DailyWorkspacePayload) => {
         setWs(data);
-        const allowed = getAllowedToolsForRole(
-          data.progress.roleId,
-          data.user.isSandboxTester
-        );
+        const fullAccess =
+          Boolean(data.user.isSandboxTester) || canChooseRoleFreely(data.progress);
+        const allowed = getAllowedToolsForRole(data.progress.roleId, fullAccess);
         if (requestedTool && allowed.includes(requestedTool)) {
           setActiveTool(requestedTool);
+          setRestrictedNotice(null);
         } else {
+          if (requestedTool && !allowed.includes(requestedTool)) {
+            setRestrictedNotice(
+              `Role Restriction: ${requestedTool.toUpperCase()} is locked for ${data.roleDef.name}. Only your assigned role's tools are enabled during Projects 1–14.`
+            );
+          }
           setActiveTool(allowed[0]);
         }
         setCmsHeadline(`${data.projectTrack.name} · Sprint ${data.progress.sprintNumber} Flash Banner`);
@@ -227,8 +260,10 @@ function CompanyToolsContent() {
   }, [requestedTool]);
 
   const allowedTools = useMemo(() => {
-    if (!ws) return ["jira", "figma", "contentful", "db", "postman", "sentry"] as ToolTab[];
-    return getAllowedToolsForRole(ws.progress.roleId, ws.user.isSandboxTester);
+    if (!ws) return ["jira", "github", "figma", "contentful", "db", "postman", "sentry"] as ToolTab[];
+    const fullAccess =
+      Boolean(ws.user.isSandboxTester) || canChooseRoleFreely(ws.progress);
+    return getAllowedToolsForRole(ws.progress.roleId, fullAccess);
   }, [ws]);
 
   const activeTask =
@@ -321,6 +356,9 @@ function CompanyToolsContent() {
       setReqTab("body");
       handleRunApi(badUrl, "POST");
       setDemoNotice("Demo: Sent POST with invalid payload and verified 400 ValidationError.");
+    } else if (activeTool === "github") {
+      setPrApproved(true);
+      setDemoNotice("Demo: Reviewed diff, verified 3/3 CI checks passed, and approved PR #142.");
     } else if (activeTool === "sentry") {
       setSentryResolved(true);
       setDemoNotice("Demo: Traced checkout.ts:28 stack frame and marked P0 Resolved.");
@@ -329,12 +367,15 @@ function CompanyToolsContent() {
 
   const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType }> = {
     jira: { label: "Jira", icon: Kanban },
+    github: { label: "GitHub PR", icon: GitBranch },
     figma: { label: "Figma", icon: Figma },
     contentful: { label: "Contentful", icon: FileText },
     db: { label: "DB / SQL", icon: Table2 },
     postman: { label: "Postman", icon: Database },
     sentry: { label: "Sentry", icon: Activity },
   };
+  const allToolsList: ToolTab[] = ["jira", "github", "figma", "contentful", "db", "postman", "sentry"];
+  const lockedTools = allToolsList.filter((t) => !allowedTools.includes(t));
 
   const guide = TOOL_GUIDES[activeTool];
 
@@ -364,26 +405,43 @@ function CompanyToolsContent() {
           </Link>
         </div>
 
-        {/* Tool Switcher */}
-        <div className="flex flex-wrap gap-2">
-          {allowedTools.map((t) => {
-            const Icon = toolMeta[t].icon;
-            const active = activeTool === t;
-            return (
-              <button
+        {/* Tool Switcher (Role-Restricted) */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {allowedTools.map((t) => {
+              const Icon = toolMeta[t].icon;
+              const active = activeTool === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    setActiveTool(t);
+                    setDemoNotice(null);
+                  }}
+                  className={`btn press text-xs ${active ? "btn-primary" : ""}`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {toolMeta[t].label}
+                </button>
+              );
+            })}
+            {lockedTools.map((t) => (
+              <span
                 key={t}
-                type="button"
-                onClick={() => {
-                  setActiveTool(t);
-                  setDemoNotice(null);
-                }}
-                className={`btn press text-xs ${active ? "btn-primary" : ""}`}
+                title={`Unlocks in ${TOOL_OWNER_HINT[t]} role`}
+                className="inline-flex items-center gap-1.5 rounded-[var(--r)] border-2 border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1.5 text-xs font-bold text-[var(--ink-3)] opacity-75 cursor-not-allowed"
               >
-                <Icon className="h-3.5 w-3.5" />
-                {toolMeta[t].label}
-              </button>
-            );
-          })}
+                <Lock className="h-3 w-3" />
+                {toolMeta[t].label} ({TOOL_OWNER_HINT[t]})
+              </span>
+            ))}
+          </div>
+          {restrictedNotice && (
+            <Card variant="accent" accentColor="coral" className="p-3 text-xs font-bold">
+              {restrictedNotice}
+            </Card>
+          )}
         </div>
 
         {/* Detailed Tool Guide: Why We Use It + How to Use + Interactive Demo */}
@@ -1088,6 +1146,76 @@ function CompanyToolsContent() {
                 <div className="text-[#888] uppercase text-[10px]">Breadcrumbs</div>
                 <p>13:58:01 · HTTP POST /api/checkout → 500</p>
                 <p>13:58:00 · UI Click: button#pay-now</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 7. REAL GITHUB PR & CI UI */}
+        {activeTool === "github" && (
+          <div className="rounded-lg overflow-hidden border border-[#30363D] shadow-md bg-[#0D1117] text-[#E6EDF3] font-sans">
+            <div className="bg-[#161B22] border-b border-[#30363D] px-4 py-2.5 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <GitBranch className="h-4 w-4 text-[#58A6FF]" />
+                <span className="font-bold">
+                  sprintforge/{ws?.projectTrack.id ?? "shopfast"}
+                </span>
+                <span className="text-[#8B949E]">/ pull / #142</span>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  prApproved ? "bg-[#238636] text-white" : "bg-[#1F6FEB] text-white"
+                }`}
+              >
+                {prApproved ? "Approved · Ready to Merge" : "Open · Review Required"}
+              </span>
+            </div>
+
+            <div className="p-4 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold">
+                    feat({ticketKey.toLowerCase()}): {activeTask?.title ?? "Sprint implementation"}
+                  </h2>
+                  <p className="text-[11px] text-[#8B949E] font-mono mt-0.5">
+                    @{ws?.user.githubUsername ?? "student"} wants to merge 2 commits into main from feat/{ticketKey.toLowerCase()}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPrApproved((v) => !v)}
+                  className="rounded bg-[#238636] hover:bg-[#2EA043] text-white px-4 py-1.5 text-xs font-bold shrink-0"
+                >
+                  {prApproved ? "Approved ✓" : "Approve PR"}
+                </button>
+              </div>
+
+              <div className="rounded border border-[#30363D] bg-[#161B22] p-3 space-y-1.5 text-xs">
+                <div className="font-bold text-[#E6EDF3]">
+                  All GitHub Actions CI Checks Passed (3/3)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono text-[#3FB950]">
+                  <span>✓ typecheck (tsc --noEmit)</span>
+                  <span>✓ unit-tests (vitest 100%)</span>
+                  <span>✓ security-owasp-scan</span>
+                </div>
+              </div>
+
+              <div className="rounded border border-[#30363D] overflow-hidden text-xs font-mono">
+                <div className="bg-[#161B22] px-3 py-1.5 border-b border-[#30363D] text-[#8B949E]">
+                  src/app/api/{ws?.projectTrack.id ?? "shopfast"}/route.ts (+4 -1)
+                </div>
+                <div className="p-3 space-y-0.5 bg-[#0D1117] text-[11px]">
+                  <p className="text-[#F85149] bg-[#F85149]/10 px-1">
+                    - return Response.json(&#123; ok: true &#125;);
+                  </p>
+                  <p className="text-[#3FB950] bg-[#2EA043]/15 px-1">
+                    + if (!id || qty &lt;= 0) return Response.json(&#123; error: "Invalid" &#125;, &#123; status: 400 &#125;);
+                  </p>
+                  <p className="text-[#3FB950] bg-[#2EA043]/15 px-1">
+                    + return Response.json(&#123; ok: true, id &#125;, &#123; status: 200 &#125;);
+                  </p>
+                </div>
               </div>
             </div>
           </div>

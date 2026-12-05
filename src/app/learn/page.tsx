@@ -69,6 +69,19 @@ export default function LearningHubPage() {
     setRunOutput(null);
   }
 
+  function handleInsertNextPracticeLine() {
+    const hints = topic.nextLineHints ?? [];
+    if (hints.length === 0) return;
+    const currentLines = code ? code.split("\n") : [];
+    const nextIdx = Math.min(currentLines.length, hints.length - 1);
+    const nextLine = hints[nextIdx];
+    if (!code.trim()) {
+      setCode(nextLine);
+    } else if (currentLines.length < hints.length) {
+      setCode(`${code}\n${nextLine}`);
+    }
+  }
+
   async function handleRunPractice() {
     if (trackId === "sql") {
       const res = await fetch("/api/tools/sql", {
@@ -202,8 +215,42 @@ export default function LearningHubPage() {
                 {topic.kidAnalogy}
               </p>
 
+              {/* Clear Study Notes */}
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-1.5">
+                <Label>Clear Study Notes &amp; Key Takeaways</Label>
+                <ul className="list-disc pl-4 text-xs space-y-1 text-[var(--ink-2)]">
+                  {topic.studyNotes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Architecture Block Diagram / Blueprint */}
+              <div className="pt-2 space-y-2">
+                <Label className="block">Architecture Block Diagram &amp; Blueprint</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-stretch">
+                  {topic.blueprintLayers.map((bl, idx) => (
+                    <div
+                      key={bl.layer}
+                      className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] p-2.5 space-y-1 flex flex-col justify-between"
+                    >
+                      <span className="text-[10px] font-mono font-black uppercase text-[var(--ink-3)]">
+                        {bl.layer}
+                      </span>
+                      <p className="text-xs font-extrabold">{bl.component}</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">{bl.detail}</p>
+                      {idx < topic.blueprintLayers.length - 1 && (
+                        <span className="text-[10px] font-mono text-[var(--accent)] font-bold">
+                          Flows to Step {idx + 2} →
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <div className="pt-2">
-                <Label className="mb-2 block">Visual Diagram</Label>
+                <Label className="mb-2 block">Quick Flow Diagram</Label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
                   {topic.visualSteps.map((st, idx) => (
                     <div key={st.box} className="flex items-center gap-2">
@@ -279,6 +326,32 @@ export default function LearningHubPage() {
                 Edit the code below and click <strong>Run Code</strong> to
                 practice {topic.title} right in your browser.
               </p>
+
+              {topic.nextLineHints.length > 0 && (
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>Guided Next Line (Beginner Helper)</Label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="accent"
+                      accentColor="mint"
+                      onClick={handleInsertNextPracticeLine}
+                    >
+                      + Insert Next Line
+                    </Button>
+                  </div>
+                  <p className="text-[11px] font-mono text-[var(--ink)]">
+                    Next:{" "}
+                    {topic.nextLineHints[
+                      Math.min(
+                        code ? code.split("\n").length : 0,
+                        topic.nextLineHints.length - 1
+                      )
+                    ]}
+                  </p>
+                </div>
+              )}
 
               <textarea
                 rows={7}

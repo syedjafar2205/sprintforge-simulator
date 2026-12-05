@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   advanceToNextDemoDay,
   createInitialStudentProgress,
+  getProjectRoadmap,
   getRoleForProject,
   getVisibleDailyState,
   isWeekendCalendarDay,
@@ -100,5 +101,16 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
   it("forbids demo day advance for non-demo accounts", () => {
     const progress = createInitialStudentProgress("u-real", 0, "2026-12-01");
     expect(() => advanceToNextDemoDay(progress, false)).toThrow(/strict/i);
+  });
+
+  it("generates a 100-project progressive difficulty roadmap", () => {
+    const roadmap = getProjectRoadmap(1, 0);
+    expect(roadmap).toHaveLength(100);
+    expect(roadmap[0].difficulty).toBe("Easy");
+    expect(roadmap[0].status).toBe("active");
+    expect(roadmap[1].status).toBe("locked");
+    expect(roadmap[14].difficulty).toBe("Intermediate");
+    expect(roadmap[49].difficulty).toBe("Advanced");
+    expect(roadmap[94].difficulty).toBe("Production");
   });
 });

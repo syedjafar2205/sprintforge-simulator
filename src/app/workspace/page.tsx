@@ -22,10 +22,29 @@ import type {
   User,
 } from "../../domain/types";
 
+interface RoadmapItem {
+  projectNumber: number;
+  name: string;
+  domain: string;
+  difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
+  color: "acid" | "blue" | "orange" | "coral";
+  featureScope: string;
+  assignedRoleName: string;
+  status: "completed" | "active" | "locked";
+}
+
 interface DailyWorkspacePayload {
   user: User;
   progress: StudentProgress;
-  projectTrack: { id: string; name: string; domain: string; displayName: string };
+  projectTrack: {
+    id: string;
+    name: string;
+    domain: string;
+    displayName: string;
+    difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
+    tierLabel: string;
+    color: "acid" | "blue" | "orange" | "coral";
+  };
   roleDef: RoleDefinition;
   dailyState: {
     currentCalendarDay: number;
@@ -36,6 +55,7 @@ interface DailyWorkspacePayload {
     lockedCount: number;
     totalWorkingDays: number;
   };
+  roadmap: RoadmapItem[];
 }
 
 export default function StrictRoleDailyWorkspacePage() {
@@ -54,6 +74,10 @@ export default function StrictRoleDailyWorkspacePage() {
   } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [viewTab, setViewTab] = useState<"daily" | "roadmap">("daily");
+  const [tierFilter, setTierFilter] = useState<
+    "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
+  >("all");
 
   const loadWorkspace = useCallback(async () => {
     const saved = localStorage.getItem("sprintforge_user");
@@ -87,7 +111,11 @@ export default function StrictRoleDailyWorkspacePage() {
     );
   }
 
-  const { user, progress, projectTrack, roleDef, dailyState } = data;
+  const { user, progress, projectTrack, roleDef, dailyState, roadmap } = data;
+  const filteredRoadmap =
+    tierFilter === "all"
+      ? roadmap
+      : roadmap.filter((r) => r.difficulty === tierFilter);
   const isPrRole =
     progress.roleId === "frontend" ||
     progress.roleId === "backend" ||
@@ -241,12 +269,31 @@ export default function StrictRoleDailyWorkspacePage() {
       <div className="space-y-6">
         {/* Strict Role & Project Header */}
         <Card variant="accent" accentColor={roleDef.color} className="p-6 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Mark color="surface">Project {progress.projectNumber} / 100</Mark>
-            <Mark color="yellow">Sprint {progress.sprintNumber} / 5 (2 Weeks)</Mark>
-            <Mark color="acid">
-              Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
-            </Mark>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark color="surface">Project {progress.projectNumber} / 100</Mark>
+              <Mark color={projectTrack.color}>{projectTrack.difficulty}</Mark>
+              <Mark color="yellow">Sprint {progress.sprintNumber} / 5 (2 Weeks)</Mark>
+              <Mark color="acid">
+                Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
+              </Mark>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant={viewTab === "daily" ? "primary" : "default"}
+                onClick={() => setViewTab("daily")}
+              >
+                Daily Work
+              </Button>
+              <Button
+                size="sm"
+                variant={viewTab === "roadmap" ? "primary" : "default"}
+                onClick={() => setViewTab("roadmap")}
+              >
+                100-Project Roadmap
+              </Button>
+            </div>
           </div>
           <h1 className="display text-2xl sm:text-3xl">
             {projectTrack.name} — {roleDef.name} Workspace
@@ -306,6 +353,68 @@ export default function StrictRoleDailyWorkspacePage() {
           </Card>
         )}
 
+        {viewTab === "roadmap" ? (
+          <Card className="p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line-soft)]">
+              <div>
+                <Label>Progressive Curriculum (1 → 100)</Label>
+                <h2 className="headline text-2xl mt-0.5">
+                  100-Project Roadmap (5 Sprints Each)
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
+                  (tier) => (
+                    <Button
+                      key={tier}
+                      size="sm"
+                      variant={tierFilter === tier ? "primary" : "default"}
+                      onClick={() => setTierFilter(tier)}
+                    >
+                      {tier === "all" ? "All 100" : tier}
+                    </Button>
+                  )
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {filteredRoadmap.map((item) => (
+                <Card
+                  key={item.projectNumber}
+                  variant={item.status === "active" ? "accent" : "flat"}
+                  accentColor={item.status === "active" ? item.color : undefined}
+                  className={`p-4 space-y-2 ${
+                    item.status === "locked" ? "opacity-75" : ""
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Mark color={item.color}>
+                      #{item.projectNumber} · {item.difficulty}
+                    </Mark>
+                    <span className="label text-[10px]">
+                      {item.status === "locked" ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Lock className="h-3 w-3" /> Locked
+                        </span>
+                      ) : item.status === "active" ? (
+                        "Active"
+                      ) : (
+                        "Completed"
+                      )}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-extrabold">{item.name}</h3>
+                  <p className="text-xs text-[var(--ink-2)]">{item.featureScope}</p>
+                  <div className="pt-1 border-t border-[var(--line-soft)] flex justify-between text-[10px] font-mono">
+                    <span>Role: {item.assignedRoleName}</span>
+                    <span>5 Sprints</span>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </Card>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: Today's Work + Missed Days + Locked Future Days */}
           <div className="space-y-4">
@@ -519,6 +628,7 @@ export default function StrictRoleDailyWorkspacePage() {
             )}
           </div>
         </div>
+        )}
       </div>
     </AppShell>
   );

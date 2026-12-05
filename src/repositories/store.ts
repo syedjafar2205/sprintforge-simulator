@@ -14,6 +14,7 @@ import {
   advanceToNextDemoDay,
   buildSprintDailyTasks,
   createInitialStudentProgress,
+  getProjectRoadmap,
   getProjectTrack,
   getVisibleDailyState,
   submitStudentDailyWork,
@@ -276,6 +277,7 @@ export function getStudentDailyWorkspace(userId: string) {
   const projectTrack = getProjectTrack(progress.projectNumber);
   const roleDef = ROLE_CATALOG[progress.roleId];
   const dailyState = getVisibleDailyState(progress);
+  const roadmap = getProjectRoadmap(progress.projectNumber, progress.baseRoleIndex);
 
   return {
     user,
@@ -283,6 +285,7 @@ export function getStudentDailyWorkspace(userId: string) {
     projectTrack,
     roleDef,
     dailyState,
+    roadmap,
   };
 }
 

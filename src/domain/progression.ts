@@ -39,13 +39,92 @@ export function getRoleForProject(
   return ROTATION_ROLES[idx];
 }
 
+export type ProjectDifficulty = "Easy" | "Intermediate" | "Advanced" | "Production";
+
+export function getProjectDifficulty(projectNumber: number): {
+  difficulty: ProjectDifficulty;
+  tierLabel: string;
+  color: "acid" | "blue" | "orange" | "coral";
+  featureScope: string;
+} {
+  if (projectNumber <= 10) {
+    return {
+      difficulty: "Easy",
+      tierLabel: "Foundation (Projects 1–10)",
+      color: "acid",
+      featureScope: `Core UI, basic REST APIs, and foundational ${projectNumber}-feature workflows.`,
+    };
+  }
+  if (projectNumber <= 40) {
+    return {
+      difficulty: "Intermediate",
+      tierLabel: "Growth (Projects 11–40)",
+      color: "blue",
+      featureScope: `Auth/OTP, payments, edge-case QA, and multi-step ${projectNumber}-module integration.`,
+    };
+  }
+  if (projectNumber <= 80) {
+    return {
+      difficulty: "Advanced",
+      tierLabel: "Scale (Projects 41–80)",
+      color: "orange",
+      featureScope: `Caching, async queues, OWASP security hardening, and high-load resilience.`,
+    };
+  }
+  return {
+    difficulty: "Production",
+    tierLabel: "Production Architect (Projects 81–100)",
+    color: "coral",
+    featureScope: `Zero-downtime migrations, canary rollbacks, and live incident drills.`,
+  };
+}
+
 export function getProjectTrack(projectNumber: number) {
   const track = PROJECT_TRACKS[(projectNumber - 1) % PROJECT_TRACKS.length];
+  const tier = getProjectDifficulty(projectNumber);
   return {
     ...track,
+    ...tier,
     projectNumber,
     displayName: `Project ${projectNumber}/100 · ${track.name}`,
   };
+}
+
+export interface RoadmapProjectItem {
+  projectNumber: number;
+  name: string;
+  domain: string;
+  difficulty: ProjectDifficulty;
+  color: "acid" | "blue" | "orange" | "coral";
+  featureScope: string;
+  assignedRoleName: string;
+  status: "completed" | "active" | "locked";
+}
+
+export function getProjectRoadmap(
+  currentProjectNumber: number,
+  baseRoleIndex: number
+): RoadmapProjectItem[] {
+  return Array.from({ length: MAX_PROJECTS }, (_, idx) => {
+    const num = idx + 1;
+    const info = getProjectTrack(num);
+    const roleId = getRoleForProject(baseRoleIndex, num);
+    return {
+      projectNumber: num,
+      name: info.name,
+      domain: info.domain,
+      difficulty: info.difficulty,
+      color: info.color,
+      featureScope: info.featureScope,
+      assignedRoleName: ROLE_CATALOG[roleId].name,
+      status:
+        num < currentProjectNumber
+          ? "completed"
+          : num === currentProjectNumber
+            ? "active"
+            : "locked",
+    };
+  });
 }
 
 const DAILY_FOCUS_TEMPLATES: Record<RoleId, string[]> = {

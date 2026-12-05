@@ -1,0 +1,486 @@
+import crypto from "crypto";
+import { getSprintBlueprint, instantiateSprintStories } from "../domain/blueprints";
+import { assignRoleForPhase, ROLE_CATALOG } from "../domain/roles";
+import type {
+  Group,
+  GroupMembership,
+  RoleId,
+  Sprint,
+  Standup,
+  Story,
+  Subtask,
+  SubtaskArtifact,
+  User,
+} from "../domain/types";
+import {
+  advanceSubtask,
+  approvePeerReview,
+  closeSprintWithCarryover,
+  computeStoryStatus,
+  reportBugOnStory,
+  triggerFallbackUnblock,
+} from "../domain/workflow";
+
+interface StoreState {
+  users: User[];
+  groups: Group[];
+  memberships: GroupMembership[];
+  sprints: Sprint[];
+  stories: Story[];
+  subtasks: Subtask[];
+  artifacts: SubtaskArtifact[];
+  standups: Standup[];
+}
+
+function createSeedState(): StoreState {
+  const users: User[] = [
+    {
+      id: "mentor-1",
+      name: "Prof. Karthik Nair",
+      email: "karthik.mentor@college.edu",
+      userType: "mentor",
+      githubUsername: "karthik_mentor",
+      college: "SRM Institute",
+      graduationYear: 2026,
+    },
+    { id: "u-po", name: "Ananya Sharma", email: "ananya@student.edu", userType: "student", githubUsername: "ananya_po", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-des", name: "Rohan Verma", email: "rohan@student.edu", userType: "student", githubUsername: "rohan_arch", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-sm", name: "Priya Patel", email: "priya@student.edu", userType: "student", githubUsername: "priya_scrum", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-fe-1", name: "Aarav Mehta", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-fe-2", name: "Sneha Iyer", email: "sneha@student.edu", userType: "student", githubUsername: "sneha_ui", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-be-1", name: "Vikram Singh", email: "vikram@student.edu", userType: "student", githubUsername: "vikram_api", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-be-2", name: "Neha Gupta", email: "neha@student.edu", userType: "student", githubUsername: "neha_db", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-tl", name: "Siddharth Rao", email: "sid@student.edu", userType: "student", githubUsername: "sid_qalead", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-mqa-1", name: "Kavya Joshi", email: "kavya@student.edu", userType: "student", githubUsername: "kavya_qa", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-mqa-2", name: "Arjun Das", email: "arjun@student.edu", userType: "student", githubUsername: "arjun_qa", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-aqa", name: "Divya Menon", email: "divya@student.edu", userType: "student", githubUsername: "divya_auto", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-ops", name: "Rahul Kulkarni", email: "rahul@student.edu", userType: "student", githubUsername: "rahul_ops", college: "VIT Vellore", graduationYear: 2027 },
+  ];
+
+  const group: Group = {
+    id: "group-alpha",
+    name: "Squad Alpha · ShopFast Commerce",
+    inviteCode: "ALPHA-2026",
+    mentorId: "mentor-1",
+    githubRepoUrl: "https://github.com/sprintforge-templates/shopfast-alpha",
+    currentPhase: 1,
+    currentSprint: 1,
+    minSeats: 10,
+    maxSeats: 15,
+  };
+
+  const rolePairs: Array<[string, RoleId]> = [
+    ["u-po", "po"],
+    ["u-des", "designer"],
+    ["u-sm", "scrum_master"],
+    ["u-fe-1", "frontend"],
+    ["u-fe-2", "frontend"],
+    ["u-be-1", "backend"],
+    ["u-be-2", "backend"],
+    ["u-tl", "test_lead"],
+    ["u-mqa-1", "manual_qa"],
+    ["u-mqa-2", "manual_qa"],
+    ["u-aqa", "auto_qa"],
+    ["u-ops", "prod_ops"],
+  ];
+
+  let memberships: GroupMembership[] = [];
+  for (const [userId, roleId] of rolePairs) {
+    memberships = [
+      ...memberships,
+      assignRoleForPhase(memberships, group.id, userId, roleId, 1, group.maxSeats),
+    ];
+  }
+
+  const bp = getSprintBlueprint(1);
+  const sprint1: Sprint = {
+    id: "sp-group-alpha-1",
+    groupId: group.id,
+    phaseNumber: 1,
+    sprintNumber: 1,
+    status: "active",
+    startDate: "2026-12-01",
+    endDate: "2026-12-15",
+    goal: bp.goal,
+    retroNotes: [],
+  };
+
+  const { stories, subtasks } = instantiateSprintStories(sprint1.id, bp);
+  // Pre-assign subtasks to matching role members in Phase 1
+  const assignedSubtasks = subtasks.map((st) => {
+    const owner = memberships.find((m) => m.roleId === st.roleId);
+    return { ...st, assigneeId: owner?.userId ?? null };
+  });
+
+  const standups: Standup[] = [
+    {
+      id: "std-1",
+      sprintId: sprint1.id,
+      userId: "u-po",
+      roleId: "po",
+      yesterday: "Finalized SHOP-101 & SHOP-102 acceptance criteria.",
+      today: "Reviewing Solution Designer API contract.",
+      blocker: "None",
+      createdAt: "2026-12-04T09:15:00Z",
+    },
+    {
+      id: "std-2",
+      sprintId: sprint1.id,
+      userId: "u-fe-1",
+      roleId: "frontend",
+      yesterday: "Scaffolded ProductGrid skeleton.",
+      today: "Wiring stock badge & slow-3G loading state.",
+      blocker: "Waiting on GET /api/products schema from Design.",
+      createdAt: "2026-12-04T09:20:00Z",
+    },
+  ];
+
+  return {
+    users,
+    groups: [group],
+    memberships,
+    sprints: [sprint1],
+    stories,
+    subtasks: assignedSubtasks,
+    artifacts: [],
+    standups,
+  };
+}
+
+const globalForStore = globalThis as unknown as { __sprintSimStore?: StoreState };
+
+function getState(): StoreState {
+  if (!globalForStore.__sprintSimStore) {
+    globalForStore.__sprintSimStore = createSeedState();
+  }
+  return globalForStore.__sprintSimStore;
+}
+
+export function resetStoreForTests(): void {
+  globalForStore.__sprintSimStore = createSeedState();
+}
+
+export function listGroups(): Group[] {
+  return getState().groups;
+}
+
+export function listUsers(): User[] {
+  return getState().users;
+}
+
+export function getGroupWorkspace(groupId: string) {
+  const state = getState();
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group) throw new Error(`Group ${groupId} not found`);
+
+  const memberships = state.memberships.filter((m) => m.groupId === groupId);
+  const sprints = state.sprints.filter((s) => s.groupId === groupId);
+  const activeSprint =
+    sprints.find((s) => s.status === "active") ?? sprints[sprints.length - 1];
+  const stories = state.stories.filter((st) => st.sprintId === activeSprint.id);
+  const storyIds = new Set(stories.map((s) => s.id));
+  const subtasks = state.subtasks.filter((sb) => storyIds.has(sb.storyId));
+  const subtaskIds = new Set(subtasks.map((s) => s.id));
+  const artifacts = state.artifacts.filter((a) => subtaskIds.has(a.subtaskId));
+  const standups = state.standups.filter((st) => st.sprintId === activeSprint.id);
+
+  return {
+    group,
+    users: state.users,
+    memberships,
+    sprints,
+    activeSprint,
+    stories,
+    subtasks,
+    artifacts,
+    standups,
+  };
+}
+
+export function createGroup(input: {
+  name: string;
+  mentorId: string;
+  githubRepoUrl: string;
+}): { group: Group; activeSprint: Sprint } {
+  const state = getState();
+  const id = `group-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const inviteCode = `SQD-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+  const group: Group = {
+    id,
+    name: input.name,
+    inviteCode,
+    mentorId: input.mentorId,
+    githubRepoUrl: input.githubRepoUrl,
+    currentPhase: 1,
+    currentSprint: 1,
+    minSeats: 10,
+    maxSeats: 15,
+  };
+
+  const bp = getSprintBlueprint(1);
+  const sprint: Sprint = {
+    id: `sp-${id}-1`,
+    groupId: id,
+    phaseNumber: 1,
+    sprintNumber: 1,
+    status: "active",
+    startDate: new Date().toISOString().slice(0, 10),
+    endDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+    goal: bp.goal,
+    retroNotes: [],
+  };
+
+  const { stories, subtasks } = instantiateSprintStories(sprint.id, bp);
+  state.groups.push(group);
+  state.sprints.push(sprint);
+  state.stories.push(...stories);
+  state.subtasks.push(...subtasks);
+
+  return { group, activeSprint: sprint };
+}
+
+export function joinGroupWithRole(
+  groupId: string,
+  userId: string,
+  roleId: RoleId
+): GroupMembership {
+  const state = getState();
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group) throw new Error(`Group ${groupId} not found`);
+
+  const groupMemberships = state.memberships.filter((m) => m.groupId === groupId);
+  const membership = assignRoleForPhase(
+    groupMemberships,
+    groupId,
+    userId,
+    roleId,
+    group.currentPhase,
+    group.maxSeats
+  );
+  state.memberships.push(membership);
+
+  // Assign unassigned subtasks in active sprint for this role
+  const activeSprint = state.sprints.find(
+    (s) => s.groupId === groupId && s.status === "active"
+  );
+  if (activeSprint) {
+    const storyIds = new Set(
+      state.stories.filter((st) => st.sprintId === activeSprint.id).map((s) => s.id)
+    );
+    state.subtasks = state.subtasks.map((sb) =>
+      storyIds.has(sb.storyId) && sb.roleId === roleId && !sb.assigneeId
+        ? { ...sb, assigneeId: userId }
+        : sb
+    );
+  }
+
+  return membership;
+}
+
+function syncStoryStatus(storyId: string): void {
+  const state = getState();
+  const storySubtasks = state.subtasks.filter((s) => s.storyId === storyId);
+  const nextStatus = computeStoryStatus(storySubtasks);
+  state.stories = state.stories.map((st) =>
+    st.id === storyId ? { ...st, status: nextStatus } : st
+  );
+}
+
+export function submitSubtaskArtifact(
+  subtaskId: string,
+  artifactInput: Omit<SubtaskArtifact, "id" | "createdAt" | "subtaskId">
+): { subtask: Subtask; artifact: SubtaskArtifact } {
+  const state = getState();
+  const existing = state.subtasks.find((s) => s.id === subtaskId);
+  if (!existing) throw new Error(`Subtask ${subtaskId} not found`);
+
+  const { subtask, artifact } = advanceSubtask(existing, {
+    ...artifactInput,
+    subtaskId,
+  });
+
+  state.subtasks = state.subtasks.map((s) => (s.id === subtaskId ? subtask : s));
+  state.artifacts.push(artifact);
+  syncStoryStatus(subtask.storyId);
+
+  return { subtask, artifact };
+}
+
+export function approveSubtaskPeerReview(
+  subtaskId: string,
+  reviewerUserId: string
+): Subtask {
+  const state = getState();
+  const existing = state.subtasks.find((s) => s.id === subtaskId);
+  if (!existing) throw new Error(`Subtask ${subtaskId} not found`);
+
+  const updated = approvePeerReview(existing, reviewerUserId);
+  state.subtasks = state.subtasks.map((s) => (s.id === subtaskId ? updated : s));
+  syncStoryStatus(updated.storyId);
+  return updated;
+}
+
+export function reportSubtaskBug(
+  storyId: string,
+  targetRole: "frontend" | "backend",
+  reporterId: string,
+  bugReport: { title: string; steps: string; expected: string; actual: string }
+) {
+  const state = getState();
+  const story = state.stories.find((s) => s.id === storyId);
+  if (!story) throw new Error(`Story ${storyId} not found`);
+
+  const { subtasks, bugSubtask } = reportBugOnStory(
+    story,
+    state.subtasks,
+    targetRole,
+    bugReport,
+    reporterId
+  );
+  state.subtasks = subtasks;
+  syncStoryStatus(storyId);
+  return { bugSubtask };
+}
+
+export function triggerSubtaskFallback(
+  subtaskId: string,
+  triggeredByUserId: string,
+  actorRole: "scrum_master" | "mentor" | "quorum"
+) {
+  const state = getState();
+  const existing = state.subtasks.find((s) => s.id === subtaskId);
+  if (!existing) throw new Error(`Subtask ${subtaskId} not found`);
+
+  const { subtask, artifact } = triggerFallbackUnblock(
+    existing,
+    triggeredByUserId,
+    actorRole
+  );
+  state.subtasks = state.subtasks.map((s) => (s.id === subtaskId ? subtask : s));
+  state.artifacts.push(artifact);
+  syncStoryStatus(subtask.storyId);
+
+  return { subtask, artifact };
+}
+
+export function updateSubtaskCiByPrUrl(
+  prUrl: string,
+  ciStatus: "passed" | "failed" | "pending"
+): Subtask[] {
+  const state = getState();
+  const updated: Subtask[] = [];
+  state.subtasks = state.subtasks.map((sb) => {
+    if (sb.prUrl === prUrl) {
+      const next = { ...sb, ciStatus };
+      updated.push(next);
+      return next;
+    }
+    return sb;
+  });
+  return updated;
+}
+
+export function addStandup(input: Omit<Standup, "id" | "createdAt">): Standup {
+  const state = getState();
+  const standup: Standup = {
+    ...input,
+    id: `std-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+  };
+  state.standups.push(standup);
+  return standup;
+}
+
+export function closeActiveSprint(groupId: string) {
+  const state = getState();
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group) throw new Error(`Group ${groupId} not found`);
+
+  const activeSprint = state.sprints.find(
+    (s) => s.groupId === groupId && s.status === "active"
+  );
+  if (!activeSprint) throw new Error("No active sprint found");
+
+  const nextSprintNumber = Math.min(100, activeSprint.sprintNumber + 1);
+  const nextPhaseNumber = Math.ceil(nextSprintNumber / 10);
+  const nextSprintId = `sp-${groupId}-${nextSprintNumber}`;
+
+  const sprintStories = state.stories.filter((s) => s.sprintId === activeSprint.id);
+  const { closedSprint, completedStories, carriedOverStories } =
+    closeSprintWithCarryover(activeSprint, sprintStories, nextSprintId);
+
+  const bp = getSprintBlueprint(nextSprintNumber);
+  const nextSprint: Sprint = {
+    id: nextSprintId,
+    groupId,
+    phaseNumber: nextPhaseNumber,
+    sprintNumber: nextSprintNumber,
+    status: "active",
+    startDate: new Date().toISOString().slice(0, 10),
+    endDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+    goal: bp.goal,
+    retroNotes: [],
+  };
+
+  const { stories: newStories, subtasks: newSubtasks } = instantiateSprintStories(
+    nextSprintId,
+    bp
+  );
+
+  // Update state
+  state.sprints = state.sprints
+    .map((s) => (s.id === activeSprint.id ? closedSprint : s))
+    .concat(nextSprint);
+
+  const completedMap = new Map(completedStories.map((s) => [s.id, s]));
+  const carriedMap = new Map(carriedOverStories.map((s) => [s.id, s]));
+  state.stories = state.stories
+    .map((s) => completedMap.get(s.id) ?? carriedMap.get(s.id) ?? s)
+    .concat(newStories);
+  state.subtasks.push(...newSubtasks);
+
+  group.currentSprint = nextSprintNumber;
+  group.currentPhase = nextPhaseNumber;
+
+  return {
+    closedSprint,
+    nextSprint,
+    completedCount: completedStories.length,
+    carriedOverCount: carriedOverStories.length,
+  };
+}
+
+export function getPortfolioByUsername(githubUsername: string) {
+  const state = getState();
+  const user = state.users.find((u) => u.githubUsername === githubUsername);
+  if (!user) return null;
+
+  const memberships = state.memberships.filter((m) => m.userId === user.id);
+  const userSubtasks = state.subtasks.filter((s) => s.assigneeId === user.id);
+  const completedSubtasks = userSubtasks.filter((s) => s.status === "done");
+  const fallbackCount = completedSubtasks.filter((s) => s.isFallbackSimulated).length;
+  const realCount = completedSubtasks.length - fallbackCount;
+  const reliabilityScore =
+    completedSubtasks.length === 0
+      ? 100
+      : Math.round((realCount / completedSubtasks.length) * 100);
+
+  const hashPayload = `${user.id}:${user.githubUsername}:${completedSubtasks.length}:${memberships.length}`;
+  const verificationHash =
+    "PROOF-" +
+    crypto.createHash("sha256").update(hashPayload).digest("hex").slice(0, 12).toUpperCase();
+
+  return {
+    user,
+    memberships: memberships.map((m) => ({
+      ...m,
+      roleName: ROLE_CATALOG[m.roleId].name,
+      roleColor: ROLE_CATALOG[m.roleId].color,
+    })),
+    completedSubtasks,
+    artifacts: state.artifacts.filter((a) => a.submittedBy === user.id),
+    reliabilityScore,
+    verificationHash,
+  };
+}

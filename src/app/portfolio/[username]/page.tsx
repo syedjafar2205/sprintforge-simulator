@@ -1,37 +1,44 @@
 import React from "react";
 import Link from "next/link";
 import { Award, CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
-import { AppShell } from "../../../components/jellykit/AppShell";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
+import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { Card, Label, Mark } from "../../../components/jellykit/ui";
 import { getPortfolioByUsername } from "../../../repositories/store";
 
 export default async function PortfolioPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ username: string }>;
+  searchParams?: Promise<{ view?: string }>;
 }) {
   const { username } = await params;
+  const resolvedSearch = searchParams ? await searchParams : {};
+  const isInstituteView = resolvedSearch.view === "institute";
   const portfolio = getPortfolioByUsername(username);
 
   if (!portfolio) {
     return (
-      <AppShell portfolioUsername={username}>
+      <PortfolioShell username={username} isInstituteView={isInstituteView}>
         <Card className="p-8 text-center space-y-3">
           <Label>404 · Portfolio Not Found</Label>
           <h1 className="headline text-2xl">
             No verified engineer found for @{username}
           </h1>
-          <Link href="/" className="btn btn-primary press inline-flex">
-            Back to Cohort Lobby
+          <Link
+            href={isInstituteView ? "/institute" : "/"}
+            className="btn btn-primary press inline-flex"
+          >
+            {isInstituteView ? "Back to Institute Hub" : "Back to Cohort Lobby"}
           </Link>
         </Card>
-      </AppShell>
+      </PortfolioShell>
     );
   }
 
   return (
-    <AppShell portfolioUsername={username}>
+    <PortfolioShell username={username} isInstituteView={isInstituteView}>
       <div className="space-y-6">
         {/* Verified Graduation Header */}
         <Card variant="accent" accentColor="acid" className="p-6 space-y-4">
@@ -156,6 +163,6 @@ export default async function PortfolioPage({
           )}
         </section>
       </div>
-    </AppShell>
+    </PortfolioShell>
   );
 }

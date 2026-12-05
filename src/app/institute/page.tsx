@@ -575,7 +575,7 @@ export default function InstituteDashboardPage() {
                 ) : (
                   <div className="flex gap-2 pt-1">
                     <Link
-                      href={`/portfolio/${row.user.githubUsername}`}
+                      href={`/portfolio/${row.user.githubUsername}?view=institute`}
                       className="btn press !h-8 text-xs flex-1"
                     >
                       Portfolio

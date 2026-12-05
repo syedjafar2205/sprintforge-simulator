@@ -187,6 +187,8 @@ function CompanyToolsContent() {
 
   // Jira state
   const [jiraCol, setJiraCol] = useState<"todo" | "in_progress" | "in_review" | "done">("in_progress");
+  const [jiraPriority, setJiraPriority] = useState<"P0 Critical" | "P1 High" | "P2 Medium">("P0 Critical");
+  const [jiraPoints, setJiraPoints] = useState<number>(5);
   const [jiraAcChecked, setJiraAcChecked] = useState<boolean[]>([true, false, false]);
   const [jiraComments, setJiraComments] = useState<string[]>([
     "PM: Prioritize slow-3G edge case before Friday demo.",
@@ -195,6 +197,7 @@ function CompanyToolsContent() {
 
   // Figma state
   const [figmaViewport, setFigmaViewport] = useState<"mobile" | "desktop">("mobile");
+  const [figmaZoom, setFigmaZoom] = useState<100 | 80>(100);
   const [selectedLayer, setSelectedLayer] = useState<"navbar" | "card" | "badge" | "toast">("card");
 
   // Contentful state
@@ -221,17 +224,33 @@ function CompanyToolsContent() {
   // Postman state
   const [httpMethod, setHttpMethod] = useState<"GET" | "POST" | "PUT">("GET");
   const [apiEndpoint, setApiEndpoint] = useState("");
-  const [reqTab, setReqTab] = useState<"headers" | "body">("headers");
+  const [reqTab, setReqTab] = useState<"params" | "headers" | "body">("headers");
   const [reqBody, setReqBody] = useState('{\n  "couponCode": "SAVE20",\n  "cartTotalPaise": 149900\n}');
   const [resTab, setResTab] = useState<"body" | "headers">("body");
-  const [apiResponse, setApiResponse] = useState<{ status: number; time: string; body: string } | null>(null);
+  const [apiResponse, setApiResponse] = useState<{ status: number; time: string; size: string; body: string } | null>(null);
 
   // Sentry state
   const [sentryResolved, setSentryResolved] = useState(false);
+  const [sentryTab, setSentryTab] = useState<"trace" | "context">("trace");
 
   // GitHub PR state
   const [prApproved, setPrApproved] = useState(false);
+  const [prMerged, setPrMerged] = useState(false);
+  const [prTab, setPrTab] = useState<"files" | "checks" | "conversation">("files");
+  const [prComments, setPrComments] = useState<string[]>([
+    "tech-lead: Verify 400 validation on empty/zero quantity before merging.",
+  ]);
+  const [newPrComment, setNewPrComment] = useState("");
+  const [copiedToast, setCopiedToast] = useState<string | null>(null);
   const [restrictedNotice, setRestrictedNotice] = useState<string | null>(null);
+
+  function copyWithNotice(text: string, label: string) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(text);
+    }
+    setCopiedToast(`${label} copied!`);
+    setTimeout(() => setCopiedToast(null), 2000);
+  }
 
   useEffect(() => {
     const saved = localStorage.getItem("sprintforge_user");
@@ -299,8 +318,22 @@ function CompanyToolsContent() {
       setApiResponse({
         status: 400,
         time: "18 ms",
+        size: "142 B",
         body: JSON.stringify(
           { error: "ValidationError", message: "Invalid query or coupon payload", code: "ERR_BAD_INPUT" },
+          null,
+          2
+        ),
+      });
+      return;
+    }
+    if (url.includes("missing")) {
+      setApiResponse({
+        status: 404,
+        time: "14 ms",
+        size: "118 B",
+        body: JSON.stringify(
+          { error: "NotFound", message: "Order ID not found", code: "ERR_NOT_FOUND" },
           null,
           2
         ),
@@ -310,6 +343,7 @@ function CompanyToolsContent() {
     setApiResponse({
       status: method === "POST" ? 201 : 200,
       time: "42 ms",
+      size: "312 B",
       body: JSON.stringify(
         {
           project: ws?.projectTrack.name ?? "ShopFast Commerce",
@@ -475,6 +509,11 @@ function CompanyToolsContent() {
               {demoNotice}
             </div>
           )}
+          {copiedToast && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] px-3 py-1 text-xs font-extrabold">
+              {copiedToast}
+            </div>
+          )}
         </Card>
 
         {/* 1. REAL JIRA UI */}
@@ -537,10 +576,27 @@ function CompanyToolsContent() {
               <div className="lg:col-span-5 rounded bg-white border border-[#DFE1E6] p-4 space-y-3 text-xs">
                 <div className="flex items-center justify-between border-b border-[#DFE1E6] pb-2">
                   <span className="font-bold text-[#0052CC] text-sm">{ticketKey}</span>
-                  <div className="flex gap-1.5">
-                    <span className="rounded bg-[#FFEBE6] text-[#BF2600] px-2 py-0.5 text-[10px] font-bold">
-                      P0 Critical
-                    </span>
+                  <div className="flex flex-wrap gap-1.5 items-center">
+                    <select
+                      value={jiraPriority}
+                      onChange={(e) => setJiraPriority(e.target.value as "P0 Critical" | "P1 High" | "P2 Medium")}
+                      className="rounded bg-[#FFEBE6] text-[#BF2600] px-1.5 py-0.5 text-[10px] font-bold border border-[#FFBDAD]"
+                    >
+                      <option value="P0 Critical">P0 Critical</option>
+                      <option value="P1 High">P1 High</option>
+                      <option value="P2 Medium">P2 Medium</option>
+                    </select>
+                    <select
+                      value={jiraPoints}
+                      onChange={(e) => setJiraPoints(Number(e.target.value))}
+                      className="rounded bg-[#F4F5F7] text-[#172B4D] px-1.5 py-0.5 text-[10px] font-bold border border-[#DFE1E6]"
+                    >
+                      {[1, 2, 3, 5, 8].map((pt) => (
+                        <option key={pt} value={pt}>
+                          {pt} pts
+                        </option>
+                      ))}
+                    </select>
                     <span className="rounded bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 text-[10px] font-bold">
                       {jiraCol.replace("_", " ").toUpperCase()}
                     </span>
@@ -587,7 +643,15 @@ function CompanyToolsContent() {
                   </div>
                   <div>
                     <span className="text-[#5E6C84] block">Linked Branch</span>
-                    <span className="font-mono text-[#0052CC]">feat/{ticketKey.toLowerCase()}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyWithNotice(`git checkout -b feat/${ticketKey.toLowerCase()}`, "Git branch command")
+                      }
+                      className="font-mono text-[#0052CC] hover:underline text-left"
+                    >
+                      feat/{ticketKey.toLowerCase()} (Copy git cmd)
+                    </button>
                   </div>
                 </div>
 
@@ -620,6 +684,28 @@ function CompanyToolsContent() {
                     </button>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyWithNotice(
+                      `https://cdn.contentful.com/spaces/${ws?.projectTrack.id ?? "shopfast"}/entries/${ticketKey}?locale=${cmsLocale}`,
+                      "Contentful Delivery URL"
+                    )
+                  }
+                  className="w-full rounded border border-[#CFD9E0] bg-[#F7F9FA] hover:bg-[#EDF2F7] py-1.5 text-xs font-bold"
+                >
+                  Copy Delivery API URL
+                </button>
+                <div className="rounded border border-[#CFD9E0] bg-[#192532] text-white p-3 space-y-1">
+                  <span className="text-[10px] uppercase text-[#8FA3B8] font-bold">
+                    Live Banner Preview ({cmsLocale})
+                  </span>
+                  <p className="text-xs font-extrabold">{cmsHeadline || "Flash Banner"}</p>
+                  <p className="text-[11px] text-[#CFD9E0]">{cmsSubcopy}</p>
+                  <span className="inline-block mt-1 rounded bg-[#00853E] px-2 py-0.5 text-[10px] font-bold">
+                    {cmsCta}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -635,6 +721,13 @@ function CompanyToolsContent() {
                 <span>{ws?.projectTrack.name ?? "ShopFast"} · Sprint {ws?.progress.sprintNumber ?? 1}.fig</span>
               </div>
               <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFigmaZoom((z) => (z === 100 ? 80 : 100))}
+                  className="rounded px-2 py-1 text-[11px] font-semibold bg-[#383838] text-[#CCC]"
+                >
+                  {figmaZoom}%
+                </button>
                 <button
                   type="button"
                   onClick={() => setFigmaViewport("mobile")}
@@ -692,8 +785,11 @@ function CompanyToolsContent() {
                 }}
               >
                 <div
-                  className="bg-[#FAFAFA] text-[#111] rounded-md overflow-hidden shadow-xl border-2 border-[#0D99FF]"
-                  style={{ width: figmaViewport === "mobile" ? "260px" : "420px" }}
+                  className="bg-[#FAFAFA] text-[#111] rounded-md overflow-hidden shadow-xl border-2 border-[#0D99FF] transition-transform"
+                  style={{
+                    width: figmaViewport === "mobile" ? "260px" : "420px",
+                    transform: `scale(${figmaZoom / 100})`,
+                  }}
                 >
                   {/* Detailed App Screen Mockup */}
                   <div
@@ -753,8 +849,26 @@ function CompanyToolsContent() {
               </div>
 
               <div className="md:col-span-3 bg-[#252525] border-l border-[#3D3D3D] p-3 space-y-2 text-[11px] font-mono">
-                <div className="text-[10px] uppercase tracking-wider text-[#888] font-bold font-sans">
-                  Inspect · {selectedLayer}
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] uppercase tracking-wider text-[#888] font-bold font-sans">
+                    Inspect · {selectedLayer}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyWithNotice(
+                        selectedLayer === "badge"
+                          ? "background: #FFEBE6; color: #BF2600;"
+                          : selectedLayer === "toast"
+                            ? "border: 1px solid #D4291B; background: #FFF5F5;"
+                            : "padding: 12px; gap: 8px;",
+                        "Figma CSS"
+                      )
+                    }
+                    className="rounded bg-[#0D99FF] text-white px-2 py-0.5 text-[10px] font-sans font-bold"
+                  >
+                    Copy CSS
+                  </button>
                 </div>
                 <div className="rounded bg-[#1E1E1E] p-2.5 space-y-1 text-[#9CDCFE]">
                   {selectedLayer === "navbar" && (
@@ -785,6 +899,28 @@ function CompanyToolsContent() {
                       <p>role: alert (ARIA);</p>
                     </>
                   )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyWithNotice(
+                      `https://cdn.contentful.com/spaces/${ws?.projectTrack.id ?? "shopfast"}/entries/${ticketKey}?locale=${cmsLocale}`,
+                      "Contentful Delivery URL"
+                    )
+                  }
+                  className="w-full rounded border border-[#CFD9E0] bg-[#F7F9FA] hover:bg-[#EDF2F7] py-1.5 text-xs font-bold"
+                >
+                  Copy Delivery API URL
+                </button>
+                <div className="rounded border border-[#CFD9E0] bg-[#192532] text-white p-3 space-y-1">
+                  <span className="text-[10px] uppercase text-[#8FA3B8] font-bold">
+                    Live Banner Preview ({cmsLocale})
+                  </span>
+                  <p className="text-xs font-extrabold">{cmsHeadline || "Flash Banner"}</p>
+                  <p className="text-[11px] text-[#CFD9E0]">{cmsSubcopy}</p>
+                  <span className="inline-block mt-1 rounded bg-[#00853E] px-2 py-0.5 text-[10px] font-bold">
+                    {cmsCta}
+                  </span>
                 </div>
               </div>
             </div>
@@ -878,6 +1014,28 @@ function CompanyToolsContent() {
                 >
                   {cmsStatus === "Draft" ? "Publish Changes" : "Unpublish Entry"}
                 </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyWithNotice(
+                      `https://cdn.contentful.com/spaces/${ws?.projectTrack.id ?? "shopfast"}/entries/${ticketKey}?locale=${cmsLocale}`,
+                      "Contentful Delivery URL"
+                    )
+                  }
+                  className="w-full rounded border border-[#CFD9E0] bg-[#F7F9FA] hover:bg-[#EDF2F7] py-1.5 text-xs font-bold"
+                >
+                  Copy Delivery API URL
+                </button>
+                <div className="rounded border border-[#CFD9E0] bg-[#192532] text-white p-3 space-y-1">
+                  <span className="text-[10px] uppercase text-[#8FA3B8] font-bold">
+                    Live Banner Preview ({cmsLocale})
+                  </span>
+                  <p className="text-xs font-extrabold">{cmsHeadline || "Flash Banner"}</p>
+                  <p className="text-[11px] text-[#CFD9E0]">{cmsSubcopy}</p>
+                  <span className="inline-block mt-1 rounded bg-[#00853E] px-2 py-0.5 text-[10px] font-bold">
+                    {cmsCta}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -918,6 +1076,34 @@ function CompanyToolsContent() {
               </div>
 
               <div className="md:col-span-8 p-4 space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    {
+                      label: "Out-of-Stock Products",
+                      q: "SELECT id, title, stock, price_paise FROM products WHERE stock = 0 LIMIT 5;",
+                    },
+                    {
+                      label: "EXPLAIN ANALYZE",
+                      q: "EXPLAIN ANALYZE SELECT id, title, stock FROM products WHERE stock = 0;",
+                    },
+                    {
+                      label: "Create Orders Index",
+                      q: "CREATE INDEX idx_orders_user_id ON orders(user_id);\nSELECT id, title, stock FROM products WHERE stock = 0;",
+                    },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setSqlQuery(preset.q);
+                        void handleRunSql(preset.q);
+                      }}
+                      className="rounded bg-[#1E293B] hover:bg-[#334155] border border-[#334155] px-2.5 py-1 text-[11px] font-semibold text-[#38BDF8]"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={4}
                   value={sqlQuery}
@@ -969,6 +1155,28 @@ function CompanyToolsContent() {
                     )}
                   </div>
                 )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyWithNotice(
+                      `https://cdn.contentful.com/spaces/${ws?.projectTrack.id ?? "shopfast"}/entries/${ticketKey}?locale=${cmsLocale}`,
+                      "Contentful Delivery URL"
+                    )
+                  }
+                  className="w-full rounded border border-[#CFD9E0] bg-[#F7F9FA] hover:bg-[#EDF2F7] py-1.5 text-xs font-bold"
+                >
+                  Copy Delivery API URL
+                </button>
+                <div className="rounded border border-[#CFD9E0] bg-[#192532] text-white p-3 space-y-1">
+                  <span className="text-[10px] uppercase text-[#8FA3B8] font-bold">
+                    Live Banner Preview ({cmsLocale})
+                  </span>
+                  <p className="text-xs font-extrabold">{cmsHeadline || "Flash Banner"}</p>
+                  <p className="text-[11px] text-[#CFD9E0]">{cmsSubcopy}</p>
+                  <span className="inline-block mt-1 rounded bg-[#00853E] px-2 py-0.5 text-[10px] font-bold">
+                    {cmsCta}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -984,7 +1192,69 @@ function CompanyToolsContent() {
               </span>
             </div>
 
-            <div className="p-4 space-y-4">
+            <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* Saved Collection Sidebar */}
+              <div className="lg:col-span-4 rounded bg-[#252526] border border-[#333] p-3 space-y-2 text-xs">
+                <div className="text-[10px] uppercase tracking-wider text-[#888] font-bold">
+                  Sprint Collection
+                </div>
+                {[
+                  {
+                    method: "GET" as const,
+                    name: "List Active Items (200)",
+                    url: `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/items?sprint=${ws?.progress.sprintNumber ?? 1}`,
+                  },
+                  {
+                    method: "POST" as const,
+                    name: "Create Checkout (201)",
+                    url: `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout`,
+                  },
+                  {
+                    method: "POST" as const,
+                    name: "Invalid Coupon (400)",
+                    url: `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout?invalid=true`,
+                  },
+                  {
+                    method: "GET" as const,
+                    name: "Missing Order (404)",
+                    url: `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/orders/missing`,
+                  },
+                ].map((ep) => (
+                  <button
+                    key={ep.name}
+                    type="button"
+                    onClick={() => {
+                      setHttpMethod(ep.method);
+                      setApiEndpoint(ep.url);
+                      handleRunApi(ep.url, ep.method);
+                    }}
+                    className="w-full text-left rounded bg-[#1E1E1E] hover:bg-[#2D2D30] border border-[#333] px-2.5 py-2 flex items-center gap-2"
+                  >
+                    <span
+                      className={`font-mono text-[10px] font-bold ${
+                        ep.method === "GET" ? "text-[#4EC9B0]" : "text-[#DCDCAA]"
+                      }`}
+                    >
+                      {ep.method}
+                    </span>
+                    <span className="truncate">{ep.name}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyWithNotice(
+                      `curl -X ${httpMethod} "${apiEndpoint}" -H "Content-Type: application/json"`,
+                      "cURL command"
+                    )
+                  }
+                  className="w-full rounded border border-[#3E3E42] bg-[#1E1E1E] hover:bg-[#2D2D30] py-1.5 text-[11px] font-bold text-[#CCC]"
+                >
+                  Copy as cURL
+                </button>
+              </div>
+
+              <div className="lg:col-span-8 space-y-4">
               <div className="flex flex-col sm:flex-row gap-2">
                 <select
                   value={httpMethod}
@@ -1074,6 +1344,7 @@ function CompanyToolsContent() {
                         Status: {apiResponse.status}
                       </span>
                       <span className="text-[#888]">Time: {apiResponse.time}</span>
+                      <span className="text-[#888]">Size: {apiResponse.size}</span>
                     </div>
                   </div>
                   <pre className="rounded bg-[#141414] border border-[#333] p-3 text-xs font-mono text-[#9CDCFE] overflow-x-auto">
@@ -1083,6 +1354,7 @@ function CompanyToolsContent() {
                   </pre>
                 </div>
               )}
+              </div>
             </div>
           </div>
         )}
@@ -1137,16 +1409,68 @@ function CompanyToolsContent() {
                 </span>
               </div>
 
-              <pre className="rounded bg-[#141019] border border-[#3B2E4A] p-3 text-xs font-mono text-[#F7A8B8] overflow-x-auto">
-                {ws?.liveEvent?.artifactSnippet ??
-                  "at handler (src/app/api/checkout/route.ts:28)"}
-              </pre>
-
-              <div className="rounded bg-[#141019] border border-[#3B2E4A] p-3 text-[11px] font-mono text-[#C7BBD6] space-y-1">
-                <div className="text-[#888] uppercase text-[10px]">Breadcrumbs</div>
-                <p>13:58:01 · HTTP POST /api/checkout → 500</p>
-                <p>13:58:00 · UI Click: button#pay-now</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3B2E4A] pb-2">
+                <div className="flex gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setSentryTab("trace")}
+                    className={`rounded px-2.5 py-1 font-bold ${
+                      sentryTab === "trace" ? "bg-[#6C5FC7] text-white" : "bg-[#2B2233] text-[#C7BBD6]"
+                    }`}
+                  >
+                    Stack Trace &amp; Breadcrumbs
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSentryTab("context")}
+                    className={`rounded px-2.5 py-1 font-bold ${
+                      sentryTab === "context" ? "bg-[#6C5FC7] text-white" : "bg-[#2B2233] text-[#C7BBD6]"
+                    }`}
+                  >
+                    Request &amp; Device Context
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyWithNotice(
+                      ws?.liveEvent?.artifactSnippet ?? "at handler (src/app/api/checkout/route.ts:28)",
+                      "Stack trace"
+                    )
+                  }
+                  className="rounded border border-[#3B2E4A] bg-[#2B2233] px-2.5 py-1 text-[11px] font-bold text-[#F2EFF7]"
+                >
+                  Copy Stack Trace
+                </button>
               </div>
+
+              {sentryTab === "trace" ? (
+                <>
+                  <pre className="rounded bg-[#141019] border border-[#3B2E4A] p-3 text-xs font-mono text-[#F7A8B8] overflow-x-auto">
+                    {ws?.liveEvent?.artifactSnippet ??
+                      "at handler (src/app/api/checkout/route.ts:28)"}
+                  </pre>
+
+                  <div className="rounded bg-[#141019] border border-[#3B2E4A] p-3 text-[11px] font-mono text-[#C7BBD6] space-y-1">
+                    <div className="text-[#888] uppercase text-[10px]">Breadcrumbs</div>
+                    <p>13:58:01 · HTTP POST /api/checkout → 500</p>
+                    <p>13:58:00 · UI Click: button#pay-now</p>
+                  </div>
+                </>
+              ) : (
+                <pre className="rounded bg-[#141019] border border-[#3B2E4A] p-3 text-xs font-mono text-[#A5F3FC] overflow-x-auto">
+                  {JSON.stringify(
+                    {
+                      request: { method: "POST", url: `/api/${ws?.projectTrack.id ?? "shopfast"}/checkout` },
+                      browser: "Chrome 131.0 (Mobile 360px)",
+                      crashFreeSessions: "99.4%",
+                      release: `sprint-${ws?.progress.sprintNumber ?? 1}`,
+                    },
+                    null,
+                    2
+                  )}
+                </pre>
+              )}
             </div>
           </div>
         )}
@@ -1181,42 +1505,118 @@ function CompanyToolsContent() {
                     @{ws?.user.githubUsername ?? "student"} wants to merge 2 commits into main from feat/{ticketKey.toLowerCase()}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPrApproved((v) => !v)}
-                  className="rounded bg-[#238636] hover:bg-[#2EA043] text-white px-4 py-1.5 text-xs font-bold shrink-0"
-                >
-                  {prApproved ? "Approved ✓" : "Approve PR"}
-                </button>
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPrApproved((v) => !v)}
+                    className="rounded bg-[#238636] hover:bg-[#2EA043] text-white px-4 py-1.5 text-xs font-bold"
+                  >
+                    {prApproved ? "Approved ✓" : "Approve PR"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!prApproved || prMerged}
+                    onClick={() => setPrMerged(true)}
+                    className="rounded bg-[#8957E5] hover:bg-[#7A46D9] text-white px-4 py-1.5 text-xs font-bold disabled:opacity-40"
+                  >
+                    {prMerged ? "Merged" : "Merge PR"}
+                  </button>
+                </div>
               </div>
 
-              <div className="rounded border border-[#30363D] bg-[#161B22] p-3 space-y-1.5 text-xs">
-                <div className="font-bold text-[#E6EDF3]">
-                  All GitHub Actions CI Checks Passed (3/3)
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono text-[#3FB950]">
-                  <span>✓ typecheck (tsc --noEmit)</span>
-                  <span>✓ unit-tests (vitest 100%)</span>
-                  <span>✓ security-owasp-scan</span>
-                </div>
+              <div className="flex gap-3 border-b border-[#30363D] text-xs">
+                {(
+                  [
+                    ["files", "Files changed (2)"],
+                    ["checks", "Checks (3/3)"],
+                    ["conversation", `Conversation (${prComments.length})`],
+                  ] as const
+                ).map(([tKey, tLabel]) => (
+                  <button
+                    key={tKey}
+                    type="button"
+                    onClick={() => setPrTab(tKey)}
+                    className={`pb-2 font-semibold ${
+                      prTab === tKey ? "border-b-2 border-[#F78166] text-white" : "text-[#8B949E]"
+                    }`}
+                  >
+                    {tLabel}
+                  </button>
+                ))}
               </div>
 
-              <div className="rounded border border-[#30363D] overflow-hidden text-xs font-mono">
-                <div className="bg-[#161B22] px-3 py-1.5 border-b border-[#30363D] text-[#8B949E]">
-                  src/app/api/{ws?.projectTrack.id ?? "shopfast"}/route.ts (+4 -1)
+              {prTab === "checks" && (
+                <div className="rounded border border-[#30363D] bg-[#161B22] p-3 space-y-1.5 text-xs">
+                  <div className="font-bold text-[#E6EDF3]">
+                    All GitHub Actions CI Checks Passed (3/3)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono text-[#3FB950]">
+                    <span>✓ typecheck (tsc --noEmit)</span>
+                    <span>✓ unit-tests (vitest 100%)</span>
+                    <span>✓ security-owasp-scan</span>
+                  </div>
                 </div>
-                <div className="p-3 space-y-0.5 bg-[#0D1117] text-[11px]">
-                  <p className="text-[#F85149] bg-[#F85149]/10 px-1">
-                    - return Response.json(&#123; ok: true &#125;);
-                  </p>
-                  <p className="text-[#3FB950] bg-[#2EA043]/15 px-1">
-                    + if (!id || qty &lt;= 0) return Response.json(&#123; error: "Invalid" &#125;, &#123; status: 400 &#125;);
-                  </p>
-                  <p className="text-[#3FB950] bg-[#2EA043]/15 px-1">
-                    + return Response.json(&#123; ok: true, id &#125;, &#123; status: 200 &#125;);
-                  </p>
+              )}
+
+              {prTab === "files" && (
+                <div className="space-y-3">
+                  <div className="rounded border border-[#30363D] overflow-hidden text-xs font-mono">
+                    <div className="bg-[#161B22] px-3 py-1.5 border-b border-[#30363D] text-[#8B949E]">
+                      src/app/api/{ws?.projectTrack.id ?? "shopfast"}/route.ts (+2 -1)
+                    </div>
+                    <div className="p-3 space-y-0.5 bg-[#0D1117] text-[11px]">
+                      <p className="text-[#F85149] bg-[#F85149]/10 px-1">
+                        - return Response.json(&#123; ok: true &#125;);
+                      </p>
+                      <p className="text-[#3FB950] bg-[#2EA043]/15 px-1">
+                        + if (!id || qty &lt;= 0) return Response.json(&#123; error: "Invalid" &#125;, &#123; status: 400 &#125;);
+                      </p>
+                      <p className="text-[#3FB950] bg-[#2EA043]/15 px-1">
+                        + return Response.json(&#123; ok: true, id &#125;, &#123; status: 200 &#125;);
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded border border-[#30363D] overflow-hidden text-xs font-mono">
+                    <div className="bg-[#161B22] px-3 py-1.5 border-b border-[#30363D] text-[#8B949E]">
+                      tests/api/{ws?.projectTrack.id ?? "shopfast"}.test.ts (+3 -0)
+                    </div>
+                    <div className="p-3 space-y-0.5 bg-[#0D1117] text-[11px] text-[#3FB950]">
+                      <p>+ it("returns 400 when qty &lt;= 0", async () =&gt; &#123;</p>
+                      <p>+   expect(res.status).toBe(400);</p>
+                      <p>+ &#125;);</p>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {prTab === "conversation" && (
+                <div className="space-y-2.5 text-xs">
+                  {prComments.map((c, idx) => (
+                    <div key={idx} className="rounded border border-[#30363D] bg-[#161B22] p-2.5">
+                      {c}
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <input
+                      value={newPrComment}
+                      onChange={(e) => setNewPrComment(e.target.value)}
+                      placeholder="Leave a PR review comment..."
+                      className="flex-1 rounded border border-[#30363D] bg-[#0D1117] px-3 py-1.5 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newPrComment.trim()) return;
+                        setPrComments((p) => [...p, `@${ws?.user.githubUsername ?? "reviewer"}: ${newPrComment.trim()}`]);
+                        setNewPrComment("");
+                      }}
+                      className="rounded bg-[#238636] text-white px-3 py-1.5 text-xs font-bold"
+                    >
+                      Comment
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

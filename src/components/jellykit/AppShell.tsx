@@ -89,9 +89,14 @@ export function AppShell({
 
   useEffect(() => {
     setNavigating(false);
-    const saved = localStorage.getItem("sprintforge_user");
-    const parsed = saved ? (JSON.parse(saved) as User) : null;
-    setSavedUser(parsed);
+    try {
+      const saved = localStorage.getItem("sprintforge_user");
+      const parsed = saved ? (JSON.parse(saved) as User) : null;
+      setSavedUser(parsed);
+    } catch {
+      localStorage.removeItem("sprintforge_user");
+      setSavedUser(null);
+    }
     void fetch("/api/notifications")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { notifications?: AppNotification[] } | null) => {

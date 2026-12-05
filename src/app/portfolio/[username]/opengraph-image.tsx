@@ -1,5 +1,8 @@
 import { ImageResponse } from "next/og";
-import { getPortfolioByUsername } from "../../../repositories/store";
+import {
+  getPortfolioByUsername,
+  hydrateStoreFromPostgres,
+} from "../../../repositories/store";
 
 export const alt = "RoleLoop Verified Engineering Portfolio";
 export const size = { width: 1200, height: 630 };
@@ -10,6 +13,7 @@ export default async function Image({
 }: {
   params: Promise<{ username: string }>;
 }) {
+  await hydrateStoreFromPostgres();
   const { username } = await params;
   const portfolio = getPortfolioByUsername(username);
   const displayName = portfolio?.user.name ?? `@${username}`;
@@ -64,8 +68,8 @@ export default async function Image({
           <div style={{ fontSize: 68, fontWeight: 900, lineHeight: 1.05 }}>
             {displayName}
           </div>
-          <div style={{ fontSize: 32, fontWeight: 700, color: "#4f4d46" }}>
-            @{username} · {college}
+          <div style={{ display: "flex", fontSize: 32, fontWeight: 700, color: "#4f4d46" }}>
+            {`@${username} · ${college}`}
           </div>
         </div>
 

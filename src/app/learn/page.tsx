@@ -52,29 +52,16 @@ export default function LearningHubPage() {
   const [showFlashAnswer, setShowFlashAnswer] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [userScope, setUserScope] = useState("anon");
   const [showCheatSheet, setShowCheatSheet] = useState(false);
   const [cheatTab, setCheatTab] = useState<"sql" | "http" | "git" | "arch" | "dsa">("sql");
 
   useScreenReady(learnReady, "Loading AI/ML Learning Hub...");
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("roleloop_learn_done");
-      if (saved) {
-        const parsed = JSON.parse(saved) as unknown;
-        if (Array.isArray(parsed)) {
-          setCompletedIds(parsed.filter((x): x is string => typeof x === "string"));
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
   function handlePracticeCodeChange(next: string) {
     setCode(next);
     try {
-      localStorage.setItem(`roleloop_learn_code_${topic.id}`, next);
+      localStorage.setItem(`roleloop_learn_code_${userScope}_${topic.id}`, next);
     } catch {
       // ignore storage errors
     }
@@ -82,33 +69,33 @@ export default function LearningHubPage() {
 
   useEffect(() => {
     try {
-      const savedDraft = localStorage.getItem(`roleloop_learn_code_${topic.id}`);
+      const savedDraft = localStorage.getItem(`roleloop_learn_code_${userScope}_${topic.id}`);
       if (savedDraft !== null) {
         setCode(savedDraft);
       }
     } catch {
       // ignore storage errors
     }
-  }, [topic.id]);
+  }, [topic.id, userScope]);
 
   function toggleCompleted(id: string) {
-    setCompletedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try {
-        localStorage.setItem("roleloop_learn_done", JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      void fetch("/api/tools/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "save_state",
-          patch: { masteredTopicIds: next },
-        }),
-      }).catch(() => {});
-      return next;
-    });
+    const next = completedIds.includes(id)
+      ? completedIds.filter((x) => x !== id)
+      : [...completedIds, id];
+    setCompletedIds(next);
+    try {
+      localStorage.setItem(`roleloop_learn_done_${userScope}`, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_state",
+        patch: { masteredTopicIds: next },
+      }),
+    }).catch(() => {});
   }
 
   const totalTopicsCount = useMemo(
@@ -194,26 +181,36 @@ export default function LearningHubPage() {
     ])
       .then(
         ([d, t]: [
-          { projectTrack?: { displayName?: string } } | null,
+          { user?: { id?: string }; projectTrack?: { displayName?: string } } | null,
           { workspace?: { masteredTopicIds?: string[] } } | null,
         ]) => {
           if (!d) return;
+          const uid = d.user?.id || "anon";
+          setUserScope(uid);
           if (d.projectTrack?.displayName) {
             setCurrentProjectName(d.projectTrack.displayName);
+          }
+          let localIds: string[] = [];
+          try {
+            const saved = localStorage.getItem(`roleloop_learn_done_${uid}`);
+            if (saved) {
+              const parsed = JSON.parse(saved) as unknown;
+              if (Array.isArray(parsed)) {
+                localIds = parsed.filter((x): x is string => typeof x === "string");
+              }
+            }
+          } catch {
+            // ignore storage errors
           }
           const cloudIds = Array.isArray(t?.workspace?.masteredTopicIds)
             ? t!.workspace!.masteredTopicIds!
             : [];
-          if (cloudIds.length > 0) {
-            setCompletedIds((localPrev) => {
-              const merged = Array.from(new Set([...localPrev, ...cloudIds]));
-              try {
-                localStorage.setItem("roleloop_learn_done", JSON.stringify(merged));
-              } catch {
-                // ignore storage errors
-              }
-              return merged;
-            });
+          const merged = Array.from(new Set([...localIds, ...cloudIds]));
+          setCompletedIds(merged);
+          try {
+            localStorage.setItem(`roleloop_learn_done_${uid}`, JSON.stringify(merged));
+          } catch {
+            // ignore storage errors
           }
           setLearnReady(true);
         }
@@ -262,9 +259,9 @@ export default function LearningHubPage() {
     const nextIdx = Math.min(currentLines.length, hints.length - 1);
     const nextLine = hints[nextIdx];
     if (!code.trim()) {
-      setCode(nextLine);
+      handlePracticeCodeChange(nextLine);
     } else if (currentLines.length < hints.length) {
-      setCode(`${code}\n${nextLine}`);
+      handlePracticeCodeChange(`${code}\n${nextLine}`);
     }
   }
 
@@ -272,25 +269,33 @@ export default function LearningHubPage() {
     setRunning(true);
     try {
       if (trackId === "sql") {
-        const res = await fetch("/api/tools/sql", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sql: code }),
-        });
-        const data = (await res.json()) as {
-          ok: boolean;
-          error?: string;
-          plan?: string;
-          latency?: string;
-          rows?: Array<Record<string, string | number>>;
-        };
-        if (!data.ok) {
-          setRunOutput({ ok: false, text: `SQL Error: ${data.error}` });
-        } else {
-          setRunOutput({
-            ok: true,
-            text: `${data.plan} (${data.latency})\nRows:\n${JSON.stringify(data.rows, null, 2)}`,
+        try {
+          const res = await fetch("/api/tools/sql", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sql: code }),
           });
+          if (!res.ok) {
+            setRunOutput({ ok: false, text: `SQL Request Error (HTTP ${res.status})` });
+            return;
+          }
+          const data = (await res.json()) as {
+            ok: boolean;
+            error?: string;
+            plan?: string;
+            latency?: string;
+            rows?: Array<Record<string, string | number>>;
+          };
+          if (!data.ok) {
+            setRunOutput({ ok: false, text: `SQL Error: ${data.error ?? "Query rejected"}` });
+          } else {
+            setRunOutput({
+              ok: true,
+              text: `${data.plan} (${data.latency})\nRows:\n${JSON.stringify(data.rows, null, 2)}`,
+            });
+          }
+        } catch {
+          setRunOutput({ ok: false, text: "Network error executing SQL in sandbox." });
         }
         return;
       }

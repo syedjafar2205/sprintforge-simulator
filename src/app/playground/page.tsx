@@ -137,24 +137,50 @@ export default function ZeroInstallPlaygroundPage() {
   const [oaOutcome, setOaOutcome] = useState<OaJudgeOutcome | null>(null);
   const [runCount, setRunCount] = useState(0);
   const [pastedChars, setPastedChars] = useState(0);
+  const [userIdScope, setUserIdScope] = useState("anon");
   const [ready, setReady] = useState(false);
 
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
 
   useEffect(() => {
     void Promise.all([
-      fetch("/api/daily").then((r) => {
+      fetch("/api/daily").then(async (r) => {
         if (r.status === 401 || r.status === 403) {
           window.location.href = "/?login=required";
           return null;
         }
-        return r.json();
+        return r.ok ? ((await r.json()) as { user?: { id?: string } }) : null;
       }),
       fetch("/api/tools/state")
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ])
-      .then(([, t]: [unknown, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[] } } | null]) => {
+      .then(([dailyData, t]: [{ user?: { id?: string } } | null, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[] } } | null]) => {
+        const uid = dailyData?.user?.id || "anon";
+        setUserIdScope(uid);
+
+        try {
+          const nextDrafts = { ...codeByLang };
+          (["python", "js", "sql", "html"] as PlaygroundLang[]).forEach((k) => {
+            const d = localStorage.getItem(`roleloop_pg_draft_${uid}_${k}`);
+            if (d !== null) nextDrafts[k] = d;
+          });
+          setCodeByLang(nextDrafts);
+        } catch {
+          // ignore storage errors
+        }
+
+        let localSnippets: SavedSnippet[] = [];
+        try {
+          const rawSaved = localStorage.getItem(`roleloop_pg_snippets_${uid}`);
+          if (rawSaved) {
+            const parsed = JSON.parse(rawSaved) as SavedSnippet[];
+            if (Array.isArray(parsed)) localSnippets = parsed;
+          }
+        } catch {
+          // ignore storage errors
+        }
+
         const cloudOa = Array.isArray(t?.workspace?.oaResults)
           ? t!.workspace!.oaResults!
           : [];
@@ -164,37 +190,19 @@ export default function ZeroInstallPlaygroundPage() {
         const cloudSnippets = Array.isArray(t?.workspace?.playgroundSnippets)
           ? t!.workspace!.playgroundSnippets!
           : [];
-        if (cloudSnippets.length > 0) {
-          setSavedSnippets((localPrev) => {
-            const seen = new Set(localPrev.map((s) => s.id));
-            const merged = [...localPrev, ...cloudSnippets.filter((s) => !seen.has(s.id))].slice(0, 20);
-            try {
-              localStorage.setItem("roleloop_pg_snippets", JSON.stringify(merged));
-            } catch {
-              // ignore storage errors
-            }
-            return merged;
-          });
+        const seen = new Set(localSnippets.map((s) => s.id));
+        const merged = [
+          ...localSnippets,
+          ...cloudSnippets.filter((s) => !seen.has(s.id)),
+        ].slice(0, 20);
+        setSavedSnippets(merged);
+        try {
+          localStorage.setItem(`roleloop_pg_snippets_${uid}`, JSON.stringify(merged));
+        } catch {
+          // ignore storage errors
         }
       })
       .finally(() => setReady(true));
-
-    try {
-      const nextDrafts = { ...codeByLang };
-      (["python", "js", "sql", "html"] as PlaygroundLang[]).forEach((k) => {
-        const d = localStorage.getItem(`roleloop_pg_draft_${k}`);
-        if (d !== null) nextDrafts[k] = d;
-      });
-      setCodeByLang(nextDrafts);
-
-      const rawSaved = localStorage.getItem("roleloop_pg_snippets");
-      if (rawSaved) {
-        const parsed = JSON.parse(rawSaved) as SavedSnippet[];
-        if (Array.isArray(parsed)) setSavedSnippets(parsed);
-      }
-    } catch {
-      // ignore storage errors
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -214,7 +222,7 @@ export default function ZeroInstallPlaygroundPage() {
     }
     setCodeByLang((prev) => ({ ...prev, [lang]: next }));
     try {
-      localStorage.setItem(`roleloop_pg_draft_${lang}`, next);
+      localStorage.setItem(`roleloop_pg_draft_${userIdScope}_${lang}`, next);
     } catch {
       // ignore storage errors
     }
@@ -253,11 +261,18 @@ export default function ZeroInstallPlaygroundPage() {
             total: outcome.total,
             passedAt: new Date().toISOString(),
           };
-          setOaResults((prev) => {
+          const prevBest = oaResults.find((r) => r.challengeId === nextEntry.challengeId);
+          // Never downgrade an already-verified 100% pass if the student tests a broken draft later
+          const shouldRecord =
+            !prevBest ||
+            prevBest.passed < prevBest.total ||
+            nextEntry.passed === nextEntry.total;
+          if (shouldRecord) {
             const merged = [
               nextEntry,
-              ...prev.filter((r) => r.challengeId !== nextEntry.challengeId),
+              ...oaResults.filter((r) => r.challengeId !== nextEntry.challengeId),
             ];
+            setOaResults(merged);
             void fetch("/api/tools/state", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -266,8 +281,7 @@ export default function ZeroInstallPlaygroundPage() {
                 patch: { oaResults: merged },
               }),
             }).catch(() => {});
-            return merged;
-          });
+          }
         }
         return;
       }
@@ -333,7 +347,7 @@ export default function ZeroInstallPlaygroundPage() {
     setSavedSnippets(next);
     setSnippetTitle("");
     try {
-      localStorage.setItem("roleloop_pg_snippets", JSON.stringify(next));
+      localStorage.setItem(`roleloop_pg_snippets_${userIdScope}`, JSON.stringify(next));
     } catch {
       // ignore storage errors
     }
@@ -351,7 +365,7 @@ export default function ZeroInstallPlaygroundPage() {
     const next = savedSnippets.filter((s) => s.id !== id);
     setSavedSnippets(next);
     try {
-      localStorage.setItem("roleloop_pg_snippets", JSON.stringify(next));
+      localStorage.setItem(`roleloop_pg_snippets_${userIdScope}`, JSON.stringify(next));
     } catch {
       // ignore storage errors
     }
@@ -574,7 +588,7 @@ export default function ZeroInstallPlaygroundPage() {
 
           {/* Right Console / Live Preview & Bookmarks */}
           <div className="lg:col-span-5 min-w-0 space-y-4">
-            {lang === "html" ? (
+            {lang === "html" && !oaMode ? (
               <Card className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label className="flex items-center gap-1.5">
@@ -647,9 +661,11 @@ export default function ZeroInstallPlaygroundPage() {
                       <button
                         type="button"
                         onClick={() => {
+                          setOaMode(false);
                           setLang(s.lang);
                           setCodeByLang((p) => ({ ...p, [s.lang]: s.code }));
                           setOutput(null);
+                          setOaOutcome(null);
                         }}
                         className="text-left min-w-0 flex-1"
                       >

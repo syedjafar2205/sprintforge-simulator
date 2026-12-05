@@ -110,19 +110,6 @@ export default async function PortfolioPage({
           </div>
         </Card>
 
-        {/* Auto-Generated ATS Resume Bullets ($0 deterministic export) */}
-        <Card className="p-5 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label>ATS Resume Bullets (Auto-Built from Verified Sprints)</Label>
-            <Mark color="mint">Zero Hallucinations · 100% Verified</Mark>
-          </div>
-          <ul className="list-disc pl-5 text-xs space-y-1.5 text-[var(--ink-2)]">
-            {resumeBullets.map((bullet) => (
-              <li key={bullet}>{bullet}</li>
-            ))}
-          </ul>
-        </Card>
-
         {/* Verified Printable Graduation Certificate */}
         <Card className="p-6 border-2 border-[var(--ink)] bg-[var(--surface)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

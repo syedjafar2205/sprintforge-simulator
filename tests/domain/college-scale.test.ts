@@ -1,5 +1,8 @@
+import { spawnSync } from "child_process";
 import vm from "vm";
 import { beforeEach, describe, expect, it } from "vitest";
+import portfolioOgImage from "../../src/app/portfolio/[username]/opengraph-image";
+import recruiterOgImage from "../../src/app/recruiter/[code]/opengraph-image";
 import {
   buildOaJudgeScript,
   OA_CHALLENGES,
@@ -8,6 +11,7 @@ import {
 import {
   detectBatchDuplicateSubmissions,
   detectSoloPasteRisk,
+  normalizeSubmissionForSimilarity,
 } from "../../src/domain/plagiarism";
 import { buildPortfolioResumeBullets } from "../../src/domain/portfolio-export";
 import {
@@ -165,18 +169,60 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
     expect(bullets.at(-1)).toContain("SF-2026-99AB");
   });
 
-  it("verifies JS OA hidden test-case judge passes correct solutions and masks hidden details on wrong code", () => {
+  it("verifies JS & Python OA judge passes all reference solutions and rejects unmodified starter stubs", async () => {
     expect(OA_CHALLENGES.length).toBeGreaterThanOrEqual(24);
     for (const challenge of OA_CHALLENGES.filter((c) => c.lang === "js")) {
       const logs: string[] = [];
-      const script = buildOaJudgeScript(challenge, challenge.starterCode);
-      vm.runInNewContext(script, {
+      const refScript = buildOaJudgeScript(challenge, challenge.referenceSolution);
+      vm.runInNewContext(refScript, {
         console: { log: (...args: unknown[]) => logs.push(args.map(String).join(" ")) },
       });
       const outcome = parseOaJudgeOutput(logs.join("\n"));
       expect(outcome.found).toBe(true);
       expect(outcome.allPassed).toBe(true);
       expect(outcome.passed).toBe(challenge.cases.length);
+
+      // Starter stub must NOT pass the judge without user implementation
+      const stubLogs: string[] = [];
+      const stubScript = buildOaJudgeScript(challenge, challenge.starterCode);
+      vm.runInNewContext(stubScript, {
+        console: { log: (...args: unknown[]) => stubLogs.push(args.map(String).join(" ")) },
+      });
+      const stubOutcome = parseOaJudgeOutput(stubLogs.join("\n"));
+      expect(stubOutcome.allPassed).toBe(false);
+    }
+
+    const pyCheck = spawnSync("python", ["--version"], { encoding: "utf8" });
+    if (pyCheck.status === 0) {
+      for (const challenge of OA_CHALLENGES.filter((c) => c.lang === "python")) {
+        const refRes = spawnSync(
+          "python",
+          ["-c", buildOaJudgeScript(challenge, challenge.referenceSolution)],
+          { encoding: "utf8" }
+        );
+        expect(refRes.status).toBe(0);
+        const outcome = parseOaJudgeOutput(refRes.stdout);
+        expect(outcome.found).toBe(true);
+        expect(outcome.allPassed).toBe(true);
+        expect(outcome.passed).toBe(challenge.cases.length);
+
+        const stubRes = spawnSync(
+          "python",
+          ["-c", buildOaJudgeScript(challenge, challenge.starterCode)],
+          { encoding: "utf8" }
+        );
+        const stubOutcome = parseOaJudgeOutput(stubRes.stdout);
+        expect(stubOutcome.allPassed).toBe(false);
+      }
+
+      // True must NOT satisfy integer 1 assertions in Python judge
+      const subsetChallenge = OA_CHALLENGES.find((c) => c.id === "oa-subsets-count-py")!;
+      const boolHack = spawnSync(
+        "python",
+        ["-c", buildOaJudgeScript(subsetChallenge, "def solve(nums):\n    return True")],
+        { encoding: "utf8" }
+      );
+      expect(parseOaJudgeOutput(boolHack.stdout).allPassed).toBe(false);
     }
 
     // Wrong code fails cleanly with hidden assertion masking
@@ -189,6 +235,23 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
     const outcome = parseOaJudgeOutput(logs.join("\n"));
     expect(outcome.allPassed).toBe(false);
     expect(outcome.passed).toBeLessThan(twoSum.cases.length);
+
+    // Plagiarism normalizer must preserve https:// URLs while stripping line comments
+    const normUrl = normalizeSubmissionForSimilarity("  // note\n  See https://github.com/org/repo/pull/42");
+    expect(normUrl).toContain("https://github.com/org/repo/pull/42");
+
+    // Both OpenGraph image routes must render PNG ImageResponse (HTTP 200) cleanly
+    const pfOg = await portfolioOgImage({
+      params: Promise.resolve({ username: "aarav_fe" }),
+    });
+    expect(pfOg.status).toBe(200);
+    expect(pfOg.headers.get("content-type")).toContain("image/png");
+
+    const recOg = await recruiterOgImage({
+      params: Promise.resolve({ code: "VIT2026" }),
+    });
+    expect(recOg.status).toBe(200);
+    expect(recOg.headers.get("content-type")).toContain("image/png");
   });
 
   it("flags solo high-paste zero-run submissions while clearing active coders and links OA count into portfolio", () => {

@@ -433,29 +433,39 @@ export function JiraTool({
             </div>
 
             <div className="rounded bg-[#F4F5F7] p-2.5 space-y-1.5">
-              <p className="font-bold text-[11px] uppercase text-[#5E6C84]">
-                Acceptance Criteria ({jiraAcChecked.filter(Boolean).length}/3 Checked)
-              </p>
-              {[
-                "Works without crashing on null/zero inputs",
-                "Verified on mobile 360px & slow 3G",
-                "Reviewed & ready for PR / QA verification",
-              ].map((ac, idx) => (
-                <label key={ac} className="flex items-center gap-2 cursor-pointer text-[11px]">
-                  <input
-                    type="checkbox"
-                    checked={jiraAcChecked[idx]}
-                    onChange={() => {
-                      const nextAc = jiraAcChecked.map((v, i) => (i === idx ? !v : v));
-                      setJiraAcChecked(nextAc);
-                      persistToolPatch({ jiraAcChecked: nextAc });
-                    }}
-                  />
-                  <span className={jiraAcChecked[idx] ? "line-through text-[#5E6C84]" : ""}>
-                    {ac}
-                  </span>
-                </label>
-              ))}
+              {(() => {
+                const acItems = [
+                  "Works without crashing on null/zero inputs",
+                  "Verified on mobile 360px & slow 3G",
+                  "Reviewed & ready for PR / QA verification",
+                ];
+                const checkedCount = acItems.filter((_, i) => Boolean(jiraAcChecked[i])).length;
+                return (
+                  <>
+                    <p className="font-bold text-[11px] uppercase text-[#5E6C84]">
+                      Acceptance Criteria ({checkedCount}/{acItems.length} Checked)
+                    </p>
+                    {acItems.map((ac, idx) => (
+                      <label key={ac} className="flex items-center gap-2 cursor-pointer text-[11px]">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(jiraAcChecked[idx])}
+                          onChange={() => {
+                            const nextAc = acItems.map((_, i) =>
+                              i === idx ? !jiraAcChecked[i] : Boolean(jiraAcChecked[i])
+                            );
+                            setJiraAcChecked(nextAc);
+                            persistToolPatch({ jiraAcChecked: nextAc });
+                          }}
+                        />
+                        <span className={jiraAcChecked[idx] ? "line-through text-[#5E6C84]" : ""}>
+                          {ac}
+                        </span>
+                      </label>
+                    ))}
+                  </>
+                );
+              })()}
             </div>
 
             <div className="space-y-2 border-t border-[#DFE1E6] pt-2">

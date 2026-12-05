@@ -5,6 +5,7 @@ import {
 } from "../../../../domain/security";
 import type { StudentToolWorkspace } from "../../../../domain/types";
 import {
+  flushPendingPgWrites,
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
   hydrateStoreFromPostgres,
@@ -131,67 +132,114 @@ export async function POST(request: Request) {
     if (!scopedOk) {
       await hydrateStoreFromPostgres();
     }
-    const patch = body.patch ?? {};
-    const sanitizedPatch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">> = {
-      ...patch,
-      ...(patch.jiraComments !== undefined
-        ? { jiraComments: patch.jiraComments.slice(-20).map((c) => sanitizeText(String(c), 400)) }
-        : {}),
-      ...(patch.prComments !== undefined
-        ? { prComments: patch.prComments.slice(-20).map((c) => sanitizeText(String(c), 400)) }
-        : {}),
-      ...(patch.cmsHeadline !== undefined
-        ? { cmsHeadline: sanitizeText(patch.cmsHeadline, 200) }
-        : {}),
-      ...(patch.cmsSubcopy !== undefined
-        ? { cmsSubcopy: sanitizeText(patch.cmsSubcopy, 500) }
-        : {}),
-      ...(Array.isArray(patch.masteredTopicIds)
-        ? {
-            masteredTopicIds: Array.from(
-              new Set(
-                patch.masteredTopicIds
-                  .filter((id): id is string => typeof id === "string")
-                  .map((id) => sanitizeText(id, 80))
-                  .filter(Boolean)
-              )
-            ).slice(0, 360),
-          }
-        : {}),
-      ...(Array.isArray(patch.playgroundSnippets)
-        ? {
-            playgroundSnippets: patch.playgroundSnippets
-              .slice(0, 25)
-              .filter((s) => s && typeof s.id === "string" && typeof s.code === "string")
-              .map((s) => ({
-                id: sanitizeText(s.id, 60),
-                title: sanitizeText(String(s.title ?? "Snippet"), 80),
-                lang:
-                  s.lang === "python" || s.lang === "js" || s.lang === "sql" || s.lang === "html"
-                    ? s.lang
-                    : ("python" as const),
-                code: String(s.code).slice(0, 8000),
-                savedAt: sanitizeText(String(s.savedAt ?? ""), 40),
-              })),
-          }
-        : {}),
-      ...(Array.isArray(patch.oaResults)
-        ? {
-            oaResults: patch.oaResults
-              .slice(0, 32)
-              .filter((r) => r && typeof r.challengeId === "string")
-              .map((r) => ({
-                challengeId: sanitizeText(r.challengeId, 60),
-                lang: r.lang === "js" ? ("js" as const) : ("python" as const),
-                passed: Math.max(0, Math.min(20, Math.round(Number(r.passed ?? 0)))),
-                total: Math.max(1, Math.min(20, Math.round(Number(r.total ?? 1)))),
-                passedAt: sanitizeText(String(r.passedAt ?? ""), 40),
-              })),
-          }
-        : {}),
-    };
+    const patch = (body.patch ?? {}) as Record<string, unknown>;
+    const sanitizedPatch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">> = {};
+
+    if (
+      patch.jiraCol === "todo" ||
+      patch.jiraCol === "in_progress" ||
+      patch.jiraCol === "in_review" ||
+      patch.jiraCol === "done"
+    ) {
+      sanitizedPatch.jiraCol = patch.jiraCol;
+    }
+    if (
+      patch.jiraPriority === "P0 Critical" ||
+      patch.jiraPriority === "P1 High" ||
+      patch.jiraPriority === "P2 Medium"
+    ) {
+      sanitizedPatch.jiraPriority = patch.jiraPriority;
+    }
+    if (typeof patch.jiraPoints === "number" && Number.isFinite(patch.jiraPoints)) {
+      sanitizedPatch.jiraPoints = Math.max(1, Math.min(21, Math.round(patch.jiraPoints)));
+    }
+    if (Array.isArray(patch.jiraAcChecked)) {
+      sanitizedPatch.jiraAcChecked = patch.jiraAcChecked.slice(0, 10).map((b) => Boolean(b));
+    }
+    if (Array.isArray(patch.jiraComments)) {
+      sanitizedPatch.jiraComments = patch.jiraComments
+        .slice(-20)
+        .map((c) => sanitizeText(String(c ?? ""), 400));
+    }
+    if (typeof patch.cmsLocale === "string") {
+      sanitizedPatch.cmsLocale = sanitizeText(patch.cmsLocale, 20);
+    }
+    if (typeof patch.cmsHeadline === "string") {
+      sanitizedPatch.cmsHeadline = sanitizeText(patch.cmsHeadline, 200);
+    }
+    if (typeof patch.cmsSubcopy === "string") {
+      sanitizedPatch.cmsSubcopy = sanitizeText(patch.cmsSubcopy, 500);
+    }
+    if (typeof patch.cmsCta === "string") {
+      sanitizedPatch.cmsCta = sanitizeText(patch.cmsCta, 80);
+    }
+    if (patch.cmsStatus === "Draft" || patch.cmsStatus === "Published") {
+      sanitizedPatch.cmsStatus = patch.cmsStatus;
+    }
+    if (typeof patch.prApproved === "boolean") {
+      sanitizedPatch.prApproved = patch.prApproved;
+    }
+    if (typeof patch.prMerged === "boolean") {
+      sanitizedPatch.prMerged = patch.prMerged;
+    }
+    if (Array.isArray(patch.prComments)) {
+      sanitizedPatch.prComments = patch.prComments
+        .slice(-20)
+        .map((c) => sanitizeText(String(c ?? ""), 400));
+    }
+    if (typeof patch.sentryResolved === "boolean") {
+      sanitizedPatch.sentryResolved = patch.sentryResolved;
+    }
+    if (Array.isArray(patch.sqlStatements)) {
+      sanitizedPatch.sqlStatements = patch.sqlStatements
+        .slice(-50)
+        .filter((s): s is string => typeof s === "string")
+        .map((s) => s.slice(0, 2000));
+    }
+    if (Array.isArray(patch.masteredTopicIds)) {
+      sanitizedPatch.masteredTopicIds = Array.from(
+        new Set(
+          patch.masteredTopicIds
+            .filter((id): id is string => typeof id === "string")
+            .map((id) => sanitizeText(id, 80))
+            .filter(Boolean)
+        )
+      ).slice(0, 360);
+    }
+    if (Array.isArray(patch.playgroundSnippets)) {
+      sanitizedPatch.playgroundSnippets = patch.playgroundSnippets
+        .slice(0, 25)
+        .filter((s): s is NonNullable<StudentToolWorkspace["playgroundSnippets"]>[number] =>
+          Boolean(s && typeof s === "object" && typeof (s as { id?: unknown }).id === "string" && typeof (s as { code?: unknown }).code === "string")
+        )
+        .map((s) => ({
+          id: sanitizeText(s.id, 60),
+          title: sanitizeText(String(s.title ?? "Snippet"), 80),
+          lang:
+            s.lang === "python" || s.lang === "js" || s.lang === "sql" || s.lang === "html"
+              ? s.lang
+              : ("python" as const),
+          code: String(s.code).slice(0, 8000),
+          savedAt: sanitizeText(String(s.savedAt ?? ""), 40),
+        }));
+    }
+    if (Array.isArray(patch.oaResults)) {
+      sanitizedPatch.oaResults = patch.oaResults
+        .slice(0, 32)
+        .filter((r): r is NonNullable<StudentToolWorkspace["oaResults"]>[number] =>
+          Boolean(r && typeof r === "object" && typeof (r as { challengeId?: unknown }).challengeId === "string")
+        )
+        .map((r) => ({
+          challengeId: sanitizeText(r.challengeId, 60),
+          lang: r.lang === "js" ? ("js" as const) : ("python" as const),
+          passed: Math.max(0, Math.min(20, Math.round(Number(r.passed ?? 0)))),
+          total: Math.max(1, Math.min(20, Math.round(Number(r.total ?? 1)))),
+          passedAt: sanitizeText(String(r.passedAt ?? ""), 40),
+        }));
+    }
 
     const updated = saveStudentToolWorkspace(session.id, sanitizedPatch);
+    await flushPendingPgWrites();
     return NextResponse.json({ workspace: updated });
   } catch (err) {
     return NextResponse.json(

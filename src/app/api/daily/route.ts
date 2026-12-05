@@ -9,6 +9,7 @@ import {
 } from "../../../domain/security";
 import {
   advanceStudentDemoDay,
+  flushPendingPgWrites,
   getStudentDailyWorkspace,
   hydrateStoreFromPostgres,
   submitStudentDailyTask,
@@ -66,11 +67,13 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "roleId is required" }, { status: 400 });
       }
       const workspace = switchSandboxRole(effectiveUserId, body.roleId);
+      await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }
 
     if (body.action === "advance_demo_day") {
       const workspace = advanceStudentDemoDay(effectiveUserId);
+      await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }
 
@@ -116,6 +119,7 @@ export async function POST(request: Request) {
         body.ciStatus ?? "not_required",
         body.subItemId
       );
+      await flushPendingPgWrites();
       return NextResponse.json(
         { ...res, prVerification },
         {

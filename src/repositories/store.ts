@@ -2,11 +2,12 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import {
+  flushPgWrites,
   loadScopedGroupMessagesFromPostgres,
   loadScopedInstitutionFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedUserByEmailFromPostgres,
-  loadStateFromPostgres,
+  loadStateFromPostgresResult,
   saveStateToPostgres,
   saveStudentProgressRow,
   upsertNormalizedInterviewRequest,
@@ -300,14 +301,37 @@ function createSeedState(): StoreState {
   };
 }
 
-const globalForStore = globalThis as unknown as { __sprintSimStore?: StoreState };
+const globalForStore = globalThis as unknown as {
+  __sprintSimStore?: StoreState;
+  __sprintforgePgHydrationPromise?: Promise<void>;
+  __sprintforgePendingWrites?: Set<Promise<void>>;
+};
 const DB_FILE = path.join(process.cwd(), ".data", "sprintforge-db.json");
 const IS_TEST = Boolean(process.env.VITEST);
+
+function trackPgWrite(p: Promise<void>): void {
+  if (!globalForStore.__sprintforgePendingWrites) {
+    globalForStore.__sprintforgePendingWrites = new Set();
+  }
+  const set = globalForStore.__sprintforgePendingWrites;
+  const wrapped = p.catch(() => undefined).finally(() => {
+    set.delete(wrapped);
+  });
+  set.add(wrapped);
+}
+
+export async function flushPendingPgWrites(): Promise<void> {
+  const pending = Array.from(globalForStore.__sprintforgePendingWrites ?? []);
+  if (pending.length > 0) {
+    await Promise.all(pending);
+  }
+  await flushPgWrites();
+}
 
 function persistState(state: StoreState): void {
   if (IS_TEST) return;
   if (process.env.DATABASE_URL && pgHydrated) {
-    void saveStateToPostgres(state);
+    trackPgWrite(saveStateToPostgres(state));
   }
   try {
     fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
@@ -324,14 +348,26 @@ let pgHydrated = false;
 
 export async function hydrateStoreFromPostgres(): Promise<void> {
   if (IS_TEST || pgHydrated || !process.env.DATABASE_URL) return;
-  pgHydrated = true;
-  const remote = await loadStateFromPostgres();
-  if (remote) {
-    globalForStore.__sprintSimStore = remote;
-  } else {
-    const seed = getState();
-    await saveStateToPostgres(seed);
+  if (globalForStore.__sprintforgePgHydrationPromise) {
+    await globalForStore.__sprintforgePgHydrationPromise;
+    return;
   }
+  const job = (async () => {
+    const res = await loadStateFromPostgresResult();
+    if (res.status === "ok") {
+      globalForStore.__sprintSimStore = res.state;
+      pgHydrated = true;
+    } else if (res.status === "empty") {
+      const seed = getState();
+      await saveStateToPostgres(seed);
+      pgHydrated = true;
+    }
+    // Note: if res.status === "error", leave pgHydrated=false so we NEVER overwrite Postgres with seed on transient failures
+  })().finally(() => {
+    globalForStore.__sprintforgePgHydrationPromise = undefined;
+  });
+  globalForStore.__sprintforgePgHydrationPromise = job;
+  await job;
 }
 
 /**
@@ -596,6 +632,7 @@ export function advanceStudentDemoDay(userId: string) {
   );
   state.studentProgress[userId] = next;
   persistSingleStudentProgress(userId);
+  persistState(state);
   return getStudentDailyWorkspace(userId);
 }
 
@@ -1984,7 +2021,7 @@ export function persistSingleStudentProgress(userId: string): void {
   const state = getState();
   const prog = state.studentProgress[userId];
   if (prog && process.env.DATABASE_URL && !IS_TEST) {
-    void saveStudentProgressRow(userId, prog);
+    trackPgWrite(saveStudentProgressRow(userId, prog));
   }
 }
 
@@ -2020,7 +2057,7 @@ export function postSquadMessage(input: {
     state.squadMessages = state.squadMessages.slice(-1000);
   }
   if (process.env.DATABASE_URL && !IS_TEST) {
-    void upsertNormalizedSquadMessage(msg);
+    trackPgWrite(upsertNormalizedSquadMessage(msg));
   }
   persistState(state);
   return msg;
@@ -2052,17 +2089,27 @@ export function saveStudentToolWorkspace(
   };
   state.toolWorkspaces[userId] = next;
   if (process.env.DATABASE_URL && !IS_TEST) {
-    void upsertNormalizedToolWorkspace(next);
+    trackPgWrite(upsertNormalizedToolWorkspace(next));
   }
   persistState(state);
   return next;
 }
 
-export function appendStudentSqlStatement(userId: string, sql: string): string[] {
+export function appendStudentSqlStatements(userId: string, newSql: string[]): string[] {
+  if (newSql.length === 0) return getStudentToolWorkspace(userId).sqlStatements ?? [];
   const existing = getStudentToolWorkspace(userId);
-  const statements = [...(existing.sqlStatements ?? []), sql].slice(-50);
+  const combined = [...(existing.sqlStatements ?? []), ...newSql];
+  // Always keep DDL schema statements (CREATE TABLE/INDEX) so user tables survive >50 inserts
+  const ddl = combined.filter((s) => /^\s*CREATE\s+(?:TABLE|INDEX)\b/i.test(s)).slice(-20);
+  const dml = combined.filter((s) => !/^\s*CREATE\s+(?:TABLE|INDEX)\b/i.test(s));
+  const keepDml = Math.max(10, 50 - ddl.length);
+  const statements = [...ddl, ...dml.slice(-keepDml)];
   saveStudentToolWorkspace(userId, { sqlStatements: statements });
   return statements;
+}
+
+export function appendStudentSqlStatement(userId: string, sql: string): string[] {
+  return appendStudentSqlStatements(userId, [sql]);
 }
 
 export function resetStudentSqlSandbox(userId: string): void {
@@ -2093,7 +2140,7 @@ export function saveMockInterviewScore(input: {
   };
   state.interviewScores.unshift(rec);
   if (process.env.DATABASE_URL && !IS_TEST) {
-    void upsertNormalizedInterviewScore(rec);
+    trackPgWrite(upsertNormalizedInterviewScore(rec));
   }
   pushNotification(
     input.userId,

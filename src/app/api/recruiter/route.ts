@@ -19,18 +19,22 @@ import type { InterviewRequest } from "../../../domain/types";
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
-  if (!session || session.type !== "institute") {
+  if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
   }
+  const targetInst =
+    session.type === "superadmin"
+      ? new URL(request.url).searchParams.get("institutionId") ?? "inst-vit"
+      : session.id;
   return NextResponse.json({
-    requests: listInterviewRequestsForInstitution(session.id),
+    requests: listInterviewRequestsForInstitution(targetInst),
   });
 }
 
 export async function PATCH(request: Request) {
   await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
-  if (!session || session.type !== "institute") {
+  if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
   }
   try {

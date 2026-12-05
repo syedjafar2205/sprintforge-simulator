@@ -15,6 +15,7 @@ export interface OaChallenge {
   pattern?: string;
   prompt: string;
   starterCode: string;
+  referenceSolution: string;
   cases: OaTestCase[];
 }
 
@@ -34,7 +35,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Easy",
     prompt:
       "Implement solve(nums, target) returning sorted 0-based indices [i, j] (i < j) whose values sum to target, or [] if none.",
-    starterCode: `function solve(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}`,
+    starterCode: `function solve(nums, target) {\n  // TODO: return sorted [i, j] with i < j where nums[i] + nums[j] === target\n  return null;\n}`,
+    referenceSolution: `function solve(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[2, 7, 11, 15], 9]", expectedJson: "[0, 1]", hidden: false },
       { label: "Sample 2", argsJson: "[[3, 2, 4], 6]", expectedJson: "[1, 2]", hidden: false },
@@ -49,7 +51,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Easy",
     prompt:
       "Implement solve(s) returning true if (), {}, [] brackets are properly closed and nested, else false.",
-    starterCode: `function solve(s) {\n  const pairs = { ")": "(", "}": "{", "]": "[" };\n  const stack = [];\n  for (const ch of s) {\n    if (ch === "(" || ch === "{" || ch === "[") stack.push(ch);\n    else if (pairs[ch] && stack.pop() !== pairs[ch]) return false;\n  }\n  return stack.length === 0;\n}`,
+    starterCode: `function solve(s) {\n  // TODO: return true if brackets (), {}, [] are valid and balanced\n  return null;\n}`,
+    referenceSolution: `function solve(s) {\n  const pairs = { ")": "(", "}": "{", "]": "[" };\n  const stack = [];\n  for (const ch of s) {\n    if (ch === "(" || ch === "{" || ch === "[") stack.push(ch);\n    else if (pairs[ch] && stack.pop() !== pairs[ch]) return false;\n  }\n  return stack.length === 0;\n}`,
     cases: [
       { label: "Sample 1", argsJson: '["({[]})"]', expectedJson: "true", hidden: false },
       { label: "Sample 2", argsJson: '["([)]"]', expectedJson: "false", hidden: false },
@@ -64,7 +67,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Medium",
     prompt:
       "Given sorted timestamps (seconds), limit, and windowSec, implement solve(timestamps, limit, windowSec) returning how many requests succeed without exceeding limit inside [t - windowSec + 1, t].",
-    starterCode: `function solve(timestamps, limit, windowSec) {\n  const q = [];\n  let ok = 0;\n  for (const t of timestamps) {\n    while (q.length && q[0] <= t - windowSec) q.shift();\n    if (q.length < limit) { q.push(t); ok++; }\n  }\n  return ok;\n}`,
+    starterCode: `function solve(timestamps, limit, windowSec) {\n  // TODO: count requests allowed in sliding window [t - windowSec + 1, t]\n  return -1;\n}`,
+    referenceSolution: `function solve(timestamps, limit, windowSec) {\n  const q = [];\n  let ok = 0;\n  for (const t of timestamps) {\n    while (q.length && q[0] <= t - windowSec) q.shift();\n    if (q.length < limit) { q.push(t); ok++; }\n  }\n  return ok;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[1, 1, 2, 12], 2, 10]", expectedJson: "3", hidden: false },
       { label: "Sample 2", argsJson: "[[0, 0, 0], 1, 5]", expectedJson: "1", hidden: false },
@@ -79,12 +83,13 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Easy",
     prompt:
       "Implement solve(items) in Python returning a new list with duplicate log IDs removed while preserving first-seen order.",
-    starterCode: `def solve(items):\n    seen = set()\n    out = []\n    for x in items:\n        if x not in seen:\n            seen.add(x)\n            out.append(x)\n    return out`,
+    starterCode: `def solve(items):\n    # TODO: deduplicate items keeping first-seen order\n    return None`,
+    referenceSolution: `def solve(items):\n    seen = set()\n    out = []\n    for x in items:\n        if x not in seen:\n            seen.add(x)\n            out.append(x)\n    return out`,
     cases: [
-      { label: "Sample 1", argsJson: '["a", "b", "a", "c"]', expectedJson: '["a", "b", "c"]', hidden: false },
-      { label: "Sample 2", argsJson: "[1, 1, 2, 1]", expectedJson: "[1, 2]", hidden: false },
+      { label: "Sample 1", argsJson: '[["a", "b", "a", "c"]]', expectedJson: '["a", "b", "c"]', hidden: false },
+      { label: "Sample 2", argsJson: "[[1, 1, 2, 1]]", expectedJson: "[1, 2]", hidden: false },
       { label: "Hidden 1 (Empty)", argsJson: "[[]]", expectedJson: "[]", hidden: true },
-      { label: "Hidden 2 (All Unique)", argsJson: "[10, 20, 30]", expectedJson: "[10, 20, 30]", hidden: true },
+      { label: "Hidden 2 (All Unique)", argsJson: "[[10, 20, 30]]", expectedJson: "[10, 20, 30]", hidden: true },
     ],
   },
   {
@@ -94,7 +99,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Medium",
     prompt:
       "Implement solve(items, coupon_pct) where items is list of [price_paise, qty]. Return integer total paise after floor coupon_pct% discount, or -1 if any item has qty <= 0 or price_paise <= 0 or coupon_pct < 0 or coupon_pct > 90.",
-    starterCode: `def solve(items, coupon_pct):\n    if coupon_pct < 0 or coupon_pct > 90:\n        return -1\n    subtotal = 0\n    for price, qty in items:\n        if price <= 0 or qty <= 0:\n            return -1\n        subtotal += price * qty\n    return subtotal - (subtotal * coupon_pct // 100)`,
+    starterCode: `def solve(items, coupon_pct):\n    # TODO: compute integer total paise after discount or return -1 on invalid inputs\n    return None`,
+    referenceSolution: `def solve(items, coupon_pct):\n    if coupon_pct < 0 or coupon_pct > 90:\n        return -1\n    subtotal = 0\n    for price, qty in items:\n        if price <= 0 or qty <= 0:\n            return -1\n        subtotal += price * qty\n    return subtotal - (subtotal * coupon_pct // 100)`,
     cases: [
       { label: "Sample 1", argsJson: "[[[500, 2], [1000, 1]], 10]", expectedJson: "1800", hidden: false },
       { label: "Sample 2", argsJson: "[[[500, 0]], 10]", expectedJson: "-1", hidden: false },
@@ -109,7 +115,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Easy",
     prompt:
       "Implement solve(a, b) returning True if strings a and b are anagrams ignoring spaces and ASCII letter casing.",
-    starterCode: `def solve(a, b):\n    norm_a = sorted(a.replace(" ", "").lower())\n    norm_b = sorted(b.replace(" ", "").lower())\n    return norm_a == norm_b`,
+    starterCode: `def solve(a, b):\n    # TODO: check if strings a and b are anagrams ignoring spaces & casing\n    return None`,
+    referenceSolution: `def solve(a, b):\n    norm_a = sorted(a.replace(" ", "").lower())\n    norm_b = sorted(b.replace(" ", "").lower())\n    return norm_a == norm_b`,
     cases: [
       { label: "Sample 1", argsJson: '["Listen", "Silent"]', expectedJson: "true", hidden: false },
       { label: "Sample 2", argsJson: '["Dormitory", "Dirty room"]', expectedJson: "true", hidden: false },
@@ -125,7 +132,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Prefix Sums",
     prompt:
       "Implement solve(nums, left, right) returning inclusive sum nums[left..right]. Assume valid 0 <= left <= right < nums.length.",
-    starterCode: `function solve(nums, left, right) {\n  const pre = [0];\n  for (const x of nums) pre.push(pre[pre.length - 1] + x);\n  return pre[right + 1] - pre[left];\n}`,
+    starterCode: `function solve(nums, left, right) {\n  // TODO: return inclusive sum nums[left..right]\n  return null;\n}`,
+    referenceSolution: `function solve(nums, left, right) {\n  const pre = [0];\n  for (const x of nums) pre.push(pre[pre.length - 1] + x);\n  return pre[right + 1] - pre[left];\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[10, 20, 30, 40], 1, 3]", expectedJson: "90", hidden: false },
       { label: "Sample 2", argsJson: "[[5, 10, 15], 0, 2]", expectedJson: "30", hidden: false },
@@ -141,7 +149,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Two Pointers",
     prompt:
       "Implement solve(nums) returning array with all zeroes shifted to the end while keeping non-zero order.",
-    starterCode: `function solve(nums) {\n  const arr = [...nums];\n  let w = 0;\n  for (let r = 0; r < arr.length; r++) {\n    if (arr[r] !== 0) { [arr[w], arr[r]] = [arr[r], arr[w]]; w++; }\n  }\n  return arr;\n}`,
+    starterCode: `function solve(nums) {\n  // TODO: return new array with zeroes shifted right while keeping order\n  return null;\n}`,
+    referenceSolution: `function solve(nums) {\n  const arr = [...nums];\n  let w = 0;\n  for (let r = 0; r < arr.length; r++) {\n    if (arr[r] !== 0) { [arr[w], arr[r]] = [arr[r], arr[w]]; w++; }\n  }\n  return arr;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[0, 1, 0, 3, 12]]", expectedJson: "[1, 3, 12, 0, 0]", hidden: false },
       { label: "Sample 2", argsJson: "[[0]]", expectedJson: "[0]", hidden: false },
@@ -157,7 +166,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Sliding Window",
     prompt:
       "Implement solve(arr, k) returning maximum sum among all contiguous subarrays of fixed size k.",
-    starterCode: `function solve(arr, k) {\n  let sum = 0;\n  for (let i = 0; i < k; i++) sum += arr[i];\n  let best = sum;\n  for (let i = k; i < arr.length; i++) {\n    sum += arr[i] - arr[i - k];\n    best = Math.max(best, sum);\n  }\n  return best;\n}`,
+    starterCode: `function solve(arr, k) {\n  // TODO: return max sum of any contiguous window of length k\n  return null;\n}`,
+    referenceSolution: `function solve(arr, k) {\n  let sum = 0;\n  for (let i = 0; i < k; i++) sum += arr[i];\n  let best = sum;\n  for (let i = k; i < arr.length; i++) {\n    sum += arr[i] - arr[i - k];\n    best = Math.max(best, sum);\n  }\n  return best;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[2, 1, 5, 1, 3, 2], 3]", expectedJson: "9", hidden: false },
       { label: "Sample 2", argsJson: "[[-5, -2, -9], 2]", expectedJson: "-7", hidden: false },
@@ -173,7 +183,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Sliding Window",
     prompt:
       "Implement solve(s) returning length of longest substring without repeating characters.",
-    starterCode: `function solve(s) {\n  let left = 0, best = 0;\n  const seen = new Map();\n  for (let r = 0; r < s.length; r++) {\n    if (seen.has(s[r]) && seen.get(s[r]) >= left) left = seen.get(s[r]) + 1;\n    seen.set(s[r], r);\n    best = Math.max(best, r - left + 1);\n  }\n  return best;\n}`,
+    starterCode: `function solve(s) {\n  // TODO: return max length of substring without duplicate characters\n  return -1;\n}`,
+    referenceSolution: `function solve(s) {\n  let left = 0, best = 0;\n  const seen = new Map();\n  for (let r = 0; r < s.length; r++) {\n    if (seen.has(s[r]) && seen.get(s[r]) >= left) left = seen.get(s[r]) + 1;\n    seen.set(s[r], r);\n    best = Math.max(best, r - left + 1);\n  }\n  return best;\n}`,
     cases: [
       { label: "Sample 1", argsJson: '["abcabcbb"]', expectedJson: "3", hidden: false },
       { label: "Sample 2", argsJson: '["bbbbb"]', expectedJson: "1", hidden: false },
@@ -189,7 +200,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Monotonic Stack",
     prompt:
       "Given nums, implement solve(nums) returning array where res[i] is the next strictly greater element to the right, or -1 if none.",
-    starterCode: `function solve(nums) {\n  const res = Array(nums.length).fill(-1);\n  const st = [];\n  for (let i = 0; i < nums.length; i++) {\n    while (st.length && nums[st[st.length - 1]] < nums[i]) res[st.pop()] = nums[i];\n    st.push(i);\n  }\n  return res;\n}`,
+    starterCode: `function solve(nums) {\n  // TODO: return array of next strictly greater element to the right, or -1\n  return null;\n}`,
+    referenceSolution: `function solve(nums) {\n  const res = Array(nums.length).fill(-1);\n  const st = [];\n  for (let i = 0; i < nums.length; i++) {\n    while (st.length && nums[st[st.length - 1]] < nums[i]) res[st.pop()] = nums[i];\n    st.push(i);\n  }\n  return res;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[2, 1, 5, 3]]", expectedJson: "[5, 5, -1, -1]", hidden: false },
       { label: "Sample 2", argsJson: "[[4, 3, 2, 1]]", expectedJson: "[-1, -1, -1, -1]", hidden: false },
@@ -205,7 +217,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Binary Search",
     prompt:
       "Implement solve(arr, target) returning leftmost 0-based index of target in sorted arr, or -1 if absent.",
-    starterCode: `function solve(arr, target) {\n  let l = 0, r = arr.length - 1, ans = -1;\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (arr[m] >= target) { if (arr[m] === target) ans = m; r = m - 1; }\n    else l = m + 1;\n  }\n  return ans;\n}`,
+    starterCode: `function solve(arr, target) {\n  // TODO: binary search leftmost index of target in sorted arr, else -1\n  return null;\n}`,
+    referenceSolution: `function solve(arr, target) {\n  let l = 0, r = arr.length - 1, ans = -1;\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (arr[m] >= target) { if (arr[m] === target) ans = m; r = m - 1; }\n    else l = m + 1;\n  }\n  return ans;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[1, 5, 5, 5, 9], 5]", expectedJson: "1", hidden: false },
       { label: "Sample 2", argsJson: "[[1, 2, 3], 4]", expectedJson: "-1", hidden: false },
@@ -221,7 +234,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Binary Search",
     prompt:
       "Implement solve(nums, target) searching rotated distinct sorted array nums in O(log n), returning index or -1.",
-    starterCode: `function solve(nums, target) {\n  let l = 0, r = nums.length - 1;\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (nums[m] === target) return m;\n    if (nums[l] <= nums[m]) {\n      if (nums[l] <= target && target < nums[m]) r = m - 1; else l = m + 1;\n    } else {\n      if (nums[m] < target && target <= nums[r]) l = m + 1; else r = m - 1;\n    }\n  }\n  return -1;\n}`,
+    starterCode: `function solve(nums, target) {\n  // TODO: search rotated distinct sorted array in O(log n), else -1\n  return -1;\n}`,
+    referenceSolution: `function solve(nums, target) {\n  let l = 0, r = nums.length - 1;\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (nums[m] === target) return m;\n    if (nums[l] <= nums[m]) {\n      if (nums[l] <= target && target < nums[m]) r = m - 1; else l = m + 1;\n    } else {\n      if (nums[m] < target && target <= nums[r]) l = m + 1; else r = m - 1;\n    }\n  }\n  return -1;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[4, 5, 6, 7, 0, 1, 2], 0]", expectedJson: "4", hidden: false },
       { label: "Sample 2", argsJson: "[[3, 1], 1]", expectedJson: "1", hidden: false },
@@ -237,7 +251,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Binary Search on Answer",
     prompt:
       "Implement solve(weights, days) returning minimum single-batch capacity to ship weights in order within `days`.",
-    starterCode: `function solve(weights, days) {\n  let l = Math.max(...weights), r = weights.reduce((a, b) => a + b, 0), ans = r;\n  const ok = (cap) => {\n    let d = 1, cur = 0;\n    for (const w of weights) { if (cur + w > cap) { d++; cur = 0; } cur += w; }\n    return d <= days;\n  };\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (ok(m)) { ans = m; r = m - 1; } else l = m + 1;\n  }\n  return ans;\n}`,
+    starterCode: `function solve(weights, days) {\n  // TODO: binary search minimum capacity to ship weights within days\n  return -1;\n}`,
+    referenceSolution: `function solve(weights, days) {\n  let l = Math.max(...weights), r = weights.reduce((a, b) => a + b, 0), ans = r;\n  const ok = (cap) => {\n    let d = 1, cur = 0;\n    for (const w of weights) { if (cur + w > cap) { d++; cur = 0; } cur += w; }\n    return d <= days;\n  };\n  while (l <= r) {\n    const m = l + Math.floor((r - l) / 2);\n    if (ok(m)) { ans = m; r = m - 1; } else l = m + 1;\n  }\n  return ans;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[1, 2, 3, 4, 5], 2]", expectedJson: "9", hidden: false },
       { label: "Sample 2", argsJson: "[[3, 2, 2, 4, 1, 4], 3]", expectedJson: "6", hidden: false },
@@ -253,7 +268,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "DFS / Matrices",
     prompt:
       "Implement solve(grid) counting connected 4-directional components of 1s in 2D grid of 0s and 1s.",
-    starterCode: `function solve(grid) {\n  if (!grid.length) return 0;\n  const g = grid.map((r) => [...r]);\n  let res = 0;\n  const dfs = (r, c) => {\n    if (r < 0 || c < 0 || r >= g.length || c >= g[0].length || g[r][c] !== 1) return;\n    g[r][c] = 0;\n    dfs(r + 1, c); dfs(r - 1, c); dfs(r, c + 1); dfs(r, c - 1);\n  };\n  for (let r = 0; r < g.length; r++) for (let c = 0; c < g[0].length; c++) {\n    if (g[r][c] === 1) { res++; dfs(r, c); }\n  }\n  return res;\n}`,
+    starterCode: `function solve(grid) {\n  // TODO: count connected 4-directional islands of 1s\n  return -1;\n}`,
+    referenceSolution: `function solve(grid) {\n  if (!grid.length) return 0;\n  const g = grid.map((r) => [...r]);\n  let res = 0;\n  const dfs = (r, c) => {\n    if (r < 0 || c < 0 || r >= g.length || c >= g[0].length || g[r][c] !== 1) return;\n    g[r][c] = 0;\n    dfs(r + 1, c); dfs(r - 1, c); dfs(r, c + 1); dfs(r, c - 1);\n  };\n  for (let r = 0; r < g.length; r++) for (let c = 0; c < g[0].length; c++) {\n    if (g[r][c] === 1) { res++; dfs(r, c); }\n  }\n  return res;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[[1,1,0],[0,1,0],[0,0,1]]]", expectedJson: "2", hidden: false },
       { label: "Sample 2", argsJson: "[[[0,0],[0,0]]]", expectedJson: "0", hidden: false },
@@ -269,7 +285,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Greedy & Intervals",
     prompt:
       "Implement solve(intervals) returning sorted merged overlapping [start, end] intervals.",
-    starterCode: `function solve(intervals) {\n  if (intervals.length <= 1) return intervals;\n  const arr = [...intervals].sort((a, b) => a[0] - b[0]);\n  const out = [[...arr[0]]];\n  for (let i = 1; i < arr.length; i++) {\n    const last = out[out.length - 1];\n    if (arr[i][0] <= last[1]) last[1] = Math.max(last[1], arr[i][1]);\n    else out.push([...arr[i]]);\n  }\n  return out;\n}`,
+    starterCode: `function solve(intervals) {\n  // TODO: merge overlapping intervals and return sorted result\n  return null;\n}`,
+    referenceSolution: `function solve(intervals) {\n  if (intervals.length <= 1) return intervals;\n  const arr = [...intervals].sort((a, b) => a[0] - b[0]);\n  const out = [[...arr[0]]];\n  for (let i = 1; i < arr.length; i++) {\n    const last = out[out.length - 1];\n    if (arr[i][0] <= last[1]) last[1] = Math.max(last[1], arr[i][1]);\n    else out.push([...arr[i]]);\n  }\n  return out;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[[1,3],[2,6],[8,10]]]", expectedJson: "[[1,6],[8,10]]", hidden: false },
       { label: "Sample 2", argsJson: "[[[1,4],[4,5]]]", expectedJson: "[[1,5]]", hidden: false },
@@ -285,7 +302,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Graphs / Topological Sort",
     prompt:
       "Given n tasks and [pre, next] dependency pairs, implement solve(n, deps) returning true if ALL n tasks can finish cleanly (no cycles).",
-    starterCode: `function solve(n, deps) {\n  const adj = Array.from({ length: n }, () => []), ind = Array(n).fill(0);\n  for (const [u, v] of deps) { adj[u].push(v); ind[v]++; }\n  const q = []; for (let i = 0; i < n; i++) if (ind[i] === 0) q.push(i);\n  let head = 0, done = 0;\n  while (head < q.length) {\n    const u = q[head++]; done++;\n    for (const v of adj[u]) if (--ind[v] === 0) q.push(v);\n  }\n  return done === n;\n}`,
+    starterCode: `function solve(n, deps) {\n  // TODO: return true if all n tasks can be topologically ordered without cycles\n  return null;\n}`,
+    referenceSolution: `function solve(n, deps) {\n  const adj = Array.from({ length: n }, () => []), ind = Array(n).fill(0);\n  for (const [u, v] of deps) { adj[u].push(v); ind[v]++; }\n  const q = []; for (let i = 0; i < n; i++) if (ind[i] === 0) q.push(i);\n  let head = 0, done = 0;\n  while (head < q.length) {\n    const u = q[head++]; done++;\n    for (const v of adj[u]) if (--ind[v] === 0) q.push(v);\n  }\n  return done === n;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[3, [[0,1],[1,2]]]", expectedJson: "true", hidden: false },
       { label: "Sample 2", argsJson: "[2, [[0,1],[1,0]]]", expectedJson: "false", hidden: false },
@@ -301,7 +319,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Dynamic Programming",
     prompt:
       "Implement solve(n) returning count of distinct ways to climb n stairs taking 1 or 2 steps at a time.",
-    starterCode: `function solve(n) {\n  if (n <= 2) return n;\n  let a = 1, b = 2;\n  for (let i = 3; i <= n; i++) [a, b] = [b, a + b];\n  return b;\n}`,
+    starterCode: `function solve(n) {\n  // TODO: return distinct ways to climb n stairs taking 1 or 2 steps\n  return -1;\n}`,
+    referenceSolution: `function solve(n) {\n  if (n <= 2) return n;\n  let a = 1, b = 2;\n  for (let i = 3; i <= n; i++) [a, b] = [b, a + b];\n  return b;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[2]", expectedJson: "2", hidden: false },
       { label: "Sample 2", argsJson: "[5]", expectedJson: "8", hidden: false },
@@ -317,7 +336,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Dynamic Programming",
     prompt:
       "Implement solve(coins, amount) returning fewest coins needed to total amount, or -1 if impossible.",
-    starterCode: `function solve(coins, amount) {\n  const dp = Array(amount + 1).fill(Infinity);\n  dp[0] = 0;\n  for (let a = 1; a <= amount; a++) {\n    for (const c of coins) if (a - c >= 0) dp[a] = Math.min(dp[a], dp[a - c] + 1);\n  }\n  return dp[amount] === Infinity ? -1 : dp[amount];\n}`,
+    starterCode: `function solve(coins, amount) {\n  // TODO: return minimum coins to make amount, or -1 if impossible\n  return -2;\n}`,
+    referenceSolution: `function solve(coins, amount) {\n  const dp = Array(amount + 1).fill(Infinity);\n  dp[0] = 0;\n  for (let a = 1; a <= amount; a++) {\n    for (const c of coins) if (a - c >= 0) dp[a] = Math.min(dp[a], dp[a - c] + 1);\n  }\n  return dp[amount] === Infinity ? -1 : dp[amount];\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[1, 3, 4], 6]", expectedJson: "2", hidden: false },
       { label: "Sample 2", argsJson: "[[2], 3]", expectedJson: "-1", hidden: false },
@@ -333,7 +353,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Greedy / DP",
     prompt:
       "Implement solve(nums) returning maximum sum of a non-empty contiguous subarray (handles all-negative inputs cleanly).",
-    starterCode: `function solve(nums) {\n  let cur = nums[0], best = nums[0];\n  for (let i = 1; i < nums.length; i++) {\n    cur = Math.max(nums[i], cur + nums[i]);\n    best = Math.max(best, cur);\n  }\n  return best;\n}`,
+    starterCode: `function solve(nums) {\n  // TODO: return maximum non-empty contiguous subarray sum\n  return null;\n}`,
+    referenceSolution: `function solve(nums) {\n  let cur = nums[0], best = nums[0];\n  for (let i = 1; i < nums.length; i++) {\n    cur = Math.max(nums[i], cur + nums[i]);\n    best = Math.max(best, cur);\n  }\n  return best;\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[-2,1,-3,4,-1,2,1,-5,4]]", expectedJson: "6", hidden: false },
       { label: "Sample 2", argsJson: "[[-3, -1, -7]]", expectedJson: "-1", hidden: false },
@@ -348,8 +369,9 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Medium",
     pattern: "Backtracking",
     prompt:
-      "Implement solve(nums) in Python returning all subsets sorted lexicographically by size and values (or count for n items -> all 2^n lists).",
-    starterCode: `def solve(nums):\n    res = [[]]\n    for x in nums:\n        res += [r + [x] for r in res]\n    return len(res)`,
+      "Implement solve(nums) in Python returning the total integer count of distinct subsets of nums (the power set size 2^len(nums)).",
+    starterCode: `def solve(nums):\n    # TODO: return total integer count of distinct subsets of nums\n    return -1`,
+    referenceSolution: `def solve(nums):\n    res = [[]]\n    for x in nums:\n        res += [r + [x] for r in res]\n    return len(res)`,
     cases: [
       { label: "Sample 1", argsJson: "[[1, 2, 3]]", expectedJson: "8", hidden: false },
       { label: "Sample 2", argsJson: "[[]]", expectedJson: "1", hidden: false },
@@ -365,7 +387,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Hashing / Heap",
     prompt:
       "Implement solve(nums, k) returning sorted list of the k most frequent elements in nums.",
-    starterCode: `def solve(nums, k):\n    freq = {}\n    for x in nums:\n        freq[x] = freq.get(x, 0) + 1\n    top = sorted(freq.keys(), key=lambda x: (-freq[x], x))[:k]\n    return sorted(top)`,
+    starterCode: `def solve(nums, k):\n    # TODO: return sorted list of the k most frequent numbers\n    return None`,
+    referenceSolution: `def solve(nums, k):\n    freq = {}\n    for x in nums:\n        freq[x] = freq.get(x, 0) + 1\n    top = sorted(freq.keys(), key=lambda x: (-freq[x], x))[:k]\n    return sorted(top)`,
     cases: [
       { label: "Sample 1", argsJson: "[[1, 1, 1, 2, 2, 3], 2]", expectedJson: "[1, 2]", hidden: false },
       { label: "Sample 2", argsJson: "[[5], 1]", expectedJson: "[5]", hidden: false },
@@ -381,7 +404,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Graphs / BFS",
     prompt:
       "Implement solve(edges, start, end) on unweighted undirected edges returning minimum hop count from start to end, or -1 if unreachable.",
-    starterCode: `from collections import deque\ndef solve(edges, start, end):\n    if start == end: return 0\n    adj = {}\n    for u, v in edges:\n        adj.setdefault(u, []).append(v)\n        adj.setdefault(v, []).append(u)\n    q = deque([(start, 0)])\n    seen = {start}\n    while q:\n        node, d = q.popleft()\n        for nxt in adj.get(node, []):\n            if nxt == end: return d + 1\n            if nxt not in seen:\n                seen.add(nxt); q.append((nxt, d + 1))\n    return -1`,
+    starterCode: `def solve(edges, start, end):\n    # TODO: BFS shortest hop count from start to end, else -1\n    return -2`,
+    referenceSolution: `from collections import deque\ndef solve(edges, start, end):\n    if start == end: return 0\n    adj = {}\n    for u, v in edges:\n        adj.setdefault(u, []).append(v)\n        adj.setdefault(v, []).append(u)\n    q = deque([(start, 0)])\n    seen = {start}\n    while q:\n        node, d = q.popleft()\n        for nxt in adj.get(node, []):\n            if nxt == end: return d + 1\n            if nxt not in seen:\n                seen.add(nxt); q.append((nxt, d + 1))\n    return -1`,
     cases: [
       { label: "Sample 1", argsJson: '[[["A","B"],["A","C"],["B","D"],["C","D"]], "A", "D"]', expectedJson: "2", hidden: false },
       { label: "Sample 2", argsJson: '[[["A","B"]], "A", "Z"]', expectedJson: "-1", hidden: false },
@@ -397,7 +421,8 @@ export const OA_CHALLENGES: OaChallenge[] = [
     pattern: "Design / OrderedDict",
     prompt:
       "Implement solve(cap, ops) processing [['put', k, v], ['get', k]] and returning list of results for every 'get' (-1 on miss).",
-    starterCode: `from collections import OrderedDict\ndef solve(cap, ops):\n    c = OrderedDict()\n    out = []\n    for op in ops:\n        if op[0] == "put":\n            k, v = op[1], op[2]\n            if k in c: c.move_to_end(k)\n            c[k] = v\n            if len(c) > cap: c.popitem(last=False)\n        else:\n            k = op[1]\n            if k not in c: out.append(-1)\n            else:\n                c.move_to_end(k); out.append(c[k])\n    return out`,
+    starterCode: `def solve(cap, ops):\n    # TODO: simulate LRU cache operations [['put', k, v], ['get', k]] and return 'get' outputs\n    return None`,
+    referenceSolution: `from collections import OrderedDict\ndef solve(cap, ops):\n    c = OrderedDict()\n    out = []\n    for op in ops:\n        if op[0] == "put":\n            k, v = op[1], op[2]\n            if k in c: c.move_to_end(k)\n            c[k] = v\n            if len(c) > cap: c.popitem(last=False)\n        else:\n            k = op[1]\n            if k not in c: out.append(-1)\n            else:\n                c.move_to_end(k); out.append(c[k])\n    return out`,
     cases: [
       { label: "Sample 1", argsJson: '[2, [["put",1,1],["put",2,2],["get",1],["put",3,3],["get",2],["get",1]]]', expectedJson: "[1, -1, 1]", hidden: false },
       { label: "Sample 2", argsJson: '[1, [["put",1,9],["put",2,5],["get",1],["get",2]]]', expectedJson: "[-1, 5]", hidden: false },
@@ -407,15 +432,6 @@ export const OA_CHALLENGES: OaChallenge[] = [
   },
 ];
 
-function wrapNestedListArgIfNeeded(challengeId: string, argsJson: string): string {
-  // Challenge 4 passes a single list as its argument
-  if (challengeId === "oa-dedup-sorted-py") {
-    if (argsJson === "[[]]") return "[[]]";
-    return `[${argsJson}]`;
-  }
-  return argsJson;
-}
-
 export function buildOaJudgeScript(
   challenge: OaChallenge,
   studentCode: string
@@ -423,7 +439,7 @@ export function buildOaJudgeScript(
   const casesPayload = JSON.stringify(
     challenge.cases.map((c) => ({
       label: c.label,
-      args: JSON.parse(wrapNestedListArgIfNeeded(challenge.id, c.argsJson)) as unknown[],
+      args: JSON.parse(c.argsJson) as unknown[],
       expected: JSON.parse(c.expectedJson) as unknown,
       hidden: c.hidden,
     }))
@@ -472,7 +488,7 @@ __oa_first_failure = ""
 for __c in __oa_cases:
     try:
         __actual = solve(*__c["args"])
-        if __actual == __c["expected"]:
+        if (not (isinstance(__actual, bool) ^ isinstance(__c["expected"], bool))) and __actual == __c["expected"]:
             __oa_passed += 1
         elif not __oa_first_failure:
             if __c["hidden"]:

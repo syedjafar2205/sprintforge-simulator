@@ -14,18 +14,44 @@ export function PortfolioActions({
   const [copied, setCopied] = useState(false);
   const [copiedBullets, setCopiedBullets] = useState(false);
 
+  async function copySafely(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fallback below
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
   async function handleCopy() {
     const url = `${window.location.origin}/portfolio/${username}`;
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (await copySafely(url)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   }
 
   async function handleCopyBullets() {
     const text = resumeBullets.map((b) => `• ${b}`).join("\n");
-    await navigator.clipboard.writeText(text);
-    setCopiedBullets(true);
-    setTimeout(() => setCopiedBullets(false), 2000);
+    if (await copySafely(text)) {
+      setCopiedBullets(true);
+      setTimeout(() => setCopiedBullets(false), 2000);
+    }
   }
 
   return (

@@ -4,6 +4,7 @@ import {
   sanitizeText,
 } from "../../../../domain/security";
 import {
+  flushPendingPgWrites,
   getStudentDailyWorkspace,
   hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
       score,
       feedback: (body.feedback ?? []).slice(0, 6).map((f) => sanitizeText(String(f), 300)),
     });
+    await flushPendingPgWrites();
     return NextResponse.json({
       record: saved,
       scores: listStudentInterviewScores(session.id),

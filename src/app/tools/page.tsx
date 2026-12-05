@@ -176,10 +176,11 @@ function CompanyToolsContent() {
   const requestedTool = searchParams.get("tool") as ToolTab | null;
 
   const [ws, setWs] = useState<DailyWorkspacePayload | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
-  useScreenReady(Boolean(ws && activeTool), "Loading your role-aligned tools...");
+  useScreenReady(Boolean((ws && activeTool) || loadError), "Loading your role-aligned tools...");
 
   const [jiraCol, setJiraCol] = useState<"todo" | "in_progress" | "in_review" | "done">("in_progress");
   const [jiraPriority, setJiraPriority] = useState<"P0 Critical" | "P1 High" | "P2 Medium">("P0 Critical");
@@ -251,18 +252,22 @@ function CompanyToolsContent() {
 
   useEffect(() => {
     void Promise.all([
-      fetch("/api/daily").then((r) => {
+      fetch("/api/daily").then(async (r) => {
         if (r.status === 401 || r.status === 403) {
           window.location.href = "/?login=required";
           return null;
+        }
+        if (!r.ok) {
+          throw new Error(`HTTP ${r.status}`);
         }
         return r.json() as Promise<DailyWorkspacePayload>;
       }),
       fetch("/api/tools/state")
         .then((r) => (r.ok ? (r.json() as Promise<{ workspace?: StudentToolWorkspace }>) : null))
         .catch(() => null),
-    ]).then(([data, savedState]) => {
-      if (!data) return;
+    ])
+      .then(([data, savedState]) => {
+        if (!data) return;
       const st = savedState?.workspace;
       if (st) {
         if (st.jiraCol) setJiraCol(st.jiraCol);
@@ -308,7 +313,14 @@ function CompanyToolsContent() {
       setApiEndpoint(
         `https://api.roleloop.local/v1/${data.projectTrack.id}/items?sprint=${data.progress.sprintNumber}`
       );
-    });
+      })
+      .catch((err) => {
+        setLoadError(
+          err instanceof Error
+            ? `Failed to load Company Tools (${err.message}).`
+            : "Failed to load Company Tools."
+        );
+      });
   }, [requestedTool]);
 
   const allowedTools = useMemo(() => {
@@ -367,9 +379,14 @@ function CompanyToolsContent() {
     setSqlStatementsHistory([]);
   }
 
-  async function handleRunApi(overrideUrl?: string, overrideMethod?: "GET" | "POST" | "PUT") {
+  async function handleRunApi(
+    overrideUrl?: string,
+    overrideMethod?: "GET" | "POST" | "PUT",
+    overrideBody?: string
+  ) {
     const url = overrideUrl ?? apiEndpoint;
     const method = overrideMethod ?? httpMethod;
+    const payloadBody = overrideBody ?? reqBody;
     try {
       const res = await fetch("/api/tools/state", {
         method: "POST",
@@ -378,7 +395,7 @@ function CompanyToolsContent() {
           action: "simulate_api",
           method,
           endpoint: url,
-          reqBody,
+          reqBody: payloadBody,
         }),
       });
       if (res.ok) {
@@ -470,6 +487,19 @@ function CompanyToolsContent() {
   };
   const allToolsList: ToolTab[] = ["jira", "github", "figma", "contentful", "db", "postman", "sentry"];
   const lockedTools = allToolsList.filter((t) => !allowedTools.includes(t));
+
+  if (loadError) {
+    return (
+      <AppShell groupName="Company Tools" phaseNumber={1} sprintNumber={1}>
+        <Card variant="accent" accentColor="coral" className="p-6 space-y-3 max-w-md mx-auto">
+          <p className="text-sm font-extrabold">{loadError}</p>
+          <Button size="sm" variant="primary" onClick={() => window.location.reload()}>
+            Reload Tools
+          </Button>
+        </Card>
+      </AppShell>
+    );
+  }
 
   if (!ws || !activeTool) {
     return (
@@ -632,8 +662,8 @@ function CompanyToolsContent() {
           )}
         </Card>
 
-        {/* Modular Full-Option Real Tool Workbenches */}
-        {activeTool === "jira" && (
+        {/* Modular Full-Option Real Tool Workbenches (keep mounted so local state persists across tab switches) */}
+        <div className={activeTool === "jira" ? "" : "hidden"}>
           <JiraTool
             projectName={ws.projectTrack.name}
             sprintNumber={ws.progress.sprintNumber}
@@ -653,9 +683,9 @@ function CompanyToolsContent() {
             setJiraComments={setJiraComments}
             persistToolPatch={persistToolPatch}
           />
-        )}
+        </div>
 
-        {activeTool === "github" && (
+        <div className={activeTool === "github" ? "" : "hidden"}>
           <GithubPrTool
             ticketKey={ticketKey}
             prApproved={prApproved}
@@ -666,9 +696,9 @@ function CompanyToolsContent() {
             setPrComments={setPrComments}
             persistToolPatch={persistToolPatch}
           />
-        )}
+        </div>
 
-        {activeTool === "figma" && (
+        <div className={activeTool === "figma" ? "" : "hidden"}>
           <FigmaTool
             projectName={ws.projectTrack.name}
             figmaViewport={figmaViewport}
@@ -679,9 +709,9 @@ function CompanyToolsContent() {
             setSelectedLayer={setSelectedLayer}
             copyWithNotice={copyWithNotice}
           />
-        )}
+        </div>
 
-        {activeTool === "contentful" && (
+        <div className={activeTool === "contentful" ? "" : "hidden"}>
           <ContentfulTool
             projectId={ws.projectTrack.id}
             cmsLocale={cmsLocale}
@@ -698,9 +728,9 @@ function CompanyToolsContent() {
             setCmsJsonPreview={setCmsJsonPreview}
             persistToolPatch={persistToolPatch}
           />
-        )}
+        </div>
 
-        {activeTool === "db" && (
+        <div className={activeTool === "db" ? "" : "hidden"}>
           <DbStudioTool
             sqlQuery={sqlQuery}
             setSqlQuery={setSqlQuery}
@@ -709,9 +739,9 @@ function CompanyToolsContent() {
             onRunSql={(q) => void handleRunSql(q)}
             onResetSql={() => void handleResetSql()}
           />
-        )}
+        </div>
 
-        {activeTool === "postman" && (
+        <div className={activeTool === "postman" ? "" : "hidden"}>
           <PostmanTool
             projectId={ws.projectTrack.id}
             httpMethod={httpMethod}
@@ -725,12 +755,12 @@ function CompanyToolsContent() {
             resTab={resTab}
             setResTab={setResTab}
             apiResponse={apiResponse}
-            onRunApi={(u, m) => void handleRunApi(u, m)}
+            onRunApi={(u, m, b) => void handleRunApi(u, m, b)}
             copyWithNotice={copyWithNotice}
           />
-        )}
+        </div>
 
-        {activeTool === "sentry" && (
+        <div className={activeTool === "sentry" ? "" : "hidden"}>
           <SentryTool
             projectId={ws.projectTrack.id}
             sentryResolved={sentryResolved}
@@ -739,7 +769,7 @@ function CompanyToolsContent() {
             setSentryTab={setSentryTab}
             persistToolPatch={persistToolPatch}
           />
-        )}
+        </div>
 
         <Card variant="flat" className="p-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

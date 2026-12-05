@@ -24,8 +24,8 @@ export interface DuplicateSubmissionAlert {
 export function normalizeSubmissionForSimilarity(raw: string): string {
   return raw
     .replace(/\[MNC Workbench Evidence[\s\S]*$/m, "")
-    .replace(/\/\/.*$/gm, "")
-    .replace(/#.*$/gm, "")
+    .replace(/^\s*\/\/.*$/gm, "")
+    .replace(/^\s*#.*$/gm, "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
@@ -74,37 +74,51 @@ export function detectBatchDuplicateSubmissions(
     })
     .filter((s) => s.norm.length >= 50);
 
+  const byTask = new Map<string, typeof prepared>();
+  for (const s of prepared) {
+    const key = s.taskTitle.trim().toLowerCase();
+    const list = byTask.get(key) ?? [];
+    list.push(s);
+    byTask.set(key, list);
+  }
+
   const alerts: DuplicateSubmissionAlert[] = [];
   const seenPairs = new Set<string>();
 
-  for (let i = 0; i < prepared.length; i++) {
-    const a = prepared[i];
-    for (let j = i + 1; j < prepared.length; j++) {
-      const b = prepared[j];
-      if (a.userId === b.userId) continue;
+  for (const group of byTask.values()) {
+    for (let i = 0; i < group.length; i++) {
+      const a = group[i];
+      for (let j = i + 1; j < group.length; j++) {
+        const b = group[j];
+        if (a.userId === b.userId) continue;
 
-      const pairKey = [a.userId, b.userId].sort().join("::") + "::" + a.taskTitle;
-      if (seenPairs.has(pairKey)) continue;
+        const minSize = Math.min(a.shingles.size, b.shingles.size);
+        const maxSize = Math.max(a.shingles.size, b.shingles.size);
+        if (maxSize === 0 || minSize / maxSize < threshold) continue;
 
-      let intersection = 0;
-      for (const s of a.shingles) {
-        if (b.shingles.has(s)) intersection++;
-      }
-      const union = a.shingles.size + b.shingles.size - intersection;
-      const sim = union === 0 ? 0 : intersection / union;
+        const pairKey = [a.userId, b.userId].sort().join("::") + "::" + a.taskTitle;
+        if (seenPairs.has(pairKey)) continue;
 
-      if (sim >= threshold) {
-        seenPairs.add(pairKey);
-        alerts.push({
-          id: `dup-${a.userId}-${b.userId}-${i}-${j}`,
-          studentAName: a.studentName,
-          studentAGithub: a.githubUsername,
-          studentBName: b.studentName,
-          studentBGithub: b.githubUsername,
-          taskTitle: a.taskTitle || b.taskTitle,
-          similarityPct: Math.round(sim * 100),
-          excerpt: a.norm.slice(0, 90),
-        });
+        let intersection = 0;
+        for (const s of a.shingles) {
+          if (b.shingles.has(s)) intersection++;
+        }
+        const union = a.shingles.size + b.shingles.size - intersection;
+        const sim = union === 0 ? 0 : intersection / union;
+
+        if (sim >= threshold) {
+          seenPairs.add(pairKey);
+          alerts.push({
+            id: `dup-${a.userId}-${b.userId}-${i}-${j}`,
+            studentAName: a.studentName,
+            studentAGithub: a.githubUsername,
+            studentBName: b.studentName,
+            studentBGithub: b.githubUsername,
+            taskTitle: a.taskTitle || b.taskTitle,
+            similarityPct: Math.round(sim * 100),
+            excerpt: a.norm.slice(0, 90),
+          });
+        }
       }
     }
   }

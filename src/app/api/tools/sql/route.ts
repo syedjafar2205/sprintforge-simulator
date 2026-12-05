@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { readVerifiedSessionFromRequest } from "../../../../domain/security";
 import { executeSandboxSql } from "../../../../domain/sql-sandbox";
 import {
-  appendStudentSqlStatement,
+  appendStudentSqlStatements,
+  flushPendingPgWrites,
   getStudentToolWorkspace,
   hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
     if (body.action === "reset") {
       if (session.type === "student") {
         resetStudentSqlSandbox(session.id);
+        await flushPendingPgWrites();
       }
       return NextResponse.json({
         ok: true,
@@ -48,9 +50,8 @@ export async function POST(request: Request) {
     const result = executeSandboxSql(body.sql ?? "", persisted);
 
     if (result.ok && session.type === "student" && result.mutatedStatements?.length) {
-      for (const stmt of result.mutatedStatements) {
-        appendStudentSqlStatement(session.id, stmt);
-      }
+      appendStudentSqlStatements(session.id, result.mutatedStatements);
+      await flushPendingPgWrites();
     }
 
     return NextResponse.json(result, { status: result.ok ? 200 : 400 });

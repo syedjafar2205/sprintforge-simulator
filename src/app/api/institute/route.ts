@@ -8,6 +8,7 @@ import {
 import {
   addInstituteMentorNote,
   bulkRegisterStudentsFromCsv,
+  flushPendingPgWrites,
   getInstituteDashboard,
   hydrateStoreFromPostgres,
   resetStudentPasswordByInstitute,
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
       { status: 401 }
     );
   }
-  if (!checkRateLimit(`inst-post:${session.id}`, 60, 60_000)) {
+  if (!checkRateLimit(`inst-get:${session.id}`, 60, 60_000)) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
-  if (!checkRateLimit(`inst-post:${session.id}`, 60, 60_000)) {
+  if (!checkRateLimit(`inst-get:${session.id}`, 60, 60_000)) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }
@@ -107,6 +108,7 @@ export async function POST(request: Request) {
         );
       }
       resetStudentPasswordByInstitute(institutionId, body.studentId, body.newPassword);
+      await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
         dashboard: getInstituteDashboard(institutionId),
@@ -121,6 +123,7 @@ export async function POST(request: Request) {
         );
       }
       const result = bulkRegisterStudentsFromCsv(institutionId, body.csvText);
+      await flushPendingPgWrites();
       return NextResponse.json({
         ...result,
         dashboard: getInstituteDashboard(institutionId),
@@ -136,6 +139,7 @@ export async function POST(request: Request) {
         );
       }
       addInstituteMentorNote(institutionId, body.studentId, cleanNote);
+      await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
         dashboard: getInstituteDashboard(institutionId),
@@ -145,6 +149,7 @@ export async function POST(request: Request) {
     if (body.action === "toggle_exam_holiday") {
       const cleanReason = sanitizeText(body.reason ?? "University Semester Exams", 140);
       toggleInstituteExamHoliday(institutionId, Boolean(body.paused), cleanReason);
+      await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
         dashboard: getInstituteDashboard(institutionId),

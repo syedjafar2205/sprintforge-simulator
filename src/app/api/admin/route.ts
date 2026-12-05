@@ -10,6 +10,7 @@ import {
 import {
   approveInstituteApplication,
   createCommercialInstitution,
+  flushPendingPgWrites,
   getSuperAdminOverview,
   hydrateStoreFromPostgres,
   rejectInstituteApplication,
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
         );
       }
       resetInstitutePasswordByAdmin(body.institutionId, body.newPassword);
+      await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
         overview: getSuperAdminOverview(),
@@ -95,6 +97,7 @@ export async function POST(request: Request) {
       });
       const safe = { ...institution };
       delete safe.adminPasswordHash;
+      await flushPendingPgWrites();
       return NextResponse.json({
         institution: safe,
         overview: getSuperAdminOverview(),
@@ -109,6 +112,7 @@ export async function POST(request: Request) {
         );
       }
       rejectInstituteApplication(body.applicationId);
+      await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
         overview: getSuperAdminOverview(),
@@ -126,6 +130,7 @@ export async function POST(request: Request) {
     });
     const safe = { ...institution };
     delete safe.adminPasswordHash;
+    await flushPendingPgWrites();
     return NextResponse.json(
       { institution: safe, overview: getSuperAdminOverview() },
       { status: 201 }

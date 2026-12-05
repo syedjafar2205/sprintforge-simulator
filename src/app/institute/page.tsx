@@ -89,9 +89,10 @@ interface InstitutePayload {
 export default function InstituteDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<InstitutePayload | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [institutionId, setInstitutionId] = useState("inst-vit");
 
-  useScreenReady(Boolean(data), "Loading Institute Placement Hub...");
+  useScreenReady(Boolean(data || loadError), "Loading Institute Placement Hub...");
 
   // Search, Filters & Pagination (handles 1,000+ students cleanly)
   const [search, setSearch] = useState("");
@@ -112,6 +113,7 @@ export default function InstituteDashboardPage() {
   const [noteText, setNoteText] = useState("");
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [resetPasswordText, setResetPasswordText] = useState("");
+  const [resetFeedback, setResetFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [copiedRecruiterLink, setCopiedRecruiterLink] = useState(false);
   const [interviewRequests, setInterviewRequests] = useState<InterviewRequest[]>([]);
   const [examReason, setExamReason] = useState("University Semester Exams");
@@ -140,6 +142,7 @@ export default function InstituteDashboardPage() {
   async function handleResetStudentPassword(studentId: string) {
     if (!resetPasswordText.trim()) return;
     setBusy(true);
+    setResetFeedback(null);
     try {
       const res = await fetch("/api/institute", {
         method: "POST",
@@ -153,11 +156,14 @@ export default function InstituteDashboardPage() {
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setImportNotice(json.error ?? "Password reset failed");
+        setResetFeedback({ ok: false, msg: json.error ?? "Password reset failed" });
       } else {
+        setResetFeedback({ ok: true, msg: "Student password updated cleanly." });
         setResetTargetId(null);
         setResetPasswordText("");
       }
+    } catch {
+      setResetFeedback({ ok: false, msg: "Network error while resetting password." });
     } finally {
       setBusy(false);
     }
@@ -192,42 +198,69 @@ export default function InstituteDashboardPage() {
   const loadDashboard = useCallback(
     async (
       instId: string,
-      opts?: { q?: string; role?: string; status?: string; p?: number }
+      opts?: { q?: string; role?: string; status?: string; p?: number; signal?: AbortSignal }
     ) => {
-      const params = new URLSearchParams({
-        institutionId: instId,
-        search: opts?.q ?? search,
-        roleFilter: opts?.role ?? roleFilter,
-        statusFilter: opts?.status ?? statusFilter,
-        page: String(opts?.p ?? page),
-        limit: "12",
-      });
-      const res = await fetch(`/api/institute?${params.toString()}`);
-      if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem("sprintforge_institute");
-        router.replace("/?login=required");
-        return;
-      }
-      if (res.ok) {
+      try {
+        const params = new URLSearchParams({
+          institutionId: instId,
+          search: opts?.q ?? search,
+          roleFilter: opts?.role ?? roleFilter,
+          statusFilter: opts?.status ?? statusFilter,
+          page: String(opts?.p ?? page),
+          limit: "12",
+        });
+        const res = await fetch(`/api/institute?${params.toString()}`, {
+          signal: opts?.signal,
+        });
+        if (res.status === 401 || res.status === 403) {
+          localStorage.removeItem("sprintforge_institute");
+          router.replace("/?login=required");
+          return;
+        }
+        if (!res.ok) {
+          setLoadError(`Failed to load dashboard (HTTP ${res.status}).`);
+          return;
+        }
         const json = (await res.json()) as InstitutePayload;
         setData(json);
-      }
-      const reqRes = await fetch("/api/recruiter");
-      if (reqRes.ok) {
-        const reqJson = (await reqRes.json()) as { requests?: InterviewRequest[] };
-        if (reqJson.requests) setInterviewRequests(reqJson.requests);
+        setLoadError(null);
+
+        const reqRes = await fetch("/api/recruiter", { signal: opts?.signal });
+        if (reqRes.ok) {
+          const reqJson = (await reqRes.json()) as { requests?: InterviewRequest[] };
+          if (reqJson.requests) setInterviewRequests(reqJson.requests);
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setLoadError("Network error while loading Institute Hub.");
       }
     },
-    [search, roleFilter, statusFilter, page]
+    [search, roleFilter, statusFilter, page, router]
   );
 
   useEffect(() => {
-    const raw = localStorage.getItem("sprintforge_institute");
-    const inst = raw ? (JSON.parse(raw) as Institution) : null;
+    let inst: Institution | null = null;
+    try {
+      const raw = localStorage.getItem("sprintforge_institute");
+      inst = raw ? (JSON.parse(raw) as Institution) : null;
+    } catch {
+      localStorage.removeItem("sprintforge_institute");
+    }
     const instId = inst?.id ?? "inst-vit";
     setInstitutionId(instId);
-    void loadDashboard(instId);
-  }, [loadDashboard]);
+
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => {
+        void loadDashboard(instId, { signal: controller.signal });
+      },
+      search ? 220 : 0
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [loadDashboard, search]);
 
   function handleSignOut() {
     localStorage.removeItem("sprintforge_institute");
@@ -286,25 +319,31 @@ export default function InstituteDashboardPage() {
     reader.readAsText(file);
   }
 
+  function formatCsvCell(val: string | number): string {
+    const str = String(val ?? "");
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
   async function handleExportPlacementCsv() {
     const res = await fetch(
-      `/api/institute?institutionId=${encodeURIComponent(institutionId)}&limit=100`
+      `/api/institute?institutionId=${encodeURIComponent(institutionId)}&limit=2000`
     );
     if (!res.ok) return;
     const json = (await res.json()) as InstitutePayload;
     const header = "Name,Email,GitHub,Assigned Role,Project,Roles Covered,Completed Tasks,Missed Days,Status,Portfolio URL";
     const rows = json.studentRows.map((r) =>
       [
-        `"${r.user.name}"`,
-        r.user.email,
-        r.user.githubUsername,
-        `"${r.roleName}"`,
-        r.projectNumber,
-        `${r.rolesCovered}/14`,
-        r.completedTasksCount,
-        r.missedCount,
-        r.status,
-        `${window.location.origin}/portfolio/${r.user.githubUsername}`,
+        formatCsvCell(r.user.name),
+        formatCsvCell(r.user.email),
+        formatCsvCell(r.user.githubUsername),
+        formatCsvCell(r.roleName),
+        formatCsvCell(r.projectNumber),
+        formatCsvCell(`${r.rolesCovered}/14`),
+        formatCsvCell(r.completedTasksCount),
+        formatCsvCell(r.missedCount),
+        formatCsvCell(r.status),
+        formatCsvCell(`${window.location.origin}/portfolio/${r.user.githubUsername}`),
       ].join(",")
     );
     const blob = new Blob([[header, ...rows].join("\n")], {
@@ -340,6 +379,19 @@ export default function InstituteDashboardPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (loadError && !data) {
+    return (
+      <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex items-center justify-center p-6">
+        <Card variant="accent" accentColor="coral" className="max-w-md p-6 space-y-3">
+          <p className="text-sm font-extrabold">{loadError}</p>
+          <Button size="sm" variant="primary" onClick={() => void loadDashboard(institutionId)}>
+            Retry Institute Hub
+          </Button>
+        </Card>
+      </div>
+    );
   }
 
   return (
@@ -790,22 +842,29 @@ export default function InstituteDashboardPage() {
                     </Button>
                   </div>
                 ) : resetTargetId === row.user.id ? (
-                  <div className="flex gap-1.5 pt-1">
-                    <Input
-                      type="password"
-                      placeholder="New password (8+ chars, A1)..."
-                      value={resetPasswordText}
-                      onChange={(e) => setResetPasswordText(e.target.value)}
-                      className="!h-8 text-xs"
-                    />
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => void handleResetStudentPassword(row.user.id)}
-                      disabled={busy}
-                    >
-                      Save
-                    </Button>
+                  <div className="space-y-1 pt-1">
+                    <div className="flex gap-1.5">
+                      <Input
+                        type="password"
+                        placeholder="New password (8+ chars, A1)..."
+                        value={resetPasswordText}
+                        onChange={(e) => setResetPasswordText(e.target.value)}
+                        className="!h-8 text-xs"
+                      />
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => void handleResetStudentPassword(row.user.id)}
+                        disabled={busy}
+                      >
+                        Save
+                      </Button>
+                    </div>
+                    {resetFeedback && !resetFeedback.ok && (
+                      <p className="text-[11px] font-bold text-[var(--danger)]">
+                        {resetFeedback.msg}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="flex gap-1.5 pt-1">
@@ -831,6 +890,7 @@ export default function InstituteDashboardPage() {
                       title="Reset Student Password"
                       onClick={() => {
                         setNoteTargetId(null);
+                        setResetFeedback(null);
                         setResetTargetId(row.user.id);
                         setResetPasswordText("");
                       }}

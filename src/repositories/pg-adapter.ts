@@ -177,7 +177,11 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_sf_interview_requests_inst ON sf_interview_requests(institution_code, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_interview_scores_user ON sf_interview_scores(user_id, created_at);`
       )
-      .then(() => undefined);
+      .then(() => undefined)
+      .catch((err) => {
+        globalForPg.__sprintforgePgInit = undefined;
+        throw err;
+      });
   }
   await globalForPg.__sprintforgePgInit;
 }
@@ -325,9 +329,14 @@ export async function upsertNormalizedToolWorkspace(ws: StudentToolWorkspace): P
   }
 }
 
-export async function loadStateFromPostgres(): Promise<PersistedStoreShape | null> {
+export type PostgresLoadResult =
+  | { status: "ok"; state: PersistedStoreShape }
+  | { status: "empty" }
+  | { status: "error" };
+
+export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult> {
   const pool = getPool();
-  if (!pool) return null;
+  if (!pool) return { status: "empty" };
   try {
     await ensureTables(pool);
     const [
@@ -355,7 +364,7 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
     ]);
 
     if (instRes.rows.length === 0 && usersRes.rows.length === 0) {
-      return null;
+      return { status: "empty" };
     }
 
     const hashes = getHashCache();
@@ -396,40 +405,48 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
     }
 
     return {
-      institutions,
-      users,
-      groups,
-      memberships: (colMap.get("memberships") as GroupMembership[]) ?? [],
-      sprints: (colMap.get("sprints") as Sprint[]) ?? [],
-      stories: (colMap.get("stories") as Story[]) ?? [],
-      subtasks: (colMap.get("subtasks") as Subtask[]) ?? [],
-      artifacts: (colMap.get("artifacts") as SubtaskArtifact[]) ?? [],
-      standups: (colMap.get("standups") as Standup[]) ?? [],
-      feedbacks: (colMap.get("feedbacks") as MentorFeedback[]) ?? [],
-      studentProgress,
-      notifications: (colMap.get("notifications") as AppNotification[]) ?? [],
-      instituteApplications:
-        (colMap.get("instituteApplications") as InstituteApplication[]) ?? [],
-      squadMessages:
-        normalizedMessages.length > 0
-          ? normalizedMessages
-          : (colMap.get("squadMessages") as SquadMessage[]) ?? [],
-      toolWorkspaces:
-        Object.keys(normalizedTools).length > 0
-          ? normalizedTools
-          : (colMap.get("toolWorkspaces") as Record<string, StudentToolWorkspace>) ?? {},
-      interviewScores:
-        normalizedScores.length > 0
-          ? normalizedScores
-          : (colMap.get("interviewScores") as InterviewScoreRecord[]) ?? [],
-      interviewRequests:
-        normalizedRequests.length > 0
-          ? normalizedRequests
-          : (colMap.get("interviewRequests") as InterviewRequest[]) ?? [],
+      status: "ok",
+      state: {
+        institutions,
+        users,
+        groups,
+        memberships: (colMap.get("memberships") as GroupMembership[]) ?? [],
+        sprints: (colMap.get("sprints") as Sprint[]) ?? [],
+        stories: (colMap.get("stories") as Story[]) ?? [],
+        subtasks: (colMap.get("subtasks") as Subtask[]) ?? [],
+        artifacts: (colMap.get("artifacts") as SubtaskArtifact[]) ?? [],
+        standups: (colMap.get("standups") as Standup[]) ?? [],
+        feedbacks: (colMap.get("feedbacks") as MentorFeedback[]) ?? [],
+        studentProgress,
+        notifications: (colMap.get("notifications") as AppNotification[]) ?? [],
+        instituteApplications:
+          (colMap.get("instituteApplications") as InstituteApplication[]) ?? [],
+        squadMessages:
+          normalizedMessages.length > 0
+            ? normalizedMessages
+            : (colMap.get("squadMessages") as SquadMessage[]) ?? [],
+        toolWorkspaces:
+          Object.keys(normalizedTools).length > 0
+            ? normalizedTools
+            : (colMap.get("toolWorkspaces") as Record<string, StudentToolWorkspace>) ?? {},
+        interviewScores:
+          normalizedScores.length > 0
+            ? normalizedScores
+            : (colMap.get("interviewScores") as InterviewScoreRecord[]) ?? [],
+        interviewRequests:
+          normalizedRequests.length > 0
+            ? normalizedRequests
+            : (colMap.get("interviewRequests") as InterviewRequest[]) ?? [],
+      },
     };
   } catch {
-    return null;
+    return { status: "error" };
   }
+}
+
+export async function loadStateFromPostgres(): Promise<PersistedStoreShape | null> {
+  const res = await loadStateFromPostgresResult();
+  return res.status === "ok" ? res.state : null;
 }
 
 async function runBatchKeyValueUpsert(
@@ -524,19 +541,6 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
       ["notifications", state.notifications],
       ["instituteApplications", state.instituteApplications ?? []],
     ];
-    // Preserve optional collections only if not yet stored or changed
-    if (state.squadMessages && !hashes.has("col:squadMessages")) {
-      collectionPairs.push(["squadMessages", state.squadMessages]);
-    }
-    if (state.toolWorkspaces && !hashes.has("col:toolWorkspaces")) {
-      collectionPairs.push(["toolWorkspaces", state.toolWorkspaces]);
-    }
-    if (state.interviewScores && !hashes.has("col:interviewScores")) {
-      collectionPairs.push(["interviewScores", state.interviewScores]);
-    }
-    if (state.interviewRequests && !hashes.has("col:interviewRequests")) {
-      collectionPairs.push(["interviewRequests", state.interviewRequests]);
-    }
 
     const dirtyCollections = selectDirtyEntries(
       collectionPairs.map(([key, data]) => ({ cacheKey: `col:${key}`, item: data })),
@@ -569,6 +573,10 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
   const next = prev.then(() => flushDiffedStateToPostgres(state));
   globalForPg.__sprintforgePgWriteQueue = next.catch(() => undefined);
   await next;
+}
+
+export async function flushPgWrites(): Promise<void> {
+  await (globalForPg.__sprintforgePgWriteQueue ?? Promise.resolve());
 }
 
 export interface ScopedStudentSnapshot {

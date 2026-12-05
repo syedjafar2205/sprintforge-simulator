@@ -6,8 +6,10 @@ import {
 } from "../../../domain/security";
 import {
   closeActiveSprint,
+  flushPendingPgWrites,
   getGroupWorkspace,
   hydrateStoreFromPostgres,
+  listUsers,
   submitSprintDemo,
 } from "../../../repositories/store";
 
@@ -19,8 +21,24 @@ export async function GET(request: Request) {
   }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId") ?? "group-alpha";
+  const caller =
+    session.type === "student"
+      ? listUsers().find((u) => u.id === session.id)
+      : null;
+  const callerInstId =
+    session.type === "institute"
+      ? session.id
+      : caller?.institutionId;
   try {
     const ws = getGroupWorkspace(groupId);
+    if (
+      session.type !== "superadmin" &&
+      callerInstId &&
+      ws.group.institutionId !== callerInstId &&
+      !ws.group.isOpenTeam
+    ) {
+      return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
+    }
     return NextResponse.json({
       ...ws,
       users: ws.users.map((u) => ({
@@ -58,6 +76,23 @@ export async function POST(request: Request) {
     if (!body.groupId) {
       return NextResponse.json({ error: "groupId required" }, { status: 400 });
     }
+    const caller =
+      session.type === "student"
+        ? listUsers().find((u) => u.id === session.id)
+        : null;
+    const callerInstId =
+      session.type === "institute"
+        ? session.id
+        : caller?.institutionId;
+    const targetWs = getGroupWorkspace(body.groupId);
+    if (
+      session.type !== "superadmin" &&
+      callerInstId &&
+      targetWs.group.institutionId !== callerInstId &&
+      !targetWs.group.isOpenTeam
+    ) {
+      return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
+    }
     if (body.action === "submit_demo") {
       if (body.demoUrl && !isSafeHttpsUrl(body.demoUrl)) {
         return NextResponse.json(
@@ -72,12 +107,14 @@ export async function POST(request: Request) {
         retroImprove: sanitizeText(body.retroImprove ?? "", 1000),
         submittedBy: session.id,
       });
+      await flushPendingPgWrites();
       return NextResponse.json({ sprint });
     }
     if (body.action !== "close") {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
     const result = closeActiveSprint(body.groupId);
+    await flushPendingPgWrites();
     return NextResponse.json(result);
   } catch (err) {
     return NextResponse.json(

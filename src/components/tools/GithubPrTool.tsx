@@ -354,7 +354,8 @@ export function GithubPrTool({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleAddComment(`Reviewer (You): ${newPrComment}`);
+                if (!newPrComment.trim()) return;
+                handleAddComment(`Reviewer (You): ${newPrComment.trim()}`);
                 setNewPrComment("");
               }}
               className="flex gap-2"

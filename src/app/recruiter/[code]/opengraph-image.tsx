@@ -42,6 +42,7 @@ export default async function Image({
           </div>
           <div
             style={{
+              display: "flex",
               backgroundColor: "#33322e",
               border: "3px solid #d8f878",
               padding: "10px 20px",
@@ -49,7 +50,7 @@ export default async function Image({
               fontWeight: 800,
             }}
           >
-            COHORT {code.toUpperCase()}
+            {`COHORT ${code.toUpperCase()}`}
           </div>
         </div>
 

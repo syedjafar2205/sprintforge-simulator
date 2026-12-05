@@ -16,7 +16,7 @@ export interface PostmanToolProps {
   resTab: "body" | "headers";
   setResTab: (t: "body" | "headers") => void;
   apiResponse: { status: number; time: string; size: string; body: string } | null;
-  onRunApi: (overrideUrl?: string, overrideMethod?: "GET" | "POST" | "PUT") => void;
+  onRunApi: (overrideUrl?: string, overrideMethod?: "GET" | "POST" | "PUT", overrideBody?: string) => void;
   copyWithNotice: (text: string, label: string) => void;
 }
 
@@ -110,8 +110,8 @@ export function PostmanTool({
               onClick={() => {
                 setHttpMethod(c.method);
                 setApiEndpoint(c.url);
-                if (c.body) setReqBody(c.body);
-                onRunApi(c.url, c.method);
+                if (c.body !== undefined) setReqBody(c.body);
+                onRunApi(c.url, c.method, c.body);
               }}
               className="w-full text-left rounded border border-[#333] bg-[#262626] hover:border-[#FF6C37] px-2.5 py-2 flex items-center gap-2"
             >
@@ -261,7 +261,22 @@ export function PostmanTool({
                         : "text-[#6BDD9A] font-bold"
                     }
                   >
-                    {apiResponse.status} {apiResponse.status >= 400 ? "Bad Request" : "OK"}
+                    {apiResponse.status}{" "}
+                    {apiResponse.status === 201
+                      ? "Created"
+                      : apiResponse.status === 204
+                        ? "No Content"
+                        : apiResponse.status === 400
+                          ? "Bad Request"
+                          : apiResponse.status === 401
+                            ? "Unauthorized"
+                            : apiResponse.status === 403
+                              ? "Forbidden"
+                              : apiResponse.status === 404
+                                ? "Not Found"
+                                : apiResponse.status >= 500
+                                  ? "Server Error"
+                                  : "OK"}
                   </span>
                   <span className="text-[#9E9E9E]">{apiResponse.time}</span>
                   <span className="text-[#9E9E9E]">{apiResponse.size}</span>

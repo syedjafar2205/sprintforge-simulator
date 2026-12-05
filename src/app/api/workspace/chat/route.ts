@@ -4,6 +4,7 @@ import {
   sanitizeText,
 } from "../../../../domain/security";
 import {
+  flushPendingPgWrites,
   getPrimaryGroupIdForStudent,
   getStudentDailyWorkspace,
   hydrateStoreFromPostgres,
@@ -95,6 +96,7 @@ export async function POST(request: Request) {
       });
     }
 
+    await flushPendingPgWrites();
     return NextResponse.json({
       userMessage: userMsg,
       replyMessage: replyMsg,

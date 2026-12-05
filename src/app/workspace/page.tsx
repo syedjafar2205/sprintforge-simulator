@@ -111,10 +111,13 @@ function StrictRoleDailyWorkspaceContent() {
       ? tabParam
       : "daily";
   const [data, setData] = useState<DailyWorkspacePayload | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
 
-  useScreenReady(Boolean(data), "Loading your role workspace...");
+  useScreenReady(Boolean(data || loadError), "Loading your role workspace...");
   const [selectedSubItemId, setSelectedSubItemId] = useState<string | null>(null);
+  const [activeGroupId, setActiveGroupId] = useState("group-alpha");
+  const [activeSprintId, setActiveSprintId] = useState("sp-group-alpha-1");
   const [notes, setNotes] = useState("");
   const [pastedChars, setPastedChars] = useState(0);
   const [typedChars, setTypedChars] = useState(0);
@@ -164,55 +167,115 @@ function StrictRoleDailyWorkspaceContent() {
     }
   }, [searchParams]);
 
+  const selectTaskAndDefaultSubItem = useCallback((task: DailyTask | null) => {
+    setSelectedTask(task);
+    setSelectedSubItemId(
+      task?.subItems.find((si) => si.status !== "completed")?.id ?? null
+    );
+  }, []);
+
   const loadWorkspace = useCallback(async () => {
-    const res = await fetch("/api/daily");
-    if (res.status === 401 || res.status === 403) {
-      localStorage.removeItem("sprintforge_user");
-      router.replace("/?login=required");
-      return;
-    }
-    if (res.ok) {
+    setLoadError(null);
+    let currentUserId = "";
+    try {
+      const res = await fetch("/api/daily");
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("sprintforge_user");
+        router.replace("/?login=required");
+        return;
+      }
+      if (!res.ok) {
+        setLoadError(`Workspace failed to load (HTTP ${res.status}).`);
+        return;
+      }
       const json = (await res.json()) as DailyWorkspacePayload;
+      currentUserId = json.user.id;
       setData(json);
       const firstActionable =
         json.dailyState.missedTasks[0] ??
         (json.dailyState.todayTask?.status !== "completed"
           ? json.dailyState.todayTask
           : null);
-      setSelectedTask(firstActionable);
-      setSelectedSubItemId(
-        firstActionable?.subItems.find((si) => si.status !== "completed")?.id ?? null
-      );
-    }
-    const gRes = await fetch("/api/sprints?groupId=group-alpha");
-    if (gRes.ok) {
-      const gJson = (await gRes.json()) as { standups?: Standup[]; users?: User[] };
-      setStandups(gJson.standups ?? []);
-      setSquadUsers(gJson.users ?? []);
-    }
-    const tRes = await fetch("/api/tools/state");
-    if (tRes.ok) {
-      const tJson = (await tRes.json()) as {
-        workspace?: {
-          jiraCol?: string;
-          jiraPriority?: string;
-          jiraPoints?: number;
-          jiraAcChecked?: boolean[];
-          cmsLocale?: string;
-          cmsStatus?: string;
-          prApproved?: boolean;
-          prMerged?: boolean;
-          sentryResolved?: boolean;
-          sqlStatements?: string[];
+      selectTaskAndDefaultSubItem(firstActionable);
+
+      let resolvedGroupId = "group-alpha";
+      try {
+        const groupsRes = await fetch("/api/groups");
+        if (groupsRes.ok) {
+          const groupsJson = (await groupsRes.json()) as {
+            groups?: Array<{
+              id: string;
+              memberships?: Array<{ userId: string }>;
+            }>;
+          };
+          const matched =
+            groupsJson.groups?.find((g) =>
+              g.memberships?.some((m) => m.userId === currentUserId)
+            ) ?? groupsJson.groups?.[0];
+          if (matched?.id) {
+            resolvedGroupId = matched.id;
+          }
+        }
+      } catch {
+        // fallback to default group-alpha
+      }
+      setActiveGroupId(resolvedGroupId);
+
+      const gRes = await fetch(`/api/sprints?groupId=${encodeURIComponent(resolvedGroupId)}`);
+      if (gRes.ok) {
+        const gJson = (await gRes.json()) as {
+          activeSprint?: { id: string } | null;
+          sprints?: Array<{ id: string }>;
+          standups?: Standup[];
+          users?: User[];
         };
-      };
-      setToolState(tJson.workspace ?? null);
+        setStandups(gJson.standups ?? []);
+        setSquadUsers(gJson.users ?? []);
+        const spId =
+          gJson.activeSprint?.id ??
+          gJson.sprints?.[0]?.id ??
+          `sp-${resolvedGroupId}-1`;
+        setActiveSprintId(spId);
+      }
+      const tRes = await fetch("/api/tools/state");
+      if (tRes.ok) {
+        const tJson = (await tRes.json()) as {
+          workspace?: {
+            jiraCol?: string;
+            jiraPriority?: string;
+            jiraPoints?: number;
+            jiraAcChecked?: boolean[];
+            cmsLocale?: string;
+            cmsStatus?: string;
+            prApproved?: boolean;
+            prMerged?: boolean;
+            sentryResolved?: boolean;
+            sqlStatements?: string[];
+          };
+        };
+        setToolState(tJson.workspace ?? null);
+      }
+    } catch {
+      setLoadError("Network error while loading your workspace.");
     }
-  }, [router]);
+  }, [router, selectTaskAndDefaultSubItem]);
 
   useEffect(() => {
     void loadWorkspace();
   }, [loadWorkspace]);
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-[var(--paper)] flex items-center justify-center p-6">
+        <Card variant="accent" accentColor="coral" className="max-w-md p-6 space-y-3">
+          <p className="text-sm font-extrabold">{loadError}</p>
+          <Button size="sm" variant="primary" onClick={() => void loadWorkspace()}>
+            Retry Workspace
+          </Button>
+        </Card>
+      </div>
+    );
+  }
 
   if (!data) {
     return <div className="min-h-screen bg-[var(--paper)]" aria-hidden="true" />;
@@ -352,6 +415,7 @@ function StrictRoleDailyWorkspaceContent() {
         setData(body.workspace);
         if (body.evaluation?.passed) {
           setNotes("");
+          setPrUrl("");
           setPastedChars(0);
           setTypedChars(0);
           setIdeSyncCount(0);
@@ -360,10 +424,7 @@ function StrictRoleDailyWorkspaceContent() {
             (body.workspace.dailyState.todayTask?.status !== "completed"
               ? body.workspace.dailyState.todayTask
               : null);
-          setSelectedTask(nextActionable);
-          setSelectedSubItemId(
-            nextActionable?.subItems.find((si) => si.status !== "completed")?.id ?? null
-          );
+          selectTaskAndDefaultSubItem(nextActionable);
         }
       }
     } finally {
@@ -392,7 +453,7 @@ function StrictRoleDailyWorkspaceContent() {
           (body.workspace.dailyState.todayTask?.status !== "completed"
             ? body.workspace.dailyState.todayTask
             : null);
-        setSelectedTask(nextActionable);
+        selectTaskAndDefaultSubItem(nextActionable);
       } else if (body.error) {
         setBannerMsg(body.error);
       }
@@ -426,7 +487,7 @@ function StrictRoleDailyWorkspaceContent() {
           (body.workspace.dailyState.todayTask?.status !== "completed"
             ? body.workspace.dailyState.todayTask
             : null);
-        setSelectedTask(nextActionable);
+        selectTaskAndDefaultSubItem(nextActionable);
       }
     } finally {
       setBusy(false);
@@ -609,7 +670,7 @@ function StrictRoleDailyWorkspaceContent() {
 
         {viewTab === "standups" ? (
           <StandupPanel
-            sprintId="sp-group-alpha-1"
+            sprintId={activeSprintId}
             standups={standups}
             users={squadUsers}
             activeUserId={user.id}
@@ -727,7 +788,7 @@ function StrictRoleDailyWorkspaceContent() {
                       key={t.id}
                       type="button"
                       onClick={() => {
-                        setSelectedTask(t);
+                        selectTaskAndDefaultSubItem(t);
                         setEvalResult(null);
                       }}
                       className={`card-flat press w-full text-left p-3 space-y-1 ${
@@ -763,7 +824,7 @@ function StrictRoleDailyWorkspaceContent() {
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedTask(dailyState.todayTask);
+                    selectTaskAndDefaultSubItem(dailyState.todayTask);
                     setEvalResult(null);
                   }}
                   className={`card-flat press w-full text-left p-3.5 space-y-1.5 ${

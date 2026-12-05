@@ -1,7 +1,62 @@
+import crypto from "crypto";
+
 /**
  * Security utilities: XSS sanitization, safe HTTPS URL validation,
- * and lightweight in-memory API rate limiting.
+ * scrypt password hashing, signed session tokens, and rate limiting.
  */
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 32).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const [salt, key] = storedHash.split(":");
+  if (!salt || !key) return false;
+  const derived = crypto.scryptSync(password, salt, 32);
+  const keyBuf = Buffer.from(key, "hex");
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+const SESSION_SECRET =
+  process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
+
+export function signSessionToken(payload: {
+  id: string;
+  type: "student" | "institute";
+}): string {
+  const data = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", SESSION_SECRET)
+    .update(data)
+    .digest("base64url");
+  return `${data}.${sig}`;
+}
+
+export function verifySessionToken(
+  token: string
+): { id: string; type: "student" | "institute" } | null {
+  const [data, sig] = token.split(".");
+  if (!data || !sig) return null;
+  const expected = crypto
+    .createHmac("sha256", SESSION_SECRET)
+    .update(data)
+    .digest("base64url");
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+    return null;
+  }
+  try {
+    return JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as {
+      id: string;
+      type: "student" | "institute";
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function sanitizeText(input: string, maxLength = 4000): string {
   return input

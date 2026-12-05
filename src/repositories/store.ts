@@ -1,4 +1,7 @@
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import { hashPassword, verifyPassword } from "../domain/security";
 import {
   getSprintBlueprint,
   instantiateSprintStories,
@@ -21,6 +24,7 @@ import {
   submitStudentDailyWork,
 } from "../domain/progression";
 import type {
+  AppNotification,
   CiStatus,
   Group,
   GroupMembership,
@@ -58,6 +62,7 @@ interface StoreState {
   standups: Standup[];
   feedbacks: MentorFeedback[];
   studentProgress: Record<string, StudentProgress>;
+  notifications: AppNotification[];
 }
 
 function createSeedState(): StoreState {
@@ -238,20 +243,83 @@ function createSeedState(): StoreState {
     standups,
     feedbacks,
     studentProgress: {},
+    notifications: [
+      {
+        id: "notif-1",
+        userId: "u-fe-1",
+        title: "Welcome to Squad #1",
+        message: "PO finalized acceptance criteria for Sprint 1. Ready for your work!",
+        read: false,
+        createdAt: "2026-12-05T09:00:00Z",
+      },
+    ],
   };
 }
 
 const globalForStore = globalThis as unknown as { __sprintSimStore?: StoreState };
+const DB_FILE = path.join(process.cwd(), ".data", "sprintforge-db.json");
+const IS_TEST = Boolean(process.env.VITEST);
+
+function persistState(state: StoreState): void {
+  if (IS_TEST) return;
+  try {
+    fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+    fs.writeFileSync(DB_FILE, JSON.stringify(state, null, 2), "utf8");
+  } catch {
+    // Non-fatal in read-only environments
+  }
+}
 
 function getState(): StoreState {
   if (!globalForStore.__sprintSimStore) {
-    globalForStore.__sprintSimStore = createSeedState();
+    if (!IS_TEST && fs.existsSync(DB_FILE)) {
+      try {
+        const raw = fs.readFileSync(DB_FILE, "utf8");
+        globalForStore.__sprintSimStore = JSON.parse(raw) as StoreState;
+      } catch {
+        globalForStore.__sprintSimStore = createSeedState();
+      }
+    } else {
+      globalForStore.__sprintSimStore = createSeedState();
+    }
   }
   return globalForStore.__sprintSimStore;
 }
 
 export function resetStoreForTests(): void {
   globalForStore.__sprintSimStore = createSeedState();
+}
+
+export function pushNotification(
+  userId: string,
+  title: string,
+  message: string
+): AppNotification {
+  const state = getState();
+  const notif: AppNotification = {
+    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    userId,
+    title,
+    message,
+    read: false,
+    createdAt: new Date().toISOString(),
+  };
+  state.notifications = [notif, ...(state.notifications ?? [])].slice(0, 50);
+  persistState(state);
+  return notif;
+}
+
+export function listNotifications(userId: string): AppNotification[] {
+  return (getState().notifications ?? []).filter((n) => n.userId === userId);
+}
+
+export function markNotificationsRead(userId: string): AppNotification[] {
+  const state = getState();
+  state.notifications = (state.notifications ?? []).map((n) =>
+    n.userId === userId ? { ...n, read: true } : n
+  );
+  persistState(state);
+  return listNotifications(userId);
 }
 
 export function listGroups(): Group[] {
@@ -327,6 +395,14 @@ export function submitStudentDailyTask(
     subItemId
   );
   state.studentProgress[userId] = result.progress;
+  if (result.advancedTo) {
+    pushNotification(
+      userId,
+      `Advanced to Project ${result.advancedTo.projectNumber} · Sprint ${result.advancedTo.sprintNumber}`,
+      `Your active role is now ${ROLE_CATALOG[result.advancedTo.roleId].name}.`
+    );
+  }
+  persistState(state);
   return {
     ...result,
     workspace: getStudentDailyWorkspace(userId),
@@ -375,6 +451,7 @@ export function registerStudent(input: {
   email: string;
   institutionCode: string;
   githubUsername?: string;
+  password?: string;
 }): {
   user: User;
   institution: Institution;
@@ -411,10 +488,11 @@ export function registerStudent(input: {
     college: institution.name,
     institutionId: institution.id,
     graduationYear: 2027,
+    passwordHash: input.password ? hashPassword(input.password) : undefined,
   };
   state.users.push(user);
 
-  // Auto-Squad Partitioning (7-8 members max per squad, unique project per team)
+  // Auto-Squad Partitioning (14 members max per squad, unique project per team)
   const instGroups = state.groups.filter((g) => g.institutionId === institution.id);
   let targetGroup = instGroups.find((g) => {
     const seatsTaken = state.memberships.filter(
@@ -450,6 +528,12 @@ export function registerStudent(input: {
 
   const assignedRole = availableRole?.roleId ?? "frontend";
   joinGroupWithRole(targetGroup.id, user.id, assignedRole);
+  pushNotification(
+    user.id,
+    `Assigned to ${targetGroup.name}`,
+    `Your Phase 1 role is ${ROLE_CATALOG[assignedRole].name}.`
+  );
+  persistState(state);
 
   return {
     user,
@@ -459,7 +543,7 @@ export function registerStudent(input: {
   };
 }
 
-export function loginStudent(email: string): User {
+export function loginStudent(email: string, password?: string): User {
   const state = getState();
   const user = state.users.find(
     (u) =>
@@ -468,6 +552,9 @@ export function loginStudent(email: string): User {
   );
   if (!user) {
     throw new Error("No registered student found with that email. Please register first.");
+  }
+  if (user.passwordHash && (!password || !verifyPassword(password, user.passwordHash))) {
+    throw new Error("Incorrect password.");
   }
   return user;
 }

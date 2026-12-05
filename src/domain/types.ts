@@ -55,8 +55,18 @@ export interface User {
   college: string;
   institutionId?: string;
   graduationYear: number;
+  passwordHash?: string;
   isDemoAdvanceEnabled?: boolean;
   isSandboxTester?: boolean;
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
 }
 
 export type DailyTaskStatus = "locked" | "pending" | "missed" | "completed";

@@ -186,8 +186,11 @@ function CompanyToolsContent() {
     "SELECT id, title, stock, price_paise FROM products WHERE stock = 0 LIMIT 5;"
   );
   const [sqlResult, setSqlResult] = useState<{
-    plan: string;
+    ok?: boolean;
+    error?: string;
+    plan?: string;
     latency: string;
+    columns?: string[];
     rows: Array<Record<string, string | number>>;
   } | null>(null);
 
@@ -237,19 +240,21 @@ function CompanyToolsContent() {
     ? `${ws.projectTrack.id.toUpperCase().slice(0, 4)}-P${ws.progress.projectNumber}S${ws.progress.sprintNumber}`
     : "SHOP-P1S1";
 
-  function handleRunSql(override?: string) {
-    const q = (override ?? sqlQuery).toLowerCase();
-    const isIndexed = q.includes("index") || q.includes("id =") || q.includes("stock");
-    setSqlResult({
-      plan: isIndexed
-        ? "Index Scan using idx_products_stock (cost=0.14..8.32 rows=2)"
-        : "Seq Scan on products (cost=0.00..48210.00 rows=1200000) — Consider adding an index!",
-      latency: isIndexed ? "1.8 ms" : "412.4 ms",
-      rows: [
-        { id: "prod_101", title: "Mechanical Keyboard", stock: 0, price_paise: 249900 },
-        { id: "prod_108", title: "USB-C Hub 7-in-1", stock: 0, price_paise: 129900 },
-      ],
+  async function handleRunSql(override?: string) {
+    const res = await fetch("/api/tools/sql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sql: override ?? sqlQuery }),
     });
+    const data = (await res.json()) as {
+      ok: boolean;
+      error?: string;
+      plan?: string;
+      latency: string;
+      columns?: string[];
+      rows: Array<Record<string, string | number>>;
+    };
+    setSqlResult(data);
   }
 
   function handleRunApi(overrideUrl?: string, overrideMethod?: "GET" | "POST" | "PUT") {
@@ -872,32 +877,38 @@ function CompanyToolsContent() {
 
                 {sqlResult && (
                   <div className="space-y-2 pt-2 border-t border-[#334155]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                      <span className="text-[#6EE7B7]">{sqlResult.plan}</span>
-                      <span className="text-[#FDE047]">Latency: {sqlResult.latency}</span>
-                    </div>
-                    <div className="overflow-x-auto rounded border border-[#334155]">
-                      <table className="w-full text-left text-xs font-mono">
-                        <thead className="bg-[#1E293B] text-[#94A3B8]">
-                          <tr>
-                            <th className="p-2">id</th>
-                            <th className="p-2">title</th>
-                            <th className="p-2">stock</th>
-                            <th className="p-2">price_paise</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sqlResult.rows.map((r) => (
-                            <tr key={String(r.id)} className="border-t border-[#334155]">
-                              <td className="p-2">{r.id}</td>
-                              <td className="p-2">{r.title}</td>
-                              <td className="p-2">{r.stock}</td>
-                              <td className="p-2">{r.price_paise}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    {sqlResult.error ? (
+                      <div className="rounded bg-[#7F1D1D] text-[#FECACA] p-2.5 text-xs font-mono">
+                        {sqlResult.error}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                          <span className="text-[#6EE7B7]">{sqlResult.plan}</span>
+                          <span className="text-[#FDE047]">Latency: {sqlResult.latency}</span>
+                        </div>
+                        <div className="overflow-x-auto rounded border border-[#334155]">
+                          <table className="w-full text-left text-xs font-mono">
+                            <thead className="bg-[#1E293B] text-[#94A3B8]">
+                              <tr>
+                                {(sqlResult.columns ?? Object.keys(sqlResult.rows[0] ?? {})).map((col) => (
+                                  <th key={col} className="p-2">{col}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {sqlResult.rows.map((r, idx) => (
+                                <tr key={idx} className="border-t border-[#334155]">
+                                  {(sqlResult.columns ?? Object.keys(r)).map((col) => (
+                                    <td key={col} className="p-2">{r[col]}</td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

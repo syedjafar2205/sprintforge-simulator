@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Award, CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
 import { AppShell } from "../../../components/jellykit/AppShell";
+import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { Card, Label, Mark } from "../../../components/jellykit/ui";
 import { getPortfolioByUsername } from "../../../repositories/store";
 
@@ -50,6 +51,9 @@ export default async function PortfolioPage({
                 @{portfolio.user.githubUsername} · {portfolio.user.college} (Class
                 of {portfolio.user.graduationYear})
               </p>
+              <div className="pt-2">
+                <PortfolioActions username={portfolio.user.githubUsername} />
+              </div>
             </div>
 
             <div className="card p-4 text-center min-w-[160px]">

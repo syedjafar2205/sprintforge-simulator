@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { signSessionToken } from "../../../domain/security";
+import type { User } from "../../../domain/types";
 import {
   listInstitutions,
   listUsers,
@@ -7,9 +9,15 @@ import {
   registerStudent,
 } from "../../../repositories/store";
 
+function stripPassword(user: User): Omit<User, "passwordHash"> {
+  const safe = { ...user };
+  delete safe.passwordHash;
+  return safe;
+}
+
 export async function GET() {
   return NextResponse.json({
-    users: listUsers(),
+    users: listUsers().map(stripPassword),
     institutions: listInstitutions(),
   });
 }
@@ -20,6 +28,7 @@ export async function POST(request: Request) {
       action: "register_student" | "login_student" | "login_institute";
       name?: string;
       email?: string;
+      password?: string;
       githubUsername?: string;
       institutionCode?: string;
       adminEmail?: string;
@@ -37,16 +46,32 @@ export async function POST(request: Request) {
         email: body.email,
         institutionCode: body.institutionCode,
         githubUsername: body.githubUsername,
+        password: body.password,
       });
-      return NextResponse.json(result, { status: 201 });
+      const res = NextResponse.json(
+        { ...result, user: stripPassword(result.user) },
+        { status: 201 }
+      );
+      res.cookies.set(
+        "sprintforge_session",
+        signSessionToken({ id: result.user.id, type: "student" }),
+        { httpOnly: true, sameSite: "lax", path: "/" }
+      );
+      return res;
     }
 
     if (body.action === "login_student") {
       if (!body.email) {
         return NextResponse.json({ error: "Email is required" }, { status: 400 });
       }
-      const user = loginStudent(body.email);
-      return NextResponse.json({ user });
+      const user = loginStudent(body.email, body.password);
+      const res = NextResponse.json({ user: stripPassword(user) });
+      res.cookies.set(
+        "sprintforge_session",
+        signSessionToken({ id: user.id, type: "student" }),
+        { httpOnly: true, sameSite: "lax", path: "/" }
+      );
+      return res;
     }
 
     if (body.action === "login_institute") {
@@ -60,7 +85,13 @@ export async function POST(request: Request) {
         code: body.institutionCode,
         adminEmail: body.adminEmail,
       });
-      return NextResponse.json({ institution });
+      const res = NextResponse.json({ institution });
+      res.cookies.set(
+        "sprintforge_session",
+        signSessionToken({ id: institution.id, type: "institute" }),
+        { httpOnly: true, sameSite: "lax", path: "/" }
+      );
+      return res;
     }
 
     return NextResponse.json({ error: "Invalid auth action" }, { status: 400 });

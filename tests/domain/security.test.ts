@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   checkRateLimit,
+  hashPassword,
   isSafeHttpsUrl,
   sanitizeText,
+  signSessionToken,
+  verifyPassword,
+  verifySessionToken,
 } from "../../src/domain/security";
 
 describe("Application security hardening", () => {
@@ -24,5 +28,15 @@ describe("Application security hardening", () => {
     expect(checkRateLimit(key, 2, 60_000)).toBe(true);
     expect(checkRateLimit(key, 2, 60_000)).toBe(true);
     expect(checkRateLimit(key, 2, 60_000)).toBe(false);
+  });
+
+  it("hashes passwords with scrypt and signs/verifies session tokens", () => {
+    const hash = hashPassword("MySecret123!");
+    expect(verifyPassword("MySecret123!", hash)).toBe(true);
+    expect(verifyPassword("WrongPass", hash)).toBe(false);
+
+    const token = signSessionToken({ id: "u-1", type: "student" });
+    expect(verifySessionToken(token)).toEqual({ id: "u-1", type: "student" });
+    expect(verifySessionToken(`${token}tampered`)).toBeNull();
   });
 });

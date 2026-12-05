@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, Kanban, Layers, Map, Menu, Wrench, X } from "lucide-react";
+import { Award, Bell, Kanban, Layers, Map, Menu, Wrench, X } from "lucide-react";
+import type { AppNotification, User } from "../../domain/types";
 import { Label, Mark, ThemeToggle } from "./ui";
 
 export interface AppShellProps {
@@ -31,6 +32,39 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("sprintforge_user");
+    const userId = saved ? (JSON.parse(saved) as User).id : "u-fe-1";
+    void fetch(`/api/notifications?userId=${encodeURIComponent(userId)}`)
+      .then((r) => r.json())
+      .then((d: { notifications?: AppNotification[] }) =>
+        setNotifications(d.notifications ?? [])
+      )
+      .catch(() => {});
+  }, [pathname]);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  async function handleToggleNotif() {
+    const next = !notifOpen;
+    setNotifOpen(next);
+    if (next && unreadCount > 0) {
+      const saved = localStorage.getItem("sprintforge_user");
+      const userId = saved ? (JSON.parse(saved) as User).id : "u-fe-1";
+      const res = await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) {
+        const d = (await res.json()) as { notifications?: AppNotification[] };
+        setNotifications(d.notifications ?? []);
+      }
+    }
+  }
 
   const navItems = [
     { href: "/", label: "Lobby", icon: Layers, color: "yellow" },
@@ -174,8 +208,39 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0 relative">
             {headerRight}
+            <button
+              type="button"
+              onClick={() => void handleToggleNotif()}
+              className="btn press !h-9 !px-2.5 relative"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="ml-1 rounded-full bg-[var(--danger)] text-white px-1.5 text-[10px] font-black">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+            {notifOpen && (
+              <div className="card absolute right-0 top-12 w-72 p-3 space-y-2 z-50">
+                <Label>Notifications</Label>
+                {notifications.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-3)]">No notifications yet.</p>
+                ) : (
+                  notifications.slice(0, 5).map((n) => (
+                    <div
+                      key={n.id}
+                      className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper)] p-2 text-xs space-y-0.5"
+                    >
+                      <p className="font-extrabold">{n.title}</p>
+                      <p className="text-[var(--ink-2)]">{n.message}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
             <ThemeToggle />
           </div>
         </header>

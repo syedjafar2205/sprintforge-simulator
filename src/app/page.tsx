@@ -39,6 +39,7 @@ export default function LobbyPage() {
   // Student Register / Login fields
   const [studentName, setStudentName] = useState("");
   const [studentEmail, setStudentEmail] = useState("");
+  const [studentPassword, setStudentPassword] = useState("");
   const [studentGithub, setStudentGithub] = useState("");
   const [studentInstCode, setStudentInstCode] = useState("VIT-2026");
 
@@ -89,6 +90,7 @@ export default function LobbyPage() {
         action: "register_student",
         name: studentName,
         email: studentEmail,
+        password: studentPassword,
         githubUsername: studentGithub,
         institutionCode: studentInstCode,
       }),
@@ -123,6 +125,7 @@ export default function LobbyPage() {
       body: JSON.stringify({
         action: "login_student",
         email: studentEmail,
+        password: studentPassword,
       }),
     });
     const data = (await res.json()) as { user?: User; error?: string };
@@ -368,6 +371,17 @@ export default function LobbyPage() {
                         />
                       </div>
                       <div className="space-y-1">
+                        <Label htmlFor="st-pass">Password</Label>
+                        <Input
+                          id="st-pass"
+                          type="password"
+                          placeholder="Create a password"
+                          value={studentPassword}
+                          onChange={(e) => setStudentPassword(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
                         <Label htmlFor="st-code">Institution Code</Label>
                         <Input
                           id="st-code"
@@ -417,6 +431,16 @@ export default function LobbyPage() {
                           value={studentEmail}
                           onChange={(e) => setStudentEmail(e.target.value)}
                           required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="login-pass">Password</Label>
+                        <Input
+                          id="login-pass"
+                          type="password"
+                          placeholder="Enter password"
+                          value={studentPassword}
+                          onChange={(e) => setStudentPassword(e.target.value)}
                         />
                       </div>
                       {authError && (

@@ -6,11 +6,14 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://roleloop.vercel.app"
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://roleloop.in"
   ),
   title: "RoleLoop · 100-Project Company Simulator & Verified Engineering Proof",
   description:
     "RoleLoop: 100-Project, 14-Role engineering company simulator with mandatory role rotation, browser IDE, campus anti-cheat, and verified proof-of-work portfolios.",
+  alternates: {
+    canonical: "/",
+  },
 };
 
 export const viewport: Viewport = {

@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
+import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import {
@@ -69,6 +70,26 @@ export default function LearningHubPage() {
       // ignore storage errors
     }
   }, []);
+
+  function handlePracticeCodeChange(next: string) {
+    setCode(next);
+    try {
+      localStorage.setItem(`roleloop_learn_code_${topic.id}`, next);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  useEffect(() => {
+    try {
+      const savedDraft = localStorage.getItem(`roleloop_learn_code_${topic.id}`);
+      if (savedDraft !== null) {
+        setCode(savedDraft);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [topic.id]);
 
   function toggleCompleted(id: string) {
     setCompletedIds((prev) => {
@@ -814,12 +835,17 @@ export default function LearningHubPage() {
 
           <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20 space-y-4">
             <Card className="p-5 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">
                   <BookOpen className="h-3.5 w-3.5" />
                   Easy Practice (No Installation Needed!)
                 </Label>
-                <Mark color="mint">Browser Sandbox</Mark>
+                <div className="flex items-center gap-2">
+                  <Mark color="mint">Browser Sandbox</Mark>
+                  <Link href="/playground" className="text-[11px] font-extrabold text-[var(--accent)] underline">
+                    Open Playground →
+                  </Link>
+                </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-[var(--ink-2)]">
@@ -876,14 +902,17 @@ export default function LearningHubPage() {
                 </div>
               )}
 
-              <textarea
-                rows={7}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[#1B1B1A] text-[#F5F2EA] p-3 text-xs font-mono"
-              />
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] overflow-hidden">
+                <CodeEditorBox
+                  rows={8}
+                  value={code}
+                  onChange={handlePracticeCodeChange}
+                  onRun={() => void handleRunPractice()}
+                  ariaLabel={`Practice code editor for ${topic.title}`}
+                />
+              </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="primary"
                   disabled={running}
@@ -906,6 +935,11 @@ export default function LearningHubPage() {
                 <Button
                   onClick={() => {
                     setCode(topic.starterCode);
+                    try {
+                      localStorage.removeItem(`roleloop_learn_code_${topic.id}`);
+                    } catch {
+                      // ignore storage errors
+                    }
                     setTraceStep(0);
                     setRunOutput(null);
                   }}

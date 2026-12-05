@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { useScreenTransition } from "./ScreenLoader";
 import { Label, Mark, ThemeToggle } from "./ui";
@@ -160,6 +160,12 @@ export function AppShell({
       label: "Learning Hub (AI/ML)",
       icon: BookOpen,
       color: "pink",
+    },
+    {
+      href: "/playground",
+      label: "Zero-Install Playground",
+      icon: Code2,
+      color: "cyan",
     },
     {
       href: `/portfolio/${effectivePortfolioUsername}`,

@@ -23,7 +23,7 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
   );
   response.headers.set(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self';"
   );
   return response;
 }
@@ -127,7 +127,8 @@ export async function middleware(request: NextRequest) {
     if (
       (pathname.startsWith("/workspace") ||
         pathname.startsWith("/tools") ||
-        pathname.startsWith("/learn")) &&
+        pathname.startsWith("/learn") ||
+        pathname.startsWith("/playground")) &&
       session.type === "institute"
     ) {
       return applySecurityHeaders(

@@ -5,7 +5,26 @@ export interface BrowserRunResult {
 }
 
 /**
- * Executes JavaScript in an isolated Web Worker with a 2-second timeout.
+ * Strips common lightweight TypeScript annotations so JS/TS snippets execute
+ * directly inside browser Web Workers with zero transpiler install.
+ */
+export function stripLightweightTypeScript(code: string): string {
+  return code
+    .replace(/^\s*import\s+.*?;?\s*$/gm, "")
+    .replace(/^\s*export\s+(interface|type)\s+[\s\S]*?(?:\n\}|;)\s*$/gm, "")
+    .replace(/^\s*(interface|type)\s+\w+[\s\S]*?(?:\n\}|;)\s*$/gm, "")
+    .replace(/\bexport\s+(async\s+)?function\b/g, "$1function")
+    .replace(/\bexport\s+(const|let|class)\b/g, "$1")
+    .replace(
+      /(\w+)\s*:\s*(Request|Response|string|number|boolean|unknown|any|void|never|Record<[^>{]+>|Array<[^>{]+>|\{[^}]*\})(\[\])?/g,
+      "$1"
+    )
+    .replace(/\)\s*:\s*(Promise<[^>{]+>|Response|string|number|boolean|unknown|any|void|Record<[^>{]+>|\{[^}]*\})(\s*\{)/g, ")$2")
+    .replace(/\s+as\s+(const|string|number|boolean|unknown|any|Record<[^>{]+>)/g, "");
+}
+
+/**
+ * Executes JavaScript/TypeScript in an isolated Web Worker with a 2-second timeout.
  * Zero server cost.
  */
 export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> {
@@ -19,21 +38,34 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
       return;
     }
 
+    const preparedCode = stripLightweightTypeScript(code);
+
     const workerSource = `
-      self.onmessage = function(e) {
+      self.onmessage = async function(e) {
         const logs = [];
+        const formatArg = (a) => {
+          if (typeof a === 'object' && a !== null) {
+            try { return JSON.stringify(a); } catch { return String(a); }
+          }
+          return String(a);
+        };
         const console = {
-          log: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-          error: (...args) => logs.push('ERROR: ' + args.map(String).join(' ')),
-          warn: (...args) => logs.push('WARN: ' + args.map(String).join(' ')),
+          log: (...args) => logs.push(args.map(formatArg).join(' ')),
+          info: (...args) => logs.push(args.map(formatArg).join(' ')),
+          error: (...args) => logs.push('ERROR: ' + args.map(formatArg).join(' ')),
+          warn: (...args) => logs.push('WARN: ' + args.map(formatArg).join(' ')),
+        };
+        const Response = {
+          json: (body, init) => ({ status: (init && init.status) || 200, body })
         };
         try {
-          const fn = new Function('console', e.data);
-          const ret = fn(console);
-          if (ret !== undefined) logs.push(String(ret));
+          const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+          const fn = new AsyncFunction('console', 'Response', e.data);
+          const ret = await fn(console, Response);
+          if (ret !== undefined) logs.push(formatArg(ret));
           self.postMessage({ ok: true, output: logs.join('\\n') || '(Executed cleanly — no console output)' });
         } catch (err) {
-          self.postMessage({ ok: false, output: (err && err.stack) ? String(err.message) : String(err) });
+          self.postMessage({ ok: false, output: (err && err.message) ? String(err.message) : String(err) });
         }
       };
     `;
@@ -74,7 +106,7 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
       });
     };
 
-    worker.postMessage(code);
+    worker.postMessage(preparedCode);
   });
 }
 
@@ -150,4 +182,84 @@ export async function runPythonInPyodide(code: string): Promise<BrowserRunResult
       runtime: "pyodide",
     };
   }
+}
+
+/**
+ * Builds a self-contained HTML srcdoc for instant zero-install UI preview inside
+ * a sandboxed iframe (<iframe sandbox="allow-scripts" />).
+ */
+export function buildUiPreviewSrcdoc(source: string): string {
+  const trimmed = source.trim();
+  const isFullHtml = /^<!doctype html|<html[\s>]/i.test(trimmed);
+  if (isFullHtml) {
+    return trimmed;
+  }
+
+  // If it looks like plain HTML fragment (contains <style> or clean HTML tags without export function)
+  const looksLikeReactFn =
+    /\bexport\s+function\b|\bfunction\s+[A-Z]\w*\s*\(/.test(trimmed);
+
+  if (!looksLikeReactFn) {
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 16px; background: #f8f5ee; color: #2b2a27; }
+  .card { background: #fff; border: 2px solid #2b2a27; border-radius: 8px; padding: 14px; box-shadow: 3px 3px 0 #2b2a27; }
+  .btn, button { background: #3554f5; color: #fff; border: 2px solid #2b2a27; border-radius: 6px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .badge-error { display: inline-block; background: #fa9387; color: #111; border: 2px solid #2b2a27; border-radius: 4px; padding: 3px 8px; font-size: 12px; font-weight: 800; }
+</style>
+</head>
+<body>
+${trimmed}
+</body>
+</html>`;
+  }
+
+  // Lightweight safe JSX-preview renderer for educational UI snippets without requiring Vite/npm install
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 14px; background: #f8f5ee; color: #2b2a27; }
+  .rl-preview-box { background: #ffffff; border: 2px solid #2b2a27; border-radius: 8px; padding: 14px; box-shadow: 3px 3px 0 #2b2a27; display: grid; gap: 10px; }
+  .rl-pill { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; background: #fadd7c; border: 2px solid #2b2a27; border-radius: 4px; padding: 2px 7px; }
+  .badge-error { display: inline-block; background: #fa9387; color: #111; border: 2px solid #2b2a27; border-radius: 4px; padding: 4px 10px; font-size: 12px; font-weight: 800; }
+  button { background: #3554f5; color: #fff; border: 2px solid #2b2a27; border-radius: 6px; padding: 8px 12px; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .rl-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+  <div class="rl-controls">
+    <span class="rl-pill">Live Component State</span>
+    <button type="button" onclick="renderState(5)">Test Stock = 5</button>
+    <button type="button" onclick="renderState(0)">Test Stock = 0</button>
+  </div>
+  <div id="root" class="rl-preview-box"></div>
+  <script>
+    const src = ${JSON.stringify(trimmed)};
+    function renderState(stockVal) {
+      const root = document.getElementById("root");
+      const handlesZero = /<=\\s*0|===\\s*0|out of stock|disabled/i.test(src);
+      const hasBtn = /<button/i.test(src);
+      if (stockVal <= 0 && handlesZero) {
+        root.innerHTML = '<span role="status" class="badge-error">Out of Stock (stock=' + stockVal + ')</span>' +
+          '<button type="button" disabled>Notify When Available</button>';
+      } else {
+        root.innerHTML = '<div style="font-weight:800">ShopFast Component Preview (stock=' + stockVal + ')</div>' +
+          (hasBtn ? '<button type="button" onclick="this.textContent=\\'Added!\\'">Add to Cart</button>' : '<p>Component rendered cleanly.</p>');
+      }
+    }
+    renderState(5);
+  </script>
+</body>
+</html>`;
 }

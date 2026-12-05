@@ -1,0 +1,466 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  BookmarkPlus,
+  Code2,
+  Eye,
+  Play,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import { AppShell } from "../../components/jellykit/AppShell";
+import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
+import { useScreenReady } from "../../components/jellykit/ScreenLoader";
+import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
+import {
+  buildUiPreviewSrcdoc,
+  runJavaScriptInSandbox,
+  runPythonInPyodide,
+} from "../../domain/browser-runner";
+
+type PlaygroundLang = "python" | "js" | "sql" | "html";
+
+interface SavedSnippet {
+  id: string;
+  title: string;
+  lang: PlaygroundLang;
+  code: string;
+  savedAt: string;
+}
+
+const STARTERS: Record<
+  PlaygroundLang,
+  {
+    label: string;
+    badge: "blue" | "yellow" | "mint" | "pink";
+    runtimeNote: string;
+    code: string;
+    templates: Array<{ title: string; code: string }>;
+  }
+> = {
+  python: {
+    label: "Python 3.12 (WASM)",
+    badge: "blue",
+    runtimeNote: "Runs real Python 3.12 via Pyodide WebAssembly in your browser",
+    code: `def calc_invoice(price_paise: int, qty: int, coupon_pct: int = 0) -> dict:\n    if price_paise <= 0 or qty <= 0:\n        return {"status": 400, "error": "Invalid price or qty <= 0"}\n    subtotal = price_paise * qty\n    payable = subtotal - (subtotal * coupon_pct // 100)\n    return {"status": 200, "payable_paise": payable}\n\nprint("Happy:", calc_invoice(249900, 2, 20))\nprint("Zero Guard:", calc_invoice(249900, 0))`,
+    templates: [
+      {
+        title: "Checkout Invoice Guard",
+        code: `def calc_invoice(price_paise: int, qty: int) -> dict:\n    if qty <= 0: return {"status": 400, "error": "qty must be > 0"}\n    return {"status": 200, "total_paise": price_paise * qty}\n\nprint(calc_invoice(49900, 2))\nprint(calc_invoice(49900, -1))`,
+      },
+      {
+        title: "AI RAG Cosine Similarity",
+        code: `import math\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    norm = math.sqrt(sum(x*x for x in a)) * math.sqrt(sum(y*y for y in b))\n    return round(dot / norm, 4)\n\nprint("Similarity('refund', 'money back'):", cosine([0.92, 0.14], [0.89, 0.19]))`,
+      },
+    ],
+  },
+  js: {
+    label: "JavaScript / TypeScript",
+    badge: "yellow",
+    runtimeNote: "Runs in an isolated Browser Web Worker (2s loop guard)",
+    code: `function routeCheckout(body: { id: string; qty: number }) {\n  if (!body?.id || body.qty <= 0) {\n    return { status: 400, error: "Invalid payload" };\n  }\n  return { status: 201, orderId: "ord_101", item: body.id, qty: body.qty };\n}\n\nconsole.log("Valid ->", routeCheckout({ id: "prod_103", qty: 2 }));\nconsole.log("Invalid ->", routeCheckout({ id: "", qty: 0 }));`,
+    templates: [
+      {
+        title: "REST API Handler",
+        code: `export async function POST(req: Request) {\n  const body = await req.json();\n  if (!body.id || body.qty <= 0) return Response.json({ error: "Bad qty" }, { status: 400 });\n  return Response.json({ ok: true, id: body.id }, { status: 201 });\n}\n\nconsole.log("Happy:", await POST({ json: async () => ({ id: "p1", qty: 3 }) }));\nconsole.log("Zero:", await POST({ json: async () => ({ id: "p1", qty: 0 }) }));`,
+      },
+      {
+        title: "Array Filter & Reduce",
+        code: `const cart = [{ name: "Mouse", paise: 89900, qty: 2 }, { name: "Cable", paise: 0, qty: 0 }];\nconst total = cart.filter((c) => c.qty > 0).reduce((sum, c) => sum + c.paise * c.qty, 0);\nconsole.log("Active cart total paise:", total);`,
+      },
+    ],
+  },
+  sql: {
+    label: "SQL & PostgreSQL",
+    badge: "mint",
+    runtimeNote: "Runs live queries & EXPLAIN plans against your persistent Postgres sandbox",
+    code: `SELECT o.id AS order_id, p.title, o.total_paise, o.status\nFROM orders o\nINNER JOIN products p ON o.product_id = p.id\nORDER BY o.total_paise DESC;`,
+    templates: [
+      {
+        title: "Out-of-Stock Query Plan",
+        code: `CREATE INDEX idx_products_stock ON products(stock);\nEXPLAIN ANALYZE SELECT id, title, stock, price_paise FROM products WHERE stock = 0;`,
+      },
+      {
+        title: "Revenue by Category",
+        code: `SELECT p.category, COUNT(*) AS orders_count, SUM(o.total_paise) AS revenue_paise\nFROM orders o INNER JOIN products p ON o.product_id = p.id\nGROUP BY p.category ORDER BY revenue_paise DESC;`,
+      },
+    ],
+  },
+  html: {
+    label: "HTML / CSS Live Preview",
+    badge: "pink",
+    runtimeNote: "Renders interactive HTML & CSS instantaneously in a sandboxed mobile/desktop preview",
+    code: `<div class="card" style="max-width:340px">\n  <span class="badge-error">Zero-Install Live UI</span>\n  <h2 style="margin:10px 0 6px;font-size:18px">ShopFast Express Card</h2>\n  <p style="margin:0 0 12px;font-size:13px;line-height:1.4">\n    Edit HTML or CSS right on the left and test mobile 360px vs desktop fit immediately!\n  </p>\n  <button type="button" onclick="this.textContent='Added to Cart ✓';this.disabled=true">Add Keyboard · ₹2,499</button>\n</div>`,
+    templates: [
+      {
+        title: "Responsive Product Card",
+        code: `<div class="card">\n  <h3 style="margin:0 0 8px">27-inch IPS Monitor</h3>\n  <p style="margin:0 0 12px;font-size:13px">14 left in warehouse · Free shipping</p>\n  <button type="button" onclick="alert('Action confirmed!')">Buy Now</button>\n</div>`,
+      },
+      {
+        title: "Accessible Form State",
+        code: `<form class="card" onsubmit="event.preventDefault();document.getElementById('msg').textContent='Submitted cleanly!';">\n  <label for="qty" style="display:block;font-weight:700;font-size:12px;margin-bottom:6px">Quantity (>= 1)</label>\n  <input id="qty" type="number" min="1" value="1" style="padding:6px;border:2px solid #2b2a27;border-radius:4px;margin-bottom:10px;width:100%" />\n  <button type="submit">Validate &amp; Submit</button>\n  <p id="msg" style="font-size:12px;font-weight:700;margin:8px 0 0;color:#12804a"></p>\n</form>`,
+      },
+    ],
+  },
+};
+
+export default function ZeroInstallPlaygroundPage() {
+  const [lang, setLang] = useState<PlaygroundLang>("python");
+  const [codeByLang, setCodeByLang] = useState<Record<PlaygroundLang, string>>({
+    python: STARTERS.python.code,
+    js: STARTERS.js.code,
+    sql: STARTERS.sql.code,
+    html: STARTERS.html.code,
+  });
+  const [running, setRunning] = useState(false);
+  const [output, setOutput] = useState<{ ok: boolean; text: string } | null>(null);
+  const [previewMode, setPreviewMode] = useState<"mobile" | "desktop">("mobile");
+  const [snippetTitle, setSnippetTitle] = useState("");
+  const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
+  const [ready, setReady] = useState(false);
+
+  useScreenReady(ready, "Loading Zero-Install Code Playground...");
+
+  useEffect(() => {
+    void fetch("/api/daily")
+      .then((r) => {
+        if (r.status === 401 || r.status === 403) {
+          window.location.href = "/?login=required";
+          return null;
+        }
+        return r.json();
+      })
+      .finally(() => setReady(true));
+
+    try {
+      const nextDrafts = { ...codeByLang };
+      (["python", "js", "sql", "html"] as PlaygroundLang[]).forEach((k) => {
+        const d = localStorage.getItem(`roleloop_pg_draft_${k}`);
+        if (d !== null) nextDrafts[k] = d;
+      });
+      setCodeByLang(nextDrafts);
+
+      const rawSaved = localStorage.getItem("roleloop_pg_snippets");
+      if (rawSaved) {
+        const parsed = JSON.parse(rawSaved) as SavedSnippet[];
+        if (Array.isArray(parsed)) setSavedSnippets(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const currentCode = codeByLang[lang];
+
+  function updateCode(next: string) {
+    setCodeByLang((prev) => ({ ...prev, [lang]: next }));
+    try {
+      localStorage.setItem(`roleloop_pg_draft_${lang}`, next);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  async function handleRun() {
+    setRunning(true);
+    try {
+      if (lang === "html") {
+        setOutput({
+          ok: true,
+          text: "Live HTML/CSS Preview refreshed cleanly!",
+        });
+        return;
+      }
+      if (lang === "sql") {
+        const res = await fetch("/api/tools/sql", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sql: currentCode }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          error?: string;
+          plan?: string;
+          latency?: string;
+          rows?: Array<Record<string, string | number>>;
+        };
+        setOutput(
+          data.ok
+            ? {
+                ok: true,
+                text: `${data.plan ?? "Executed"} (${data.latency ?? "1ms"})\n${JSON.stringify(
+                  data.rows ?? [],
+                  null,
+                  2
+                )}`,
+              }
+            : { ok: false, text: data.error ?? "SQL error" }
+        );
+        return;
+      }
+      if (lang === "js") {
+        const jsRes = await runJavaScriptInSandbox(currentCode);
+        setOutput({ ok: jsRes.ok, text: jsRes.output });
+        return;
+      }
+      const pyRes = await runPythonInPyodide(currentCode);
+      setOutput({ ok: pyRes.ok, text: pyRes.output });
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  function handleSaveSnippet() {
+    const title = snippetTitle.trim() || `${STARTERS[lang].label} Snippet`;
+    const next: SavedSnippet[] = [
+      {
+        id: `snip_${Date.now()}`,
+        title,
+        lang,
+        code: currentCode,
+        savedAt: new Date().toLocaleTimeString(),
+      },
+      ...savedSnippets,
+    ].slice(0, 20);
+    setSavedSnippets(next);
+    setSnippetTitle("");
+    try {
+      localStorage.setItem("roleloop_pg_snippets", JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function handleDeleteSnippet(id: string) {
+    const next = savedSnippets.filter((s) => s.id !== id);
+    setSavedSnippets(next);
+    try {
+      localStorage.setItem("roleloop_pg_snippets", JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const liveHtmlDoc = useMemo(
+    () => (lang === "html" ? buildUiPreviewSrcdoc(currentCode) : ""),
+    [lang, currentCode]
+  );
+
+  return (
+    <AppShell groupName="Zero-Install Playground" phaseNumber={1} sprintNumber={1}>
+      <div className="space-y-5">
+        <Card variant="accent" accentColor="cyan" className="p-5 sm:p-6 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Mark color="surface">100% Browser Executed</Mark>
+              <Mark color="acid">Zero Installation Needed</Mark>
+              <Mark color="yellow">Ctrl+Enter to Run</Mark>
+            </div>
+            <Link href="/workspace" className="btn press !h-8 text-xs">
+              Back to Workspace
+            </Link>
+          </div>
+          <h1 className="display text-2xl sm:text-3xl flex items-center gap-2">
+            <Code2 className="h-7 w-7 shrink-0" />
+            Zero-Install Multi-Language Code Playground
+          </h1>
+          <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+            Write and test <strong>Python 3.12</strong>, <strong>JavaScript / TypeScript</strong>,{" "}
+            <strong>SQL</strong>, or <strong>HTML / CSS UI</strong> directly inside your phone, iPad,
+            or laptop browser with auto-saved drafts.
+          </p>
+        </Card>
+
+        {/* Runtime Tabs */}
+        <div className="flex flex-wrap gap-2">
+          {(["python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
+            <Button
+              key={k}
+              variant={lang === k ? "primary" : "default"}
+              onClick={() => {
+                setLang(k);
+                setOutput(null);
+              }}
+            >
+              {STARTERS[k].label}
+            </Button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Editor */}
+          <Card className="lg:col-span-7 min-w-0 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <Label>{STARTERS[lang].label}</Label>
+                <p className="text-[11px] text-[var(--ink-2)]">
+                  {STARTERS[lang].runtimeNote}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {STARTERS[lang].templates.map((tpl) => (
+                  <Button
+                    key={tpl.title}
+                    size="sm"
+                    onClick={() => {
+                      updateCode(tpl.code);
+                      setOutput(null);
+                    }}
+                  >
+                    {tpl.title}
+                  </Button>
+                ))}
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    updateCode(STARTERS[lang].code);
+                    setOutput(null);
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset
+                </Button>
+              </div>
+            </div>
+
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] overflow-hidden">
+              <CodeEditorBox
+                rows={13}
+                value={currentCode}
+                onChange={updateCode}
+                onRun={() => void handleRun()}
+                ariaLabel={`${STARTERS[lang].label} playground editor`}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                disabled={running}
+                onClick={() => void handleRun()}
+                className="flex-1 sm:flex-none"
+              >
+                <Play className="h-4 w-4" />
+                {running ? "Running..." : `Run ${STARTERS[lang].label}`}
+              </Button>
+              <input
+                value={snippetTitle}
+                onChange={(e) => setSnippetTitle(e.target.value)}
+                placeholder="Name snippet to bookmark..."
+                className="jk-input !w-auto flex-1 min-w-[160px] !py-1.5 text-xs"
+              />
+              <Button type="button" size="sm" onClick={handleSaveSnippet}>
+                <BookmarkPlus className="h-3.5 w-3.5" />
+                Save
+              </Button>
+            </div>
+          </Card>
+
+          {/* Right Console / Live Preview & Bookmarks */}
+          <div className="lg:col-span-5 min-w-0 space-y-4">
+            {lang === "html" ? (
+              <Card className="p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label className="flex items-center gap-1.5">
+                    <Eye className="h-3.5 w-3.5" />
+                    Sandboxed UI Live Preview
+                  </Label>
+                  <div className="flex gap-1.5">
+                    <Button
+                      size="sm"
+                      variant={previewMode === "mobile" ? "primary" : "default"}
+                      onClick={() => setPreviewMode("mobile")}
+                    >
+                      Mobile 360px
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={previewMode === "desktop" ? "primary" : "default"}
+                      onClick={() => setPreviewMode("desktop")}
+                    >
+                      Desktop
+                    </Button>
+                  </div>
+                </div>
+                <div className="overflow-x-auto flex justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3">
+                  <iframe
+                    title="Playground HTML/CSS Preview"
+                    sandbox="allow-scripts"
+                    srcDoc={liveHtmlDoc}
+                    className="bg-white rounded border border-[var(--line-mid)] h-72"
+                    style={{
+                      width: previewMode === "mobile" ? "330px" : "100%",
+                      maxWidth: "100%",
+                    }}
+                  />
+                </div>
+              </Card>
+            ) : (
+              <Card className="p-4 space-y-2">
+                <Label>Live Console Output</Label>
+                <pre
+                  className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 text-xs font-mono min-h-[220px] max-h-[360px] overflow-auto whitespace-pre-wrap ${
+                    output === null
+                      ? "bg-[#1B1B1A] text-[#9CA3AF]"
+                      : output.ok
+                        ? "bg-[#102218] text-[#6EE7B7]"
+                        : "bg-[#2C1215] text-[#FCA5A5]"
+                  }`}
+                >
+                  {output
+                    ? output.text
+                    : `Click "Run ${STARTERS[lang].label}" or press Ctrl+Enter inside the editor to execute with zero installation.`}
+                </pre>
+              </Card>
+            )}
+
+            <Card variant="flat" className="p-4 space-y-2.5 bg-[var(--paper-2)]">
+              <Label>Saved Browser Snippets ({savedSnippets.length})</Label>
+              {savedSnippets.length === 0 ? (
+                <p className="text-xs text-[var(--ink-2)]">
+                  No saved snippets yet. Name your code above and click Save to keep personal
+                  notes locally.
+                </p>
+              ) : (
+                <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                  {savedSnippets.map((s) => (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-2 text-xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLang(s.lang);
+                          setCodeByLang((p) => ({ ...p, [s.lang]: s.code }));
+                          setOutput(null);
+                        }}
+                        className="text-left min-w-0 flex-1"
+                      >
+                        <p className="font-bold truncate">{s.title}</p>
+                        <p className="text-[10px] font-mono text-[var(--ink-2)]">
+                          {s.lang.toUpperCase()} · {s.savedAt}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${s.title}`}
+                        onClick={() => handleDeleteSnippet(s.id)}
+                        className="p-1 text-[var(--danger)] hover:opacity-80"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

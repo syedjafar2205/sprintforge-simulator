@@ -150,7 +150,7 @@ export function RecruiterShortlistClient({
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-40 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
+        className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
       >
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Back" hideLabelOnMobile />
@@ -186,16 +186,16 @@ export function RecruiterShortlistClient({
           </Card>
         )}
 
-        <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-8 px-4 lg:px-8 py-2.5 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-8 px-4 lg:px-8 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
           <Label>Showing {filtered.length} Shortlisted Engineers</Label>
-          <div className="flex flex-wrap gap-2">
-            <div className="relative">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+            <div className="relative col-span-2 sm:col-span-1">
               <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)]" />
               <Input
                 placeholder="Search candidate or role..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="!pl-8 !h-9 text-xs w-52"
+                className="!pl-8 !h-9 text-xs w-full sm:w-52"
               />
             </div>
             <select

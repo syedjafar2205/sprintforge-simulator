@@ -529,7 +529,7 @@ export default function LobbyPage() {
     return (
       <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
         <header
-          className="sticky top-0 z-40 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
+          className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
@@ -1362,17 +1362,17 @@ export default function LobbyPage() {
                   : "Your squad and role are auto-assigned for Projects 1–14 so you master every company role without switching. Open your workspace to start today's guided tasks."}
               </p>
             </div>
-            <div className="flex flex-wrap gap-3 shrink-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-2.5 shrink-0 w-full lg:w-auto">
               <Link
                 href="/workspace"
-                className="btn btn-lg btn-primary press"
+                className="btn btn-lg btn-primary press justify-center"
               >
                 Open My Role Workspace
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
               <Link
                 href="/learn"
-                className="btn btn-lg press bg-[var(--surface)]"
+                className="btn btn-lg press bg-[var(--surface)] justify-center"
               >
                 Zero-to-Hero Academy
               </Link>

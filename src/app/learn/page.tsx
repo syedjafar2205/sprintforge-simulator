@@ -391,7 +391,7 @@ function LearningHubContent() {
     <AppShell groupName="Zero-to-Hero Academy" phaseNumber={phase.phaseNumber} sprintNumber={1}>
       <div className="space-y-6">
         {/* Hero */}
-        <Card variant="accent" accentColor="yellow" className="p-6 space-y-3">
+        <Card variant="accent" accentColor="yellow" className="p-4 sm:p-6 space-y-2.5 sm:space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
               <Mark color="surface">10 Phases · {totalTopicsCount} Topics</Mark>
@@ -413,7 +413,7 @@ function LearningHubContent() {
               </Button>
             </div>
           </div>
-          <h1 className="display text-3xl">
+          <h1 className="display text-2xl sm:text-3xl">
             Zero-to-Hero Tech, AI &amp; Tooling Academy
           </h1>
           <p className="text-sm font-medium text-[var(--ink-2)]">
@@ -615,17 +615,18 @@ function LearningHubContent() {
           ))}
         </div>
 
-        {/* Sticky Phase 1..10 + Track + 4 Topics Bar (stays pinned under top navbar while reading/coding) */}
-        <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)]">
-          <Card variant="flat" className="p-3.5 sm:p-4 bg-[var(--paper-2)] space-y-2.5 shadow-[var(--sh-sm)]">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-                <Label htmlFor="sticky-track-select" className="shrink-0">Track:</Label>
+        {/* Sticky Phase 1..10 + Track + 4 Topics Bar (stays pinned under 56px navbar on Mobile, Tablet & Desktop) */}
+        <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
+          <Card variant="flat" className="p-2.5 sm:p-4 bg-[var(--paper-2)] space-y-2 shadow-[var(--sh-sm)]">
+            <div className="grid grid-cols-2 md:grid-cols-12 gap-1.5 sm:gap-2 items-center">
+              <div className="md:col-span-4 flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <Label htmlFor="sticky-track-select" className="shrink-0 hidden sm:inline">Track:</Label>
                 <select
                   id="sticky-track-select"
                   value={trackId}
                   onChange={(e) => selectTrack(e.target.value as AcademyTrackId)}
-                  className="h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold"
+                  aria-label="Select learning track"
+                  className="h-8 sm:h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-2.5 text-[11px] sm:text-xs font-extrabold"
                 >
                   {ACADEMY_TRACKS.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -634,29 +635,30 @@ function LearningHubContent() {
                   ))}
                 </select>
               </div>
-              <div className="md:col-span-5 flex items-center gap-2 min-w-0">
-                <Label htmlFor="phase-select" className="shrink-0">Phase:</Label>
+              <div className="md:col-span-5 flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <Label htmlFor="phase-select" className="shrink-0 hidden sm:inline">Phase:</Label>
                 <select
                   id="phase-select"
                   value={phaseIdx}
                   onChange={(e) => selectPhase(Number(e.target.value))}
-                  className="h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold"
+                  aria-label="Select curriculum phase"
+                  className="h-8 sm:h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-2.5 text-[11px] sm:text-xs font-extrabold"
                 >
                   {track.phases.map((p, idx) => (
                     <option key={p.phaseNumber} value={idx}>
-                      {p.title} ({p.topics.length} Topics)
+                      {p.title} ({p.topics.length})
                     </option>
                   ))}
                 </select>
               </div>
-              <div className="md:col-span-3 flex md:justify-end">
-                <Mark color={track.color} className="w-full md:w-auto justify-center">
+              <div className="md:col-span-3 hidden md:flex md:justify-end">
+                <Mark color={track.color} className="w-full md:w-auto justify-center whitespace-nowrap">
                   {phase.topics.length} Topics · Phase {phase.phaseNumber}/10
                 </Mark>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 pt-2 border-t border-[var(--line-soft)]">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 pt-1.5 sm:pt-2 border-t border-[var(--line-soft)]">
               {phase.topics.map((tp, idx) => {
                 const done = completedIds.includes(tp.id);
                 return (
@@ -666,7 +668,7 @@ function LearningHubContent() {
                     variant={topicIdx === idx ? "accent" : "default"}
                     accentColor={track.color}
                     onClick={() => selectTopic(idx)}
-                    className="w-full justify-start text-left !h-auto min-h-[36px] py-1.5 px-3 text-xs"
+                    className="w-full justify-start text-left !h-8 sm:!h-9 !py-1 !px-2 sm:!px-3 text-[11px] sm:text-xs"
                   >
                     <span className="truncate">
                       {done ? "✓ " : ""}
@@ -935,7 +937,7 @@ function LearningHubContent() {
             </div>
           </div>
 
-          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[196px] lg:max-h-[calc(100dvh-212px)] lg:overflow-y-auto space-y-4">
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[184px] lg:max-h-[calc(100dvh-200px)] lg:overflow-y-auto space-y-4">
             <Card className="p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">

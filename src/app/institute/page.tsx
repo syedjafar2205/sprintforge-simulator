@@ -399,39 +399,40 @@ export default function InstituteDashboardPage() {
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-40 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] md:h-[56px]"
+        className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
       >
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
           <RoleLoopLogo size={24} className="shrink-0" />
-          <span className="mark text-sm font-black px-2 py-1 shrink-0">ROLELOOP</span>
-          <Mark color="lavender" className="truncate">
-            <Building2 className="h-3.5 w-3.5" />
-            {data?.institution.name ?? "Institute Portal"}
+          <span className="mark text-sm font-black px-2 py-1 shrink-0 hidden sm:inline-flex">ROLELOOP</span>
+          <Mark color="lavender" className="truncate max-w-[100px] sm:max-w-[200px] lg:max-w-none">
+            <Building2 className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{data?.institution.name ?? "Institute Portal"}</span>
           </Mark>
           {data?.institution.code && (
             <Mark color="yellow" className="hidden lg:inline-flex shrink-0">Code: {data.institution.code}</Mark>
           )}
         </div>
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Button
             size="sm"
             variant="accent"
             accentColor="acid"
             onClick={handleCopyRecruiterLink}
+            className="!h-9 !px-2 sm:!px-2.5"
           >
-            <Link2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{copiedRecruiterLink ? "Recruiter Link Copied!" : "Copy Recruiter Link"}</span>
-            <span className="sm:hidden">{copiedRecruiterLink ? "Copied" : "Recruiter"}</span>
+            <Link2 className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden md:inline">{copiedRecruiterLink ? "Recruiter Link Copied!" : "Copy Recruiter Link"}</span>
+            <span className="hidden sm:inline md:hidden">{copiedRecruiterLink ? "Copied" : "Recruiter"}</span>
           </Button>
-          <Button size="sm" onClick={() => void handleExportPlacementCsv()}>
-            <Download className="h-3.5 w-3.5" />
+          <Button size="sm" onClick={() => void handleExportPlacementCsv()} className="!h-9 !px-2 sm:!px-2.5">
+            <Download className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden xl:inline">Export Placement CSV</span>
-            <span className="xl:hidden">CSV</span>
+            <span className="hidden sm:inline xl:hidden">CSV</span>
           </Button>
-          <Button size="sm" onClick={handleSignOut}>
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Sign Out</span>
+          <Button size="sm" onClick={handleSignOut} className="!h-9 !px-2 sm:!px-2.5" aria-label="Sign Out">
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden md:inline">Sign Out</span>
           </Button>
           <ThemeToggle />
         </div>
@@ -715,16 +716,16 @@ export default function InstituteDashboardPage() {
 
         {/* Searchable, Filterable, Paginated Student Directory (sticky filter dock under navbar) */}
         <section className="space-y-4">
-          <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 py-2.5 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              <h2 className="headline text-xl">
-                Student Readiness Directory ({data?.pagination.totalFiltered ?? 0} shown)
+              <Users className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
+              <h2 className="headline text-base sm:text-xl">
+                Student Directory ({data?.pagination.totalFiltered ?? 0})
               </h2>
             </div>
 
-            <div className="flex flex-wrap gap-2 items-center">
-              <div className="relative">
+            <div className="grid grid-cols-2 md:flex md:flex-wrap gap-1.5 sm:gap-2 items-center w-full md:w-auto">
+              <div className="relative col-span-2 md:col-span-1">
                 <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)]" />
                 <Input
                   placeholder="Search name, email, role..."
@@ -733,7 +734,7 @@ export default function InstituteDashboardPage() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="!pl-8 !h-9 text-xs w-52"
+                  className="!pl-8 !h-8 sm:!h-9 text-xs w-full md:w-52"
                 />
               </div>
 

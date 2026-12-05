@@ -253,18 +253,18 @@ export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
       onClick={toggleTheme}
       aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
       title={theme === "dark" ? "Light mode" : "Dark mode"}
-      className={cx("gap-1.5", className)}
+      className={cx("gap-1.5 !h-9 !px-2.5 shrink-0", className)}
       {...props}
     >
       {theme === "dark" ? (
         <>
-          <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="font-mono text-[11px] uppercase">Light</span>
+          <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="font-mono text-[11px] uppercase hidden sm:inline">Light</span>
         </>
       ) : (
         <>
-          <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="font-mono text-[11px] uppercase">Dark</span>
+          <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="font-mono text-[11px] uppercase hidden sm:inline">Dark</span>
         </>
       )}
     </Button>

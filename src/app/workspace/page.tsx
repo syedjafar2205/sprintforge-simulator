@@ -535,15 +535,18 @@ function StrictRoleDailyWorkspaceContent() {
             accentColor="orange"
             onClick={handleAdvanceDemoDay}
             disabled={busy}
+            className="!h-9 !px-2 sm:!px-2.5 text-[11px] sm:text-xs whitespace-nowrap shrink-0"
           >
-            <FastForward className="h-3.5 w-3.5" />
-            <span>Demo: Next Day</span>
+            <FastForward className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">Demo: </span>
+            <span>Next Day</span>
             <span className="hidden xl:inline">(Day {dailyState.currentCalendarDay}/14)</span>
           </Button>
         ) : (
-          <Mark color="surface">
-            <CalendarDays className="h-3 w-3" />
-            Day {dailyState.currentCalendarDay} / 14
+          <Mark color="surface" className="whitespace-nowrap shrink-0">
+            <CalendarDays className="h-3 w-3 shrink-0" />
+            <span className="hidden sm:inline">Day </span>
+            <span>{dailyState.currentCalendarDay}/14</span>
           </Mark>
         )
       }
@@ -552,7 +555,7 @@ function StrictRoleDailyWorkspaceContent() {
         {viewTab !== "roadmap" && (
           <>
             {/* Strict Role & Project Header */}
-            <Card variant="accent" accentColor={roleDef.color} className="p-6 space-y-3">
+            <Card variant="accent" accentColor={roleDef.color} className="p-4 sm:p-6 space-y-2.5 sm:space-y-3">
               {data.examHoliday?.paused && (
                 <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
                   Semester Exam Pause Active ({data.examHoliday.reason}) — Missed-day penalties are paused so you can focus cleanly on exams.
@@ -606,13 +609,13 @@ function StrictRoleDailyWorkspaceContent() {
               )}
             </Card>
 
-            {/* Sticky 4-Tab Workspace Mode Dock (stays pinned beneath navbar) */}
-            <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)]">
-              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {/* Sticky 4-Tab Workspace Mode Dock (pinned beneath 56px navbar on Mobile, Tablet & Desktop) */}
+            <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
                 <Button
                   size="sm"
                   variant={viewTab === "daily" ? "primary" : "default"}
-                  className="w-full justify-center"
+                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
                   onClick={() => {
                     setViewTab("daily");
                     router.replace("/workspace", { scroll: false });
@@ -623,18 +626,18 @@ function StrictRoleDailyWorkspaceContent() {
                 <Button
                   size="sm"
                   variant={viewTab === "standups" ? "primary" : "default"}
-                  className="w-full justify-center"
+                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
                   onClick={() => {
                     setViewTab("standups");
                     router.replace("/workspace?tab=standups", { scroll: false });
                   }}
                 >
-                  Squad Standup ({standups.length})
+                  Standup ({standups.length})
                 </Button>
                 <Button
                   size="sm"
                   variant={viewTab === "chat" ? "primary" : "default"}
-                  className="w-full justify-center"
+                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
                   onClick={() => {
                     setViewTab("chat");
                     router.replace("/workspace?tab=chat", { scroll: false });
@@ -645,7 +648,7 @@ function StrictRoleDailyWorkspaceContent() {
                 <Button
                   size="sm"
                   variant={viewTab === "interview" ? "primary" : "default"}
-                  className="w-full justify-center"
+                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
                   onClick={() => {
                     setViewTab("interview");
                     router.replace("/workspace?tab=interview", { scroll: false });
@@ -753,16 +756,19 @@ function StrictRoleDailyWorkspaceContent() {
           />
         ) : viewTab === "roadmap" ? (
           <div className="space-y-4">
-            {/* Dedicated Sticky 100-Project Roadmap Header & Tier Filter */}
-            <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)]">
-              <Card className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-[var(--sh-sm)]">
-                <div>
-                  <Label>Progressive Real-World Engineering Curriculum (1 → 100)</Label>
-                  <h1 className="display text-2xl sm:text-3xl mt-0.5">
-                    100 Realistic Industry Projects (5 Sprints Each)
+            {/* Dedicated Sticky 100-Project Roadmap Header & Tier Filter (Mobile, Tablet & Desktop) */}
+            <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
+              <Card className="p-2.5 sm:p-4 lg:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 shadow-[var(--sh-sm)]">
+                <div className="min-w-0">
+                  <Label className="hidden sm:inline-block">
+                    Progressive Real-World Engineering Curriculum (1 → 100)
+                  </Label>
+                  <h1 className="headline sm:display text-base sm:text-2xl lg:text-3xl sm:mt-0.5 leading-tight truncate">
+                    100 Realistic Industry Projects{" "}
+                    <span className="hidden sm:inline">(5 Sprints Each)</span>
                   </h1>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 shrink-0">
+                <div className="grid grid-cols-5 gap-1 sm:gap-1.5 shrink-0">
                   {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
                     (tier) => (
                       <Button
@@ -770,9 +776,31 @@ function StrictRoleDailyWorkspaceContent() {
                         size="sm"
                         variant={tierFilter === tier ? "primary" : "default"}
                         onClick={() => setTierFilter(tier)}
-                        className="justify-center"
+                        className="justify-center !h-8 sm:!h-9 !px-1 sm:!px-2.5 text-[10px] sm:text-xs whitespace-nowrap"
                       >
-                        {tier === "all" ? "All 100" : tier}
+                        {tier === "all" ? (
+                          <>
+                            <span className="sm:hidden">All</span>
+                            <span className="hidden sm:inline">All 100</span>
+                          </>
+                        ) : tier === "Intermediate" ? (
+                          <>
+                            <span className="sm:hidden">Mid</span>
+                            <span className="hidden sm:inline">Intermediate</span>
+                          </>
+                        ) : tier === "Advanced" ? (
+                          <>
+                            <span className="sm:hidden">Adv</span>
+                            <span className="hidden sm:inline">Advanced</span>
+                          </>
+                        ) : tier === "Production" ? (
+                          <>
+                            <span className="sm:hidden">Prod</span>
+                            <span className="hidden sm:inline">Production</span>
+                          </>
+                        ) : (
+                          tier
+                        )}
                       </Button>
                     )
                   )}

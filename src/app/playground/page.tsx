@@ -423,14 +423,14 @@ export default function ZeroInstallPlaygroundPage() {
           </p>
         </Card>
 
-        {/* Sticky Runtime & OA Judge Switcher Bar (stays pinned under top navbar) */}
-        <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)]">
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 lg:grid-cols-5 gap-2">
+        {/* Sticky Runtime & OA Judge Switcher Bar (Pinned under 56px navbar on Mobile, Tablet & Desktop) */}
+        <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 sm:gap-2">
           {(["python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
             <Button
               key={k}
               variant={!oaMode && lang === k ? "primary" : "default"}
-              className="w-full justify-center text-xs !h-auto min-h-[40px] py-2"
+              className="w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
               onClick={() => {
                 setOaMode(false);
                 setLang(k);
@@ -438,13 +438,13 @@ export default function ZeroInstallPlaygroundPage() {
                 setOaOutcome(null);
               }}
             >
-              {STARTERS[k].label}
+              <span className="truncate">{STARTERS[k].label}</span>
             </Button>
           ))}
           <Button
             variant={oaMode ? "accent" : "default"}
             accentColor="acid"
-            className="col-span-2 lg:col-span-1 w-full justify-center text-xs !h-auto min-h-[40px] py-2"
+            className="col-span-2 lg:col-span-1 w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
             onClick={() => {
               setOaMode((v) => !v);
               setLang(activeChallenge.lang);
@@ -452,7 +452,7 @@ export default function ZeroInstallPlaygroundPage() {
               setOaOutcome(null);
             }}
           >
-            <ShieldCheck className="h-4 w-4 shrink-0" />
+            <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
             <span className="truncate">
               OA Judge ({oaResults.filter((r) => r.passed === r.total).length}/
               {OA_CHALLENGES.length})

@@ -267,15 +267,15 @@ export function AppShell({
         {navigating && (
           <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-[var(--accent)] animate-pulse" />
         )}
-        {/* Sticky Responsive Header */}
+        {/* Sticky Responsive Header (Always crisp 56px single row on Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-wrap md:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] md:h-[56px]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="btn press lg:hidden !h-9 !px-2.5"
+              className="btn press lg:hidden !h-9 !px-2.5 shrink-0"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
@@ -287,28 +287,31 @@ export function AppShell({
                 hideLabelOnMobile
               />
             )}
-            <span className="label hidden sm:inline truncate">
+            <Link href="/" className="sm:hidden shrink-0 inline-flex items-center" aria-label="RoleLoop Home">
+              <RoleLoopLogo size={22} />
+            </Link>
+            <span className="label hidden lg:inline truncate max-w-[160px] xl:max-w-none">
               {groupName}
             </span>
             {activeRoleLabel && (
-              <Mark color={activeRoleColor} className="text-xs whitespace-nowrap shrink-0 max-w-[240px] sm:max-w-none truncate">
+              <Mark color={activeRoleColor} className="hidden sm:inline-flex text-xs whitespace-nowrap shrink-0">
                 {activeRoleLabel}
               </Mark>
             )}
             {navigating && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)]">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] shrink-0">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Loading...
+                <span className="hidden sm:inline">Loading...</span>
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 relative">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 relative">
             {headerRight}
             <button
               type="button"
               onClick={() => void handleToggleNotif()}
-              className="btn press !h-9 !px-2.5 relative"
+              className="btn press !h-9 !px-2 sm:!px-2.5 relative"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
@@ -341,11 +344,12 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => void handleUniversalSignOut()}
-                className="btn press !h-9 !px-2.5 text-xs font-bold"
+                className="btn press !h-9 !px-2 sm:!px-2.5 text-xs font-bold"
                 title="Sign Out"
+                aria-label="Sign Out"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sign Out</span>
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden lg:inline">Sign Out</span>
               </button>
             )}
           </div>

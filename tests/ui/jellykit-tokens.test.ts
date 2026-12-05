@@ -92,6 +92,19 @@ describe("Jellykit design system tokens", () => {
     expect(svg).toContain("#3554f5");
 
     expect(fs.existsSync(appleIconPath)).toBe(true);
+    const appleRaw = fs.readFileSync(appleIconPath, "utf8");
+    expect(appleRaw).toContain("<svg");
+    expect(appleRaw).toContain("#3554f5");
+    expect(appleRaw).toContain("#fadd7c");
+
+    const logoMod = await import("@/components/jellykit/RoleLoopLogo");
+    expect(logoMod.RoleLoopLogo).toBeDefined();
+    expect(logoMod.RoleLoopWordmark).toBeDefined();
+    expect(logoMod.RoleLoopBrand).toBeDefined();
+
+    const cssRaw = fs.readFileSync(globalsCssPath, "utf8");
+    expect(cssRaw).not.toContain("text-transform: uppercase");
+
     const appleIconMod = await import("@/app/apple-icon");
     const appleRes = await appleIconMod.default();
     expect(appleRes.status).toBe(200);

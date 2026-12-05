@@ -49,7 +49,7 @@ export default async function Image({
               letterSpacing: "0.06em",
             }}
           >
-            ROLELOOP · VERIFIED TRANSCRIPT
+            RoleLoop · Verified Transcript
           </div>
           <div
             style={{

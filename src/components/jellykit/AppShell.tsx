@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Award, Bell, BookOpen, Code2, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
-import { RoleLoopLogo } from "./RoleLoopLogo";
+import { RoleLoopBrand } from "./RoleLoopLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { Label, Mark, ThemeToggle } from "./ui";
 
@@ -185,11 +185,8 @@ export function AppShell({
   const sidebarContent = (
     <div className="flex h-full flex-col p-4 gap-6">
       <Link href="/" className="flex items-center gap-2 no-underline">
-        <RoleLoopLogo size={26} />
-        <span className="mark text-sm font-black tracking-tight px-2 py-1">
-          ROLELOOP
-        </span>
-        <span className="label text-[10px]">100 PROJECTS</span>
+        <RoleLoopBrand size={26} />
+        <span className="label text-[10px]">100 Projects</span>
       </Link>
 
       <div className="card-flat p-3 space-y-2">
@@ -269,13 +266,13 @@ export function AppShell({
         )}
         {/* Sticky Responsive Header (Always crisp 56px single row on Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
         >
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="btn press lg:hidden !h-9 !px-2.5 shrink-0"
+              className="btn press lg:hidden !h-8 sm:!h-9 !px-2 sm:!px-2.5 shrink-0"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
@@ -287,8 +284,8 @@ export function AppShell({
                 hideLabelOnMobile
               />
             )}
-            <Link href="/" className="sm:hidden shrink-0 inline-flex items-center" aria-label="RoleLoop Home">
-              <RoleLoopLogo size={22} />
+            <Link href="/" className="sm:hidden inline-flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
+              <RoleLoopBrand size={22} compact />
             </Link>
             <span className="label hidden lg:inline truncate max-w-[160px] xl:max-w-none">
               {groupName}
@@ -306,12 +303,12 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 relative">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 relative">
             {headerRight}
             <button
               type="button"
               onClick={() => void handleToggleNotif()}
-              className="btn press !h-9 !px-2 sm:!px-2.5 relative"
+              className="btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 relative"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
@@ -344,7 +341,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => void handleUniversalSignOut()}
-                className="btn press !h-9 !px-2 sm:!px-2.5 text-xs font-bold"
+                className="btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs font-bold"
                 title="Sign Out"
                 aria-label="Sign Out"
               >

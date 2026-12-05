@@ -31,7 +31,7 @@ export async function sendRoleLoopEmail(input: {
         subject: input.subject,
         html: `
           <div style="font-family: ui-sans-serif, system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 20px; background: #f8f5ee; border: 2px solid #2b2a27; border-radius: 6px; color: #2b2a27;">
-            <div style="display: inline-block; padding: 4px 8px; background: #fadd7c; border: 2px solid #2b2a27; font-weight: 900; font-size: 12px; letter-spacing: 0.05em;">ROLELOOP</div>
+            <div style="display: inline-block; padding: 4px 8px; background: #fadd7c; border: 2px solid #2b2a27; font-weight: 900; font-size: 13px; letter-spacing: -0.02em;"><span style="color:#181816;">Role</span><span style="color:#2645e8;">Loop</span></div>
             <h2 style="margin: 14px 0 8px; font-size: 20px;">${escapeHtml(input.heading)}</h2>
             <div style="font-size: 14px; line-height: 1.55;">${input.bodyHtml}</div>
             <p style="margin-top: 20px; font-size: 11px; color: #6b665c;">RoleLoop · 100-Project, 14-Role Engineering Company Simulator</p>

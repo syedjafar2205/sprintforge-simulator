@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Award, Download, ExternalLink, Mail, Search, Send, ShieldCheck, X } from "lucide-react";
 import { BackButton } from "../jellykit/BackButton";
-import { RoleLoopLogo } from "../jellykit/RoleLoopLogo";
+import { RoleLoopBrand } from "../jellykit/RoleLoopLogo";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId } from "../../domain/types";
@@ -154,8 +154,7 @@ export function RecruiterShortlistClient({
       >
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Back" hideLabelOnMobile />
-          <RoleLoopLogo size={24} className="shrink-0" />
-          <span className="mark text-sm font-black px-2 py-1 shrink-0">ROLELOOP</span>
+          <RoleLoopBrand size={24} />
           <Mark color="acid" className="hidden sm:inline-flex truncate">
             <ShieldCheck className="h-3.5 w-3.5" />
             Verified Campus Recruiter Room (Read-Only)
@@ -255,7 +254,7 @@ export function RecruiterShortlistClient({
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                  <span className="text-[11px] font-bold text-[var(--ink-3)]">
                     Pipeline Stage:
                   </span>
                   <select

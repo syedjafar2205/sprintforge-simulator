@@ -115,7 +115,7 @@ export default async function PortfolioPage({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="mark text-[10px]">ROLELOOP CERTIFICATE</span>
+                <span className="mark text-[11px]">RoleLoop Certificate</span>
                 <span className="text-[11px] font-mono text-[var(--ink-3)]">
                   ID: {portfolio.verificationHash}
                 </span>

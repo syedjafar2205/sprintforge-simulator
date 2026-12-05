@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, ShieldCheck, XCircle } from "lucide-react";
 import { BackButton } from "../../components/jellykit/BackButton";
-import { RoleLoopLogo } from "../../components/jellykit/RoleLoopLogo";
+import { RoleLoopBrand } from "../../components/jellykit/RoleLoopLogo";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 
@@ -255,11 +255,10 @@ export default function SuperAdminPage() {
           <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
           <Link
             href="/"
-            className="flex items-center gap-2 no-underline shrink-0"
+            className="flex items-center no-underline shrink-0"
             aria-label="RoleLoop Home"
           >
-            <RoleLoopLogo size={24} />
-            <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
+            <RoleLoopBrand size={24} />
           </Link>
           <Mark color="coral" className="hidden sm:inline-flex truncate">
             <ShieldCheck className="h-3.5 w-3.5" />

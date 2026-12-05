@@ -787,7 +787,7 @@ function LearningHubContent() {
                           } ${isActive ? "ring-4 ring-[var(--accent)] -translate-y-0.5" : "hover:-translate-y-0.5"}`}
                         >
                           <div className="space-y-1">
-                            <span className="inline-block rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-black uppercase">
+                            <span className="inline-block rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-black">
                               {bl.layer}
                             </span>
                             <p className="text-xs font-black leading-snug">{bl.component}</p>

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { AppShell } from "../jellykit/AppShell";
 import { BackButton } from "../jellykit/BackButton";
-import { RoleLoopLogo } from "../jellykit/RoleLoopLogo";
+import { RoleLoopBrand } from "../jellykit/RoleLoopLogo";
 import { useScreenReady } from "../jellykit/ScreenLoader";
 import { Mark, ThemeToggle } from "../jellykit/ui";
 
@@ -54,8 +54,7 @@ export function PortfolioShell({
             label={hasInstituteSession ? "Back to Institute" : "Back"}
             hideLabelOnMobile
           />
-          <RoleLoopLogo size={24} className="shrink-0" />
-          <span className="mark text-sm font-black px-2 py-1 shrink-0">ROLELOOP</span>
+          <RoleLoopBrand size={24} />
           <Mark color="acid" className="hidden sm:inline-flex truncate">
             <ShieldCheck className="h-3.5 w-3.5" />
             Verified Portfolio Only (Read-Only)

@@ -46,3 +46,39 @@ export function RoleLoopLogo({
     </svg>
   );
 }
+
+export function RoleLoopWordmark({
+  compact = false,
+  className = "",
+}: {
+  compact?: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#fadd7c] font-sans font-black tracking-tight leading-none shrink-0 ${
+        compact ? "px-1.5 py-1 text-xs" : "px-2 py-1 text-sm"
+      } ${className}`}
+    >
+      <span className="text-[#181816]">Role</span>
+      <span className="text-[#2645e8]">Loop</span>
+    </span>
+  );
+}
+
+export function RoleLoopBrand({
+  size = 24,
+  compact = false,
+  className = "",
+}: {
+  size?: number;
+  compact?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 sm:gap-2 shrink-0 ${className}`}>
+      <RoleLoopLogo size={size} />
+      <RoleLoopWordmark compact={compact} />
+    </span>
+  );
+}

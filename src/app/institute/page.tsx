@@ -18,7 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { BackButton } from "../../components/jellykit/BackButton";
-import { RoleLoopLogo } from "../../components/jellykit/RoleLoopLogo";
+import { RoleLoopBrand } from "../../components/jellykit/RoleLoopLogo";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
@@ -403,9 +403,8 @@ export default function InstituteDashboardPage() {
       >
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
-          <RoleLoopLogo size={24} className="shrink-0" />
-          <span className="mark text-sm font-black px-2 py-1 shrink-0 hidden sm:inline-flex">ROLELOOP</span>
-          <Mark color="lavender" className="truncate max-w-[100px] sm:max-w-[200px] lg:max-w-none">
+          <RoleLoopBrand size={24} />
+          <Mark color="lavender" className="truncate max-w-[95px] sm:max-w-[200px] lg:max-w-none">
             <Building2 className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{data?.institution.name ?? "Institute Portal"}</span>
           </Mark>

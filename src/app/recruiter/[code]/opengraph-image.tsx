@@ -38,7 +38,7 @@ export default async function Image({
               letterSpacing: "0.06em",
             }}
           >
-            ROLELOOP · RECRUITER PORTAL
+            RoleLoop · Recruiter Portal
           </div>
           <div
             style={{

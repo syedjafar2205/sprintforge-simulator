@@ -535,18 +535,19 @@ function StrictRoleDailyWorkspaceContent() {
             accentColor="orange"
             onClick={handleAdvanceDemoDay}
             disabled={busy}
-            className="!h-9 !px-2 sm:!px-2.5 text-[11px] sm:text-xs whitespace-nowrap shrink-0"
+            title={`Demo: Next Day (Day ${dailyState.currentCalendarDay}/14)`}
+            aria-label={`Demo: Next Day (Day ${dailyState.currentCalendarDay}/14)`}
+            className="!h-8 sm:!h-9 !px-2 sm:!px-2.5 text-[11px] sm:text-xs whitespace-nowrap shrink-0"
           >
             <FastForward className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">Demo: </span>
-            <span>Next Day</span>
+            <span className="hidden min-[440px]:inline">Next Day</span>
             <span className="hidden xl:inline">(Day {dailyState.currentCalendarDay}/14)</span>
           </Button>
         ) : (
-          <Mark color="surface" className="whitespace-nowrap shrink-0">
+          <Mark color="surface" className="hidden sm:inline-flex whitespace-nowrap shrink-0">
             <CalendarDays className="h-3 w-3 shrink-0" />
-            <span className="hidden sm:inline">Day </span>
-            <span>{dailyState.currentCalendarDay}/14</span>
+            <span>Day {dailyState.currentCalendarDay}/14</span>
           </Mark>
         )
       }
@@ -836,7 +837,7 @@ function StrictRoleDailyWorkspaceContent() {
                       </span>
                     </div>
                     <div>
-                      <p className="text-[10px] font-mono font-bold uppercase text-[var(--ink-3)]">
+                      <p className="text-[11px] font-mono font-bold text-[var(--ink-3)]">
                         {item.domain}
                       </p>
                       <h3 className="text-sm font-extrabold leading-snug">{item.name}</h3>

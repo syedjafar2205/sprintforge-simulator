@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "../components/jellykit/AppShell";
-import { RoleLoopLogo } from "../components/jellykit/RoleLoopLogo";
+import { RoleLoopBrand } from "../components/jellykit/RoleLoopLogo";
 import { useScreenReady } from "../components/jellykit/ScreenLoader";
 import {
   Button,
@@ -534,15 +534,12 @@ export default function LobbyPage() {
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
-              className="flex items-center gap-2 no-underline shrink-0"
+              className="flex items-center no-underline shrink-0"
               aria-label="RoleLoop Home"
             >
-              <RoleLoopLogo size={24} />
-              <span className="mark text-sm font-black px-2 py-1">
-                ROLELOOP
-              </span>
+              <RoleLoopBrand size={24} />
             </Link>
-            <span className="label text-[10px] hidden sm:inline truncate">
+            <span className="label text-[11px] hidden sm:inline truncate">
               100-Project · 14-Role Company Simulator
             </span>
           </div>

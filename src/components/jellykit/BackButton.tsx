@@ -58,7 +58,7 @@ export function BackButton({
       title={label}
       className={`btn press ${
         variant === "primary" ? "btn-primary" : ""
-      } !h-9 px-2.5 text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 ${className}`}
+      } !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 ${className}`}
     >
       <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className={hideLabelOnMobile ? "hidden sm:inline" : ""}>{label}</span>

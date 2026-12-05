@@ -230,7 +230,7 @@ ${trimmed}
   * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
   body { margin: 0; padding: 14px; background: #f8f5ee; color: #2b2a27; }
   .rl-preview-box { background: #ffffff; border: 2px solid #2b2a27; border-radius: 8px; padding: 14px; box-shadow: 3px 3px 0 #2b2a27; display: grid; gap: 10px; }
-  .rl-pill { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; background: #fadd7c; border: 2px solid #2b2a27; border-radius: 4px; padding: 2px 7px; }
+  .rl-pill { display: inline-block; font-size: 11px; font-weight: 800; background: #fadd7c; border: 2px solid #2b2a27; border-radius: 4px; padding: 2px 7px; }
   .badge-error { display: inline-block; background: #fa9387; color: #111; border: 2px solid #2b2a27; border-radius: 4px; padding: 4px 10px; font-size: 12px; font-weight: 800; }
   button { background: #3554f5; color: #fff; border: 2px solid #2b2a27; border-radius: 6px; padding: 8px 12px; font-weight: 700; cursor: pointer; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }

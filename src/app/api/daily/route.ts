@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       action: "submit" | "advance_demo_day" | "switch_sandbox_role";
       userId: string;
       taskId?: string;
+      subItemId?: string;
       roleId?: RoleId;
       payload?: Record<string, unknown>;
       ciStatus?: CiStatus;
@@ -56,7 +57,8 @@ export async function POST(request: Request) {
         body.userId,
         body.taskId,
         body.payload ?? {},
-        body.ciStatus ?? "not_required"
+        body.ciStatus ?? "not_required",
+        body.subItemId
       );
       return NextResponse.json(res, {
         status: res.evaluation.passed ? 200 : 422,

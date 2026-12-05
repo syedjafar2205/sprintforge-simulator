@@ -24,6 +24,11 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
     expect(progress.tasks.filter((t) => !t.isWeekend)).toHaveLength(10);
     // Strict role isolation: all tasks belong only to student's assigned role
     expect(progress.tasks.every((t) => t.roleId === progress.roleId)).toBe(true);
+    // Every working day has 4 learnings and 4 daily tasks
+    for (const t of progress.tasks.filter((t) => !t.isWeekend)) {
+      expect(t.learnings).toHaveLength(4);
+      expect(t.subItems).toHaveLength(4);
+    }
   });
 
   it("locks future days and surfaces missed days on next-day login", () => {

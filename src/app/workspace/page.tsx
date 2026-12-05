@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
+  BookOpen,
   CalendarDays,
   CheckCircle2,
   FastForward,
@@ -58,10 +59,13 @@ interface DailyWorkspacePayload {
   roadmap: RoadmapItem[];
 }
 
-export default function StrictRoleDailyWorkspacePage() {
+function StrictRoleDailyWorkspaceContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") === "roadmap" ? "roadmap" : "daily";
   const [data, setData] = useState<DailyWorkspacePayload | null>(null);
   const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
+  const [selectedSubItemId, setSelectedSubItemId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [prUrl, setPrUrl] = useState(
     "https://github.com/sprintforge-templates/shopfast/pull/12"
@@ -74,10 +78,14 @@ export default function StrictRoleDailyWorkspacePage() {
   } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [viewTab, setViewTab] = useState<"daily" | "roadmap">("daily");
+  const [viewTab, setViewTab] = useState<"daily" | "roadmap">(initialTab);
   const [tierFilter, setTierFilter] = useState<
     "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
+
+  useEffect(() => {
+    setViewTab(searchParams.get("tab") === "roadmap" ? "roadmap" : "daily");
+  }, [searchParams]);
 
   const loadWorkspace = useCallback(async () => {
     const saved = localStorage.getItem("sprintforge_user");
@@ -96,6 +104,9 @@ export default function StrictRoleDailyWorkspacePage() {
           ? json.dailyState.todayTask
           : null);
       setSelectedTask(firstActionable);
+      setSelectedSubItemId(
+        firstActionable?.subItems.find((si) => si.status !== "completed")?.id ?? null
+      );
     }
   }, [router]);
 
@@ -136,6 +147,7 @@ export default function StrictRoleDailyWorkspacePage() {
           action: "submit",
           userId: user.id,
           taskId: selectedTask.id,
+          subItemId: selectedSubItemId ?? undefined,
           ciStatus: isPrRole ? "passed" : "not_required",
           payload: isPrRole ? { prUrl, notes } : { notes },
         }),
@@ -169,6 +181,9 @@ export default function StrictRoleDailyWorkspacePage() {
               ? body.workspace.dailyState.todayTask
               : null);
           setSelectedTask(nextActionable);
+          setSelectedSubItemId(
+            nextActionable?.subItems.find((si) => si.status !== "completed")?.id ?? null
+          );
         }
       }
     } finally {
@@ -546,6 +561,64 @@ export default function StrictRoleDailyWorkspacePage() {
                   </p>
                 </div>
 
+                {/* 4 Interview-Ready Learnings */}
+                {selectedTask.learnings.length > 0 && (
+                  <Card variant="flat" className="p-4 space-y-2 bg-[var(--paper-2)]">
+                    <Label className="flex items-center gap-1.5">
+                      <BookOpen className="h-3.5 w-3.5" />
+                      Today&apos;s 4 Learnings (1st–4th Year Interview Prep)
+                    </Label>
+                    <ul className="list-disc pl-4 text-xs space-y-1 text-[var(--ink-2)]">
+                      {selectedTask.learnings.map((l) => (
+                        <li key={l}>{l}</li>
+                      ))}
+                    </ul>
+                  </Card>
+                )}
+
+                {/* 4 Daily Tasks Checklist */}
+                {selectedTask.subItems.length > 0 && (
+                  <div className="space-y-2">
+                    <Label>
+                      Today&apos;s 4 Tasks (Complete all 4 to finish Day)
+                    </Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {selectedTask.subItems.map((si) => {
+                        const isPicked = selectedSubItemId === si.id;
+                        return (
+                          <button
+                            key={si.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSubItemId(si.id);
+                              setEvalResult(null);
+                            }}
+                            className={`card-flat press text-left p-3 space-y-1 ${
+                              si.status === "completed"
+                                ? "bg-[var(--acid)]"
+                                : isPicked
+                                  ? "bg-[var(--yellow)]"
+                                  : ""
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-extrabold">
+                                {si.label}
+                              </span>
+                              {si.status === "completed" && (
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[var(--ink-2)]">
+                              {si.promptHint}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {evalResult && !evalResult.passed && (
                   <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
                     <Label>
@@ -631,5 +704,13 @@ export default function StrictRoleDailyWorkspacePage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function StrictRoleDailyWorkspacePage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm font-bold">Loading workspace...</div>}>
+      <StrictRoleDailyWorkspaceContent />
+    </Suspense>
   );
 }

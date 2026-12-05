@@ -1,7 +1,7 @@
 import { PROJECT_TRACKS } from "./blueprints";
 import { evaluateSubmission, type EvaluationResult } from "./evaluator";
 import { ROLE_CATALOG } from "./roles";
-import type { CiStatus, DailyTask, RoleId, StudentProgress } from "./types";
+import type { CiStatus, DailySubItem, DailyTask, RoleId, StudentProgress } from "./types";
 
 const ROTATION_ROLES: RoleId[] = [
   "ba",
@@ -303,9 +303,58 @@ const DAILY_FOCUS_TEMPLATES: Record<RoleId, string[]> = {
   ],
 };
 
+function buildDailyLearnings(
+  roleId: RoleId,
+  focus: string,
+  difficulty: ProjectDifficulty,
+  workingDay: number
+): string[] {
+  const roleName = ROLE_CATALOG[roleId].name;
+  return [
+    `Core Concept (${difficulty}): Why "${focus}" matters in real ${roleName} production work.`,
+    `Edge-Case Thinking: How failures, invalid inputs, and timeouts affect ${focus}.`,
+    `Team Handoff: What upstream/downstream roles expect from your ${roleName} artifact on Day ${workingDay}.`,
+    `Interview Prep: How to explain "${focus}" in a 60-second STAR story during technical interviews.`,
+  ];
+}
+
+function buildDailySubItems(
+  taskIdPrefix: string,
+  roleId: RoleId,
+  focus: string
+): DailySubItem[] {
+  const roleName = ROLE_CATALOG[roleId].name;
+  return [
+    {
+      id: `${taskIdPrefix}-t1`,
+      label: `1. Core Deliverable — ${focus}`,
+      promptHint: `Implement or draft the primary ${roleName} deliverable for ${focus}.`,
+      status: "pending",
+    },
+    {
+      id: `${taskIdPrefix}-t2`,
+      label: `2. Edge-Case & Failure Handling`,
+      promptHint: `Document or handle negative cases (0, empty, invalid, timeout, or error states).`,
+      status: "pending",
+    },
+    {
+      id: `${taskIdPrefix}-t3`,
+      label: `3. Verification & Evidence`,
+      promptHint: `Attach expected vs actual verification, status codes, or PR/CI evidence.`,
+      status: "pending",
+    },
+    {
+      id: `${taskIdPrefix}-t4`,
+      label: `4. Interview Summary (STAR Note)`,
+      promptHint: `Write a 2-line interview-ready summary of what you built/verified and why.`,
+      status: "pending",
+    },
+  ];
+}
+
 /**
  * Builds the 14-calendar-day schedule (10 working days, Sat/Sun off)
- * strictly for the student's assigned role.
+ * strictly for the student's assigned role, with 4 learnings & 4 tasks per working day.
  */
 export function buildSprintDailyTasks(
   projectNumber: number,
@@ -331,13 +380,16 @@ export function buildSprintDailyTasks(
         roleId,
         title: calDay === 6 || calDay === 13 ? "Saturday Off" : "Sunday Off",
         description: "Weekend rest day — no tasks scheduled.",
+        learnings: [],
+        subItems: [],
         status: "completed",
       });
     } else {
       workingDay += 1;
       const focus = templates[(workingDay - 1) % templates.length];
+      const taskId = `dt-p${projectNumber}-s${sprintNumber}-d${calDay}-${roleId}`;
       tasks.push({
-        id: `dt-p${projectNumber}-s${sprintNumber}-d${calDay}-${roleId}`,
+        id: taskId,
         projectNumber,
         sprintNumber,
         calendarDay: calDay,
@@ -346,6 +398,8 @@ export function buildSprintDailyTasks(
         roleId,
         title: `Day ${workingDay}: ${focus}`,
         description: `${track.name} · Sprint ${sprintNumber}/5 · ${roleDef.name} deliverable (${roleDef.deliverableType}).`,
+        learnings: buildDailyLearnings(roleId, focus, track.difficulty, workingDay),
+        subItems: buildDailySubItems(taskId, roleId, focus),
         status: "pending",
       });
     }
@@ -454,7 +508,8 @@ export function submitStudentDailyWork(
   taskId: string,
   payload: Record<string, unknown>,
   ciStatus: CiStatus = "not_required",
-  todayIsoDate = new Date().toISOString().slice(0, 10)
+  todayIsoDate = new Date().toISOString().slice(0, 10),
+  subItemId?: string
 ): {
   progress: StudentProgress;
   evaluation: EvaluationResult;
@@ -503,11 +558,29 @@ export function submitStudentDailyWork(
     return { progress, evaluation };
   }
 
-  const updatedTasks = progress.tasks.map((t) =>
-    t.id === taskId
-      ? { ...t, status: "completed" as const, submittedPayload: payload }
-      : t
-  );
+  const updatedTasks = progress.tasks.map((t) => {
+    if (t.id !== taskId) return t;
+    if (subItemId && t.subItems.length > 0) {
+      const nextSubItems = t.subItems.map((si) =>
+        si.id === subItemId
+          ? { ...si, status: "completed" as const, submittedPayload: payload }
+          : si
+      );
+      const allSubsDone = nextSubItems.every((si) => si.status === "completed");
+      return {
+        ...t,
+        subItems: nextSubItems,
+        status: allSubsDone ? ("completed" as const) : t.status,
+        submittedPayload: payload,
+      };
+    }
+    return {
+      ...t,
+      subItems: t.subItems.map((si) => ({ ...si, status: "completed" as const })),
+      status: "completed" as const,
+      submittedPayload: payload,
+    };
+  });
 
   const allWorkingDone = updatedTasks
     .filter((t) => !t.isWeekend)

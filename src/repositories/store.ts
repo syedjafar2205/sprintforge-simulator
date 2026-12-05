@@ -301,11 +301,19 @@ export function submitStudentDailyTask(
   userId: string,
   taskId: string,
   payload: Record<string, unknown>,
-  ciStatus: CiStatus = "not_required"
+  ciStatus: CiStatus = "not_required",
+  subItemId?: string
 ) {
   const state = getState();
   const progress = getOrCreateStudentProgress(userId);
-  const result = submitStudentDailyWork(progress, taskId, payload, ciStatus);
+  const result = submitStudentDailyWork(
+    progress,
+    taskId,
+    payload,
+    ciStatus,
+    undefined,
+    subItemId
+  );
   state.studentProgress[userId] = result.progress;
   return {
     ...result,

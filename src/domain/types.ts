@@ -61,6 +61,14 @@ export interface User {
 
 export type DailyTaskStatus = "locked" | "pending" | "missed" | "completed";
 
+export interface DailySubItem {
+  id: string;
+  label: string;
+  promptHint: string;
+  status: "pending" | "completed";
+  submittedPayload?: Record<string, unknown>;
+}
+
 export interface DailyTask {
   id: string;
   projectNumber: number;
@@ -71,6 +79,8 @@ export interface DailyTask {
   roleId: RoleId;
   title: string;
   description: string;
+  learnings: string[];
+  subItems: DailySubItem[];
   status: DailyTaskStatus;
   submittedPayload?: Record<string, unknown>;
 }

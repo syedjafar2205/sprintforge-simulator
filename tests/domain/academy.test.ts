@@ -1,6 +1,8 @@
 import vm from "vm";
 import { describe, expect, it } from "vitest";
 import { ACADEMY_TRACKS } from "../../src/domain/academy";
+import { buildPhaseCheckQuestions } from "../../src/domain/academy-types";
+import { PR_BUG_REVIEW_CHALLENGES } from "../../src/domain/pr-bug-hunt";
 import { executeSandboxSql } from "../../src/domain/sql-sandbox";
 
 describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
@@ -73,6 +75,37 @@ describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
         const prodResult = executeSandboxSql(topic.realWorldExample.code, []);
         expect(prodResult.ok, `SQL Prod example failed for "${topic.title}": ${prodResult.error}`).toBe(true);
       }
+    }
+  });
+
+  it("generates 2 distinct valid mastery check questions for all 100 Academy phases", () => {
+    let phaseCount = 0;
+    for (const track of ACADEMY_TRACKS) {
+      for (const phase of track.phases) {
+        const qs = buildPhaseCheckQuestions(track.id, phase);
+        expect(qs).toHaveLength(2);
+        for (const q of qs) {
+          expect(q.options).toHaveLength(3);
+          expect(q.answerIndex).toBeGreaterThanOrEqual(0);
+          expect(q.answerIndex).toBeLessThan(3);
+          expect(q.explanation.length).toBeGreaterThan(10);
+        }
+        phaseCount += 1;
+      }
+    }
+    expect(phaseCount).toBe(100);
+  });
+
+  it("provides valid Find-2-Bugs PR Code Review challenges with explanations", () => {
+    expect(PR_BUG_REVIEW_CHALLENGES.length).toBeGreaterThanOrEqual(5);
+    for (const pr of PR_BUG_REVIEW_CHALLENGES) {
+      expect(pr.bugLineNumbers).toHaveLength(2);
+      for (const lineNum of pr.bugLineNumbers) {
+        const found = pr.lines.find((l) => l.lineNumber === lineNum);
+        expect(found, `Missing bug line ${lineNum} in ${pr.id}`).toBeDefined();
+        expect(found?.explanation?.length ?? 0).toBeGreaterThan(15);
+      }
+      expect(pr.learnHref.startsWith("/learn?track=")).toBe(true);
     }
   });
 });

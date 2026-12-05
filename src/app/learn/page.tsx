@@ -21,11 +21,13 @@ import { AppShell } from "../../components/jellykit/AppShell";
 import { BackButton } from "../../components/jellykit/BackButton";
 import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
+import { VisualStepper } from "../../components/learn/VisualStepper";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import {
   ACADEMY_TRACKS,
   type AcademyTrackId,
 } from "../../domain/academy";
+import { buildPhaseCheckQuestions } from "../../domain/academy-types";
 import {
   runJavaScriptInSandbox,
   runPythonInPyodide,
@@ -89,6 +91,8 @@ function LearningHubContent() {
   const [showFlashAnswer, setShowFlashAnswer] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [passedPhaseIds, setPassedPhaseIds] = useState<string[]>([]);
+  const [phaseAnswers, setPhaseAnswers] = useState<Record<string, [number | null, number | null]>>({});
   const [userScope, setUserScope] = useState("anon");
   const [showCheatSheet, setShowCheatSheet] = useState(false);
   const [cheatTab, setCheatTab] = useState<"sql" | "http" | "git" | "arch" | "dsa">("sql");
@@ -143,6 +147,47 @@ function LearningHubContent() {
       ),
     []
   );
+
+  const phaseKey = `${trackId}-p${phase.phaseNumber}`;
+  const phaseCheckQuestions = useMemo(
+    () => buildPhaseCheckQuestions(trackId, phase),
+    [trackId, phase]
+  );
+  const currentPhaseAnswers = phaseAnswers[phaseKey] ?? [null, null];
+  const isPhaseCheckPassed = passedPhaseIds.includes(phaseKey);
+  const phaseTopicsDoneCount = phase.topics.filter((tp) => completedIds.includes(tp.id)).length;
+
+  function handleSelectPhaseCheckAnswer(qIndex: 0 | 1, optIdx: number) {
+    const prev = phaseAnswers[phaseKey] ?? [null, null];
+    const nextPair: [number | null, number | null] =
+      qIndex === 0 ? [optIdx, prev[1]] : [prev[0], optIdx];
+    setPhaseAnswers((map) => ({ ...map, [phaseKey]: nextPair }));
+
+    const q0Right = nextPair[0] === phaseCheckQuestions[0].answerIndex;
+    const q1Right = nextPair[1] === phaseCheckQuestions[1].answerIndex;
+    if (q0Right && q1Right && !passedPhaseIds.includes(phaseKey)) {
+      const nextPhases = [...passedPhaseIds, phaseKey];
+      const nextCompleted = Array.from(
+        new Set([...completedIds, ...phase.topics.map((tp) => tp.id)])
+      );
+      setPassedPhaseIds(nextPhases);
+      setCompletedIds(nextCompleted);
+      try {
+        localStorage.setItem(`roleloop_learn_phases_${userScope}`, JSON.stringify(nextPhases));
+        localStorage.setItem(`roleloop_learn_done_${userScope}`, JSON.stringify(nextCompleted));
+      } catch {
+        // ignore storage errors
+      }
+      void fetch("/api/tools/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_state",
+          patch: { passedPhaseIds: nextPhases, masteredTopicIds: nextCompleted },
+        }),
+      }).catch(() => {});
+    }
+  }
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -219,7 +264,7 @@ function LearningHubContent() {
       .then(
         ([d, t]: [
           { user?: { id?: string }; projectTrack?: { displayName?: string } } | null,
-          { workspace?: { masteredTopicIds?: string[] } } | null,
+          { workspace?: { masteredTopicIds?: string[]; passedPhaseIds?: string[] } } | null,
         ]) => {
           if (!d) return;
           const uid = d.user?.id || "anon";
@@ -228,6 +273,7 @@ function LearningHubContent() {
             setCurrentProjectName(d.projectTrack.displayName);
           }
           let localIds: string[] = [];
+          let localPhases: string[] = [];
           try {
             const saved = localStorage.getItem(`roleloop_learn_done_${uid}`);
             if (saved) {
@@ -236,16 +282,29 @@ function LearningHubContent() {
                 localIds = parsed.filter((x): x is string => typeof x === "string");
               }
             }
+            const savedPhases = localStorage.getItem(`roleloop_learn_phases_${uid}`);
+            if (savedPhases) {
+              const parsedPh = JSON.parse(savedPhases) as unknown;
+              if (Array.isArray(parsedPh)) {
+                localPhases = parsedPh.filter((x): x is string => typeof x === "string");
+              }
+            }
           } catch {
             // ignore storage errors
           }
           const cloudIds = Array.isArray(t?.workspace?.masteredTopicIds)
             ? t!.workspace!.masteredTopicIds!
             : [];
+          const cloudPhases = Array.isArray(t?.workspace?.passedPhaseIds)
+            ? t!.workspace!.passedPhaseIds!
+            : [];
           const merged = Array.from(new Set([...localIds, ...cloudIds]));
+          const mergedPhases = Array.from(new Set([...localPhases, ...cloudPhases]));
           setCompletedIds(merged);
+          setPassedPhaseIds(mergedPhases);
           try {
             localStorage.setItem(`roleloop_learn_done_${uid}`, JSON.stringify(merged));
+            localStorage.setItem(`roleloop_learn_phases_${uid}`, JSON.stringify(mergedPhases));
           } catch {
             // ignore storage errors
           }
@@ -646,14 +705,17 @@ function LearningHubContent() {
                 >
                   {track.phases.map((p, idx) => (
                     <option key={p.phaseNumber} value={idx}>
+                      {passedPhaseIds.includes(`${trackId}-p${p.phaseNumber}`) ? "✓ " : ""}
                       {p.title} ({p.topics.length})
                     </option>
                   ))}
                 </select>
               </div>
               <div className="md:col-span-3 hidden md:flex md:justify-end">
-                <Mark color={track.color} className="w-full md:w-auto justify-center whitespace-nowrap">
-                  {phase.topics.length} Topics · Phase {phase.phaseNumber}/10
+                <Mark color={isPhaseCheckPassed ? "acid" : track.color} className="w-full md:w-auto justify-center whitespace-nowrap">
+                  {isPhaseCheckPassed
+                    ? `Phase ${phase.phaseNumber} Mastered ✓`
+                    : `${phaseTopicsDoneCount}/${phase.topics.length} · Pass 2-Q Check`}
                 </Mark>
               </div>
             </div>
@@ -721,29 +783,11 @@ function LearningHubContent() {
                 </ul>
               </div>
 
-              {/* Interactive Connected Architecture Block Diagram & Full-Detail Blueprint */}
+              {/* Interactive Visual Step Animation & Architecture Flow */}
               <div className="pt-2 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label className="block">Connected Architecture Blueprint &amp; Step Trace</Label>
+                  <Label className="block">Connected Architecture &amp; Step-by-Step Visual Animator</Label>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTraceStep((s) => (s >= topic.blueprintLayers.length ? 1 : s + 1))
-                      }
-                      className="btn press !h-7 text-[11px]"
-                    >
-                      {traceStep === 0 ? "Trace Step 1 →" : `Trace Step ${traceStep}/${topic.blueprintLayers.length} (Next)`}
-                    </button>
-                    {traceStep > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setTraceStep(0)}
-                        className="text-[11px] font-bold underline text-[var(--ink-2)]"
-                      >
-                        Reset Trace
-                      </button>
-                    )}
                     {trackId === "tools" && (
                       <Link href="/tools" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
                         <Wrench className="h-3 w-3" />
@@ -771,40 +815,11 @@ function LearningHubContent() {
                   </div>
                 </div>
 
-                {/* Zero-Truncation Responsive Architecture Flow Blueprint */}
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
-                    {topic.blueprintLayers.map((bl, idx) => {
-                      const fills = ["bg-[#fadd7c]", "bg-[#c9bcf5]", "bg-[#8196f5]", "bg-[#c9f07a]"];
-                      const isActive = traceStep > 0 && traceStep - 1 === idx;
-                      return (
-                        <button
-                          key={bl.layer}
-                          type="button"
-                          onClick={() => setTraceStep(idx + 1)}
-                          className={`text-left rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 flex flex-col justify-between gap-1.5 text-[#111] transition-transform ${
-                            fills[idx % fills.length]
-                          } ${isActive ? "ring-4 ring-[var(--accent)] -translate-y-0.5" : "hover:-translate-y-0.5"}`}
-                        >
-                          <div className="space-y-1">
-                            <span className="inline-block rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-black">
-                              {bl.layer}
-                            </span>
-                            <p className="text-xs font-black leading-snug">{bl.component}</p>
-                            <p className="text-[11px] font-semibold leading-snug text-[#232321]">
-                              {bl.detail}
-                            </p>
-                          </div>
-                          <span className="text-[10px] font-mono font-extrabold pt-1 border-t border-[#232321]/20">
-                            {idx < topic.blueprintLayers.length - 1
-                              ? `Data flows → Step ${idx + 2}`
-                              : "Verified Output ✓"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <VisualStepper
+                  topic={topic}
+                  trackId={trackId}
+                  phaseNumber={phase.phaseNumber}
+                />
               </div>
 
               <div className="pt-2">
@@ -935,6 +950,78 @@ function LearningHubContent() {
                 </Button>
               </Card>
             </div>
+
+            {/* Quick 2-Question Phase Check (required for 100% Phase Mastery) */}
+            <Card
+              variant="accent"
+              accentColor={isPhaseCheckPassed ? "acid" : "surface"}
+              className="p-4 sm:p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Label className="flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    End-of-Phase Mastery Gate · Phase {phase.phaseNumber}
+                  </Label>
+                  <h3 className="headline text-base sm:text-lg mt-0.5">
+                    Quick 2-Question Phase Check
+                  </h3>
+                </div>
+                <Mark color={isPhaseCheckPassed ? "acid" : "yellow"}>
+                  {isPhaseCheckPassed
+                    ? `Phase ${phase.phaseNumber} Mastered (2/2) ✓`
+                    : "Pass 2/2 to Mark 100% Mastered"}
+                </Mark>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {phaseCheckQuestions.map((q, qIdx) => {
+                  const pickedIdx = currentPhaseAnswers[qIdx as 0 | 1];
+                  const answeredCorrect = pickedIdx === q.answerIndex;
+                  return (
+                    <div
+                      key={q.id}
+                      className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 space-y-2.5"
+                    >
+                      <p className="text-xs font-extrabold leading-snug">{q.prompt}</p>
+                      {q.codeSnippet && (
+                        <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#1B1B1A] text-[#F48771] p-2 text-[11px] font-mono overflow-x-auto">
+                          {q.codeSnippet}
+                        </pre>
+                      )}
+                      <div className="space-y-1.5">
+                        {q.options.map((opt, optIdx) => {
+                          const isPicked = pickedIdx === optIdx;
+                          const isRight = optIdx === q.answerIndex;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => handleSelectPhaseCheckAnswer(qIdx as 0 | 1, optIdx)}
+                              className={`w-full text-left rounded-[var(--r-sm)] border-2 px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                                isPicked
+                                  ? isRight
+                                    ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
+                                    : "border-[var(--ink)] bg-[var(--coral)] text-[#111]"
+                                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {pickedIdx !== null && (
+                        <p className="text-[11px] font-bold text-[var(--ink-2)] bg-[var(--paper-2)] p-2 rounded border border-[var(--line-soft)]">
+                          {answeredCorrect ? "✓ Correct! " : "Not quite — "}
+                          {q.explanation}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
           </div>
 
           <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[184px] lg:max-h-[calc(100dvh-200px)] lg:overflow-y-auto space-y-4">

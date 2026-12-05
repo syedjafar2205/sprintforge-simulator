@@ -362,6 +362,8 @@ export interface StudentToolWorkspace {
   sentryResolved?: boolean;
   sqlStatements?: string[];
   masteredTopicIds?: string[];
+  passedPhaseIds?: string[];
+  bugReviewIds?: string[];
   playgroundSnippets?: SavedPlaygroundSnippet[];
   oaResults?: OaChallengeResult[];
   updatedAt: string;

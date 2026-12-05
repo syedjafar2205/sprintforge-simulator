@@ -155,3 +155,64 @@ export function buildRichAcademyTopic(
     },
   };
 }
+
+export interface PhaseCheckQuestion {
+  id: string;
+  prompt: string;
+  codeSnippet?: string;
+  options: [string, string, string];
+  answerIndex: number;
+  explanation: string;
+}
+
+/**
+ * Generates 2 deterministic end-of-phase mastery check questions for every
+ * Academy phase (10 tracks x 10 phases = 100 phases) using the phase's real topics.
+ */
+export function buildPhaseCheckQuestions(
+  trackId: AcademyTrackId,
+  phase: AcademyPhase
+): [PhaseCheckQuestion, PhaseCheckQuestion] {
+  const topics = phase.topics;
+  const bugTopic = topics[1] ?? topics[0];
+  const archTopic = topics[3] ?? topics[topics.length - 1] ?? topics[0];
+  const decoyTopicA = topics[0] ?? archTopic;
+  const decoyTopicB = topics[2] ?? bugTopic;
+
+  const q1: PhaseCheckQuestion = {
+    id: `${trackId}-p${phase.phaseNumber}-q1`,
+    prompt: `Q1 (${bugTopic.title.replace(/^\d+\.\s*/, "")}): ${bugTopic.bugHunt.question}`,
+    codeSnippet: bugTopic.bugHunt.buggyCode,
+    options: [
+      bugTopic.bugHunt.options[0] ?? "Fix input guard",
+      bugTopic.bugHunt.options[1] ?? "Ignore error",
+      bugTopic.bugHunt.options[2] ?? "Return null",
+    ],
+    answerIndex: bugTopic.bugHunt.answerIndex,
+    explanation: bugTopic.bugHunt.explanation,
+  };
+
+  const correctUse =
+    archTopic.whereUsedInRealProjects[0]?.replace(/\.$/, "") ??
+    archTopic.flashcard.answer;
+  const wrongA =
+    decoyTopicA.studyNotes[3]?.replace(/^Pitfall to Guard:\s*/i, "") ||
+    "Disable type checks & input validation in production routes";
+  const wrongB =
+    decoyTopicB.studyNotes[3]?.replace(/^Pitfall to Guard:\s*/i, "") ||
+    "Skip automated tests and trust raw client payloads directly";
+
+  const q2AnswerIndex = (phase.phaseNumber + trackId.length) % 3;
+  const q2Opts = [wrongA, wrongB];
+  q2Opts.splice(q2AnswerIndex, 0, correctUse);
+
+  const q2: PhaseCheckQuestion = {
+    id: `${trackId}-p${phase.phaseNumber}-q2`,
+    prompt: `Q2 (Real Production Choice): When applying "${archTopic.title.replace(/^\d+\.\s*/, "")}" cleanly, what is the right engineering outcome?`,
+    options: [q2Opts[0], q2Opts[1], q2Opts[2]],
+    answerIndex: q2AnswerIndex,
+    explanation: `${archTopic.flashcard.question} → ${archTopic.flashcard.answer}`,
+  };
+
+  return [q1, q2];
+}

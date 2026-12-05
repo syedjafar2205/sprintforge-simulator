@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, FileCode2, GitBranch, MessageSquare } from "lucide-react";
+import Link from "next/link";
+import { Bug, CheckCircle2, FileCode2, GitBranch, MessageSquare } from "lucide-react";
+import { PR_BUG_REVIEW_CHALLENGES } from "../../domain/pr-bug-hunt";
 import type { StudentToolWorkspace } from "../../domain/types";
 
 export interface GithubPrToolProps {
@@ -12,6 +14,8 @@ export interface GithubPrToolProps {
   setPrMerged: (v: boolean) => void;
   prComments: string[];
   setPrComments: React.Dispatch<React.SetStateAction<string[]>>;
+  bugReviewIds: string[];
+  setBugReviewIds: React.Dispatch<React.SetStateAction<string[]>>;
   persistToolPatch: (patch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>) => void;
 }
 
@@ -63,17 +67,42 @@ export function GithubPrTool({
   setPrMerged,
   prComments,
   setPrComments,
+  bugReviewIds,
+  setBugReviewIds,
   persistToolPatch,
 }: GithubPrToolProps) {
-  const [prTab, setPrTab] = useState<"files" | "checks" | "commits" | "conversation">("files");
+  const [prTab, setPrTab] = useState<"files" | "bug_review" | "checks" | "commits" | "conversation">("files");
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
   const [expandedCheck, setExpandedCheck] = useState<string>("unit");
   const [inlineLine, setInlineLine] = useState<string | null>(null);
   const [inlineComment, setInlineComment] = useState("");
   const [newPrComment, setNewPrComment] = useState("");
   const [mergeStrategy, setMergeStrategy] = useState<"squash" | "rebase" | "merge">("squash");
+  const [activeBugChallengeId, setActiveBugChallengeId] = useState(PR_BUG_REVIEW_CHALLENGES[0].id);
+  const [clickedLinesByPr, setClickedLinesByPr] = useState<Record<string, number[]>>({});
 
   const activeFile = PR_FILES[selectedFileIdx] ?? PR_FILES[0];
+  const activeBugPr =
+    PR_BUG_REVIEW_CHALLENGES.find((c) => c.id === activeBugChallengeId) ??
+    PR_BUG_REVIEW_CHALLENGES[0];
+  const currentClicked = clickedLinesByPr[activeBugPr.id] ?? [];
+  const foundCount = activeBugPr.bugLineNumbers.filter((n) => currentClicked.includes(n)).length;
+  const challengeCompleted =
+    bugReviewIds.includes(activeBugPr.id) || foundCount === activeBugPr.bugLineNumbers.length;
+
+  function handleInspectPrLine(lineNum: number) {
+    const prev = clickedLinesByPr[activeBugPr.id] ?? [];
+    if (prev.includes(lineNum)) return;
+    const nextClicked = [...prev, lineNum];
+    setClickedLinesByPr((map) => ({ ...map, [activeBugPr.id]: nextClicked }));
+
+    const caughtNow = activeBugPr.bugLineNumbers.every((n) => nextClicked.includes(n));
+    if (caughtNow && !bugReviewIds.includes(activeBugPr.id)) {
+      const nextSolved = [...bugReviewIds, activeBugPr.id];
+      setBugReviewIds(nextSolved);
+      persistToolPatch({ bugReviewIds: nextSolved });
+    }
+  }
 
   function handleAddComment(text: string) {
     if (!text.trim()) return;
@@ -163,6 +192,10 @@ export function GithubPrTool({
       <div className="bg-[#161B22] border-b border-[#30363D] px-4 flex flex-wrap gap-3 text-[11px] font-bold">
         {[
           { id: "files", label: "Files changed (3)" },
+          {
+            id: "bug_review",
+            label: `Spot 2 Bugs Review (${bugReviewIds.length}/${PR_BUG_REVIEW_CHALLENGES.length})`,
+          },
           { id: "checks", label: "CI Checks (3/3 Passed)" },
           { id: "commits", label: "Commits (3)" },
           { id: "conversation", label: `Conversation (${prComments.length})` },
@@ -268,6 +301,120 @@ export function GithubPrTool({
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {prTab === "bug_review" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#30363D] bg-[#161B22] p-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-extrabold text-[#F78166] flex items-center gap-1.5">
+                  <Bug className="h-4 w-4 shrink-0" />
+                  Guided Code Review: Click the 2 Buggy Lines in This PR
+                </p>
+                <p className="text-[11px] text-[#8B949E]">
+                  Spot security holes, floating-point money drift, SQL injection, IDOR, and loop bugs before approving PRs.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    challengeCompleted
+                      ? "bg-[#238636] text-white"
+                      : "bg-[#1F6FEB] text-white"
+                  }`}
+                >
+                  {challengeCompleted
+                    ? "2/2 Bugs Caught · Verified ✓"
+                    : `${foundCount}/2 Bugs Found`}
+                </span>
+                <Link
+                  href={activeBugPr.learnHref}
+                  className="rounded border border-[#30363D] bg-[#0D1117] px-2.5 py-1 text-[11px] font-bold text-[#58A6FF] hover:border-[#58A6FF] no-underline"
+                >
+                  Review Fix in Academy →
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {PR_BUG_REVIEW_CHALLENGES.map((ch) => {
+                const solved = bugReviewIds.includes(ch.id);
+                const selected = ch.id === activeBugPr.id;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setActiveBugChallengeId(ch.id)}
+                    className={`rounded border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                      selected
+                        ? "border-[#58A6FF] bg-[#1F6FEB]/25 text-white"
+                        : "border-[#30363D] bg-[#161B22] text-[#C9D1D9] hover:border-[#8B949E]"
+                    }`}
+                  >
+                    {solved ? "✓ " : ""}
+                    PR #{ch.prNumber} · {ch.category}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rounded border border-[#30363D] overflow-hidden">
+              <div className="bg-[#161B22] px-3 py-2 border-b border-[#30363D] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                <span>
+                  #{activeBugPr.prNumber}: {activeBugPr.title}
+                </span>
+                <span className="text-[#8B949E]">{activeBugPr.filePath}</span>
+              </div>
+              <div className="divide-y divide-[#21262D] font-mono text-[11px]">
+                {activeBugPr.lines.map((line) => {
+                  const isBug = activeBugPr.bugLineNumbers.includes(line.lineNumber);
+                  const inspected =
+                    currentClicked.includes(line.lineNumber) ||
+                    (challengeCompleted && isBug);
+                  return (
+                    <div key={line.lineNumber}>
+                      <button
+                        type="button"
+                        onClick={() => handleInspectPrLine(line.lineNumber)}
+                        className={`w-full text-left px-3 py-1.5 flex items-start justify-between gap-2 transition-colors ${
+                          inspected
+                            ? isBug
+                              ? "bg-[#F85149]/20 text-[#FFA198]"
+                              : "bg-[#2EA043]/15 text-[#AFF5B4]"
+                            : "hover:bg-[#161B22] text-[#E6EDF3]"
+                        }`}
+                      >
+                        <span className="flex items-start gap-3 min-w-0">
+                          <span className="text-[#8B949E] w-4 shrink-0 select-none">
+                            {line.lineNumber}
+                          </span>
+                          <span className="break-all">{line.code}</span>
+                        </span>
+                        <span className="shrink-0 font-sans text-[10px] font-bold">
+                          {inspected ? (
+                            isBug ? (
+                              <span className="rounded bg-[#F85149] text-white px-1.5 py-0.5">
+                                {line.severity ?? "BUG"} FOUND
+                              </span>
+                            ) : (
+                              <span className="text-[#3FB950]">Clean line ✓</span>
+                            )
+                          ) : (
+                            <span className="text-[#8B949E]">Flag line</span>
+                          )}
+                        </span>
+                      </button>
+                      {inspected && isBug && line.explanation && (
+                        <div className="bg-[#161B22] border-t border-[#F85149]/40 px-4 py-2 font-sans text-[11px] font-semibold text-[#FFDCD7]">
+                          {line.explanation}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}

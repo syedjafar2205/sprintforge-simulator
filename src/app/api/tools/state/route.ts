@@ -206,6 +206,26 @@ export async function POST(request: Request) {
         )
       ).slice(0, 450);
     }
+    if (Array.isArray(patch.passedPhaseIds)) {
+      sanitizedPatch.passedPhaseIds = Array.from(
+        new Set(
+          patch.passedPhaseIds
+            .filter((id): id is string => typeof id === "string")
+            .map((id) => sanitizeText(id, 80))
+            .filter(Boolean)
+        )
+      ).slice(0, 120);
+    }
+    if (Array.isArray(patch.bugReviewIds)) {
+      sanitizedPatch.bugReviewIds = Array.from(
+        new Set(
+          patch.bugReviewIds
+            .filter((id): id is string => typeof id === "string")
+            .map((id) => sanitizeText(id, 80))
+            .filter(Boolean)
+        )
+      ).slice(0, 30);
+    }
     if (Array.isArray(patch.playgroundSnippets)) {
       sanitizedPatch.playgroundSnippets = patch.playgroundSnippets
         .slice(0, 25)

@@ -229,6 +229,7 @@ function CompanyToolsContent() {
   const [prComments, setPrComments] = useState<string[]>([
     "tech-lead: Verify 400 validation on empty/zero quantity before merging.",
   ]);
+  const [bugReviewIds, setBugReviewIds] = useState<string[]>([]);
   const [copiedToast, setCopiedToast] = useState<string | null>(null);
   const [restrictedNotice, setRestrictedNotice] = useState<string | null>(null);
 
@@ -288,6 +289,9 @@ function CompanyToolsContent() {
         if (typeof st.prMerged === "boolean") setPrMerged(st.prMerged);
         if (Array.isArray(st.prComments) && st.prComments.length > 0) {
           setPrComments(st.prComments);
+        }
+        if (Array.isArray(st.bugReviewIds)) {
+          setBugReviewIds(st.bugReviewIds);
         }
         if (typeof st.sentryResolved === "boolean") setSentryResolved(st.sentryResolved);
       }
@@ -698,6 +702,8 @@ function CompanyToolsContent() {
             setPrMerged={setPrMerged}
             prComments={prComments}
             setPrComments={setPrComments}
+            bugReviewIds={bugReviewIds}
+            setBugReviewIds={setBugReviewIds}
             persistToolPatch={persistToolPatch}
           />
         </div>

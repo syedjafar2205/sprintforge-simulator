@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   BookOpen,
+  Bug,
   CalendarDays,
   CheckCircle2,
   FastForward,
@@ -1006,6 +1007,10 @@ function StrictRoleDailyWorkspaceContent() {
                 </Link>
                 <Link href="/playground" className="btn press w-full !h-8 text-xs">
                   Practice Coding / SQL / OA Judge
+                </Link>
+                <Link href="/tools?tool=github" className="btn press w-full !h-8 text-xs">
+                  <Bug className="h-3.5 w-3.5" />
+                  Spot 2 Bugs in PR Review
                 </Link>
               </div>
             </Card>

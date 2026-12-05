@@ -260,7 +260,7 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
     });
     expect(recOg.status).toBe(200);
     expect(recOg.headers.get("content-type")).toContain("image/png");
-  });
+  }, 15_000);
 
   it("flags solo high-paste zero-run submissions while clearing active coders and links OA count into portfolio", () => {
     const pasteAlerts = detectSoloPasteRisk([

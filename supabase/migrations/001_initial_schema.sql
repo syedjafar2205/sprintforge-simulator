@@ -19,8 +19,8 @@ create table if not exists groups (
   github_repo_url text not null,
   current_phase int not null default 1 check (current_phase between 1 and 10),
   current_sprint int not null default 1 check (current_sprint between 1 and 100),
-  min_seats int not null default 10,
-  max_seats int not null default 15,
+  min_seats int not null default 14,
+  max_seats int not null default 14,
   created_at timestamptz not null default now()
 );
 
@@ -30,8 +30,8 @@ create table if not exists group_memberships (
   user_id uuid not null references users(id) on delete cascade,
   phase_number int not null check (phase_number between 1 and 10),
   role_id text not null check (role_id in (
-    'po', 'designer', 'scrum_master', 'frontend', 'backend',
-    'test_lead', 'manual_qa', 'auto_qa', 'prod_ops'
+    'ba', 'po', 'ui_ux', 'designer', 'scrum_master', 'frontend', 'backend',
+    'data_eng', 'security', 'test_lead', 'manual_qa', 'auto_qa', 'devops', 'prod_ops'
   )),
   joined_at timestamptz not null default now(),
   unique (group_id, user_id, phase_number)

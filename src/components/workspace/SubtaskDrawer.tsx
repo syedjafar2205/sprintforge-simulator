@@ -35,21 +35,26 @@ interface SubtaskDrawerProps {
 
 function defaultArtifactType(roleId: Subtask["roleId"]): ArtifactType {
   switch (roleId) {
+    case "ba":
     case "po":
       return "user_story";
+    case "ui_ux":
     case "designer":
+    case "data_eng":
       return "design_spec";
     case "scrum_master":
       return "sprint_ceremony";
     case "frontend":
     case "backend":
       return "github_pr";
+    case "security":
     case "manual_qa":
       return "manual_test_run";
     case "auto_qa":
       return "auto_test_pr";
     case "test_lead":
       return "qa_signoff";
+    case "devops":
     case "prod_ops":
       return "prod_release";
   }

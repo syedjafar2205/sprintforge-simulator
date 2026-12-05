@@ -33,6 +33,61 @@ function hasAny(text: string, keywords: string[]): boolean {
  * projects and sprints 1..100. Never serialized to clients.
  */
 const HIDDEN_ROLE_RULES: Record<RoleId, HiddenExpectedRule[]> = {
+  ba: [
+    {
+      label: "BRD & business rule clarity",
+      check: ({ notes }) =>
+        notes.length >= 25 &&
+        hasAny(notes, ["rule", "flow", "stakeholder", "scope", "requirement", "actor"]),
+      errorMessage: "Business Analyst deliverable lacks clear business rules or scope.",
+      suggestion:
+        "Document the stakeholder goal, business rules, and out-of-scope boundaries.",
+    },
+  ],
+  ui_ux: [
+    {
+      label: "Responsive & edge-state design",
+      check: ({ notes }) =>
+        notes.length >= 25 &&
+        hasAny(notes, ["wireframe", "mobile", "360", "loading", "empty", "error", "contrast", "figma"]),
+      errorMessage: "UI/UX spec is missing mobile, loading, empty, or error states.",
+      suggestion:
+        "Specify wireframe layout for mobile/desktop plus loading, empty, and error states.",
+    },
+  ],
+  data_eng: [
+    {
+      label: "Schema migration & indexing",
+      check: ({ notes }) =>
+        notes.length >= 20 &&
+        hasAny(notes, ["table", "index", "migration", "foreign key", "schema", "query", "sql"]),
+      errorMessage: "Data Engineering deliverable lacks migration or indexing details.",
+      suggestion:
+        "Specify the table schema, foreign keys, indexes, or query optimization plan.",
+    },
+  ],
+  security: [
+    {
+      label: "OWASP & auth/PII audit",
+      check: ({ notes }) =>
+        notes.length >= 20 &&
+        hasAny(notes, ["owasp", "xss", "csrf", "auth", "rbac", "pii", "rate", "sanitize", "hmac"]),
+      errorMessage: "Security audit missing OWASP, auth, or PII verification.",
+      suggestion:
+        "Audit input sanitization, RBAC/auth checks, PII masking, or rate limiting.",
+    },
+  ],
+  devops: [
+    {
+      label: "CI/CD pipeline & rollback readiness",
+      check: ({ notes }) =>
+        notes.length >= 20 &&
+        hasAny(notes, ["ci", "pipeline", "staging", "build", "env", "rollback", "docker", "deploy"]),
+      errorMessage: "DevOps deliverable missing CI/CD, staging, or rollback verification.",
+      suggestion:
+        "Confirm CI/CD build, environment config, staging deploy, and rollback readiness.",
+    },
+  ],
   po: [
     {
       label: "Testable acceptance behavior",

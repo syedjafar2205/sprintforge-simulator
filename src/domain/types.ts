@@ -1,12 +1,17 @@
 export type RoleId =
+  | "ba"
   | "po"
+  | "ui_ux"
   | "designer"
   | "scrum_master"
   | "frontend"
   | "backend"
-  | "test_lead"
+  | "data_eng"
+  | "security"
   | "manual_qa"
   | "auto_qa"
+  | "test_lead"
+  | "devops"
   | "prod_ops";
 
 export type UserType = "student" | "mentor" | "institute";

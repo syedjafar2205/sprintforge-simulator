@@ -45,11 +45,19 @@ describe("Hidden expected-result evaluation engine", () => {
     expect((res as unknown as Record<string, unknown>).expectedSpec).toBeUndefined();
   });
 
-  it("accepts complete submissions across all 9 roles", () => {
+  it("accepts complete submissions across all 14 MNC roles", () => {
     const validPayloads: Record<RoleId, Record<string, unknown>> = {
+      ba: {
+        notes:
+          "Stakeholder BRD defines business rule for discount scope and actor permissions.",
+      },
       po: {
         notes:
           "Given stock === 0, when user views card, then show Out of Stock badge and handle empty/error state.",
+      },
+      ui_ux: {
+        notes:
+          "Mobile 360px wireframe includes loading skeleton, empty state, and error contrast.",
       },
       designer: {
         notes:
@@ -69,6 +77,14 @@ describe("Hidden expected-result evaluation engine", () => {
         notes:
           "Implemented GET /api/products with input validation (400), indexed query, and DB stock check.",
       },
+      data_eng: {
+        notes:
+          "SQL migration adds products table with foreign key and index for category query.",
+      },
+      security: {
+        notes:
+          "OWASP audit verified RBAC auth checks, XSS sanitization, PII masking, and rate limits.",
+      },
       manual_qa: {
         notes:
           "Executed boundary test with stock=0, slow 3G throttling, and invalid filter: expected error shown, actual matched.",
@@ -81,6 +97,10 @@ describe("Hidden expected-result evaluation engine", () => {
       test_lead: {
         notes:
           "Verified manual + automation regression suite passed with zero P0/P1 bugs; QA sign-off approved.",
+      },
+      devops: {
+        notes:
+          "CI/CD pipeline build green, staging env deployed, and rollback script verified.",
       },
       prod_ops: {
         notes:

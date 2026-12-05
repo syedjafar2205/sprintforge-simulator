@@ -384,15 +384,20 @@ function generateBlueprint(sprintNumber: number): SprintBlueprint {
       ],
       priority: "P0",
       roleTasks: {
+        ba: `Draft BRD and business rules for ${moduleName}.`,
         po: `Author user story and acceptance criteria for ${moduleName}.`,
+        ui_ux: `Design mobile/desktop wireframes and error states for ${moduleName}.`,
         designer: `Publish API contract and data flow for ${moduleName}.`,
         scrum_master: `Run Sprint ${sprintNumber} planning, standups, and blocker resolution.`,
         frontend: `Build UI for ${moduleName} and open peer-reviewed PR.`,
         backend: `Implement backend service & validation for ${moduleName} via PR.`,
+        data_eng: `Create schema migration and indexes for ${moduleName}.`,
+        security: `Run OWASP and auth/PII security audit for ${moduleName}.`,
         manual_qa: `Execute boundary & negative test cases for ${moduleName}.`,
         auto_qa: `Add automated Playwright/API tests for ${moduleName}.`,
         test_lead: `Review test evidence and approve Sprint ${sprintNumber} QA sign-off.`,
-        prod_ops: `Execute release checklist and verify ${moduleName} post-prod logs.`,
+        devops: `Verify CI/CD pipeline, staging build, and rollback for ${moduleName}.`,
+        prod_ops: `Monitor production telemetry and incident logs for ${moduleName}.`,
       },
     },
     {
@@ -438,14 +443,19 @@ export function getSprintBlueprint(sprintNumber: number): SprintBlueprint {
 }
 
 const ROLE_ORDER: RoleId[] = [
+  "ba",
   "po",
+  "ui_ux",
   "designer",
   "scrum_master",
   "frontend",
   "backend",
+  "data_eng",
+  "security",
   "manual_qa",
   "auto_qa",
   "test_lead",
+  "devops",
   "prod_ops",
 ];
 

@@ -8,19 +8,24 @@ import {
 import type { GroupMembership, RoleId } from "../../src/domain/types";
 
 describe("Role catalog and 10-phase rotation engine", () => {
-  it("defines all 9 core company roles with Jellykit color tokens", () => {
+  it("defines all 14 IT MNC company roles with 1:1 seat matching", () => {
     const roleIds = Object.keys(ROLE_CATALOG) as RoleId[];
-    expect(roleIds).toHaveLength(9);
+    expect(roleIds).toHaveLength(14);
     expect(roleIds).toEqual(
       expect.arrayContaining([
+        "ba",
         "po",
+        "ui_ux",
         "designer",
         "scrum_master",
         "frontend",
         "backend",
+        "data_eng",
+        "security",
         "test_lead",
         "manual_qa",
         "auto_qa",
+        "devops",
         "prod_ops",
       ])
     );
@@ -48,10 +53,9 @@ describe("Role catalog and 10-phase rotation engine", () => {
     ).toThrow(/already completed/i);
   });
 
-  it("allows 15 students to rotate across all 9 phases without deadlock using co-seats", () => {
-    const allRoles = Object.keys(ROLE_CATALOG) as RoleId[];
+  it("allows 14 students to rotate across 9 phases without deadlock (14 roles = 14 teammates)", () => {
     let memberships: GroupMembership[] = [];
-    const students = Array.from({ length: 15 }, (_, i) => `student-${i + 1}`);
+    const students = Array.from({ length: 14 }, (_, i) => `student-${i + 1}`);
 
     for (let phase = 1; phase <= 9; phase++) {
       const phaseAssignments = suggestPhaseAssignments(
@@ -59,9 +63,9 @@ describe("Role catalog and 10-phase rotation engine", () => {
         "g1",
         students,
         phase,
-        15
+        14
       );
-      expect(phaseAssignments).toHaveLength(15);
+      expect(phaseAssignments).toHaveLength(14);
       memberships = [...memberships, ...phaseAssignments];
     }
 
@@ -70,13 +74,13 @@ describe("Role catalog and 10-phase rotation engine", () => {
       const played = new Set(
         memberships.filter((m) => m.userId === studentId).map((m) => m.roleId)
       );
-      expect(played.size).toBe(allRoles.length);
+      expect(played.size).toBe(9);
     }
   });
 
   it("allows any role in Phase 10 Capstone even if played earlier", () => {
     const allRoles = Object.keys(ROLE_CATALOG) as RoleId[];
-    const memberships: GroupMembership[] = allRoles.map((roleId, idx) => ({
+    const memberships: GroupMembership[] = allRoles.slice(0, 9).map((roleId, idx) => ({
       id: `m-${idx}`,
       groupId: "g1",
       userId: "u1",

@@ -6,11 +6,20 @@ import type {
 } from "./types";
 
 /**
- * Canonical catalog of the 9 company engineering & product roles.
- * Single-seat roles expand to 2 co-seats when group capacity > 9 so 10-15
- * students can complete all 9 unique roles across Phases 1-9 without deadlock.
+ * Canonical catalog of the 14 IT MNC company roles (Idea -> Delivery).
+ * 1:1 matching: number of roles (14) = number of teammates per squad (14).
  */
 export const ROLE_CATALOG: Record<RoleId, RoleDefinition> = {
+  ba: {
+    id: "ba",
+    name: "Business Analyst",
+    shortLabel: "BA",
+    description: "Translates client ideas into BRDs, business rules, and user flows.",
+    deliverableType: "BRD & Business Rules",
+    color: "orange",
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
+  },
   po: {
     id: "po",
     name: "Product Owner",
@@ -19,17 +28,27 @@ export const ROLE_CATALOG: Record<RoleId, RoleDefinition> = {
     deliverableType: "User Story & Acceptance Criteria",
     color: "yellow",
     baseMaxSeats: 1,
-    expandedMaxSeats: 2,
+    expandedMaxSeats: 1,
+  },
+  ui_ux: {
+    id: "ui_ux",
+    name: "UI/UX Designer",
+    shortLabel: "UI/UX",
+    description: "Designs wireframes, mobile layouts, and empty/error states.",
+    deliverableType: "Wireframe & UX Spec",
+    color: "pink",
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
   },
   designer: {
     id: "designer",
     name: "Solution Designer",
     shortLabel: "DESIGN",
-    description: "Publishes API contracts, DB schema, and system flow specs.",
-    deliverableType: "API Contract & Schema Spec",
+    description: "Publishes API contracts, system architecture, and flow specs.",
+    deliverableType: "API Contract & Architecture Spec",
     color: "lavender",
     baseMaxSeats: 1,
-    expandedMaxSeats: 2,
+    expandedMaxSeats: 1,
   },
   scrum_master: {
     id: "scrum_master",
@@ -39,7 +58,7 @@ export const ROLE_CATALOG: Record<RoleId, RoleDefinition> = {
     deliverableType: "Sprint Health & Retro Summary",
     color: "orange",
     baseMaxSeats: 1,
-    expandedMaxSeats: 2,
+    expandedMaxSeats: 1,
   },
   frontend: {
     id: "frontend",
@@ -48,18 +67,58 @@ export const ROLE_CATALOG: Record<RoleId, RoleDefinition> = {
     description: "Builds UI components, connects APIs, and opens GitHub PRs.",
     deliverableType: "GitHub PR + Peer Review + Build CI",
     color: "blue",
-    baseMaxSeats: 3,
-    expandedMaxSeats: 3,
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
   },
   backend: {
     id: "backend",
     name: "Backend Developer",
     shortLabel: "BE DEV",
-    description: "Implements API routes, DB logic, and unit/API tests via PR.",
+    description: "Implements API routes, business logic, and unit/API tests via PR.",
     deliverableType: "GitHub PR + Peer Review + API CI",
     color: "mint",
-    baseMaxSeats: 3,
-    expandedMaxSeats: 3,
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
+  },
+  data_eng: {
+    id: "data_eng",
+    name: "Database / Data Engineer",
+    shortLabel: "DATA ENG",
+    description: "Designs DB migrations, indexes, and analytics/reporting queries.",
+    deliverableType: "Schema Migration & Query Plan",
+    color: "cyan",
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
+  },
+  security: {
+    id: "security",
+    name: "Security / AppSec Engineer",
+    shortLabel: "APPSEC",
+    description: "Audits OWASP Top 10, auth guards, PII masking, and rate limits.",
+    deliverableType: "Security Audit & Vulnerability Check",
+    color: "coral",
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
+  },
+  manual_qa: {
+    id: "manual_qa",
+    name: "Manual Tester",
+    shortLabel: "MANUAL QA",
+    description: "Executes edge-case scenarios and logs reproducible bug tickets.",
+    deliverableType: "Test Execution & Bug Reports",
+    color: "coral",
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
+  },
+  auto_qa: {
+    id: "auto_qa",
+    name: "Automation Tester",
+    shortLabel: "AUTO QA",
+    description: "Writes Playwright/API regression tests and passes CI suites.",
+    deliverableType: "Automation PR + CI Report",
+    color: "cyan",
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
   },
   test_lead: {
     id: "test_lead",
@@ -69,44 +128,42 @@ export const ROLE_CATALOG: Record<RoleId, RoleDefinition> = {
     deliverableType: "QA Release Sign-Off",
     color: "pink",
     baseMaxSeats: 1,
-    expandedMaxSeats: 2,
+    expandedMaxSeats: 1,
   },
-  manual_qa: {
-    id: "manual_qa",
-    name: "Manual Tester",
-    shortLabel: "MANUAL QA",
-    description: "Executes edge-case scenarios and logs reproducible bug tickets.",
-    deliverableType: "Test Execution & Bug Reports",
-    color: "coral",
-    baseMaxSeats: 2,
-    expandedMaxSeats: 2,
-  },
-  auto_qa: {
-    id: "auto_qa",
-    name: "Automation Tester",
-    shortLabel: "AUTO QA",
-    description: "Writes Playwright/API regression tests and passes CI suites.",
-    deliverableType: "Automation PR + CI Report",
-    color: "cyan",
-    baseMaxSeats: 2,
-    expandedMaxSeats: 2,
+  devops: {
+    id: "devops",
+    name: "DevOps / Release Engineer",
+    shortLabel: "DEVOPS",
+    description: "Owns CI/CD pipelines, staging builds, and rollback automation.",
+    deliverableType: "CI/CD Pipeline & Staging Build",
+    color: "acid",
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
   },
   prod_ops: {
     id: "prod_ops",
-    name: "Prod Build & Post-Prod",
-    shortLabel: "PROD OPS",
-    description: "Verifies release checklist, staging build, and post-prod logs.",
-    deliverableType: "Release Checklist & Incident Log",
+    name: "Production Support / SRE",
+    shortLabel: "PROD SRE",
+    description: "Monitors live telemetry, 5xx alerts, and resolves post-prod incidents.",
+    deliverableType: "Monitoring & Incident Resolution",
     color: "acid",
-    baseMaxSeats: 2,
-    expandedMaxSeats: 2,
+    baseMaxSeats: 1,
+    expandedMaxSeats: 1,
   },
 };
 
 export const ROLE_HINTS: Record<RoleId, string[]> = {
+  ba: [
+    "Clarify business rules, actor permissions, and edge-case calculations (e.g., tax, refunds).",
+    "Document out-of-scope items so scope creep doesn't hit mid-sprint.",
+  ],
   po: [
     "Write acceptance criteria as testable Given/When/Then behaviors, not vague wishes.",
     "Include at least 1 negative/edge-case criterion (e.g., empty input, 0 stock, network timeout).",
+  ],
+  ui_ux: [
+    "Specify mobile (360px) and desktop states, plus loading, empty, and error UI states.",
+    "Check contrast and button disabled states during async requests.",
   ],
   designer: [
     "Always specify HTTP status codes (200, 400, 404, 409) and exact JSON field types.",
@@ -124,6 +181,14 @@ export const ROLE_HINTS: Record<RoleId, string[]> = {
     "Validate all request inputs at the boundary and return clear 400 errors.",
     "Use integer minor units (paise/cents) for money math and idempotency keys for mutations.",
   ],
+  data_eng: [
+    "Add indexes on foreign keys and frequently filtered columns; avoid N+1 queries.",
+    "Ensure migrations are backward-compatible (zero-downtime).",
+  ],
+  security: [
+    "Check OWASP Top 10: input sanitization, auth/RBAC checks, PII masking, and rate limits.",
+    "Verify webhook signatures and ensure no secrets are logged.",
+  ],
   test_lead: [
     "Verify both Manual QA edge-case evidence and Automation QA CI pass before granting Sign-Off.",
     "Check that zero P0/P1 bug_rework subtasks remain open.",
@@ -136,15 +201,19 @@ export const ROLE_HINTS: Record<RoleId, string[]> = {
     "Assert user-visible behavior and network responses rather than brittle CSS classes.",
     "Include at least one negative/failure-mode assertion in your Playwright/API test.",
   ],
+  devops: [
+    "Verify CI/CD build, lint, env vars, and staging deployment healthchecks.",
+    "Confirm rollback script works cleanly before production cutover.",
+  ],
   prod_ops: [
-    "Confirm CI build, lint, and tests are green before marking the release checklist complete.",
-    "Check simulated post-prod telemetry for 5xx spikes or latency regressions.",
+    "Confirm release healthchecks are 200 OK and watch post-prod telemetry for 5xx spikes.",
+    "Triage simulated customer incidents and document root cause.",
   ],
 };
 
-export function getRoleSeatLimit(roleId: RoleId, groupMaxSeats = 15): number {
+export function getRoleSeatLimit(roleId: RoleId, groupMaxSeats = 14): number {
   const def = ROLE_CATALOG[roleId];
-  return groupMaxSeats > 9 ? def.expandedMaxSeats : def.baseMaxSeats;
+  return groupMaxSeats > 14 ? def.expandedMaxSeats : def.baseMaxSeats;
 }
 
 /**

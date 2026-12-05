@@ -86,18 +86,20 @@ function createSeedState(): StoreState {
       college: "SRM Institute",
       graduationYear: 2026,
     },
+    { id: "u-ba", name: "Rhea Kapoor", email: "rhea@student.edu", userType: "student", githubUsername: "rhea_ba", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-po", name: "Ananya Sharma", email: "ananya@student.edu", userType: "student", githubUsername: "ananya_po", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-ux", name: "Tanvi Nair", email: "tanvi@student.edu", userType: "student", githubUsername: "tanvi_ux", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-des", name: "Rohan Verma", email: "rohan@student.edu", userType: "student", githubUsername: "rohan_arch", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-sm", name: "Priya Patel", email: "priya@student.edu", userType: "student", githubUsername: "priya_scrum", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-fe-1", name: "Aarav Mehta (Sandbox)", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true, isSandboxTester: true },
     { id: "u-real-demo", name: "Priya Nair (Real Student)", email: "priya.strict@vit.ac.in", userType: "student", githubUsername: "priya_strict", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: false, isSandboxTester: false },
-    { id: "u-fe-2", name: "Sneha Iyer", email: "sneha@student.edu", userType: "student", githubUsername: "sneha_ui", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-be-1", name: "Vikram Singh", email: "vikram@student.edu", userType: "student", githubUsername: "vikram_api", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-be-2", name: "Neha Gupta", email: "neha@student.edu", userType: "student", githubUsername: "neha_db", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-data", name: "Neha Gupta", email: "neha@student.edu", userType: "student", githubUsername: "neha_data", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-sec", name: "Kabir Roy", email: "kabir@student.edu", userType: "student", githubUsername: "kabir_sec", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-tl", name: "Siddharth Rao", email: "sid@student.edu", userType: "student", githubUsername: "sid_qalead", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-mqa-1", name: "Kavya Joshi", email: "kavya@student.edu", userType: "student", githubUsername: "kavya_qa", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-mqa-2", name: "Arjun Das", email: "arjun@student.edu", userType: "student", githubUsername: "arjun_qa", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-aqa", name: "Divya Menon", email: "divya@student.edu", userType: "student", githubUsername: "divya_auto", college: "VIT Vellore", graduationYear: 2027 },
+    { id: "u-devops", name: "Arjun Das", email: "arjun@student.edu", userType: "student", githubUsername: "arjun_devops", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-ops", name: "Rahul Kulkarni", email: "rahul@student.edu", userType: "student", githubUsername: "rahul_ops", college: "VIT Vellore", graduationYear: 2027 },
   ];
 
@@ -111,8 +113,8 @@ function createSeedState(): StoreState {
     isOpenTeam: false,
     currentPhase: 1,
     currentSprint: 1,
-    minSeats: 7,
-    maxSeats: 8,
+    minSeats: 14,
+    maxSeats: 14,
   };
 
   const openGroup: Group = {
@@ -125,19 +127,25 @@ function createSeedState(): StoreState {
     isOpenTeam: true,
     currentPhase: 1,
     currentSprint: 1,
-    minSeats: 7,
-    maxSeats: 8,
+    minSeats: 14,
+    maxSeats: 14,
   };
 
   const rolePairs: Array<[string, RoleId]> = [
+    ["u-ba", "ba"],
     ["u-po", "po"],
+    ["u-ux", "ui_ux"],
     ["u-des", "designer"],
     ["u-sm", "scrum_master"],
     ["u-fe-1", "frontend"],
     ["u-be-1", "backend"],
-    ["u-tl", "test_lead"],
+    ["u-data", "data_eng"],
+    ["u-sec", "security"],
     ["u-mqa-1", "manual_qa"],
     ["u-aqa", "auto_qa"],
+    ["u-tl", "test_lead"],
+    ["u-devops", "devops"],
+    ["u-ops", "prod_ops"],
   ];
 
   let memberships: GroupMembership[] = [];
@@ -259,7 +267,7 @@ export function getOrCreateStudentProgress(userId: string): StudentProgress {
     const studentIndex = state.users
       .filter((u) => u.userType === "student")
       .findIndex((u) => u.id === userId);
-    const baseRoleIndex = studentIndex >= 0 ? studentIndex % 9 : 0;
+    const baseRoleIndex = studentIndex >= 0 ? studentIndex % 14 : 0;
     state.studentProgress[userId] = createInitialStudentProgress(
       userId,
       baseRoleIndex
@@ -586,8 +594,8 @@ export function createGroup(input: {
     isOpenTeam: input.isOpenTeam ?? false,
     currentPhase: 1,
     currentSprint: 1,
-    minSeats: 7,
-    maxSeats: 8,
+    minSeats: 14,
+    maxSeats: 14,
   };
 
   const bp = getSprintBlueprint(1);

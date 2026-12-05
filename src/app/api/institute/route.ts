@@ -1,15 +1,87 @@
 import { NextResponse } from "next/server";
-import { getInstituteDashboard } from "../../../repositories/store";
+import {
+  addInstituteMentorNote,
+  bulkRegisterStudentsFromCsv,
+  getInstituteDashboard,
+} from "../../../repositories/store";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const institutionId = searchParams.get("institutionId") ?? "inst-vit";
+  const search = searchParams.get("search") ?? undefined;
+  const roleFilter = searchParams.get("roleFilter") ?? undefined;
+  const statusFilter =
+    (searchParams.get("statusFilter") as
+      | "all"
+      | "active"
+      | "at_risk"
+      | "specialized"
+      | null) ?? "all";
+  const page = Number(searchParams.get("page") ?? "1") || 1;
+  const limit = Number(searchParams.get("limit") ?? "12") || 12;
+
   try {
-    return NextResponse.json(getInstituteDashboard(institutionId));
+    return NextResponse.json(
+      getInstituteDashboard(institutionId, {
+        search,
+        roleFilter,
+        statusFilter,
+        page,
+        limit,
+      })
+    );
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Institution not found" },
       { status: 404 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      action: "bulk_import" | "mentor_note";
+      institutionId?: string;
+      csvText?: string;
+      studentId?: string;
+      note?: string;
+    };
+    const institutionId = body.institutionId ?? "inst-vit";
+
+    if (body.action === "bulk_import") {
+      if (!body.csvText?.trim()) {
+        return NextResponse.json(
+          { error: "CSV text is required" },
+          { status: 400 }
+        );
+      }
+      const result = bulkRegisterStudentsFromCsv(institutionId, body.csvText);
+      return NextResponse.json({
+        ...result,
+        dashboard: getInstituteDashboard(institutionId),
+      });
+    }
+
+    if (body.action === "mentor_note") {
+      if (!body.studentId || !body.note) {
+        return NextResponse.json(
+          { error: "studentId and note are required" },
+          { status: 400 }
+        );
+      }
+      addInstituteMentorNote(institutionId, body.studentId, body.note);
+      return NextResponse.json({
+        ok: true,
+        dashboard: getInstituteDashboard(institutionId),
+      });
+    }
+
+    return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Invalid request" },
+      { status: 400 }
     );
   }
 }

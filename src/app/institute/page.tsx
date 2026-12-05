@@ -1,17 +1,23 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowRight,
   Building2,
+  Download,
   FolderKanban,
   LogOut,
+  MessageSquarePlus,
+  Search,
+  Upload,
   Users,
 } from "lucide-react";
-import { Button, Card, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
-import type { Group, Institution, Sprint, User } from "../../domain/types";
+import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
+import { ROLE_CATALOG } from "../../domain/roles";
+import type { Group, Institution, RoleId, Sprint, User } from "../../domain/types";
 
 interface InstituteProject {
   group: Group;
@@ -22,28 +28,198 @@ interface InstituteProject {
   memberCount: number;
 }
 
+interface InstituteStudentRow {
+  user: User;
+  projectNumber: number;
+  sprintNumber: number;
+  roleId: RoleId;
+  roleName: string;
+  rolesCovered: number;
+  completedTasksCount: number;
+  missedCount: number;
+  status: "active" | "at_risk" | "specialized";
+  mentorNote?: string;
+}
+
 interface InstitutePayload {
   institution: Institution;
   projects: InstituteProject[];
   students: User[];
+  studentRows: InstituteStudentRow[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalPages: number;
+    totalFiltered: number;
+  };
+  analytics: {
+    totalStudents: number;
+    activeCount: number;
+    atRiskCount: number;
+    interviewReadyCount: number;
+    avgRolesCovered: number;
+  };
 }
 
 export default function InstituteDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<InstitutePayload | null>(null);
+  const [institutionId, setInstitutionId] = useState("inst-vit");
+
+  // Search, Filters & Pagination (handles 1,000+ students cleanly)
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "at_risk" | "specialized">("all");
+  const [page, setPage] = useState(1);
+
+  // Bulk CSV Import
+  const [showImport, setShowImport] = useState(false);
+  const [csvText, setCsvText] = useState(
+    "name,email,github\nAsha Nair,asha.nair@vit.ac.in,asha_nair\nKarthik Rao,karthik.rao@vit.ac.in,karthik_rao"
+  );
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Faculty Note Modal/Inline state
+  const [noteTargetId, setNoteTargetId] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState("");
+
+  const loadDashboard = useCallback(
+    async (
+      instId: string,
+      opts?: { q?: string; role?: string; status?: string; p?: number }
+    ) => {
+      const params = new URLSearchParams({
+        institutionId: instId,
+        search: opts?.q ?? search,
+        roleFilter: opts?.role ?? roleFilter,
+        statusFilter: opts?.status ?? statusFilter,
+        page: String(opts?.p ?? page),
+        limit: "12",
+      });
+      const res = await fetch(`/api/institute?${params.toString()}`);
+      if (res.ok) {
+        const json = (await res.json()) as InstitutePayload;
+        setData(json);
+      }
+    },
+    [search, roleFilter, statusFilter, page]
+  );
 
   useEffect(() => {
     const raw = localStorage.getItem("sprintforge_institute");
     const inst = raw ? (JSON.parse(raw) as Institution) : null;
     const instId = inst?.id ?? "inst-vit";
-    void fetch(`/api/institute?institutionId=${encodeURIComponent(instId)}`)
-      .then((r) => r.json())
-      .then((json: InstitutePayload) => setData(json));
-  }, []);
+    setInstitutionId(instId);
+    void loadDashboard(instId);
+  }, [loadDashboard]);
 
   function handleSignOut() {
     localStorage.removeItem("sprintforge_institute");
     router.push("/");
+  }
+
+  async function handleBulkImport(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setImportNotice(null);
+    try {
+      const res = await fetch("/api/institute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "bulk_import",
+          institutionId,
+          csvText,
+        }),
+      });
+      const json = (await res.json()) as {
+        createdCount?: number;
+        skippedCount?: number;
+        totalSquads?: number;
+        errors?: string[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setImportNotice(json.error ?? "Import failed");
+      } else {
+        setImportNotice(
+          `Imported ${json.createdCount ?? 0} students (skipped ${json.skippedCount ?? 0}). Active squads: ${json.totalSquads ?? 0}.`
+        );
+        await loadDashboard(institutionId, { p: 1 });
+        setPage(1);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleCsvFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setCsvText(reader.result);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  async function handleExportPlacementCsv() {
+    const res = await fetch(
+      `/api/institute?institutionId=${encodeURIComponent(institutionId)}&limit=100`
+    );
+    if (!res.ok) return;
+    const json = (await res.json()) as InstitutePayload;
+    const header = "Name,Email,GitHub,Assigned Role,Project,Roles Covered,Completed Tasks,Missed Days,Status,Portfolio URL";
+    const rows = json.studentRows.map((r) =>
+      [
+        `"${r.user.name}"`,
+        r.user.email,
+        r.user.githubUsername,
+        `"${r.roleName}"`,
+        r.projectNumber,
+        `${r.rolesCovered}/14`,
+        r.completedTasksCount,
+        r.missedCount,
+        r.status,
+        `${window.location.origin}/portfolio/${r.user.githubUsername}`,
+      ].join(",")
+    );
+    const blob = new Blob([[header, ...rows].join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${data?.institution.code ?? "institute"}-placement-report.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleSendMentorNote(studentId: string) {
+    if (!noteText.trim()) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/institute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "mentor_note",
+          institutionId,
+          studentId,
+          note: noteText.trim(),
+        }),
+      });
+      if (res.ok) {
+        setNoteTargetId(null);
+        setNoteText("");
+        await loadDashboard(institutionId);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -63,6 +239,10 @@ export default function InstituteDashboardPage() {
           )}
         </div>
         <div className="flex items-center gap-2">
+          <Button size="sm" onClick={() => void handleExportPlacementCsv()}>
+            <Download className="h-3.5 w-3.5" />
+            Export Placement CSV
+          </Button>
           <Button size="sm" onClick={handleSignOut}>
             <LogOut className="h-3.5 w-3.5" />
             Sign Out
@@ -72,42 +252,115 @@ export default function InstituteDashboardPage() {
       </header>
 
       <main className="flex-1 p-4 lg:p-8 max-w-6xl w-full mx-auto space-y-8">
-        {/* Summary Banner */}
-        <Card variant="accent" accentColor="lavender" className="p-6 lg:p-8">
+        {/* Summary Banner + Placement KPIs */}
+        <Card variant="accent" accentColor="lavender" className="p-6 lg:p-8 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <Label>Institution Overview · {data?.institution.city}</Label>
+              <Label>Placement &amp; Cohort Command Center · {data?.institution.city}</Label>
               <h1 className="display text-3xl sm:text-4xl">
-                {data?.institution.name ?? "Loading..."} Projects &amp; Sprints
+                {data?.institution.name ?? "Loading..."} Placement &amp; Sprint Hub
               </h1>
               <p className="text-sm font-medium text-[var(--ink-2)]">
-                Share institution code{" "}
-                <strong>{data?.institution.code ?? "..."}</strong> with your
-                students so they can register and join squads.
+                Share code <strong>{data?.institution.code ?? "..."}</strong> or bulk-import
+                1,000+ students via CSV—SprintForge auto-assigns 14-member squads and unique projects.
               </p>
             </div>
-            <div className="flex gap-3">
-              <Card className="p-4 text-center min-w-[120px]">
-                <Label>Projects</Label>
-                <p className="display text-3xl mt-1">
-                  {data?.projects.length ?? 0}
-                </p>
-              </Card>
-              <Card className="p-4 text-center min-w-[120px]">
-                <Label>Students</Label>
-                <p className="display text-3xl mt-1">
-                  {data?.students.length ?? 0}
-                </p>
-              </Card>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <Button
+                variant="primary"
+                onClick={() => setShowImport((v) => !v)}
+              >
+                <Upload className="h-4 w-4" />
+                {showImport ? "Hide CSV Import" : "Bulk Import CSV"}
+              </Button>
             </div>
           </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <Card className="p-3.5 text-center">
+              <Label>Total Students</Label>
+              <p className="display text-2xl mt-1">
+                {data?.analytics.totalStudents ?? 0}
+              </p>
+            </Card>
+            <Card className="p-3.5 text-center">
+              <Label>Active Squads</Label>
+              <p className="display text-2xl mt-1">
+                {data?.projects.length ?? 0}
+              </p>
+            </Card>
+            <Card className="p-3.5 text-center">
+              <Label>On Track</Label>
+              <p className="display text-2xl mt-1 text-[var(--success)]">
+                {data?.analytics.activeCount ?? 0}
+              </p>
+            </Card>
+            <Card className="p-3.5 text-center">
+              <Label>At-Risk (Missed 2+)</Label>
+              <p className="display text-2xl mt-1 text-[var(--danger)]">
+                {data?.analytics.atRiskCount ?? 0}
+              </p>
+            </Card>
+            <Card className="p-3.5 text-center">
+              <Label>Avg Roles Covered</Label>
+              <p className="display text-2xl mt-1">
+                {data?.analytics.avgRolesCovered ?? 0} / 14
+              </p>
+            </Card>
+          </div>
         </Card>
+
+        {/* Bulk CSV Import Panel (Scale to 1,000+ students) */}
+        {showImport && (
+          <Card className="p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <Label>Bulk Cohort Onboarding (Auto-Shards into 14-Member Squads)</Label>
+                <h2 className="headline text-xl mt-0.5">
+                  Import Students via CSV
+                </h2>
+              </div>
+              <label className="btn press !h-9 text-xs cursor-pointer">
+                <Upload className="h-3.5 w-3.5" />
+                Upload .CSV File
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleCsvFileUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <form onSubmit={handleBulkImport} className="space-y-3">
+              <textarea
+                rows={4}
+                value={csvText}
+                onChange={(e) => setCsvText(e.target.value)}
+                className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-xs font-mono"
+                placeholder="name,email,github"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-[var(--ink-2)]">
+                  Format: <code>name,email,github</code> (one student per line)
+                </span>
+                <Button type="submit" variant="primary" disabled={busy}>
+                  {busy ? "Importing..." : "Import & Auto-Assign Squads"}
+                </Button>
+              </div>
+            </form>
+            {importNotice && (
+              <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">
+                {importNotice}
+              </Card>
+            )}
+          </Card>
+        )}
 
         {/* All Projects & Sprint Progress */}
         <section className="space-y-4">
           <div className="flex items-center gap-2">
             <FolderKanban className="h-5 w-5" />
-            <h2 className="headline text-2xl">Active Projects &amp; Sprint Progress</h2>
+            <h2 className="headline text-2xl">Active Squads &amp; Sprint Progress</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -135,7 +388,6 @@ export default function InstituteDashboardPage() {
                     </p>
                   </div>
 
-                  {/* Sprint Progress Bar */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-xs font-bold">
                       <span>100-Sprint Degree Progress</span>
@@ -149,7 +401,6 @@ export default function InstituteDashboardPage() {
                     </div>
                   </div>
 
-                  {/* Current Sprint Task Progress */}
                   <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                     <div className="card-flat p-2">
                       <Label className="text-[10px]">Squad Size</Label>
@@ -192,36 +443,186 @@ export default function InstituteDashboardPage() {
           </div>
         </section>
 
-        {/* Registered Students */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            <h2 className="headline text-xl">
-              Registered Students ({data?.students.length ?? 0})
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {data?.students.map((st) => (
-              <Card
-                key={st.id}
-                variant="flat"
-                className="p-3.5 flex items-center justify-between gap-2"
+        {/* Searchable, Filterable, Paginated Student Directory (1,000+ scale) */}
+        <section className="space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              <h2 className="headline text-xl">
+                Student Readiness Directory ({data?.pagination.totalFiltered ?? 0} shown)
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)]" />
+                <Input
+                  placeholder="Search name, email, role..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  className="!pl-8 !h-9 text-xs w-52"
+                />
+              </div>
+
+              <select
+                value={roleFilter}
+                onChange={(e) => {
+                  setRoleFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-extrabold truncate">{st.name}</p>
-                  <p className="text-xs text-[var(--ink-2)] truncate">
-                    {st.email}
-                  </p>
+                <option value="all">All 14 Roles</option>
+                {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => (
+                  <option key={rId} value={rId}>
+                    {ROLE_CATALOG[rId].name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(
+                    e.target.value as "all" | "active" | "at_risk" | "specialized"
+                  );
+                  setPage(1);
+                }}
+                className="h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">On Track</option>
+                <option value="at_risk">At-Risk (Missed 2+)</option>
+                <option value="specialized">Specialized (Project 15+)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {(data?.studentRows ?? []).map((row) => (
+              <Card
+                key={row.user.id}
+                variant="flat"
+                className="p-4 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold truncate">{row.user.name}</p>
+                    <p className="text-xs text-[var(--ink-2)] truncate">
+                      {row.user.email}
+                    </p>
+                  </div>
+                  <Mark
+                    color={
+                      row.status === "at_risk"
+                        ? "coral"
+                        : row.status === "specialized"
+                          ? "acid"
+                          : "mint"
+                    }
+                    className="text-[10px] shrink-0"
+                  >
+                    {row.status === "at_risk" ? (
+                      <span className="inline-flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" /> At-Risk
+                      </span>
+                    ) : row.status === "specialized" ? (
+                      "Specialized"
+                    ) : (
+                      "On Track"
+                    )}
+                  </Mark>
                 </div>
-                <Link
-                  href={`/portfolio/${st.githubUsername}`}
-                  className="btn press !h-8 text-xs shrink-0"
-                >
-                  Portfolio
-                </Link>
+
+                <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
+                  <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5 font-bold">
+                    {row.roleName}
+                  </span>
+                  <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5">
+                    Project {row.projectNumber}/100
+                  </span>
+                  <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5">
+                    Roles {row.rolesCovered}/14
+                  </span>
+                </div>
+
+                {row.mentorNote && (
+                  <p className="text-[11px] text-[var(--ink-2)] bg-[var(--paper-2)] rounded p-1.5">
+                    Faculty Note: {row.mentorNote}
+                  </p>
+                )}
+
+                {noteTargetId === row.user.id ? (
+                  <div className="flex gap-1.5 pt-1">
+                    <Input
+                      placeholder="Add faculty feedback..."
+                      value={noteText}
+                      onChange={(e) => setNoteText(e.target.value)}
+                      className="!h-8 text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => void handleSendMentorNote(row.user.id)}
+                      disabled={busy}
+                    >
+                      Send
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2 pt-1">
+                    <Link
+                      href={`/portfolio/${row.user.githubUsername}`}
+                      className="btn press !h-8 text-xs flex-1"
+                    >
+                      Portfolio
+                    </Link>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setNoteTargetId(row.user.id);
+                        setNoteText("");
+                      }}
+                    >
+                      <MessageSquarePlus className="h-3.5 w-3.5" />
+                      Note
+                    </Button>
+                  </div>
+                )}
               </Card>
             ))}
           </div>
+
+          {/* Pagination Controls */}
+          {data && data.pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-xs font-bold text-[var(--ink-2)]">
+                Page {data.pagination.page} of {data.pagination.totalPages} (
+                {data.pagination.totalFiltered} students)
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  disabled={data.pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={data.pagination.page >= data.pagination.totalPages}
+                  onClick={() =>
+                    setPage((p) => Math.min(data.pagination.totalPages, p + 1))
+                  }
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </section>
       </main>
     </div>

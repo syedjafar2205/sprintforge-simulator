@@ -599,7 +599,29 @@ export function loginInstitute(input: {
   return inst;
 }
 
-export function getInstituteDashboard(institutionId: string) {
+export interface InstituteStudentRow {
+  user: User;
+  projectNumber: number;
+  sprintNumber: number;
+  roleId: RoleId;
+  roleName: string;
+  rolesCovered: number;
+  completedTasksCount: number;
+  missedCount: number;
+  status: "active" | "at_risk" | "specialized";
+  mentorNote?: string;
+}
+
+export function getInstituteDashboard(
+  institutionId: string,
+  options?: {
+    search?: string;
+    roleFilter?: string;
+    statusFilter?: "all" | "active" | "at_risk" | "specialized";
+    page?: number;
+    limit?: number;
+  }
+) {
   const state = getState();
   const institution = state.institutions.find((i) => i.id === institutionId);
   if (!institution) throw new Error(`Institution ${institutionId} not found`);
@@ -631,13 +653,185 @@ export function getInstituteDashboard(institutionId: string) {
     };
   });
 
-  const students = state.users.filter(
+  const allStudents = state.users.filter(
     (u) =>
       u.userType === "student" &&
       (u.institutionId === institutionId || u.college === institution.name)
   );
 
-  return { institution, projects, students };
+  const enrichedStudents: InstituteStudentRow[] = allStudents.map((u) => {
+    const prog = state.studentProgress[u.id];
+    const projectNumber = prog?.projectNumber ?? 1;
+    const sprintNumber = prog?.sprintNumber ?? 1;
+    const roleId = prog?.roleId ?? "frontend";
+    const rolesCovered = Math.min(14, Math.max(1, projectNumber));
+    const completedTasksCount = prog
+      ? prog.tasks.filter((t) => t.status === "completed").length
+      : 0;
+    const missedCount = prog
+      ? getVisibleDailyState(prog).missedTasks.length
+      : 0;
+    const status: InstituteStudentRow["status"] =
+      projectNumber > 14 ? "specialized" : missedCount >= 2 ? "at_risk" : "active";
+    const latestNotif = state.notifications.find(
+      (n) => n.userId === u.id && n.title.startsWith("Faculty Feedback")
+    );
+
+    return {
+      user: u,
+      projectNumber,
+      sprintNumber,
+      roleId,
+      roleName: ROLE_CATALOG[roleId].name,
+      rolesCovered,
+      completedTasksCount,
+      missedCount,
+      status,
+      mentorNote: latestNotif?.message,
+    };
+  });
+
+  const totalStudents = enrichedStudents.length;
+  const activeCount = enrichedStudents.filter((s) => s.status === "active").length;
+  const atRiskCount = enrichedStudents.filter((s) => s.status === "at_risk").length;
+  const interviewReadyCount = enrichedStudents.filter(
+    (s) => s.status === "specialized" || s.completedTasksCount >= 1
+  ).length;
+  const avgRolesCovered =
+    totalStudents === 0
+      ? 0
+      : Number(
+          (
+            enrichedStudents.reduce((acc, s) => acc + s.rolesCovered, 0) /
+            totalStudents
+          ).toFixed(1)
+        );
+
+  const search = options?.search?.trim().toLowerCase() ?? "";
+  const roleFilter = options?.roleFilter ?? "all";
+  const statusFilter = options?.statusFilter ?? "all";
+
+  const filtered = enrichedStudents.filter((row) => {
+    if (search) {
+      const hay = `${row.user.name} ${row.user.email} ${row.user.githubUsername} ${row.roleName}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    if (roleFilter !== "all" && row.roleId !== roleFilter) return false;
+    if (statusFilter !== "all" && row.status !== statusFilter) return false;
+    return true;
+  });
+
+  const limit = Math.max(1, Math.min(200, options?.limit ?? 100));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const page = Math.max(1, Math.min(totalPages, options?.page ?? 1));
+  const start = (page - 1) * limit;
+  const pagedRows = filtered.slice(start, start + limit);
+
+  return {
+    institution,
+    projects,
+    students: pagedRows.map((r) => r.user),
+    studentRows: pagedRows,
+    filteredCount: filtered.length,
+    pagination: {
+      page,
+      limit,
+      totalPages,
+      totalFiltered: filtered.length,
+    },
+    analytics: {
+      totalStudents,
+      activeCount,
+      atRiskCount,
+      interviewReadyCount,
+      avgRolesCovered,
+    },
+  };
+}
+
+export function bulkRegisterStudentsFromCsv(
+  institutionId: string,
+  csvText: string
+): {
+  createdCount: number;
+  skippedCount: number;
+  errors: string[];
+  totalSquads: number;
+} {
+  const state = getState();
+  const institution = state.institutions.find((i) => i.id === institutionId);
+  if (!institution) throw new Error(`Institution ${institutionId} not found`);
+
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  let createdCount = 0;
+  let skippedCount = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const parts = lines[i].split(",").map((p) => p.trim());
+    if (parts.length < 2) {
+      errors.push(`Line ${i + 1}: expected "name, email[, github]"`);
+      continue;
+    }
+    const [name, email, githubUsername] = parts;
+    if (
+      i === 0 &&
+      name.toLowerCase() === "name" &&
+      email.toLowerCase() === "email"
+    ) {
+      continue;
+    }
+    if (!email.includes("@")) {
+      errors.push(`Line ${i + 1}: invalid email "${email}"`);
+      continue;
+    }
+    try {
+      registerStudent({
+        name,
+        email,
+        institutionCode: institution.code,
+        githubUsername,
+      });
+      createdCount += 1;
+    } catch {
+      skippedCount += 1;
+    }
+  }
+
+  const totalSquads = state.groups.filter(
+    (g) => g.institutionId === institutionId
+  ).length;
+  return { createdCount, skippedCount, errors, totalSquads };
+}
+
+export function addInstituteMentorNote(
+  institutionId: string,
+  studentId: string,
+  note: string
+): void {
+  const state = getState();
+  const student = state.users.find(
+    (u) => u.id === studentId && u.institutionId === institutionId
+  );
+  if (!student) {
+    throw new Error("Student not found in this institution");
+  }
+  const cleanNote = note.trim();
+  if (!cleanNote) throw new Error("Feedback note cannot be empty");
+
+  state.notifications.unshift({
+    id: `notif-fac-${Date.now()}`,
+    userId: student.id,
+    title: "Faculty Feedback / Placement Note",
+    message: cleanNote,
+    read: false,
+    createdAt: new Date().toISOString(),
+  });
+  persistState(state);
 }
 
 export function loginOrRegisterUser(input: {

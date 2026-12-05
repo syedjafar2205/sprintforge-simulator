@@ -424,7 +424,7 @@ export default function ZeroInstallPlaygroundPage() {
         </Card>
 
         {/* Sticky Runtime & OA Judge Switcher Bar (stays pinned under top navbar) */}
-        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+        <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)]">
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 lg:grid-cols-5 gap-2">
           {(["python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
             <Button

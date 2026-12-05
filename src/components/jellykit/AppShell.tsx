@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Award, Bell, BookOpen, Code2, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
+import { RoleLoopLogo } from "./RoleLoopLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { Label, Mark, ThemeToggle } from "./ui";
 
@@ -184,6 +185,7 @@ export function AppShell({
   const sidebarContent = (
     <div className="flex h-full flex-col p-4 gap-6">
       <Link href="/" className="flex items-center gap-2 no-underline">
+        <RoleLoopLogo size={26} />
         <span className="mark text-sm font-black tracking-tight px-2 py-1">
           ROLELOOP
         </span>
@@ -215,8 +217,11 @@ export function AppShell({
               } catch {
                 // ignore storage errors
               }
-              triggerScreenLoad(`Loading ${navItems.find((i) => i.href === href)?.label ?? "screen"}...`);
-              if (href.split("?")[0] !== pathname) setNavigating(true);
+              const targetPath = href.split("?")[0];
+              if (targetPath !== pathname) {
+                triggerScreenLoad(`Loading ${navItems.find((i) => i.href === href)?.label ?? "screen"}...`);
+                setNavigating(true);
+              }
             }}
           />
         </Suspense>
@@ -264,7 +269,7 @@ export function AppShell({
         )}
         {/* Sticky Responsive Header */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
+          className="sticky top-0 z-40 print:hidden flex flex-wrap md:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] md:h-[56px]"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -286,7 +291,7 @@ export function AppShell({
               {groupName}
             </span>
             {activeRoleLabel && (
-              <Mark color={activeRoleColor} className="text-xs">
+              <Mark color={activeRoleColor} className="text-xs whitespace-nowrap shrink-0 max-w-[240px] sm:max-w-none truncate">
                 {activeRoleLabel}
               </Mark>
             )}

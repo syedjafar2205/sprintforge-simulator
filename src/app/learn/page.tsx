@@ -616,7 +616,7 @@ function LearningHubContent() {
         </div>
 
         {/* Sticky Phase 1..10 + Track + 4 Topics Bar (stays pinned under top navbar while reading/coding) */}
-        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+        <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)]">
           <Card variant="flat" className="p-3.5 sm:p-4 bg-[var(--paper-2)] space-y-2.5 shadow-[var(--sh-sm)]">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
               <div className="md:col-span-4 flex items-center gap-2 min-w-0">

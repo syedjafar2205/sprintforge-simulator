@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, ShieldCheck, XCircle } from "lucide-react";
 import { BackButton } from "../../components/jellykit/BackButton";
+import { RoleLoopLogo } from "../../components/jellykit/RoleLoopLogo";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 
@@ -248,12 +249,17 @@ export default function SuperAdminPage() {
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
+        className="sticky top-0 z-40 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] md:h-[56px]"
       >
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
-          <Link href="/" className="mark text-sm font-black px-2 py-1 no-underline">
-            ROLELOOP
+          <Link
+            href="/"
+            className="flex items-center gap-2 no-underline shrink-0"
+            aria-label="RoleLoop Home"
+          >
+            <RoleLoopLogo size={24} />
+            <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
           </Link>
           <Mark color="coral">
             <ShieldCheck className="h-3.5 w-3.5" />

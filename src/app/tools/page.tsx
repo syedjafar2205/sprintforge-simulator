@@ -590,7 +590,7 @@ function CompanyToolsContent() {
         </Card>
 
         {/* Tool Switcher (Pinned sticky under navbar + unified 7-column desktop grid) */}
-        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)] space-y-2">
+        <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)] space-y-2">
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {allowedTools.map((t) => {
               const Icon = toolMeta[t].icon;

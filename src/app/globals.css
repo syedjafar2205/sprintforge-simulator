@@ -313,7 +313,7 @@ html[data-theme=dark] .card-accent {
   height: 100%;
   background: linear-gradient(90deg, var(--yellow), var(--accent), var(--mint));
   transform-origin: left center;
-  animation: roleloop-loader-sweep 2s var(--ease-out) forwards;
+  animation: roleloop-loader-sweep 280ms var(--ease-out) forwards;
 }
 
 @keyframes roleloop-loader-sweep {

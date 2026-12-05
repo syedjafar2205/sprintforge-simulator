@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { BackButton } from "../../components/jellykit/BackButton";
+import { RoleLoopLogo } from "../../components/jellykit/RoleLoopLogo";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
@@ -398,20 +399,21 @@ export default function InstituteDashboardPage() {
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
+        className="sticky top-0 z-40 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] md:h-[56px]"
       >
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
-          <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
-          <Mark color="lavender">
+          <RoleLoopLogo size={24} className="shrink-0" />
+          <span className="mark text-sm font-black px-2 py-1 shrink-0">ROLELOOP</span>
+          <Mark color="lavender" className="truncate">
             <Building2 className="h-3.5 w-3.5" />
             {data?.institution.name ?? "Institute Portal"}
           </Mark>
           {data?.institution.code && (
-            <Mark color="yellow">Code: {data.institution.code}</Mark>
+            <Mark color="yellow" className="hidden lg:inline-flex shrink-0">Code: {data.institution.code}</Mark>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           <Button
             size="sm"
             variant="accent"
@@ -419,15 +421,17 @@ export default function InstituteDashboardPage() {
             onClick={handleCopyRecruiterLink}
           >
             <Link2 className="h-3.5 w-3.5" />
-            {copiedRecruiterLink ? "Recruiter Link Copied!" : "Copy Recruiter Link"}
+            <span className="hidden sm:inline">{copiedRecruiterLink ? "Recruiter Link Copied!" : "Copy Recruiter Link"}</span>
+            <span className="sm:hidden">{copiedRecruiterLink ? "Copied" : "Recruiter"}</span>
           </Button>
           <Button size="sm" onClick={() => void handleExportPlacementCsv()}>
             <Download className="h-3.5 w-3.5" />
-            Export Placement CSV
+            <span className="hidden xl:inline">Export Placement CSV</span>
+            <span className="xl:hidden">CSV</span>
           </Button>
           <Button size="sm" onClick={handleSignOut}>
             <LogOut className="h-3.5 w-3.5" />
-            Sign Out
+            <span className="hidden sm:inline">Sign Out</span>
           </Button>
           <ThemeToggle />
         </div>
@@ -711,7 +715,7 @@ export default function InstituteDashboardPage() {
 
         {/* Searchable, Filterable, Paginated Student Directory (sticky filter dock under navbar) */}
         <section className="space-y-4">
-          <div className="md:sticky md:top-[56px] z-20 -mx-1 px-2 py-2.5 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 py-2.5 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Users className="h-5 w-5" />
               <h2 className="headline text-xl">

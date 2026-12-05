@@ -524,7 +524,7 @@ function StrictRoleDailyWorkspaceContent() {
       groupName={projectTrack.displayName}
       phaseNumber={progress.projectNumber}
       sprintNumber={progress.sprintNumber}
-      activeRoleLabel={`${roleDef.name} (Strict Role View)`}
+      activeRoleLabel={`${roleDef.name} · Strict`}
       activeRoleColor={roleDef.color}
       portfolioUsername={user.githubUsername}
       headerRight={
@@ -537,7 +537,8 @@ function StrictRoleDailyWorkspaceContent() {
             disabled={busy}
           >
             <FastForward className="h-3.5 w-3.5" />
-            Demo: Next Day (Day {dailyState.currentCalendarDay}/14)
+            <span>Demo: Next Day</span>
+            <span className="hidden xl:inline">(Day {dailyState.currentCalendarDay}/14)</span>
           </Button>
         ) : (
           <Mark color="surface">
@@ -606,7 +607,7 @@ function StrictRoleDailyWorkspaceContent() {
             </Card>
 
             {/* Sticky 4-Tab Workspace Mode Dock (stays pinned beneath navbar) */}
-            <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+            <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)]">
               <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <Button
                   size="sm"
@@ -753,7 +754,7 @@ function StrictRoleDailyWorkspaceContent() {
         ) : viewTab === "roadmap" ? (
           <div className="space-y-4">
             {/* Dedicated Sticky 100-Project Roadmap Header & Tier Filter */}
-            <div className="md:sticky md:top-[56px] z-20 -mx-1 px-1 py-1.5 bg-[var(--paper)]">
+            <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-2 pb-2 bg-[var(--paper)]">
               <Card className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-[var(--sh-sm)]">
                 <div>
                   <Label>Progressive Real-World Engineering Curriculum (1 → 100)</Label>

@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "../components/jellykit/AppShell";
+import { RoleLoopLogo } from "../components/jellykit/RoleLoopLogo";
 import { useScreenReady } from "../components/jellykit/ScreenLoader";
 import {
   Button,
@@ -528,13 +529,20 @@ export default function LobbyPage() {
     return (
       <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
         <header
-          className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
+          className="sticky top-0 z-40 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
         >
-          <div className="flex items-center gap-2">
-            <span className="mark text-sm font-black px-2 py-1">
-              ROLELOOP
-            </span>
-            <span className="label text-[10px] hidden sm:inline">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/"
+              className="flex items-center gap-2 no-underline shrink-0"
+              aria-label="RoleLoop Home"
+            >
+              <RoleLoopLogo size={24} />
+              <span className="mark text-sm font-black px-2 py-1">
+                ROLELOOP
+              </span>
+            </Link>
+            <span className="label text-[10px] hidden sm:inline truncate">
               100-Project · 14-Role Company Simulator
             </span>
           </div>
@@ -542,7 +550,7 @@ export default function LobbyPage() {
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4 lg:p-8">
-          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             {/* Left Overview Card */}
             <Card
               variant="accent"
@@ -612,20 +620,20 @@ export default function LobbyPage() {
                   <Label className="text-[10px]">
                     Inspect Live Verified Output (No Login Needed)
                   </Label>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <Link
                       href="/portfolio/priya_strict"
-                      className="btn press !h-8 text-xs flex-1 min-w-[165px]"
+                      className="btn press !h-9 text-xs justify-between"
                     >
                       Sample Verified Portfolio
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Link>
                     <Link
                       href="/recruiter/VIT-2026"
-                      className="btn btn-primary press !h-8 text-xs flex-1 min-w-[165px]"
+                      className="btn btn-primary press !h-9 text-xs justify-between"
                     >
                       Sample Recruiter Portal
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Link>
                   </div>
                 </div>

@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Award, Download, ExternalLink, Mail, Search, Send, ShieldCheck, X } from "lucide-react";
 import { BackButton } from "../jellykit/BackButton";
+import { RoleLoopLogo } from "../jellykit/RoleLoopLogo";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId } from "../../domain/types";
@@ -149,12 +150,13 @@ export function RecruiterShortlistClient({
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
+        className="sticky top-0 z-40 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
       >
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Back" hideLabelOnMobile />
-          <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
-          <Mark color="acid">
+          <RoleLoopLogo size={24} className="shrink-0" />
+          <span className="mark text-sm font-black px-2 py-1 shrink-0">ROLELOOP</span>
+          <Mark color="acid" className="hidden sm:inline-flex truncate">
             <ShieldCheck className="h-3.5 w-3.5" />
             Verified Campus Recruiter Room (Read-Only)
           </Mark>
@@ -184,7 +186,7 @@ export function RecruiterShortlistClient({
           </Card>
         )}
 
-        <div className="md:sticky md:top-[56px] z-20 -mx-1 px-2 py-2.5 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="md:sticky md:top-[55px] z-30 -mx-4 lg:-mx-8 px-4 lg:px-8 py-2.5 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Label>Showing {filtered.length} Shortlisted Engineers</Label>
           <div className="flex flex-wrap gap-2">
             <div className="relative">

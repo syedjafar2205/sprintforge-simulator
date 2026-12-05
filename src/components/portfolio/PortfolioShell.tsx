@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { AppShell } from "../jellykit/AppShell";
 import { BackButton } from "../jellykit/BackButton";
+import { RoleLoopLogo } from "../jellykit/RoleLoopLogo";
 import { useScreenReady } from "../jellykit/ScreenLoader";
 import { Mark, ThemeToggle } from "../jellykit/ui";
 
@@ -45,16 +46,17 @@ export function PortfolioShell({
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px]"
+        className="sticky top-0 z-40 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] min-h-[56px] sm:h-[56px]"
       >
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <BackButton
             fallbackHref={hasInstituteSession ? "/institute" : "/"}
             label={hasInstituteSession ? "Back to Institute" : "Back"}
             hideLabelOnMobile
           />
-          <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
-          <Mark color="acid">
+          <RoleLoopLogo size={24} className="shrink-0" />
+          <span className="mark text-sm font-black px-2 py-1 shrink-0">ROLELOOP</span>
+          <Mark color="acid" className="hidden sm:inline-flex truncate">
             <ShieldCheck className="h-3.5 w-3.5" />
             Verified Portfolio Only (Read-Only)
           </Mark>

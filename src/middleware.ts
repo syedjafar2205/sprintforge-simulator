@@ -38,6 +38,9 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/admin" ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
+    pathname === "/favicon.ico" ||
+    pathname.startsWith("/icon") ||
+    pathname.startsWith("/apple-icon") ||
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/recruiter/")
   );
@@ -149,5 +152,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|icon\\.svg|apple-icon).*)",
+  ],
 };

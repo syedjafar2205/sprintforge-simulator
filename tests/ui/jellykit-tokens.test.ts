@@ -76,4 +76,31 @@ describe("Jellykit design system tokens", () => {
     expect(ui.Input).toBeDefined();
     expect(ui.ThemeToggle).toBeDefined();
   });
+
+  it("provides valid RoleLoop SVG favicon, Apple touch icon, and public middleware access", async () => {
+    const iconSvgPath = path.resolve(process.cwd(), "src/app/icon.svg");
+    const appleIconPath = path.resolve(process.cwd(), "src/app/apple-icon.tsx");
+    const middlewarePath = path.resolve(process.cwd(), "src/middleware.ts");
+
+    expect(fs.existsSync(iconSvgPath)).toBe(true);
+    const svg = fs.readFileSync(iconSvgPath, "utf8");
+    expect(svg).toContain("<svg");
+    expect(svg).toContain("</svg>");
+    expect(svg).toContain("<title>RoleLoop</title>");
+    expect(svg).toContain("#fadd7c");
+    expect(svg).toContain("#2b2a27");
+    expect(svg).toContain("#3554f5");
+
+    expect(fs.existsSync(appleIconPath)).toBe(true);
+    const appleIconMod = await import("@/app/apple-icon");
+    const appleRes = await appleIconMod.default();
+    expect(appleRes.status).toBe(200);
+    expect(appleRes.headers.get("content-type")).toContain("image/png");
+
+    const mwRaw = fs.readFileSync(middlewarePath, "utf8");
+    expect(mwRaw).toContain('pathname.startsWith("/icon")');
+    expect(mwRaw).toContain('pathname.startsWith("/apple-icon")');
+    expect(mwRaw).toMatch(/icon\\+\.svg/);
+    expect(mwRaw).toContain("apple-icon");
+  });
 });

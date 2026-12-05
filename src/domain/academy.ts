@@ -49,7 +49,7 @@ const PHASE_SYLLABUS: Record<
     {
       phaseTitle: "Phase 1: Foundations & Variables",
       topics: [
-        { name: "What is Java & Variables", analogy: "A Variable is a labeled lunchbox storing text, numbers, or true/false.", code: `String item = "Keyboard";\nint stock = 10;\nSystem.out.println(item + ": " + stock);`, out: "Keyboard: 10", realUse: "Store product stock & prices in ShopFast.", kw: ["string", "int", "system.out.println"] },
+        { name: "What is Java & Variables", analogy: "Java is a programming language used by big companies (like Amazon, Flipkart, and banks) to build fast, crash-free backend apps. Think of Java as a strict, super-organized school teacher who checks every spelling mistake before your work runs. Inside Java, a Variable is a labeled lunchbox that stores one piece of data—like a word (String), a whole number (int), or true/false (boolean).", code: `String item = "Keyboard";\nint stock = 10;\nSystem.out.println(item + ": " + stock);`, out: "Keyboard: 10", realUse: "storing product names, stock counts, and prices in ShopFast", kw: ["string", "int", "system.out.println"] },
         { name: "Data Types & Integer Paise", analogy: "Store money in integer paise (1050) instead of decimals so ₹0.01 never gets lost.", code: `int pricePaise = 49900;\nSystem.out.println(pricePaise);`, out: "49900", realUse: "Used in FinTrack UPI Wallet to prevent rounding bugs.", kw: ["int", "system.out.println"] },
         { name: "Operators & Math", analogy: "Operators (+, -, *, /, %) let Java calculate totals and discounts like a calculator.", code: `int total = 1000;\nint finalAmt = total - (total * 20 / 100);\nSystem.out.println(finalAmt);`, out: "800", realUse: "Calculates coupon discounts at checkout.", kw: ["int", "system.out.println"] },
         { name: "Strings & Formatting", analogy: "Strings are chains of letters; `.trim()` cleans extra spaces from user inputs.", code: `String code = "  save20  ".trim().toUpperCase();\nSystem.out.println(code);`, out: "SAVE20", realUse: "Normalizes coupon codes typed by mobile users.", kw: ["string", "trim"] },
@@ -171,15 +171,17 @@ function buildTrackPhases(
       title: p.phaseTitle,
       topics: p.topics.map((t, tIdx) => {
         const lines = t.code.split("\n").filter(Boolean);
+        const cleanRealUse = t.realUse.replace(/\.$/, "");
         return {
           id: `${trackId}-p${pIdx + 1}-t${tIdx + 1}`,
           phaseNumber: pIdx + 1,
           title: `${tIdx + 1}. ${t.name}`,
           kidAnalogy: t.analogy,
           studyNotes: [
-            `Core Rule: ${t.analogy}`,
-            `Common Mistake: Skipping input/null checks before using ${t.name} in production.`,
-            `Interview Tip: Explain how ${t.name} prevents bugs in ${t.realUse}`,
+            `What It Means (Simple): ${t.analogy}`,
+            `How It Works: Write small, clear steps and always check for empty or zero values before using data.`,
+            `Common Mistake to Avoid: Mixing up data types (like putting text into a number box) or forgetting a semicolon (;).`,
+            `Why Companies & Interviews Care: You will use ${t.name} for ${cleanRealUse}.`,
           ],
           blueprintLayers: [
             { layer: "1. Client / Input", component: "User Action / HTTP", detail: "Sends raw input or event" },
@@ -284,6 +286,21 @@ function buildTrackPhases(
     ],
   };
 
+  const trackIntroMap: Record<Exclude<AcademyTrackId, "java">, string> = {
+    python:
+      "Python is a super-readable coding language that reads almost like plain English. Companies use it for backends (FastAPI), automation, data science, and AI/ML models.",
+    sql:
+      "SQL (Structured Query Language) is the language used to ask a database questions—like finding all out-of-stock products or checking a user's order history in milliseconds.",
+    js_react:
+      "JavaScript is the brain of every website (making buttons, forms, and live updates work), and React helps you build reusable UI blocks like Product Cards and Navbars.",
+    ml:
+      "Machine Learning (ML) teaches a computer to spot patterns from past examples—like predicting whether a UPI payment is fraud or genuine without hardcoding 1,000 rules.",
+    llm:
+      "LLMs (Large Language Models) are AI systems trained on vast text so they can read documents, answer customer questions, and power smart coding or support copilots.",
+    tools:
+      "MNC Engineering Tools (Git, Jira, Figma, Postman, Docker, Sentry) are the shared apps real teams use every day to plan work, review code, test APIs, and catch crashes.",
+  };
+
   const trackSyllabus = phaseTopicsByTrack[trackId as Exclude<AcademyTrackId, "java">];
   return trackSyllabus.map((topicNames, pIdx) => ({
     phaseNumber: pIdx + 1,
@@ -296,15 +313,20 @@ function buildTrackPhases(
           : `${starterPrefix} // Step 1: Initialize ${name}\nconst topic = "${name}";\nconsole.log(topic + " ready!");`;
       const lines = code.split("\n").filter(Boolean);
       const out = trackId === "sql" ? "2 rows returned (1.6 ms)" : `${name} ready!`;
+      const isVeryFirst = pIdx === 0 && tIdx === 0;
+      const simpleExplanation = isVeryFirst
+        ? `${trackIntroMap[trackId as Exclude<AcademyTrackId, "java">]} In "${name}", you learn the very first building block step by step.`
+        : `"${name}" is a core ${domainLabel} skill from Phase ${pIdx + 1}. Think of it as a clear recipe: give it clean input, run one focused rule, and get a predictable result.`;
       return {
         id: `${trackId}-p${pIdx + 1}-t${tIdx + 1}`,
         phaseNumber: pIdx + 1,
         title: `${tIdx + 1}. ${name}`,
-        kidAnalogy: `"${name}" helps ${domainLabel} teams solve real problems cleanly—even a beginner can master it step by step.`,
+        kidAnalogy: simpleExplanation,
         studyNotes: [
-          `Key Concept: ${name} is a core building block in Phase ${pIdx + 1} (${domainLabel}).`,
-          `Watch Out: Always test empty, 0, and invalid inputs when using ${name}.`,
-          `Interview Angle: Be ready to draw the 4-layer flow for ${name} on a whiteboard.`,
+          `What It Is: ${simpleExplanation}`,
+          `How to Practice: Read the 4-layer blueprint below, then test one small line at a time in the Browser Sandbox on the right.`,
+          `Common Mistake to Avoid: Jumping straight to complex code without checking what input goes in and what output comes out.`,
+          `Real Company Use: Used in Phase ${pIdx + 1} ${domainLabel} sprint tasks and frequently asked in fresher & junior interviews.`,
         ],
         blueprintLayers: [
           { layer: "1. Input / Request", component: "Client / Caller", detail: `Triggers ${name}` },

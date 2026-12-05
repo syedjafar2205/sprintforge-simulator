@@ -204,7 +204,7 @@ export default function LearningHubPage() {
               <div className="flex items-center justify-between">
                 <Label className="flex items-center gap-1.5">
                   <Lightbulb className="h-3.5 w-3.5" />
-                  Simple Explanation (Easy to Understand)
+                  Plain-English Answer (Even a School Kid Can Understand)
                 </Label>
                 <Mark color={track.color}>
                   {track.name} · Phase {phase.phaseNumber}

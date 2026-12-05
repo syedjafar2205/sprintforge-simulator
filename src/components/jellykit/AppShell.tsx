@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Kanban, Layers, Map, Menu, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Kanban, Layers, Loader2, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { Label, Mark, ThemeToggle } from "./ui";
 
@@ -24,7 +24,7 @@ function SidebarNavLinks({
   onNavigate,
 }: {
   navItems: Array<{ href: string; label: string; icon: React.ElementType; color: string }>;
-  onNavigate: () => void;
+  onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -46,7 +46,7 @@ function SidebarNavLinks({
           <Link
             key={item.href}
             href={item.href}
-            onClick={onNavigate}
+            onClick={() => onNavigate(item.href)}
             className={`press flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-2.5 text-xs font-bold transition-all no-underline ${
               isActive
                 ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
@@ -81,10 +81,12 @@ export function AppShell({
   const pathname = usePathname();
   const [savedUser, setSavedUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [navigating, setNavigating] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   useEffect(() => {
+    setNavigating(false);
     const saved = localStorage.getItem("sprintforge_user");
     const parsed = saved ? (JSON.parse(saved) as User) : null;
     setSavedUser(parsed);
@@ -183,7 +185,10 @@ export function AppShell({
         <Suspense fallback={null}>
           <SidebarNavLinks
             navItems={navItems}
-            onNavigate={() => setMobileOpen(false)}
+            onNavigate={(href) => {
+              setMobileOpen(false);
+              if (href.split("?")[0] !== pathname) setNavigating(true);
+            }}
           />
         </Suspense>
       </nav>
@@ -224,7 +229,10 @@ export function AppShell({
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative">
+        {navigating && (
+          <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-[var(--accent)] animate-pulse" />
+        )}
         {/* Sticky 56px Header */}
         <header
           className="sticky top-0 z-30 flex items-center justify-between border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8"
@@ -246,6 +254,12 @@ export function AppShell({
               <Mark color={activeRoleColor} className="text-xs">
                 {activeRoleLabel}
               </Mark>
+            )}
+            {navigating && (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Loading...
+              </span>
             )}
           </div>
 

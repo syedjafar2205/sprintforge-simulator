@@ -427,7 +427,7 @@ function StrictRoleDailyWorkspaceContent() {
                 Roles Covered: {rolesCoveredCount} / 14
               </Mark>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 variant={viewTab === "daily" ? "primary" : "default"}
@@ -645,9 +645,9 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
           </Card>
         ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left (Sticky — eliminates empty space on scroll): Today's Work + Missed Days + 14-Day Calendar */}
-          <div className="space-y-4 lg:sticky lg:top-20">
+          <div className="lg:col-span-4 min-w-0 space-y-4 lg:sticky lg:top-20">
             {/* Missed Days Catch-up */}
             {dailyState.missedTasks.length > 0 && (
               <Card className="p-4 space-y-3">
@@ -820,7 +820,7 @@ function StrictRoleDailyWorkspaceContent() {
           </div>
 
           {/* Right: Active Task Submission & Hidden Evaluator Feedback */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-8 min-w-0">
             {selectedTask && selectedTask.status !== "completed" ? (
               <Card className="p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">

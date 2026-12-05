@@ -196,7 +196,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex">
+    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex overflow-x-hidden">
       {/* Desktop 248px Sidebar */}
       <aside
         className="hidden lg:block shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
@@ -300,7 +300,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8 max-w-6xl w-full mx-auto">
+        <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto min-w-0">
           {children}
         </main>
       </div>

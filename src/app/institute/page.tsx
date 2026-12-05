@@ -223,7 +223,7 @@ export default function InstituteDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col">
+    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-hidden">
       <header
         className="sticky top-0 z-30 flex items-center justify-between border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8"
         style={{ height: "var(--header-height)" }}
@@ -251,7 +251,7 @@ export default function InstituteDashboardPage() {
         </div>
       </header>
 
-      <main className="flex-1 p-4 lg:p-8 max-w-6xl w-full mx-auto space-y-8">
+      <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto min-w-0 space-y-8">
         {/* Summary Banner + Placement KPIs */}
         <Card variant="accent" accentColor="lavender" className="p-6 lg:p-8 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

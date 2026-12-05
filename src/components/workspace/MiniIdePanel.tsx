@@ -183,7 +183,7 @@ export function MiniIdePanel({
 
       {/* File Tabs + Code Area */}
       <div className="grid grid-cols-1 md:grid-cols-12">
-        <div className="md:col-span-4 bg-[#252526] border-r border-[#333] p-2.5 space-y-1 text-xs">
+        <div className="md:col-span-3 min-w-0 bg-[#252526] border-b md:border-b-0 md:border-r border-[#333] p-2.5 space-y-1 text-xs">
           <div className="text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1 mb-1">
             Explorer
           </div>
@@ -229,9 +229,9 @@ export function MiniIdePanel({
           )}
         </div>
 
-        <div className="md:col-span-8 flex flex-col">
+        <div className="md:col-span-9 min-w-0 flex flex-col">
           <textarea
-            rows={9}
+            rows={8}
             value={activeFile?.content ?? ""}
             onChange={(e) => updateActiveContent(e.target.value)}
             spellCheck={false}
@@ -240,11 +240,11 @@ export function MiniIdePanel({
 
           {/* Interactive Git & Test Terminal */}
           <div className="bg-[#141414] p-3 space-y-2 text-[11px] font-mono">
-            <div className="flex items-center justify-between text-[#858585] text-[10px] uppercase">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[#858585] text-[10px] uppercase">
               <span className="inline-flex items-center gap-1">
                 <Terminal className="h-3 w-3" /> Integrated Terminal (Git &amp; Tests)
               </span>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {[
                   `git checkout -b feat/${projectSlug}`,
                   "git add .",

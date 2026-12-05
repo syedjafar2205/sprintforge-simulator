@@ -203,7 +203,7 @@ export default function LearningHubPage() {
 
         {/* Main 2-Column Split: Left = Kid-Simple Lesson + Diagrams + Real Project Use; Right = Zero-Install Practice */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-7 space-y-5">
+          <div className="lg:col-span-7 min-w-0 space-y-5">
             <Card className="p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <Label className="flex items-center gap-1.5">
@@ -317,7 +317,7 @@ export default function LearningHubPage() {
             </Card>
           </div>
 
-          <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20 space-y-4">
             <Card className="p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <Label className="flex items-center gap-1.5">

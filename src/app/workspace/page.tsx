@@ -73,9 +73,10 @@ function getPrimaryToolForRole(roleId: RoleId): string {
     case "ui_ux":
     case "frontend":
       return "figma";
+    case "data_eng":
+      return "db";
     case "designer":
     case "backend":
-    case "data_eng":
     case "manual_qa":
     case "auto_qa":
       return "postman";

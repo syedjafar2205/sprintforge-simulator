@@ -15,6 +15,7 @@ import {
   Layers,
   Play,
   Send,
+  Table2,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
@@ -26,7 +27,7 @@ import type {
   User,
 } from "../../domain/types";
 
-type ToolTab = "jira" | "figma" | "contentful" | "postman" | "sentry";
+type ToolTab = "jira" | "figma" | "contentful" | "db" | "postman" | "sentry";
 
 interface DailyWorkspacePayload {
   user: User;
@@ -51,55 +52,81 @@ const TOOL_GUIDES: Record<
   ToolTab,
   {
     name: string;
-    whatItIs: string;
-    sprintUse: string;
+    whyWeUse: string;
+    howToUse: string[];
     demoLabel: string;
   }
 > = {
   jira: {
     name: "Jira Software",
-    whatItIs:
-      "Atlassian's sprint & issue tracker used by IT MNCs to manage stories, story points, priorities, and status transitions.",
-    sprintUse:
-      "Inspect acceptance criteria, add comments, and move your Sprint ticket from Todo -> In Progress -> In Review -> Done.",
-    demoLabel: "Run Demo: Move Ticket to In Review & Add Comment",
+    whyWeUse:
+      "Every IT MNC tracks sprint work in Jira so Product, Design, Dev, and QA share one source of truth for priorities, acceptance criteria, and blockers.",
+    howToUse: [
+      "1. Read the ticket Description & check off Acceptance Criteria as you verify them.",
+      "2. Move the ticket across To Do -> In Progress -> In Review -> Done.",
+      "3. Log comments with your PR link or QA findings.",
+    ],
+    demoLabel: "Run Demo: Check AC & Move to In Review",
   },
   figma: {
     name: "Figma Design & Inspect",
-    whatItIs:
-      "Collaborative UI/UX design tool used to inspect mobile/desktop frames, spacing, typography, and CSS tokens.",
-    sprintUse:
-      "Switch between Mobile (360px) and Desktop (1280px), select layers, and copy exact CSS tokens for your UI.",
-    demoLabel: "Run Demo: Inspect Mobile Out-of-Stock Badge Tokens",
+    whyWeUse:
+      "UI/UX Designers hand off exact pixel spacing, responsive breakpoints, and error/empty states in Figma so Frontend Devs build without guessing.",
+    howToUse: [
+      "1. Toggle Mobile (360px) vs Desktop (1280px) to check responsive layout.",
+      "2. Click layers on the left (Navbar, ProductCard, Badge, ErrorToast) to inspect them.",
+      "3. Copy exact CSS colors, spacing, and typography from the Inspect panel.",
+    ],
+    demoLabel: "Run Demo: Inspect Mobile ErrorToast & Badge",
   },
   contentful: {
     name: "Contentful Headless CMS",
-    whatItIs:
-      "API-first CMS used by product & engineering teams to manage localized copy, banners, and structured JSON content.",
-    sprintUse:
-      "Edit localized copy (en-IN / hi-IN), preview the API JSON payload, and publish changes without redeploying code.",
-    demoLabel: "Run Demo: Preview JSON & Publish Banner",
+    whyWeUse:
+      "Companies store marketing banners, localized copy, and feature text in Contentful so Product/BA teams can update content without code deploys.",
+    howToUse: [
+      "1. Select locale (en-IN / hi-IN) and edit required content fields.",
+      "2. Check the Live Preview and JSON API payload.",
+      "3. Click Publish Changes to push live.",
+    ],
+    demoLabel: "Run Demo: Switch to hi-IN & Publish",
+  },
+  db: {
+    name: "PostgreSQL / DB Console",
+    whyWeUse:
+      "Backend & Data Engineers inspect table schemas, foreign keys, and EXPLAIN ANALYZE query plans to prevent slow full-table scans in production.",
+    howToUse: [
+      "1. Browse table columns, Primary Keys (PK), and Indexes on the left.",
+      "2. Write or pick a SQL query (SELECT, CREATE INDEX, EXPLAIN).",
+      "3. Click Run Query to inspect rows and execution latency.",
+    ],
+    demoLabel: "Run Demo: Run Indexed Query & Check Latency",
   },
   postman: {
     name: "Postman API Platform",
-    whatItIs:
-      "Industry-standard API client for testing REST endpoints, HTTP headers, JSON request bodies, and error codes.",
-    sprintUse:
-      "Send GET/POST requests with custom headers/body to verify 200 OK and 400 validation responses.",
-    demoLabel: "Run Demo: Test 400 Validation Error",
+    whyWeUse:
+      "Engineers and QA testers use Postman to verify REST endpoints, headers, JSON bodies, and error status codes (400/404/409) before merging.",
+    howToUse: [
+      "1. Pick an endpoint from the Sprint Collection or type a custom URL.",
+      "2. Configure HTTP Method, Headers, or JSON Request Body.",
+      "3. Click Send to inspect Status Code, Latency, and Response JSON.",
+    ],
+    demoLabel: "Run Demo: Test POST /checkout 400 Validation",
   },
   sentry: {
     name: "Sentry Error Monitoring",
-    whatItIs:
-      "Real-time production error tracking & telemetry tool used by SRE, DevOps, and Backend teams to debug live outages.",
-    sprintUse:
-      "Inspect stack traces, breadcrumbs, affected user counts, and release tags to triage and resolve P0 incidents.",
-    demoLabel: "Run Demo: Inspect Breadcrumbs & Resolve P0",
+    whyWeUse:
+      "Prod SRE, DevOps, and Backend teams monitor Sentry to catch real-time 500 crashes, affected users, and exact stack-trace lines in production.",
+    howToUse: [
+      "1. Read the error title, environment tags, and affected user count.",
+      "2. Trace the failing file:line in the Stack Trace and Breadcrumbs.",
+      "3. Verify the fix and click Resolve Issue.",
+    ],
+    demoLabel: "Run Demo: Trace Stack & Resolve P0",
   },
 };
 
 function getAllowedToolsForRole(roleId: RoleId, isSandbox?: boolean): ToolTab[] {
-  if (isSandbox) return ["jira", "figma", "contentful", "postman", "sentry"];
+  if (isSandbox) return ["jira", "figma", "contentful", "db", "postman", "sentry"];
   switch (roleId) {
     case "ba":
     case "po":
@@ -110,7 +137,9 @@ function getAllowedToolsForRole(roleId: RoleId, isSandbox?: boolean): ToolTab[] 
       return ["figma", "jira", "contentful"];
     case "designer":
     case "backend":
+      return ["postman", "db", "jira"];
     case "data_eng":
+      return ["db", "postman", "jira"];
     case "manual_qa":
     case "auto_qa":
       return ["postman", "jira"];
@@ -120,7 +149,7 @@ function getAllowedToolsForRole(roleId: RoleId, isSandbox?: boolean): ToolTab[] 
     case "security":
     case "devops":
     case "prod_ops":
-      return ["sentry", "postman", "jira"];
+      return ["sentry", "postman", "db", "jira"];
   }
 }
 
@@ -134,23 +163,39 @@ function CompanyToolsContent() {
 
   // Jira state
   const [jiraCol, setJiraCol] = useState<"todo" | "in_progress" | "in_review" | "done">("in_progress");
-  const [jiraComment, setJiraComment] = useState("Checked edge cases on slow 3G.");
+  const [jiraAcChecked, setJiraAcChecked] = useState<boolean[]>([true, false, false]);
+  const [jiraComments, setJiraComments] = useState<string[]>([
+    "PM: Prioritize slow-3G edge case before Friday demo.",
+  ]);
+  const [newJiraComment, setNewJiraComment] = useState("");
 
   // Figma state
   const [figmaViewport, setFigmaViewport] = useState<"mobile" | "desktop">("mobile");
-  const [selectedLayer, setSelectedLayer] = useState<"card" | "badge" | "cta">("card");
+  const [selectedLayer, setSelectedLayer] = useState<"navbar" | "card" | "badge" | "toast">("card");
 
   // Contentful state
   const [cmsHeadline, setCmsHeadline] = useState("");
+  const [cmsSubcopy, setCmsSubcopy] = useState("Free delivery on orders above ₹499. Use code SAVE20.");
+  const [cmsCta, setCmsCta] = useState("Shop Now");
   const [cmsLocale, setCmsLocale] = useState("en-IN");
   const [cmsStatus, setCmsStatus] = useState<"Draft" | "Published">("Draft");
   const [cmsJsonPreview, setCmsJsonPreview] = useState(false);
+
+  // DB / SQL Console state
+  const [sqlQuery, setSqlQuery] = useState(
+    "SELECT id, title, stock, price_paise FROM products WHERE stock = 0 LIMIT 5;"
+  );
+  const [sqlResult, setSqlResult] = useState<{
+    plan: string;
+    latency: string;
+    rows: Array<Record<string, string | number>>;
+  } | null>(null);
 
   // Postman state
   const [httpMethod, setHttpMethod] = useState<"GET" | "POST" | "PUT">("GET");
   const [apiEndpoint, setApiEndpoint] = useState("");
   const [reqTab, setReqTab] = useState<"headers" | "body">("headers");
-  const [reqBody, setReqBody] = useState('{\n  "couponCode": "SAVE20"\n}');
+  const [reqBody, setReqBody] = useState('{\n  "couponCode": "SAVE20",\n  "cartTotalPaise": 149900\n}');
   const [resTab, setResTab] = useState<"body" | "headers">("body");
   const [apiResponse, setApiResponse] = useState<{ status: number; time: string; body: string } | null>(null);
 
@@ -173,13 +218,13 @@ function CompanyToolsContent() {
         } else {
           setActiveTool(allowed[0]);
         }
-        setCmsHeadline(`${data.projectTrack.name} · Sprint ${data.progress.sprintNumber} Launch Banner`);
+        setCmsHeadline(`${data.projectTrack.name} · Sprint ${data.progress.sprintNumber} Flash Banner`);
         setApiEndpoint(`https://api.sprintforge.local/v1/${data.projectTrack.id}/items?sprint=${data.progress.sprintNumber}`);
       });
   }, [requestedTool]);
 
   const allowedTools = useMemo(() => {
-    if (!ws) return ["jira", "figma", "contentful", "postman", "sentry"] as ToolTab[];
+    if (!ws) return ["jira", "figma", "contentful", "db", "postman", "sentry"] as ToolTab[];
     return getAllowedToolsForRole(ws.progress.roleId, ws.user.isSandboxTester);
   }, [ws]);
 
@@ -192,15 +237,30 @@ function CompanyToolsContent() {
     ? `${ws.projectTrack.id.toUpperCase().slice(0, 4)}-P${ws.progress.projectNumber}S${ws.progress.sprintNumber}`
     : "SHOP-P1S1";
 
-  function handleRunApi(overrideUrl?: string) {
+  function handleRunSql(override?: string) {
+    const q = (override ?? sqlQuery).toLowerCase();
+    const isIndexed = q.includes("index") || q.includes("id =") || q.includes("stock");
+    setSqlResult({
+      plan: isIndexed
+        ? "Index Scan using idx_products_stock (cost=0.14..8.32 rows=2)"
+        : "Seq Scan on products (cost=0.00..48210.00 rows=1200000) — Consider adding an index!",
+      latency: isIndexed ? "1.8 ms" : "412.4 ms",
+      rows: [
+        { id: "prod_101", title: "Mechanical Keyboard", stock: 0, price_paise: 249900 },
+        { id: "prod_108", title: "USB-C Hub 7-in-1", stock: 0, price_paise: 129900 },
+      ],
+    });
+  }
+
+  function handleRunApi(overrideUrl?: string, overrideMethod?: "GET" | "POST" | "PUT") {
     const url = overrideUrl ?? apiEndpoint;
-    const isError = url.includes("invalid") || url.includes("error");
-    if (isError) {
+    const method = overrideMethod ?? httpMethod;
+    if (url.includes("invalid") || url.includes("error")) {
       setApiResponse({
         status: 400,
         time: "18 ms",
         body: JSON.stringify(
-          { error: "ValidationError", message: "Invalid query parameter", code: "ERR_BAD_INPUT" },
+          { error: "ValidationError", message: "Invalid query or coupon payload", code: "ERR_BAD_INPUT" },
           null,
           2
         ),
@@ -208,13 +268,13 @@ function CompanyToolsContent() {
       return;
     }
     setApiResponse({
-      status: 200,
+      status: method === "POST" ? 201 : 200,
       time: "42 ms",
       body: JSON.stringify(
         {
           project: ws?.projectTrack.name ?? "ShopFast Commerce",
           sprint: ws?.progress.sprintNumber ?? 1,
-          role: ws?.roleDef.shortLabel ?? "FE DEV",
+          role: ws?.roleDef.shortLabel ?? "DEV",
           items: [
             { id: "item_101", status: "active", stock: 0, badge: "Out of Stock" },
             { id: "item_102", status: "active", stock: 14, badge: "In Stock" },
@@ -229,24 +289,36 @@ function CompanyToolsContent() {
   function handleRunToolDemo() {
     if (activeTool === "jira") {
       setJiraCol("in_review");
-      setJiraComment("PR #12 verified against acceptance criteria. Ready for QA.");
-      setDemoNotice("Demo: Moved ticket to IN REVIEW and added review comment.");
+      setJiraAcChecked([true, true, true]);
+      setJiraComments((prev) => [
+        ...prev,
+        "Demo: Verified all 3 Acceptance Criteria & moved ticket to IN REVIEW.",
+      ]);
+      setDemoNotice("Demo: All Acceptance Criteria checked & ticket moved to IN REVIEW.");
     } else if (activeTool === "figma") {
       setFigmaViewport("mobile");
-      setSelectedLayer("badge");
-      setDemoNotice("Demo: Switched to Mobile 360px and inspected Badge / OutOfStock CSS tokens.");
+      setSelectedLayer("toast");
+      setDemoNotice("Demo: Switched to Mobile 360px and inspected ErrorToast design tokens.");
     } else if (activeTool === "contentful") {
+      setCmsLocale("hi-IN");
       setCmsJsonPreview(true);
       setCmsStatus("Published");
-      setDemoNotice("Demo: Opened JSON API payload preview and published entry.");
+      setDemoNotice("Demo: Switched locale to hi-IN, opened JSON preview, and published.");
+    } else if (activeTool === "db") {
+      const q = "CREATE INDEX idx_orders_user_id ON orders(user_id);\nSELECT id, title, stock, price_paise FROM products WHERE stock = 0;";
+      setSqlQuery(q);
+      handleRunSql(q);
+      setDemoNotice("Demo: Executed indexed query — latency dropped from 412ms to 1.8ms.");
     } else if (activeTool === "postman") {
-      const badUrl = `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/items?invalid=true`;
+      const badUrl = `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout?invalid=true`;
+      setHttpMethod("POST");
       setApiEndpoint(badUrl);
-      handleRunApi(badUrl);
-      setDemoNotice("Demo: Sent invalid query parameter and observed 400 ValidationError.");
+      setReqTab("body");
+      handleRunApi(badUrl, "POST");
+      setDemoNotice("Demo: Sent POST with invalid payload and verified 400 ValidationError.");
     } else if (activeTool === "sentry") {
       setSentryResolved(true);
-      setDemoNotice("Demo: Inspected breadcrumbs & marked P0 incident Resolved.");
+      setDemoNotice("Demo: Traced checkout.ts:28 stack frame and marked P0 Resolved.");
     }
   }
 
@@ -254,6 +326,7 @@ function CompanyToolsContent() {
     jira: { label: "Jira", icon: Kanban },
     figma: { label: "Figma", icon: Figma },
     contentful: { label: "Contentful", icon: FileText },
+    db: { label: "DB / SQL", icon: Table2 },
     postman: { label: "Postman", icon: Database },
     sentry: { label: "Sentry", icon: Activity },
   };
@@ -270,7 +343,6 @@ function CompanyToolsContent() {
       portfolioUsername={ws?.user.githubUsername ?? "aarav_fe"}
     >
       <div className="space-y-5">
-        {/* Top Context Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <Label>
@@ -309,18 +381,20 @@ function CompanyToolsContent() {
           })}
         </div>
 
-        {/* Tool Info + Quick Interactive Demo Bar */}
-        <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-2.5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="space-y-1">
+        {/* Detailed Tool Guide: Why We Use It + How to Use + Interactive Demo */}
+        <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+            <div className="space-y-1.5">
               <Label className="flex items-center gap-1.5">
                 <Info className="h-3.5 w-3.5" />
-                About {guide.name}
+                {guide.name} — Why &amp; How We Use It
               </Label>
-              <p className="text-xs font-semibold text-[var(--ink)]">{guide.whatItIs}</p>
-              <p className="text-xs text-[var(--ink-2)]">
-                <strong>In this Sprint:</strong> {guide.sprintUse}
-              </p>
+              <p className="text-xs font-semibold text-[var(--ink)]">{guide.whyWeUse}</p>
+              <ul className="text-xs text-[var(--ink-2)] space-y-0.5 pt-1">
+                {guide.howToUse.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ul>
             </div>
             <Button
               size="sm"
@@ -348,7 +422,6 @@ function CompanyToolsContent() {
                 <span className="font-bold tracking-tight text-sm">Jira Software</span>
                 <span className="opacity-80">/</span>
                 <span>{ws?.projectTrack.name ?? "ShopFast"}</span>
-                <span className="opacity-80">/</span>
                 <span className="bg-white/20 px-2 py-0.5 rounded">
                   Sprint {ws?.progress.sprintNumber ?? 1}
                 </span>
@@ -358,13 +431,10 @@ function CompanyToolsContent() {
               </span>
             </div>
 
-            <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-3">
-              <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(["todo", "in_progress", "in_review", "done"] as const).map((col) => (
-                  <div
-                    key={col}
-                    className="rounded bg-[#EBECF0] p-2 space-y-2 min-h-[210px]"
-                  >
+                  <div key={col} className="rounded bg-[#EBECF0] p-2 space-y-2 min-h-[240px]">
                     <div className="flex items-center justify-between text-[10px] font-bold uppercase text-[#5E6C84] px-1">
                       <span>{col.replace("_", " ")}</span>
                       <span>{jiraCol === col ? 1 : 0}</span>
@@ -378,7 +448,7 @@ function CompanyToolsContent() {
                           </span>
                         </div>
                         <p className="text-[11px] font-semibold leading-snug">
-                          {activeTask?.title ?? "Sprint task"}
+                          {activeTask?.title ?? "Sprint deliverable"}
                         </p>
                         <div className="flex flex-wrap gap-1">
                           {(["in_progress", "in_review", "done"] as const)
@@ -400,34 +470,99 @@ function CompanyToolsContent() {
                 ))}
               </div>
 
-              {/* Jira Issue Detail Panel */}
-              <div className="lg:col-span-4 rounded bg-white border border-[#DFE1E6] p-3.5 space-y-3 text-xs">
+              {/* Full Jira Ticket Detail Panel */}
+              <div className="lg:col-span-5 rounded bg-white border border-[#DFE1E6] p-4 space-y-3 text-xs">
                 <div className="flex items-center justify-between border-b border-[#DFE1E6] pb-2">
-                  <span className="font-bold text-[#0052CC]">{ticketKey}</span>
-                  <span className="rounded bg-[#FFEBE6] text-[#BF2600] px-2 py-0.5 text-[10px] font-bold">
-                    Priority: P0
-                  </span>
+                  <span className="font-bold text-[#0052CC] text-sm">{ticketKey}</span>
+                  <div className="flex gap-1.5">
+                    <span className="rounded bg-[#FFEBE6] text-[#BF2600] px-2 py-0.5 text-[10px] font-bold">
+                      P0 Critical
+                    </span>
+                    <span className="rounded bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 text-[10px] font-bold">
+                      {jiraCol.replace("_", " ").toUpperCase()}
+                    </span>
+                  </div>
                 </div>
+
                 <div>
-                  <p className="font-bold text-[#5E6C84] text-[10px] uppercase">Assignee</p>
-                  <p className="font-semibold mt-0.5">
-                    {ws?.user.name ?? "Student"} ({ws?.roleDef.name})
+                  <p className="font-bold text-[#5E6C84] text-[10px] uppercase">Description</p>
+                  <p className="mt-1 text-[#172B4D] leading-relaxed">
+                    {activeTask?.description ?? "Deliver sprint story with full edge-case handling."}
                   </p>
                 </div>
+
                 <div>
-                  <p className="font-bold text-[#5E6C84] text-[10px] uppercase">Latest Comment</p>
-                  <input
-                    className="mt-1 w-full rounded border border-[#DFE1E6] px-2 py-1 text-xs"
-                    value={jiraComment}
-                    onChange={(e) => setJiraComment(e.target.value)}
-                  />
+                  <p className="font-bold text-[#5E6C84] text-[10px] uppercase mb-1">
+                    Acceptance Criteria
+                  </p>
+                  {[
+                    "Handles valid happy-path & renders expected UI/API output",
+                    "Handles 0 / empty / invalid input with clear 400 or error state",
+                    "Verified with evidence & peer review",
+                  ].map((ac, idx) => (
+                    <label key={ac} className="flex items-start gap-2 py-0.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={jiraAcChecked[idx]}
+                        onChange={() =>
+                          setJiraAcChecked((prev) =>
+                            prev.map((v, i) => (i === idx ? !v : v))
+                          )
+                        }
+                      />
+                      <span className={jiraAcChecked[idx] ? "line-through text-[#5E6C84]" : ""}>
+                        {ac}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#DFE1E6] text-[11px]">
+                  <div>
+                    <span className="text-[#5E6C84] block">Assignee</span>
+                    <span className="font-semibold">{ws?.user.name ?? "Student"}</span>
+                  </div>
+                  <div>
+                    <span className="text-[#5E6C84] block">Linked Branch</span>
+                    <span className="font-mono text-[#0052CC]">feat/{ticketKey.toLowerCase()}</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-1 border-t border-[#DFE1E6]">
+                  <p className="font-bold text-[#5E6C84] text-[10px] uppercase">Comments</p>
+                  <div className="max-h-20 overflow-y-auto space-y-1">
+                    {jiraComments.map((c, i) => (
+                      <div key={i} className="rounded bg-[#F4F5F7] p-1.5 text-[11px]">
+                        {c}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      className="flex-1 rounded border border-[#DFE1E6] px-2 py-1 text-xs"
+                      placeholder="Add Jira comment..."
+                      value={newJiraComment}
+                      onChange={(e) => setNewJiraComment(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newJiraComment.trim()) return;
+                        setJiraComments((p) => [...p, newJiraComment.trim()]);
+                        setNewJiraComment("");
+                      }}
+                      className="rounded bg-[#0052CC] text-white px-2.5 py-1 text-xs font-bold"
+                    >
+                      Post
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* 2. REAL FIGMA UI */}
+        {/* 2. REAL FIGMA UI (Detailed Multi-Component Screen Mockup + Box Model Inspect) */}
         {activeTool === "figma" && (
           <div className="rounded-lg overflow-hidden border border-[#444] shadow-md bg-[#2C2C2C] text-[#E5E5E5] font-sans">
             <div className="bg-[#1E1E1E] border-b border-[#3D3D3D] px-4 py-2 flex items-center justify-between text-xs">
@@ -441,9 +576,7 @@ function CompanyToolsContent() {
                   type="button"
                   onClick={() => setFigmaViewport("mobile")}
                   className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                    figmaViewport === "mobile"
-                      ? "bg-[#0D99FF] text-white"
-                      : "bg-[#383838] text-[#CCC]"
+                    figmaViewport === "mobile" ? "bg-[#0D99FF] text-white" : "bg-[#383838] text-[#CCC]"
                   }`}
                 >
                   Mobile 360px
@@ -452,9 +585,7 @@ function CompanyToolsContent() {
                   type="button"
                   onClick={() => setFigmaViewport("desktop")}
                   className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                    figmaViewport === "desktop"
-                      ? "bg-[#0D99FF] text-white"
-                      : "bg-[#383838] text-[#CCC]"
+                    figmaViewport === "desktop" ? "bg-[#0D99FF] text-white" : "bg-[#383838] text-[#CCC]"
                   }`}
                 >
                   Desktop 1280px
@@ -462,83 +593,133 @@ function CompanyToolsContent() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 min-h-[280px]">
+            <div className="grid grid-cols-1 md:grid-cols-12 min-h-[340px]">
               <div className="md:col-span-3 bg-[#252525] border-r border-[#3D3D3D] p-3 space-y-1.5 text-xs">
                 <div className="text-[10px] uppercase tracking-wider text-[#888] font-bold mb-2 flex items-center gap-1">
                   <Layers className="h-3 w-3" /> Layers
                 </div>
-                {(["card", "badge", "cta"] as const).map((layer) => (
+                {(
+                  [
+                    ["navbar", "Frame / TopNavbar"],
+                    ["card", "Frame / ProductCard"],
+                    ["badge", "Badge / OutOfStock"],
+                    ["toast", "Alert / ErrorToast"],
+                  ] as const
+                ).map(([key, label]) => (
                   <button
-                    key={layer}
+                    key={key}
                     type="button"
-                    onClick={() => setSelectedLayer(layer)}
+                    onClick={() => setSelectedLayer(key)}
                     className={`w-full text-left px-2.5 py-1.5 rounded text-xs ${
-                      selectedLayer === layer
+                      selectedLayer === key
                         ? "bg-[#0D99FF]/20 text-[#66BFFF] border border-[#0D99FF]"
                         : "hover:bg-[#333]"
                     }`}
                   >
-                    # {layer === "card" ? "Frame / SprintCard" : layer === "badge" ? "Badge / OutOfStock" : "Button / PrimaryCTA"}
+                    # {label}
                   </button>
                 ))}
               </div>
 
               <div
-                className="md:col-span-6 p-6 flex items-center justify-center"
+                className="md:col-span-6 p-5 flex items-center justify-center"
                 style={{
                   backgroundImage: "radial-gradient(#444 1px, transparent 1px)",
                   backgroundSize: "16px 16px",
                 }}
               >
                 <div
-                  className="bg-white text-[#111] rounded-md p-4 shadow-lg border-2 border-[#0D99FF] space-y-2.5"
-                  style={{ width: figmaViewport === "mobile" ? "240px" : "380px" }}
+                  className="bg-[#FAFAFA] text-[#111] rounded-md overflow-hidden shadow-xl border-2 border-[#0D99FF]"
+                  style={{ width: figmaViewport === "mobile" ? "260px" : "420px" }}
                 >
-                  <span className="inline-block rounded bg-[#FFEBE6] text-[#BF2600] px-2 py-0.5 text-[10px] font-bold">
-                    Out of Stock
-                  </span>
-                  <h3 className="text-sm font-bold">
-                    {ws?.projectTrack.name ?? "Product"} · Item #101
-                  </h3>
-                  <p className="text-xs text-[#555]">
-                    {activeTask?.title ?? "UI Layout Component"}
-                  </p>
-                  <button
-                    type="button"
-                    disabled
-                    className="w-full rounded bg-[#DFE1E6] text-[#7A869A] py-1.5 text-xs font-bold cursor-not-allowed"
+                  {/* Detailed App Screen Mockup */}
+                  <div
+                    onClick={() => setSelectedLayer("navbar")}
+                    className={`bg-[#111] text-white px-3 py-2 flex items-center justify-between text-[11px] cursor-pointer ${
+                      selectedLayer === "navbar" ? "ring-2 ring-[#0D99FF]" : ""
+                    }`}
                   >
-                    Unavailable (Disabled)
-                  </button>
+                    <span className="font-bold">{ws?.projectTrack.name ?? "ShopFast"}</span>
+                    <span className="rounded bg-[#3554F5] px-1.5 py-0.5 text-[10px]">Cart (2)</span>
+                  </div>
+
+                  <div className="p-3 space-y-2.5">
+                    <div
+                      onClick={() => setSelectedLayer("card")}
+                      className={`bg-white rounded border border-[#E2E2E2] p-3 space-y-2 cursor-pointer ${
+                        selectedLayer === "card" ? "ring-2 ring-[#0D99FF]" : ""
+                      }`}
+                    >
+                      <div className="h-16 rounded bg-[#EAE6DA] flex items-center justify-center text-[10px] font-mono text-[#666]">
+                        [ Product Image 16:9 · Lazy Loaded ]
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedLayer("badge");
+                          }}
+                          className={`inline-block rounded bg-[#FFEBE6] text-[#BF2600] px-2 py-0.5 text-[10px] font-bold ${
+                            selectedLayer === "badge" ? "ring-2 ring-[#0D99FF]" : ""
+                          }`}
+                        >
+                          Out of Stock
+                        </span>
+                        <span className="text-xs font-extrabold">₹2,499</span>
+                      </div>
+                      <p className="text-xs font-bold">Mechanical Keyboard Pro</p>
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full rounded bg-[#DFE1E6] text-[#7A869A] py-1.5 text-[11px] font-bold"
+                      >
+                        Notify Me (Disabled)
+                      </button>
+                    </div>
+
+                    <div
+                      onClick={() => setSelectedLayer("toast")}
+                      className={`rounded border border-[#D4291B] bg-[#FFF5F5] text-[#D4291B] px-2.5 py-1.5 text-[10px] font-bold cursor-pointer ${
+                        selectedLayer === "toast" ? "ring-2 ring-[#0D99FF]" : ""
+                      }`}
+                    >
+                      ⚠ ErrorToast: Coupon SAVE20 expired at 11:59 PM IST.
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <div className="md:col-span-3 bg-[#252525] border-l border-[#3D3D3D] p-3 space-y-2 text-[11px] font-mono">
                 <div className="text-[10px] uppercase tracking-wider text-[#888] font-bold font-sans">
-                  Inspect · Properties
+                  Inspect · {selectedLayer}
                 </div>
                 <div className="rounded bg-[#1E1E1E] p-2.5 space-y-1 text-[#9CDCFE]">
+                  {selectedLayer === "navbar" && (
+                    <>
+                      <p>height: 40px;</p>
+                      <p>bg: #111111;</p>
+                      <p>justify: space-between;</p>
+                    </>
+                  )}
                   {selectedLayer === "card" && (
                     <>
-                      <p>width: {figmaViewport === "mobile" ? "360px" : "1280px"};</p>
-                      <p>padding: 16px; gap: 10px;</p>
-                      <p>border: 2px solid #0D99FF;</p>
-                      <p>font: Inter 14px / 700;</p>
+                      <p>width: {figmaViewport === "mobile" ? "260px" : "420px"};</p>
+                      <p>padding: 12px; gap: 8px;</p>
+                      <p>font: Inter 12px / 700;</p>
                     </>
                   )}
                   {selectedLayer === "badge" && (
                     <>
                       <p>fill: #FFEBE6;</p>
                       <p>color: #BF2600;</p>
-                      <p>radius: 4px;</p>
                       <p>contrast: 6.4:1 (AAA)</p>
                     </>
                   )}
-                  {selectedLayer === "cta" && (
+                  {selectedLayer === "toast" && (
                     <>
-                      <p>disabled: true;</p>
-                      <p>bg: #DFE1E6;</p>
-                      <p>cursor: not-allowed;</p>
+                      <p>border: 1px solid #D4291B;</p>
+                      <p>bg: #FFF5F5;</p>
+                      <p>role: alert (ARIA);</p>
                     </>
                   )}
                 </div>
@@ -567,10 +748,10 @@ function CompanyToolsContent() {
             </div>
 
             <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="md:col-span-2 bg-white rounded border border-[#CFD9E0] p-4 space-y-4">
+              <div className="md:col-span-2 bg-white rounded border border-[#CFD9E0] p-4 space-y-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-[#536171]">
-                    Entry Title ({cmsLocale}) *Required
+                    Headline ({cmsLocale}) *Required
                   </label>
                   <input
                     className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
@@ -578,24 +759,37 @@ function CompanyToolsContent() {
                     onChange={(e) => setCmsHeadline(e.target.value)}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono text-[#536171]">
-                    Model: sprintBanner · v1.2
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCmsJsonPreview((v) => !v)}
-                    className="text-xs font-bold text-[#0059C8] underline"
-                  >
-                    {cmsJsonPreview ? "Hide JSON Preview" : "Show JSON Preview"}
-                  </button>
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-[#536171]">
+                    Subcopy ({cmsLocale})
+                  </label>
+                  <input
+                    className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
+                    value={cmsSubcopy}
+                    onChange={(e) => setCmsSubcopy(e.target.value)}
+                  />
                 </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-[#536171]">CTA Button Label</label>
+                  <input
+                    className="w-full rounded border border-[#CFD9E0] px-3 py-2 text-sm"
+                    value={cmsCta}
+                    onChange={(e) => setCmsCta(e.target.value)}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCmsJsonPreview((v) => !v)}
+                  className="text-xs font-bold text-[#0059C8] underline"
+                >
+                  {cmsJsonPreview ? "Hide JSON API Payload" : "Show JSON API Payload"}
+                </button>
                 {cmsJsonPreview && (
                   <pre className="rounded bg-[#192532] text-[#A8FF60] p-3 text-xs font-mono overflow-x-auto">
                     {JSON.stringify(
                       {
                         sys: { id: ticketKey, locale: cmsLocale, status: cmsStatus },
-                        fields: { headline: cmsHeadline, sprint: ws?.progress.sprintNumber ?? 1 },
+                        fields: { headline: cmsHeadline, subcopy: cmsSubcopy, cta: cmsCta },
                       },
                       null,
                       2
@@ -616,9 +810,7 @@ function CompanyToolsContent() {
                 <button
                   type="button"
                   disabled={!cmsHeadline.trim()}
-                  onClick={() =>
-                    setCmsStatus((s) => (s === "Draft" ? "Published" : "Draft"))
-                  }
+                  onClick={() => setCmsStatus((s) => (s === "Draft" ? "Published" : "Draft"))}
                   className="w-full rounded bg-[#00853E] hover:bg-[#006F33] text-white py-2 text-xs font-bold disabled:opacity-50"
                 >
                   {cmsStatus === "Draft" ? "Publish Changes" : "Unpublish Entry"}
@@ -628,7 +820,92 @@ function CompanyToolsContent() {
           </div>
         )}
 
-        {/* 4. REAL POSTMAN UI */}
+        {/* 4. REAL DB / POSTGRESQL CONSOLE (NEW) */}
+        {activeTool === "db" && (
+          <div className="rounded-lg overflow-hidden border border-[#2D3748] shadow-md bg-[#0F172A] text-[#E2E8F0] font-sans">
+            <div className="bg-[#1E293B] border-b border-[#334155] px-4 py-2.5 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-[#38BDF8]">PostgreSQL Studio</span>
+                <span className="text-[#64748B]">/</span>
+                <span>{ws?.projectTrack.id ?? "shopfast"}_db</span>
+              </div>
+              <span className="rounded bg-[#065F46] text-[#6EE7B7] px-2 py-0.5 text-[11px] font-mono">
+                Connected · PostgreSQL 16
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12">
+              <div className="md:col-span-4 bg-[#1E293B]/60 border-r border-[#334155] p-3 space-y-2 text-xs font-mono">
+                <div className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-bold font-sans">
+                  Tables &amp; Indexes
+                </div>
+                <div className="rounded bg-[#0F172A] p-2.5 space-y-1 border border-[#334155]">
+                  <p className="font-bold text-[#38BDF8]">products</p>
+                  <p className="text-[11px]">id UUID [PK]</p>
+                  <p className="text-[11px]">title TEXT NOT NULL</p>
+                  <p className="text-[11px]">stock INT [IDX]</p>
+                  <p className="text-[11px]">price_paise INT</p>
+                </div>
+                <div className="rounded bg-[#0F172A] p-2.5 space-y-1 border border-[#334155]">
+                  <p className="font-bold text-[#38BDF8]">orders</p>
+                  <p className="text-[11px]">id UUID [PK]</p>
+                  <p className="text-[11px]">user_id UUID [FK]</p>
+                  <p className="text-[11px]">idempotency_key TEXT [UQ]</p>
+                </div>
+              </div>
+
+              <div className="md:col-span-8 p-4 space-y-3">
+                <textarea
+                  rows={4}
+                  value={sqlQuery}
+                  onChange={(e) => setSqlQuery(e.target.value)}
+                  className="w-full rounded bg-[#020617] border border-[#334155] p-3 text-xs font-mono text-[#A5F3FC]"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRunSql()}
+                  className="rounded bg-[#0284C7] hover:bg-[#0369A1] text-white px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Run Query &amp; Explain
+                </button>
+
+                {sqlResult && (
+                  <div className="space-y-2 pt-2 border-t border-[#334155]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                      <span className="text-[#6EE7B7]">{sqlResult.plan}</span>
+                      <span className="text-[#FDE047]">Latency: {sqlResult.latency}</span>
+                    </div>
+                    <div className="overflow-x-auto rounded border border-[#334155]">
+                      <table className="w-full text-left text-xs font-mono">
+                        <thead className="bg-[#1E293B] text-[#94A3B8]">
+                          <tr>
+                            <th className="p-2">id</th>
+                            <th className="p-2">title</th>
+                            <th className="p-2">stock</th>
+                            <th className="p-2">price_paise</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sqlResult.rows.map((r) => (
+                            <tr key={String(r.id)} className="border-t border-[#334155]">
+                              <td className="p-2">{r.id}</td>
+                              <td className="p-2">{r.title}</td>
+                              <td className="p-2">{r.stock}</td>
+                              <td className="p-2">{r.price_paise}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 5. REAL POSTMAN UI */}
         {activeTool === "postman" && (
           <div className="rounded-lg overflow-hidden border border-[#333] shadow-md bg-[#1E1E1E] text-[#EAEAEA] font-sans">
             <div className="bg-[#252526] border-b border-[#333] px-4 py-2 flex items-center justify-between text-xs">
@@ -664,7 +941,6 @@ function CompanyToolsContent() {
                 </button>
               </div>
 
-              {/* Request Tabs: Headers / Body */}
               <div className="space-y-2">
                 <div className="flex gap-3 border-b border-[#333] text-xs">
                   <button
@@ -723,7 +999,7 @@ function CompanyToolsContent() {
                     <div className="flex gap-3">
                       <span
                         className={`font-bold ${
-                          apiResponse.status === 200 ? "text-[#4EC9B0]" : "text-[#F48771]"
+                          apiResponse.status < 400 ? "text-[#4EC9B0]" : "text-[#F48771]"
                         }`}
                       >
                         Status: {apiResponse.status}
@@ -742,7 +1018,7 @@ function CompanyToolsContent() {
           </div>
         )}
 
-        {/* 5. REAL SENTRY UI */}
+        {/* 6. REAL SENTRY UI */}
         {activeTool === "sentry" && (
           <div className="rounded-lg overflow-hidden border border-[#3B2E4A] shadow-md bg-[#1F1926] text-[#F2EFF7] font-sans">
             <div className="bg-[#2B2233] border-b border-[#3B2E4A] px-4 py-2.5 flex items-center justify-between text-xs">
@@ -753,9 +1029,7 @@ function CompanyToolsContent() {
               </div>
               <span
                 className={`rounded px-2 py-0.5 text-[11px] font-bold ${
-                  sentryResolved
-                    ? "bg-[#2DA44E] text-white"
-                    : "bg-[#E1567C] text-white"
+                  sentryResolved ? "bg-[#2DA44E] text-white" : "bg-[#E1567C] text-white"
                 }`}
               >
                 {sentryResolved ? "Resolved" : "Unresolved · P0"}
@@ -808,7 +1082,6 @@ function CompanyToolsContent() {
           </div>
         )}
 
-        {/* Sprint-Aligned Context Reminder */}
         <Card variant="flat" className="p-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Mark color={ws?.roleDef.color ?? "yellow"}>

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, Kanban, Layers, Menu, Users, X } from "lucide-react";
+import { Award, Kanban, Layers, Menu, X } from "lucide-react";
 import { Label, Mark, ThemeToggle } from "./ui";
 
 export interface AppShellProps {
@@ -33,18 +33,12 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = [
-    { href: "/", label: "Cohort Lobby", icon: Layers, color: "yellow" },
+    { href: "/", label: "Lobby", icon: Layers, color: "yellow" },
     {
       href: "/workspace",
-      label: "My Daily Workspace",
+      label: "My Role Workspace",
       icon: Kanban,
       color: "blue",
-    },
-    {
-      href: `/groups/${groupId}/roles`,
-      label: "Role Rotation",
-      icon: Users,
-      color: "lavender",
     },
     {
       href: `/portfolio/${portfolioUsername}`,

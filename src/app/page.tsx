@@ -748,49 +748,23 @@ export default function LobbyPage() {
           )}
         </Card>
 
-        {/* Role-Filtered Workspaces */}
-        <section className="space-y-3">
-          <div>
-            <Label>Role-Filtered Workspaces</Label>
-            <h2 className="headline text-2xl mt-1">Jump Into Any Role View</h2>
+        {/* Strict Role-Only Notice (no cross-role switching for students) */}
+        <Card variant="flat" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <Label>Strict Role Isolation Active</Label>
+            <h2 className="headline text-xl">
+              You only see work for your assigned role
+            </h2>
+            <p className="text-xs text-[var(--ink-2)]">
+              Your role automatically rotates after you finish all 5 sprints
+              of your current project.
+            </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {(Object.keys(ROLE_CATALOG) as RoleId[]).map((roleId) => {
-              const role = ROLE_CATALOG[roleId];
-              return (
-                <Link
-                  key={role.id}
-                  href={`/groups/group-alpha/workspace?role=${role.id}`}
-                  className="no-underline"
-                >
-                  <Card
-                    interactive
-                    className="p-4 h-full flex flex-col justify-between gap-3"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <Mark color={role.color}>{role.shortLabel}</Mark>
-                        <span className="label text-[10px]">
-                          {role.expandedMaxSeats} seat(s)
-                        </span>
-                      </div>
-                      <h3 className="text-base font-extrabold">{role.name}</h3>
-                      <p className="text-xs text-[var(--ink-2)]">
-                        {role.description}
-                      </p>
-                    </div>
-                    <div className="pt-2 border-t border-[var(--line-soft)] flex items-center justify-between">
-                      <span className="label text-[10px]">
-                        {role.deliverableType}
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </div>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
+          <Link href="/workspace" className="btn btn-primary press shrink-0">
+            Open My Role Workspace
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Card>
       </div>
     </AppShell>
   );

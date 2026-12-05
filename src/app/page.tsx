@@ -6,26 +6,38 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   KeyRound,
+  LogOut,
   Plus,
+  ShieldCheck,
   UserCheck,
   Users,
-  X,
 } from "lucide-react";
 import { AppShell } from "../components/jellykit/AppShell";
-import { Button, Card, Input, Label, Mark } from "../components/jellykit/ui";
+import {
+  Button,
+  Card,
+  Input,
+  Label,
+  Mark,
+  ThemeToggle,
+} from "../components/jellykit/ui";
 import { ROLE_CATALOG } from "../domain/roles";
 import type { Group, RoleId, User } from "../domain/types";
 
 export default function LobbyPage() {
   const router = useRouter();
   const [groups, setGroups] = useState<Group[]>([]);
+  const [demoUsers, setDemoUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
 
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authGithub, setAuthGithub] = useState("");
-  const [authRoleType, setAuthRoleType] = useState<"student" | "mentor">("student");
+  const [authRoleType, setAuthRoleType] = useState<"student" | "mentor">(
+    "student"
+  );
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const [startTab, setStartTab] = useState<"open" | "invite" | "create">("open");
   const [inviteCode, setInviteCode] = useState("ALPHA-2026");
@@ -43,13 +55,12 @@ export default function LobbyPage() {
     const res = await fetch("/api/groups");
     const data = (await res.json()) as { groups: Group[]; users: User[] };
     setGroups(data.groups ?? []);
+    setDemoUsers(data.users ?? []);
     const saved = localStorage.getItem("sprintforge_user");
     if (saved) {
       setCurrentUser(JSON.parse(saved) as User);
-    } else if (data.users?.length) {
-      const demo = data.users.find((u) => u.id === "u-fe-1") ?? data.users[0];
-      setCurrentUser(demo);
     }
+    setAuthChecked(true);
   }
 
   useEffect(() => {
@@ -58,6 +69,7 @@ export default function LobbyPage() {
 
   async function handlePortableLogin(e: React.FormEvent) {
     e.preventDefault();
+    setAuthError(null);
     const res = await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -68,15 +80,28 @@ export default function LobbyPage() {
         userType: authRoleType,
       }),
     });
-    if (res.ok) {
-      const data = (await res.json()) as { user: User };
-      setCurrentUser(data.user);
-      localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
-      setAuthName("");
-      setAuthEmail("");
-      setAuthGithub("");
-      setShowAuthModal(false);
+    const data = (await res.json()) as { user?: User; error?: string };
+    if (!res.ok || !data.user) {
+      setAuthError(data.error ?? "Login failed");
+      return;
     }
+    setCurrentUser(data.user);
+    localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+    setAuthName("");
+    setAuthEmail("");
+    setAuthGithub("");
+  }
+
+  function handleDemoLogin(userId: string) {
+    const found = demoUsers.find((u) => u.id === userId) ?? demoUsers[0];
+    if (!found) return;
+    setCurrentUser(found);
+    localStorage.setItem("sprintforge_user", JSON.stringify(found));
+  }
+
+  function handleSignOut() {
+    localStorage.removeItem("sprintforge_user");
+    setCurrentUser(null);
   }
 
   async function handleJoinByInvite(e: React.FormEvent) {
@@ -126,17 +151,175 @@ export default function LobbyPage() {
     }
   }
 
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-[var(--paper)] flex items-center justify-center p-6">
+        <Card className="p-6 text-sm font-bold">Loading SprintForge...</Card>
+      </div>
+    );
+  }
+
+  // Dedicated Login Screen First
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col">
+        <header
+          className="flex items-center justify-between border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 lg:px-8"
+          style={{ height: "var(--header-height)" }}
+        >
+          <div className="flex items-center gap-2">
+            <span className="mark text-sm font-black px-2 py-1">
+              SPRINTFORGE
+            </span>
+            <span className="label text-[10px] hidden sm:inline">
+              10-Phase Company Sprint Simulator
+            </span>
+          </div>
+          <ThemeToggle />
+        </header>
+
+        <main className="flex-1 flex items-center justify-center p-4 lg:p-8">
+          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            {/* Left Info Card */}
+            <Card
+              variant="accent"
+              accentColor="yellow"
+              className="p-6 lg:p-8 flex flex-col justify-between gap-6"
+            >
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <Mark color="surface">One Portable Login</Mark>
+                  <Mark color="acid">100 Sprints</Mark>
+                </div>
+                <h1 className="display text-3xl sm:text-4xl">
+                  Real Company Workflow. Zero Toy Clones.
+                </h1>
+                <p className="text-sm font-medium text-[var(--ink-2)]">
+                  Keep one student account across college cohorts and open
+                  teams. Rotate through all 9 tech roles across 10 phases and
+                  build a verified Proof-of-Work portfolio.
+                </p>
+              </div>
+
+              <div className="space-y-2 pt-4 border-t-2 border-[var(--ink)]">
+                <Label>Quick Demo Access</Label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Button
+                    variant="primary"
+                    onClick={() => handleDemoLogin("u-fe-1")}
+                    className="flex-1"
+                  >
+                    Demo Student (@aarav_fe)
+                  </Button>
+                  <Button
+                    onClick={() => handleDemoLogin("mentor-1")}
+                    className="flex-1 bg-[var(--surface)]"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Demo Mentor
+                  </Button>
+                </div>
+              </div>
+            </Card>
+
+            {/* Right Login / Sign-Up Form */}
+            <Card className="p-6 lg:p-8 flex flex-col justify-center space-y-5">
+              <div>
+                <Label>Student &amp; Mentor Sign In</Label>
+                <h2 className="headline text-2xl mt-1">
+                  Enter Your Account
+                </h2>
+                <p className="text-xs text-[var(--ink-2)] mt-1">
+                  New here? Entering your email creates your portable account
+                  automatically.
+                </p>
+              </div>
+
+              <form onSubmit={handlePortableLogin} className="space-y-3">
+                <div className="space-y-1">
+                  <Label htmlFor="login-name">Full Name</Label>
+                  <Input
+                    id="login-name"
+                    placeholder="e.g., Priya Sharma"
+                    value={authName}
+                    onChange={(e) => setAuthName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="login-email">Email Address</Label>
+                  <Input
+                    id="login-email"
+                    type="email"
+                    placeholder="priya@college.edu"
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="login-github">GitHub Username</Label>
+                  <Input
+                    id="login-github"
+                    placeholder="priya_dev"
+                    value={authGithub}
+                    onChange={(e) => setAuthGithub(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="login-type">Account Type</Label>
+                  <select
+                    id="login-type"
+                    value={authRoleType}
+                    onChange={(e) =>
+                      setAuthRoleType(e.target.value as "student" | "mentor")
+                    }
+                    className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-xs font-bold"
+                  >
+                    <option value="student">Student</option>
+                    <option value="mentor">Mentor / Instructor</option>
+                  </select>
+                </div>
+                {authError && (
+                  <p className="text-xs font-bold text-[var(--danger)]">
+                    {authError}
+                  </p>
+                )}
+                <Button
+                  type="submit"
+                  variant="accent"
+                  accentColor="blue"
+                  size="lg"
+                  className="w-full"
+                >
+                  Continue to Workspace
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </form>
+            </Card>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   const openTeams = groups.filter((g) => g.isOpenTeam);
   const collegeTeams = groups.filter((g) => !g.isOpenTeam);
 
   return (
     <AppShell
-      portfolioUsername={currentUser?.githubUsername ?? "aarav_fe"}
+      portfolioUsername={currentUser.githubUsername}
       headerRight={
-        <Button size="sm" onClick={() => setShowAuthModal(true)}>
-          <UserCheck className="h-3.5 w-3.5" />
-          {currentUser ? `@${currentUser.githubUsername}` : "Sign In"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Mark color="mint" className="hidden sm:inline-flex">
+            <UserCheck className="h-3 w-3" />@{currentUser.githubUsername}
+          </Mark>
+          <Button size="sm" onClick={handleSignOut}>
+            <LogOut className="h-3.5 w-3.5" />
+            Sign Out
+          </Button>
+        </div>
       }
     >
       <div className="space-y-8">
@@ -145,16 +328,15 @@ export default function LobbyPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
               <div className="flex flex-wrap gap-2">
-                <Mark color="surface">10–15 Students / Squad</Mark>
+                <Mark color="surface">Welcome, {currentUser.name}</Mark>
                 <Mark color="acid">10 Phases × 10 Sprints</Mark>
               </div>
               <h1 className="display text-3xl sm:text-4xl">
-                Real Company Workflow. Zero Toy Clones.
+                Pick Your Squad &amp; Start Shipping.
               </h1>
               <p className="text-sm font-medium text-[var(--ink-2)]">
-                Join a college squad or an open team, ship 2-week sprints across
-                9 real tech roles, and graduate with a verified Proof-of-Work
-                portfolio.
+                Join a college squad with an invite code or jump into an open
+                team—every sprint builds your verified Proof-of-Work portfolio.
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
@@ -166,7 +348,7 @@ export default function LobbyPage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href={`/portfolio/${currentUser?.githubUsername ?? "aarav_fe"}`}
+                href={`/portfolio/${currentUser.githubUsername}`}
                 className="btn btn-lg press bg-[var(--surface)]"
               >
                 My Portfolio
@@ -349,9 +531,7 @@ export default function LobbyPage() {
         <section className="space-y-3">
           <div>
             <Label>Role-Filtered Workspaces</Label>
-            <h2 className="headline text-2xl mt-1">
-              Jump Into Any Role View
-            </h2>
+            <h2 className="headline text-2xl mt-1">Jump Into Any Role View</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {(Object.keys(ROLE_CATALOG) as RoleId[]).map((roleId) => {
@@ -391,70 +571,6 @@ export default function LobbyPage() {
           </div>
         </section>
       </div>
-
-      {/* Portable Account Modal */}
-      {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>One Portable Login</Label>
-                <h3 className="headline text-xl mt-0.5">
-                  Switch or Create Account
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAuthModal(false)}
-                className="btn press !h-8 !px-2"
-                aria-label="Close account modal"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {currentUser && (
-              <p className="text-xs text-[var(--ink-2)]">
-                Currently signed in as <strong>{currentUser.name}</strong> (@
-                {currentUser.githubUsername}).
-              </p>
-            )}
-            <form onSubmit={handlePortableLogin} className="space-y-3">
-              <Input
-                placeholder="Full name"
-                value={authName}
-                onChange={(e) => setAuthName(e.target.value)}
-                required
-              />
-              <Input
-                type="email"
-                placeholder="Email (keeps your history)"
-                value={authEmail}
-                onChange={(e) => setAuthEmail(e.target.value)}
-                required
-              />
-              <Input
-                placeholder="GitHub username"
-                value={authGithub}
-                onChange={(e) => setAuthGithub(e.target.value)}
-                required
-              />
-              <select
-                value={authRoleType}
-                onChange={(e) =>
-                  setAuthRoleType(e.target.value as "student" | "mentor")
-                }
-                className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-xs font-bold"
-              >
-                <option value="student">Student Account</option>
-                <option value="mentor">Mentor / Instructor Account</option>
-              </select>
-              <Button type="submit" variant="primary" className="w-full">
-                Save &amp; Continue
-              </Button>
-            </form>
-          </Card>
-        </div>
-      )}
     </AppShell>
   );
 }

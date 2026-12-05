@@ -1,6 +1,9 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { updateSubtaskCiByPrUrl } from "../../../../repositories/store";
+import {
+  hydrateStoreFromPostgres,
+  updateSubtaskCiByPrUrl,
+} from "../../../../repositories/store";
 
 function verifySignature(
   payload: string,
@@ -21,6 +24,7 @@ function verifySignature(
 }
 
 export async function POST(request: Request) {
+  await hydrateStoreFromPostgres();
   const rawBody = await request.text();
   const signature = request.headers.get("x-hub-signature-256");
   const secret = process.env.GITHUB_WEBHOOK_SECRET ?? "sprintforge-dev-secret";
@@ -29,7 +33,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
-  const event = JSON.parse(rawBody) as {
+  let event: {
     action?: string;
     check_run?: {
       conclusion?: string | null;
@@ -37,6 +41,11 @@ export async function POST(request: Request) {
     };
     pull_request?: { html_url?: string };
   };
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: "Malformed JSON payload" }, { status: 400 });
+  }
 
   if (event.check_run) {
     const conclusion = event.check_run.conclusion;

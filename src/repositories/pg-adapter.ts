@@ -1,4 +1,6 @@
+import crypto from "crypto";
 import { Pool } from "pg";
+import { decryptAtRest, encryptAtRest } from "../domain/security";
 import type {
   AppNotification,
   Group,
@@ -85,8 +87,15 @@ async function ensureTables(pool: Pool): Promise<void> {
   await globalForPg.__sprintforgePgInit;
 }
 
+function hashEmailLookup(email: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(email.trim().toLowerCase())
+    .digest("hex");
+}
+
 /**
- * Atomic per-student progress upsert — prevents concurrent students from overwriting each other.
+ * Atomic per-student AES-256-GCM encrypted progress upsert.
  */
 export async function saveStudentProgressRow(
   userId: string,
@@ -96,12 +105,13 @@ export async function saveStudentProgressRow(
   if (!pool) return;
   try {
     await ensureTables(pool);
+    const encrypted = encryptAtRest(progress);
     await pool.query(
       `INSERT INTO sf_student_progress (user_id, data, updated_at)
        VALUES ($1, $2::jsonb, NOW())
        ON CONFLICT (user_id)
        DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-      [userId, JSON.stringify(progress)]
+      [userId, JSON.stringify(encrypted)]
     );
   } catch {
     // Non-fatal
@@ -114,10 +124,10 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
   try {
     await ensureTables(pool);
     const [instRes, usersRes, groupsRes, progRes, colRes] = await Promise.all([
-      pool.query<{ data: Institution }>(`SELECT data FROM sf_institutions`),
-      pool.query<{ data: User }>(`SELECT data FROM sf_users`),
-      pool.query<{ data: Group }>(`SELECT data FROM sf_groups`),
-      pool.query<{ user_id: string; data: StudentProgress }>(
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_users`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_groups`),
+      pool.query<{ user_id: string; data: unknown }>(
         `SELECT user_id, data FROM sf_student_progress`
       ),
       pool.query<{ key: string; data: unknown }>(`SELECT key, data FROM sf_collections`),
@@ -128,17 +138,17 @@ export async function loadStateFromPostgres(): Promise<PersistedStoreShape | nul
     }
 
     const colMap = new Map<string, unknown>(
-      colRes.rows.map((r) => [r.key, r.data])
+      colRes.rows.map((r) => [r.key, decryptAtRest<unknown>(r.data)])
     );
     const studentProgress: Record<string, StudentProgress> = {};
     for (const row of progRes.rows) {
-      studentProgress[row.user_id] = row.data;
+      studentProgress[row.user_id] = decryptAtRest<StudentProgress>(row.data);
     }
 
     return {
-      institutions: instRes.rows.map((r) => r.data),
-      users: usersRes.rows.map((r) => r.data),
-      groups: groupsRes.rows.map((r) => r.data),
+      institutions: instRes.rows.map((r) => decryptAtRest<Institution>(r.data)),
+      users: usersRes.rows.map((r) => decryptAtRest<User>(r.data)),
+      groups: groupsRes.rows.map((r) => decryptAtRest<Group>(r.data)),
       memberships: (colMap.get("memberships") as GroupMembership[]) ?? [],
       sprints: (colMap.get("sprints") as Sprint[]) ?? [],
       stories: (colMap.get("stories") as Story[]) ?? [],
@@ -167,7 +177,7 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
         `INSERT INTO sf_institutions (id, data, updated_at)
          VALUES ($1, $2::jsonb, NOW())
          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [inst.id, JSON.stringify(inst)]
+        [inst.id, JSON.stringify(encryptAtRest(inst))]
       );
     }
 
@@ -176,7 +186,7 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
         `INSERT INTO sf_users (id, email, data, updated_at)
          VALUES ($1, $2, $3::jsonb, NOW())
          ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, data = EXCLUDED.data, updated_at = NOW()`,
-        [u.id, u.email, JSON.stringify(u)]
+        [u.id, hashEmailLookup(u.email), JSON.stringify(encryptAtRest(u))]
       );
     }
 
@@ -185,7 +195,7 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
         `INSERT INTO sf_groups (id, data, updated_at)
          VALUES ($1, $2::jsonb, NOW())
          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [g.id, JSON.stringify(g)]
+        [g.id, JSON.stringify(encryptAtRest(g))]
       );
     }
 
@@ -194,7 +204,7 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
         `INSERT INTO sf_student_progress (user_id, data, updated_at)
          VALUES ($1, $2::jsonb, NOW())
          ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [userId, JSON.stringify(prog)]
+        [userId, JSON.stringify(encryptAtRest(prog))]
       );
     }
 
@@ -214,7 +224,7 @@ export async function saveStateToPostgres(state: PersistedStoreShape): Promise<v
         `INSERT INTO sf_collections (key, data, updated_at)
          VALUES ($1, $2::jsonb, NOW())
          ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [key, JSON.stringify(data)]
+        [key, JSON.stringify(encryptAtRest(data))]
       );
     }
   } catch {

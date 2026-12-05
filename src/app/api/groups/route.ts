@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import {
+  isSafeHttpsUrl,
+  readVerifiedSessionFromRequest,
+  sanitizeText,
+} from "../../../domain/security";
+import type { RoleId, User } from "../../../domain/types";
+import {
   createGroup,
   findGroupByInviteCode,
   getGroupWorkspace,
@@ -8,15 +14,34 @@ import {
   listGroups,
   listUsers,
 } from "../../../repositories/store";
-import type { RoleId } from "../../../domain/types";
+
+function toPublicTeammateSummary(u: User) {
+  return {
+    id: u.id,
+    name: u.name,
+    userType: u.userType,
+    githubUsername: u.githubUsername,
+    college: u.college,
+    department: u.department,
+    graduationYear: u.graduationYear,
+  };
+}
 
 export async function GET(request: Request) {
   await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId");
   if (groupId) {
     try {
-      return NextResponse.json(getGroupWorkspace(groupId));
+      const ws = getGroupWorkspace(groupId);
+      return NextResponse.json({
+        ...ws,
+        users: ws.users.map(toPublicTeammateSummary),
+      });
     } catch (err) {
       return NextResponse.json(
         { error: err instanceof Error ? err.message : "Group not found" },
@@ -24,10 +49,18 @@ export async function GET(request: Request) {
       );
     }
   }
-  return NextResponse.json({ groups: listGroups(), users: listUsers() });
+  return NextResponse.json({
+    groups: listGroups(),
+    users: listUsers().map(toPublicTeammateSummary),
+  });
 }
 
 export async function POST(request: Request) {
+  await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
   try {
     const body = (await request.json()) as {
       action: "create" | "join" | "join_by_invite";
@@ -42,17 +75,22 @@ export async function POST(request: Request) {
     };
 
     if (body.action === "create") {
-      if (!body.name || !body.mentorId) {
+      if (!body.name) {
+        return NextResponse.json({ error: "name is required" }, { status: 400 });
+      }
+      const repoUrl =
+        body.githubRepoUrl?.trim() ||
+        "https://github.com/roleloop-templates/shopfast";
+      if (!isSafeHttpsUrl(repoUrl)) {
         return NextResponse.json(
-          { error: "name and mentorId are required" },
+          { error: "Invalid repository URL scheme; must be https://" },
           { status: 400 }
         );
       }
       const created = createGroup({
-        name: body.name,
-        mentorId: body.mentorId,
-        githubRepoUrl:
-          body.githubRepoUrl ?? "https://github.com/roleloop-templates/shopfast",
+        name: sanitizeText(body.name, 120),
+        mentorId: session.id,
+        githubRepoUrl: repoUrl,
         isOpenTeam: body.isOpenTeam ?? false,
       });
       return NextResponse.json(created, { status: 201 });
@@ -70,13 +108,14 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "join") {
-      if (!body.groupId || !body.userId || !body.roleId) {
+      const targetUserId = session.type === "student" ? session.id : body.userId;
+      if (!body.groupId || !targetUserId || !body.roleId) {
         return NextResponse.json(
           { error: "groupId, userId, and roleId are required" },
           { status: 400 }
         );
       }
-      const membership = joinGroupWithRole(body.groupId, body.userId, body.roleId);
+      const membership = joinGroupWithRole(body.groupId, targetUserId, body.roleId);
       return NextResponse.json({ membership }, { status: 201 });
     }
 

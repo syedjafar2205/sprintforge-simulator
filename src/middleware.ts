@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { checkRateLimit, verifyEdgeSessionToken } from "./domain/edge-security";
+import {
+  checkRateLimit,
+  isValidSameOriginRequest,
+  verifyEdgeSessionToken,
+} from "./domain/edge-security";
 
 const SESSION_SECRET =
   process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
@@ -46,6 +50,17 @@ export async function middleware(request: NextRequest) {
     "local-client";
 
   if (pathname.startsWith("/api/")) {
+    if (
+      pathname !== "/api/webhooks/github" &&
+      !isValidSameOriginRequest(request)
+    ) {
+      return applySecurityHeaders(
+        NextResponse.json(
+          { error: "Cross-site state-changing request blocked (CSRF protection)." },
+          { status: 403 }
+        )
+      );
+    }
     const limit = pathname === "/api/auth" && request.method === "POST" ? 15 : 240;
     if (!checkRateLimit(`api:${pathname === "/api/auth" ? "auth" : "gen"}:${ip}`, limit, 60_000)) {
       return applySecurityHeaders(

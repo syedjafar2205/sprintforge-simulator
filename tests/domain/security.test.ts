@@ -3,8 +3,11 @@ import {
   checkRateLimit,
   clearFailedLogins,
   createPasswordResetOtp,
+  decryptAtRest,
+  encryptAtRest,
   hashPassword,
   isAccountLocked,
+  isEncryptedEnvelope,
   isSafeHttpsUrl,
   isStrongPassword,
   recordFailedLogin,
@@ -15,7 +18,10 @@ import {
   verifyPassword,
   verifySessionToken,
 } from "../../src/domain/security";
-import { verifyEdgeSessionToken } from "../../src/domain/edge-security";
+import {
+  isValidSameOriginRequest,
+  verifyEdgeSessionToken,
+} from "../../src/domain/edge-security";
 
 describe("Application security hardening", () => {
   it("strips script/HTML tags and javascript: schemes from text input", () => {
@@ -96,5 +102,73 @@ describe("Application security hardening", () => {
     expect(verifyAndConsumePasswordResetOtp("student@vit.ac.in", code)).toBe(true);
     // Single-use: second attempt with same code must fail
     expect(verifyAndConsumePasswordResetOtp("student@vit.ac.in", code)).toBe(false);
+  });
+
+  it("encrypts session tokens with AES-256-GCM (v1) so cookie payloads are unreadable and tamper-proof", async () => {
+    const token = signSessionToken({ id: "u-secret-42", type: "institute" }, 60_000);
+    expect(token.startsWith("v1.")).toBe(true);
+    expect(token.split(".")).toHaveLength(3);
+    // Plaintext ID/role must not be readable in raw cookie bytes
+    const decodedMiddle = Buffer.from(token.split(".")[1], "base64url").toString("utf8");
+    expect(decodedMiddle).not.toContain("u-secret-42");
+
+    expect(verifySessionToken(token)).toEqual({
+      id: "u-secret-42",
+      type: "institute",
+    });
+
+    const secret =
+      process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
+    expect(await verifyEdgeSessionToken(token, secret)).toEqual({
+      id: "u-secret-42",
+      type: "institute",
+    });
+
+    // Tampered ciphertext must fail authentication in both Node & Edge
+    const tampered = `${token.slice(0, -4)}XXXX`;
+    expect(verifySessionToken(tampered)).toBeNull();
+    expect(await verifyEdgeSessionToken(tampered, secret)).toBeNull();
+  });
+
+  it("encrypts PII at rest with AES-256-GCM and rejects tampered ciphertext", () => {
+    const secretRecord = {
+      email: "student@vit.ac.in",
+      phone: "+91-9876543210",
+      score: 98,
+    };
+    const envelope = encryptAtRest(secretRecord);
+    expect(isEncryptedEnvelope(envelope)).toBe(true);
+    expect(JSON.stringify(envelope)).not.toContain("student@vit.ac.in");
+    expect(decryptAtRest<typeof secretRecord>(envelope)).toEqual(secretRecord);
+
+    // Tampered auth tag / ciphertext must throw
+    expect(() =>
+      decryptAtRest({ ...envelope, ct: `${envelope.ct.slice(0, -4)}AAAA` })
+    ).toThrow();
+
+    // Legacy plaintext record compatibility
+    expect(decryptAtRest<{ legacy: boolean }>({ legacy: true })).toEqual({
+      legacy: true,
+    });
+  });
+
+  it("blocks cross-site state-changing requests (CSRF) while allowing same-origin", () => {
+    const sameOriginPost = new Request("https://roleloop.vercel.app/api/daily", {
+      method: "POST",
+      headers: {
+        origin: "https://roleloop.vercel.app",
+        "sec-fetch-site": "same-origin",
+      },
+    });
+    expect(isValidSameOriginRequest(sameOriginPost)).toBe(true);
+
+    const crossOriginPost = new Request("https://roleloop.vercel.app/api/daily", {
+      method: "POST",
+      headers: {
+        origin: "https://evil-attacker.com",
+        "sec-fetch-site": "cross-site",
+      },
+    });
+    expect(isValidSameOriginRequest(crossOriginPost)).toBe(false);
   });
 });

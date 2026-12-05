@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
+import {
+  isSafeHttpsUrl,
+  readVerifiedSessionFromRequest,
+  sanitizeText,
+} from "../../../../domain/security";
 import type { ArtifactType, CiStatus } from "../../../../domain/types";
 import {
   addMentorFeedback,
   approveSubtaskPeerReview,
+  hydrateStoreFromPostgres,
   reportSubtaskBug,
   submitSubtaskArtifact,
   triggerSubtaskFallback,
@@ -12,6 +18,11 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  await hydrateStoreFromPostgres();
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
   const { id } = await context.params;
   try {
     const body = (await request.json()) as {
@@ -34,11 +45,30 @@ export async function POST(
       comment?: string;
     };
 
+    const actorId = session.id;
+
     if (body.action === "submit_artifact") {
+      const rawPayload = body.payload ?? {};
+      const cleanPayload: Record<string, unknown> = {
+        ...rawPayload,
+        notes:
+          typeof rawPayload.notes === "string"
+            ? sanitizeText(rawPayload.notes)
+            : "",
+      };
+      if (typeof rawPayload.prUrl === "string" && rawPayload.prUrl.trim()) {
+        if (!isSafeHttpsUrl(rawPayload.prUrl)) {
+          return NextResponse.json(
+            { error: "Invalid PR URL scheme; must be http(s)://" },
+            { status: 400 }
+          );
+        }
+        cleanPayload.prUrl = rawPayload.prUrl.trim();
+      }
       const res = submitSubtaskArtifact(id, {
-        submittedBy: body.submittedBy ?? "u-fe-1",
+        submittedBy: actorId,
         artifactType: body.artifactType ?? "user_story",
-        payload: body.payload ?? {},
+        payload: cleanPayload,
         ciStatus: body.ciStatus ?? "not_required",
       });
       return NextResponse.json(res, {
@@ -47,10 +77,7 @@ export async function POST(
     }
 
     if (body.action === "approve_peer_review") {
-      if (!body.reviewerUserId) {
-        return NextResponse.json({ error: "reviewerUserId required" }, { status: 400 });
-      }
-      const subtask = approveSubtaskPeerReview(id, body.reviewerUserId);
+      const subtask = approveSubtaskPeerReview(id, actorId);
       return NextResponse.json({ subtask });
     }
 
@@ -58,32 +85,38 @@ export async function POST(
       if (!body.storyId || !body.targetRole || !body.bugReport) {
         return NextResponse.json({ error: "Missing bug report fields" }, { status: 400 });
       }
-      const res = reportSubtaskBug(
-        body.storyId,
-        body.targetRole,
-        body.submittedBy ?? "u-mqa-1",
-        body.bugReport
-      );
+      const res = reportSubtaskBug(body.storyId, body.targetRole, actorId, {
+        title: sanitizeText(body.bugReport.title, 200),
+        steps: sanitizeText(body.bugReport.steps, 2000),
+        expected: sanitizeText(body.bugReport.expected, 1000),
+        actual: sanitizeText(body.bugReport.actual, 1000),
+      });
       return NextResponse.json(res);
     }
 
     if (body.action === "trigger_fallback") {
       const res = triggerSubtaskFallback(
         id,
-        body.submittedBy ?? "u-sm",
+        actorId,
         body.actorRole ?? "scrum_master"
       );
       return NextResponse.json(res);
     }
 
     if (body.action === "add_feedback") {
+      if (session.type !== "institute" && session.type !== "superadmin") {
+        return NextResponse.json(
+          { error: "Mentor or Institute authorization required" },
+          { status: 403 }
+        );
+      }
       if (!body.comment?.trim()) {
         return NextResponse.json({ error: "comment is required" }, { status: 400 });
       }
       const feedback = addMentorFeedback({
         subtaskId: id,
         mentorId: body.mentorId ?? "mentor-1",
-        comment: body.comment.trim(),
+        comment: sanitizeText(body.comment, 1000),
       });
       return NextResponse.json({ feedback }, { status: 201 });
     }

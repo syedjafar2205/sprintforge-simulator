@@ -23,6 +23,72 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 const SESSION_SECRET =
   process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
 
+const DATA_ENCRYPTION_SECRET =
+  process.env.DATA_ENCRYPTION_KEY ?? SESSION_SECRET;
+
+function deriveKey(purpose: string, secret: string): Buffer {
+  return crypto.createHash("sha256").update(`${purpose}:${secret}`).digest();
+}
+
+export interface EncryptedEnvelope {
+  __enc: "aes-256-gcm-v1";
+  iv: string;
+  ct: string;
+}
+
+export function isEncryptedEnvelope(val: unknown): val is EncryptedEnvelope {
+  return (
+    typeof val === "object" &&
+    val !== null &&
+    (val as EncryptedEnvelope).__enc === "aes-256-gcm-v1" &&
+    typeof (val as EncryptedEnvelope).iv === "string" &&
+    typeof (val as EncryptedEnvelope).ct === "string"
+  );
+}
+
+/**
+ * Encrypts sensitive JSON payloads at rest (PostgreSQL & local store) using AES-256-GCM.
+ */
+export function encryptAtRest(payload: unknown): EncryptedEnvelope {
+  const key = deriveKey("roleloop-data-at-rest-aes256gcm", DATA_ENCRYPTION_SECRET);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from("roleloop-data-v1", "utf8"));
+  const json = JSON.stringify(payload);
+  const encrypted = Buffer.concat([cipher.update(json, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  const combined = Buffer.concat([encrypted, tag]);
+  return {
+    __enc: "aes-256-gcm-v1",
+    iv: iv.toString("base64url"),
+    ct: combined.toString("base64url"),
+  };
+}
+
+/**
+ * Decrypts AES-256-GCM payloads stored at rest; also reads unencrypted legacy records cleanly.
+ */
+export function decryptAtRest<T>(raw: unknown): T {
+  if (!isEncryptedEnvelope(raw)) {
+    return raw as T;
+  }
+  const key = deriveKey("roleloop-data-at-rest-aes256gcm", DATA_ENCRYPTION_SECRET);
+  const iv = Buffer.from(raw.iv, "base64url");
+  const combined = Buffer.from(raw.ct, "base64url");
+  if (iv.length !== 12 || combined.length <= 16) {
+    throw new Error("Corrupted encrypted record");
+  }
+  const encrypted = combined.subarray(0, combined.length - 16);
+  const tag = combined.subarray(combined.length - 16);
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  decipher.setAAD(Buffer.from("roleloop-data-v1", "utf8"));
+  decipher.setAuthTag(tag);
+  const plain = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString(
+    "utf8"
+  );
+  return JSON.parse(plain) as T;
+}
+
 export type SessionPrincipalType = "student" | "institute" | "superadmin";
 
 export const DEFAULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
@@ -38,6 +104,10 @@ export function timingSafeSecretEquals(input: string, expected: string): boolean
   return crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * Signs & ENCRYPTS the session token using AES-256-GCM (`v1.iv.ctTag`)
+ * so cookie contents are unreadable and tamper-proof end-to-end.
+ */
 export function signSessionToken(
   payload: {
     id: string;
@@ -49,19 +119,61 @@ export function signSessionToken(
     id: payload.id,
     type: payload.type,
     exp: Date.now() + ttlMs,
+    jti: crypto.randomBytes(8).toString("hex"),
   };
-  const data = Buffer.from(JSON.stringify(fullPayload), "utf8").toString("base64url");
-  const sig = crypto
-    .createHmac("sha256", SESSION_SECRET)
-    .update(data)
-    .digest("base64url");
-  return `${data}.${sig}`;
+  const key = deriveKey("roleloop-session-aes256gcm", SESSION_SECRET);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from("roleloop-session-v1", "utf8"));
+  const encrypted = Buffer.concat([
+    cipher.update(JSON.stringify(fullPayload), "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  const combined = Buffer.concat([encrypted, tag]);
+  return `v1.${iv.toString("base64url")}.${combined.toString("base64url")}`;
 }
 
+/**
+ * Decrypts & verifies AES-256-GCM session tokens (with legacy HMAC fallback).
+ */
 export function verifySessionToken(
   token: string
 ): { id: string; type: SessionPrincipalType } | null {
-  const [data, sig] = token.split(".");
+  const parts = token.split(".");
+
+  if (parts.length === 3 && parts[0] === "v1") {
+    try {
+      const key = deriveKey("roleloop-session-aes256gcm", SESSION_SECRET);
+      const iv = Buffer.from(parts[1], "base64url");
+      const combined = Buffer.from(parts[2], "base64url");
+      if (iv.length !== 12 || combined.length <= 16) return null;
+      const encrypted = combined.subarray(0, combined.length - 16);
+      const tag = combined.subarray(combined.length - 16);
+      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+      decipher.setAAD(Buffer.from("roleloop-session-v1", "utf8"));
+      decipher.setAuthTag(tag);
+      const plain = Buffer.concat([
+        decipher.update(encrypted),
+        decipher.final(),
+      ]).toString("utf8");
+      const parsed = JSON.parse(plain) as {
+        id?: string;
+        type?: SessionPrincipalType;
+        exp?: number;
+      };
+      if (!parsed.id || !parsed.type) return null;
+      if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
+        return null;
+      }
+      return { id: parsed.id, type: parsed.type };
+    } catch {
+      return null;
+    }
+  }
+
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
   if (!data || !sig) return null;
   const expected = crypto
     .createHmac("sha256", SESSION_SECRET)

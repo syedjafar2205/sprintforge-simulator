@@ -8,6 +8,8 @@ import {
 } from "./pg-adapter";
 import {
   clearFailedLogins,
+  decryptAtRest,
+  encryptAtRest,
   hashPassword,
   isAccountLocked,
   recordFailedLogin,
@@ -284,7 +286,8 @@ function persistState(state: StoreState): void {
   try {
     fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
     const tmpFile = `${DB_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), "utf8");
+    const encrypted = encryptAtRest(state);
+    fs.writeFileSync(tmpFile, JSON.stringify(encrypted, null, 2), "utf8");
     fs.renameSync(tmpFile, DB_FILE);
   } catch {
     // Non-fatal in read-only environments
@@ -310,7 +313,7 @@ function getState(): StoreState {
     if (!IS_TEST && fs.existsSync(DB_FILE)) {
       try {
         const raw = fs.readFileSync(DB_FILE, "utf8");
-        globalForStore.__sprintSimStore = JSON.parse(raw) as StoreState;
+        globalForStore.__sprintSimStore = decryptAtRest<StoreState>(JSON.parse(raw));
       } catch {
         globalForStore.__sprintSimStore = createSeedState();
       }

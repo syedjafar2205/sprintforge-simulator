@@ -55,8 +55,20 @@ function constantTimeEquals(a: string, b: string): boolean {
   return diff === 0;
 }
 
+async function deriveEdgeAesKey(secret: string): Promise<CryptoKey> {
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    enc.encode(`roleloop-session-aes256gcm:${secret}`)
+  );
+  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, [
+    "decrypt",
+  ]);
+}
+
 /**
- * Edge-Runtime compatible HMAC-SHA256 session verifier using Web Crypto API.
+ * Verifies and decrypts BOTH AES-256-GCM encrypted session tokens (`v1.iv.ctTag`)
+ * and legacy HMAC-SHA256 tokens during zero-downtime transitions.
  */
 export async function verifyEdgeSessionToken(
   token: string | undefined,
@@ -64,6 +76,41 @@ export async function verifyEdgeSessionToken(
 ): Promise<{ id: string; type: EdgePrincipalType } | null> {
   if (!token) return null;
   const parts = token.split(".");
+
+  // Encrypted AES-256-GCM format: v1.<iv_b64url>.<ciphertext_plus_tag_b64url>
+  if (parts.length === 3 && parts[0] === "v1") {
+    const iv = base64UrlToBytes(parts[1]);
+    const ctTag = base64UrlToBytes(parts[2]);
+    if (!iv || !ctTag || iv.length !== 12 || ctTag.length <= 16) return null;
+
+    try {
+      const aesKey = await deriveEdgeAesKey(secret);
+      const plainBuf = await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: iv as unknown as BufferSource,
+          additionalData: new TextEncoder().encode("roleloop-session-v1"),
+        },
+        aesKey,
+        ctTag as unknown as BufferSource
+      );
+      const json = new TextDecoder().decode(plainBuf);
+      const parsed = JSON.parse(json) as {
+        id?: string;
+        type?: EdgePrincipalType;
+        exp?: number;
+      };
+      if (!parsed.id || !parsed.type) return null;
+      if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
+        return null;
+      }
+      return { id: parsed.id, type: parsed.type };
+    } catch {
+      return null;
+    }
+  }
+
+  // Legacy signed format fallback (`data.sig`)
   if (parts.length !== 2) return null;
   const [data, sig] = parts;
   if (!data || !sig) return null;
@@ -96,5 +143,28 @@ export async function verifyEdgeSessionToken(
     return { id: parsed.id, type: parsed.type };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Verifies same-origin for browser state-changing requests (CSRF defense-in-depth).
+ */
+export function isValidSameOriginRequest(request: Request): boolean {
+  const method = request.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return true;
+  }
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    const reqUrl = new URL(request.url);
+    const originUrl = new URL(origin);
+    return originUrl.host === reqUrl.host;
+  } catch {
+    return false;
   }
 }

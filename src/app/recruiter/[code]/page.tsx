@@ -25,7 +25,7 @@ export default async function RecruiterShortlistPage({
             No active campus room found for &ldquo;{code}&rdquo;
           </h1>
           <Link href="/" className="btn btn-primary press inline-flex text-xs">
-            Go to SprintForge Home
+            Go to RoleLoop Home
           </Link>
         </Card>
       </div>

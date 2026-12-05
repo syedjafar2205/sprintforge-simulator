@@ -7,7 +7,7 @@ export default function GlobalLoading() {
       <div className="card p-6 flex items-center gap-3">
         <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
         <span className="text-sm font-extrabold tracking-tight">
-          Loading SprintForge workspace...
+          Loading RoleLoop workspace...
         </span>
       </div>
     </div>

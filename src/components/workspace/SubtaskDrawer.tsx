@@ -74,7 +74,7 @@ export function SubtaskDrawer({
   const hints = ROLE_HINTS[subtask.roleId];
   const [notes, setNotes] = useState("");
   const [prUrl, setPrUrl] = useState(
-    subtask.prUrl ?? "https://github.com/sprintforge-templates/shopfast-alpha/pull/42"
+    subtask.prUrl ?? "https://github.com/roleloop-templates/shopfast-alpha/pull/42"
   );
   const [bugTitle, setBugTitle] = useState("");
   const [bugSteps, setBugSteps] = useState("");

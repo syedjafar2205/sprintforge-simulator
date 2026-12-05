@@ -123,7 +123,7 @@ export function MiniIdePanel({
         setTerminalLog((p) => [...p, `$ ${raw}`, `Commit changes first ("git add ." then "git commit -m '...'").`]);
         return;
       }
-      const prUrl = `https://github.com/sprintforge/${projectSlug}/pull/143`;
+      const prUrl = `https://github.com/roleloop/${projectSlug}/pull/143`;
       setTerminalLog((p) => [
         ...p,
         `$ ${raw}`,
@@ -149,7 +149,7 @@ export function MiniIdePanel({
       <div className="bg-[#252526] border-b border-[#333] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
           <FileCode2 className="h-4 w-4 text-[#3794FF]" />
-          <span className="font-bold text-white">SprintForge Mini-IDE</span>
+          <span className="font-bold text-white">RoleLoop Mini-IDE</span>
           <span className="inline-flex items-center gap-1 rounded bg-[#333] px-2 py-0.5 text-[10px] font-mono text-[#4EC9B0]">
             <GitBranch className="h-3 w-3" />
             {branch}
@@ -170,7 +170,7 @@ export function MiniIdePanel({
               onClick={() =>
                 onSyncToSubmission(
                   files[0]?.content ?? "",
-                  committed ? `https://github.com/sprintforge/${projectSlug}/pull/143` : undefined
+                  committed ? `https://github.com/roleloop/${projectSlug}/pull/143` : undefined
                 )
               }
               className="rounded bg-[#238636] hover:bg-[#2EA043] text-white px-3 py-1 text-[11px] font-bold"

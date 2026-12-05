@@ -84,7 +84,7 @@ export default function LobbyPage() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [groupName, setGroupName] = useState("");
   const [repoUrl, setRepoUrl] = useState(
-    "https://github.com/sprintforge-templates/shopfast-starter"
+    "https://github.com/roleloop-templates/shopfast-starter"
   );
   const [isOpenTeam, setIsOpenTeam] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -434,7 +434,7 @@ export default function LobbyPage() {
   if (!authChecked) {
     return (
       <div className="min-h-screen bg-[var(--paper)] flex items-center justify-center p-6">
-        <Card className="p-6 text-sm font-bold">Loading SprintForge...</Card>
+        <Card className="p-6 text-sm font-bold">Loading RoleLoop...</Card>
       </div>
     );
   }
@@ -449,7 +449,7 @@ export default function LobbyPage() {
         >
           <div className="flex items-center gap-2">
             <span className="mark text-sm font-black px-2 py-1">
-              SPRINTFORGE
+              ROLELOOP
             </span>
             <span className="label text-[10px] hidden sm:inline">
               100-Project · 14-Role Company Simulator
@@ -499,7 +499,7 @@ export default function LobbyPage() {
                   accentColor="coral"
                   className="p-3 text-xs font-extrabold"
                 >
-                  Authentication Required — Please sign in to access SprintForge.
+                  Authentication Required — Please sign in to access RoleLoop.
                 </Card>
               )}
               {/* 2-Option Selector: Student vs Institute */}

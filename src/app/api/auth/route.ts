@@ -192,7 +192,7 @@ export async function POST(request: Request) {
       if (resendKey) {
         const otp = createPasswordResetOtp(body.email);
         const fromAddr =
-          process.env.RESEND_FROM_EMAIL ?? "SprintForge <onboarding@resend.dev>";
+          process.env.RESEND_FROM_EMAIL ?? "RoleLoop <onboarding@resend.dev>";
         await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: {
@@ -202,8 +202,8 @@ export async function POST(request: Request) {
           body: JSON.stringify({
             from: fromAddr,
             to: [body.email.trim()],
-            subject: "SprintForge Password Reset Code",
-            html: `<p>Your SprintForge 6-digit password reset code is: <strong>${otp}</strong> (valid for 10 minutes).</p>`,
+            subject: "RoleLoop Password Reset Code",
+            html: `<p>Your RoleLoop 6-digit password reset code is: <strong>${otp}</strong> (valid for 10 minutes).</p>`,
           }),
         }).catch(() => {});
 
@@ -222,7 +222,7 @@ export async function POST(request: Request) {
         message:
           accType === "student"
             ? "Password reset request sent to your Institution Placement Cell! Your admin can issue a new password from their Institute Portal."
-            : "Password reset request logged—contact SprintForge support to reset your Institute Admin password.",
+            : "Password reset request logged—contact RoleLoop support to reset your Institute Admin password.",
       });
     }
 

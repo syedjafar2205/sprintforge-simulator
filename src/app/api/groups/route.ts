@@ -52,7 +52,7 @@ export async function POST(request: Request) {
         name: body.name,
         mentorId: body.mentorId,
         githubRepoUrl:
-          body.githubRepoUrl ?? "https://github.com/sprintforge-templates/shopfast",
+          body.githubRepoUrl ?? "https://github.com/roleloop-templates/shopfast",
         isOpenTeam: body.isOpenTeam ?? false,
       });
       return NextResponse.json(created, { status: 201 });

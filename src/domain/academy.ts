@@ -349,7 +349,7 @@ function buildTrackPhases(
           output: `Used in ${domainLabel} Sprint ${((pIdx % 5) + 1)}`,
         },
         whereUsedInRealProjects: [
-          `Applied directly in SprintForge ${domainLabel} projects (Phase ${pIdx + 1}) and tested in real interviews.`,
+          `Applied directly in RoleLoop ${domainLabel} projects (Phase ${pIdx + 1}) and tested in real interviews.`,
         ],
         starterCode: lines[0] ?? code,
         nextLineHints: lines,

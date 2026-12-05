@@ -280,7 +280,7 @@ export default function InstituteDashboardPage() {
         style={{ height: "var(--header-height)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="mark text-sm font-black px-2 py-1">SPRINTFORGE</span>
+          <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
           <Mark color="lavender">
             <Building2 className="h-3.5 w-3.5" />
             {data?.institution.name ?? "Institute Portal"}
@@ -322,7 +322,7 @@ export default function InstituteDashboardPage() {
               </h1>
               <p className="text-sm font-medium text-[var(--ink-2)]">
                 Share code <strong>{data?.institution.code ?? "..."}</strong> or bulk-import
-                1,000+ students via CSV—SprintForge auto-assigns 14-member squads and unique projects.
+                1,000+ students via CSV—RoleLoop auto-assigns 14-member squads and unique projects.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">

@@ -279,7 +279,7 @@ function CompanyToolsContent() {
           setActiveTool(allowed[0]);
         }
         setCmsHeadline(`${data.projectTrack.name} · Sprint ${data.progress.sprintNumber} Flash Banner`);
-        setApiEndpoint(`https://api.sprintforge.local/v1/${data.projectTrack.id}/items?sprint=${data.progress.sprintNumber}`);
+        setApiEndpoint(`https://api.roleloop.local/v1/${data.projectTrack.id}/items?sprint=${data.progress.sprintNumber}`);
       });
   }, [requestedTool]);
 
@@ -389,7 +389,7 @@ function CompanyToolsContent() {
       handleRunSql(q);
       setDemoNotice("Demo: Executed indexed query — latency dropped from 412ms to 1.8ms.");
     } else if (activeTool === "postman") {
-      const badUrl = `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout?invalid=true`;
+      const badUrl = `https://api.roleloop.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout?invalid=true`;
       setHttpMethod("POST");
       setApiEndpoint(badUrl);
       setReqTab("body");
@@ -1207,22 +1207,22 @@ function CompanyToolsContent() {
                   {
                     method: "GET" as const,
                     name: "List Active Items (200)",
-                    url: `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/items?sprint=${ws?.progress.sprintNumber ?? 1}`,
+                    url: `https://api.roleloop.local/v1/${ws?.projectTrack.id ?? "shopfast"}/items?sprint=${ws?.progress.sprintNumber ?? 1}`,
                   },
                   {
                     method: "POST" as const,
                     name: "Create Checkout (201)",
-                    url: `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout`,
+                    url: `https://api.roleloop.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout`,
                   },
                   {
                     method: "POST" as const,
                     name: "Invalid Coupon (400)",
-                    url: `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout?invalid=true`,
+                    url: `https://api.roleloop.local/v1/${ws?.projectTrack.id ?? "shopfast"}/checkout?invalid=true`,
                   },
                   {
                     method: "GET" as const,
                     name: "Missing Order (404)",
-                    url: `https://api.sprintforge.local/v1/${ws?.projectTrack.id ?? "shopfast"}/orders/missing`,
+                    url: `https://api.roleloop.local/v1/${ws?.projectTrack.id ?? "shopfast"}/orders/missing`,
                   },
                 ].map((ep) => (
                   <button
@@ -1309,7 +1309,7 @@ function CompanyToolsContent() {
                 {reqTab === "headers" ? (
                   <div className="rounded bg-[#141414] p-2.5 text-xs font-mono text-[#CCC] space-y-1">
                     <p>Content-Type: application/json</p>
-                    <p>X-SprintForge-Role: {ws?.roleDef.shortLabel ?? "DEV"}</p>
+                    <p>X-RoleLoop-Role: {ws?.roleDef.shortLabel ?? "DEV"}</p>
                   </div>
                 ) : (
                   <textarea
@@ -1487,7 +1487,7 @@ function CompanyToolsContent() {
               <div className="flex items-center gap-2">
                 <GitBranch className="h-4 w-4 text-[#58A6FF]" />
                 <span className="font-bold">
-                  sprintforge/{ws?.projectTrack.id ?? "shopfast"}
+                  roleloop/{ws?.projectTrack.id ?? "shopfast"}
                 </span>
                 <span className="text-[#8B949E]">/ pull / #142</span>
               </div>

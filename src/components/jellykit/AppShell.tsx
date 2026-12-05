@@ -170,7 +170,7 @@ export function AppShell({
     <div className="flex h-full flex-col p-4 gap-6">
       <Link href="/" className="flex items-center gap-2 no-underline">
         <span className="mark text-sm font-black tracking-tight px-2 py-1">
-          SPRINTFORGE
+          ROLELOOP
         </span>
         <span className="label text-[10px]">100 PROJECTS</span>
       </Link>

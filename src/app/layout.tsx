@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SprintForge · 100-Project Company Simulator",
+  title: "RoleLoop · 100-Project Company Simulator",
   description:
-    "100-Project, 14-Role engineering company simulator with mandatory role rotation and verified proof-of-work portfolios.",
+    "RoleLoop: 100-Project, 14-Role engineering company simulator with mandatory role rotation and verified proof-of-work portfolios.",
 };
 
 const themeInitScript = `

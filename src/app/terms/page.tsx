@@ -7,13 +7,13 @@ export default function TermsPage() {
     <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] p-6 lg:p-12">
       <div className="max-w-3xl mx-auto space-y-6">
         <Link href="/" className="btn press inline-flex text-xs">
-          ← Back to SprintForge
+          ← Back to RoleLoop
         </Link>
         <Card className="p-6 lg:p-8 space-y-4">
           <Label>Legal · Commercial Terms</Label>
           <h1 className="display text-3xl">Terms of Service</h1>
           <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-            By accessing SprintForge, institutions and students agree to use the
+            By accessing RoleLoop, institutions and students agree to use the
             platform strictly for authentic skill development, sprint simulation,
             and placement assessment.
           </p>
@@ -29,7 +29,7 @@ export default function TermsPage() {
               credential sharing, or impersonation may result in account suspension.
             </li>
             <li>
-              <strong>Service Availability:</strong> SprintForge provides cloud
+              <strong>Service Availability:</strong> RoleLoop provides cloud
               persistence, role-rotation workspaces, and browser sandboxes on an
               ongoing commercial SaaS basis.
             </li>

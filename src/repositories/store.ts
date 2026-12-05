@@ -130,7 +130,7 @@ function createSeedState(): StoreState {
     inviteCode: "VIT-SQ1",
     institutionId: "inst-vit",
     mentorId: "mentor-1",
-    githubRepoUrl: "https://github.com/sprintforge-templates/shopfast-vit-1",
+    githubRepoUrl: "https://github.com/roleloop-templates/shopfast-vit-1",
     isOpenTeam: false,
     currentPhase: 1,
     currentSprint: 1,
@@ -144,7 +144,7 @@ function createSeedState(): StoreState {
     inviteCode: "SRM-SQ1",
     institutionId: "inst-srm",
     mentorId: "mentor-1",
-    githubRepoUrl: "https://github.com/sprintforge-templates/fintrack-srm-1",
+    githubRepoUrl: "https://github.com/roleloop-templates/fintrack-srm-1",
     isOpenTeam: true,
     currentPhase: 1,
     currentSprint: 1,
@@ -520,7 +520,7 @@ export function registerStudent(input: {
         id: "inst-open-cohort",
         name: "Independent / Open Cohort",
         code: "OPEN-COHORT",
-        adminEmail: "cohort@sprintforge.local",
+        adminEmail: "cohort@roleloop.local",
         city: "Global",
         seatLimit: 100_000,
         planName: "Individual Learner Cohort",
@@ -594,7 +594,7 @@ export function registerStudent(input: {
       name: `${prefix} Squad #${instSquadNumber} · ${track.name}`,
       mentorId: "mentor-1",
       institutionId: institution.id,
-      githubRepoUrl: `https://github.com/sprintforge-templates/${track.repoSlug}-${prefix.toLowerCase()}-${instSquadNumber}`,
+      githubRepoUrl: `https://github.com/roleloop-templates/${track.repoSlug}-${prefix.toLowerCase()}-${instSquadNumber}`,
       isOpenTeam: false,
     });
     targetGroup = created.group;
@@ -1007,7 +1007,7 @@ export function createGroup(input: {
     mentorId: input.mentorId,
     githubRepoUrl:
       input.githubRepoUrl ||
-      `https://github.com/sprintforge-templates/${track.repoSlug}-${squadIndex + 1}`,
+      `https://github.com/roleloop-templates/${track.repoSlug}-${squadIndex + 1}`,
     isOpenTeam: input.isOpenTeam ?? false,
     currentPhase: 1,
     currentSprint: 1,

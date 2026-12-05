@@ -244,7 +244,7 @@ export default function SuperAdminPage() {
       >
         <div className="flex items-center gap-3">
           <Link href="/" className="mark text-sm font-black px-2 py-1 no-underline">
-            SPRINTFORGE
+            ROLELOOP
           </Link>
           <Mark color="coral">
             <ShieldCheck className="h-3.5 w-3.5" />

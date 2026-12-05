@@ -44,7 +44,7 @@ export function PortfolioShell({
         style={{ height: "var(--header-height)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="mark text-sm font-black px-2 py-1">SPRINTFORGE</span>
+          <span className="mark text-sm font-black px-2 py-1">ROLELOOP</span>
           <Mark color="acid">
             <ShieldCheck className="h-3.5 w-3.5" />
             Verified Portfolio Only (Read-Only)

@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Building2,
+  GraduationCap,
   KeyRound,
   LogOut,
   Plus,
-  ShieldCheck,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -22,7 +23,7 @@ import {
   ThemeToggle,
 } from "../components/jellykit/ui";
 import { ROLE_CATALOG } from "../domain/roles";
-import type { Group, RoleId, User } from "../domain/types";
+import type { Group, Institution, RoleId, User } from "../domain/types";
 
 export default function LobbyPage() {
   const router = useRouter();
@@ -31,18 +32,25 @@ export default function LobbyPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [authName, setAuthName] = useState("");
-  const [authEmail, setAuthEmail] = useState("");
-  const [authGithub, setAuthGithub] = useState("");
-  const [authRoleType, setAuthRoleType] = useState<"student" | "mentor">(
-    "student"
-  );
+  // Login screen state: Student vs Institute
+  const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
+  const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("register");
+
+  // Student Register / Login fields
+  const [studentName, setStudentName] = useState("");
+  const [studentEmail, setStudentEmail] = useState("");
+  const [studentGithub, setStudentGithub] = useState("");
+  const [studentInstCode, setStudentInstCode] = useState("VIT-2026");
+
+  // Institute Login fields (provisioned by company)
+  const [instCode, setInstCode] = useState("VIT-2026");
+  const [instEmail, setInstEmail] = useState("placement@vit.ac.in");
   const [authError, setAuthError] = useState<string | null>(null);
 
+  // Lobby state
   const [startTab, setStartTab] = useState<"open" | "invite" | "create">("open");
   const [inviteCode, setInviteCode] = useState("ALPHA-2026");
   const [inviteError, setInviteError] = useState<string | null>(null);
-
   const [groupName, setGroupName] = useState("");
   const [repoUrl, setRepoUrl] = useState(
     "https://github.com/sprintforge-templates/shopfast-starter"
@@ -67,17 +75,38 @@ export default function LobbyPage() {
     void loadGroups();
   }, []);
 
-  async function handlePortableLogin(e: React.FormEvent) {
+  async function handleStudentRegister(e: React.FormEvent) {
     e.preventDefault();
     setAuthError(null);
     const res = await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: authName,
-        email: authEmail,
-        githubUsername: authGithub,
-        userType: authRoleType,
+        action: "register_student",
+        name: studentName,
+        email: studentEmail,
+        githubUsername: studentGithub,
+        institutionCode: studentInstCode,
+      }),
+    });
+    const data = (await res.json()) as { user?: User; error?: string };
+    if (!res.ok || !data.user) {
+      setAuthError(data.error ?? "Registration failed");
+      return;
+    }
+    setCurrentUser(data.user);
+    localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+  }
+
+  async function handleStudentLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login_student",
+        email: studentEmail,
       }),
     });
     const data = (await res.json()) as { user?: User; error?: string };
@@ -87,16 +116,40 @@ export default function LobbyPage() {
     }
     setCurrentUser(data.user);
     localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
-    setAuthName("");
-    setAuthEmail("");
-    setAuthGithub("");
   }
 
-  function handleDemoLogin(userId: string) {
-    const found = demoUsers.find((u) => u.id === userId) ?? demoUsers[0];
-    if (!found) return;
-    setCurrentUser(found);
-    localStorage.setItem("sprintforge_user", JSON.stringify(found));
+  async function handleInstituteLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login_institute",
+        institutionCode: instCode,
+        adminEmail: instEmail,
+      }),
+    });
+    const data = (await res.json()) as {
+      institution?: Institution;
+      error?: string;
+    };
+    if (!res.ok || !data.institution) {
+      setAuthError(data.error ?? "Invalid institution credentials");
+      return;
+    }
+    localStorage.setItem(
+      "sprintforge_institute",
+      JSON.stringify(data.institution)
+    );
+    router.push("/institute");
+  }
+
+  function handleDemoStudent() {
+    const demo = demoUsers.find((u) => u.id === "u-fe-1") ?? demoUsers[0];
+    if (!demo) return;
+    setCurrentUser(demo);
+    localStorage.setItem("sprintforge_user", JSON.stringify(demo));
   }
 
   function handleSignOut() {
@@ -133,6 +186,7 @@ export default function LobbyPage() {
           action: "create",
           name: groupName.trim(),
           mentorId: currentUser?.id ?? "mentor-1",
+          institutionId: currentUser?.institutionId ?? "inst-vit",
           githubRepoUrl: repoUrl.trim(),
           isOpenTeam,
         }),
@@ -159,7 +213,7 @@ export default function LobbyPage() {
     );
   }
 
-  // Dedicated Login Screen First
+  // First Screen: Student / Institute Portal
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col">
@@ -180,7 +234,7 @@ export default function LobbyPage() {
 
         <main className="flex-1 flex items-center justify-center p-4 lg:p-8">
           <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-            {/* Left Info Card */}
+            {/* Left Overview Card */}
             <Card
               variant="accent"
               accentColor="yellow"
@@ -188,115 +242,239 @@ export default function LobbyPage() {
             >
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
-                  <Mark color="surface">One Portable Login</Mark>
+                  <Mark color="surface">Students &amp; Institutes</Mark>
                   <Mark color="acid">100 Sprints</Mark>
                 </div>
                 <h1 className="display text-3xl sm:text-4xl">
                   Real Company Workflow. Zero Toy Clones.
                 </h1>
                 <p className="text-sm font-medium text-[var(--ink-2)]">
-                  Keep one student account across college cohorts and open
-                  teams. Rotate through all 9 tech roles across 10 phases and
-                  build a verified Proof-of-Work portfolio.
+                  Students register using the Institution Code provided by their
+                  college and ship 2-week sprints across all 9 tech roles.
+                  Institutes track every project and sprint in real time.
                 </p>
               </div>
 
               <div className="space-y-2 pt-4 border-t-2 border-[var(--ink)]">
-                <Label>Quick Demo Access</Label>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <Button
-                    variant="primary"
-                    onClick={() => handleDemoLogin("u-fe-1")}
-                    className="flex-1"
-                  >
-                    Demo Student (@aarav_fe)
-                  </Button>
-                  <Button
-                    onClick={() => handleDemoLogin("mentor-1")}
-                    className="flex-1 bg-[var(--surface)]"
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    Demo Mentor
-                  </Button>
+                <Label>Demo Institution Codes (Provisioned)</Label>
+                <div className="flex flex-wrap gap-2">
+                  <Mark color="surface">VIT-2026</Mark>
+                  <Mark color="surface">SRM-2026</Mark>
                 </div>
               </div>
             </Card>
 
-            {/* Right Login / Sign-Up Form */}
-            <Card className="p-6 lg:p-8 flex flex-col justify-center space-y-5">
-              <div>
-                <Label>Student &amp; Mentor Sign In</Label>
-                <h2 className="headline text-2xl mt-1">
-                  Enter Your Account
-                </h2>
-                <p className="text-xs text-[var(--ink-2)] mt-1">
-                  New here? Entering your email creates your portable account
-                  automatically.
-                </p>
+            {/* Right Auth Card: 2 Options (Student | Institute) */}
+            <Card className="p-6 lg:p-8 space-y-5">
+              {/* 2-Option Selector: Student vs Institute */}
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant={portalMode === "student" ? "primary" : "default"}
+                  onClick={() => {
+                    setPortalMode("student");
+                    setAuthError(null);
+                  }}
+                >
+                  <GraduationCap className="h-4 w-4" />
+                  Student
+                </Button>
+                <Button
+                  variant={portalMode === "institute" ? "primary" : "default"}
+                  onClick={() => {
+                    setPortalMode("institute");
+                    setAuthError(null);
+                  }}
+                >
+                  <Building2 className="h-4 w-4" />
+                  Institute
+                </Button>
               </div>
 
-              <form onSubmit={handlePortableLogin} className="space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="login-name">Full Name</Label>
-                  <Input
-                    id="login-name"
-                    placeholder="e.g., Priya Sharma"
-                    value={authName}
-                    onChange={(e) => setAuthName(e.target.value)}
-                    required
-                  />
+              {portalMode === "student" ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between border-b border-[var(--line-soft)] pb-3">
+                    <h2 className="headline text-xl">
+                      {studentAuthTab === "register"
+                        ? "Student Registration"
+                        : "Student Login"}
+                    </h2>
+                    <div className="flex gap-1.5">
+                      <Button
+                        size="sm"
+                        variant={
+                          studentAuthTab === "register" ? "primary" : "default"
+                        }
+                        onClick={() => {
+                          setStudentAuthTab("register");
+                          setAuthError(null);
+                        }}
+                      >
+                        Register
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={
+                          studentAuthTab === "login" ? "primary" : "default"
+                        }
+                        onClick={() => {
+                          setStudentAuthTab("login");
+                          setAuthError(null);
+                        }}
+                      >
+                        Login
+                      </Button>
+                    </div>
+                  </div>
+
+                  {studentAuthTab === "register" ? (
+                    <form onSubmit={handleStudentRegister} className="space-y-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="st-name">Student Name</Label>
+                        <Input
+                          id="st-name"
+                          placeholder="e.g., Priya Sharma"
+                          value={studentName}
+                          onChange={(e) => setStudentName(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="st-email">Email</Label>
+                        <Input
+                          id="st-email"
+                          type="email"
+                          placeholder="priya@vit.ac.in"
+                          value={studentEmail}
+                          onChange={(e) => setStudentEmail(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="st-code">Institution Code</Label>
+                        <Input
+                          id="st-code"
+                          placeholder="Code given by your college (e.g. VIT-2026)"
+                          value={studentInstCode}
+                          onChange={(e) => setStudentInstCode(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="st-gh">GitHub Username (Optional)</Label>
+                        <Input
+                          id="st-gh"
+                          placeholder="priya_dev"
+                          value={studentGithub}
+                          onChange={(e) => setStudentGithub(e.target.value)}
+                        />
+                      </div>
+                      {authError && (
+                        <p className="text-xs font-bold text-[var(--danger)]">
+                          {authError}
+                        </p>
+                      )}
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        accentColor="blue"
+                        size="lg"
+                        className="w-full"
+                      >
+                        Register &amp; Enter
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleStudentLogin} className="space-y-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="login-email">Registered Student Email</Label>
+                        <Input
+                          id="login-email"
+                          type="email"
+                          placeholder="aarav@student.edu"
+                          value={studentEmail}
+                          onChange={(e) => setStudentEmail(e.target.value)}
+                          required
+                        />
+                      </div>
+                      {authError && (
+                        <p className="text-xs font-bold text-[var(--danger)]">
+                          {authError}
+                        </p>
+                      )}
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        accentColor="blue"
+                        size="lg"
+                        className="w-full"
+                      >
+                        Login as Student
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </form>
+                  )}
+
+                  <div className="pt-2 border-t border-[var(--line-soft)]">
+                    <Button
+                      size="sm"
+                      onClick={handleDemoStudent}
+                      className="w-full"
+                    >
+                      Quick Demo: Login as Aarav (@aarav_fe)
+                    </Button>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="login-email">Email Address</Label>
-                  <Input
-                    id="login-email"
-                    type="email"
-                    placeholder="priya@college.edu"
-                    value={authEmail}
-                    onChange={(e) => setAuthEmail(e.target.value)}
-                    required
-                  />
+              ) : (
+                <div className="space-y-4">
+                  <div className="border-b border-[var(--line-soft)] pb-3">
+                    <h2 className="headline text-xl">Institute Login</h2>
+                    <p className="text-xs text-[var(--ink-2)] mt-1">
+                      Institute accounts are provisioned by our company. Sign in
+                      to view all projects and sprint progress.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleInstituteLogin} className="space-y-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="inst-code">Institution Code</Label>
+                      <Input
+                        id="inst-code"
+                        placeholder="e.g., VIT-2026"
+                        value={instCode}
+                        onChange={(e) => setInstCode(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="inst-email">Admin Email</Label>
+                      <Input
+                        id="inst-email"
+                        type="email"
+                        placeholder="placement@vit.ac.in"
+                        value={instEmail}
+                        onChange={(e) => setInstEmail(e.target.value)}
+                        required
+                      />
+                    </div>
+                    {authError && (
+                      <p className="text-xs font-bold text-[var(--danger)]">
+                        {authError}
+                      </p>
+                    )}
+                    <Button
+                      type="submit"
+                      variant="accent"
+                      accentColor="lavender"
+                      size="lg"
+                      className="w-full"
+                    >
+                      View Projects &amp; Sprint Progress
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </form>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="login-github">GitHub Username</Label>
-                  <Input
-                    id="login-github"
-                    placeholder="priya_dev"
-                    value={authGithub}
-                    onChange={(e) => setAuthGithub(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="login-type">Account Type</Label>
-                  <select
-                    id="login-type"
-                    value={authRoleType}
-                    onChange={(e) =>
-                      setAuthRoleType(e.target.value as "student" | "mentor")
-                    }
-                    className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-xs font-bold"
-                  >
-                    <option value="student">Student</option>
-                    <option value="mentor">Mentor / Instructor</option>
-                  </select>
-                </div>
-                {authError && (
-                  <p className="text-xs font-bold text-[var(--danger)]">
-                    {authError}
-                  </p>
-                )}
-                <Button
-                  type="submit"
-                  variant="accent"
-                  accentColor="blue"
-                  size="lg"
-                  className="w-full"
-                >
-                  Continue to Workspace
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </form>
+              )}
             </Card>
           </div>
         </main>
@@ -328,7 +506,9 @@ export default function LobbyPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
               <div className="flex flex-wrap gap-2">
-                <Mark color="surface">Welcome, {currentUser.name}</Mark>
+                <Mark color="surface">
+                  {currentUser.name} · {currentUser.college}
+                </Mark>
                 <Mark color="acid">10 Phases × 10 Sprints</Mark>
               </div>
               <h1 className="display text-3xl sm:text-4xl">

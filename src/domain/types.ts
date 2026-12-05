@@ -9,7 +9,15 @@ export type RoleId =
   | "auto_qa"
   | "prod_ops";
 
-export type UserType = "student" | "mentor";
+export type UserType = "student" | "mentor" | "institute";
+
+export interface Institution {
+  id: string;
+  name: string;
+  code: string;
+  adminEmail: string;
+  city: string;
+}
 
 export type JellykitAccent =
   | "yellow"
@@ -40,6 +48,7 @@ export interface User {
   userType: UserType;
   githubUsername: string;
   college: string;
+  institutionId?: string;
   graduationYear: number;
 }
 
@@ -47,6 +56,7 @@ export interface Group {
   id: string;
   name: string;
   inviteCode: string;
+  institutionId: string;
   mentorId: string;
   githubRepoUrl: string;
   isOpenTeam: boolean;

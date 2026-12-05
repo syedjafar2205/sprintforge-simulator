@@ -7,9 +7,13 @@ import {
   createGroup,
   findGroupByInviteCode,
   getGroupWorkspace,
+  getInstituteDashboard,
   getPortfolioByUsername,
   joinGroupWithRole,
+  loginInstitute,
   loginOrRegisterUser,
+  loginStudent,
+  registerStudent,
   reportSubtaskBug,
   resetStoreForTests,
   submitSprintDemo,
@@ -114,5 +118,36 @@ describe("Store & end-to-end sprint workflow", () => {
       comment: "Clean error boundary implementation!",
     });
     expect(fb.mentorName).toBe("Prof. Karthik Nair");
+  });
+
+  it("enforces student registration with valid institution code and institute dashboard", () => {
+    resetStoreForTests();
+
+    // Unknown institution code must fail
+    expect(() =>
+      registerStudent({
+        name: "Riya Sen",
+        email: "riya@unknown.edu",
+        institutionCode: "FAKE-999",
+      })
+    ).toThrow(/invalid institution code/i);
+
+    // Valid company-provisioned code succeeds
+    const { user, institution } = registerStudent({
+      name: "Riya Sen",
+      email: "riya@vit.ac.in",
+      institutionCode: "VIT-2026",
+    });
+    expect(institution.id).toBe("inst-vit");
+    expect(loginStudent("riya@vit.ac.in").id).toBe(user.id);
+
+    // Institute login & dashboard
+    const inst = loginInstitute({
+      code: "VIT-2026",
+      adminEmail: "placement@vit.ac.in",
+    });
+    const dash = getInstituteDashboard(inst.id);
+    expect(dash.projects.length).toBeGreaterThanOrEqual(1);
+    expect(dash.students.some((s) => s.email === "riya@vit.ac.in")).toBe(true);
   });
 });

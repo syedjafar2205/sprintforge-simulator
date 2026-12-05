@@ -4,6 +4,7 @@ import { assignRoleForPhase, ROLE_CATALOG } from "../domain/roles";
 import type {
   Group,
   GroupMembership,
+  Institution,
   MentorFeedback,
   RoleId,
   Sprint,
@@ -25,6 +26,7 @@ import {
 } from "../domain/workflow";
 
 interface StoreState {
+  institutions: Institution[];
   users: User[];
   groups: Group[];
   memberships: GroupMembership[];
@@ -37,6 +39,22 @@ interface StoreState {
 }
 
 function createSeedState(): StoreState {
+  const institutions: Institution[] = [
+    {
+      id: "inst-vit",
+      name: "VIT Vellore",
+      code: "VIT-2026",
+      adminEmail: "placement@vit.ac.in",
+      city: "Vellore",
+    },
+    {
+      id: "inst-srm",
+      name: "SRM Institute",
+      code: "SRM-2026",
+      adminEmail: "dean@srm.edu.in",
+      city: "Chennai",
+    },
+  ];
   const users: User[] = [
     {
       id: "mentor-1",
@@ -65,6 +83,7 @@ function createSeedState(): StoreState {
     id: "group-alpha",
     name: "Squad Alpha · ShopFast Commerce",
     inviteCode: "ALPHA-2026",
+    institutionId: "inst-vit",
     mentorId: "mentor-1",
     githubRepoUrl: "https://github.com/sprintforge-templates/shopfast-alpha",
     isOpenTeam: false,
@@ -78,6 +97,7 @@ function createSeedState(): StoreState {
     id: "group-open-1",
     name: "Open Squad Beta · FinTrack Wallet",
     inviteCode: "OPEN-BETA",
+    institutionId: "inst-srm",
     mentorId: "mentor-1",
     githubRepoUrl: "https://github.com/sprintforge-templates/fintrack-open",
     isOpenTeam: true,
@@ -180,6 +200,7 @@ function createSeedState(): StoreState {
   ];
 
   return {
+    institutions,
     users,
     groups: [group, openGroup],
     memberships,
@@ -211,6 +232,123 @@ export function listGroups(): Group[] {
 
 export function listUsers(): User[] {
   return getState().users;
+}
+
+export function listInstitutions(): Institution[] {
+  return getState().institutions;
+}
+
+export function registerStudent(input: {
+  name: string;
+  email: string;
+  institutionCode: string;
+  githubUsername?: string;
+}): { user: User; institution: Institution } {
+  const state = getState();
+  const institution = state.institutions.find(
+    (inst) => inst.code.toUpperCase() === input.institutionCode.trim().toUpperCase()
+  );
+  if (!institution) {
+    throw new Error(
+      `Invalid institution code "${input.institutionCode}". Ask your college for the company-provided code (e.g., VIT-2026 or SRM-2026).`
+    );
+  }
+
+  const existing = state.users.find(
+    (u) => u.email.toLowerCase() === input.email.trim().toLowerCase()
+  );
+  if (existing) {
+    throw new Error("An account with this email already exists. Please sign in.");
+  }
+
+  const cleanGh =
+    input.githubUsername?.trim().replace(/^@/, "") ||
+    input.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_");
+
+  const user: User = {
+    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    name: input.name.trim(),
+    email: input.email.trim(),
+    userType: "student",
+    githubUsername: cleanGh,
+    college: institution.name,
+    institutionId: institution.id,
+    graduationYear: 2027,
+  };
+  state.users.push(user);
+  return { user, institution };
+}
+
+export function loginStudent(email: string): User {
+  const state = getState();
+  const user = state.users.find(
+    (u) =>
+      u.email.toLowerCase() === email.trim().toLowerCase() &&
+      u.userType === "student"
+  );
+  if (!user) {
+    throw new Error("No registered student found with that email. Please register first.");
+  }
+  return user;
+}
+
+export function loginInstitute(input: {
+  code: string;
+  adminEmail: string;
+}): Institution {
+  const state = getState();
+  const inst = state.institutions.find(
+    (i) =>
+      i.code.toUpperCase() === input.code.trim().toUpperCase() &&
+      i.adminEmail.toLowerCase() === input.adminEmail.trim().toLowerCase()
+  );
+  if (!inst) {
+    throw new Error(
+      "Invalid institution code or admin email. Institutions are provisioned by SprintForge."
+    );
+  }
+  return inst;
+}
+
+export function getInstituteDashboard(institutionId: string) {
+  const state = getState();
+  const institution = state.institutions.find((i) => i.id === institutionId);
+  if (!institution) throw new Error(`Institution ${institutionId} not found`);
+
+  const groups = state.groups.filter((g) => g.institutionId === institutionId);
+  const projects = groups.map((group) => {
+    const activeSprint = state.sprints.find(
+      (s) => s.groupId === group.id && s.status === "active"
+    );
+    const stories = activeSprint
+      ? state.stories.filter((st) => st.sprintId === activeSprint.id)
+      : [];
+    const storyIds = new Set(stories.map((s) => s.id));
+    const subtasks = state.subtasks.filter((sb) => storyIds.has(sb.storyId));
+    const doneSubtasks = subtasks.filter((sb) => sb.status === "done").length;
+    const memberCount = new Set(
+      state.memberships
+        .filter((m) => m.groupId === group.id && m.phaseNumber === group.currentPhase)
+        .map((m) => m.userId)
+    ).size;
+
+    return {
+      group,
+      activeSprint,
+      totalStories: stories.length,
+      totalSubtasks: subtasks.length,
+      doneSubtasks,
+      memberCount,
+    };
+  });
+
+  const students = state.users.filter(
+    (u) =>
+      u.userType === "student" &&
+      (u.institutionId === institutionId || u.college === institution.name)
+  );
+
+  return { institution, projects, students };
 }
 
 export function loginOrRegisterUser(input: {
@@ -274,6 +412,7 @@ export function createGroup(input: {
   name: string;
   mentorId: string;
   githubRepoUrl: string;
+  institutionId?: string;
   isOpenTeam?: boolean;
 }): { group: Group; activeSprint: Sprint } {
   const state = getState();
@@ -284,6 +423,7 @@ export function createGroup(input: {
     id,
     name: input.name,
     inviteCode,
+    institutionId: input.institutionId ?? "inst-vit",
     mentorId: input.mentorId,
     githubRepoUrl: input.githubRepoUrl,
     isOpenTeam: input.isOpenTeam ?? false,

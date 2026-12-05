@@ -409,21 +409,30 @@ function StrictRoleDailyWorkspaceContent() {
               <Button
                 size="sm"
                 variant={viewTab === "daily" ? "primary" : "default"}
-                onClick={() => setViewTab("daily")}
+                onClick={() => {
+                  setViewTab("daily");
+                  router.replace("/workspace", { scroll: false });
+                }}
               >
                 Daily Work
               </Button>
               <Button
                 size="sm"
                 variant={viewTab === "standups" ? "primary" : "default"}
-                onClick={() => setViewTab("standups")}
+                onClick={() => {
+                  setViewTab("standups");
+                  router.replace("/workspace?tab=standups", { scroll: false });
+                }}
               >
                 Squad Standup ({standups.length})
               </Button>
               <Button
                 size="sm"
                 variant={viewTab === "roadmap" ? "primary" : "default"}
-                onClick={() => setViewTab("roadmap")}
+                onClick={() => {
+                  setViewTab("roadmap");
+                  router.replace("/workspace?tab=roadmap", { scroll: false });
+                }}
               >
                 100-Project Roadmap
               </Button>

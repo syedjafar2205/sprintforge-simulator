@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Award, Bell, BookOpen, Kanban, Layers, Map, Menu, Wrench, X } from "lucide-react";
@@ -19,6 +19,54 @@ export interface AppShellProps {
   children: React.ReactNode;
 }
 
+function SidebarNavLinks({
+  navItems,
+  onNavigate,
+}: {
+  navItems: Array<{ href: string; label: string; icon: React.ElementType; color: string }>;
+  onNavigate: () => void;
+}) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+
+  return (
+    <>
+      {navItems.map((item) => {
+        const Icon = item.icon;
+        const isActive =
+          item.href === "/"
+            ? pathname === "/"
+            : item.href === "/workspace?tab=roadmap"
+              ? pathname === "/workspace" && tabParam === "roadmap"
+              : item.href === "/workspace"
+                ? pathname === "/workspace" && tabParam !== "roadmap"
+                : pathname.startsWith(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            className={`press flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-2.5 text-xs font-bold transition-all no-underline ${
+              isActive
+                ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
+                : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)]"
+            }`}
+          >
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
+              style={{ backgroundColor: `var(--${item.color})`, color: "#111" }}
+            >
+              <Icon className="h-3.5 w-3.5" />
+            </span>
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
 export function AppShell({
   groupId = "group-alpha",
   groupName = "Squad Alpha · ShopFast",
@@ -31,16 +79,12 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
-  const [tabParam, setTabParam] = useState<string | null>(null);
   const [savedUser, setSavedUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setTabParam(new URLSearchParams(window.location.search).get("tab"));
-    }
     const saved = localStorage.getItem("sprintforge_user");
     const parsed = saved ? (JSON.parse(saved) as User) : null;
     setSavedUser(parsed);
@@ -136,37 +180,12 @@ export function AppShell({
 
       <nav className="space-y-1.5" aria-label="Main navigation">
         <Label className="px-1">Workspace</Label>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : item.href === "/workspace?tab=roadmap"
-                ? pathname === "/workspace" && tabParam === "roadmap"
-                : item.href === "/workspace"
-                  ? pathname === "/workspace" && tabParam !== "roadmap"
-                  : pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={`press flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-2.5 text-xs font-bold transition-all no-underline ${
-                isActive
-                  ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
-                  : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)]"
-              }`}
-            >
-              <span
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
-                style={{ backgroundColor: `var(--${item.color})`, color: "#111" }}
-              >
-                <Icon className="h-3.5 w-3.5" />
-              </span>
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+        <Suspense fallback={null}>
+          <SidebarNavLinks
+            navItems={navItems}
+            onNavigate={() => setMobileOpen(false)}
+          />
+        </Suspense>
       </nav>
     </div>
   );

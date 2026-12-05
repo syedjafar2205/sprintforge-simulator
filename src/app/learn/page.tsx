@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
+import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -16,6 +15,7 @@ import {
   ACADEMY_TRACKS,
   type AcademyTrackId,
 } from "../../domain/academy";
+import type { User } from "../../domain/types";
 
 export default function LearningHubPage() {
   const [trackId, setTrackId] = useState<AcademyTrackId>("java");
@@ -31,6 +31,20 @@ export default function LearningHubPage() {
   const [runOutput, setRunOutput] = useState<{ ok: boolean; text: string } | null>(
     null
   );
+  const [currentProjectName, setCurrentProjectName] = useState("ShopFast Commerce (Project 1)");
+
+  useEffect(() => {
+    const saved = localStorage.getItem("sprintforge_user");
+    const userId = saved ? (JSON.parse(saved) as User).id : "u-fe-1";
+    void fetch(`/api/daily?userId=${encodeURIComponent(userId)}`)
+      .then((r) => r.json())
+      .then((d: { projectTrack?: { displayName?: string } }) => {
+        if (d.projectTrack?.displayName) {
+          setCurrentProjectName(d.projectTrack.displayName);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   function selectTrack(id: AcademyTrackId) {
     const nextTrack = ACADEMY_TRACKS.find((t) => t.id === id) ?? ACADEMY_TRACKS[0];
@@ -232,21 +246,23 @@ export default function LearningHubPage() {
               </Card>
             </div>
 
-            <Card variant="accent" accentColor="acid" className="p-5 space-y-2">
+            <Card variant="accent" accentColor="acid" className="p-5 space-y-2.5">
               <Label className="flex items-center gap-1.5">
                 <Briefcase className="h-3.5 w-3.5" />
-                Where You Use This Feature in a Real Project
+                Where You Use This in Your Current Project ({currentProjectName})
               </Label>
-              <ul className="list-disc pl-4 text-xs font-bold space-y-1">
-                {topic.whereUsedInRealProjects.map((use) => (
-                  <li key={use}>{use}</li>
-                ))}
-              </ul>
-              <div className="pt-2">
-                <Link href="/workspace" className="btn btn-primary press !h-8 text-xs">
-                  Apply This in Your Real Sprint Project →
-                </Link>
-              </div>
+              <p className="text-xs font-bold leading-relaxed">
+                In your current project (<strong>{currentProjectName}</strong>),
+                you use <strong>{topic.title.replace(/^\d+\.\s*/, "")}</strong>{" "}
+                in real production code to{" "}
+                {topic.whereUsedInRealProjects[0]?.replace(/\.$/, "")}.
+              </p>
+              <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                <strong>Real Example:</strong> For instance, when a user opens
+                a screen or calls an API in <strong>{currentProjectName}</strong>,
+                this exact pattern handles real data (`{topic.expectedOutput}`)
+                safely without crashing.
+              </p>
             </Card>
           </div>
 

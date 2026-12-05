@@ -8,6 +8,8 @@ import type { ArtifactType, CiStatus } from "../../../../domain/types";
 import {
   addMentorFeedback,
   approveSubtaskPeerReview,
+  canSessionAccessGroupTarget,
+  flushPendingPgWrites,
   hydrateStoreFromPostgres,
   reportSubtaskBug,
   submitSubtaskArtifact,
@@ -46,6 +48,16 @@ export async function POST(
     };
 
     const actorId = session.id;
+    const accessTarget =
+      body.action === "report_bug"
+        ? { storyId: body.storyId }
+        : { subtaskId: id };
+    if (!canSessionAccessGroupTarget(session, accessTarget)) {
+      return NextResponse.json(
+        { error: "Access denied for this squad task" },
+        { status: 403 }
+      );
+    }
 
     if (body.action === "submit_artifact") {
       const rawPayload = body.payload ?? {};
@@ -71,6 +83,7 @@ export async function POST(
         payload: cleanPayload,
         ciStatus: body.ciStatus ?? "not_required",
       });
+      await flushPendingPgWrites();
       return NextResponse.json(res, {
         status: res.evaluation.passed ? 200 : 422,
       });
@@ -78,6 +91,7 @@ export async function POST(
 
     if (body.action === "approve_peer_review") {
       const subtask = approveSubtaskPeerReview(id, actorId);
+      await flushPendingPgWrites();
       return NextResponse.json({ subtask });
     }
 
@@ -91,6 +105,7 @@ export async function POST(
         expected: sanitizeText(body.bugReport.expected, 1000),
         actual: sanitizeText(body.bugReport.actual, 1000),
       });
+      await flushPendingPgWrites();
       return NextResponse.json(res);
     }
 
@@ -100,6 +115,7 @@ export async function POST(
         actorId,
         body.actorRole ?? "scrum_master"
       );
+      await flushPendingPgWrites();
       return NextResponse.json(res);
     }
 
@@ -118,6 +134,7 @@ export async function POST(
         mentorId: body.mentorId ?? "mentor-1",
         comment: sanitizeText(body.comment, 1000),
       });
+      await flushPendingPgWrites();
       return NextResponse.json({ feedback }, { status: 201 });
     }
 

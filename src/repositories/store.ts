@@ -2301,3 +2301,64 @@ export function upsertGithubOAuthStudent(input: {
   persistState(state);
   return user;
 }
+
+/**
+ * Shared tenant & squad boundary guard: prevents cross-institution IDOR across
+ * group, sprint, story, and subtask routes.
+ */
+export function canSessionAccessGroupTarget(
+  session: { id: string; type: "student" | "institute" | "superadmin" },
+  target: {
+    groupId?: string;
+    sprintId?: string;
+    storyId?: string;
+    subtaskId?: string;
+  }
+): boolean {
+  if (session.type === "superadmin") return true;
+  const state = getState();
+  let groupId = target.groupId;
+
+  if (!groupId && target.subtaskId) {
+    const sub = state.subtasks.find((s) => s.id === target.subtaskId);
+    const story = sub
+      ? state.stories.find((st) => st.id === sub.storyId)
+      : undefined;
+    const sprint = story
+      ? state.sprints.find((sp) => sp.id === story.sprintId)
+      : undefined;
+    groupId = sprint?.groupId;
+  }
+  if (!groupId && target.storyId) {
+    const story = state.stories.find((st) => st.id === target.storyId);
+    const sprint = story
+      ? state.sprints.find((sp) => sp.id === story.sprintId)
+      : undefined;
+    groupId = sprint?.groupId;
+  }
+  if (!groupId && target.sprintId) {
+    const sprint = state.sprints.find((sp) => sp.id === target.sprintId);
+    groupId = sprint?.groupId;
+  }
+
+  if (!groupId) return false;
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group) return false;
+  if (group.isOpenTeam) return true;
+
+  if (
+    session.type === "student" &&
+    state.memberships.some(
+      (m) => m.groupId === groupId && m.userId === session.id
+    )
+  ) {
+    return true;
+  }
+
+  const callerInstId =
+    session.type === "institute"
+      ? session.id
+      : state.users.find((u) => u.id === session.id)?.institutionId;
+
+  return Boolean(callerInstId && group.institutionId === callerInstId);
+}

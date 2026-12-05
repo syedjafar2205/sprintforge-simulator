@@ -185,6 +185,12 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "demo_login") {
+      if (process.env.DISABLE_DEMO_LOGIN === "true") {
+        return NextResponse.json(
+          { error: "Demo mode is disabled in this environment" },
+          { status: 403 }
+        );
+      }
       const targetId = body.userId === "u-real-demo" ? "u-real-demo" : "u-fe-1";
       const demo = listUsers().find((u) => u.id === targetId);
       if (!demo) {
@@ -207,11 +213,17 @@ export async function POST(request: Request) {
           { status: 429 }
         );
       }
-      const expected =
+      const configuredAdmin =
         process.env.SUPERADMIN_KEY ??
         process.env.ADMIN_SECRET ??
-        process.env.SESSION_SECRET ??
-        "sprintforge-admin-2026";
+        process.env.SESSION_SECRET;
+      if (process.env.NODE_ENV === "production" && !configuredAdmin) {
+        return NextResponse.json(
+          { error: "Super-Admin authentication is not configured" },
+          { status: 503 }
+        );
+      }
+      const expected = configuredAdmin ?? "sprintforge-admin-2026";
       if (!body.secret || !timingSafeSecretEquals(body.secret.trim(), expected)) {
         await recordPersistedFailedLogin(lockKey);
         return NextResponse.json({ error: "Invalid Super-Admin key" }, { status: 401 });
@@ -229,6 +241,13 @@ export async function POST(request: Request) {
     if (body.action === "forgot_password_request") {
       if (!body.email || !body.email.includes("@")) {
         return NextResponse.json({ error: "Valid email is required" }, { status: 400 });
+      }
+      const otpEmailKey = `otp-req:${body.email.trim().toLowerCase()}`;
+      if (!checkRateLimit(otpEmailKey, 3, 5 * 60_000)) {
+        return NextResponse.json(
+          { error: "Too many password reset requests for this email. Wait 5 minutes." },
+          { status: 429 }
+        );
       }
       const accType = body.accountType === "institute" ? "institute" : "student";
       const resendKey = process.env.RESEND_API_KEY;

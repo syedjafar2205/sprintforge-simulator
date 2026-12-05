@@ -6,8 +6,10 @@ import {
 } from "../../../domain/security";
 import type { RoleId, User } from "../../../domain/types";
 import {
+  canSessionAccessGroupTarget,
   createGroup,
   findGroupByInviteCode,
+  flushPendingPgWrites,
   getGroupWorkspace,
   hydrateStoreFromPostgres,
   joinGroupWithRole,
@@ -145,7 +147,14 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      if (!canSessionAccessGroupTarget(session, { groupId: body.groupId })) {
+        return NextResponse.json(
+          { error: "Access denied for this institution's squad" },
+          { status: 403 }
+        );
+      }
       const membership = joinGroupWithRole(body.groupId, targetUserId, body.roleId);
+      await flushPendingPgWrites();
       return NextResponse.json({ membership }, { status: 201 });
     }
 

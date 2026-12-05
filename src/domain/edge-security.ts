@@ -168,13 +168,22 @@ export function isValidSameOriginRequest(request: Request): boolean {
   if (secFetchSite === "cross-site") {
     return false;
   }
+  const reqUrl = new URL(request.url);
   const origin = request.headers.get("origin");
-  if (!origin) return true;
-  try {
-    const reqUrl = new URL(request.url);
-    const originUrl = new URL(origin);
-    return originUrl.host === reqUrl.host;
-  } catch {
-    return false;
+  if (origin) {
+    try {
+      return new URL(origin).host === reqUrl.host;
+    } catch {
+      return false;
+    }
   }
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      return new URL(referer).host === reqUrl.host;
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }

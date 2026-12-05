@@ -548,7 +548,7 @@ export default function LobbyPage() {
 
         <main className="flex-1 flex items-center justify-center p-4 lg:p-8">
           <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-            {/* Left Overview Card */}
+            {/* Left Overview Card (Clean, Focused First Impression) */}
             <Card
               variant="accent"
               accentColor="yellow"
@@ -556,92 +556,57 @@ export default function LobbyPage() {
             >
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
-                  <Mark color="surface">Students &amp; Institutes</Mark>
-                  <Mark color="acid">100 Projects · 14 Roles</Mark>
+                  <Mark color="acid">100 Projects · 14 Company Roles</Mark>
                 </div>
                 <h1 className="display text-3xl sm:text-4xl">
                   {portalMode === "institute"
                     ? "Audit Your Batch. Prove Placement Readiness."
                     : "Real Company Workflow. Zero Toy Clones."}
                 </h1>
-                <p className="text-sm font-medium text-[var(--ink-2)]">
+                <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
                   {portalMode === "institute"
-                    ? "Verify 100–2,000+ students with zero-install Python/JS/SQL sprints, automated >=85% copy-detection, exam-holiday pauses, and a shareable Recruiter Shortlist link."
-                    : "Master how real software teams build end-to-end across 14 roles (BA, PO, UX, Architecture, Backend, SQL, Security, QA, DevOps) inside your browser and graduate with clickable proof."}
+                    ? "Verify 100–2,000+ students with zero-install coding sprints, copy detection, exam pauses, and a shareable Recruiter Shortlist portal."
+                    : "Build end-to-end inside a real engineering sprint—code, query SQL, review PRs, test edge cases, and graduate with verified proof."}
                 </p>
 
-                {/* Clean Dual-Audience Quick Switch */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPortalMode("student");
-                      setAuthError(null);
-                    }}
-                    className={`rounded-[var(--r)] border-2 border-[var(--ink)] p-2.5 text-left transition-colors ${
-                      portalMode === "student"
-                        ? "bg-[var(--surface)]"
-                        : "bg-[var(--paper-2)] opacity-85 hover:opacity-100"
-                    }`}
-                  >
-                    <p className="text-[10px] font-black uppercase tracking-wider">
-                      For Students
-                    </p>
-                    <p className="text-xs font-extrabold mt-0.5">
-                      Learn All 14 Roles &amp; Build Proof
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPortalMode("institute");
-                      setAuthError(null);
-                    }}
-                    className={`rounded-[var(--r)] border-2 border-[var(--ink)] p-2.5 text-left transition-colors ${
-                      portalMode === "institute"
-                        ? "bg-[var(--surface)]"
-                        : "bg-[var(--paper-2)] opacity-85 hover:opacity-100"
-                    }`}
-                  >
-                    <p className="text-[10px] font-black uppercase tracking-wider">
-                      For College TPOs
-                    </p>
-                    <p className="text-xs font-extrabold mt-0.5">
-                      Anti-Cheat &amp; Shortlist Portal
-                    </p>
-                  </button>
-                </div>
-
-                {/* Public 1-Click Showcase (Zero Login Required) */}
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-2">
-                  <Label className="text-[10px]">
-                    Inspect Live Verified Output (No Login Needed)
-                  </Label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <Link
-                      href="/portfolio/priya_strict"
-                      className="btn press !h-9 text-xs justify-between"
-                    >
-                      Sample Verified Portfolio
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                    </Link>
-                    <Link
-                      href="/recruiter/VIT-2026"
-                      className="btn btn-primary press !h-9 text-xs justify-between"
-                    >
-                      Sample Recruiter Portal
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                    </Link>
-                  </div>
-                </div>
+                <ul className="space-y-2.5 pt-2 text-xs sm:text-sm font-bold text-[var(--ink)]">
+                  {(portalMode === "institute"
+                    ? [
+                        "1. Bulk-onboard batches with automated 14-member squad matching",
+                        "2. Zero-setup Python, JS & SQL workspace accessible on any lab PC or phone",
+                        "3. One-click Recruiter Shortlist room with copy-paste & reliability audits",
+                      ]
+                    : [
+                        "1. Master 14 real roles (Backend, SQL, Security, QA, DevOps & more)",
+                        "2. 400 interactive lessons, 7 company tools & 30 hidden-test OA checks built in",
+                        "3. Verified Proof Portfolio that proves your engineering skills cleanly",
+                      ]
+                  ).map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <span className="inline-block h-2 w-2 mt-1.5 rounded-full bg-[#2645e8] shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              <div className="space-y-2 pt-4 border-t-2 border-[var(--ink)]">
-                <Label>Verified Enterprise Access</Label>
-                <div className="flex flex-wrap gap-2">
-                  <Mark color="surface">14-Role Rotation</Mark>
-                  <Mark color="surface">AES-256 Encrypted</Mark>
-                  <Mark color="surface">5-Min Idle Auto-Lock</Mark>
+              <div className="pt-4 border-t-2 border-[var(--ink)] flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+                <span className="text-[var(--ink-2)]">Inspect Live Sample Output:</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/portfolio/priya_strict"
+                    className="inline-flex items-center gap-1 underline hover:text-[#2645e8]"
+                  >
+                    Student Portfolio
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link
+                    href="/recruiter/VIT-2026"
+                    className="inline-flex items-center gap-1 underline hover:text-[#2645e8]"
+                  >
+                    Recruiter Portal
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
               </div>
             </Card>
@@ -1288,7 +1253,7 @@ export default function LobbyPage() {
                     Privacy Policy
                   </Link>
                 </div>
-                <span>Secured by Signed Session Auth</span>
+                <span>Encrypted Session Auth</span>
               </div>
             </Card>
           </div>

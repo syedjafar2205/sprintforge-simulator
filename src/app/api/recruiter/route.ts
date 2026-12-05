@@ -40,6 +40,7 @@ export async function PATCH(request: Request) {
   try {
     const body = (await request.json()) as {
       requestId?: string;
+      institutionId?: string;
       status?: InterviewRequest["status"];
     };
     if (
@@ -51,9 +52,13 @@ export async function PATCH(request: Request) {
         { status: 400 }
       );
     }
+    const targetInstitutionId =
+      session.type === "superadmin"
+        ? body.institutionId ?? "inst-vit"
+        : session.id;
     const updated = updateInterviewRequestStatus({
       requestId: body.requestId,
-      institutionId: session.id,
+      institutionId: targetInstitutionId,
       status: body.status,
     });
     return NextResponse.json({ ok: true, request: updated });

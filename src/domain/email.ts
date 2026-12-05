@@ -13,7 +13,9 @@ export async function sendRoleLoopEmail(input: {
   bodyHtml: string;
 }): Promise<{ sent: boolean; reason?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !input.to.includes("@")) {
+  const safeTo = input.to.replace(/[\r\n]+/g, "").trim();
+  const safeSubject = input.subject.replace(/[\r\n]+/g, " ").trim();
+  if (!apiKey || !safeTo.includes("@")) {
     return { sent: false, reason: "RESEND_API_KEY not configured" };
   }
   const fromAddr =
@@ -27,8 +29,8 @@ export async function sendRoleLoopEmail(input: {
       },
       body: JSON.stringify({
         from: fromAddr,
-        to: [input.to.trim()],
-        subject: input.subject,
+        to: [safeTo],
+        subject: safeSubject,
         html: `
           <div style="font-family: ui-sans-serif, system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 20px; background: #f8f5ee; border: 2px solid #2b2a27; border-radius: 6px; color: #2b2a27;">
             <div style="display: inline-block; padding: 4px 8px; background: #fadd7c; border: 2px solid #2b2a27; font-weight: 900; font-size: 13px; letter-spacing: -0.02em;"><span style="color:#181816;">Role</span><span style="color:#2645e8;">Loop</span></div>

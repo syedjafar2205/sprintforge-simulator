@@ -25,7 +25,10 @@ import {
   PER_ACCOUNT_AUTH_LIMIT,
   verifyEdgeSessionToken,
 } from "../../src/domain/edge-security";
-import { getPortfolioByUsername } from "../../src/repositories/store";
+import {
+  canSessionAccessGroupTarget,
+  getPortfolioByUsername,
+} from "../../src/repositories/store";
 
 describe("Application security hardening", () => {
   it("strips script/HTML tags and javascript: schemes from text input", () => {
@@ -174,6 +177,59 @@ describe("Application security hardening", () => {
       },
     });
     expect(isValidSameOriginRequest(crossOriginPost)).toBe(false);
+
+    const crossRefererPost = new Request("https://roleloop.in/api/daily", {
+      method: "POST",
+      headers: {
+        referer: "https://evil-attacker.com/phish",
+      },
+    });
+    expect(isValidSameOriginRequest(crossRefererPost)).toBe(false);
+  });
+
+  it("enforces cross-tenant group and subtask isolation against IDOR", () => {
+    // Member can access their own squad and open squads
+    expect(
+      canSessionAccessGroupTarget(
+        { id: "u-fe-1", type: "student" },
+        { groupId: "group-alpha" }
+      )
+    ).toBe(true);
+    expect(
+      canSessionAccessGroupTarget(
+        { id: "u-fe-1", type: "student" },
+        { groupId: "group-open-1" }
+      )
+    ).toBe(true);
+
+    // Rival institution admin cannot access private VIT squad (IDOR blocked)
+    expect(
+      canSessionAccessGroupTarget(
+        { id: "inst-srm", type: "institute" },
+        { groupId: "group-alpha" }
+      )
+    ).toBe(false);
+
+    // Non-existent squad or subtask fails closed
+    expect(
+      canSessionAccessGroupTarget(
+        { id: "u-fe-1", type: "student" },
+        { groupId: "non-existent-inst-squad" }
+      )
+    ).toBe(false);
+    expect(
+      canSessionAccessGroupTarget(
+        { id: "u-fe-1", type: "student" },
+        { subtaskId: "non-existent-subtask" }
+      )
+    ).toBe(false);
+
+    expect(
+      canSessionAccessGroupTarget(
+        { id: "superadmin", type: "superadmin" },
+        { groupId: "group-alpha" }
+      )
+    ).toBe(true);
   });
 
   it("enforces 5-minute default idle session TTL and strips PII from public portfolios", () => {

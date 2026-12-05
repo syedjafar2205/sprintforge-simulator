@@ -6,6 +6,8 @@ import {
 import type { RoleId } from "../../../domain/types";
 import {
   addStandup,
+  canSessionAccessGroupTarget,
+  flushPendingPgWrites,
   getGroupWorkspace,
   hydrateStoreFromPostgres,
 } from "../../../repositories/store";
@@ -18,6 +20,9 @@ export async function GET(request: Request) {
   }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId") ?? "group-alpha";
+  if (!canSessionAccessGroupTarget(session, { groupId })) {
+    return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
+  }
   const ws = getGroupWorkspace(groupId);
   return NextResponse.json({ standups: ws.standups });
 }
@@ -40,14 +45,19 @@ export async function POST(request: Request) {
       today: string;
       blocker: string;
     };
+    const sprintId = sanitizeText(body.sprintId ?? "", 100);
+    if (!canSessionAccessGroupTarget(session, { sprintId })) {
+      return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
+    }
     const standup = addStandup({
-      sprintId: sanitizeText(body.sprintId, 100),
+      sprintId,
       userId: session.id,
       roleId: body.roleId,
       yesterday: sanitizeText(body.yesterday, 1000),
       today: sanitizeText(body.today, 1000),
       blocker: sanitizeText(body.blocker, 500),
     });
+    await flushPendingPgWrites();
     return NextResponse.json({ standup }, { status: 201 });
   } catch (err) {
     return NextResponse.json(

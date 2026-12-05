@@ -27,7 +27,14 @@ export async function POST(request: Request) {
   await hydrateStoreFromPostgres();
   const rawBody = await request.text();
   const signature = request.headers.get("x-hub-signature-256");
-  const secret = process.env.GITHUB_WEBHOOK_SECRET ?? "sprintforge-dev-secret";
+  const configuredSecret = process.env.GITHUB_WEBHOOK_SECRET;
+  if (process.env.NODE_ENV === "production" && !configuredSecret) {
+    return NextResponse.json(
+      { error: "Webhook verification secret is not configured" },
+      { status: 503 }
+    );
+  }
+  const secret = configuredSecret ?? "sprintforge-dev-secret";
 
   if (!verifySignature(rawBody, signature, secret)) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });

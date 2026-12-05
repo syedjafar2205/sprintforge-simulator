@@ -11,7 +11,18 @@ import {
 const SESSION_SECRET =
   process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
 
-function applySecurityHeaders(response: NextResponse): NextResponse {
+function isShareableAssetPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/icon") ||
+    pathname.startsWith("/apple-icon") ||
+    pathname.endsWith("/opengraph-image")
+  );
+}
+
+function applySecurityHeaders(
+  response: NextResponse,
+  pathname = "/"
+): NextResponse {
   response.headers.set(
     "Strict-Transport-Security",
     "max-age=63072000; includeSubDomains; preload"
@@ -19,14 +30,24 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("X-Permitted-Cross-Domain-Policies", "none");
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  response.headers.set(
+    "Cross-Origin-Resource-Policy",
+    isShareableAssetPath(pathname) ? "cross-origin" : "same-origin"
+  );
   response.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()"
   );
   response.headers.set(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
   );
+  if (pathname.startsWith("/api/") || !isPublicPage(pathname)) {
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    response.headers.set("Pragma", "no-cache");
+  }
   return response;
 }
 
@@ -70,7 +91,8 @@ export async function middleware(request: NextRequest) {
         NextResponse.json(
           { error: "Cross-site state-changing request blocked (CSRF protection)." },
           { status: 403 }
-        )
+        ),
+        pathname
       );
     }
     const limit =
@@ -82,7 +104,8 @@ export async function middleware(request: NextRequest) {
         NextResponse.json(
           { error: "Too many requests. Please wait a minute and try again." },
           { status: 429 }
-        )
+        ),
+        pathname
       );
     }
 
@@ -94,12 +117,14 @@ export async function middleware(request: NextRequest) {
           NextResponse.json(
             { error: "Authentication required. Please log in." },
             { status: 401 }
-          )
+          ),
+          pathname
         );
       }
       if (pathname.startsWith("/api/admin") && session.type !== "superadmin") {
         return applySecurityHeaders(
-          NextResponse.json({ error: "Super-Admin access required" }, { status: 403 })
+          NextResponse.json({ error: "Super-Admin access required" }, { status: 403 }),
+          pathname
         );
       }
       if (
@@ -109,12 +134,13 @@ export async function middleware(request: NextRequest) {
         session.type !== "superadmin"
       ) {
         return applySecurityHeaders(
-          NextResponse.json({ error: "Institute access required" }, { status: 403 })
+          NextResponse.json({ error: "Institute access required" }, { status: 403 }),
+          pathname
         );
       }
     }
 
-    return applySecurityHeaders(NextResponse.next());
+    return applySecurityHeaders(NextResponse.next(), pathname);
   }
 
   // Page routes: enforce mandatory login on all non-public URLs
@@ -126,13 +152,14 @@ export async function middleware(request: NextRequest) {
       const loginUrl = new URL("/?login=required", request.url);
       const res = NextResponse.redirect(loginUrl);
       res.cookies.delete("sprintforge_session");
-      return applySecurityHeaders(res);
+      return applySecurityHeaders(res, pathname);
     }
 
     // Strict role-based page boundaries
     if (pathname.startsWith("/institute") && session.type === "student") {
       return applySecurityHeaders(
-        NextResponse.redirect(new URL("/workspace", request.url))
+        NextResponse.redirect(new URL("/workspace", request.url)),
+        pathname
       );
     }
     if (
@@ -143,12 +170,13 @@ export async function middleware(request: NextRequest) {
       session.type === "institute"
     ) {
       return applySecurityHeaders(
-        NextResponse.redirect(new URL("/institute", request.url))
+        NextResponse.redirect(new URL("/institute", request.url)),
+        pathname
       );
     }
   }
 
-  return applySecurityHeaders(NextResponse.next());
+  return applySecurityHeaders(NextResponse.next(), pathname);
 }
 
 export const config = {

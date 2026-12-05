@@ -28,6 +28,7 @@ export default function LearningHubPage() {
   const topic = phase.topics[topicIdx] ?? phase.topics[0];
 
   const [code, setCode] = useState(topic.starterCode);
+  const [traceStep, setTraceStep] = useState<number>(0);
   const [runOutput, setRunOutput] = useState<{ ok: boolean; text: string } | null>(
     null
   );
@@ -52,6 +53,7 @@ export default function LearningHubPage() {
     setPhaseIdx(0);
     setTopicIdx(0);
     setCode(nextTrack.phases[0].topics[0].starterCode);
+    setTraceStep(0);
     setRunOutput(null);
   }
 
@@ -60,12 +62,14 @@ export default function LearningHubPage() {
     setPhaseIdx(nextPhaseIdx);
     setTopicIdx(0);
     setCode(nextPhase.topics[0].starterCode);
+    setTraceStep(0);
     setRunOutput(null);
   }
 
   function selectTopic(idx: number) {
     setTopicIdx(idx);
     setCode(phase.topics[idx].starterCode);
+    setTraceStep(0);
     setRunOutput(null);
   }
 
@@ -370,14 +374,42 @@ export default function LearningHubPage() {
                   Run Code
                 </Button>
                 <Button
+                  variant="accent"
+                  accentColor="lavender"
+                  onClick={() => {
+                    const maxSteps = Math.max(1, topic.nextLineHints.length);
+                    setTraceStep((s) => (s >= maxSteps ? 1 : s + 1));
+                  }}
+                >
+                  Step Trace ({traceStep}/{Math.max(1, topic.nextLineHints.length)})
+                </Button>
+                <Button
                   onClick={() => {
                     setCode(topic.starterCode);
+                    setTraceStep(0);
                     setRunOutput(null);
                   }}
                 >
                   Reset
                 </Button>
               </div>
+
+              {traceStep > 0 && (
+                <Card variant="flat" className="p-3 bg-[var(--paper-2)] space-y-1.5 border-2 border-[var(--ink)]">
+                  <Label>
+                    Step-by-Step Trace Visualizer (Line {traceStep} of{" "}
+                    {Math.max(1, topic.nextLineHints.length)})
+                  </Label>
+                  <pre className="text-[11px] font-mono bg-[#1B1B1A] text-[#A5F3FC] rounded p-2 overflow-x-auto">
+                    {topic.nextLineHints[traceStep - 1] ?? code}
+                  </pre>
+                  <p className="text-[11px] text-[var(--ink-2)]">
+                    {traceStep >= topic.nextLineHints.length
+                      ? `Execution finished! Output -> ${topic.expectedOutput}`
+                      : `Line ${traceStep} executed in memory. Click "Step Trace" again to watch the next line run.`}
+                  </p>
+                </Card>
+              )}
 
               {runOutput && (
                 <Card

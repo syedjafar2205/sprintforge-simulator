@@ -15,6 +15,9 @@ import {
 import { AppShell } from "../../components/jellykit/AppShell";
 import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
+import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
+import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
+import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
 import { StandupPanel } from "../../components/workspace/StandupPanel";
 import type {
   DailyTask,
@@ -96,7 +99,14 @@ function getPrimaryToolForRole(roleId: RoleId): string {
 function StrictRoleDailyWorkspaceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab = searchParams.get("tab") === "roadmap" ? "roadmap" : "daily";
+  const tabParam = searchParams.get("tab");
+  const initialTab =
+    tabParam === "roadmap" ||
+    tabParam === "standups" ||
+    tabParam === "chat" ||
+    tabParam === "interview"
+      ? tabParam
+      : "daily";
   const [data, setData] = useState<DailyWorkspacePayload | null>(null);
   const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
   const [selectedSubItemId, setSelectedSubItemId] = useState<string | null>(null);
@@ -110,7 +120,9 @@ function StrictRoleDailyWorkspaceContent() {
   } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [viewTab, setViewTab] = useState<"daily" | "standups" | "roadmap">(initialTab);
+  const [viewTab, setViewTab] = useState<
+    "daily" | "standups" | "chat" | "interview" | "roadmap"
+  >(initialTab);
   const [standups, setStandups] = useState<Standup[]>([]);
   const [squadUsers, setSquadUsers] = useState<User[]>([]);
   const [tierFilter, setTierFilter] = useState<
@@ -118,7 +130,17 @@ function StrictRoleDailyWorkspaceContent() {
   >("all");
 
   useEffect(() => {
-    setViewTab(searchParams.get("tab") === "roadmap" ? "roadmap" : "daily");
+    const t = searchParams.get("tab");
+    if (
+      t === "roadmap" ||
+      t === "standups" ||
+      t === "chat" ||
+      t === "interview"
+    ) {
+      setViewTab(t);
+    } else {
+      setViewTab("daily");
+    }
   }, [searchParams]);
 
   const loadWorkspace = useCallback(async () => {
@@ -428,6 +450,26 @@ function StrictRoleDailyWorkspaceContent() {
               </Button>
               <Button
                 size="sm"
+                variant={viewTab === "chat" ? "primary" : "default"}
+                onClick={() => {
+                  setViewTab("chat");
+                  router.replace("/workspace?tab=chat", { scroll: false });
+                }}
+              >
+                Squad Chat
+              </Button>
+              <Button
+                size="sm"
+                variant={viewTab === "interview" ? "primary" : "default"}
+                onClick={() => {
+                  setViewTab("interview");
+                  router.replace("/workspace?tab=interview", { scroll: false });
+                }}
+              >
+                Mock Interview
+              </Button>
+              <Button
+                size="sm"
                 variant={viewTab === "roadmap" ? "primary" : "default"}
                 onClick={() => {
                   setViewTab("roadmap");
@@ -519,6 +561,27 @@ function StrictRoleDailyWorkspaceContent() {
             activeUserId={user.id}
             activeRoleId={progress.roleId}
             onSubmitted={loadWorkspace}
+          />
+        ) : viewTab === "chat" ? (
+          <SquadChatPanel
+            projectName={projectTrack.name}
+            roleName={roleDef.name}
+            sprintNumber={progress.sprintNumber}
+            taskTitle={
+              selectedTask?.title ??
+              dailyState.todayTask?.title ??
+              "Sprint Deliverable"
+            }
+          />
+        ) : viewTab === "interview" ? (
+          <MockInterviewPanel
+            projectName={projectTrack.name}
+            roleName={roleDef.name}
+            taskTitle={
+              selectedTask?.title ??
+              dailyState.todayTask?.title ??
+              "Sprint Deliverable"
+            }
           />
         ) : viewTab === "roadmap" ? (
           <Card className="p-5 space-y-4">
@@ -942,6 +1005,17 @@ function StrictRoleDailyWorkspaceContent() {
                   <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">
                     Matched Expected Result (100%) — Task completed!
                   </Card>
+                )}
+
+                {showCodeOrSqlEditor && activeSlot === "1" && (
+                  <MiniIdePanel
+                    roleId={progress.roleId}
+                    projectSlug={projectTrack.id}
+                    onSyncToSubmission={(ideCode, idePrUrl) => {
+                      setNotes(ideCode);
+                      if (idePrUrl) setPrUrl(idePrUrl);
+                    }}
+                  />
                 )}
 
                 <form onSubmit={handleSubmitTask} className="space-y-4">

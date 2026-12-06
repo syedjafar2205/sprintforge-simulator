@@ -190,7 +190,9 @@ function StrictRoleDailyWorkspaceContent() {
   const selectTaskAndDefaultSubItem = useCallback((task: DailyTask | null) => {
     setSelectedTask(task);
     setSelectedSubItemId(
-      task?.subItems.find((si) => si.status !== "completed")?.id ?? null
+      task?.subItems.find((si) => si.status !== "completed")?.id ??
+        task?.subItems[0]?.id ??
+        null
     );
   }, []);
 
@@ -213,9 +215,9 @@ function StrictRoleDailyWorkspaceContent() {
       setData(json);
       const firstActionable =
         json.dailyState.missedTasks[0] ??
-        (json.dailyState.todayTask?.status !== "completed"
-          ? json.dailyState.todayTask
-          : null);
+        json.dailyState.todayTask ??
+        json.dailyState.completedTasks[json.dailyState.completedTasks.length - 1] ??
+        null;
       selectTaskAndDefaultSubItem(firstActionable);
 
       const resolvedGroupId = json.activeGroupId && json.activeGroupId !== "open-cohort"
@@ -1037,31 +1039,88 @@ function StrictRoleDailyWorkspaceContent() {
 
             {/* 14-Day Sprint Calendar Grid (Sat/Sun Off) */}
             <Card variant="flat" className="p-4 space-y-2.5">
-              <Label>14-Day Sprint Calendar (Sat/Sun Off)</Label>
+              <div className="space-y-0.5">
+                <Label>14-Day Sprint Calendar (Sat/Sun Off)</Label>
+                <p className="text-[11px] text-[var(--ink-2)]">
+                  Click today or any previous day to view its work. Future days stay locked.
+                </p>
+              </div>
               <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono">
                 {Array.from({ length: 14 }, (_, idx) => {
                   const d = idx + 1;
                   const isWknd = d === 6 || d === 7 || d === 13 || d === 14;
+                  const isFuture = !isWknd && d > dailyState.currentCalendarDay;
                   const isToday = d === dailyState.currentCalendarDay;
                   const taskForDay = progress.tasks.find((t) => t.calendarDay === d);
                   const isDone = !isWknd && taskForDay?.status === "completed";
+                  const isMissed =
+                    !isWknd &&
+                    !isFuture &&
+                    d < dailyState.currentCalendarDay &&
+                    !isDone;
+                  const isSelectable = !isWknd && !isFuture && Boolean(taskForDay);
+                  const isSelected = !isWknd && selectedTask?.calendarDay === d;
+
                   return (
-                    <div
+                    <button
                       key={d}
-                      className={`rounded-[var(--r-sm)] border px-1 py-1.5 font-bold ${
-                        isToday
-                          ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
-                          : isWknd
-                            ? "border-transparent bg-[var(--paper-2)] text-[var(--ink-3)]"
+                      type="button"
+                      disabled={!isSelectable}
+                      aria-disabled={!isSelectable}
+                      aria-pressed={isSelected}
+                      title={
+                        isWknd
+                          ? `Day ${d}: Weekend Off`
+                          : isFuture
+                            ? `Day ${d} is locked until Calendar Day ${d}`
+                            : `View Day ${d}: ${taskForDay?.title ?? ""}`
+                      }
+                      onClick={() => {
+                        if (isSelectable && taskForDay) {
+                          selectTaskAndDefaultSubItem(taskForDay);
+                          setEvalResult(null);
+                        }
+                      }}
+                      className={`rounded-[var(--r-sm)] border px-1 py-1.5 font-bold transition-all ${
+                        isWknd
+                          ? "border-transparent bg-[var(--paper-2)] text-[var(--ink-3)] opacity-60 cursor-not-allowed"
+                          : isFuture
+                            ? "border-dashed border-[var(--ink-3)] bg-[var(--paper-2)] text-[var(--ink-3)] opacity-70 cursor-not-allowed"
                             : isDone
-                              ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
-                              : "border-[var(--line-soft)] bg-[var(--surface)]"
+                              ? "border-[var(--ink)] bg-[var(--acid)] text-[#111] cursor-pointer hover:-translate-y-0.5"
+                              : isToday
+                                ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] cursor-pointer hover:-translate-y-0.5"
+                                : isMissed
+                                  ? "border-[var(--ink)] bg-[var(--coral)] text-[#111] cursor-pointer hover:-translate-y-0.5"
+                                  : "border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] cursor-pointer hover:-translate-y-0.5"
+                      } ${
+                        isSelected
+                          ? "ring-2 ring-[var(--ink)] ring-offset-1 shadow-[var(--sh-sm)]"
+                          : ""
                       }`}
                     >
                       {isWknd ? "OFF" : `D${d}`}
-                    </div>
+                    </button>
                   );
                 })}
+              </div>
+              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-bold text-[var(--ink-2)] pt-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--yellow)]" />
+                  Today
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--acid)]" />
+                  Done
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--coral)]" />
+                  Missed
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-[var(--ink-3)] bg-[var(--paper-2)] opacity-70" />
+                  Locked
+                </span>
               </div>
               <div className="grid grid-cols-1 gap-1.5 mt-2">
                 <Link
@@ -1093,13 +1152,24 @@ function StrictRoleDailyWorkspaceContent() {
                 </p>
               ) : (
                 dailyState.completedTasks.map((t) => (
-                  <div
+                  <button
                     key={t.id}
-                    className="flex items-center gap-2 text-xs font-bold text-[var(--success)]"
+                    type="button"
+                    onClick={() => {
+                      selectTaskAndDefaultSubItem(t);
+                      setEvalResult(null);
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-[var(--r-sm)] px-2 py-1 text-left text-xs font-bold transition-colors ${
+                      selectedTask?.id === t.id
+                        ? "bg-[var(--acid)] text-[#111] border border-[var(--ink)]"
+                        : "text-[var(--success)] hover:bg-[var(--paper-2)]"
+                    }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{t.title}</span>
-                  </div>
+                    <span className="truncate">
+                      D{t.calendarDay}: {t.title}
+                    </span>
+                  </button>
                 ))
               )}
             </Card>
@@ -1156,7 +1226,7 @@ function StrictRoleDailyWorkspaceContent() {
 
           {/* Right: Active Task Submission & Hidden Evaluator Feedback */}
           <div className="lg:col-span-8 min-w-0">
-            {selectedTask && selectedTask.status !== "completed" ? (
+            {selectedTask ? (
               <Card className="p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="space-y-1.5">
@@ -1165,18 +1235,50 @@ function StrictRoleDailyWorkspaceContent() {
                       <Mark color="surface">
                         Calendar Day {selectedTask.calendarDay} / 14
                       </Mark>
+                      <Mark
+                        color={
+                          selectedTask.status === "completed"
+                            ? "acid"
+                            : selectedTask.calendarDay === dailyState.currentCalendarDay
+                              ? "yellow"
+                              : "coral"
+                        }
+                      >
+                        {selectedTask.status === "completed"
+                          ? "Completed"
+                          : selectedTask.calendarDay === dailyState.currentCalendarDay
+                            ? "Present Day"
+                            : "Missed · Past Day"}
+                      </Mark>
                     </div>
                     <h2 className="headline text-2xl">{selectedTask.title}</h2>
                     <p className="text-sm text-[var(--ink-2)]">
                       {selectedTask.description}
                     </p>
                   </div>
-                  <Link
-                    href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
-                    className="btn press !h-9 text-xs shrink-0"
-                  >
-                    Open Sprint Tool ({getPrimaryToolForRole(progress.roleId).toUpperCase()})
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {selectedTask.calendarDay !== dailyState.currentCalendarDay &&
+                      dailyState.todayTask && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="accent"
+                          accentColor="yellow"
+                          onClick={() => {
+                            selectTaskAndDefaultSubItem(dailyState.todayTask);
+                            setEvalResult(null);
+                          }}
+                        >
+                          Jump to Today (D{dailyState.currentCalendarDay})
+                        </Button>
+                      )}
+                    <Link
+                      href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                      className="btn press !h-9 text-xs shrink-0"
+                    >
+                      Open Sprint Tool ({getPrimaryToolForRole(progress.roleId).toUpperCase()})
+                    </Link>
+                  </div>
                 </div>
 
                 {/* Live Company Incident / Bug / Slack Alert */}
@@ -1419,6 +1521,81 @@ function StrictRoleDailyWorkspaceContent() {
                   </div>
                 )}
 
+                {selectedTask.status === "completed" || activeSubItem?.status === "completed" ? (
+                  <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[#111]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span className="text-xs font-extrabold">
+                          {selectedTask.status === "completed"
+                            ? `Day ${selectedTask.calendarDay} Completed & Verified`
+                            : `Completed Step: ${activeSubItem?.label}`}
+                        </span>
+                      </div>
+                      {selectedTask.status !== "completed" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="default"
+                          onClick={() => {
+                            const nextPending = selectedTask.subItems.find(
+                              (si) => si.status !== "completed"
+                            );
+                            if (nextPending) {
+                              setSelectedSubItemId(nextPending.id);
+                              setEvalResult(null);
+                            }
+                          }}
+                        >
+                          Next Pending Task &rarr;
+                        </Button>
+                      )}
+                    </div>
+                    {(() => {
+                      const savedNotes =
+                        typeof activeSubItem?.submittedPayload?.notes === "string"
+                          ? activeSubItem.submittedPayload.notes
+                          : typeof selectedTask.submittedPayload?.notes === "string"
+                            ? selectedTask.submittedPayload.notes
+                            : null;
+                      const savedPrUrl =
+                        typeof activeSubItem?.submittedPayload?.prUrl === "string"
+                          ? activeSubItem.submittedPayload.prUrl
+                          : typeof selectedTask.submittedPayload?.prUrl === "string"
+                            ? selectedTask.submittedPayload.prUrl
+                            : null;
+                      return (
+                        <div className="space-y-1.5">
+                          {savedPrUrl && (
+                            <p className="text-xs font-bold break-all">
+                              PR / Link: {savedPrUrl}
+                            </p>
+                          )}
+                          {savedNotes && (
+                            <div>
+                              <p className="text-[11px] font-extrabold uppercase tracking-wide">
+                                Your Submitted Work:
+                              </p>
+                              <pre className="mt-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#111]">
+                                {savedNotes}
+                              </pre>
+                            </div>
+                          )}
+                          {selectedTask.status === "completed" &&
+                            selectedTask.calendarDay === dailyState.currentCalendarDay && (
+                              <p className="text-xs font-bold">
+                                {dailyState.lockedCount > 0
+                                  ? `Great work! Come back on your next login day to unlock Day ${
+                                      dailyState.currentCalendarDay + 1
+                                    }, or click any previous day in the calendar to review.`
+                                  : "Sprint complete!"}
+                              </p>
+                            )}
+                        </div>
+                      );
+                    })()}
+                  </Card>
+                ) : (
                 <form onSubmit={handleSubmitTask} className="space-y-4">
                   <Card variant="flat" className="p-3 bg-[var(--paper-2)] text-xs font-bold text-[var(--ink-2)]">
                     Note: Don&apos;t use AI to copy answers. This is for your real
@@ -1542,6 +1719,7 @@ function StrictRoleDailyWorkspaceContent() {
                     {busy ? "Evaluating..." : "Submit & Evaluate Against Expected Result"}
                   </Button>
                 </form>
+                )}
               </Card>
             ) : (
               <Card className="p-8 text-center space-y-3">

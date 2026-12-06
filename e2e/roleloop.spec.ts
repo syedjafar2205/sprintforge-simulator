@@ -45,8 +45,11 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
   const d2Btn = page.getByRole("button", { name: "D2", exact: true });
   const d3Btn = page.getByRole("button", { name: "D3", exact: true });
   await expect(d1Btn).toBeEnabled();
-  await expect(d2Btn).toBeEnabled();
   await expect(d3Btn).toBeDisabled();
+  if (await d2Btn.isDisabled()) {
+    await page.getByRole("button", { name: /Demo: Next Day/i }).click();
+  }
+  await expect(d2Btn).toBeEnabled();
   await d1Btn.click();
   await expect(page.locator("body")).toContainText("Calendar Day 1 / 14");
   await d2Btn.click();

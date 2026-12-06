@@ -84,7 +84,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Anchor STAR stories with real metrics (e.g., cut P95 from 420ms -> 38ms, 0 duplicate charges across 500 parallel tests).",
-          remedialLearnHref: "/learn?track=tools&phase=5",
+          remedialLearnHref: "/learn?track=backend&phase=2",
         },
       ],
       product_startup: [
@@ -355,7 +355,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Quantify before/after impact clearly (test reliability 100%, 0 regressions in production).",
-          remedialLearnHref: "/learn?track=tools&phase=15",
+          remedialLearnHref: "/learn?track=devops&phase=3",
         },
       ],
     },

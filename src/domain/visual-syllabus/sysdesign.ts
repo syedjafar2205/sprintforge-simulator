@@ -99,10 +99,10 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 t("Total", "12 ms", "ok"),
               ],
               nodes: [
-                n("browser", 15, 50, "Student Browser", "Laptop Client", "active", "Waiting"),
-                n("dns", 45, 24, "DNS Resolver", "Edge Cache 5m", "cached", "12ms Hit"),
-                n("api", 55, 72, "RoleLoop API", "Next.js Server", "idle", "CPU 4%"),
-                n("db", 84, 50, "PostgreSQL", "Sprint DB", "idle", "Idle"),
+                n("browser", 12, 52, "Student Browser", "Laptop Client", "active", "Waiting"),
+                n("dns", 42, 16, "DNS Resolver", "Edge Cache 5m", "cached", "12ms Hit"),
+                n("api", 56, 78, "RoleLoop API", "Next.js Server", "idle", "CPU 4%"),
+                n("db", 88, 50, "PostgreSQL", "Sprint DB", "idle", "Idle"),
               ],
               packets: [
                 p("browser", "dns", "handshake", "DNS ? roleloop.in"),
@@ -128,10 +128,10 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 t("Total", "44 ms", "ok"),
               ],
               nodes: [
-                n("browser", 15, 50, "Student Browser", "TLS Tunnel Ready", "active", "44ms"),
-                n("dns", 45, 24, "DNS Resolver", "TTL 298s left", "idle", "Cached"),
-                n("api", 55, 72, "RoleLoop API", "Auth + Router", "active", "CPU 19%"),
-                n("db", 84, 50, "PostgreSQL", "Waiting for SQL", "idle", "Pool 2/20"),
+                n("browser", 12, 52, "Student Browser", "TLS Tunnel Ready", "active", "44ms"),
+                n("dns", 42, 16, "DNS Resolver", "TTL 298s left", "idle", "Cached"),
+                n("api", 56, 78, "RoleLoop API", "Auth + Router", "active", "CPU 19%"),
+                n("db", 88, 50, "PostgreSQL", "Waiting for SQL", "idle", "Pool 2/20"),
               ],
               packets: [
                 p("browser", "api", "handshake", "TLS 1.3 Handshake"),
@@ -157,10 +157,10 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 t("Total", "418 ms", "bad"),
               ],
               nodes: [
-                n("browser", 15, 50, "Student Browser", "Spinner visible", "hot", "418ms"),
-                n("dns", 45, 24, "DNS Resolver", "OS Cache", "idle", "0ms"),
-                n("api", 55, 72, "RoleLoop API", "Blocked on DB", "hot", "CPU 62%"),
-                n("db", 84, 50, "PostgreSQL", "Seq Scan 50k rows", "hot", "91% HOT"),
+                n("browser", 12, 52, "Student Browser", "Spinner visible", "hot", "418ms"),
+                n("dns", 42, 16, "DNS Resolver", "OS Cache", "idle", "0ms"),
+                n("api", 56, 78, "RoleLoop API", "Blocked on DB", "hot", "CPU 62%"),
+                n("db", 88, 50, "PostgreSQL", "Seq Scan 50k rows", "hot", "91% HOT"),
               ],
               packets: [
                 p("api", "db", "heavy", "Seq Scan stories"),

@@ -1,7 +1,7 @@
 export interface BrowserRunResult {
   ok: boolean;
   output: string;
-  runtime: "js-worker" | "pyodide" | "sql-wasm" | "fallback";
+  runtime: "js-worker" | "java-sandbox" | "pyodide" | "sql-wasm" | "fallback";
   durationMs?: number;
 }
 
@@ -119,6 +119,272 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
     };
 
     worker.postMessage(preparedCode);
+  });
+}
+
+/**
+ * Lightweight browser Java 17 transpiler/runner for DSA & interview practice snippets.
+ * Executes isolated inside a Web Worker with 2-second infinite-loop protection.
+ */
+export function prepareJavaForSandbox(code: string): { ok: true; js: string } | { ok: false; error: string } {
+  const src = code.replace(/\r\n/g, "\n").trim();
+  if (!src) {
+    return { ok: false, error: "Empty Java program — write System.out.println(...) to run." };
+  }
+
+  // Basic structural bracket check ignoring string & char literals
+  let braces = 0;
+  let parens = 0;
+  let inStr: string | null = null;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    const prev = i > 0 ? src[i - 1] : "";
+    if (inStr) {
+      if (ch === inStr && prev !== "\\") inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inStr = ch;
+      continue;
+    }
+    if (ch === "/" && src[i + 1] === "/") {
+      while (i < src.length && src[i] !== "\n") i++;
+      continue;
+    }
+    if (ch === "{") braces++;
+    else if (ch === "}") braces--;
+    else if (ch === "(") parens++;
+    else if (ch === ")") parens--;
+    if (braces < 0 || parens < 0) {
+      return { ok: false, error: "Syntax Error: Unexpected closing brace '}' or ')'." };
+    }
+  }
+  if (inStr) return { ok: false, error: "Syntax Error: Unclosed string or character literal." };
+  if (braces !== 0) return { ok: false, error: "Syntax Error: Unbalanced '{' and '}' braces." };
+  if (parens !== 0) return { ok: false, error: "Syntax Error: Unbalanced '(' and ')' parentheses." };
+
+  let body = src
+    // Strip package / import lines
+    .replace(/^\s*(package|import)\s+[^;]+;\s*$/gm, "")
+    // Strip outer public class wrapper if present cleanly
+    .replace(/^\s*(?:public\s+)?class\s+\w+\s*\{([\s\S]*)\}\s*$/m, "$1")
+    // Convert main method cleanly
+    .replace(/(?:public|private|protected)?\s*static\s+void\s+main\s*\([^)]*\)\s*\{/g, "function main() {")
+    // Convert typed static/instance helper method declarations: `int solve(int[] a, int k) {`
+    .replace(
+      /(?:(?:public|private|protected)\s+)?(?:static\s+)?(?:final\s+)?(?:[\w.<>\[\]]+)\s+(\w+)\s*\(([^)]*)\)\s*\{/g,
+      (_m, fnName: string, params: string) => {
+        if (fnName === "if" || fnName === "for" || fnName === "while" || fnName === "switch" || fnName === "catch") {
+          return _m;
+        }
+        const cleanedParams = params
+          .split(",")
+          .map((p) => p.trim().split(/\s+/).pop() || "")
+          .filter(Boolean)
+          .join(", ");
+        return `function ${fnName}(${cleanedParams}) {`;
+      }
+    );
+
+  // Convert Java typed arrays & array initializers
+  body = body
+    .replace(/new\s+(?:int|long|double|float|String|boolean|char)\s*\[\s*\]\s*\{([^}]*)\}/g, "[$1]")
+    .replace(/new\s+(?:int|long|double|float|boolean)\s*\[([^\]]+)\]/g, "new Array($1).fill(0)")
+    .replace(/new\s+String\s*\[([^\]]+)\]/g, 'new Array($1).fill("")')
+    // Enhanced for loop: for (int x : arr)
+    .replace(
+      /for\s*\(\s*(?:final\s+)?(?:var|int|long|double|float|String|boolean|char|[A-Z]\w*(?:<[^>]+>)?)\s+(\w+)\s*:\s*([^)]+)\)/g,
+      "for (const $1 of $2)"
+    )
+    // Variable declarations inside for loops & statements
+    .replace(
+      /\b(?:final\s+)?(?:int|long|double|float|String|boolean|char)\s*\[\s*\]\s*(\w+)\s*=\s*\{([^}]*)\}/g,
+      "let $1 = [$2]"
+    )
+    .replace(
+      /\b(?:final\s+)?(?:int|long|double|float|String|boolean|char)\s*\[\s*\]\s*(\w+)\s*=/g,
+      "let $1 ="
+    )
+    .replace(
+      /\b(?:final\s+)?(?:int|long|double|float|String|boolean|char|var|List<[^>]+>|Map<[^>]+>|Set<[^>]+>|ArrayList<[^>]*>|HashMap<[^>]*>|HashSet<[^>]*>|Stack<[^>]*>|Queue<[^>]*>)\s+(\w+)\s*([=;])/g,
+      "let $1 $2"
+    )
+    // Collection constructors & common Java stdlib bridges
+    .replace(/new\s+ArrayList(?:<[^>]*>)?\s*\(\s*\)/g, "new ArrayList()")
+    .replace(/new\s+HashMap(?:<[^>]*>)?\s*\(\s*\)/g, "new HashMap()")
+    .replace(/new\s+HashSet(?:<[^>]*>)?\s*\(\s*\)/g, "new HashSet()")
+    .replace(/new\s+Stack(?:<[^>]*>)?\s*\(\s*\)/g, "new Stack()")
+    .replace(/\.length\(\)/g, ".length")
+    .replace(/\.charAt\(/g, ".at(")
+    .replace(/Integer\.MAX_VALUE/g, "2147483647")
+    .replace(/Integer\.MIN_VALUE/g, "-2147483648");
+
+  return { ok: true, js: body };
+}
+
+export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserRunResult> {
+  const prep = prepareJavaForSandbox(code);
+  if (!prep.ok) {
+    return Promise.resolve({
+      ok: false,
+      output: prep.error,
+      runtime: "java-sandbox",
+      durationMs: 1,
+    });
+  }
+
+  if (typeof window === "undefined" || typeof Worker === "undefined") {
+    return Promise.resolve({
+      ok: false,
+      output: "Java browser sandbox is only available in browser.",
+      runtime: "fallback",
+    });
+  }
+
+  return new Promise((resolve) => {
+    const workerSource = `
+      self.onmessage = function(e) {
+        const { code, stdinText } = e.data;
+        const startTime = performance.now();
+        const out = [];
+        let lineBuf = "";
+        const flushLine = () => {
+          if (lineBuf.length > 0) {
+            out.push(lineBuf);
+            lineBuf = "";
+          }
+        };
+        const System = {
+          out: {
+            println: (v = "") => {
+              out.push(lineBuf + String(v));
+              lineBuf = "";
+            },
+            print: (v = "") => { lineBuf += String(v); },
+            printf: (fmt, ...args) => {
+              let idx = 0;
+              const formatted = String(fmt).replace(/%[sdfbc]/g, () => idx < args.length ? String(args[idx++]) : "");
+              out.push(lineBuf + formatted);
+              lineBuf = "";
+            },
+          },
+        };
+        const Arrays = {
+          sort: (arr) => Array.isArray(arr) ? arr.sort((a, b) => a - b) : arr,
+          binarySearch: (arr, key) => {
+            let l = 0, r = (arr || []).length - 1;
+            while (l <= r) {
+              const m = (l + r) >> 1;
+              if (arr[m] === key) return m;
+              if (arr[m] < key) l = m + 1; else r = m - 1;
+            }
+            return -1;
+          },
+          toString: (arr) => JSON.stringify(arr),
+          fill: (arr, val) => arr.fill(val),
+        };
+        class ArrayList extends Array {
+          add(v) { this.push(v); return true; }
+          get(i) { return this[i]; }
+          set(i, v) { this[i] = v; return v; }
+          size() { return this.length; }
+          isEmpty() { return this.length === 0; }
+        }
+        class Stack extends Array {
+          push(v) { return super.push(v); }
+          pop() { return super.pop(); }
+          peek() { return this[this.length - 1]; }
+          isEmpty() { return this.length === 0; }
+          size() { return this.length; }
+        }
+        class HashMap extends Map {
+          put(k, v) { this.set(k, v); return v; }
+          containsKey(k) { return this.has(k); }
+          getOrDefault(k, d) { return this.has(k) ? this.get(k) : d; }
+        }
+        class HashSet extends Set {
+          contains(v) { return this.has(v); }
+        }
+        const Integer = { parseInt: (s) => parseInt(s, 10), toString: (n) => String(n), MAX_VALUE: 2147483647, MIN_VALUE: -2147483648 };
+        const Double = { parseDouble: (s) => parseFloat(s) };
+        const lines = String(stdinText || "").split(/\\r?\\n/).filter(Boolean);
+        let stdinIdx = 0;
+        class Scanner {
+          nextInt() { return parseInt(lines[stdinIdx++] || "0", 10); }
+          nextLine() { return lines[stdinIdx++] || ""; }
+          next() { return lines[stdinIdx++] || ""; }
+          hasNext() { return stdinIdx < lines.length; }
+        }
+        // Sample educational inputs if a snippet references nums/target/arr directly
+        const nums = [2, 5, 7, 11, 15, 20];
+        const arr = nums;
+        const target = 7;
+        const pairs = { count: 0 };
+        try {
+          const fn = new Function(
+            "System", "Arrays", "ArrayList", "Stack", "HashMap", "HashSet", "Integer", "Double", "Scanner",
+            "nums", "arr", "target",
+            code + "\\n; if (typeof main === 'function') { const __res = main([]); if (__res !== undefined) System.out.println('Returned: ' + JSON.stringify(__res)); }"
+          );
+          const __top = fn(System, Arrays, ArrayList, Stack, HashMap, HashSet, Integer, Double, Scanner, nums, arr, target);
+          if (__top !== undefined) System.out.println("Returned: " + JSON.stringify(__top));
+          flushLine();
+          const durationMs = Math.max(1, Math.round(performance.now() - startTime));
+          self.postMessage({
+            ok: true,
+            output: out.join("\\n") || "(Java snippet compiled & executed cleanly — add System.out.println(...) to print output.)",
+            durationMs,
+          });
+        } catch (err) {
+          flushLine();
+          const durationMs = Math.max(1, Math.round(performance.now() - startTime));
+          self.postMessage({
+            ok: false,
+            output: (err && err.message) ? String(err.message) : String(err),
+            durationMs,
+          });
+        }
+      };
+    `;
+
+    const blob = new Blob([workerSource], { type: "application/javascript" });
+    const url = URL.createObjectURL(blob);
+    const worker = new Worker(url);
+
+    const timer = setTimeout(() => {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+      resolve({
+        ok: false,
+        output: "Java execution timed out after 2000ms (infinite loop protection).",
+        runtime: "java-sandbox",
+      });
+    }, 2000);
+
+    worker.onmessage = (ev: MessageEvent<{ ok: boolean; output: string; durationMs?: number }>) => {
+      clearTimeout(timer);
+      worker.terminate();
+      URL.revokeObjectURL(url);
+      resolve({
+        ok: ev.data.ok,
+        output: ev.data.output,
+        runtime: "java-sandbox",
+        durationMs: ev.data.durationMs,
+      });
+    };
+
+    worker.onerror = (err) => {
+      clearTimeout(timer);
+      worker.terminate();
+      URL.revokeObjectURL(url);
+      resolve({
+        ok: false,
+        output: err.message || "Java sandbox error",
+        runtime: "java-sandbox",
+      });
+    };
+
+    worker.postMessage({ code: prep.js, stdinText });
   });
 }
 

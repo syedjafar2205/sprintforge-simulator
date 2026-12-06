@@ -3,11 +3,13 @@ import { ALGO_MODULES_5_TO_8 } from "./algo-part2";
 import { ALGO_MODULES_9_TO_14 } from "./algo-part3";
 import type { AlgoVisualLesson, VisualTrack } from "./types";
 
-export const ALGO_VISUAL_TRACK: VisualTrack<AlgoVisualLesson> = {
-  id: "algo",
-  name: "Algorithms (Java & Python)",
+export const ALGO_VISUAL_TRACK: Omit<VisualTrack<AlgoVisualLesson>, "id"> & {
+  id: VisualTrack["id"];
+} = {
+  id: "java",
+  name: "Java & DSA",
   tagline:
-    "Isometric SVG visualizations synchronized with Java & Python code from Big-O through Dynamic Programming",
+    "Isometric SVG visualizations synchronized with Java 17 code & Live Java Console",
   color: "blue",
   modules: [
     ...ALGO_MODULES_1_TO_4,

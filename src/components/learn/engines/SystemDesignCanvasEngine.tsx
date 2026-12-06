@@ -202,8 +202,8 @@ export function SystemDesignCanvasEngine({
   for (const node of cur.nodes) {
     const nx = maxX <= 100 ? node.x / 100 : node.x / maxX;
     const ny = maxY <= 100 ? node.y / 100 : node.y / maxY;
-    const cx = Math.max(82, Math.min(678, 88 + nx * 584));
-    const cy = Math.max(54, Math.min(336, 62 + ny * 268));
+    const cx = Math.max(84, Math.min(736, 86 + nx * 648));
+    const cy = Math.max(54, Math.min(384, 58 + ny * 316));
     nodePos.set(node.id, { cx, cy, node });
   }
 
@@ -253,19 +253,20 @@ export function SystemDesignCanvasEngine({
                 variant={autoplay ? "accent" : "default"}
                 accentColor="acid"
                 onClick={onToggleAutoplay}
+                aria-pressed={autoplay}
                 className="!h-7 !px-2 !text-[11px]"
               >
                 {autoplay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                {autoplay ? "Autoplay On (P)" : "Autoplay (P)"}
+                {autoplay ? "Playing (P)" : "Autoplay (P)"}
               </Button>
             </div>
 
             {/* Isometric SVG Network Canvas */}
             <div className="bg-[var(--paper)] p-2 sm:p-3">
               <svg
-                key={`${lesson.id}-${clamped}-${replayNonce}`}
+                key={`${lesson.id}-${replayNonce}`}
                 ref={svgRef}
-                viewBox="0 0 760 390"
+                viewBox="0 0 820 440"
                 className="w-full h-auto block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]"
                 role="img"
                 aria-label={`System design architecture diagram for ${cur.title}`}
@@ -302,7 +303,7 @@ export function SystemDesignCanvasEngine({
                   </filter>
                 </defs>
 
-                <rect width="760" height="390" fill={`url(#${gridId})`} />
+                <rect width="820" height="440" fill={`url(#${gridId})`} />
 
                 {/* Connection Edges + Animated Packet Markers */}
                 {cur.packets.map((pkt, idx) => {
@@ -330,7 +331,7 @@ export function SystemDesignCanvasEngine({
                   const curveOffset =
                     totalInPair === 1
                       ? 0
-                      : (seenIdx - (totalInPair - 1) / 2) * 52;
+                      : (seenIdx - (totalInPair - 1) / 2) * 128;
 
                   const ctrlX = (from.cx + to.cx) / 2 + nx * curveOffset;
                   const ctrlY = (from.cy + to.cy) / 2 + ny * curveOffset;
@@ -339,23 +340,8 @@ export function SystemDesignCanvasEngine({
                       ? `M ${from.cx} ${from.cy - 28} C ${from.cx + 60} ${from.cy - 75}, ${from.cx - 60} ${from.cy - 75}, ${from.cx} ${from.cy - 28}`
                       : `M ${from.cx} ${from.cy} Q ${ctrlX} ${ctrlY} ${to.cx} ${to.cy}`;
 
-                  // Quadratic Bezier midpoint at t = 0.5
-                  const midX =
-                    from.cx === to.cx && from.cy === to.cy
-                      ? from.cx
-                      : 0.25 * from.cx + 0.5 * ctrlX + 0.25 * to.cx;
-                  const midY =
-                    from.cx === to.cx && from.cy === to.cy
-                      ? from.cy - 54
-                      : 0.25 * from.cy + 0.5 * ctrlY + 0.25 * to.cy;
-
                   const meta = PACKET_META[pkt.kind];
                   const pathId = `pkt-path-${uid}-${clamped}-${replayNonce}-${idx}`;
-                  const pillW = Math.min(130, Math.max(60, pkt.label.length * 6 + 14));
-                  const pillY =
-                    Math.abs(from.cy - to.cy) < 28 && totalInPair === 1
-                      ? midY - 19
-                      : midY;
 
                   return (
                     <g key={pathId}>
@@ -365,8 +351,8 @@ export function SystemDesignCanvasEngine({
                         fill="none"
                         stroke={meta.color}
                         strokeWidth="2.5"
-                        strokeDasharray={meta.dashed ? "6 4" : undefined}
-                        strokeOpacity="0.9"
+                        className={meta.dashed ? "learn-flow-edge" : "learn-smooth"}
+                        strokeOpacity="0.92"
                       />
 
                       {/* Animated Packet Dot */}
@@ -386,33 +372,6 @@ export function SystemDesignCanvasEngine({
                           </animateMotion>
                         </circle>
                       </g>
-
-                      {/* Midpoint Packet Label Pill */}
-                      <g transform={`translate(${midX}, ${pillY})`}>
-                        <rect
-                          x={-pillW / 2}
-                          y="-10"
-                          width={pillW}
-                          height="19"
-                          rx="4"
-                          fill={meta.pillBg}
-                          stroke="var(--ink)"
-                          strokeWidth="1.5"
-                        />
-                        <text
-                          x="0"
-                          y="3"
-                          textAnchor="middle"
-                          fill={meta.pillText}
-                          fontSize="9.5"
-                          fontWeight="900"
-                          fontFamily="ui-monospace, monospace"
-                        >
-                          {pkt.label.length > 20
-                            ? `${pkt.label.slice(0, 19)}…`
-                            : pkt.label}
-                        </text>
-                      </g>
                     </g>
                   );
                 })}
@@ -423,7 +382,7 @@ export function SystemDesignCanvasEngine({
                   if (!pos) return null;
                   const st = getNodeVisualStyle(node.state);
                   const w = 122;
-                  const h = 58;
+                  const h = 52;
                   const x = pos.cx - w / 2;
                   const y = pos.cy - h / 2;
 
@@ -526,6 +485,110 @@ export function SystemDesignCanvasEngine({
                     </g>
                   );
                 })}
+
+                {/* Collision-Aware Packet Label Pills Rendered Above Edges & Nodes */}
+                {(() => {
+                  const pillSeen = new Map<string, number>();
+                  const placedPills: Array<{ x: number; y: number; w: number }> = [];
+                  return cur.packets.map((pkt, idx) => {
+                    const from = nodePos.get(pkt.fromId);
+                    const to = nodePos.get(pkt.toId);
+                    if (!from || !to) return null;
+                    const pairKey = [pkt.fromId, pkt.toId].sort().join("::");
+                    const totalInPair = pairCounts.get(pairKey) ?? 1;
+                    const seenIdx = pillSeen.get(pairKey) ?? 0;
+                    pillSeen.set(pairKey, seenIdx + 1);
+
+                    const [canonAId, canonBId] =
+                      pkt.fromId <= pkt.toId
+                        ? [pkt.fromId, pkt.toId]
+                        : [pkt.toId, pkt.fromId];
+                    const canonA = nodePos.get(canonAId) ?? from;
+                    const canonB = nodePos.get(canonBId) ?? to;
+                    const cdx = canonB.cx - canonA.cx;
+                    const cdy = canonB.cy - canonA.cy;
+                    const dist = Math.hypot(cdx, cdy) || 1;
+                    const nx = -cdy / dist;
+                    const ny = cdx / dist;
+                    const curveOffset =
+                      totalInPair === 1
+                        ? 0
+                        : (seenIdx - (totalInPair - 1) / 2) * 128;
+                    const ctrlX = (from.cx + to.cx) / 2 + nx * curveOffset;
+                    const ctrlY = (from.cy + to.cy) / 2 + ny * curveOffset;
+                    const t = 0.5;
+                    let pillX =
+                      from.cx === to.cx && from.cy === to.cy
+                        ? from.cx
+                        : 0.25 * from.cx + 0.5 * ctrlX + 0.25 * to.cx;
+                    let pillY =
+                      from.cx === to.cx && from.cy === to.cy
+                        ? from.cy - 56
+                        : 0.25 * from.cy + 0.5 * ctrlY + 0.25 * to.cy;
+                    if (Math.abs(from.cy - to.cy) < 28 && totalInPair === 1) {
+                      pillY -= 19;
+                    }
+
+                    const pillW = Math.min(
+                      134,
+                      Math.max(64, pkt.label.length * 6.2 + 16)
+                    );
+                    // Nudge away from any node card + top corner loadPill badge
+                    nodePos.forEach((nPos) => {
+                      const withinX = Math.abs(pillX - nPos.cx) < 64 + pillW / 2;
+                      const withinY = pillY > nPos.cy - 48 && pillY < nPos.cy + 38;
+                      if (withinX && withinY) {
+                        pillY = pillY >= nPos.cy ? nPos.cy + 46 : nPos.cy - 54;
+                      }
+                    });
+                    // Separate against other pills vertically if close
+                    for (const prev of placedPills) {
+                      if (
+                        Math.abs(pillX - prev.x) < (pillW + prev.w) / 2 + 8 &&
+                        Math.abs(pillY - prev.y) < 26
+                      ) {
+                        pillY = prev.y + (pillY >= prev.y ? 28 : -28);
+                      }
+                    }
+                    pillX = Math.max(pillW / 2 + 8, Math.min(820 - pillW / 2 - 8, pillX));
+                    pillY = Math.max(16, Math.min(424, pillY));
+                    placedPills.push({ x: pillX, y: pillY, w: pillW });
+
+                    const meta = PACKET_META[pkt.kind];
+                    return (
+                      <g
+                        key={`pill-${idx}`}
+                        transform={`translate(${pillX}, ${pillY})`}
+                      >
+                        <g className="learn-pop-in">
+                          <rect
+                            x={-pillW / 2}
+                            y="-10"
+                            width={pillW}
+                            height="19"
+                            rx="4"
+                            fill={meta.pillBg}
+                            stroke="var(--ink)"
+                            strokeWidth="1.5"
+                          />
+                          <text
+                            x="0"
+                            y="3"
+                            textAnchor="middle"
+                            fill={meta.pillText}
+                            fontSize="9.5"
+                            fontWeight="900"
+                            fontFamily="ui-monospace, monospace"
+                          >
+                            {pkt.label.length > 20
+                              ? `${pkt.label.slice(0, 19)}…`
+                              : pkt.label}
+                          </text>
+                        </g>
+                      </g>
+                    );
+                  });
+                })()}
               </svg>
             </div>
 
@@ -558,21 +621,6 @@ export function SystemDesignCanvasEngine({
                 >
                   <RotateCcw className="h-3 w-3" />
                   Replay (R)
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={paused ? "accent" : "default"}
-                  accentColor="yellow"
-                  onClick={onTogglePaused}
-                  className="!h-7 !px-2 !text-[11px]"
-                >
-                  {paused ? (
-                    <Play className="h-3 w-3" />
-                  ) : (
-                    <Pause className="h-3 w-3" />
-                  )}
-                  {paused ? "Resume (Space)" : "Pause (Space)"}
                 </Button>
                 <Button
                   type="button"

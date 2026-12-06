@@ -114,7 +114,7 @@ if (!session) return Response.json({ error: "Auth required" }, { status: 401 });
     title: "Squad Task Handler: Cross-Tenant IDOR & JSON Crash",
     filePath: "src/app/api/standups/route.ts",
     category: "API & Access Control",
-    learnHref: "/learn?track=tools&phase=8",
+    learnHref: "/learn?track=backend&phase=2",
     bugLineNumbers: [3, 6],
     lines: [
       { lineNumber: 1, code: 'export async function POST(req: Request) {' },

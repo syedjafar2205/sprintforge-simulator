@@ -2,12 +2,12 @@ import type { JellykitAccent } from "../types";
 
 export type VisualTrackId =
   | "sql"
-  | "algo"
+  | "java"
+  | "python"
   | "sysdesign"
   | "backend"
   | "js_react"
   | "devops"
-  | "tools"
   | "ml"
   | "llm";
 

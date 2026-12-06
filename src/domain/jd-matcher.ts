@@ -89,8 +89,8 @@ const JD_SKILL_RULES: JdSkillRule[] = [
     skill: "QA Testing, Edge Cases & Reliability",
     jdTerms: ["qa", "testing", "playwright", "vitest", "jest", "regression", "unit test", "e2e"],
     proofTerms: ["qa", "test", "ci", "regression", "edge", "verify"],
-    recommendedHref: "/learn?track=tools&phase=1",
-    recommendedLabel: "Study QA & Tooling Track",
+    recommendedHref: "/learn?track=devops&phase=1",
+    recommendedLabel: "Study QA & CI/CD Track",
   },
   {
     skill: "Agile Sprints, Ownership & STAR Communication",

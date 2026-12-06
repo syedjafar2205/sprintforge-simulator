@@ -18,12 +18,22 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 57,
   },
   {
-    id: "algo",
-    name: "Algorithms (Java & Python)",
-    pillLabel: "Java & Python Algo (86)",
+    id: "java",
+    name: "Java & DSA",
+    pillLabel: "Java (86)",
     tagline:
-      "Isometric SVG visualizations synchronized with Java & Python code from Big-O through Dynamic Programming",
+      "Isometric SVG algorithm visualizations synchronized with Java 17 code & Live Java Console",
     color: "blue",
+    moduleCount: 14,
+    lessonCount: 86,
+  },
+  {
+    id: "python",
+    name: "Python & DSA",
+    pillLabel: "Python (86)",
+    tagline:
+      "Isometric SVG algorithm visualizations synchronized with Python 3 code & Live Pyodide Console",
+    color: "yellow",
     moduleCount: 14,
     lessonCount: 86,
   },
@@ -64,16 +74,6 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     tagline:
       "Multi-stage Docker builds, GitHub Actions gates, Sentry alerts & zero-downtime rollouts",
     color: "acid",
-    moduleCount: 3,
-    lessonCount: 12,
-  },
-  {
-    id: "tools",
-    name: "Company Engineering Tools",
-    pillLabel: "Company Tools (12)",
-    tagline:
-      "Visual workflows for Jira specs, Git branching/rebasing, Postman tests & PR Code Reviews",
-    color: "yellow",
     moduleCount: 3,
     lessonCount: 12,
   },
@@ -121,27 +121,20 @@ export function resolveLegacyTrackAndModule(
   let trackId: VisualTrackId = "sql";
   let defaultAlgoLang: AlgoLang = "java";
 
-  if (rawTrack === "java" || rawTrack === "dsa") {
-    trackId = "algo";
+  if (rawTrack === "java" || rawTrack === "dsa" || rawTrack === "algo") {
+    trackId = "java";
     defaultAlgoLang = "java";
   } else if (rawTrack === "python") {
-    // Legacy python?phase=6 backend links route to Backend APIs if phase >= 5, else Python Algo
-    if (safeNum >= 5 && safeNum <= 10 && !trackParam?.includes("algo")) {
-      trackId = "backend";
-    } else {
-      trackId = "algo";
-    }
+    trackId = "python";
     defaultAlgoLang = "python";
-  } else if (rawTrack === "algo") {
-    trackId = "algo";
-    defaultAlgoLang = "java";
+  } else if (rawTrack === "tools") {
+    trackId = "backend";
   } else if (
     rawTrack === "sql" ||
     rawTrack === "sysdesign" ||
     rawTrack === "backend" ||
     rawTrack === "js_react" ||
     rawTrack === "devops" ||
-    rawTrack === "tools" ||
     rawTrack === "ml" ||
     rawTrack === "llm"
   ) {
@@ -169,17 +162,34 @@ export async function loadVisualTrack(
       const m = await import("./sql");
       return m.SQL_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
     }
-    case "algo": {
+    case "java": {
       const m = await import("./algo");
-      return m.ALGO_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+      return {
+        ...m.ALGO_VISUAL_TRACK,
+        id: "java",
+        name: "Java & DSA",
+        tagline:
+          "Isometric SVG algorithm visualizations synchronized with Java 17 code & Live Java Console",
+        color: "blue",
+      } as VisualTrack<AnyVisualLesson>;
+    }
+    case "python": {
+      const m = await import("./algo");
+      return {
+        ...m.ALGO_VISUAL_TRACK,
+        id: "python",
+        name: "Python & DSA",
+        tagline:
+          "Isometric SVG algorithm visualizations synchronized with Python 3 code & Live Pyodide Console",
+        color: "yellow",
+      } as VisualTrack<AnyVisualLesson>;
     }
     case "sysdesign": {
       const m = await import("./sysdesign");
       return m.SYSDESIGN_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
     }
     case "backend":
-    case "devops":
-    case "tools": {
+    case "devops": {
       const m = await import("./applied-backend-devops-tools");
       return m.APPLIED_INFRA_TRACKS[trackId] as VisualTrack<AnyVisualLesson>;
     }

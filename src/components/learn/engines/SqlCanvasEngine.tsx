@@ -120,9 +120,34 @@ export function SqlCanvasEngine({
     panY: number;
   } | null>(null);
 
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const dbZoneRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
   const [connectorPaths, setConnectorPaths] = useState<ComputedConnectorPath[]>([]);
+
+  const clampPan = useCallback((nextX: number, nextY: number, z: number) => {
+    const vp = viewportRef.current;
+    const ct = contentRef.current;
+    if (!vp || !ct) {
+      return {
+        x: Math.max(-48, Math.min(48, nextX)),
+        y: Math.max(-48, Math.min(48, nextY)),
+      };
+    }
+    const vpW = vp.clientWidth;
+    const vpH = vp.clientHeight;
+    const scaledW = ct.scrollWidth * z;
+    const scaledH = ct.scrollHeight * z;
+    const minX = Math.min(-24, vpW - scaledW - 24);
+    const maxX = 24;
+    const minY = Math.min(-24, vpH - scaledH - 24);
+    const maxY = 24;
+    return {
+      x: Math.max(minX, Math.min(maxX, nextX)),
+      y: Math.max(minY, Math.min(maxY, nextY)),
+    };
+  }, []);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
@@ -260,10 +285,9 @@ export function SqlCanvasEngine({
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!dragging || !dragOriginRef.current) return;
-    setPan({
-      x: dragOriginRef.current.panX + (e.clientX - dragOriginRef.current.startX),
-      y: dragOriginRef.current.panY + (e.clientY - dragOriginRef.current.startY),
-    });
+    const nextX = dragOriginRef.current.panX + (e.clientX - dragOriginRef.current.startX);
+    const nextY = dragOriginRef.current.panY + (e.clientY - dragOriginRef.current.startY);
+    setPan(clampPan(nextX, nextY, zoom));
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLDivElement>) {
@@ -304,7 +328,11 @@ export function SqlCanvasEngine({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
+                onClick={() => {
+                  const nextZ = Math.max(0.7, Number((zoom - 0.15).toFixed(2)));
+                  setZoom(nextZ);
+                  setPan((prev) => clampPan(prev.x, prev.y, nextZ));
+                }}
                 aria-label="Zoom out"
                 className="!h-7 !px-2 !text-[11px]"
               >
@@ -322,7 +350,11 @@ export function SqlCanvasEngine({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setZoom((z) => Math.min(1.65, Number((z + 0.15).toFixed(2))))}
+                onClick={() => {
+                  const nextZ = Math.min(1.65, Number((zoom + 0.15).toFixed(2)));
+                  setZoom(nextZ);
+                  setPan((prev) => clampPan(prev.x, prev.y, nextZ));
+                }}
                 aria-label="Zoom in"
                 className="!h-7 !px-2 !text-[11px]"
               >
@@ -334,10 +366,11 @@ export function SqlCanvasEngine({
                 variant={autoplay ? "accent" : "default"}
                 accentColor="acid"
                 onClick={onToggleAutoplay}
+                aria-pressed={autoplay}
                 className="!h-7 !px-2 !text-[11px]"
               >
                 {autoplay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                {autoplay ? "Pause (P)" : "Autoplay (P)"}
+                {autoplay ? "Playing (P)" : "Autoplay (P)"}
               </Button>
               <Button
                 type="button"
@@ -367,10 +400,12 @@ export function SqlCanvasEngine({
 
           {/* Interactive Pan & Zoom Viewport */}
           <div
+            ref={viewportRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
+            onDoubleClick={fitCanvas}
             className={`relative overflow-hidden bg-[var(--paper)] p-3 sm:p-4 select-none touch-pan-y ${
               dragging ? "cursor-grabbing" : "cursor-grab"
             }`}
@@ -381,12 +416,13 @@ export function SqlCanvasEngine({
             }}
           >
             <div
-              key={`${lesson.id}-${clamped}-${replayNonce}`}
+              ref={contentRef}
+              key={`${lesson.id}-${replayNonce}`}
               style={{
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                 transformOrigin: "top left",
               }}
-              className="space-y-3 transition-transform duration-75"
+              className="w-full min-w-0 space-y-3 learn-smooth"
             >
               {/* Specialized Mode Views (Partition Bands / B-Tree / Transactions) */}
               {(lesson.visualMode === "partition_bands" ||
@@ -480,8 +516,8 @@ export function SqlCanvasEngine({
                                     }}
                                     className={
                                       isHighlighted
-                                        ? `${accent.rowBg} font-extrabold`
-                                        : "border-t border-[var(--line-soft)] text-[var(--ink)]"
+                                        ? `${accent.rowBg} font-extrabold learn-row-flash`
+                                        : "border-t border-[var(--line-soft)] text-[var(--ink)] learn-smooth"
                                     }
                                   >
                                     {row.map((cell, cIdx) => (
@@ -515,7 +551,7 @@ export function SqlCanvasEngine({
                             fill="none"
                             stroke={p.matched ? "var(--success)" : "var(--danger)"}
                             strokeWidth="2.5"
-                            strokeDasharray={p.matched ? undefined : "5 4"}
+                            className={p.matched ? "learn-smooth" : "learn-flow-edge"}
                           />
                           <circle
                             cx={p.x1}

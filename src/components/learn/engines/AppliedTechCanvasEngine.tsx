@@ -197,20 +197,11 @@ export function AppliedTechCanvasEngine({
                   variant={autoplay ? "accent" : "default"}
                   accentColor="acid"
                   onClick={onToggleAutoplay}
+                  aria-pressed={autoplay}
                   className="!h-7 !px-2 !text-[11px]"
                 >
                   {autoplay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                  {autoplay ? "Autoplay On (P)" : "Autoplay (P)"}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={paused ? "accent" : "default"}
-                  accentColor="yellow"
-                  onClick={onTogglePaused}
-                  className="!h-7 !px-2 !text-[11px]"
-                >
-                  {paused ? "Resume (Space)" : "Pause (Space)"}
+                  {autoplay ? "Playing (P)" : "Autoplay (P)"}
                 </Button>
                 <Button
                   type="button"
@@ -241,7 +232,7 @@ export function AppliedTechCanvasEngine({
             {/* Interactive SVG Stage */}
             <div className="bg-[var(--paper)] p-2 sm:p-3">
               <svg
-                key={`${lesson.id}-${clamped}-${replayNonce}`}
+                key={`${lesson.id}-${replayNonce}`}
                 ref={svgRef}
                 viewBox={`0 0 ${svgW} ${svgH}`}
                 className="w-full h-auto block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]"
@@ -360,7 +351,7 @@ export function AppliedTechCanvasEngine({
                         fill="none"
                         stroke={isLitEdge ? "#12804a" : "var(--ink-3)"}
                         strokeWidth={isLitEdge ? 3 : 2}
-                        strokeDasharray={isLitEdge ? undefined : "5 4"}
+                        className={isLitEdge ? "learn-smooth" : "learn-flow-edge"}
                         markerEnd={`url(#${arrowId})`}
                       />
 

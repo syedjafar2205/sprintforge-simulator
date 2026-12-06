@@ -545,7 +545,7 @@ function CompanyToolsContent() {
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
-              href={activeTool === "db" ? "/learn?track=sql&phase=1" : "/learn?track=tools&phase=1"}
+              href={activeTool === "db" ? "/learn?track=sql&phase=1" : "/learn?track=backend&phase=1"}
               className="btn press !h-9 text-xs"
             >
               Review in Academy

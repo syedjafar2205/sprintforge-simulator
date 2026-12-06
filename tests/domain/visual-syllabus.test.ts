@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { prepareJavaForSandbox } from "../../src/domain/browser-runner";
 import { PR_BUG_REVIEW_CHALLENGES } from "../../src/domain/pr-bug-hunt";
 import {
   TOTAL_VISUAL_LESSONS,
@@ -8,38 +9,40 @@ import {
 } from "../../src/domain/visual-syllabus/catalog";
 
 describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
-  it("defines all 9 visual tracks totaling 259 lessons", () => {
+  it("separates Java and Python tracks, removes tools, and keeps all 9 visual tracks intact", () => {
     expect(VISUAL_TRACK_CATALOG).toHaveLength(9);
-    expect(TOTAL_VISUAL_LESSONS).toBe(259);
+    expect(VISUAL_TRACK_CATALOG.some((t) => t.id === ("tools" as string))).toBe(false);
+    expect(TOTAL_VISUAL_LESSONS).toBe(333);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sql")?.lessonCount).toBe(57);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "algo")?.lessonCount).toBe(86);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "java")?.lessonCount).toBe(86);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "python")?.lessonCount).toBe(86);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sysdesign")?.lessonCount).toBe(40);
   });
 
   it("maps legacy ?track and ?phase deep-links accurately without dead routes", () => {
     const javaAlgo = resolveLegacyTrackAndModule("java", "2");
-    expect(javaAlgo.trackId).toBe("algo");
+    expect(javaAlgo.trackId).toBe("java");
     expect(javaAlgo.defaultAlgoLang).toBe("java");
     expect(javaAlgo.moduleIdx).toBe(1);
 
     const pyAlgo = resolveLegacyTrackAndModule("python", "1");
-    expect(pyAlgo.trackId).toBe("algo");
+    expect(pyAlgo.trackId).toBe("python");
     expect(pyAlgo.defaultAlgoLang).toBe("python");
 
-    const legacyBackendPy = resolveLegacyTrackAndModule("python", "6");
-    expect(legacyBackendPy.trackId).toBe("backend");
+    const legacyTools = resolveLegacyTrackAndModule("tools", "1");
+    expect(legacyTools.trackId).toBe("backend");
 
     const sqlPhase15 = resolveLegacyTrackAndModule("sql", "15");
     expect(sqlPhase15.trackId).toBe("sql");
     expect(sqlPhase15.moduleIdx).toBeLessThan(9);
   });
 
-  it("loads all 9 lazy tracks and validates every single one of the 259 visual lessons", async () => {
+  it("loads all 9 lazy tracks and validates every visual lesson", async () => {
     const allTracks = await loadAllVisualTracks();
     expect(allTracks).toHaveLength(9);
 
     let totalLoaded = 0;
-    const seenIds = new Set<string>();
+    const seenTrackLessonPairs = new Set<string>();
 
     for (const track of allTracks) {
       const meta = VISUAL_TRACK_CATALOG.find((m) => m.id === track.id);
@@ -50,8 +53,9 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
       for (const mod of track.modules) {
         expect(mod.lessons.length).toBeGreaterThan(0);
         for (const lesson of mod.lessons) {
-          expect(seenIds.has(lesson.id)).toBe(false);
-          seenIds.add(lesson.id);
+          const pairKey = `${track.id}::${lesson.id}`;
+          expect(seenTrackLessonPairs.has(pairKey)).toBe(false);
+          seenTrackLessonPairs.add(pairKey);
           expect(lesson.steps.length).toBeGreaterThanOrEqual(3);
 
           if (lesson.kind === "sql") {
@@ -91,7 +95,29 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
       totalLoaded += trackLessons;
     }
 
-    expect(totalLoaded).toBe(259);
+    expect(totalLoaded).toBe(333);
+  });
+
+  it("prepares Java 17 snippets and detects unbalanced syntax cleanly", () => {
+    const valid = prepareJavaForSandbox(`
+      public class Main {
+        public static void main(String[] args) {
+          int[] nums = {1, 2, 3};
+          for (int x : nums) {
+            System.out.println(x);
+          }
+        }
+      }
+    `);
+    expect(valid.ok).toBe(true);
+    if (valid.ok) {
+      expect(valid.js).toContain("function main()");
+      expect(valid.js).toContain("let nums = [1, 2, 3]");
+      expect(valid.js).toContain("for (const x of nums)");
+    }
+
+    const broken = prepareJavaForSandbox("if (x > 0) { System.out.println(x);");
+    expect(broken.ok).toBe(false);
   });
 
   it("provides valid Find-2-Bugs PR Code Review challenges linked cleanly into /learn", () => {

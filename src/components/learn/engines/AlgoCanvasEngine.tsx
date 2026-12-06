@@ -246,11 +246,13 @@ export interface AlgoCanvasEngineProps {
   onStepChange: (idx: number) => void;
   algoLang: AlgoLang;
   onAlgoLangChange: (lang: AlgoLang) => void;
+  lockedLang?: AlgoLang;
   autoplay: boolean;
   onToggleAutoplay: () => void;
   onReplay: () => void;
   replayNonce?: number;
   onOpenPythonSandbox: (code: string, fromJava: boolean) => void;
+  onOpenJavaSandbox?: (code: string) => void;
 }
 
 const BAR_COLORS: Record<NonNullable<AlgoBar["accent"]>, { front: string; top: string; side: string; hatch?: boolean }> = {
@@ -295,11 +297,13 @@ export function AlgoCanvasEngine({
   onStepChange,
   algoLang,
   onAlgoLangChange,
+  lockedLang,
   autoplay,
   onToggleAutoplay,
   onReplay,
   replayNonce = 0,
   onOpenPythonSandbox,
+  onOpenJavaSandbox,
 }: AlgoCanvasEngineProps) {
   const uid = useId().replace(/:/g, "");
   const gridPatternId = `algo-grid-${uid}`;
@@ -325,9 +329,10 @@ export function AlgoCanvasEngine({
           ? "cyan"
           : "yellow";
 
-  const displayedCode = algoLang === "python" ? cur.pythonCode : cur.javaCode;
+  const effectiveLang = lockedLang ?? algoLang;
+  const displayedCode = effectiveLang === "python" ? cur.pythonCode : cur.javaCode;
   const activeLines =
-    algoLang === "python" ? cur.pythonActiveLines : cur.javaActiveLines;
+    effectiveLang === "python" ? cur.pythonActiveLines : cur.javaActiveLines;
 
   // Compute stacked section offsets cleanly inside 640-wide SVG
   interface Section {
@@ -442,7 +447,7 @@ export function AlgoCanvasEngine({
 
           {/* Isometric SVG Stage */}
           <div
-            key={`${lesson.id}-${clamped}-${replayNonce}`}
+            key={`${lesson.id}-${replayNonce}`}
             className="bg-[var(--paper)] p-2 sm:p-3"
           >
             <svg
@@ -686,59 +691,78 @@ export function AlgoCanvasEngine({
           </span>
         </div>
 
-        {/* Synchronized Java <-> Python Code Card */}
+        {/* Synchronized Java / Python Code Card */}
         <LineCodeCard
-          langLabel={algoLang === "python" ? "Python 3" : "Java 17"}
+          langLabel={effectiveLang === "python" ? "Python 3" : "Java 17"}
           code={displayedCode}
           activeLines={activeLines}
           headerRight={
-            <div className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden">
-              <button
-                type="button"
-                onClick={() => onAlgoLangChange("java")}
-                className={`px-2 py-1 text-[10px] font-black transition-colors ${
-                  algoLang === "java"
-                    ? "bg-[var(--yellow)] text-[#111]"
-                    : "text-[var(--ink-2)] hover:bg-[var(--hover)]"
-                }`}
-              >
-                Java
-              </button>
-              <button
-                type="button"
-                onClick={() => onAlgoLangChange("python")}
-                className={`border-l-2 border-[var(--ink)] px-2 py-1 text-[10px] font-black transition-colors ${
-                  algoLang === "python"
-                    ? "bg-[var(--yellow)] text-[#111]"
-                    : "text-[var(--ink-2)] hover:bg-[var(--hover)]"
-                }`}
-              >
-                Python
-              </button>
-            </div>
+            lockedLang ? (
+              <Mark color={effectiveLang === "python" ? "yellow" : "blue"} className="!text-[10px]">
+                {effectiveLang === "python" ? "Python 3" : "Java 17"}
+              </Mark>
+            ) : (
+              <div className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => onAlgoLangChange("java")}
+                  className={`px-2 py-1 text-[10px] font-black transition-colors ${
+                    effectiveLang === "java"
+                      ? "bg-[var(--yellow)] text-[#111]"
+                      : "text-[var(--ink-2)] hover:bg-[var(--hover)]"
+                  }`}
+                >
+                  Java
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAlgoLangChange("python")}
+                  className={`border-l-2 border-[var(--ink)] px-2 py-1 text-[10px] font-black transition-colors ${
+                    effectiveLang === "python"
+                      ? "bg-[var(--yellow)] text-[#111]"
+                      : "text-[var(--ink-2)] hover:bg-[var(--hover)]"
+                  }`}
+                >
+                  Python
+                </button>
+              </div>
+            )
           }
           footer={
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold text-[var(--ink-2)]">
-                {algoLang === "java"
-                  ? "Test the equivalent Python code in browser WASM"
+                {effectiveLang === "java"
+                  ? "Execute & trace Java step logic in Live Console"
                   : "Run live with Pyodide WebAssembly"}
               </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="accent"
-                accentColor="mint"
-                onClick={() =>
-                  onOpenPythonSandbox(
-                    lesson.pythonRunnable || cur.pythonCode,
-                    algoLang === "java"
-                  )
-                }
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                Run Python Live &rarr;
-              </Button>
+              {effectiveLang === "java" && onOpenJavaSandbox ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="accent"
+                  accentColor="acid"
+                  onClick={() => onOpenJavaSandbox(cur.javaCode)}
+                >
+                  <Terminal className="h-3.5 w-3.5" />
+                  Run Java Live &rarr;
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="accent"
+                  accentColor="mint"
+                  onClick={() =>
+                    onOpenPythonSandbox(
+                      lesson.pythonRunnable || cur.pythonCode,
+                      effectiveLang === "java"
+                    )
+                  }
+                >
+                  <Terminal className="h-3.5 w-3.5" />
+                  Run Python Live &rarr;
+                </Button>
+              )}
             </div>
           }
         />
@@ -778,46 +802,52 @@ function renderBars(
         const style = BAR_COLORS[bar.accent ?? "acid"];
 
         return (
-          <g key={`${bar.label}-${idx}`} filter={`url(#${shadowId})`}>
-            {/* Front face */}
-            <rect
-              x={bx}
-              y={by}
-              width={barW}
-              height={bh}
-              fill={style.front}
-              stroke="var(--ink)"
-              strokeWidth="2"
-            />
-            {style.hatch && (
+          <g key={`${bar.label}-${idx}`}>
+            <g filter={`url(#${shadowId})`} className="learn-smooth">
+              {/* Front face */}
               <rect
                 x={bx}
                 y={by}
                 width={barW}
                 height={bh}
-                fill={`url(#${hatchId})`}
+                fill={style.front}
+                stroke="var(--ink)"
+                strokeWidth="2"
+                className="learn-smooth"
               />
-            )}
-            {/* Top isometric face */}
-            <polygon
-              points={`${bx},${by} ${bx + dx},${by - dy} ${bx + barW + dx},${by - dy} ${bx + barW},${by}`}
-              fill={style.top}
-              stroke="var(--ink)"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            {/* Right isometric side face */}
-            <polygon
-              points={`${bx + barW},${by} ${bx + barW + dx},${by - dy} ${bx + barW + dx},${baseY - dy} ${bx + barW},${baseY}`}
-              fill={style.side}
-              stroke="var(--ink)"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            {/* Unit label pill */}
+              {style.hatch && (
+                <rect
+                  x={bx}
+                  y={by}
+                  width={barW}
+                  height={bh}
+                  fill={`url(#${hatchId})`}
+                  className="learn-smooth"
+                />
+              )}
+              {/* Top isometric face */}
+              <polygon
+                points={`${bx},${by} ${bx + dx},${by - dy} ${bx + barW + dx},${by - dy} ${bx + barW},${by}`}
+                fill={style.top}
+                stroke="var(--ink)"
+                strokeWidth="2"
+                strokeLinejoin="round"
+                className="learn-smooth"
+              />
+              {/* Right isometric side face */}
+              <polygon
+                points={`${bx + barW},${by} ${bx + barW + dx},${by - dy} ${bx + barW + dx},${baseY - dy} ${bx + barW},${baseY}`}
+                fill={style.side}
+                stroke="var(--ink)"
+                strokeWidth="2"
+                strokeLinejoin="round"
+                className="learn-smooth"
+              />
+            </g>
+            {/* Unit label pill (outside shadow filter so glyphs stay razor-sharp) */}
             <text
               x={cx + dx * 0.4}
-              y={by - dy - 8}
+              y={by - dy - 10}
               textAnchor="middle"
               fill="var(--ink)"
               fontSize="11"
@@ -899,39 +929,42 @@ function renderCells(
         return slice.map((cell, cIdx) => {
           const x = startX + cIdx * (cellW + gap);
           const st = getCellStyle(cell.state);
+          const ptrYOffset = cIdx > 0 && slice[cIdx - 1]?.pointer ? -20 : 0;
           return (
             <g key={`${cell.idx}-${cIdx}`}>
               {cell.pointer && (
-                <g transform={`translate(${x + cellW / 2}, ${cellY - 26})`}>
-                  <rect
-                    x={-Math.max(22, cell.pointer.length * 4 + 8)}
-                    y="-2"
-                    width={Math.max(44, cell.pointer.length * 8 + 16)}
-                    height="18"
-                    rx="4"
-                    fill="#fa9387"
-                    stroke="var(--ink)"
-                    strokeWidth="1.5"
-                  />
-                  <text
-                    x="0"
-                    y="10"
-                    textAnchor="middle"
-                    fill="#111111"
-                    fontSize="10"
-                    fontWeight="900"
-                    fontFamily="ui-monospace, monospace"
-                  >
-                    {cell.pointer}
-                  </text>
-                  <line
-                    x1="0"
-                    y1="16"
-                    x2="0"
-                    y2="24"
-                    stroke="var(--ink)"
-                    strokeWidth="2"
-                  />
+                <g transform={`translate(${x + cellW / 2}, ${cellY - 26 + ptrYOffset})`}>
+                  <g className="learn-pop-in">
+                    <rect
+                      x={-Math.max(22, cell.pointer.length * 4 + 8)}
+                      y="-2"
+                      width={Math.max(44, cell.pointer.length * 8 + 16)}
+                      height="18"
+                      rx="4"
+                      fill="#fa9387"
+                      stroke="var(--ink)"
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x="0"
+                      y="10"
+                      textAnchor="middle"
+                      fill="#111111"
+                      fontSize="10"
+                      fontWeight="900"
+                      fontFamily="ui-monospace, monospace"
+                    >
+                      {cell.pointer}
+                    </text>
+                    <line
+                      x1="0"
+                      y1="16"
+                      x2="0"
+                      y2={24 - ptrYOffset}
+                      stroke="var(--ink)"
+                      strokeWidth="2"
+                    />
+                  </g>
                 </g>
               )}
 
@@ -1178,7 +1211,7 @@ function renderBuckets(
         const textFill = bucket.highlight ? "#111111" : "var(--ink)";
 
         return (
-          <g key={`${bucket.key}-${idx}`} filter={`url(#${shadowId})`}>
+          <g key={`${bucket.key}-${idx}`}>
             <rect
               x={x}
               y={y}
@@ -1188,6 +1221,8 @@ function renderBuckets(
               fill={bg}
               stroke="var(--ink)"
               strokeWidth="2"
+              filter={`url(#${shadowId})`}
+              className="learn-smooth"
             />
             {bucket.highlight && (
               <rect
@@ -1228,7 +1263,9 @@ function renderBuckets(
               fontWeight="900"
               fontFamily="ui-monospace, monospace"
             >
-              {bucket.key}
+              {bucket.key.length > (twoCols ? 13 : 24)
+                ? `${bucket.key.slice(0, twoCols ? 12 : 23)}…`
+                : bucket.key}
             </text>
             <text
               x={x + colW - 12}
@@ -1239,7 +1276,7 @@ function renderBuckets(
               fontWeight="800"
               fontFamily="ui-monospace, monospace"
             >
-              &rarr; {bucket.val}
+              &rarr; {String(bucket.val).length > (twoCols ? 13 : 24) ? `${String(bucket.val).slice(0, twoCols ? 12 : 23)}…` : bucket.val}
             </text>
           </g>
         );
@@ -1519,7 +1556,7 @@ function renderMatrix(
                     : "var(--ink)";
 
               return (
-                <g key={`cell-${rIdx}-${cIdx}`} filter={`url(#${shadowId})`}>
+                <g key={`cell-${rIdx}-${cIdx}`}>
                   <rect
                     x={x + 1}
                     y={y + 1}
@@ -1530,6 +1567,8 @@ function renderMatrix(
                     stroke="var(--ink)"
                     strokeWidth={cell.state === "active" || cell.state === "best" ? 2.2 : 1.5}
                     strokeDasharray={cell.state === "empty" ? "3 2" : undefined}
+                    filter={`url(#${shadowId})`}
+                    className="learn-smooth"
                   />
                   {cell.state === "active" && (
                     <rect
@@ -1588,7 +1627,7 @@ function renderBits(bits: AlgoBitView, startY: number, shadowId: string) {
           const isOne = bit === "1";
           const x = x0 + idx * (tileW + gap);
           return (
-            <g key={idx} filter={isOne ? `url(#${shadowId})` : undefined}>
+            <g key={idx}>
               <rect
                 x={x}
                 y={y}
@@ -1598,6 +1637,8 @@ function renderBits(bits: AlgoBitView, startY: number, shadowId: string) {
                 fill={isOne ? rowColor : "var(--surface-2)"}
                 stroke="var(--ink)"
                 strokeWidth={isOne ? 2 : 1.5}
+                filter={isOne ? `url(#${shadowId})` : undefined}
+                className="learn-smooth"
               />
               <text
                 x={x + tileW / 2}

@@ -2644,7 +2644,9 @@ lifecycle:
   ],
 };
 
-const TOOLS_TRACK: VisualTrack<AppliedVisualLesson> = {
+export const LEGACY_TOOLS_TRACK: Omit<VisualTrack<AppliedVisualLesson>, "id"> & {
+  id: "tools";
+} = {
   id: "tools",
   name: "Company Engineering Tools",
   tagline:
@@ -3889,10 +3891,9 @@ throw new Error("Sprint load failed");`,
 };
 
 export const APPLIED_INFRA_TRACKS: Record<
-  "backend" | "devops" | "tools",
+  "backend" | "devops",
   VisualTrack<AppliedVisualLesson>
 > = {
   backend: BACKEND_TRACK,
   devops: DEVOPS_TRACK,
-  tools: TOOLS_TRACK,
 };

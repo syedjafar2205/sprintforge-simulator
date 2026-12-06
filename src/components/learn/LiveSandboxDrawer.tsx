@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Play, RotateCcw, Sparkles, Terminal, Trash2, X } from "lucide-react";
 import {
+  runJavaInSandbox,
   runJavaScriptInSandbox,
   runPythonInPyodide,
   runSqlInBrowserWasm,
@@ -11,7 +12,7 @@ import {
 import { CodeEditorBox } from "../jellykit/CodeEditorBox";
 import { Button, Label, Mark } from "../jellykit/ui";
 
-export type SandboxLang = "python" | "sql" | "javascript";
+export type SandboxLang = "java" | "python" | "sql" | "javascript";
 
 export interface LiveSandboxDrawerProps {
   open: boolean;
@@ -53,6 +54,10 @@ export function LiveSandboxDrawer({
   } | null>(null);
 
   useEffect(() => {
+    setResult(null);
+  }, [lang, lessonTitle, defaultCode]);
+
+  useEffect(() => {
     if (!open) return;
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -69,6 +74,17 @@ export function LiveSandboxDrawer({
   async function executeCode(targetLang: SandboxLang, sourceCode: string) {
     setRunning(true);
     try {
+      if (targetLang === "java") {
+        const javaRes = await runJavaInSandbox(sourceCode, stdinText);
+        setResult({
+          ok: javaRes.ok,
+          output: javaRes.output,
+          runtimeLabel: "Java 17 Browser Console",
+          durationMs: javaRes.durationMs,
+        });
+        return;
+      }
+
       if (targetLang === "python") {
         const res: BrowserRunResult = await runPythonInPyodide(sourceCode, stdinText);
         setResult({
@@ -201,37 +217,12 @@ export function LiveSandboxDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
-          {/* Java Algo Helper Banner */}
-          {isJavaAlgoContext && pythonEquivalentCode && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] p-3 space-y-2 shadow-[var(--sh-sm)]">
-              <div className="flex items-start gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 mt-0.5" />
-                <div className="text-xs leading-snug">
-                  <p className="font-black">Viewing Java Algorithm?</p>
-                  <p className="font-semibold opacity-90">
-                    The browser sandbox runs Python (Pyodide), SQL (WASM), and JS/TS natively with zero server install. Run the equivalent Python implementation right here:
-                  </p>
-                </div>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                onClick={handleLoadAndRunPython}
-                disabled={running}
-                className="w-full sm:w-auto"
-              >
-                <Play className="h-3.5 w-3.5" />
-                Load &amp; Run Equivalent Python Live
-              </Button>
-            </div>
-          )}
-
           {/* Language Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
+                  ["java", "Java 17"],
                   ["python", "Python (Pyodide)"],
                   ["sql", "SQL (WASM)"],
                   ["javascript", "JS / TS (Worker)"],
@@ -263,6 +254,24 @@ export function LiveSandboxDrawer({
             </Button>
           </div>
 
+          {lang === "java" && isJavaAlgoContext && pythonEquivalentCode && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-[11px]">
+              <span className="font-bold text-[var(--ink-2)] flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                Java 17 Trace Console ready (preloaded with sample <code>nums</code> &amp; <code>target</code>).
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleLoadAndRunPython}
+                disabled={running}
+                className="!h-7 !text-[10.5px]"
+              >
+                Also Run in Python
+              </Button>
+            </div>
+          )}
+
           {lang === "sql" && (
             <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-[11px] font-mono text-[var(--ink-2)]">
               Pre-seeded tables: <strong>products</strong>(id, title, category, stock, price_paise), <strong>orders</strong>(id, user_id, product_id, total_paise, status), <strong>users</strong>(id, name, tier). Falls back to <code>/api/tools/sql</code> if offline.
@@ -280,14 +289,16 @@ export function LiveSandboxDrawer({
               placeholder={
                 lang === "sql"
                   ? "SELECT title, stock FROM products WHERE stock = 0;"
-                  : lang === "python"
-                    ? "print('Hello from Pyodide!')"
-                    : "console.log('Hello from JS Worker!');"
+                  : lang === "java"
+                    ? 'System.out.println("Hello Java 17!");'
+                    : lang === "python"
+                      ? "print('Hello from Pyodide!')"
+                      : "console.log('Hello from JS Worker!');"
               }
             />
           </div>
 
-          {lang === "python" && (
+          {(lang === "python" || lang === "java") && (
             <div className="space-y-1">
               <Label htmlFor="sandbox-stdin">Optional stdin (one line per input() call)</Label>
               <input

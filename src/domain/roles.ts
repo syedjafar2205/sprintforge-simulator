@@ -448,7 +448,7 @@ export function getLearnLinkForRole(roleId: RoleId): string {
     case "security":
       return "/learn?track=devops&phase=1";
     default:
-      return "/learn?track=tools&phase=1";
+      return "/learn?track=backend&phase=1";
   }
 }
 

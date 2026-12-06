@@ -5,6 +5,7 @@ import {
 } from "../../../../domain/security";
 import {
   flushPendingPgWrites,
+  getGroupWorkspace,
   getPrimaryGroupIdForStudent,
   getStudentDailyWorkspace,
   hydrateStoreFromPostgres,
@@ -24,9 +25,29 @@ export async function GET(request: Request) {
   const groupId = getPrimaryGroupIdForStudent(session.id);
   const sharedChannel = `squad:${groupId}:${channelKey}`;
   const messages = listSquadMessages(sharedChannel);
+  let teamMembers: Array<{ id: string; name: string; roleName: string }> = [];
+  if (groupId !== "open-cohort") {
+    try {
+      const gw = getGroupWorkspace(groupId);
+      teamMembers = gw.memberships
+        .filter((m) => m.phaseNumber === gw.group.currentPhase)
+        .map((m) => {
+          const u = gw.users.find((usr) => usr.id === m.userId);
+          return {
+            id: m.userId,
+            name: u?.name ?? m.userId,
+            roleName: m.roleId,
+          };
+        });
+    } catch {
+      // non-fatal
+    }
+  }
   return NextResponse.json({
     channelKey,
     groupId,
+    groupName: ws.activeGroupName,
+    teamMembersCount: teamMembers.length,
     roleName: ws.roleDef.name,
     projectName: ws.projectTrack.name,
     sprintNumber: ws.progress.sprintNumber,

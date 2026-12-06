@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Map, Menu, PanelLeftClose, PanelLeftOpen, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
 import { RoleLoopBrand } from "./RoleLoopLogo";
@@ -85,9 +85,30 @@ export function AppShell({
   const { triggerScreenLoad } = useScreenTransition();
   const [savedUser, setSavedUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  useEffect(() => {
+    try {
+      setSidebarHidden(localStorage.getItem("roleloop_sidebar_hidden") === "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function toggleDesktopSidebar() {
+    setSidebarHidden((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("roleloop_sidebar_hidden", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     setNavigating(false);
@@ -234,15 +255,17 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
-      {/* Desktop 248px Sidebar */}
-      <aside
-        className="hidden lg:block print:hidden shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
-        style={{ width: "var(--sidebar-width)" }}
-      >
-        <div className="sticky top-0 h-dvh overflow-y-auto overscroll-contain">
-          {sidebarContent}
-        </div>
-      </aside>
+      {/* Desktop 248px Sidebar (collapsible via top bar menu toggle) */}
+      {!sidebarHidden && (
+        <aside
+          className="hidden lg:block print:hidden shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
+          style={{ width: "var(--sidebar-width)" }}
+        >
+          <div className="sticky top-0 h-dvh overflow-y-auto overscroll-contain">
+            {sidebarContent}
+          </div>
+        </aside>
+      )}
 
       {/* Mobile & Tablet Drawer */}
       {mobileOpen && (
@@ -283,6 +306,19 @@ export function AppShell({
             >
               <Menu className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              onClick={toggleDesktopSidebar}
+              className="btn press hidden lg:inline-flex !h-9 !px-2.5 shrink-0"
+              aria-label={sidebarHidden ? "Show menu" : "Hide menu"}
+              title={sidebarHidden ? "Show menu" : "Hide menu"}
+            >
+              {sidebarHidden ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
             {pathname !== "/" && (
               <BackButton
                 fallbackHref={pathname === "/workspace" ? "/" : "/workspace"}
@@ -290,12 +326,13 @@ export function AppShell({
                 hideLabelOnMobile
               />
             )}
-            <Link href="/" className="sm:hidden inline-flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
-              <RoleLoopBrand size={22} compact />
+            <Link
+              href="/"
+              className={`${sidebarHidden ? "inline-flex" : "sm:hidden inline-flex"} items-center no-underline shrink-0`}
+              aria-label="RoleLoop Home"
+            >
+              <RoleLoopBrand size={22} compact={!sidebarHidden} />
             </Link>
-            <span className="label hidden lg:inline truncate max-w-[160px] xl:max-w-none">
-              {groupName}
-            </span>
             {activeRoleLabel && (
               <Mark color={activeRoleColor} className="hidden sm:inline-flex text-xs whitespace-nowrap shrink-0">
                 {activeRoleLabel}

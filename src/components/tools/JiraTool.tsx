@@ -196,7 +196,7 @@ export function JiraTool({
           </select>
         </div>
         <span className="text-[11px] font-semibold text-[#5E6C84]">
-          Sprint Velocity: {jiraPoints + companionTickets.reduce((a, b) => a + b.points, 0)} pts · Role: {roleLabel}
+          Sprint Velocity: {(jiraCol === "done" ? jiraPoints : 0) + companionTickets.filter((c) => c.col === "done").reduce((a, b) => a + b.points, 0)}/{jiraPoints + companionTickets.reduce((a, b) => a + b.points, 0)} pts Done · Role: {roleLabel}
         </span>
       </div>
 

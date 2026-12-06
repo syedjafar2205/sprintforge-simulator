@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
 import { BackButton } from "../../components/jellykit/BackButton";
+import { FlowBlueprintDiagram } from "../../components/flow/FlowBlueprintDiagram";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import type { ProjectTrack } from "../../domain/blueprints";
@@ -248,6 +249,20 @@ export default function SprintDeliveryFlowPage() {
           </Card>
         </div>
 
+        {/* Interactive 5-Stage Visual SDLC Architecture Blueprint */}
+        <FlowBlueprintDiagram
+          stages={SPRINT_FLOW_STAGES}
+          steps={steps}
+          activeStageNumber={stageFilter}
+          activeRoleId={activeStep.roleId}
+          studentRoleId={studentStep.roleId}
+          onSelectStage={(stNum) => {
+            setStageFilter(stNum);
+            const first = steps.find((s) => s.stageNumber === stNum);
+            if (first) setSelectedRoleId(first.roleId);
+          }}
+        />
+
         {/* Main 2-Pane Split: Left = Visual Stage Pipeline; Right = Sticky Handoff Inspector */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Pipeline Timeline */}
@@ -364,6 +379,35 @@ export default function SprintDeliveryFlowPage() {
               </div>
 
               <div className="space-y-2.5 text-xs">
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-2">
+                  <Label className="text-[10px]">Step Data-Flow Micro-Blueprint</Label>
+                  <div className="grid grid-cols-3 gap-1.5 items-center text-center">
+                    {activeStep.diagramNodes.map((node, i) => (
+                      <div
+                        key={node}
+                        className={`rounded border border-[var(--ink)] px-2 py-1.5 text-[10px] font-mono font-bold ${
+                          i === 0
+                            ? "bg-[var(--paper-2)]"
+                            : i === 1
+                              ? "bg-[var(--yellow)]/50 text-[#111]"
+                              : "bg-[var(--acid)]/50 text-[#111]"
+                        }`}
+                      >
+                        {i + 1}. {node}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#161B22] text-[#E6EDF3] p-3 space-y-1.5">
+                  <Label className="text-[10px] text-[#58A6FF]">
+                    Concrete Real-World Example · {activeStep.concreteExample.label}
+                  </Label>
+                  <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-[#AFF5B4] overflow-x-auto">
+                    {activeStep.concreteExample.snippet}
+                  </pre>
+                </div>
+
                 <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1">
                   <Label className="text-[10px]">1. Input Received (Upstream)</Label>
                   <p className="font-semibold text-[var(--ink)]">{activeStep.receivesFrom}</p>

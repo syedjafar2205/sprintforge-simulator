@@ -83,6 +83,7 @@ export function FigmaTool({
     "error"
   );
   const [inspectFormat, setInspectFormat] = useState<"css" | "tailwind">("tailwind");
+  const [showGridOverlay, setShowGridOverlay] = useState(false);
 
   const token = LAYER_TOKENS[selectedLayer];
   const frameWidthClass =
@@ -127,6 +128,15 @@ export function FigmaTool({
             className="rounded bg-[#3C3C3C] px-2 py-1 text-[11px]"
           >
             {figmaZoom}%
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowGridOverlay((v) => !v)}
+            className={`rounded px-2 py-1 text-[11px] font-bold ${
+              showGridOverlay ? "bg-[#A259FF] text-white" : "bg-[#3C3C3C] text-[#DDD]"
+            }`}
+          >
+            8px Grid
           </button>
         </div>
       </div>
@@ -178,12 +188,23 @@ export function FigmaTool({
         {/* Center Interactive Artboard */}
         <div className="lg:col-span-5 bg-[#191919] p-5 flex items-center justify-center overflow-x-auto">
           <div
-            className={`w-full ${frameWidthClass} rounded-md border-2 border-[#0D99FF] bg-[#F8F5EE] text-[#232321] overflow-hidden shadow-lg transition-transform`}
+            className={`relative w-full ${frameWidthClass} rounded-md border-2 border-[#0D99FF] bg-[#F8F5EE] text-[#232321] overflow-hidden shadow-lg transition-transform`}
             style={{
               transform: `scale(${figmaZoom / 100})`,
               transformOrigin: "center top",
             }}
           >
+            {showGridOverlay && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-10 opacity-30"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(to right, rgba(220,38,38,0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(220,38,38,0.28) 1px, transparent 1px)",
+                  backgroundSize: "8px 8px",
+                }}
+              />
+            )}
             <div
               onClick={() => setSelectedLayer("navbar")}
               className={`px-3 py-2.5 bg-white border-b border-[#D9D4C8] flex items-center justify-between cursor-pointer ${

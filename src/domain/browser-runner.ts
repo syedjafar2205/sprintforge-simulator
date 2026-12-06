@@ -2,6 +2,7 @@ export interface BrowserRunResult {
   ok: boolean;
   output: string;
   runtime: "js-worker" | "pyodide" | "fallback";
+  durationMs?: number;
 }
 
 /**
@@ -42,10 +43,11 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
 
     const workerSource = `
       self.onmessage = async function(e) {
+        const startTime = performance.now();
         const logs = [];
         const formatArg = (a) => {
           if (typeof a === 'object' && a !== null) {
-            try { return JSON.stringify(a); } catch { return String(a); }
+            try { return JSON.stringify(a, null, 2); } catch { return String(a); }
           }
           return String(a);
         };
@@ -54,6 +56,13 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
           info: (...args) => logs.push(args.map(formatArg).join(' ')),
           error: (...args) => logs.push('ERROR: ' + args.map(formatArg).join(' ')),
           warn: (...args) => logs.push('WARN: ' + args.map(formatArg).join(' ')),
+          table: (rows) => {
+            if (Array.isArray(rows)) {
+              logs.push(rows.map((r, i) => '[' + i + '] ' + formatArg(r)).join('\\n'));
+            } else {
+              logs.push(formatArg(rows));
+            }
+          },
         };
         const Response = {
           json: (body, init) => ({ status: (init && init.status) || 200, body })
@@ -63,9 +72,11 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
           const fn = new AsyncFunction('console', 'Response', e.data);
           const ret = await fn(console, Response);
           if (ret !== undefined) logs.push(formatArg(ret));
-          self.postMessage({ ok: true, output: logs.join('\\n') || '(Executed cleanly — no console output)' });
+          const durationMs = Math.max(1, Math.round(performance.now() - startTime));
+          self.postMessage({ ok: true, output: logs.join('\\n') || '(Executed cleanly — no console output)', durationMs });
         } catch (err) {
-          self.postMessage({ ok: false, output: (err && err.message) ? String(err.message) : String(err) });
+          const durationMs = Math.max(1, Math.round(performance.now() - startTime));
+          self.postMessage({ ok: false, output: (err && err.message) ? String(err.message) : String(err), durationMs });
         }
       };
     `;
@@ -84,7 +95,7 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
       });
     }, 2000);
 
-    worker.onmessage = (ev: MessageEvent<{ ok: boolean; output: string }>) => {
+    worker.onmessage = (ev: MessageEvent<{ ok: boolean; output: string; durationMs?: number }>) => {
       clearTimeout(timer);
       worker.terminate();
       URL.revokeObjectURL(url);
@@ -92,6 +103,7 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
         ok: ev.data.ok,
         output: ev.data.output,
         runtime: "js-worker",
+        durationMs: ev.data.durationMs,
       });
     };
 
@@ -150,7 +162,11 @@ async function getPyodide(): Promise<PyodideInstance | null> {
  * Executes real Python in WebAssembly (Pyodide) inside the student's browser.
  * Falls back cleanly if offline/CDN-blocked.
  */
-export async function runPythonInPyodide(code: string): Promise<BrowserRunResult> {
+export async function runPythonInPyodide(
+  code: string,
+  stdinText?: string
+): Promise<BrowserRunResult> {
+  const start = typeof performance !== "undefined" ? performance.now() : Date.now();
   try {
     const pyodide = await getPyodide();
     if (!pyodide) {
@@ -165,21 +181,33 @@ export async function runPythonInPyodide(code: string): Promise<BrowserRunResult
     pyodide.setStdout({ batched: (msg) => lines.push(msg) });
     pyodide.setStderr({ batched: (msg) => lines.push(`STDERR: ${msg}`) });
 
-    await pyodide.runPythonAsync(code);
+    const stdinLines = (stdinText ?? "").split(/\r?\n/);
+    const prelude = `import builtins\n_rl_inputs = ${JSON.stringify(stdinLines)}\ndef _rl_input(prompt=""):\n  if prompt: print(prompt, end="")\n  return _rl_inputs.pop(0) if _rl_inputs else ""\nbuiltins.input = _rl_input\n`;
+    await pyodide.runPythonAsync(`${prelude}\n${code}`);
+    const durationMs = Math.max(
+      1,
+      Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - start)
+    );
     return {
       ok: true,
       output: lines.join("\n") || "(Executed cleanly in Pyodide Python 3.12)",
       runtime: "pyodide",
+      durationMs,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const durationMs = Math.max(
+      1,
+      Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - start)
+    );
     if (msg.includes("CDN unavailable")) {
-      return { ok: false, output: msg, runtime: "fallback" };
+      return { ok: false, output: msg, runtime: "fallback", durationMs };
     }
     return {
       ok: false,
       output: msg,
       runtime: "pyodide",
+      durationMs,
     };
   }
 }

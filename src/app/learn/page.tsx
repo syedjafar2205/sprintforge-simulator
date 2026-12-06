@@ -560,24 +560,24 @@ function LearningHubContent() {
   return (
     <AppShell groupName="Zero-to-Hero Academy" phaseNumber={phase.phaseNumber} sprintNumber={1}>
       <div className="space-y-6">
-        {/* Hero */}
-        <Card variant="accent" accentColor="yellow" className="p-4 sm:p-6 space-y-2.5 sm:space-y-3">
+        {/* Compact Hero (keeps lessons & IDE above the fold) */}
+        <Card variant="accent" accentColor="yellow" className="p-3.5 sm:p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-2">
-              <Mark color="surface">10 Phases · {totalTopicsCount} Topics</Mark>
-              <Mark color="acid">Zero Installation Needed</Mark>
-              <Mark color="blue">All Languages &amp; MNC Tools</Mark>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              <Mark color="surface">10 Tracks · {totalTopicsCount} Topics</Mark>
+              <Mark color="acid">Zero Install</Mark>
               <Mark color="mint">
                 {completedIds.length} / {totalTopicsCount} Mastered
               </Mark>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"
                 size="sm"
                 variant={showReviewQueue ? "accent" : "default"}
                 accentColor="coral"
                 onClick={() => setShowReviewQueue((v) => !v)}
+                className="!h-8 text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Review Queue ({missedQueueItems.length})
@@ -587,54 +587,48 @@ function LearningHubContent() {
                 size="sm"
                 variant={showCheatSheet ? "primary" : "default"}
                 onClick={() => setShowCheatSheet((v) => !v)}
+                className="!h-8 text-xs"
               >
                 <FileCode2 className="h-3.5 w-3.5" />
-                {showCheatSheet ? "Hide Cheat Sheet" : "MNC Quick Cheat Sheet"}
+                {showCheatSheet ? "Hide Cheat Sheet" : "MNC Cheat Sheet"}
               </Button>
             </div>
           </div>
-          <h1 className="display text-2xl sm:text-3xl">
-            Zero-to-Hero Tech, AI &amp; Tooling Academy
-          </h1>
-          <p className="text-sm font-medium text-[var(--ink-2)]">
-            {track.tagline}. Search all {totalTopicsCount} lessons below, inspect
-            architecture blueprints &amp; diagrams, and run live code directly in your browser.
-          </p>
-
-          {/* Balanced Search + Quick Action Strip (zero empty gaps on desktop/mobile) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center pt-1">
-            <div className="relative lg:col-span-8">
-              <Search className="h-4 w-4 text-[var(--ink-2)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search all ${totalTopicsCount} topics (e.g., EXPLAIN, RAG, XSS, Binary Search, Docker)...`}
-                className="w-full h-10 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] pl-9 pr-9 text-xs font-semibold text-[var(--ink)]"
-                aria-label="Search all academy topics"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-2)] hover:text-[var(--ink)]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="headline sm:display text-xl sm:text-2xl leading-tight">
+                Zero-to-Hero Tech, AI &amp; Tooling Academy
+              </h1>
+              <p className="text-xs font-medium text-[var(--ink-2)] truncate">
+                {track.tagline} · Interactive visual blueprints, bug drills &amp; browser IDE.
+              </p>
             </div>
-            <div className="lg:col-span-4 grid grid-cols-2 gap-2">
-              <Link href="/playground" className="btn press !h-10 text-xs justify-center">
+            <div className="flex flex-col sm:flex-row gap-2 lg:w-[460px] shrink-0">
+              <div className="relative flex-1 min-w-0">
+                <Search className="h-3.5 w-3.5 text-[var(--ink-2)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={`Search all ${totalTopicsCount} lessons (RAG, EXPLAIN, XSS)...`}
+                  className="w-full h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] pl-8 pr-8 text-xs font-semibold text-[var(--ink)]"
+                  aria-label="Search all academy topics"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <Link href="/playground" className="btn press !h-9 text-xs justify-center shrink-0">
                 <FileCode2 className="h-3.5 w-3.5 shrink-0" />
                 <span>30 OA Judges</span>
               </Link>
-              <BackButton
-                fallbackHref="/workspace"
-                label="Back to Work"
-                variant="primary"
-                className="!h-10 w-full justify-center"
-              />
             </div>
           </div>
 
@@ -851,14 +845,15 @@ function LearningHubContent() {
           </Card>
         )}
 
-        {/* Balanced 5x2 Desktop / 2x5 Mobile Grid for All 10 Tracks (zero uneven gap) */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+        {/* Compact 10-Track Pill Strip (eliminates tall vertical gap above lessons) */}
+        <div className="flex flex-wrap gap-1.5">
           {ACADEMY_TRACKS.map((t) => (
             <Button
               key={t.id}
+              size="sm"
               variant={trackId === t.id ? "primary" : "default"}
               onClick={() => selectTrack(t.id)}
-              className="w-full justify-center text-center !h-auto min-h-[42px] py-2 px-3 text-xs leading-tight"
+              className="!h-8 !px-2.5 text-[11px] font-bold"
             >
               {t.name}
             </Button>

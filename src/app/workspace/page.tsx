@@ -80,6 +80,8 @@ interface DailyWorkspacePayload {
     message: string;
     artifactSnippet: string;
   };
+  activeGroupId?: string;
+  activeGroupName?: string;
   canChooseRole: boolean;
   rolesCoveredCount: number;
 }
@@ -145,6 +147,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [tierFilter, setTierFilter] = useState<
     "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
+  const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
   const [toolState, setToolState] = useState<{
     jiraCol?: string;
     jiraPriority?: string;
@@ -205,27 +208,9 @@ function StrictRoleDailyWorkspaceContent() {
           : null);
       selectTaskAndDefaultSubItem(firstActionable);
 
-      let resolvedGroupId = "group-alpha";
-      try {
-        const groupsRes = await fetch("/api/groups");
-        if (groupsRes.ok) {
-          const groupsJson = (await groupsRes.json()) as {
-            groups?: Array<{
-              id: string;
-              memberships?: Array<{ userId: string }>;
-            }>;
-          };
-          const matched =
-            groupsJson.groups?.find((g) =>
-              g.memberships?.some((m) => m.userId === currentUserId)
-            ) ?? groupsJson.groups?.[0];
-          if (matched?.id) {
-            resolvedGroupId = matched.id;
-          }
-        }
-      } catch {
-        // fallback to default group-alpha
-      }
+      const resolvedGroupId = json.activeGroupId && json.activeGroupId !== "open-cohort"
+        ? json.activeGroupId
+        : "group-open-1";
       setActiveGroupId(resolvedGroupId);
 
       const gRes = await fetch(`/api/sprints?groupId=${encodeURIComponent(resolvedGroupId)}`);
@@ -526,12 +511,7 @@ function StrictRoleDailyWorkspaceContent() {
             <span className="hidden min-[440px]:inline">Next Day</span>
             <span className="hidden xl:inline">(Day {dailyState.currentCalendarDay}/14)</span>
           </Button>
-        ) : (
-          <Mark color="surface" className="hidden sm:inline-flex whitespace-nowrap shrink-0">
-            <CalendarDays className="h-3 w-3 shrink-0" />
-            <span>Day {dailyState.currentCalendarDay}/14</span>
-          </Mark>
-        )
+        ) : null
       }
     >
       <div className="space-y-6">
@@ -699,6 +679,8 @@ function StrictRoleDailyWorkspaceContent() {
 
         {viewTab === "standups" ? (
           <StandupPanel
+            groupId={activeGroupId}
+            groupName={data.activeGroupName ?? "Active Squad"}
             sprintId={activeSprintId}
             standups={standups}
             users={squadUsers}
@@ -712,8 +694,8 @@ function StrictRoleDailyWorkspaceContent() {
             roleName={roleDef.name}
             sprintNumber={progress.sprintNumber}
             taskTitle={
-              selectedTask?.title ??
               dailyState.todayTask?.title ??
+              selectedTask?.title ??
               "Sprint Deliverable"
             }
           />
@@ -845,10 +827,41 @@ function StrictRoleDailyWorkspaceContent() {
                         ))}
                       </div>
                     )}
+                    {expandedProjNum === item.projectNumber && (
+                      <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] p-2.5 space-y-1.5 text-[11px]">
+                        <p className="font-extrabold text-[var(--ink)]">
+                          5-Sprint Production Breakdown ({item.assignedRoleName})
+                        </p>
+                        <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-2)]">
+                          <li><strong>Sprint 1:</strong> BRD edge rules, API schema &amp; PostgreSQL indexes</li>
+                          <li><strong>Sprint 2:</strong> Core implementation + HTTP 400 validation guards</li>
+                          <li><strong>Sprint 3:</strong> OWASP security checks, mobile 360px &amp; error UX</li>
+                          <li><strong>Sprint 4:</strong> Manual &amp; Playwright CI E2E regression suite</li>
+                          <li><strong>Sprint 5:</strong> Sentry monitoring, release cutover &amp; STAR interview</li>
+                        </ul>
+                      </div>
+                    )}
                   </div>
-                  <div className="pt-2 border-t border-[var(--line-soft)] flex justify-between text-[10px] font-mono">
+                  <div className="pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
                     <span>Role: {item.assignedRoleName}</span>
-                    <span>5 Sprints · 10 Days</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedProjNum((prev) =>
+                            prev === item.projectNumber ? null : item.projectNumber
+                          )
+                        }
+                        className="font-bold text-[var(--accent)] underline"
+                      >
+                        {expandedProjNum === item.projectNumber ? "Hide Sprints" : "5-Sprint Plan"}
+                      </button>
+                      {item.status === "active" && (
+                        <Link href="/flow" className="font-bold underline">
+                          Flow →
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </Card>
               ))}

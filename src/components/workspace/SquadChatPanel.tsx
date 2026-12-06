@@ -76,28 +76,46 @@ export function SquadChatPanel({
 
   const [messages, setMessages] = useState<ChatMessage[]>(defaultMessages);
   const [groupId, setGroupId] = useState<string>("squad");
+  const [groupName, setGroupName] = useState<string>("Open Cohort");
+  const [teamMembersCount, setTeamMembersCount] = useState<number>(0);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [askBotOnSend, setAskBotOnSend] = useState(false);
 
+  async function syncChat() {
+    try {
+      const r = await fetch(`/api/workspace/chat?channel=${encodeURIComponent(channelKey)}`);
+      if (!r.ok) return;
+      const d = (await r.json()) as {
+        groupId?: string;
+        groupName?: string;
+        teamMembersCount?: number;
+        messages?: SquadMessage[];
+      };
+      if (d.groupId) setGroupId(d.groupId);
+      if (d.groupName) setGroupName(d.groupName);
+      if (typeof d.teamMembersCount === "number") setTeamMembersCount(d.teamMembersCount);
+      setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+      if (d.messages && d.messages.length > 0) {
+        setMessages([...defaultMessages, ...d.messages.map(mapStoredMessage)]);
+      } else {
+        setMessages(defaultMessages);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
-    async function syncChat() {
-      try {
-        const r = await fetch(`/api/workspace/chat?channel=${encodeURIComponent(channelKey)}`);
-        if (!r.ok || cancelled) return;
-        const d = (await r.json()) as { groupId?: string; messages?: SquadMessage[] };
-        if (d.groupId) setGroupId(d.groupId);
-        if (d.messages && d.messages.length > 0 && !cancelled) {
-          setMessages([...defaultMessages, ...d.messages.map(mapStoredMessage)]);
-        }
-      } catch {
-        // Non-fatal
-      }
+    async function pollTick() {
+      if (cancelled) return;
+      await syncChat();
     }
-    void syncChat();
+    void pollTick();
     const poll = setInterval(() => {
-      void syncChat();
+      void pollTick();
     }, 5000);
     return () => {
       cancelled = true;
@@ -151,11 +169,17 @@ export function SquadChatPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
         <div className="flex flex-wrap items-center gap-2">
           <MessageSquare className="h-4 w-4" />
-          <Label>Multiplayer Squad Channel · #{channelKey}</Label>
+          <Label>Squad Channel · #{channelKey}</Label>
           <Mark color="cyan" className="text-[10px]">
             <Users className="h-3 w-3" />
-            Live Sync ({groupId})
+            {groupName}
+            {teamMembersCount > 0 ? ` (${teamMembersCount} Members)` : ` (${groupId})`}
           </Mark>
+          {lastSyncedAt && (
+            <span className="text-[10px] font-mono text-[var(--ink-3)]">
+              Synced {lastSyncedAt}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Button

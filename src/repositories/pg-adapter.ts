@@ -108,7 +108,9 @@ function getPool(): Pool | null {
     globalForPg.__sprintforgePgPool = new Pool({
       connectionString: url,
       ssl,
-      max: 8,
+      max: 15,
+      idleTimeoutMillis: 15_000,
+      connectionTimeoutMillis: 5_000,
     });
   }
   return globalForPg.__sprintforgePgPool;
@@ -172,10 +174,24 @@ async function ensureTables(pool: Pool): Promise<void> {
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS sf_standups (
+          id TEXT PRIMARY KEY,
+          sprint_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_notifications (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
         CREATE INDEX IF NOT EXISTS idx_sf_users_email ON sf_users(email);
         CREATE INDEX IF NOT EXISTS idx_sf_squad_messages_channel ON sf_squad_messages(channel_key, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_interview_requests_inst ON sf_interview_requests(institution_code, created_at);
-        CREATE INDEX IF NOT EXISTS idx_sf_interview_scores_user ON sf_interview_scores(user_id, created_at);`
+        CREATE INDEX IF NOT EXISTS idx_sf_interview_scores_user ON sf_interview_scores(user_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_sf_standups_sprint ON sf_standups(sprint_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_sf_notifications_user ON sf_notifications(user_id, created_at);`
       )
       .then(() => undefined)
       .catch((err) => {
@@ -329,6 +345,38 @@ export async function upsertNormalizedToolWorkspace(ws: StudentToolWorkspace): P
   }
 }
 
+export async function upsertNormalizedStandup(st: Standup): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_standups (id, sprint_id, data, created_at)
+       VALUES ($1, $2, $3::jsonb, $4::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
+      [st.id, st.sprintId, JSON.stringify(encryptAtRest(st)), st.createdAt]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedNotification(notif: AppNotification): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_notifications (id, user_id, data, created_at)
+       VALUES ($1, $2, $3::jsonb, $4::timestamptz)
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+      [notif.id, notif.userId, JSON.stringify(encryptAtRest(notif)), notif.createdAt]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
 export type PostgresLoadResult =
   | { status: "ok"; state: PersistedStoreShape }
   | { status: "empty" }
@@ -349,6 +397,8 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
       ireqRes,
       iscoreRes,
       toolRes,
+      standupRes,
+      notifRes,
     ] = await Promise.all([
       pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`),
       pool.query<{ data: unknown }>(`SELECT data FROM sf_users`),
@@ -361,6 +411,8 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
       pool.query<{ data: unknown }>(`SELECT data FROM sf_interview_requests ORDER BY created_at DESC`),
       pool.query<{ data: unknown }>(`SELECT data FROM sf_interview_scores ORDER BY created_at DESC`),
       pool.query<{ user_id: string; data: unknown }>(`SELECT user_id, data FROM sf_tool_workspaces`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_standups ORDER BY created_at ASC`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_notifications ORDER BY created_at ASC`),
     ]);
 
     if (instRes.rows.length === 0 && usersRes.rows.length === 0) {
@@ -399,6 +451,8 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
     const normalizedMessages = msgRes.rows.map((r) => decryptAtRest<SquadMessage>(r.data));
     const normalizedRequests = ireqRes.rows.map((r) => decryptAtRest<InterviewRequest>(r.data));
     const normalizedScores = iscoreRes.rows.map((r) => decryptAtRest<InterviewScoreRecord>(r.data));
+    const normalizedStandups = standupRes.rows.map((r) => decryptAtRest<Standup>(r.data));
+    const normalizedNotifs = notifRes.rows.map((r) => decryptAtRest<AppNotification>(r.data));
     const normalizedTools: Record<string, StudentToolWorkspace> = {};
     for (const row of toolRes.rows) {
       normalizedTools[row.user_id] = decryptAtRest<StudentToolWorkspace>(row.data);
@@ -415,10 +469,16 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
         stories: (colMap.get("stories") as Story[]) ?? [],
         subtasks: (colMap.get("subtasks") as Subtask[]) ?? [],
         artifacts: (colMap.get("artifacts") as SubtaskArtifact[]) ?? [],
-        standups: (colMap.get("standups") as Standup[]) ?? [],
+        standups:
+          normalizedStandups.length > 0
+            ? normalizedStandups
+            : (colMap.get("standups") as Standup[]) ?? [],
         feedbacks: (colMap.get("feedbacks") as MentorFeedback[]) ?? [],
         studentProgress,
-        notifications: (colMap.get("notifications") as AppNotification[]) ?? [],
+        notifications:
+          normalizedNotifs.length > 0
+            ? normalizedNotifs
+            : (colMap.get("notifications") as AppNotification[]) ?? [],
         instituteApplications:
           (colMap.get("instituteApplications") as InstituteApplication[]) ?? [],
         squadMessages:

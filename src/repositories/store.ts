@@ -12,7 +12,9 @@ import {
   saveStudentProgressRow,
   upsertNormalizedInterviewRequest,
   upsertNormalizedInterviewScore,
+  upsertNormalizedNotification,
   upsertNormalizedSquadMessage,
+  upsertNormalizedStandup,
   upsertNormalizedToolWorkspace,
 } from "./pg-adapter";
 import {
@@ -507,7 +509,15 @@ export function pushNotification(
     read: false,
     createdAt: new Date().toISOString(),
   };
-  state.notifications = [notif, ...(state.notifications ?? [])].slice(0, 50);
+  const otherNotifs = (state.notifications ?? []).filter((n) => n.userId !== userId);
+  const userNotifs = [
+    notif,
+    ...(state.notifications ?? []).filter((n) => n.userId === userId),
+  ].slice(0, 20);
+  state.notifications = [...userNotifs, ...otherNotifs].slice(0, 5000);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedNotification(notif));
+  }
   persistState(state);
   return notif;
 }
@@ -569,8 +579,10 @@ function buildSquadFlowArtifacts(
     .reverse()
     .find(
       (t) =>
-        t.status === "completed" ||
-        t.subItems.some((si) => si.status === "completed" && si.submittedPayload)
+        !t.isWeekend &&
+        !/^(saturday|sunday)\s+off$/i.test(t.title) &&
+        (t.status === "completed" ||
+          t.subItems.some((si) => si.status === "completed" && si.submittedPayload))
     );
   if (ownCompleted) {
     const subWithPayload = [...ownCompleted.subItems]
@@ -626,6 +638,8 @@ function buildSquadFlowArtifacts(
           .find(
             (t) =>
               t.roleId === mem.roleId &&
+              !t.isWeekend &&
+              !/^(saturday|sunday)\s+off$/i.test(t.title) &&
               (t.status === "completed" ||
                 t.subItems.some((si) => si.status === "completed"))
           )
@@ -716,6 +730,8 @@ export function getStudentDailyWorkspace(userId: string) {
   );
 
   const squadFlowArtifacts = buildSquadFlowArtifacts(state, user, progress);
+  const activeGroupId = getPrimaryGroupIdForStudent(userId);
+  const activeGroupObj = state.groups.find((g) => g.id === activeGroupId);
 
   return {
     user,
@@ -727,6 +743,8 @@ export function getStudentDailyWorkspace(userId: string) {
     roadmap,
     liveEvent,
     squadFlowArtifacts,
+    activeGroupId,
+    activeGroupName: squadFlowArtifacts.groupName ?? activeGroupObj?.name ?? "Open Cohort",
     canChooseRole: Boolean(user.isSandboxTester) || canChooseRoleFreely(progress),
     rolesCoveredCount: Math.min(14, progress.completedProjectsCount + 1),
   };
@@ -1607,6 +1625,9 @@ export function addStandup(input: Omit<Standup, "id" | "createdAt">): Standup {
     createdAt: new Date().toISOString(),
   };
   state.standups.push(standup);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedStandup(standup));
+  }
   return standup;
 }
 
@@ -1730,15 +1751,6 @@ export function getPortfolioByUsername(githubUsername: string) {
   const completedSubtasks = userSubtasks.filter((s) => s.status === "done");
   const fallbackCount = completedSubtasks.filter((s) => s.isFallbackSimulated).length;
   const realCount = completedSubtasks.length - fallbackCount;
-  const reliabilityScore =
-    completedSubtasks.length === 0
-      ? 100
-      : Math.round((realCount / completedSubtasks.length) * 100);
-
-  const hashPayload = `${user.id}:${user.githubUsername}:${completedSubtasks.length}:${memberships.length}`;
-  const verificationHash =
-    "PROOF-" +
-    crypto.createHash("sha256").update(hashPayload).digest("hex").slice(0, 12).toUpperCase();
 
   const userSubtaskIds = new Set(userSubtasks.map((s) => s.id));
   const feedbacks = state.feedbacks.filter((f) => userSubtaskIds.has(f.subtaskId));
@@ -1750,8 +1762,10 @@ export function getPortfolioByUsername(githubUsername: string) {
   const dailyDeliverables = (prog?.tasks ?? [])
     .filter(
       (t) =>
-        t.status === "completed" ||
-        t.subItems.some((si) => si.status === "completed")
+        !t.isWeekend &&
+        !/^(saturday|sunday)\s+off$/i.test(t.title) &&
+        (t.status === "completed" ||
+          t.subItems.some((si) => si.status === "completed"))
     )
     .map((t) => {
       const coreItem = t.subItems[0];
@@ -1776,9 +1790,31 @@ export function getPortfolioByUsername(githubUsername: string) {
       };
     });
 
+  const nonWeekendTasks = (prog?.tasks ?? []).filter((t) => !t.isWeekend);
+  const missedCount = nonWeekendTasks.filter((t) => t.status === "missed").length;
+  const oaPassedCount = (state.toolWorkspaces?.[user.id]?.oaResults ?? []).filter(
+    (r) => r.passed === r.total
+  ).length;
   const studentInterviews = (state.interviewScores ?? []).filter(
     (r) => r.userId === user.id
   );
+
+  const reliabilityScore =
+    completedSubtasks.length > 0
+      ? Math.round((realCount / completedSubtasks.length) * 100)
+      : dailyDeliverables.length > 0
+        ? Math.round(
+            (dailyDeliverables.length / Math.max(1, dailyDeliverables.length + missedCount)) * 100
+          )
+        : oaPassedCount > 0 || studentInterviews.length > 0
+          ? 100
+          : 0;
+
+  const hashPayload = `${user.id}:${user.githubUsername}:${completedSubtasks.length}:${dailyDeliverables.length}:${memberships.length}`;
+  const verificationHash =
+    "PROOF-" +
+    crypto.createHash("sha256").update(hashPayload).digest("hex").slice(0, 12).toUpperCase();
+
   const interviewAverageScore =
     studentInterviews.length === 0
       ? null
@@ -1790,10 +1826,6 @@ export function getPortfolioByUsername(githubUsername: string) {
   const publicUser = { ...user };
   delete (publicUser as Partial<User>).passwordHash;
   publicUser.email = "";
-
-  const oaPassedCount = (state.toolWorkspaces?.[user.id]?.oaResults ?? []).filter(
-    (r) => r.passed === r.total
-  ).length;
 
   return {
     user: publicUser,

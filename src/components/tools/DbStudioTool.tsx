@@ -115,17 +115,30 @@ export function DbStudioTool({
                 <div key={tbl.name} className="rounded border border-[#30363D] bg-[#161B22] p-2.5">
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-bold text-[#58A6FF]">{tbl.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const q = `SELECT * FROM ${tbl.name} LIMIT 10;`;
-                        setSqlQuery(q);
-                        onRunSql(q);
-                      }}
-                      className="text-[10px] font-bold text-[#3FB950] underline"
-                    >
-                      SELECT *
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const q = `EXPLAIN ANALYZE SELECT * FROM ${tbl.name} LIMIT 10;`;
+                          setSqlQuery(q);
+                          onRunSql(q);
+                        }}
+                        className="text-[10px] font-bold text-[#D29922] underline"
+                      >
+                        EXPLAIN
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const q = `SELECT * FROM ${tbl.name} LIMIT 10;`;
+                          setSqlQuery(q);
+                          onRunSql(q);
+                        }}
+                        className="text-[10px] font-bold text-[#3FB950] underline"
+                      >
+                        SELECT *
+                      </button>
+                    </div>
                   </div>
                   <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-[#8B949E]">
                     {tbl.cols.map((c) => (
@@ -218,7 +231,9 @@ export function DbStudioTool({
                 <span className={sqlResult.error ? "text-[#FFA198]" : "text-[#3FB950]"}>
                   {sqlResult.error ? sqlResult.error : sqlResult.plan ?? "Executed cleanly"}
                 </span>
-                <span className="text-[#D29922]">Latency: {sqlResult.latency}</span>
+                <span className="text-[#D29922]">
+                  {sqlResult.rows.length} row(s) · Latency: {sqlResult.latency}
+                </span>
               </div>
               {sqlResult.rows.length > 0 && (
                 <div className="overflow-x-auto max-h-56">

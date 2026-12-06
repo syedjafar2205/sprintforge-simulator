@@ -6,6 +6,7 @@ import {
   BookmarkPlus,
   CheckCircle2,
   Code2,
+  Copy,
   Eye,
   Play,
   RotateCcw,
@@ -126,7 +127,9 @@ export default function ZeroInstallPlaygroundPage() {
     html: STARTERS.html.code,
   });
   const [running, setRunning] = useState(false);
-  const [output, setOutput] = useState<{ ok: boolean; text: string } | null>(null);
+  const [output, setOutput] = useState<{ ok: boolean; text: string; durationMs?: number } | null>(null);
+  const [stdinInput, setStdinInput] = useState("");
+  const [copiedOutput, setCopiedOutput] = useState(false);
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop">("mobile");
   const [snippetTitle, setSnippetTitle] = useState("");
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
@@ -338,11 +341,11 @@ export default function ZeroInstallPlaygroundPage() {
       }
       if (lang === "js") {
         const jsRes = await runJavaScriptInSandbox(currentCode);
-        setOutput({ ok: jsRes.ok, text: jsRes.output });
+        setOutput({ ok: jsRes.ok, text: jsRes.output, durationMs: jsRes.durationMs });
         return;
       }
-      const pyRes = await runPythonInPyodide(currentCode);
-      setOutput({ ok: pyRes.ok, text: pyRes.output });
+      const pyRes = await runPythonInPyodide(currentCode, stdinInput);
+      setOutput({ ok: pyRes.ok, text: pyRes.output, durationMs: pyRes.durationMs });
     } finally {
       setRunning(false);
     }
@@ -613,6 +616,22 @@ export default function ZeroInstallPlaygroundPage() {
               />
             </div>
 
+            {lang === "python" && !oaMode && (
+              <div className="space-y-1">
+                <Label htmlFor="pg-stdin" className="text-[10px]">
+                  Optional Stdin Queue (for Python input() calls, one line per prompt)
+                </Label>
+                <textarea
+                  id="pg-stdin"
+                  rows={2}
+                  value={stdinInput}
+                  onChange={(e) => setStdinInput(e.target.value)}
+                  placeholder="Optional: line 1 for first input(), line 2 for second..."
+                  className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 font-mono text-xs"
+                />
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="primary"
@@ -681,7 +700,41 @@ export default function ZeroInstallPlaygroundPage() {
               </Card>
             ) : (
               <Card className="p-4 space-y-2">
-                <Label>Live Console Output</Label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Label>Live Console Output</Label>
+                    {output?.durationMs !== undefined && (
+                      <Mark color="surface" className="text-[10px] font-mono">
+                        {output.durationMs}ms
+                      </Mark>
+                    )}
+                  </div>
+                  {output && (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(output.text);
+                          setCopiedOutput(true);
+                          setTimeout(() => setCopiedOutput(false), 1500);
+                        }}
+                        className="!h-7 !px-2 text-[10px]"
+                      >
+                        <Copy className="h-3 w-3" />
+                        {copiedOutput ? "Copied!" : "Copy"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setOutput(null)}
+                        className="!h-7 !px-2 text-[10px]"
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                  )}
+                </div>
                 <pre
                   className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 text-xs font-mono min-h-[220px] max-h-[360px] overflow-auto whitespace-pre-wrap ${
                     output === null

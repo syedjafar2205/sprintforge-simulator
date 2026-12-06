@@ -153,13 +153,21 @@ export default async function PortfolioPage({
         <Card className="p-5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label>ATS Resume Bullets (Auto-Built from Verified Sprints)</Label>
-            <Mark color="mint">Zero Hallucinations · 100% Verified</Mark>
+            <Mark color={resumeBullets.length > 0 ? "mint" : "surface"}>
+              {resumeBullets.length > 0 ? "Zero Hallucinations · 100% Verified" : "Awaiting First Deliverable"}
+            </Mark>
           </div>
-          <ul className="list-disc pl-5 text-xs space-y-1.5 text-[var(--ink-2)]">
-            {resumeBullets.map((bullet) => (
-              <li key={bullet}>{bullet}</li>
-            ))}
-          </ul>
+          {resumeBullets.length === 0 ? (
+            <p className="text-xs text-[var(--ink-2)]">
+              No verified engineering deliverables recorded yet. Complete Day 1–5 sprint tasks, OA Judges, or Mock Interviews in your Workspace to unlock real, proof-backed resume bullets.
+            </p>
+          ) : (
+            <ul className="list-disc pl-5 text-xs space-y-1.5 text-[var(--ink-2)]">
+              {resumeBullets.map((bullet) => (
+                <li key={bullet}>{bullet}</li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <JdMatcherPanel
@@ -196,17 +204,19 @@ export default async function PortfolioPage({
           </section>
         )}
 
-        {/* Squads & Teams */}
-        <section className="space-y-3">
-          <Label>Teams &amp; Projects ({portfolio.groups.length})</Label>
-          <div className="flex flex-wrap gap-2">
-            {portfolio.groups.map((g) => (
-              <Mark key={g.id} color={g.isOpenTeam ? "cyan" : "yellow"}>
-                {g.name}
-              </Mark>
-            ))}
-          </div>
-        </section>
+        {/* Squads & Teams (only shown when student belongs to a real squad) */}
+        {portfolio.groups.length > 0 && (
+          <section className="space-y-3">
+            <Label>Teams &amp; Projects ({portfolio.groups.length})</Label>
+            <div className="flex flex-wrap gap-2">
+              {portfolio.groups.map((g) => (
+                <Mark key={g.id} color={g.isOpenTeam ? "cyan" : "yellow"}>
+                  {g.name}
+                </Mark>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Mentor Feedback Quotes */}
         {portfolio.feedbacks.length > 0 && (
@@ -224,22 +234,24 @@ export default async function PortfolioPage({
         )}
 
         {/* Projects & Roles Completed */}
-        <section className="space-y-3">
-          <Label>14-Role Rotation Record (100 Projects)</Label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {portfolio.memberships.map((m) => (
-              <Card key={m.id} className="p-4 flex items-center justify-between">
-                <div>
-                  <Label>Project {m.phaseNumber}</Label>
-                  <p className="text-base font-extrabold mt-0.5">{m.roleName}</p>
-                </div>
-                <Mark color={m.roleColor}>
-                  <Award className="h-3.5 w-3.5" />
-                </Mark>
-              </Card>
-            ))}
-          </div>
-        </section>
+        {portfolio.memberships.length > 0 && (
+          <section className="space-y-3">
+            <Label>14-Role Rotation Record (100 Projects)</Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {portfolio.memberships.map((m) => (
+                <Card key={m.id} className="p-4 flex items-center justify-between">
+                  <div>
+                    <Label>Project {m.phaseNumber}</Label>
+                    <p className="text-base font-extrabold mt-0.5">{m.roleName}</p>
+                  </div>
+                  <Mark color={m.roleColor}>
+                    <Award className="h-3.5 w-3.5" />
+                  </Mark>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Daily Sprint Deliverables & STAR Interview Stories */}
         <section className="space-y-3">

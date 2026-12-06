@@ -6,14 +6,17 @@ import {
   verifyConflictFreeContent,
 } from "../../src/domain/git-sandbox";
 import { analyzeJdMatch } from "../../src/domain/jd-matcher";
+import { buildPortfolioResumeBullets } from "../../src/domain/portfolio-export";
 import {
   PR_BUG_REVIEW_CHALLENGES,
   verifyPrBugFix,
 } from "../../src/domain/pr-bug-hunt";
 import { buildRoleInterviewQuestions } from "../../src/domain/role-interviews";
 import { ROLE_CATALOG } from "../../src/domain/roles";
+import { buildSprintDeliveryFlow } from "../../src/domain/sprint-flow";
 import type { RoleId } from "../../src/domain/types";
 import {
+  getPortfolioByUsername,
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
   resetStoreForTests,
@@ -144,5 +147,74 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
     expect(saved.bugFixSolvedIds).toEqual(["pr-bug-checkout-money"]);
     expect(saved.gitMergeSolvedIds).toEqual(["git-checkout-conflict"]);
     expect(saved.missedReviewTopicIds).toEqual(["dsa-p1-t1"]);
+    expect(daily.activeGroupId).toBe("group-alpha");
+    expect(daily.activeGroupName).toContain("VIT Squad");
+  });
+
+  it("never generates fake Saturday/Sunday Off resume bullets or weekend deliverables", () => {
+    // Advance u-real-demo across initial progress without submitting real work
+    getStudentDailyWorkspace("u-real-demo");
+    const portfolio = getPortfolioByUsername("priya_strict");
+    expect(portfolio).not.toBeNull();
+    expect(
+      portfolio!.dailyDeliverables.some((d) => /saturday off|sunday off/i.test(d.title))
+    ).toBe(false);
+
+    const bullets = buildPortfolioResumeBullets({
+      studentName: "Priya",
+      githubUsername: "priya_strict",
+      rolesCoveredCount: 1,
+      currentProjectNumber: 1,
+      reliabilityScore: 0,
+      interviewAverageScore: null,
+      oaPassedCount: 0,
+      dailyDeliverables: [
+        {
+          title: "Saturday Off",
+          roleName: "Backend Developer",
+          projectNumber: 1,
+          sprintNumber: 1,
+        },
+      ],
+      completedSubtasks: [],
+      verificationHash: "PROOF-NONE",
+    });
+    expect(bullets).toEqual([]);
+  });
+
+  it("rotates non-repeating Mock Interview question sets and provides visual flow examples", () => {
+    const set0 = buildRoleInterviewQuestions({
+      roleId: "backend",
+      projectName: "ShopFast Commerce",
+      roleName: "Backend Developer",
+      taskTitle: "Checkout Handler",
+      attemptSeed: 0,
+    });
+    const set1 = buildRoleInterviewQuestions({
+      roleId: "backend",
+      projectName: "ShopFast Commerce",
+      roleName: "Backend Developer",
+      taskTitle: "Checkout Handler",
+      attemptSeed: 1,
+    });
+    expect(set0[0].prompt).not.toBe(set1[0].prompt);
+    expect(set0[0].whyAsked.length).toBeGreaterThan(10);
+    expect(set0[0].conceptDeepDive.length).toBeGreaterThan(15);
+
+    const flow = buildSprintDeliveryFlow({
+      projectTrack: {
+        id: "shopfast",
+        name: "ShopFast Commerce",
+        domain: "E-Commerce",
+      } as Parameters<typeof buildSprintDeliveryFlow>[0]["projectTrack"],
+      sprintNumber: 1,
+      activeRoleId: "backend",
+    });
+    expect(flow).toHaveLength(14);
+    for (const step of flow) {
+      expect(step.diagramNodes).toHaveLength(3);
+      expect(step.concreteExample.snippet.length).toBeGreaterThan(15);
+      expect(step.producesArtifact).not.toContain("`");
+    }
   });
 });

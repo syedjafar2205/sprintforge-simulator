@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Award, CheckCircle2, Mic, XCircle } from "lucide-react";
+import { Award, CheckCircle2, Lightbulb, Mic, RefreshCw, XCircle } from "lucide-react";
 import { Button, Card, Label, Mark } from "../jellykit/ui";
 import { buildRoleInterviewQuestions } from "../../domain/role-interviews";
 import type { InterviewScoreRecord, RoleId } from "../../domain/types";
@@ -21,15 +21,9 @@ export function MockInterviewPanel({
   submittedPrUrl?: string;
   submittedNotes?: string;
 }) {
-  const questions = buildRoleInterviewQuestions({
-    roleId,
-    projectName,
-    roleName,
-    taskTitle,
-    submittedPrUrl,
-  });
-
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [questionSetIdx, setQuestionSetIdx] = useState<number>(0);
+  const [revealedConcepts, setRevealedConcepts] = useState<Record<string, boolean>>({});
   const [starCheck, setStarCheck] = useState<{
     situation: boolean;
     action: boolean;
@@ -43,33 +37,72 @@ export function MockInterviewPanel({
     void fetch("/api/workspace/interview")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { scores?: InterviewScoreRecord[] } | null) => {
-        if (d?.scores) setHistory(d.scores);
+        if (d?.scores) {
+          setHistory(d.scores);
+          setQuestionSetIdx(d.scores.length);
+        }
       })
       .catch(() => {});
   }, []);
+
+  const questions = buildRoleInterviewQuestions({
+    roleId,
+    projectName,
+    roleName,
+    taskTitle,
+    submittedPrUrl,
+    attemptSeed: questionSetIdx,
+  });
+
+  function switchQuestionSet() {
+    setQuestionSetIdx((prev) => prev + 1);
+    setAnswers({});
+    setScore(null);
+    setStarCheck(null);
+    setRevealedConcepts({});
+  }
 
   async function evaluateInterview(e: React.FormEvent) {
     e.preventDefault();
     let hits = 0;
     const feedback: string[] = [];
+    const nextRevealed: Record<string, boolean> = {};
     for (const q of questions) {
+      nextRevealed[q.id] = true;
       const ans = (answers[q.id] ?? "").toLowerCase();
-      const matched = ans.length >= 18 && q.keywords.some((kw) => ans.includes(kw));
+      const matchedTerms = q.keywords.filter((kw) => ans.includes(kw));
+      const matched = ans.length >= 20 && matchedTerms.length >= 1;
       if (matched) {
         hits += 1;
-        feedback.push(`${q.id.toUpperCase()}: Strong, concrete technical explanation.`);
+        feedback.push(
+          `${q.id.toUpperCase()}: Solid engineering explanation (matched concepts: ${matchedTerms.slice(0, 3).join(", ")}). Deep takeaway: ${q.conceptDeepDive}`
+        );
       } else {
         feedback.push(
-          `${q.id.toUpperCase()}: Add specific proof/metrics (${q.keywords.slice(0, 4).join(", ")}). Sample: "${q.sample}"`
+          `${q.id.toUpperCase()}: Cover key engineering concepts (${q.keywords.slice(0, 4).join(", ")}). Concept: ${q.conceptDeepDive}`
         );
       }
     }
+    setRevealedConcepts(nextRevealed);
 
     const q3Lower = (answers.q3 ?? "").toLowerCase();
     const sCheck = {
-      situation: q3Lower.includes("situation") || q3Lower.includes("problem") || q3Lower.includes("crash") || q3Lower.length >= 30,
-      action: q3Lower.includes("action") || q3Lower.includes("built") || q3Lower.includes("added") || q3Lower.includes("fixed"),
-      result: q3Lower.includes("result") || q3Lower.includes("%") || q3Lower.includes("ms") || q3Lower.includes("zero") || q3Lower.includes("verified"),
+      situation:
+        q3Lower.includes("situation") ||
+        q3Lower.includes("problem") ||
+        q3Lower.includes("crash") ||
+        q3Lower.length >= 30,
+      action:
+        q3Lower.includes("action") ||
+        q3Lower.includes("built") ||
+        q3Lower.includes("added") ||
+        q3Lower.includes("fixed"),
+      result:
+        q3Lower.includes("result") ||
+        q3Lower.includes("%") ||
+        q3Lower.includes("ms") ||
+        q3Lower.includes("zero") ||
+        q3Lower.includes("verified"),
     };
     setStarCheck(sCheck);
 
@@ -93,18 +126,29 @@ export function MockInterviewPanel({
   }
 
   return (
-    <Card className="p-5 space-y-4">
+    <Card className="p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
         <div>
           <Label className="flex items-center gap-1.5">
             <Mic className="h-3.5 w-3.5" />
-            Adaptive Technical &amp; STAR Interviewer
+            Adaptive Knowledge &amp; STAR Interviewer · Round #{questionSetIdx + 1}
           </Label>
-          <h2 className="headline text-xl mt-0.5">
+          <h2 className="headline text-lg sm:text-xl mt-0.5">
             {projectName} · {roleName} Interview Drill
           </h2>
         </div>
-        <Mark color="lavender">Saved to Proof Portfolio</Mark>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            onClick={switchQuestionSet}
+            className="!h-8 text-xs"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            New Questions (No Repeats)
+          </Button>
+          <Mark color="lavender">Saved to Proof Portfolio</Mark>
+        </div>
       </div>
 
       {submittedNotes && (
@@ -115,25 +159,69 @@ export function MockInterviewPanel({
       )}
 
       <form onSubmit={(e) => void evaluateInterview(e)} className="space-y-4">
-        {questions.map((q) => (
-          <div key={q.id} className="space-y-1.5">
-            <p className="text-xs font-extrabold">{q.prompt}</p>
-            <textarea
-              rows={2}
-              value={answers[q.id] ?? ""}
-              onChange={(e) =>
-                setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-              }
-              placeholder="Write your interview answer (mention concrete status codes, edge cases, metrics, or STAR)..."
-              className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-2.5 text-xs"
-              required
-            />
-          </div>
-        ))}
-        <Button type="submit" variant="primary" disabled={saving}>
-          <Award className="h-4 w-4" />
-          {saving ? "Grading & Saving..." : "Grade STAR & Save to Portfolio"}
-        </Button>
+        {questions.map((q) => {
+          const isOpen = Boolean(revealedConcepts[q.id]);
+          return (
+            <div
+              key={q.id}
+              className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-2"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="text-xs font-extrabold leading-snug flex-1 min-w-0">
+                  {q.prompt}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRevealedConcepts((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                  }
+                  className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold shrink-0 hover:bg-[var(--yellow)]"
+                >
+                  <Lightbulb className="h-3 w-3" />
+                  {isOpen ? "Hide Concept Guide" : "Learn Concept"}
+                </button>
+              </div>
+              <p className="text-[11px] text-[var(--ink-2)]">
+                <strong>Why Interviewers Ask This:</strong> {q.whyAsked}
+              </p>
+
+              {isOpen && (
+                <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] p-2.5 text-[11px] space-y-1">
+                  <p className="font-bold text-[var(--accent)]">
+                    Senior Engineering Concept: {q.conceptDeepDive}
+                  </p>
+                  <p className="text-[var(--ink-2)]">
+                    <strong>Model Senior Answer:</strong> &ldquo;{q.sample}&rdquo;
+                  </p>
+                </div>
+              )}
+
+              <textarea
+                rows={2}
+                value={answers[q.id] ?? ""}
+                onChange={(e) =>
+                  setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                }
+                placeholder="Write your engineering explanation with concrete trade-offs, status codes, or metrics..."
+                className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-2.5 text-xs"
+                required
+              />
+            </div>
+          );
+        })}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="primary" disabled={saving}>
+            <Award className="h-4 w-4" />
+            {saving ? "Grading & Saving..." : "Grade Answer & Save Proof"}
+          </Button>
+          {score && (
+            <Button type="button" onClick={switchQuestionSet}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Try Next Question Set →
+            </Button>
+          )}
+        </div>
       </form>
 
       {score && (
@@ -148,7 +236,7 @@ export function MockInterviewPanel({
               Interview Readiness Score: {score.total}%
             </span>
             {starCheck && (
-              <div className="flex gap-1.5 text-[10px]">
+              <div className="flex flex-wrap gap-1.5 text-[10px]">
                 {(
                   [
                     ["Situation", starCheck.situation],
@@ -169,7 +257,7 @@ export function MockInterviewPanel({
               </div>
             )}
           </div>
-          <ul className="list-disc pl-4 text-xs space-y-1">
+          <ul className="list-disc pl-4 text-xs space-y-1.5">
             {score.feedback.map((f) => (
               <li key={f}>{f}</li>
             ))}

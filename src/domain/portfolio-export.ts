@@ -29,13 +29,24 @@ export interface PortfolioBulletInput {
 export function buildPortfolioResumeBullets(
   input: PortfolioBulletInput
 ): string[] {
-  const bullets: string[] = [];
-
-  bullets.push(
-    `Delivered production-style 2-week engineering sprints across ${input.rolesCoveredCount}/14 IT MNC roles (Project ${input.currentProjectNumber}/100) with ${input.reliabilityScore}% on-time delivery reliability.`
+  const realDeliverables = input.dailyDeliverables.filter(
+    (d) => d.title.trim() && !/^(saturday|sunday)\s+off$/i.test(d.title.trim())
   );
+  const hasRealWork =
+    realDeliverables.length > 0 ||
+    input.completedSubtasks.length > 0 ||
+    (input.oaPassedCount ?? 0) > 0 ||
+    input.interviewAverageScore !== null;
 
-  for (const d of input.dailyDeliverables.slice(0, 4)) {
+  if (!hasRealWork) {
+    return [];
+  }
+
+  const bullets: string[] = [
+    `Delivered production-style 2-week engineering sprints across ${input.rolesCoveredCount}/14 IT MNC roles (Project ${input.currentProjectNumber}/100) with ${input.reliabilityScore}% on-time delivery reliability.`,
+  ];
+
+  for (const d of realDeliverables.slice(0, 4)) {
     const cleanTitle = d.title.trim();
     const starNote = d.starSummary
       ? ` — ${d.starSummary.replace(/\s+/g, " ").slice(0, 110).trim()}`
@@ -46,7 +57,7 @@ export function buildPortfolioResumeBullets(
     );
   }
 
-  for (const sub of input.completedSubtasks.slice(0, Math.max(0, 4 - input.dailyDeliverables.length))) {
+  for (const sub of input.completedSubtasks.slice(0, Math.max(0, 4 - realDeliverables.length))) {
     bullets.push(
       `Shipped verified sprint subtask "${sub.title}" with CI verification (${sub.ciStatus})${sub.prUrl ? ` (${sub.prUrl})` : ""}.`
     );
@@ -54,17 +65,17 @@ export function buildPortfolioResumeBullets(
 
   if ((input.oaPassedCount ?? 0) > 0) {
     bullets.push(
-      `Cleared ${input.oaPassedCount} browser-executed Python/JS Online Assessment challenges with 100% hidden test-case verification.`
+      `Cleared ${input.oaPassedCount} browser-executed Python/JS/SQL Online Assessment challenges with 100% hidden test-case verification.`
     );
   }
 
   if (input.interviewAverageScore !== null) {
     bullets.push(
-      `Completed structured engineering mock interviews with ${input.interviewAverageScore}% average STAR rubric score (Proof ID: ${input.verificationHash}).`
+      `Completed structured engineering mock interviews with ${input.interviewAverageScore}% average STAR rubric score (${input.reliabilityScore}% delivery reliability · Proof ID: ${input.verificationHash}).`
     );
   } else {
     bullets.push(
-      `Maintained verifiable proof-of-work transcript (@${input.githubUsername} · Verify ID: ${input.verificationHash}).`
+      `Verified delivery record across ${input.rolesCoveredCount}/14 engineering roles with ${input.reliabilityScore}% on-time reliability (@${input.githubUsername} · Proof ID: ${input.verificationHash}).`
     );
   }
 

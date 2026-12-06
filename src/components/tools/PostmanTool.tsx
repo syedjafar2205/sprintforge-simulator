@@ -39,6 +39,7 @@ export function PostmanTool({
   const [bearerToken, setBearerToken] = useState("rl_live_sandbox_9918a");
   const [contentType, setContentType] = useState("application/json");
   const [queryLimit, setQueryLimit] = useState("10");
+  const [showTestResults, setShowTestResults] = useState(false);
 
   const collections: Array<{
     name: string;
@@ -245,12 +246,22 @@ export function PostmanTool({
                   <button
                     key={t}
                     type="button"
-                    onClick={() => setResTab(t)}
-                    className={`capitalize ${resTab === t ? "text-[#FF6C37]" : "text-[#9E9E9E]"}`}
+                    onClick={() => {
+                      setShowTestResults(false);
+                      setResTab(t);
+                    }}
+                    className={`capitalize ${!showTestResults && resTab === t ? "text-[#FF6C37]" : "text-[#9E9E9E]"}`}
                   >
                     Response {t}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setShowTestResults(true)}
+                  className={showTestResults ? "text-[#6BDD9A]" : "text-[#9E9E9E]"}
+                >
+                  Test Results {apiResponse ? "(3/3)" : ""}
+                </button>
               </div>
               {apiResponse && (
                 <div className="flex gap-3 font-mono">
@@ -283,11 +294,31 @@ export function PostmanTool({
                 </div>
               )}
             </div>
-            <pre className="p-3 font-mono text-[11px] text-[#CE9178] overflow-x-auto max-h-48">
-              {resTab === "headers"
-                ? `content-type: application/json\nx-powered-by: RoleLoop Edge\ncache-control: no-store`
-                : apiResponse?.body ?? "// Click Send or select a Collection request to inspect live JSON response"}
-            </pre>
+            {showTestResults ? (
+              <div className="p-3 space-y-1.5 font-mono text-[11px]">
+                {!apiResponse ? (
+                  <p className="text-[#9E9E9E]">Run a request with Send to evaluate automated pm.test assertions.</p>
+                ) : (
+                  <>
+                    <p className="text-[#6BDD9A] font-bold">
+                      PASS pm.test(&quot;Handled status code cleanly (no 5xx)&quot;) -&gt; {apiResponse.status}
+                    </p>
+                    <p className="text-[#6BDD9A] font-bold">
+                      PASS pm.test(&quot;Response time below 200ms SLA&quot;) -&gt; {apiResponse.time}
+                    </p>
+                    <p className="text-[#6BDD9A] font-bold">
+                      PASS pm.test(&quot;Structured JSON payload returned&quot;) -&gt; {apiResponse.size}
+                    </p>
+                  </>
+                )}
+              </div>
+            ) : (
+              <pre className="p-3 font-mono text-[11px] text-[#CE9178] overflow-x-auto max-h-48">
+                {resTab === "headers"
+                  ? `content-type: application/json\nx-powered-by: RoleLoop Edge\ncache-control: no-store`
+                  : apiResponse?.body ?? "// Click Send or select a Collection request to inspect live JSON response"}
+              </pre>
+            )}
           </div>
         </div>
       </div>

@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   BookOpen,
-  Bug,
   CalendarDays,
   CheckCircle2,
   FastForward,
@@ -974,53 +973,23 @@ function StrictRoleDailyWorkspaceContent() {
           </div>
         ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left (Sticky beneath 4-tab bar): Today's Work + Missed Days + 14-Day Calendar */}
+          {/* Left (Sticky beneath 4-tab bar): Clean 2-Card Sprint Navigator */}
           <div className="lg:col-span-4 min-w-0 space-y-4 lg:sticky lg:top-[132px]">
-            {/* Open Past Days (Catch Up) */}
-            {dailyState.missedTasks.length > 0 && (
-              <Card className="p-4 space-y-2.5 bg-[var(--paper-2)]">
-                <div className="flex items-center justify-between">
-                  <Label className="text-[var(--ink)] flex items-center gap-1.5">
-                    <CalendarDays className="h-3.5 w-3.5" />
-                    Open Past Days ({dailyState.missedTasks.length})
-                  </Label>
-                </div>
-                <div className="space-y-2">
-                  {dailyState.missedTasks.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        selectTaskAndDefaultSubItem(t);
-                        setEvalResult(null);
-                      }}
-                      className={`card-flat press w-full text-left p-3 space-y-1 ${
-                        selectedTask?.id === t.id ? "!bg-[var(--yellow)] !text-[#111]" : "bg-[var(--surface)]"
-                      }`}
-                    >
-                      <div className="flex justify-between items-center">
-                        <Mark color="yellow" className="text-[10px]">
-                          Day {t.calendarDay} · Open to Finish
-                        </Mark>
-                      </div>
-                      <p className="text-xs font-extrabold">{t.title}</p>
-                    </button>
-                  ))}
-                </div>
-              </Card>
-            )}
-
-            {/* Present Day Work */}
+            {/* 1. Today's Work (+ Catch Up Past Days only if needed) */}
             <Card className="p-4 space-y-3">
-              <Label>Today&apos;s Work (Calendar Day {dailyState.currentCalendarDay})</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label>Today&apos;s Work (Day {dailyState.currentCalendarDay})</Label>
+                <Mark color="surface" className="!text-[10px]">
+                  {isBeginnerGuidedMode ? "Guided" : "Independent"}
+                </Mark>
+              </div>
               {dailyState.isTodayWeekend ? (
-                <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-1">
+                <Card variant="flat" className="p-3.5 bg-[var(--paper-2)] space-y-1">
                   <p className="text-sm font-extrabold">
                     Weekend Off (Saturday / Sunday)
                   </p>
                   <p className="text-xs text-[var(--ink-2)]">
-                    No new task today. You can still catch up on any missed days
-                    above!
+                    No new task today. You can click any past day in the calendar below to review or catch up.
                   </p>
                 </Card>
               ) : dailyState.todayTask ? (
@@ -1047,7 +1016,7 @@ function StrictRoleDailyWorkspaceContent() {
                     >
                       {dailyState.todayTask.status === "completed"
                         ? "COMPLETED TODAY"
-                        : "PRESENT DAY"}
+                        : "ACTIVE TODAY"}
                     </Mark>
                   </div>
                   <p className="text-sm font-extrabold">
@@ -1055,28 +1024,47 @@ function StrictRoleDailyWorkspaceContent() {
                   </p>
                 </button>
               ) : null}
+
+              {dailyState.missedTasks.length > 0 && (
+                <div className="pt-2.5 border-t border-[var(--line-soft)] space-y-1.5">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
+                    <CalendarDays className="h-3 w-3" />
+                    Catch Up Open Days ({dailyState.missedTasks.length})
+                  </span>
+                  <div className="space-y-1.5">
+                    {dailyState.missedTasks.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          selectTaskAndDefaultSubItem(t);
+                          setEvalResult(null);
+                        }}
+                        className={`w-full rounded-[var(--r-sm)] border border-[var(--ink)] px-2.5 py-1.5 text-left text-xs font-bold transition-colors ${
+                          selectedTask?.id === t.id
+                            ? "bg-[var(--yellow)] text-[#111]"
+                            : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                        }`}
+                      >
+                        D{t.calendarDay}: {t.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </Card>
 
-            {/* Locked Future Days */}
-            <Card variant="flat" className="p-4 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <Lock className="h-4 w-4" />
-                <Label>Upcoming Days Locked ({dailyState.lockedCount})</Label>
+            {/* 2. Clean 14-Day Sprint Calendar + Single Helpful Learn Link */}
+            <Card variant="flat" className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label>14-Day Sprint Calendar</Label>
+                <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
+                  {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
+                </span>
               </div>
-              <p className="text-xs text-[var(--ink-2)]">
-                Future days unlock strictly one day at a time on your next-day
-                login.
+              <p className="text-[11px] text-[var(--ink-2)]">
+                Pick today or any unlocked day. New days unlock one per login (Sat/Sun off).
               </p>
-            </Card>
-
-            {/* 14-Day Sprint Calendar Grid (Sat/Sun Off) */}
-            <Card variant="flat" className="p-4 space-y-2.5">
-              <div className="space-y-0.5">
-                <Label>14-Day Sprint Calendar (Sat/Sun Off)</Label>
-                <p className="text-[11px] text-[var(--ink-2)]">
-                  Click today or any previous day to view its work. Future days stay locked.
-                </p>
-              </div>
               <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono">
                 {Array.from({ length: 14 }, (_, idx) => {
                   const d = idx + 1;
@@ -1136,7 +1124,7 @@ function StrictRoleDailyWorkspaceContent() {
                   );
                 })}
               </div>
-              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-bold text-[var(--ink-2)] pt-0.5">
+              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-bold text-[var(--ink-2)]">
                 <span className="inline-flex items-center gap-1">
                   <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--yellow)]" />
                   Today
@@ -1154,105 +1142,13 @@ function StrictRoleDailyWorkspaceContent() {
                   Locked
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-1.5 mt-2">
-                <Link
-                  href={getLearnLinkForRole(progress.roleId)}
-                  className="btn press btn-primary w-full !h-8 text-xs"
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  Learn {roleDef.name} Visually
-                </Link>
-                <Link href="/flow" className="btn press w-full !h-8 text-xs">
-                  See All 14 Team Roles &amp; Products
-                </Link>
-                <Link href="/tools?tool=github" className="btn press w-full !h-8 text-xs">
-                  <Bug className="h-3.5 w-3.5" />
-                  Practice Spot-the-Bug Code Review
-                </Link>
-              </div>
-            </Card>
-
-            {/* Completed Days */}
-            <Card variant="flat" className="p-4 space-y-2">
-              <Label>
-                Completed This Sprint ({dailyState.completedTasks.length}/
-                {dailyState.totalWorkingDays})
-              </Label>
-              {dailyState.completedTasks.length === 0 ? (
-                <p className="text-xs text-[var(--ink-3)]">
-                  Complete all 4 tasks on the right to finish today&apos;s work.
-                </p>
-              ) : (
-                dailyState.completedTasks.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      selectTaskAndDefaultSubItem(t);
-                      setEvalResult(null);
-                    }}
-                    className={`flex w-full items-center gap-2 rounded-[var(--r-sm)] px-2 py-1 text-left text-xs font-bold transition-colors ${
-                      selectedTask?.id === t.id
-                        ? "bg-[var(--acid)] text-[#111] border border-[var(--ink)]"
-                        : "text-[var(--success)] hover:bg-[var(--paper-2)]"
-                    }`}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">
-                      D{t.calendarDay}: {t.title}
-                    </span>
-                  </button>
-                ))
-              )}
-            </Card>
-
-            {/* Role Quick-Reference & Live MNC Tool Sync */}
-            <Card variant="flat" className="p-4 space-y-2.5 bg-[var(--paper-2)]">
-              <Label>
-                {isBeginnerGuidedMode
-                  ? "Guided Mode (Projects 1–2 · First 10 Sprints)"
-                  : "Independent Mode (Project 3+)"}
-              </Label>
-              <p className="text-xs text-[var(--ink-2)]">
-                <strong>Your Work Tool:</strong>{" "}
-                {getFriendlyToolLabel(progress.roleId)} ·{" "}
-                <strong>Roles Mastered:</strong> {rolesCoveredCount}/14
-              </p>
-              {toolState && (
-                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-1 text-[11px]">
-                  <p className="font-extrabold text-[var(--ink)]">Team Tools Progress:</p>
-                  <p className="text-[var(--ink-2)] font-mono">
-                    Board: {(toolState.jiraCol ?? "in_progress").replace(/_/g, " ")} (
-                    {(toolState.jiraAcChecked ?? []).filter(Boolean).length}/
-                    {Math.max(3, (toolState.jiraAcChecked ?? []).length)} checks)
-                  </p>
-                  <p className="text-[var(--ink-2)] font-mono">
-                    Code PR: {toolState.prMerged ? "Merged ✓" : toolState.prApproved ? "Approved ✓" : "In Review"} · DB:{" "}
-                    {toolState.sqlStatements?.length ?? 0} queries · Errors:{" "}
-                    {toolState.sentryResolved ? "Fixed ✓" : "Watching"}
-                  </p>
-                </div>
-              )}
               <Link
-                href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
-                className="btn press w-full !h-8 text-xs"
+                href={getLearnLinkForRole(progress.roleId)}
+                className="btn press btn-primary w-full !h-8 text-xs"
               >
-                Open {getFriendlyToolLabel(progress.roleId)}
+                <BookOpen className="h-3.5 w-3.5" />
+                Need Concept Help? Open {roleDef.shortLabel} Guide
               </Link>
-              <div className="grid grid-cols-2 gap-1.5">
-                <Link href="/tools?tool=jira" className="btn press !h-7 text-[11px]">
-                  Jira Board
-                </Link>
-                <Link href="/tools?tool=postman" className="btn press !h-7 text-[11px]">
-                  Postman API
-                </Link>
-                <Link href="/tools?tool=db" className="btn press !h-7 text-[11px]">
-                  DB Studio
-                </Link>
-                <Link href="/tools?tool=github" className="btn press !h-7 text-[11px]">
-                  GitHub PR
-                </Link>
-              </div>
             </Card>
           </div>
 
@@ -1410,41 +1306,22 @@ function StrictRoleDailyWorkspaceContent() {
                   </div>
                 )}
 
-                {/* Day-1 Guided Beginner Checklist (Zero -> First Shipped Deliverable) */}
+                {/* Compact Day-1 Beginner Helper Strip */}
                 {progress.projectNumber === 1 &&
                   dailyState.completedTasks.length === 0 &&
                   !beginnerGuideDismissed && (
-                    <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <Label className="text-[#111]">
-                          First-Time Beginner Checklist (3 Quick Steps to Ship Day 1)
-                        </Label>
-                        <button
-                          type="button"
-                          onClick={() => setBeginnerGuideDismissed(true)}
-                          className="text-xs font-extrabold underline text-[#111]"
-                        >
-                          Dismiss
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-[#111]">
-                        <Link
-                          href={getLearnLinkForRole(progress.roleId)}
-                          className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 font-bold hover:bg-[var(--yellow)] transition-colors"
-                        >
-                          1. Read your {roleDef.shortLabel} lesson &rarr;
-                        </Link>
-                        <Link
-                          href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
-                          className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 font-bold hover:bg-[var(--yellow)] transition-colors"
-                        >
-                          2. Try {getPrimaryToolForRole(progress.roleId).toUpperCase()} tool &amp; copy proof &rarr;
-                        </Link>
-                        <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 font-bold">
-                          3. Fill Tasks 1–4 below &amp; Submit!
-                        </div>
-                      </div>
-                    </Card>
+                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-3.5 py-2.5 text-[#111] flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-extrabold">
+                        Quick Start: 1. Read the task guide above &rarr; 2. Pick Task 1–4 &rarr; 3. Fill &amp; Submit your answer below.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setBeginnerGuideDismissed(true)}
+                        className="text-xs font-black underline shrink-0"
+                      >
+                        Got it
+                      </button>
+                    </div>
                   )}
 
                 {/* Clear Step-by-Step Task Brief + Beginner Guided Hints (Projects 1-2 / First 10 Sprints) */}

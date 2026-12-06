@@ -69,17 +69,17 @@ const TABLE_ACCENTS: Record<
 > = {
   yellow: {
     dot: "bg-[#3b82f6]",
-    rowBg: "bg-[#eff6ff] dark:bg-[#1e293b]/80 text-[var(--ink)] shadow-[inset_3px_0_0_#2563eb]",
+    rowBg: "bg-[#eff6ff] dark:bg-[#1e293b]/80 text-[#0f172a] dark:text-[#f1f5f9] shadow-[inset_3px_0_0_#2563eb]",
     border: "border-[#cbd5e1] dark:border-[#343a44]",
   },
   cyan: {
     dot: "bg-[#64748b]",
-    rowBg: "bg-[#f1f5f9] dark:bg-[#252c38] text-[var(--ink)] shadow-[inset_3px_0_0_#475569]",
+    rowBg: "bg-[#f1f5f9] dark:bg-[#252c38] text-[#0f172a] dark:text-[#f1f5f9] shadow-[inset_3px_0_0_#475569]",
     border: "border-[#cbd5e1] dark:border-[#343a44]",
   },
   acid: {
     dot: "bg-[#10b981]",
-    rowBg: "bg-[#ecfdf5]/80 dark:bg-[#132a24] text-[var(--ink)] shadow-[inset_3px_0_0_#059669]",
+    rowBg: "bg-[#ecfdf5]/80 dark:bg-[#132a24] text-[#0f172a] dark:text-[#f1f5f9] shadow-[inset_3px_0_0_#059669]",
     border: "border-[#cbd5e1] dark:border-[#343a44]",
   },
 };
@@ -552,15 +552,15 @@ export function SqlCanvasEngine({
                                       }
                                     }}
                                     style={{ cursor: "pointer" }}
-                                    className={
-                                      isSel
-                                        ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#dbeafe] dark:bg-[#1e3a8a]/40 ring-2 ring-inset ring-[#2563eb] font-bold text-[var(--ink)]"
-                                        : isHighlighted
-                                          ? `border-t border-[#e2e8f0] dark:border-[#2c323d] ${accent.rowBg} font-semibold hover:bg-[#dbeafe]/60 dark:hover:bg-[#1e3a8a]/25 learn-smooth`
-                                          : isFilteredOut
-                                            ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] dark:text-[#64748b] opacity-65 hover:opacity-100 learn-smooth"
-                                            : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[var(--ink)] hover:bg-[#f1f5f9] dark:hover:bg-[#252b36] learn-smooth"
-                                    }
+                        className={
+                          isSel
+                            ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#dbeafe] dark:bg-[#1e3a8a]/40 ring-2 ring-inset ring-[#2563eb] font-bold text-[#0f172a] dark:text-[#f8fafc]"
+                            : isHighlighted
+                              ? `border-t border-[#e2e8f0] dark:border-[#2c323d] ${accent.rowBg} font-semibold hover:bg-[#dbeafe]/60 dark:hover:bg-[#1e3a8a]/25 learn-smooth`
+                              : isFilteredOut
+                                ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] dark:text-[#94a3b8] opacity-65 hover:opacity-100 learn-smooth"
+                                : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#f1f5f9] dark:hover:bg-[#252b36] learn-smooth"
+                        }
                                   >
                                     <td className="px-2 py-1 text-center text-[10px] text-[#64748b] dark:text-[#64748b] border-r border-[#e2e8f0] dark:border-[#2c323d]">
                                       {rIdx + 1}
@@ -733,8 +733,8 @@ export function SqlCanvasEngine({
                                   style={{ cursor: "pointer" }}
                                   className={
                                     isSel
-                                      ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#dbeafe] dark:bg-[#1e3a8a]/40 ring-2 ring-inset ring-[#2563eb] font-bold text-[var(--ink)]"
-                                      : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[var(--ink)] hover:bg-[#f1f5f9] dark:hover:bg-[#252b36] learn-smooth"
+                                      ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#dbeafe] dark:bg-[#1e3a8a]/40 ring-2 ring-inset ring-[#2563eb] font-bold text-[#0f172a] dark:text-[#f8fafc]"
+                                      : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#f1f5f9] dark:hover:bg-[#252b36] learn-smooth"
                                   }
                                 >
                                   <td className="px-2 py-1 text-center text-[10px] text-[#64748b] border-r border-[#e2e8f0] dark:border-[#2c323d]">
@@ -1107,7 +1107,7 @@ export function SqlCanvasEngine({
                     cur.resultRows.map((row, idx) => (
                       <tr
                         key={idx}
-                        className="border-t border-[#e2e8f0] dark:border-[#2c323d] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[var(--ink)]"
+                        className="border-t border-[#e2e8f0] dark:border-[#2c323d] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9]"
                       >
                         <td className="px-2 py-1 text-center text-[10px] text-[var(--ink-3)] border-r border-[#e2e8f0] dark:border-[#2c323d] bg-[#f8fafc] dark:bg-[#1e232c]">
                           {idx + 1}

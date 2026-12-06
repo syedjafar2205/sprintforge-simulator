@@ -1,0 +1,729 @@
+"use client";
+
+import React, { useEffect, useId, useRef } from "react";
+import {
+  Activity,
+  CheckCircle2,
+  Clock,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  RotateCcw,
+} from "lucide-react";
+import type {
+  PacketKind,
+  SysDesignVisualLesson,
+  SysNodeSpec,
+  TelemetryCardSpec,
+} from "../../../domain/visual-syllabus/types";
+import { Button, Mark } from "../../jellykit/ui";
+import { StepTimelineBar, useStageFullscreen } from "./AlgoCanvasEngine";
+
+export interface TelemetryStripProps {
+  cards: TelemetryCardSpec[];
+}
+
+/**
+ * Adaptive 4-5 card telemetry strip with green/amber/red left accent stripe.
+ */
+export function TelemetryStrip({ cards }: TelemetryStripProps) {
+  if (!cards || cards.length === 0) return null;
+  const colsClass =
+    cards.length >= 5
+      ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+      : cards.length === 4
+        ? "grid-cols-2 sm:grid-cols-4"
+        : "grid-cols-2 sm:grid-cols-3";
+
+  return (
+    <div className={`grid ${colsClass} gap-2`}>
+      {cards.map((card, idx) => {
+        const stripe =
+          card.status === "bad"
+            ? "border-l-[#d4291b] bg-[var(--coral)]/15"
+            : card.status === "warn"
+              ? "border-l-[#f59e0b] bg-[var(--yellow)]/20"
+              : "border-l-[#12804a] bg-[var(--acid)]/15";
+        const valColor =
+          card.status === "bad"
+            ? "text-[var(--danger)]"
+            : card.status === "warn"
+              ? "text-[var(--warning)]"
+              : "text-[var(--success)]";
+
+        return (
+          <div
+            key={`${card.label}-${idx}`}
+            className={`min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] border-l-[6px] ${stripe} bg-[var(--surface)] px-2.5 py-2 shadow-[var(--sh-sm)]`}
+          >
+            <div className="truncate font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-3)]">
+              {card.label}
+            </div>
+            <div className={`truncate font-mono text-xs sm:text-sm font-black ${valColor}`}>
+              {card.value}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const PACKET_META: Record<
+  PacketKind,
+  { color: string; pillBg: string; pillText: string; dashed?: boolean }
+> = {
+  request: { color: "#8196f5", pillBg: "#8196f5", pillText: "#111111" },
+  response: { color: "#12804a", pillBg: "#8be4b6", pillText: "#111111" },
+  handshake: { color: "#d99b00", pillBg: "#fadd7c", pillText: "#111111" },
+  heavy: { color: "#ea7a17", pillBg: "#fab775", pillText: "#111111" },
+  health: { color: "#0ea5b7", pillBg: "#7cdbe4", pillText: "#111111" },
+  miss: { color: "#7c65d6", pillBg: "#c9bcf5", pillText: "#111111", dashed: true },
+  failed: { color: "#d4291b", pillBg: "#fa9387", pillText: "#111111", dashed: true },
+};
+
+function getNodeVisualStyle(state: SysNodeSpec["state"]) {
+  switch (state) {
+    case "active":
+      return {
+        fill: "#fadd7c",
+        lip: "#c9a834",
+        text: "#111111",
+        sub: "#3a3210",
+        glow: "#fadd7c",
+      };
+    case "cached":
+      return {
+        fill: "#8be4b6",
+        lip: "#4fb482",
+        text: "#111111",
+        sub: "#124029",
+        glow: "#8be4b6",
+      };
+    case "hot":
+      return {
+        fill: "#fa9387",
+        lip: "#cc5b4e",
+        text: "#111111",
+        sub: "#4a130d",
+        glow: "#fa9387",
+      };
+    case "added":
+      return {
+        fill: "#7cdbe4",
+        lip: "#41a4ae",
+        text: "#111111",
+        sub: "#0d3b40",
+        glow: "#7cdbe4",
+      };
+    default:
+      return {
+        fill: "var(--surface)",
+        lip: "var(--surface-2)",
+        text: "var(--ink)",
+        sub: "var(--ink-3)",
+        glow: "",
+      };
+  }
+}
+
+function getDiffChipStyle(diff: string): string {
+  const t = diff.trim();
+  if (t.startsWith("+")) return "bg-[var(--acid)] text-[#111]";
+  if (t.startsWith("-") || t.startsWith("−") || t.startsWith("!")) {
+    return "bg-[var(--coral)] text-[#111]";
+  }
+  if (t.startsWith("~")) return "bg-[var(--yellow)] text-[#111]";
+  return "bg-[var(--cyan)] text-[#111]";
+}
+
+export interface SystemDesignCanvasEngineProps {
+  lesson: SysDesignVisualLesson;
+  stepIdx: number;
+  onStepChange: (idx: number) => void;
+  autoplay: boolean;
+  onToggleAutoplay: () => void;
+  paused: boolean;
+  onTogglePaused: () => void;
+  onReplay: () => void;
+  replayNonce?: number;
+}
+
+/**
+ * Interactive Isometric System Design Network Canvas with live telemetry strip,
+ * SVG animated packet flows, What-Changed diff chips, and auto-checked goals.
+ */
+export function SystemDesignCanvasEngine({
+  lesson,
+  stepIdx,
+  onStepChange,
+  autoplay,
+  onToggleAutoplay,
+  paused,
+  onTogglePaused,
+  onReplay,
+  replayNonce = 0,
+}: SystemDesignCanvasEngineProps) {
+  const uid = useId().replace(/:/g, "");
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
+
+  const total = lesson.steps.length;
+  const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
+  const cur = lesson.steps[clamped];
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    if (paused) {
+      if (typeof svg.pauseAnimations === "function") {
+        svg.pauseAnimations();
+      }
+    } else if (typeof svg.unpauseAnimations === "function") {
+      svg.unpauseAnimations();
+    }
+  }, [paused, clamped, lesson.id, replayNonce]);
+
+  if (!cur) return null;
+
+  const tagColor =
+    cur.tag === "WATCH OUT" || cur.tag === "PROBLEM"
+      ? "coral"
+      : cur.tag === "SCALE" || cur.tag === "TECHNIQUE"
+        ? "acid"
+        : "yellow";
+
+  // Normalize node coordinates cleanly inside 760x390 SVG
+  const maxX = Math.max(100, ...cur.nodes.map((n) => n.x));
+  const maxY = Math.max(100, ...cur.nodes.map((n) => n.y));
+  const nodePos = new Map<string, { cx: number; cy: number; node: SysNodeSpec }>();
+
+  for (const node of cur.nodes) {
+    const nx = maxX <= 100 ? node.x / 100 : node.x / maxX;
+    const ny = maxY <= 100 ? node.y / 100 : node.y / maxY;
+    const cx = Math.max(82, Math.min(678, 88 + nx * 584));
+    const cy = Math.max(54, Math.min(336, 62 + ny * 268));
+    nodePos.set(node.id, { cx, cy, node });
+  }
+
+  // Track parallel/bidirectional edges to offset curves cleanly
+  const pairCounts = new Map<string, number>();
+  for (const p of cur.packets) {
+    const key = [p.fromId, p.toId].sort().join("::");
+    pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
+  }
+  const pairSeen = new Map<string, number>();
+
+  const gridId = `sys-grid-${uid}`;
+  const shadowId = `sys-shadow-${uid}`;
+  const glowId = `sys-glow-${uid}`;
+
+  return (
+    <div className="space-y-3">
+      {/* Adaptive 4-5 Card Telemetry Strip */}
+      <TelemetryStrip cards={cur.telemetry} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left 7 Columns: Isometric Network Stage + Legend/Controls Dock + Step Bar */}
+        <div className="lg:col-span-7 min-w-0 space-y-3">
+          <div
+            ref={stageWrapperRef}
+            className={
+              isFullscreen
+                ? "fixed inset-0 z-50 flex flex-col bg-[var(--paper)] p-4 sm:p-6 overflow-auto"
+                : "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh)] overflow-hidden"
+            }
+          >
+            {/* Stage Header */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <Mark color="cyan" className="!text-[10px]">
+                  Live Network Topology
+                </Mark>
+                {paused && (
+                  <Mark color="coral" className="!text-[9px]">
+                    PAUSED
+                  </Mark>
+                )}
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={autoplay ? "accent" : "default"}
+                accentColor="acid"
+                onClick={onToggleAutoplay}
+                className="!h-7 !px-2 !text-[11px]"
+              >
+                {autoplay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                {autoplay ? "Autoplay On (P)" : "Autoplay (P)"}
+              </Button>
+            </div>
+
+            {/* Isometric SVG Network Canvas */}
+            <div className="bg-[var(--paper)] p-2 sm:p-3">
+              <svg
+                key={`${lesson.id}-${clamped}-${replayNonce}`}
+                ref={svgRef}
+                viewBox="0 0 760 390"
+                className="w-full h-auto block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]"
+                role="img"
+                aria-label={`System design architecture diagram for ${cur.title}`}
+              >
+                <defs>
+                  <pattern
+                    id={gridId}
+                    width="52"
+                    height="30"
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <path
+                      d="M 26 0 L 52 15 L 26 30 L 0 15 Z"
+                      fill="none"
+                      stroke="var(--line-soft)"
+                      strokeWidth="1"
+                    />
+                  </pattern>
+                  <filter id={shadowId} x="-10%" y="-10%" width="125%" height="128%">
+                    <feDropShadow
+                      dx="3"
+                      dy="4"
+                      stdDeviation="0"
+                      floodColor="var(--shadow-color)"
+                      floodOpacity="0.85"
+                    />
+                  </filter>
+                  <filter id={glowId} x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="4" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+
+                <rect width="760" height="390" fill={`url(#${gridId})`} />
+
+                {/* Connection Edges + Animated Packet Markers */}
+                {cur.packets.map((pkt, idx) => {
+                  const from = nodePos.get(pkt.fromId);
+                  const to = nodePos.get(pkt.toId);
+                  if (!from || !to) return null;
+
+                  const pairKey = [pkt.fromId, pkt.toId].sort().join("::");
+                  const totalInPair = pairCounts.get(pairKey) ?? 1;
+                  const seenIdx = pairSeen.get(pairKey) ?? 0;
+                  pairSeen.set(pairKey, seenIdx + 1);
+
+                  const [canonAId, canonBId] =
+                    pkt.fromId <= pkt.toId
+                      ? [pkt.fromId, pkt.toId]
+                      : [pkt.toId, pkt.fromId];
+                  const canonA = nodePos.get(canonAId) ?? from;
+                  const canonB = nodePos.get(canonBId) ?? to;
+                  const cdx = canonB.cx - canonA.cx;
+                  const cdy = canonB.cy - canonA.cy;
+                  const dist = Math.hypot(cdx, cdy) || 1;
+                  const nx = -cdy / dist;
+                  const ny = cdx / dist;
+
+                  const curveOffset =
+                    totalInPair === 1
+                      ? 0
+                      : (seenIdx - (totalInPair - 1) / 2) * 52;
+
+                  const ctrlX = (from.cx + to.cx) / 2 + nx * curveOffset;
+                  const ctrlY = (from.cy + to.cy) / 2 + ny * curveOffset;
+                  const pathD =
+                    from.cx === to.cx && from.cy === to.cy
+                      ? `M ${from.cx} ${from.cy - 28} C ${from.cx + 60} ${from.cy - 75}, ${from.cx - 60} ${from.cy - 75}, ${from.cx} ${from.cy - 28}`
+                      : `M ${from.cx} ${from.cy} Q ${ctrlX} ${ctrlY} ${to.cx} ${to.cy}`;
+
+                  // Quadratic Bezier midpoint at t = 0.5
+                  const midX =
+                    from.cx === to.cx && from.cy === to.cy
+                      ? from.cx
+                      : 0.25 * from.cx + 0.5 * ctrlX + 0.25 * to.cx;
+                  const midY =
+                    from.cx === to.cx && from.cy === to.cy
+                      ? from.cy - 54
+                      : 0.25 * from.cy + 0.5 * ctrlY + 0.25 * to.cy;
+
+                  const meta = PACKET_META[pkt.kind];
+                  const pathId = `pkt-path-${uid}-${clamped}-${replayNonce}-${idx}`;
+                  const pillW = Math.min(130, Math.max(60, pkt.label.length * 6 + 14));
+                  const pillY =
+                    Math.abs(from.cy - to.cy) < 28 && totalInPair === 1
+                      ? midY - 19
+                      : midY;
+
+                  return (
+                    <g key={pathId}>
+                      <path
+                        id={pathId}
+                        d={pathD}
+                        fill="none"
+                        stroke={meta.color}
+                        strokeWidth="2.5"
+                        strokeDasharray={meta.dashed ? "6 4" : undefined}
+                        strokeOpacity="0.9"
+                      />
+
+                      {/* Animated Packet Dot */}
+                      <g filter={`url(#${glowId})`}>
+                        <circle
+                          r="6.5"
+                          fill={meta.pillBg}
+                          stroke="var(--ink)"
+                          strokeWidth="2"
+                        >
+                          <animateMotion
+                            dur={pkt.kind === "heavy" ? "2.6s" : "1.8s"}
+                            begin={`${idx * 0.22}s`}
+                            repeatCount="indefinite"
+                          >
+                            <mpath href={`#${pathId}`} />
+                          </animateMotion>
+                        </circle>
+                      </g>
+
+                      {/* Midpoint Packet Label Pill */}
+                      <g transform={`translate(${midX}, ${pillY})`}>
+                        <rect
+                          x={-pillW / 2}
+                          y="-10"
+                          width={pillW}
+                          height="19"
+                          rx="4"
+                          fill={meta.pillBg}
+                          stroke="var(--ink)"
+                          strokeWidth="1.5"
+                        />
+                        <text
+                          x="0"
+                          y="3"
+                          textAnchor="middle"
+                          fill={meta.pillText}
+                          fontSize="9.5"
+                          fontWeight="900"
+                          fontFamily="ui-monospace, monospace"
+                        >
+                          {pkt.label.length > 20
+                            ? `${pkt.label.slice(0, 19)}…`
+                            : pkt.label}
+                        </text>
+                      </g>
+                    </g>
+                  );
+                })}
+
+                {/* System Component Nodes */}
+                {cur.nodes.map((node) => {
+                  const pos = nodePos.get(node.id);
+                  if (!pos) return null;
+                  const st = getNodeVisualStyle(node.state);
+                  const w = 122;
+                  const h = 58;
+                  const x = pos.cx - w / 2;
+                  const y = pos.cy - h / 2;
+
+                  return (
+                    <g key={node.id}>
+                      {/* Status Glow Halo */}
+                      {st.glow && (
+                        <rect
+                          x={x - 5}
+                          y={y - 5}
+                          width={w + 10}
+                          height={h + 12}
+                          rx="10"
+                          fill="none"
+                          stroke={st.glow}
+                          strokeWidth="3"
+                          strokeOpacity="0.65"
+                          filter={`url(#${glowId})`}
+                        />
+                      )}
+
+                      {/* 3D Isometric Bottom Extrusion Lip */}
+                      <rect
+                        x={x}
+                        y={y + 6}
+                        width={w}
+                        height={h}
+                        rx="6"
+                        fill={st.lip}
+                        stroke="var(--ink)"
+                        strokeWidth="2"
+                      />
+
+                      {/* Main Component Card */}
+                      <rect
+                        x={x}
+                        y={y}
+                        width={w}
+                        height={h}
+                        rx="6"
+                        fill={st.fill}
+                        stroke="var(--ink)"
+                        strokeWidth="2"
+                        filter={`url(#${shadowId})`}
+                      />
+
+                      <text
+                        x={pos.cx}
+                        y={y + 24}
+                        textAnchor="middle"
+                        fill={st.text}
+                        fontSize="11.5"
+                        fontWeight="900"
+                        fontFamily="ui-sans-serif, system-ui, sans-serif"
+                      >
+                        {node.label.length > 17
+                          ? `${node.label.slice(0, 16)}…`
+                          : node.label}
+                      </text>
+                      <text
+                        x={pos.cx}
+                        y={y + 42}
+                        textAnchor="middle"
+                        fill={st.sub}
+                        fontSize="9.5"
+                        fontWeight="700"
+                        fontFamily="ui-monospace, monospace"
+                      >
+                        {node.sub.length > 20
+                          ? `${node.sub.slice(0, 19)}…`
+                          : node.sub}
+                      </text>
+
+                      {/* Optional Load / Status Pill */}
+                      {node.loadPill && (
+                        <g transform={`translate(${x + w - 4}, ${y - 9})`}>
+                          <rect
+                            x={-Math.max(44, node.loadPill.length * 6 + 12)}
+                            y="0"
+                            width={Math.max(44, node.loadPill.length * 6 + 12)}
+                            height="17"
+                            rx="4"
+                            fill={node.state === "hot" ? "#d4291b" : "var(--ink)"}
+                            stroke="var(--ink)"
+                            strokeWidth="1.5"
+                          />
+                          <text
+                            x={-Math.max(44, node.loadPill.length * 6 + 12) / 2}
+                            y="11.5"
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize="9"
+                            fontWeight="900"
+                            fontFamily="ui-monospace, monospace"
+                          >
+                            {node.loadPill}
+                          </text>
+                        </g>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            {/* Bottom-Left Packet Legend + Bottom-Right Controls Dock */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {lesson.packetLegend.map((item) => {
+                  const meta = PACKET_META[item.kind];
+                  return (
+                    <span
+                      key={`${item.kind}-${item.label}`}
+                      className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full border border-black shrink-0"
+                        style={{ backgroundColor: meta.pillBg }}
+                      />
+                      {item.label}
+                    </span>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onReplay}
+                  className="!h-7 !px-2 !text-[11px]"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Replay (R)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={paused ? "accent" : "default"}
+                  accentColor="yellow"
+                  onClick={onTogglePaused}
+                  className="!h-7 !px-2 !text-[11px]"
+                >
+                  {paused ? (
+                    <Play className="h-3 w-3" />
+                  ) : (
+                    <Pause className="h-3 w-3" />
+                  )}
+                  {paused ? "Resume (Space)" : "Pause (Space)"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={toggleFullscreen}
+                  className="!h-7 !px-2 !text-[11px]"
+                  aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-3 w-3" />
+                  ) : (
+                    <Maximize2 className="h-3 w-3" />
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Step Timeline */}
+          <StepTimelineBar
+            steps={lesson.steps}
+            stepIdx={clamped}
+            onStepChange={onStepChange}
+          />
+        </div>
+
+        {/* Right 5 Columns: Narrative + What Changed + Auto-Checked You'll Learn */}
+        <div className="lg:col-span-5 min-w-0 space-y-3">
+          {/* Step Narrative Card */}
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Mark color={tagColor} className="!text-[10px]">
+                  STEP {clamped + 1} / {total} · {cur.tag}
+                </Mark>
+                <Mark color="surface" className="!text-[10px]">
+                  <Clock className="h-3 w-3" />
+                  {lesson.duration} · {lesson.difficulty}
+                </Mark>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => onStepChange(Math.max(0, clamped - 1))}
+                  disabled={clamped === 0}
+                >
+                  &larr; Back
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
+                  disabled={clamped >= total - 1}
+                >
+                  Next &rarr;
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="headline text-base sm:text-lg text-[var(--ink)]">
+                {cur.title}
+              </h3>
+              <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--ink-2)]">
+                {cur.explanation}
+              </p>
+            </div>
+
+            {cur.callout && (
+              <div
+                className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-2 text-xs font-bold text-[#111] leading-snug ${
+                  cur.calloutTitle === "Watch out"
+                    ? "bg-[var(--coral)]"
+                    : cur.calloutTitle === "Good to know"
+                      ? "bg-[var(--cyan)]"
+                      : "bg-[var(--yellow)]"
+                }`}
+              >
+                <span className="font-black uppercase tracking-wide text-[10px] mr-1.5">
+                  {cur.calloutTitle ?? "Key idea"}:
+                </span>
+                {cur.callout}
+              </div>
+            )}
+
+            {/* What Changed Diff Chips */}
+            {cur.whatChanged.length > 0 && (
+              <div className="space-y-1.5 pt-1 border-t border-[var(--line-soft)]">
+                <span className="font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-3)]">
+                  What changed
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {cur.whatChanged.map((diff, idx) => (
+                    <span
+                      key={`${diff}-${idx}`}
+                      className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2 py-0.5 font-mono text-[10.5px] font-black ${getDiffChipStyle(diff)}`}
+                    >
+                      {diff}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Auto-Checked You'll Learn Card */}
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 shadow-[var(--sh-sm)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-black uppercase tracking-wide text-[var(--ink)]">
+                <Activity className="h-3.5 w-3.5 text-[var(--accent)]" />
+                You&apos;ll learn
+              </span>
+              <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                Auto-checked as you step
+              </span>
+            </div>
+
+            <ul className="space-y-2">
+              {lesson.goals.map((goal, idx) => {
+                const threshold =
+                  total <= 1
+                    ? 0
+                    : Math.round(
+                        (idx / Math.max(1, lesson.goals.length - 1)) *
+                          (total - 1)
+                      );
+                const unlocked = clamped >= threshold;
+                return (
+                  <li
+                    key={goal}
+                    className={`flex items-start gap-2 rounded-[var(--r-sm)] border px-2.5 py-1.5 text-xs transition-all ${
+                      unlocked
+                        ? "border-[var(--ink)] bg-[var(--surface)] font-bold text-[var(--ink)]"
+                        : "border-transparent bg-transparent text-[var(--ink-3)]"
+                    }`}
+                  >
+                    <CheckCircle2
+                      className={`h-4 w-4 shrink-0 mt-0.5 ${
+                        unlocked ? "text-[var(--success)]" : "opacity-35"
+                      }`}
+                    />
+                    <span className="leading-snug">{goal}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

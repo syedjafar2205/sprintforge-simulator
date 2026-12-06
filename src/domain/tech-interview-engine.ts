@@ -1,4 +1,4 @@
-import type { AcademyTrackId } from "./academy-types";
+import type { VisualTrackId } from "./visual-syllabus/types";
 
 export type TechStackId =
   | "java_backend"
@@ -24,7 +24,7 @@ export interface TechInterviewRoundSpec {
 export interface TechStackBlueprint {
   id: TechStackId;
   label: string;
-  academyTrack: AcademyTrackId;
+  academyTrack: VisualTrackId | "java" | "python" | "dsa";
   codingBankHint: string;
   roundsByTier: Record<CompanyTierId, TechInterviewRoundSpec[]>;
 }

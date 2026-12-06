@@ -438,7 +438,7 @@ export function getLearnLinkForRole(roleId: RoleId): string {
     case "frontend":
       return "/learn?track=js_react&phase=1";
     case "backend":
-      return "/learn?track=python&phase=6";
+      return "/learn?track=backend&phase=1";
     case "data_eng":
       return "/learn?track=sql&phase=3";
     case "designer":

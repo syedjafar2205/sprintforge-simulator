@@ -1,0 +1,307 @@
+import type { JellykitAccent } from "../types";
+
+export type VisualTrackId =
+  | "sql"
+  | "algo"
+  | "sysdesign"
+  | "backend"
+  | "js_react"
+  | "devops"
+  | "tools"
+  | "ml"
+  | "llm";
+
+export type AlgoLang = "java" | "python";
+
+export interface SqlVisualTable {
+  name: string;
+  cols: string[];
+  rows: string[][];
+  highlightRows?: number[];
+  legendColor?: "yellow" | "cyan" | "acid";
+}
+
+export interface SqlRowConnector {
+  fromTable: number;
+  fromRow: number;
+  toTable: number;
+  toRow: number;
+  matched?: boolean;
+}
+
+export interface SqlPartitionBand {
+  groupLabel: string;
+  color: "yellow" | "cyan" | "mint" | "lavender";
+  rows: string[][];
+}
+
+export interface SqlBTreeView {
+  indexName: string;
+  root: string;
+  internals: Array<{ label: string; active?: boolean }>;
+  leaves: Array<{ label: string; active?: boolean }>;
+  nodesRead: number;
+  scaleNodesAt1M: number;
+}
+
+export interface SqlTxEvent {
+  actor: string;
+  action: string;
+  state: "ok" | "wait" | "lock" | "error";
+}
+
+export interface SqlStep {
+  tag: "CONCEPT" | "QUERY" | "PATTERN" | "WATCH OUT";
+  title: string;
+  explanation: string;
+  callout?: string;
+  sql: string;
+  runsAs: string[];
+  tables: SqlVisualTable[];
+  connectors?: SqlRowConnector[];
+  partitionBands?: SqlPartitionBand[];
+  btree?: SqlBTreeView;
+  txEvents?: SqlTxEvent[];
+  resultCols: string[];
+  resultRows: string[][];
+  errorMsg?: string;
+  appImpact: {
+    badge: string;
+    severity: "ok" | "warn" | "error";
+    detail: string;
+    previewItems: string[];
+  };
+}
+
+export interface SqlVisualLesson {
+  kind: "sql";
+  id: string;
+  moduleNumber: number;
+  title: string;
+  visualMode: "tables_join" | "partition_bands" | "btree_index" | "schema_tx";
+  appTitle: string;
+  sandboxSql: string;
+  steps: SqlStep[];
+}
+
+export interface AlgoBar {
+  label: string;
+  value: number;
+  unitLabel: string;
+  accent?: "yellow" | "acid" | "coral" | "cyan";
+}
+
+export interface AlgoArrayCell {
+  idx: number;
+  val: string | number;
+  pointer?: string;
+  state: "default" | "active" | "match" | "dim";
+}
+
+export interface AlgoChainNode {
+  id: string;
+  label: string;
+  next?: string;
+  badge?: string;
+  state: "default" | "active" | "match" | "dim";
+}
+
+export interface AlgoBucketItem {
+  key: string;
+  val: string;
+  highlight?: boolean;
+}
+
+export interface AlgoGraphNode {
+  id: string;
+  x: number;
+  y: number;
+  dist?: string;
+  state: "waiting" | "queued" | "active" | "visited";
+}
+
+export interface AlgoGraphEdge {
+  from: string;
+  to: string;
+  weight?: string;
+  active?: boolean;
+}
+
+export interface AlgoMatrixView {
+  rowLabels: string[];
+  colLabels: string[];
+  rows: Array<
+    Array<{ val: string | number; state: "empty" | "filled" | "active" | "best" }>
+  >;
+}
+
+export interface AlgoBitView {
+  label: string;
+  bitRowA: string;
+  bitRowB?: string;
+  resultRow: string;
+  opLabel: string;
+}
+
+export interface AlgoStep {
+  tag: "CONCEPT" | "NARROW" | "STEP" | "GROW" | "FILL" | "WATCH OUT";
+  title: string;
+  explanation: string;
+  notice?: string;
+  readoutLabel: string;
+  readoutValue: string;
+  javaCode: string;
+  javaActiveLines: number[];
+  pythonCode: string;
+  pythonActiveLines: number[];
+  bars?: AlgoBar[];
+  cells?: AlgoArrayCell[];
+  windowBadge?: string;
+  nodes?: AlgoChainNode[];
+  buckets?: AlgoBucketItem[];
+  graphNodes?: AlgoGraphNode[];
+  graphEdges?: AlgoGraphEdge[];
+  matrix?: AlgoMatrixView;
+  bits?: AlgoBitView;
+}
+
+export interface AlgoVisualLesson {
+  kind: "algo";
+  id: string;
+  moduleNumber: number;
+  title: string;
+  visualMode:
+    | "complexity_bars"
+    | "array_pointers"
+    | "linked_nodes"
+    | "stack_queue_heap"
+    | "hash_buckets"
+    | "tree_graph"
+    | "dp_matrix_bits";
+  pythonRunnable: string;
+  steps: AlgoStep[];
+}
+
+export type PacketKind =
+  | "request"
+  | "response"
+  | "handshake"
+  | "heavy"
+  | "health"
+  | "miss"
+  | "failed";
+
+export interface TelemetryCardSpec {
+  label: string;
+  value: string;
+  status: "ok" | "warn" | "bad";
+}
+
+export interface SysNodeSpec {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  sub: string;
+  loadPill?: string;
+  state: "idle" | "active" | "cached" | "hot" | "added";
+}
+
+export interface SysPacketSpec {
+  fromId: string;
+  toId: string;
+  kind: PacketKind;
+  label: string;
+}
+
+export interface SysDesignStep {
+  tag: "SETUP" | "TECHNIQUE" | "PROBLEM" | "SCALE" | "WATCH OUT";
+  title: string;
+  explanation: string;
+  calloutTitle?: "Good to know" | "Key idea" | "Watch out";
+  callout?: string;
+  whatChanged: string[];
+  telemetry: TelemetryCardSpec[];
+  nodes: SysNodeSpec[];
+  packets: SysPacketSpec[];
+}
+
+export interface SysDesignVisualLesson {
+  kind: "sysdesign";
+  id: string;
+  moduleNumber: number;
+  title: string;
+  duration: string;
+  difficulty: "Beginner" | "Intermediate" | "Advanced";
+  goals: string[];
+  packetLegend: Array<{ kind: PacketKind; label: string }>;
+  steps: SysDesignStep[];
+}
+
+export type AppliedDomainKind =
+  | "backend"
+  | "js_react"
+  | "devops"
+  | "tools"
+  | "ml"
+  | "llm";
+
+export interface AppliedStep {
+  tag: "CONCEPT" | "FLOW" | "STATE" | "TRACE" | "WATCH OUT";
+  title: string;
+  explanation: string;
+  notice?: string;
+  code: string;
+  activeLines: number[];
+  activePacketLabel: string;
+  telemetry: TelemetryCardSpec[];
+  stages: Array<{
+    id: string;
+    label: string;
+    sub: string;
+    badge?: string;
+    state: "idle" | "active" | "done" | "error";
+  }>;
+  stateInspect: Array<{ key: string; val: string; highlight?: boolean }>;
+}
+
+export interface AppliedVisualLesson {
+  kind: "applied";
+  domainKind: AppliedDomainKind;
+  id: string;
+  moduleNumber: number;
+  title: string;
+  codeLang: "javascript" | "python" | "typescript" | "yaml";
+  runnableSnippet?: string;
+  steps: AppliedStep[];
+}
+
+export type AnyVisualLesson =
+  | SqlVisualLesson
+  | AlgoVisualLesson
+  | SysDesignVisualLesson
+  | AppliedVisualLesson;
+
+export interface VisualModule<L extends AnyVisualLesson = AnyVisualLesson> {
+  moduleNumber: number;
+  title: string;
+  lessons: L[];
+}
+
+export interface VisualTrack<L extends AnyVisualLesson = AnyVisualLesson> {
+  id: VisualTrackId;
+  name: string;
+  tagline: string;
+  color: JellykitAccent;
+  modules: VisualModule<L>[];
+}
+
+export interface VisualTrackMeta {
+  id: VisualTrackId;
+  name: string;
+  pillLabel: string;
+  tagline: string;
+  color: JellykitAccent;
+  moduleCount: number;
+  lessonCount: number;
+}

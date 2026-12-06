@@ -4,7 +4,6 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowRight,
   BookOpen,
   Briefcase,
   Bug,
@@ -23,7 +22,7 @@ import { BackButton } from "../../components/jellykit/BackButton";
 import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
 import { PlainEnglishDictionary } from "../../components/jellykit/PlainEnglishDictionary";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
-import { VisualStepper } from "../../components/learn/VisualStepper";
+import { InteractiveLearningEngine } from "../../components/learn/InteractiveLearningEngine";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import {
   ACADEMY_TRACK_META,
@@ -1032,10 +1031,10 @@ function LearningHubContent() {
                 heading="Simple Words Dictionary (Terms in This Lesson)"
               />
 
-              {/* Interactive Visual Step Animation & Architecture Flow */}
+              {/* Interactive Visual Lab Engine (SQL 3-Zone · Algo Java/Python · System Design Telemetry) */}
               <div className="pt-2 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label className="block">Connected Architecture &amp; Step-by-Step Visual Animator</Label>
+                  <Label className="block">Interactive Visual Lab &amp; Step Simulator</Label>
                   <div className="flex flex-wrap items-center gap-2">
                     {trackId === "tools" && (
                       <Link href="/tools" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
@@ -1043,10 +1042,10 @@ function LearningHubContent() {
                         Open Live Tools →
                       </Link>
                     )}
-                    {trackId === "dsa" && (
+                    {(trackId === "dsa" || trackId === "java" || trackId === "python" || trackId === "sql") && (
                       <Link href="/playground" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
                         <FileCode2 className="h-3 w-3" />
-                        Practice 30 Coding Exams →
+                        Practice 120 Coding Qs &amp; 30 Exams →
                       </Link>
                     )}
                     {trackId === "sysdesign" && (
@@ -1064,36 +1063,15 @@ function LearningHubContent() {
                   </div>
                 </div>
 
-                <VisualStepper
+                <InteractiveLearningEngine
                   topic={topic}
                   trackId={trackId}
                   phaseNumber={phase.phaseNumber}
+                  onLoadPracticeCode={(snippet) => {
+                    handlePracticeCodeChange(snippet);
+                    setRunOutput(null);
+                  }}
                 />
-              </div>
-
-              <div className="pt-2">
-                <Label className="mb-2 block">Quick Flow Diagram</Label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-stretch">
-                  {topic.visualSteps.map((st, idx) => (
-                    <div key={st.box} className="flex items-center gap-2 min-w-0">
-                      <Card
-                        variant="accent"
-                        accentColor={idx === 0 ? "yellow" : idx === 2 ? "acid" : track.color}
-                        className="p-3 flex-1 min-w-0 overflow-hidden text-center space-y-0.5"
-                      >
-                        <p className="text-xs font-mono font-black break-words [overflow-wrap:anywhere]">
-                          {st.box}
-                        </p>
-                        <p className="text-[11px] break-words [overflow-wrap:anywhere]">
-                          {st.note}
-                        </p>
-                      </Card>
-                      {idx < topic.visualSteps.length - 1 && (
-                        <ArrowRight className="hidden sm:block h-4 w-4 shrink-0" />
-                      )}
-                    </div>
-                  ))}
-                </div>
               </div>
             </Card>
 

@@ -8,11 +8,19 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://roleloop.in"
   ),
-  title: "RoleLoop · 100-Project Company Simulator & Verified Engineering Proof",
+  title: "RoleLoop · Practice Real IT Jobs, Coding & Interviews",
   description:
-    "RoleLoop: 100-Project, 14-Role engineering company simulator with mandatory role rotation, browser IDE, campus anti-cheat, and verified proof-of-work portfolios.",
+    "Learn coding from basics, solve 120+ Python/Java/SQL interview questions, work in 14 real IT roles in your browser, and graduate with verified proof.",
   alternates: {
     canonical: "/",
+  },
+  openGraph: {
+    title: "RoleLoop · Practice Real IT Jobs, Coding & Interviews",
+    description:
+      "Learn coding from basics, solve 120+ Python/Java/SQL interview questions, work in 14 real IT roles in your browser, and graduate with verified proof.",
+    url: "/",
+    siteName: "RoleLoop",
+    type: "website",
   },
 };
 

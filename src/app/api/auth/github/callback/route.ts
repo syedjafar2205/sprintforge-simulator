@@ -3,10 +3,12 @@ import {
   DEFAULT_SESSION_TTL_MS,
   decryptAtRest,
   isHttpsRequest,
+  sanitizeText,
   signSessionToken,
   timingSafeSecretEquals,
 } from "../../../../../domain/security";
 import {
+  flushPendingPgWrites,
   hydrateStoreFromPostgres,
   upsertGithubOAuthStudent,
 } from "../../../../../repositories/store";
@@ -87,31 +89,34 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${origin}/?github_oauth=profile_error`);
     }
 
-    let email = ghUser.email ?? "";
-    if (!email) {
-      const emailsRes = await fetch("https://api.github.com/user/emails", {
-        headers: ghHeaders,
-      });
-      if (emailsRes.ok) {
-        const emails = (await emailsRes.json()) as Array<{
-          email: string;
-          primary: boolean;
-          verified: boolean;
-        }>;
-        const primaryVerified =
-          emails.find((e) => e.primary && e.verified) ??
-          emails.find((e) => e.verified) ??
-          emails[0];
-        email = primaryVerified?.email ?? `${ghUser.login}@users.noreply.github.com`;
+    let verifiedEmail = "";
+    const emailsRes = await fetch("https://api.github.com/user/emails", {
+      headers: ghHeaders,
+    });
+    if (emailsRes.ok) {
+      const emails = (await emailsRes.json()) as Array<{
+        email: string;
+        primary: boolean;
+        verified: boolean;
+      }>;
+      const primaryVerified =
+        emails.find((e) => e.primary && e.verified) ??
+        emails.find((e) => e.verified);
+      if (primaryVerified?.email) {
+        verifiedEmail = primaryVerified.email;
       }
     }
 
+    const emailVerifiedByGithub = Boolean(verifiedEmail);
     const user = upsertGithubOAuthStudent({
       githubOAuthId: String(ghUser.id),
-      githubUsername: ghUser.login,
-      name: ghUser.name || ghUser.login,
-      email: email || `${ghUser.login}@users.noreply.github.com`,
+      githubUsername: sanitizeText(ghUser.login, 40),
+      name: sanitizeText(ghUser.name || ghUser.login, 80),
+      email:
+        verifiedEmail || `${ghUser.id}+${ghUser.login}@users.noreply.github.com`,
+      emailVerifiedByGithub,
     });
+    await flushPendingPgWrites();
 
     const res = NextResponse.redirect(`${origin}/workspace`);
     res.cookies.delete("roleloop_gh_oauth");
@@ -124,6 +129,8 @@ export async function GET(request: Request) {
     });
     return res;
   } catch {
-    return NextResponse.redirect(`${origin}/?github_oauth=error`);
+    const res = NextResponse.redirect(`${origin}/?github_oauth=error`);
+    res.cookies.delete("roleloop_gh_oauth");
+    return res;
   }
 }

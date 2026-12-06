@@ -14,5 +14,8 @@ export default {
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 90000,
+    env: {
+      ROLELOOP_E2E_LOCAL_MAILBOX: "1",
+    },
   },
 };

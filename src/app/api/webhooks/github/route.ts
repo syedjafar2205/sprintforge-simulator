@@ -1,9 +1,13 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { isSafeHttpsUrl } from "../../../../domain/security";
 import {
+  flushPendingPgWrites,
   hydrateStoreFromPostgres,
   updateSubtaskCiByPrUrl,
 } from "../../../../repositories/store";
+
+const MAX_WEBHOOK_BYTES = 262_144;
 
 function verifySignature(
   payload: string,
@@ -24,9 +28,6 @@ function verifySignature(
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
-  const rawBody = await request.text();
-  const signature = request.headers.get("x-hub-signature-256");
   const configuredSecret = process.env.GITHUB_WEBHOOK_SECRET;
   if (process.env.NODE_ENV === "production" && !configuredSecret) {
     return NextResponse.json(
@@ -34,6 +35,24 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   }
+
+  const lenHeader = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(lenHeader) && lenHeader > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json(
+      { error: "Webhook payload too large" },
+      { status: 413 }
+    );
+  }
+
+  const rawBody = await request.text();
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json(
+      { error: "Webhook payload too large" },
+      { status: 413 }
+    );
+  }
+
+  const signature = request.headers.get("x-hub-signature-256");
   const secret = configuredSecret ?? "roleloop-dev-secret";
 
   if (!verifySignature(rawBody, signature, secret)) {
@@ -54,6 +73,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Malformed JSON payload" }, { status: 400 });
   }
 
+  await hydrateStoreFromPostgres();
+
   if (event.check_run) {
     const conclusion = event.check_run.conclusion;
     const ciStatus =
@@ -64,10 +85,11 @@ export async function POST(request: Request) {
           : "pending";
 
     for (const pr of event.check_run.pull_requests ?? []) {
-      if (pr.html_url) {
+      if (pr.html_url && isSafeHttpsUrl(pr.html_url)) {
         updateSubtaskCiByPrUrl(pr.html_url, ciStatus);
       }
     }
+    await flushPendingPgWrites();
   }
 
   return NextResponse.json({ ok: true });

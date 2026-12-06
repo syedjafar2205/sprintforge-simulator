@@ -7,6 +7,7 @@ import {
   checkRateLimit,
   clearFailedLogins,
   createPasswordResetOtp,
+  createScopedOtp,
   decryptAtRest,
   DEFAULT_SESSION_TTL_MS,
   encryptAtRest,
@@ -16,12 +17,15 @@ import {
   isHttpsRequest,
   isSafeHttpsUrl,
   isStrongPassword,
+  isValidEmailAddress,
   parseBoundedJson,
   recordFailedLogin,
+  sanitizeSubmissionPayload,
   sanitizeText,
   signSessionToken,
   timingSafeSecretEquals,
   verifyAndConsumePasswordResetOtp,
+  verifyAndConsumeScopedOtp,
   verifyPassword,
   verifySessionToken,
 } from "../../src/domain/security";
@@ -315,5 +319,37 @@ describe("Application security hardening", () => {
     const srcdoc = buildUiPreviewSrcdoc("<html><head></head><body><img src='https://evil.test/x'></body></html>");
     expect(srcdoc).toContain("Content-Security-Policy");
     expect(srcdoc).toContain("default-src 'none'");
+  });
+
+  it("isolates OTP purposes, invalidates after 5 wrong guesses, and strips prototype/forged submission keys", () => {
+    const regOtp = createScopedOtp("otp-iso@vit.ac.in", "register_verify");
+    const rstOtp = createScopedOtp("otp-iso@vit.ac.in", "password_reset");
+    expect(regOtp).toMatch(/^\d{6}$/);
+    expect(rstOtp).toMatch(/^\d{6}$/);
+
+    // Cannot replay registration OTP as password_reset or vice versa
+    expect(verifyAndConsumeScopedOtp("otp-iso@vit.ac.in", regOtp, "password_reset")).toBe(false);
+    expect(verifyAndConsumeScopedOtp("otp-iso@vit.ac.in", rstOtp, "register_verify")).toBe(false);
+
+    // 5 failed attempts destroy the live OTP even if the 6th try uses the real code
+    const bruteCode = createScopedOtp("brute@vit.ac.in", "register_verify");
+    for (let i = 0; i < 5; i++) {
+      expect(verifyAndConsumeScopedOtp("brute@vit.ac.in", "000001", "register_verify")).toBe(false);
+    }
+    expect(verifyAndConsumeScopedOtp("brute@vit.ac.in", bruteCode, "register_verify")).toBe(false);
+
+    // Email validation & payload sanitization
+    expect(isValidEmailAddress("priya@vit.ac.in")).toBe(true);
+    expect(isValidEmailAddress("bad\r\nBcc:evil@x.com")).toBe(false);
+    expect(isValidEmailAddress("not-an-email")).toBe(false);
+
+    const dirty = JSON.parse(
+      '{"notes":"<script>x</script>safe","prVerification":{"status":"verified"},"__proto__":{"pwn":true},"sql":"SELECT * FROM products WHERE stock > 0"}'
+    ) as Record<string, unknown>;
+    const sanitized = sanitizeSubmissionPayload(dirty);
+    expect(sanitized.notes).toBe("scriptx/scriptsafe");
+    expect(sanitized.sql).toBe("SELECT * FROM products WHERE stock > 0");
+    expect("prVerification" in sanitized).toBe(false);
+    expect(({} as Record<string, unknown>).pwn).toBeUndefined();
   });
 });

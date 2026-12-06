@@ -85,6 +85,8 @@ export interface User {
   department?: string;
   graduationYear: number;
   passwordHash?: string;
+  emailVerified?: boolean;
+  emailVerifiedAt?: string;
   isDemoAdvanceEnabled?: boolean;
   isSandboxTester?: boolean;
   academicStage?: "foundation" | "placement";

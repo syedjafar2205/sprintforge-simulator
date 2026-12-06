@@ -46,6 +46,7 @@ export default function LobbyPage() {
   const { triggerScreenLoad } = useScreenTransition();
   const [authBusy, setAuthBusy] = useState<
     | null
+    | "send_register_otp"
     | "student_register"
     | "student_login"
     | "institute_login"
@@ -70,7 +71,13 @@ export default function LobbyPage() {
   // Student Register / Login fields
   const [studentName, setStudentName] = useState("");
   const [studentEmail, setStudentEmail] = useState("");
+  const [studentOtp, setStudentOtp] = useState("");
   const [studentPassword, setStudentPassword] = useState("");
+  const [registerOtpEmail, setRegisterOtpEmail] = useState<string | null>(null);
+  const [registerOtpMessage, setRegisterOtpMessage] = useState<string | null>(null);
+  const [registerDevPreviewOtp, setRegisterDevPreviewOtp] = useState<string | null>(null);
+  const [registerOtpCooldown, setRegisterOtpCooldown] = useState(0);
+  const [registerSuccessNotice, setRegisterSuccessNotice] = useState<string | null>(null);
   const [studentGithub, setStudentGithub] = useState("");
   const [studentInstCode, setStudentInstCode] = useState("");
   const [isIndividualLearner, setIsIndividualLearner] = useState(false);
@@ -290,10 +297,68 @@ export default function LobbyPage() {
     void loadGroups();
   }, []);
 
+  useEffect(() => {
+    if (registerOtpCooldown <= 0) return;
+    const t = setTimeout(() => setRegisterOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [registerOtpCooldown]);
+
+  async function handleSendRegisterOtp() {
+    if (authBusy) return;
+    const cleanEmail = studentEmail.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setAuthError("Please enter a valid email address before clicking Verify.");
+      return;
+    }
+    setAuthError(null);
+    setRegisterOtpMessage(null);
+    setRegisterDevPreviewOtp(null);
+    setAuthBusy("send_register_otp");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_register_otp",
+          email: cleanEmail,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        devPreviewCode?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setAuthError(data.error ?? "Could not send verification code.");
+        return;
+      }
+      setRegisterOtpEmail(cleanEmail.toLowerCase());
+      setRegisterOtpMessage(
+        data.message ??
+          "Verification code sent! Enter the 6-digit code and your password below."
+      );
+      setRegisterDevPreviewOtp(data.devPreviewCode ?? null);
+      setRegisterOtpCooldown(30);
+    } catch {
+      setAuthError("Network error while sending verification code. Please try again.");
+    } finally {
+      setAuthBusy(null);
+    }
+  }
+
   async function handleStudentRegister(e: React.FormEvent) {
     e.preventDefault();
     if (authBusy) return;
     setAuthError(null);
+    const cleanEmail = studentEmail.trim();
+    const cleanOtp = studentOtp.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setAuthError(
+        "Click Verify next to your email and enter the 6-digit verification code first."
+      );
+      return;
+    }
     setAuthBusy("student_register");
     try {
       const res = await fetch("/api/auth", {
@@ -302,7 +367,8 @@ export default function LobbyPage() {
         body: JSON.stringify({
           action: "register_student",
           name: studentName,
-          email: studentEmail,
+          email: cleanEmail,
+          otp: cleanOtp,
           password: studentPassword,
           githubUsername: studentGithub,
           institutionCode: isIndividualLearner ? "OPEN-COHORT" : studentInstCode,
@@ -312,27 +378,32 @@ export default function LobbyPage() {
         }),
       });
       const data = (await res.json()) as {
+        ok?: boolean;
+        registered?: boolean;
         user?: User;
         assignedGroup?: Group;
         assignedRole?: RoleId;
         error?: string;
       };
-      if (!res.ok || !data.user) {
+      if (!res.ok || !data.registered) {
         setAuthError(data.error ?? "Registration failed");
         setAuthBusy(null);
         return;
       }
-      setCurrentUser(data.user);
-      localStorage.setItem("roleloop_user", JSON.stringify(data.user));
-      localStorage.setItem("roleloop_last_active", String(Date.now()));
-      if (data.assignedGroup && data.assignedRole) {
-        setAssignedInfo({
-          group: data.assignedGroup,
-          roleId: data.assignedRole,
-        });
+      if (saveStudentLogin) {
+        updateSavedLogin({ studentEmail: cleanEmail });
       }
-      triggerScreenLoad("Creating squad & opening your workspace...");
-      router.push("/workspace");
+      setStudentOtp("");
+      setStudentPassword("");
+      setRegisterOtpEmail(null);
+      setRegisterOtpMessage(null);
+      setRegisterDevPreviewOtp(null);
+      setRegisterOtpCooldown(0);
+      setRegisterSuccessNotice(
+        `Email verified & account registered for ${cleanEmail}! Log in below with your email and password.`
+      );
+      setStudentAuthTab("login");
+      setAuthBusy(null);
     } catch {
       setAuthError("Network error while creating account. Please try again.");
       setAuthBusy(null);
@@ -862,6 +933,7 @@ export default function LobbyPage() {
                         onClick={() => {
                           setStudentAuthTab("register");
                           setAuthError(null);
+                          setRegisterSuccessNotice(null);
                         }}
                       >
                         Register
@@ -915,26 +987,98 @@ export default function LobbyPage() {
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="st-email">Email</Label>
-                        <Input
-                          id="st-email"
-                          type="email"
-                          placeholder="priya@vit.ac.in"
-                          value={studentEmail}
-                          onChange={(e) => setStudentEmail(e.target.value)}
-                          required
-                        />
+                        <div className="flex gap-2">
+                          <Input
+                            id="st-email"
+                            type="email"
+                            placeholder="priya@vit.ac.in"
+                            value={studentEmail}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setStudentEmail(nextVal);
+                              if (
+                                registerOtpEmail &&
+                                nextVal.trim().toLowerCase() !== registerOtpEmail
+                              ) {
+                                setRegisterOtpEmail(null);
+                                setRegisterOtpMessage(null);
+                                setRegisterDevPreviewOtp(null);
+                                setStudentOtp("");
+                              }
+                            }}
+                            className="flex-1"
+                            required
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={
+                              registerOtpEmail ===
+                              studentEmail.trim().toLowerCase()
+                                ? "accent"
+                                : "primary"
+                            }
+                            accentColor="mint"
+                            disabled={
+                              Boolean(authBusy) || registerOtpCooldown > 0
+                            }
+                            onClick={() => void handleSendRegisterOtp()}
+                            className="shrink-0"
+                          >
+                            {authBusy === "send_register_otp"
+                              ? "Sending..."
+                              : registerOtpCooldown > 0
+                                ? `Resend (${registerOtpCooldown}s)`
+                                : registerOtpEmail ===
+                                    studentEmail.trim().toLowerCase()
+                                  ? "Resend Code"
+                                  : "Verify"}
+                          </Button>
+                        </div>
+                        {registerOtpMessage && (
+                          <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--mint)] text-[#111] px-2.5 py-2 text-[11px] font-bold space-y-1">
+                            <p>{registerOtpMessage}</p>
+                            {registerDevPreviewOtp && (
+                              <p className="font-mono text-xs">
+                                Verification Code:{" "}
+                                <span className="underline select-all">
+                                  {registerDevPreviewOtp}
+                                </span>
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="st-pass">Password</Label>
-                        <Input
-                          id="st-pass"
-                          type="password"
-                          minLength={8}
-                          placeholder="Min 8 chars with letter + number"
-                          value={studentPassword}
-                          onChange={(e) => setStudentPassword(e.target.value)}
-                          required
-                        />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="space-y-1">
+                          <Label htmlFor="st-otp">Verification Code</Label>
+                          <Input
+                            id="st-otp"
+                            inputMode="numeric"
+                            pattern="\d{6}"
+                            maxLength={6}
+                            placeholder="6-digit email code"
+                            value={studentOtp}
+                            onChange={(e) =>
+                              setStudentOtp(
+                                e.target.value.replace(/\D/g, "").slice(0, 6)
+                              )
+                            }
+                            required
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="st-pass">Password</Label>
+                          <Input
+                            id="st-pass"
+                            type="password"
+                            minLength={8}
+                            placeholder="Min 8 chars (letter + digit)"
+                            value={studentPassword}
+                            onChange={(e) => setStudentPassword(e.target.value)}
+                            required
+                          />
+                        </div>
                       </div>
                       {!isIndividualLearner && (
                         <div className="space-y-1">
@@ -1012,11 +1156,11 @@ export default function LobbyPage() {
                         {authBusy === "student_register" ? (
                           <>
                             <Loader2 className="h-4 w-4 animate-spin" />
-                            Creating Account &amp; Assigning Squad...
+                            Verifying &amp; Creating Account...
                           </>
                         ) : (
                           <>
-                            Register &amp; Enter
+                            Verify &amp; Register Account
                             <ArrowRight className="h-4 w-4" />
                           </>
                         )}
@@ -1028,6 +1172,15 @@ export default function LobbyPage() {
                     </form>
                   ) : (
                     <form onSubmit={handleStudentLogin} className="space-y-3">
+                      {registerSuccessNotice && (
+                        <Card
+                          variant="accent"
+                          accentColor="mint"
+                          className="p-2.5 text-xs font-extrabold text-[#111]"
+                        >
+                          {registerSuccessNotice}
+                        </Card>
+                      )}
                       {savedLoginInfo.studentEmail && (
                         <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 flex items-center justify-between gap-2 text-xs">
                           <span className="font-bold truncate">

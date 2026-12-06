@@ -92,3 +92,46 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
     expect(hasOverflow).toBe(false);
   }
 });
+
+test("Student email OTP verification registration and password-only login work end-to-end", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const testEmail = `riya_e2e_${Date.now()}@testmail.in`;
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Register", exact: true }).click();
+  await page.getByRole("button", { name: /Individual \/ Self-Taught/i }).click();
+  await page.getByLabel("Student Name").fill("Riya Nair");
+  await page.getByLabel("Email", { exact: true }).fill(testEmail);
+
+  // Trigger email verification OTP
+  const otpResponsePromise = page.waitForResponse(
+    (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
+  );
+  await page.getByRole("button", { name: /^Verify$/i }).click();
+  const otpRes = await otpResponsePromise;
+  expect(otpRes.status()).toBe(200);
+  const otpJson = (await otpRes.json()) as { devPreviewCode?: string };
+  expect(otpJson.devPreviewCode).toMatch(/^\d{6}$/);
+
+  // Enter BOTH verification code and password during registration
+  await page.getByLabel("Verification Code").fill(otpJson.devPreviewCode!);
+  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByRole("button", { name: /Verify & Register Account/i }).click();
+
+  // Switches to Student Login where only email + password is required
+  await expect(page.locator("body")).toContainText(/Email verified & account registered/i);
+  await expect(page.getByLabel("Verification Code")).toHaveCount(0);
+  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByRole("button", { name: /Login as Student/i }).click();
+
+  await page.waitForURL(/\/workspace/);
+  await expect(page.locator("body")).toContainText("Daily Work");
+
+  // Sign out & verify unauthenticated access is rejected cleanly
+  await page.getByRole("button", { name: /Sign Out/i }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/workspace");
+  await expect(page).toHaveURL(/\?login=required/);
+});

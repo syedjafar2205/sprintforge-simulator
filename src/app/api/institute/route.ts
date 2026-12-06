@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   checkRateLimit,
   isStrongPassword,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
@@ -74,14 +75,14 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
-  if (!checkRateLimit(`inst-get:${session.id}`, 60, 60_000)) {
+  if (!checkRateLimit(`inst-post:${session.id}`, 60, 60_000)) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }
     );
   }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       action:
         | "bulk_import"
         | "mentor_note"
@@ -94,7 +95,11 @@ export async function POST(request: Request) {
       newPassword?: string;
       paused?: boolean;
       reason?: string;
-    };
+    }>(request, 262_144);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
     const institutionId =
       session.type === "institute"
         ? session.id

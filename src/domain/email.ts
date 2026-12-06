@@ -1,3 +1,5 @@
+import { isValidEmailAddress } from "./security";
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -15,7 +17,10 @@ export async function sendRoleLoopEmail(input: {
   const apiKey = process.env.RESEND_API_KEY;
   const safeTo = input.to.replace(/[\r\n]+/g, "").trim();
   const safeSubject = input.subject.replace(/[\r\n]+/g, " ").trim();
-  if (!apiKey || !safeTo.includes("@")) {
+  if (!isValidEmailAddress(safeTo)) {
+    return { sent: false, reason: "Invalid recipient email address" };
+  }
+  if (!apiKey) {
     return { sent: false, reason: "RESEND_API_KEY not configured" };
   }
   const fromAddr =
@@ -41,10 +46,25 @@ export async function sendRoleLoopEmail(input: {
         `,
       }),
     });
-    return { sent: res.ok };
+    if (!res.ok) {
+      return { sent: false, reason: `Email delivery rejected (${res.status})` };
+    }
+    return { sent: true };
   } catch {
     return { sent: false, reason: "network error" };
   }
+}
+
+export function buildVerificationCodeEmailHtml(
+  otp: string,
+  subtitle = "Use this 6-digit code to verify your email address on RoleLoop."
+): string {
+  const safeOtp = escapeHtml(otp.trim());
+  return `<p>${escapeHtml(subtitle)}</p>
+    <div style="margin: 16px 0; padding: 14px 18px; background: #ffffff; border: 2px solid #2b2a27; border-radius: 6px; text-align: center;">
+      <span style="font-family: ui-monospace, monospace; font-size: 28px; font-weight: 900; letter-spacing: 6px; color: #2645e8;">${safeOtp}</span>
+    </div>
+    <p>This code expires in <strong>10 minutes</strong> and works once. Never share this code with anyone.</p>`;
 }
 
 export function buildWelcomeEmailHtml(studentName: string, institutionName: string, username: string): string {

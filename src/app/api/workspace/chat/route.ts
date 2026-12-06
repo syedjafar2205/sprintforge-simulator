@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  checkRateLimit,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
@@ -66,16 +68,26 @@ export async function POST(request: Request) {
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!checkRateLimit(`chat-post:${session.id}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
+  }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       channelKey?: string;
       text?: string;
       autoReplyType?: "review" | "qa" | "blocker";
-    };
+    }>(request, 32_768);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
     const text = sanitizeText(body.text ?? "", 1000);
     if (!text) {
       return NextResponse.json({ error: "Message text is required" }, { status: 400 });

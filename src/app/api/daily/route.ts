@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { verifyPublicGithubPrUrl } from "../../../domain/github-verify";
+import { ROLE_CATALOG } from "../../../domain/roles";
 import type { CiStatus, RoleId } from "../../../domain/types";
 import {
   checkRateLimit,
   isSafeHttpsUrl,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
+  sanitizeSubmissionPayload,
   sanitizeText,
 } from "../../../domain/security";
 import {
@@ -17,6 +20,13 @@ import {
   submitStudentDailyTask,
   switchSandboxRole,
 } from "../../../repositories/store";
+
+const ALLOWED_CI_STATUS = new Set<CiStatus>([
+  "not_required",
+  "pending",
+  "passed",
+  "failed",
+]);
 
 export async function GET(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
@@ -49,12 +59,19 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
-  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  const effectiveUserId = session.id;
+  if (!checkRateLimit(`daily:${effectiveUserId}`, 120, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a moment." },
+      { status: 429 }
+    );
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(effectiveUserId);
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       action:
         | "submit"
         | "advance_demo_day"
@@ -69,17 +86,15 @@ export async function POST(request: Request) {
       preferredTechStack?: string;
       payload?: Record<string, unknown>;
       ciStatus?: CiStatus;
-    };
-
-    const effectiveUserId = session.id;
-
-    if (!effectiveUserId) {
-      return NextResponse.json({ error: "userId is required" }, { status: 400 });
+    }>(request, 65_536);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
     }
+    const body = parsedReq.data;
 
     if (body.action === "switch_sandbox_role") {
-      if (!body.roleId) {
-        return NextResponse.json({ error: "roleId is required" }, { status: 400 });
+      if (!body.roleId || !(body.roleId in ROLE_CATALOG)) {
+        return NextResponse.json({ error: "Valid roleId is required" }, { status: 400 });
       }
       const workspace = switchSandboxRole(effectiveUserId, body.roleId);
       await flushPendingPgWrites();
@@ -102,34 +117,24 @@ export async function POST(request: Request) {
       const workspace = fastTrackStudentPlacement(
         effectiveUserId,
         body.targetProjectNumber,
-        Number(body.diagnosticScore ?? 0),
+        Math.max(0, Math.min(100, Number(body.diagnosticScore ?? 0) || 0)),
         typeof body.preferredTechStack === "string"
-          ? sanitizeText(body.preferredTechStack)
+          ? sanitizeText(body.preferredTechStack, 120)
           : undefined
       );
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }
 
-    if (!checkRateLimit(`daily:${effectiveUserId}`, 120, 60_000)) {
-      return NextResponse.json(
-        { error: "Rate limit exceeded. Please wait a moment." },
-        { status: 429 }
-      );
-    }
-
     if (body.action === "submit") {
-      if (!body.taskId) {
+      if (!body.taskId || typeof body.taskId !== "string") {
         return NextResponse.json({ error: "taskId is required" }, { status: 400 });
       }
-      const rawPayload = body.payload ?? {};
-      const cleanPayload: Record<string, unknown> = {
-        ...rawPayload,
-        notes:
-          typeof rawPayload.notes === "string"
-            ? sanitizeText(rawPayload.notes)
-            : "",
-      };
+      const rawPayload =
+        body.payload && typeof body.payload === "object" ? body.payload : {};
+      const cleanPayload = sanitizeSubmissionPayload(rawPayload, 8000);
+      cleanPayload.notes =
+        typeof cleanPayload.notes === "string" ? cleanPayload.notes : "";
       if (typeof rawPayload.prUrl === "string" && rawPayload.prUrl.trim()) {
         if (!isSafeHttpsUrl(rawPayload.prUrl)) {
           return NextResponse.json(
@@ -146,12 +151,16 @@ export async function POST(request: Request) {
           cleanPayload.prVerification = prVerification;
         }
       }
+      const safeCiStatus: CiStatus =
+        body.ciStatus && ALLOWED_CI_STATUS.has(body.ciStatus)
+          ? body.ciStatus
+          : "not_required";
       const res = submitStudentDailyTask(
         effectiveUserId,
-        body.taskId,
+        sanitizeText(body.taskId, 120),
         cleanPayload,
-        body.ciStatus ?? "not_required",
-        body.subItemId
+        safeCiStatus,
+        typeof body.subItemId === "string" ? sanitizeText(body.subItemId, 80) : undefined
       );
       await flushPendingPgWrites();
       return NextResponse.json(

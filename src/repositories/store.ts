@@ -40,7 +40,9 @@ import {
   hashPassword,
   isAccountLocked,
   isSafeHttpsUrl,
+  isValidEmailAddress,
   recordFailedLogin,
+  sanitizeText,
   verifyPassword,
 } from "../domain/security";
 import type { SquadFlowArtifactItem } from "../domain/sprint-flow";
@@ -997,24 +999,25 @@ export function listInstitutions(): Institution[] {
   return getState().institutions;
 }
 
-export function registerStudent(input: {
-  name: string;
+export function isRegisteredEmail(email: string): boolean {
+  const cleanEmail = email.trim().toLowerCase();
+  return getState().users.some(
+    (u) => u.email.trim().toLowerCase() === cleanEmail
+  );
+}
+
+export function validateStudentRegistrationEligibility(input: {
   email: string;
   institutionCode?: string;
   isIndividualLearner?: boolean;
-  department?: string;
-  graduationYear?: number;
-  githubUsername?: string;
-  password?: string;
-}): {
-  user: User;
-  institution: Institution;
-  assignedGroup: Group;
-  assignedRole: RoleId;
-} {
+}): { institution: Institution } {
   const state = getState();
-  let institution: Institution | undefined;
+  const cleanEmail = input.email.trim().toLowerCase();
+  if (!isValidEmailAddress(cleanEmail)) {
+    throw new Error("Please enter a valid email address.");
+  }
 
+  let institution: Institution | undefined;
   if (
     input.isIndividualLearner ||
     input.institutionCode?.trim().toUpperCase() === "OPEN-COHORT"
@@ -1057,28 +1060,65 @@ export function registerStudent(input: {
   }
 
   const existing = state.users.find(
-    (u) => u.email.toLowerCase() === input.email.trim().toLowerCase()
+    (u) => u.email.toLowerCase() === cleanEmail
   );
   if (existing) {
     throw new Error("An account with this email already exists. Please sign in.");
   }
 
-  const cleanGh =
-    input.githubUsername?.trim().replace(/^@/, "") ||
-    input.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_");
+  return { institution };
+}
 
+export function registerStudent(input: {
+  name: string;
+  email: string;
+  institutionCode?: string;
+  isIndividualLearner?: boolean;
+  department?: string;
+  graduationYear?: number;
+  githubUsername?: string;
+  password?: string;
+  emailVerified?: boolean;
+}): {
+  user: User;
+  institution: Institution;
+  assignedGroup: Group;
+  assignedRole: RoleId;
+} {
+  const state = getState();
+  const { institution } = validateStudentRegistrationEligibility({
+    email: input.email,
+    institutionCode: input.institutionCode,
+    isIndividualLearner: input.isIndividualLearner,
+  });
+
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanName = sanitizeText(input.name, 80);
+  if (!cleanName) {
+    throw new Error("Student name is required.");
+  }
+
+  const cleanGh =
+    sanitizeText(input.githubUsername?.trim().replace(/^@/, "") ?? "", 40).replace(
+      /[^a-zA-Z0-9_-]/g,
+      "_"
+    ) || cleanEmail.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_");
+
+  const nowIso = new Date().toISOString();
   const user: User = {
     id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    name: input.name.trim(),
-    email: input.email.trim(),
+    name: cleanName,
+    email: cleanEmail,
     userType: "student",
     githubUsername: cleanGh,
     college: institution.name,
     institutionId: institution.id,
-    department: input.department?.trim() || "CSE",
+    department: sanitizeText(input.department?.trim() || "CSE", 40) || "CSE",
     graduationYear: Number(input.graduationYear) || 2027,
     academicStage: inferAcademicStage(Number(input.graduationYear) || 2027),
     passwordHash: input.password ? hashPassword(input.password) : undefined,
+    emailVerified: Boolean(input.emailVerified),
+    emailVerifiedAt: input.emailVerified ? nowIso : undefined,
   };
   state.users.push(user);
   if (process.env.DATABASE_URL && !IS_TEST) {
@@ -1432,7 +1472,8 @@ export function bulkRegisterStudentsFromCsv(
   const lines = csvText
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, 1000);
 
   let createdCount = 0;
   let skippedCount = 0;
@@ -1444,7 +1485,9 @@ export function bulkRegisterStudentsFromCsv(
       errors.push(`Line ${i + 1}: expected "name, email[, github]"`);
       continue;
     }
-    const [name, email, githubUsername, department, gradYear] = parts;
+    const [rawName, rawEmail, githubUsername, department, gradYear] = parts;
+    const name = sanitizeText(rawName.replace(/^[=+\-@]+/, ""), 80);
+    const email = sanitizeText(rawEmail, 254).toLowerCase();
     if (
       i === 0 &&
       name.toLowerCase() === "name" &&
@@ -1452,7 +1495,7 @@ export function bulkRegisterStudentsFromCsv(
     ) {
       continue;
     }
-    if (!email.includes("@")) {
+    if (!isValidEmailAddress(email)) {
       errors.push(`Line ${i + 1}: invalid email "${email}"`);
       continue;
     }
@@ -2271,7 +2314,7 @@ export function submitInstituteApplication(input: {
     state.instituteApplications = [];
   }
   const cleanEmail = input.adminEmail.trim().toLowerCase();
-  if (!input.institutionName.trim() || !cleanEmail.includes("@")) {
+  if (!input.institutionName.trim() || !isValidEmailAddress(cleanEmail)) {
     throw new Error("Institution name and official email are required");
   }
   const existingPending = state.instituteApplications.find(
@@ -2285,11 +2328,11 @@ export function submitInstituteApplication(input: {
 
   const app: InstituteApplication = {
     id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    institutionName: input.institutionName.trim(),
+    institutionName: sanitizeText(input.institutionName, 120),
     adminEmail: cleanEmail,
-    contactName: input.contactName.trim() || "Placement Cell",
-    contactPhone: input.contactPhone.trim() || "N/A",
-    city: input.city.trim() || "India",
+    contactName: sanitizeText(input.contactName, 80) || "Placement Cell",
+    contactPhone: sanitizeText(input.contactPhone, 30) || "N/A",
+    city: sanitizeText(input.city, 80) || "India",
     requestedSeats: Math.max(14, Math.min(10000, Number(input.requestedSeats) || 100)),
     adminPasswordHash: hashPassword(input.password),
     status: "pending",
@@ -2670,19 +2713,24 @@ export function upsertGithubOAuthStudent(input: {
   githubUsername: string;
   name: string;
   email: string;
+  emailVerifiedByGithub?: boolean;
 }): User {
   const state = getState();
   const cleanEmail = input.email.trim().toLowerCase();
   const existing = state.users.find(
     (u) =>
-      (u.githubOAuthId && u.githubOAuthId === input.githubOAuthId) ||
-      u.email.toLowerCase() === cleanEmail ||
-      u.githubUsername.toLowerCase() === input.githubUsername.toLowerCase()
+      u.userType === "student" &&
+      ((u.githubOAuthId && u.githubOAuthId === input.githubOAuthId) ||
+        (input.emailVerifiedByGithub && u.email.toLowerCase() === cleanEmail))
   );
   if (existing) {
     existing.githubOAuthId = input.githubOAuthId;
-    existing.githubUsername = input.githubUsername;
+    existing.githubUsername = sanitizeText(input.githubUsername, 40) || existing.githubUsername;
     existing.githubVerified = true;
+    if (input.emailVerifiedByGithub) {
+      existing.emailVerified = true;
+      existing.emailVerifiedAt = existing.emailVerifiedAt ?? new Date().toISOString();
+    }
     getOrCreateStudentProgress(existing.id);
     persistState(state);
     return existing;
@@ -2704,12 +2752,14 @@ export function upsertGithubOAuthStudent(input: {
 
   const user: User = {
     id: `u-gh-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    name: input.name || input.githubUsername,
+    name: sanitizeText(input.name || input.githubUsername, 80),
     email: cleanEmail,
     userType: "student",
-    githubUsername: input.githubUsername,
+    githubUsername: sanitizeText(input.githubUsername, 40) || `gh_${input.githubOAuthId}`,
     githubOAuthId: input.githubOAuthId,
     githubVerified: true,
+    emailVerified: Boolean(input.emailVerifiedByGithub),
+    emailVerifiedAt: input.emailVerifiedByGithub ? new Date().toISOString() : undefined,
     college: openInst.name,
     institutionId: openInst.id,
     department: "Self-Taught",

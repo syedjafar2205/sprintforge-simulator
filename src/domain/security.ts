@@ -308,15 +308,64 @@ export function clearFailedLogins(email: string): void {
   failedLoginBuckets.delete(email.toLowerCase());
 }
 
-const resetOtpBuckets = new Map<
+export type OtpPurpose = "register_verify" | "password_reset";
+
+const scopedOtpBuckets = new Map<
   string,
-  { codeHash: Buffer; expiresAt: number; attempts: number }
+  { purpose: OtpPurpose; codeHash: Buffer; expiresAt: number; attempts: number }
 >();
 
-export function createPasswordResetOtp(email: string, ttlMs = 10 * 60_000): string {
-  const code = String(crypto.randomInt(100_000, 999_999));
-  const codeHash = crypto.createHash("sha256").update(code).digest();
-  resetOtpBuckets.set(email.trim().toLowerCase(), {
+export function isValidEmailAddress(email: string): boolean {
+  const clean = email.trim();
+  if (!clean || clean.length > 254 || /[\r\n\s<>]/.test(clean)) {
+    return false;
+  }
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean);
+}
+
+export function sanitizeSubmissionPayload(
+  raw: Record<string, unknown>,
+  maxStringLength = 8000
+): Record<string, unknown> {
+  const blockedKeys = new Set([
+    "__proto__",
+    "constructor",
+    "prototype",
+    "prVerification",
+  ]);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw).slice(0, 24)) {
+    const cleanKey = sanitizeText(k, 64);
+    if (!cleanKey || blockedKeys.has(cleanKey) || blockedKeys.has(k)) continue;
+    if (typeof v === "string") {
+      out[cleanKey] =
+        cleanKey === "code" || cleanKey === "sql"
+          ? v.slice(0, maxStringLength)
+          : sanitizeText(v, maxStringLength);
+    } else if (typeof v === "number" && Number.isFinite(v)) {
+      out[cleanKey] = v;
+    } else if (typeof v === "boolean") {
+      out[cleanKey] = v;
+    } else if (Array.isArray(v)) {
+      out[cleanKey] = v
+        .slice(0, 30)
+        .filter((item) => typeof item === "string" || typeof item === "number" || typeof item === "boolean")
+        .map((item) => (typeof item === "string" ? sanitizeText(item, 500) : item));
+    }
+  }
+  return out;
+}
+
+export function createScopedOtp(
+  email: string,
+  purpose: OtpPurpose,
+  ttlMs = 10 * 60_000
+): string {
+  const cleanEmail = email.trim().toLowerCase();
+  const code = String(crypto.randomInt(100_000, 1_000_000));
+  const codeHash = crypto.createHash("sha256").update(`${purpose}:${code}`).digest();
+  scopedOtpBuckets.set(`${purpose}:${cleanEmail}`, {
+    purpose,
     codeHash,
     expiresAt: Date.now() + ttlMs,
     attempts: 0,
@@ -324,27 +373,45 @@ export function createPasswordResetOtp(email: string, ttlMs = 10 * 60_000): stri
   return code;
 }
 
+export function verifyAndConsumeScopedOtp(
+  email: string,
+  code: string,
+  purpose: OtpPurpose
+): boolean {
+  const key = `${purpose}:${email.trim().toLowerCase()}`;
+  const entry = scopedOtpBuckets.get(key);
+  if (!entry || entry.purpose !== purpose) return false;
+  if (Date.now() > entry.expiresAt || entry.attempts >= 5) {
+    scopedOtpBuckets.delete(key);
+    return false;
+  }
+  entry.attempts += 1;
+  const trimmed = code.trim();
+  if (!/^\d{6}$/.test(trimmed)) {
+    if (entry.attempts >= 5) scopedOtpBuckets.delete(key);
+    return false;
+  }
+  const candidateHash = crypto
+    .createHash("sha256")
+    .update(`${purpose}:${trimmed}`)
+    .digest();
+  if (!crypto.timingSafeEqual(entry.codeHash, candidateHash)) {
+    if (entry.attempts >= 5) scopedOtpBuckets.delete(key);
+    return false;
+  }
+  scopedOtpBuckets.delete(key);
+  return true;
+}
+
+export function createPasswordResetOtp(email: string, ttlMs = 10 * 60_000): string {
+  return createScopedOtp(email, "password_reset", ttlMs);
+}
+
 export function verifyAndConsumePasswordResetOtp(
   email: string,
   code: string
 ): boolean {
-  const key = email.trim().toLowerCase();
-  const entry = resetOtpBuckets.get(key);
-  if (!entry) return false;
-  if (Date.now() > entry.expiresAt || entry.attempts >= 5) {
-    resetOtpBuckets.delete(key);
-    return false;
-  }
-  entry.attempts += 1;
-  const candidateHash = crypto
-    .createHash("sha256")
-    .update(code.trim())
-    .digest();
-  if (!crypto.timingSafeEqual(entry.codeHash, candidateHash)) {
-    return false;
-  }
-  resetOtpBuckets.delete(key);
-  return true;
+  return verifyAndConsumeScopedOtp(email, code, "password_reset");
 }
 
 /**

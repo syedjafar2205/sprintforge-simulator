@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { ROLE_CATALOG } from "../../../domain/roles";
 import {
+  checkRateLimit,
   isSafeHttpsUrl,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
@@ -111,8 +114,14 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!checkRateLimit(`groups-post:${session.id}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
+  }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       action: "create" | "join" | "join_by_invite";
       name?: string;
       mentorId?: string;
@@ -122,7 +131,11 @@ export async function POST(request: Request) {
       groupId?: string;
       userId?: string;
       roleId?: RoleId;
-    };
+    }>(request, 32_768);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
 
     if (body.action === "join" && body.groupId) {
       const ok = await hydrateGroupBundleFromPostgres(body.groupId);
@@ -134,8 +147,13 @@ export async function POST(request: Request) {
       await hydrateStoreFromPostgres();
     }
 
+    const caller =
+      session.type === "student"
+        ? listUsers().find((u) => u.id === session.id)
+        : null;
+
     if (body.action === "create") {
-      if (!body.name) {
+      if (!body.name?.trim()) {
         return NextResponse.json({ error: "name is required" }, { status: 400 });
       }
       const repoUrl =
@@ -147,24 +165,41 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      const ownerInstId =
+        session.type === "institute"
+          ? session.id
+          : caller?.institutionId;
       const created = createGroup({
         name: sanitizeText(body.name, 120),
         mentorId: session.id,
+        institutionId: ownerInstId,
         githubRepoUrl: repoUrl,
-        isOpenTeam: body.isOpenTeam ?? false,
+        isOpenTeam: session.type === "student" ? Boolean(body.isOpenTeam ?? true) : Boolean(body.isOpenTeam),
       });
       await flushPendingPgWrites();
       return NextResponse.json(created, { status: 201 });
     }
 
     if (body.action === "join_by_invite") {
-      if (!body.inviteCode) {
+      if (!checkRateLimit(`invite-lookup:${session.id}`, 30, 60_000)) {
+        return NextResponse.json(
+          { error: "Too many invite lookups. Please wait a minute." },
+          { status: 429 }
+        );
+      }
+      if (!body.inviteCode?.trim()) {
         return NextResponse.json(
           { error: "inviteCode is required" },
           { status: 400 }
         );
       }
-      const group = findGroupByInviteCode(body.inviteCode);
+      const group = findGroupByInviteCode(sanitizeText(body.inviteCode, 40));
+      if (!canSessionAccessGroupTarget(session, { groupId: group.id })) {
+        return NextResponse.json(
+          { error: "Access denied for this institution's squad" },
+          { status: 403 }
+        );
+      }
       return NextResponse.json({ group });
     }
 
@@ -175,6 +210,18 @@ export async function POST(request: Request) {
           { error: "groupId, userId, and roleId are required" },
           { status: 400 }
         );
+      }
+      if (!(body.roleId in ROLE_CATALOG)) {
+        return NextResponse.json({ error: "Invalid roleId" }, { status: 400 });
+      }
+      if (session.type === "institute") {
+        const targetStudent = listUsers().find((u) => u.id === targetUserId);
+        if (!targetStudent || targetStudent.institutionId !== session.id) {
+          return NextResponse.json(
+            { error: "Student does not belong to your institution" },
+            { status: 403 }
+          );
+        }
       }
       if (!canSessionAccessGroupTarget(session, { groupId: body.groupId })) {
         return NextResponse.json(

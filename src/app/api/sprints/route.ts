@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import {
+  checkRateLimit,
   isSafeHttpsUrl,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
 import {
+  canSessionAccessGroupTarget,
   closeActiveSprint,
   flushPendingPgWrites,
   getGroupWorkspace,
@@ -63,8 +66,14 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!checkRateLimit(`sprints-post:${session.id}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
+  }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       action: "close" | "submit_demo";
       groupId: string;
       demoUrl?: string;
@@ -72,25 +81,15 @@ export async function POST(request: Request) {
       retroWentWell?: string;
       retroImprove?: string;
       submittedBy?: string;
-    };
+    }>(request, 32_768);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
     if (!body.groupId) {
       return NextResponse.json({ error: "groupId required" }, { status: 400 });
     }
-    const caller =
-      session.type === "student"
-        ? listUsers().find((u) => u.id === session.id)
-        : null;
-    const callerInstId =
-      session.type === "institute"
-        ? session.id
-        : caller?.institutionId;
-    const targetWs = getGroupWorkspace(body.groupId);
-    if (
-      session.type !== "superadmin" &&
-      callerInstId &&
-      targetWs.group.institutionId !== callerInstId &&
-      !targetWs.group.isOpenTeam
-    ) {
+    if (!canSessionAccessGroupTarget(session, { groupId: body.groupId })) {
       return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
     }
     if (body.action === "submit_demo") {

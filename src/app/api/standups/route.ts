@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { ROLE_CATALOG } from "../../../domain/roles";
 import {
+  checkRateLimit,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
@@ -47,20 +50,33 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
+  if (!checkRateLimit(`standups-post:${session.id}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
+  }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       sprintId: string;
       userId?: string;
       roleId: RoleId;
       yesterday: string;
       today: string;
       blocker: string;
-    };
+    }>(request, 32_768);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
     const sprintId = sanitizeText(body.sprintId ?? "", 100);
+    if (!body.roleId || !(body.roleId in ROLE_CATALOG)) {
+      return NextResponse.json({ error: "Valid roleId is required" }, { status: 400 });
+    }
     if (!canSessionAccessGroupTarget(session, { sprintId })) {
       return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
     }

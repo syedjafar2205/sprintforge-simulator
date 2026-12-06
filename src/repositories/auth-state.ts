@@ -1,10 +1,11 @@
 import crypto from "crypto";
 import {
   clearFailedLogins,
-  createPasswordResetOtp,
+  createScopedOtp,
   isAccountLocked,
+  type OtpPurpose,
   recordFailedLogin,
-  verifyAndConsumePasswordResetOtp,
+  verifyAndConsumeScopedOtp,
 } from "../domain/security";
 import {
   deleteEncryptedAuthState,
@@ -18,6 +19,7 @@ interface PersistedLockRecord {
 }
 
 interface PersistedOtpRecord {
+  purpose: OtpPurpose;
   codeHashHex: string;
   expiresAt: number;
   attempts: number;
@@ -70,14 +72,20 @@ export async function clearPersistedFailedLogins(identifier: string): Promise<vo
   }
 }
 
-export async function issuePersistedPasswordResetOtp(
+export async function issuePersistedOtp(
   email: string,
+  purpose: OtpPurpose,
   ttlMs = 10 * 60_000
 ): Promise<string> {
-  const code = createPasswordResetOtp(email, ttlMs);
+  const cleanEmail = email.trim().toLowerCase();
+  const code = createScopedOtp(cleanEmail, purpose, ttlMs);
   if (process.env.DATABASE_URL) {
-    const codeHashHex = crypto.createHash("sha256").update(code).digest("hex");
-    await saveEncryptedAuthState(authKeyHash("otp", email), {
+    const codeHashHex = crypto
+      .createHash("sha256")
+      .update(`${purpose}:${code}`)
+      .digest("hex");
+    await saveEncryptedAuthState(authKeyHash(`otp:${purpose}`, cleanEmail), {
+      purpose,
       codeHashHex,
       expiresAt: Date.now() + ttlMs,
       attempts: 0,
@@ -86,42 +94,72 @@ export async function issuePersistedPasswordResetOtp(
   return code;
 }
 
+export async function issuePersistedPasswordResetOtp(
+  email: string,
+  ttlMs = 10 * 60_000
+): Promise<string> {
+  return issuePersistedOtp(email, "password_reset", ttlMs);
+}
+
 export async function verifyAndConsumePersistedOtp(
   email: string,
-  code: string
+  code: string,
+  purpose: OtpPurpose = "password_reset"
 ): Promise<boolean> {
   const cleanEmail = email.trim().toLowerCase();
-  const key = authKeyHash("otp", cleanEmail);
+  const trimmedCode = code.trim();
+  const key = authKeyHash(`otp:${purpose}`, cleanEmail);
 
   // Check remote Postgres OTP first when DB is configured so verification works across serverless instances
   if (process.env.DATABASE_URL) {
     const remote = await loadEncryptedAuthState<PersistedOtpRecord>(key);
     if (remote) {
-      if (Date.now() > remote.expiresAt || remote.attempts >= 5) {
+      if (
+        remote.purpose !== purpose ||
+        Date.now() > remote.expiresAt ||
+        remote.attempts >= 5
+      ) {
         await deleteEncryptedAuthState(key);
+        return false;
+      }
+      if (!/^\d{6}$/.test(trimmedCode)) {
+        const nextAttempts = remote.attempts + 1;
+        if (nextAttempts >= 5) {
+          await deleteEncryptedAuthState(key);
+        } else {
+          await saveEncryptedAuthState(key, {
+            ...remote,
+            attempts: nextAttempts,
+          } satisfies PersistedOtpRecord);
+        }
         return false;
       }
       const candidateHex = crypto
         .createHash("sha256")
-        .update(code.trim())
+        .update(`${purpose}:${trimmedCode}`)
         .digest("hex");
       const valid = crypto.timingSafeEqual(
         Buffer.from(remote.codeHashHex, "hex"),
         Buffer.from(candidateHex, "hex")
       );
       if (!valid) {
-        await saveEncryptedAuthState(key, {
-          ...remote,
-          attempts: remote.attempts + 1,
-        } satisfies PersistedOtpRecord);
+        const nextAttempts = remote.attempts + 1;
+        if (nextAttempts >= 5) {
+          await deleteEncryptedAuthState(key);
+        } else {
+          await saveEncryptedAuthState(key, {
+            ...remote,
+            attempts: nextAttempts,
+          } satisfies PersistedOtpRecord);
+        }
         return false;
       }
       await deleteEncryptedAuthState(key);
       // Clear local bucket too if present
-      verifyAndConsumePasswordResetOtp(cleanEmail, code);
+      verifyAndConsumeScopedOtp(cleanEmail, trimmedCode, purpose);
       return true;
     }
   }
 
-  return verifyAndConsumePasswordResetOtp(cleanEmail, code);
+  return verifyAndConsumeScopedOtp(cleanEmail, trimmedCode, purpose);
 }

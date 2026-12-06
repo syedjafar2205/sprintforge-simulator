@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  checkRateLimit,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
@@ -31,16 +33,26 @@ export async function POST(request: Request) {
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!checkRateLimit(`interview:${session.id}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
+  }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       taskTitle?: string;
       score?: number;
       feedback?: string[];
-    };
+    }>(request, 32_768);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
     const score = Math.max(0, Math.min(100, Math.round(Number(body.score ?? 0))));
     const ws = getStudentDailyWorkspace(session.id);
     const saved = saveMockInterviewScore({

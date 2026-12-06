@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { readVerifiedSessionFromRequest } from "../../../../domain/security";
+import {
+  checkRateLimit,
+  parseBoundedJson,
+  readVerifiedSessionFromRequest,
+} from "../../../../domain/security";
 import { executeSandboxSql } from "../../../../domain/sql-sandbox";
 import {
   appendStudentSqlStatements,
@@ -18,6 +22,12 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
+  if (!checkRateLimit(`sql:${session.id}`, 120, 60_000)) {
+    return NextResponse.json(
+      { ok: false, error: "Rate limit exceeded. Please wait a moment." },
+      { status: 429 }
+    );
+  }
   if (session.type === "student") {
     const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
     if (!scopedOk) {
@@ -27,7 +37,17 @@ export async function POST(request: Request) {
     await hydrateStoreFromPostgres();
   }
   try {
-    const body = (await request.json()) as { sql?: string; action?: "reset" };
+    const parsedReq = await parseBoundedJson<{ sql?: string; action?: "reset" }>(
+      request,
+      32_768
+    );
+    if (!parsedReq.ok) {
+      return NextResponse.json(
+        { ok: false, error: parsedReq.error },
+        { status: parsedReq.status }
+      );
+    }
+    const body = parsedReq.data;
 
     if (body.action === "reset") {
       if (session.type === "student") {
@@ -43,11 +63,19 @@ export async function POST(request: Request) {
       });
     }
 
+    const sqlText = typeof body.sql === "string" ? body.sql : "";
+    if (sqlText.length > 8000) {
+      return NextResponse.json(
+        { ok: false, error: "SQL query too long (max 8,000 characters)." },
+        { status: 413 }
+      );
+    }
+
     const persisted =
       session.type === "student"
         ? (getStudentToolWorkspace(session.id).sqlStatements ?? [])
         : [];
-    const result = executeSandboxSql(body.sql ?? "", persisted);
+    const result = executeSandboxSql(sqlText, persisted);
 
     if (result.ok && session.type === "student" && result.mutatedStatements?.length) {
       appendStudentSqlStatements(session.id, result.mutatedStatements);

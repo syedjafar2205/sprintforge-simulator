@@ -116,9 +116,18 @@ export function executeSandboxSql(
   rawSql: string,
   persistedStatements: string[] = []
 ): SqlExecutionResult {
+  if (rawSql.length > 8000) {
+    return {
+      ok: false,
+      error: "SQL input exceeds 8,000 character sandbox limit.",
+      latency: "0.1 ms",
+      columns: [],
+      rows: [],
+    };
+  }
   const tables = createInitialTables();
 
-  for (const prevStmt of persistedStatements) {
+  for (const prevStmt of persistedStatements.slice(-50)) {
     applyStatement(tables, prevStmt);
   }
 
@@ -143,6 +152,15 @@ export function executeSandboxSql(
       ok: false,
       error: "Empty SQL query. Enter a SELECT, INSERT INTO, UPDATE, DELETE, CREATE TABLE, or CREATE INDEX statement.",
       latency: "0.1 ms",
+      columns: [],
+      rows: [],
+    };
+  }
+  if (statements.length > 15) {
+    return {
+      ok: false,
+      error: "Too many statements in one query (max 15 per run).",
+      latency: "0.2 ms",
       columns: [],
       rows: [],
     };

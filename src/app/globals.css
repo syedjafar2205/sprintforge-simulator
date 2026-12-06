@@ -157,8 +157,7 @@ html[data-theme=dark] .card-accent {
 .press {
   transition:
     transform var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+    box-shadow var(--dur) var(--ease);
 }
 
 @media (hover: hover) and (pointer: fine) {

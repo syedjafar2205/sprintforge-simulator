@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  buildVerificationCodeEmailHtml,
   buildWelcomeEmailHtml,
   sendRoleLoopEmail,
 } from "../../../domain/email";
@@ -9,6 +10,7 @@ import {
   DEFAULT_SESSION_TTL_MS,
   isHttpsRequest,
   isStrongPassword,
+  isValidEmailAddress,
   parseBoundedJson,
   PER_ACCOUNT_AUTH_LIMIT,
   readVerifiedSessionFromRequest,
@@ -19,7 +21,7 @@ import type { Institution, User } from "../../../domain/types";
 import {
   clearPersistedFailedLogins,
   isPersistedAccountLocked,
-  issuePersistedPasswordResetOtp,
+  issuePersistedOtp,
   recordPersistedFailedLogin,
   verifyAndConsumePersistedOtp,
 } from "../../../repositories/auth-state";
@@ -30,6 +32,7 @@ import {
   hydrateStoreFromPostgres,
   hydrateUserByEmailFromPostgres,
   hydrateUserByIdFromPostgres,
+  isRegisteredEmail,
   listInstitutions,
   listUsers,
   loginInstitute,
@@ -37,7 +40,17 @@ import {
   registerStudent,
   resetPasswordByVerifiedEmail,
   submitInstituteApplication,
+  validateStudentRegistrationEligibility,
 } from "../../../repositories/store";
+
+function isLocalhostRequest(request: Request): boolean {
+  try {
+    const host = new URL(request.url).hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  } catch {
+    return false;
+  }
+}
 
 function getCookieOptions(request: Request) {
   return {
@@ -126,6 +139,7 @@ export async function POST(request: Request) {
   try {
     const parsedReq = await parseBoundedJson<{
       action:
+        | "send_register_otp"
         | "register_student"
         | "login_student"
         | "login_institute"
@@ -260,10 +274,11 @@ export async function POST(request: Request) {
 
     if (body.action === "forgot_password_request") {
       await hydrateStoreFromPostgres();
-      if (!body.email || !body.email.includes("@")) {
+      if (!body.email || !isValidEmailAddress(body.email)) {
         return NextResponse.json({ error: "Valid email is required" }, { status: 400 });
       }
-      const otpEmailKey = `otp-req:${body.email.trim().toLowerCase()}`;
+      const cleanEmail = body.email.trim().toLowerCase();
+      const otpEmailKey = `otp-req:${cleanEmail}`;
       if (!checkRateLimit(otpEmailKey, 3, 5 * 60_000)) {
         return NextResponse.json(
           { error: "Too many password reset requests for this email. Wait 5 minutes." },
@@ -274,13 +289,25 @@ export async function POST(request: Request) {
       const resendKey = process.env.RESEND_API_KEY;
 
       if (resendKey) {
-        const otp = await issuePersistedPasswordResetOtp(body.email);
-        await sendRoleLoopEmail({
-          to: body.email,
+        const otp = await issuePersistedOtp(cleanEmail, "password_reset");
+        const sent = await sendRoleLoopEmail({
+          to: cleanEmail,
           subject: "RoleLoop Password Reset Code",
           heading: "Password Reset Verification",
-          bodyHtml: `<p>Your RoleLoop 6-digit password reset code is: <strong style="font-size:18px;letter-spacing:2px;">${otp}</strong></p><p>This code expires in 10 minutes.</p>`,
+          bodyHtml: buildVerificationCodeEmailHtml(
+            otp,
+            "Enter this 6-digit password reset code to set a new password."
+          ),
         });
+        if (!sent.sent) {
+          return NextResponse.json(
+            {
+              error:
+                "Could not deliver password reset email right now. Please try again or contact support@roleloop.in.",
+            },
+            { status: 502 }
+          );
+        }
 
         return NextResponse.json({
           ok: true,
@@ -290,7 +317,8 @@ export async function POST(request: Request) {
         });
       }
 
-      flagPasswordResetRequest(body.email, accType);
+      flagPasswordResetRequest(cleanEmail, accType);
+      await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
         mode: "admin_queue",
@@ -303,9 +331,9 @@ export async function POST(request: Request) {
 
     if (body.action === "forgot_password_confirm") {
       await hydrateStoreFromPostgres();
-      if (!body.email || !body.otp || !body.newPassword) {
+      if (!body.email || !isValidEmailAddress(body.email) || !body.otp || !body.newPassword) {
         return NextResponse.json(
-          { error: "Email, 6-digit code, and new password are required" },
+          { error: "Valid email, 6-digit code, and new password are required" },
           { status: 400 }
         );
       }
@@ -315,7 +343,11 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const validOtp = await verifyAndConsumePersistedOtp(body.email, body.otp);
+      const validOtp = await verifyAndConsumePersistedOtp(
+        body.email,
+        body.otp,
+        "password_reset"
+      );
       if (!validOtp) {
         return NextResponse.json(
           { error: "Invalid or expired 6-digit reset code." },
@@ -324,23 +356,120 @@ export async function POST(request: Request) {
       }
       const accType = body.accountType === "institute" ? "institute" : "student";
       resetPasswordByVerifiedEmail(body.email, accType, body.newPassword);
+      await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
         message: "Password updated! You can now sign in with your new password.",
       });
     }
 
+    if (body.action === "send_register_otp") {
+      if (!body.email || !isValidEmailAddress(body.email)) {
+        return NextResponse.json(
+          { error: "Please enter a valid email address before clicking Verify." },
+          { status: 400 }
+        );
+      }
+      const cleanEmail = body.email.trim().toLowerCase();
+      if (!checkRateLimit(`reg-otp-ip:${ip}`, 300, 10 * 60_000)) {
+        return NextResponse.json(
+          { error: "Too many verification requests from this network. Try again shortly." },
+          { status: 429 }
+        );
+      }
+      if (!checkRateLimit(`reg-otp-email:${cleanEmail}`, 3, 5 * 60_000)) {
+        return NextResponse.json(
+          { error: "Verification code already sent recently. Wait a moment or check your inbox." },
+          { status: 429 }
+        );
+      }
+      const foundExisting = await hydrateUserByEmailFromPostgres(cleanEmail);
+      if (!foundExisting) {
+        await hydrateStoreFromPostgres();
+      }
+      if (isRegisteredEmail(cleanEmail)) {
+        return NextResponse.json(
+          {
+            error:
+              "This email is already registered. Please switch to Student Login to sign in.",
+          },
+          { status: 409 }
+        );
+      }
+
+      const otp = await issuePersistedOtp(cleanEmail, "register_verify", 10 * 60_000);
+      const resendKey = process.env.RESEND_API_KEY;
+
+      if (resendKey) {
+        const sent = await sendRoleLoopEmail({
+          to: cleanEmail,
+          subject: "RoleLoop Student Email Verification Code",
+          heading: "Verify Your Student Email",
+          bodyHtml: buildVerificationCodeEmailHtml(
+            otp,
+            "Enter this 6-digit verification code together with your chosen password to finish registering your RoleLoop student account."
+          ),
+        });
+        if (!sent.sent) {
+          return NextResponse.json(
+            {
+              error:
+                "Could not send verification email right now. Check the email address or contact support@roleloop.in.",
+            },
+            { status: 502 }
+          );
+        }
+        return NextResponse.json({
+          ok: true,
+          mode: "email_otp",
+          message: `Verification code sent to ${cleanEmail}. Enter the 6-digit code and choose your password below.`,
+        });
+      }
+
+      const allowLocalPreview =
+        process.env.VERCEL !== "1" &&
+        (process.env.NODE_ENV !== "production" ||
+          (process.env.ROLELOOP_E2E_LOCAL_MAILBOX === "1" &&
+            isLocalhostRequest(request)));
+
+      if (!allowLocalPreview) {
+        return NextResponse.json(
+          {
+            error:
+              "Email verification service is temporarily unavailable. Contact support@roleloop.in.",
+          },
+          { status: 503 }
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        mode: "local_dev_preview",
+        devPreviewCode: otp,
+        message: `Local preview (email provider not configured here): use code ${otp} below and choose your password to register.`,
+      });
+    }
+
     if (body.action === "register_student") {
-      await hydrateStoreFromPostgres();
       if (
-        !body.name ||
+        !body.name?.trim() ||
         !body.email ||
-        (!body.isIndividualLearner && !body.institutionCode)
+        !isValidEmailAddress(body.email) ||
+        (!body.isIndividualLearner && !body.institutionCode?.trim())
       ) {
         return NextResponse.json(
           {
             error:
-              "Student name, email, and institution code (or Individual Learner mode) are required",
+              "Student name, valid email, and institution code (or Individual Learner mode) are required",
+          },
+          { status: 400 }
+        );
+      }
+      if (!body.otp || !/^\d{6}$/.test(body.otp.trim())) {
+        return NextResponse.json(
+          {
+            error:
+              "Please click Verify Email and enter your 6-digit email verification code.",
           },
           { status: 400 }
         );
@@ -354,37 +483,74 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+
+      const cleanEmail = body.email.trim().toLowerCase();
+      const foundExisting = await hydrateUserByEmailFromPostgres(cleanEmail);
+      if (!foundExisting) {
+        await hydrateStoreFromPostgres();
+      } else if (!body.isIndividualLearner && body.institutionCode) {
+        await hydrateInstitutionOnlyFromPostgres(body.institutionCode);
+      }
+
+      // Check registration eligibility & duplicate email BEFORE consuming the OTP
+      validateStudentRegistrationEligibility({
+        email: cleanEmail,
+        institutionCode: body.institutionCode,
+        isIndividualLearner: Boolean(body.isIndividualLearner),
+      });
+
+      const validOtp = await verifyAndConsumePersistedOtp(
+        cleanEmail,
+        body.otp,
+        "register_verify"
+      );
+      if (!validOtp) {
+        return NextResponse.json(
+          {
+            error:
+              "Invalid or expired 6-digit verification code. Click Verify Email to request a fresh code.",
+          },
+          { status: 400 }
+        );
+      }
+
       const result = registerStudent({
         name: body.name,
-        email: body.email,
+        email: cleanEmail,
         institutionCode: body.institutionCode,
         isIndividualLearner: Boolean(body.isIndividualLearner),
         department: body.department,
         graduationYear: body.graduationYear,
         githubUsername: body.githubUsername,
         password: body.password,
+        emailVerified: true,
       });
+      await clearPersistedFailedLogins(cleanEmail);
       await flushPendingPgWrites();
       void sendRoleLoopEmail({
         to: result.user.email,
         subject: "Welcome to RoleLoop!",
-        heading: "Your Engineering Workspace Is Ready",
+        heading: "Your Verified Engineering Workspace Is Ready",
         bodyHtml: buildWelcomeEmailHtml(
           result.user.name,
           result.institution.name,
           result.user.githubUsername
         ),
       });
-      const res = NextResponse.json(
-        { ...result, user: stripPassword(result.user) },
+      return NextResponse.json(
+        {
+          ok: true,
+          registered: true,
+          emailVerified: true,
+          user: stripPassword(result.user),
+          institution: stripInstPassword(result.institution),
+          assignedGroup: result.assignedGroup,
+          assignedRole: result.assignedRole,
+          message:
+            "Email verified and registration complete! Sign in with your email and password.",
+        },
         { status: 201 }
       );
-      res.cookies.set(
-        "roleloop_session",
-        signSessionToken({ id: result.user.id, type: "student" }),
-        getCookieOptions(request)
-      );
-      return res;
     }
 
     if (body.action === "login_student") {
@@ -446,6 +612,7 @@ export async function POST(request: Request) {
         requestedSeats: body.requestedSeats,
         password: body.password,
       });
+      await flushPendingPgWrites();
       return NextResponse.json({ ok: true, application }, { status: 201 });
     }
 

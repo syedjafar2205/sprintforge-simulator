@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import {
+  checkRateLimit,
   isSafeHttpsUrl,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
+  sanitizeSubmissionPayload,
   sanitizeText,
 } from "../../../../domain/security";
 import type { ArtifactType, CiStatus } from "../../../../domain/types";
@@ -18,6 +20,13 @@ import {
   triggerSubtaskFallback,
 } from "../../../../repositories/store";
 
+const ALLOWED_CI_STATUS = new Set<CiStatus>([
+  "not_required",
+  "pending",
+  "passed",
+  "failed",
+]);
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -25,6 +34,12 @@ export async function POST(
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  if (!checkRateLimit(`subtask:${session.id}`, 120, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a moment." },
+      { status: 429 }
+    );
   }
   const { id } = await context.params;
   try {
@@ -72,14 +87,11 @@ export async function POST(
     }
 
     if (body.action === "submit_artifact") {
-      const rawPayload = body.payload ?? {};
-      const cleanPayload: Record<string, unknown> = {
-        ...rawPayload,
-        notes:
-          typeof rawPayload.notes === "string"
-            ? sanitizeText(rawPayload.notes)
-            : "",
-      };
+      const rawPayload =
+        body.payload && typeof body.payload === "object" ? body.payload : {};
+      const cleanPayload = sanitizeSubmissionPayload(rawPayload, 8000);
+      cleanPayload.notes =
+        typeof cleanPayload.notes === "string" ? cleanPayload.notes : "";
       if (typeof rawPayload.prUrl === "string" && rawPayload.prUrl.trim()) {
         if (!isSafeHttpsUrl(rawPayload.prUrl)) {
           return NextResponse.json(
@@ -89,11 +101,15 @@ export async function POST(
         }
         cleanPayload.prUrl = rawPayload.prUrl.trim();
       }
+      const safeCiStatus: CiStatus =
+        body.ciStatus && ALLOWED_CI_STATUS.has(body.ciStatus)
+          ? body.ciStatus
+          : "not_required";
       const res = submitSubtaskArtifact(id, {
         submittedBy: actorId,
         artifactType: body.artifactType ?? "user_story",
         payload: cleanPayload,
-        ciStatus: body.ciStatus ?? "not_required",
+        ciStatus: safeCiStatus,
       });
       await flushPendingPgWrites();
       return NextResponse.json(res, {

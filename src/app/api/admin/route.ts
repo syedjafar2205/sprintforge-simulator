@@ -5,7 +5,9 @@ import {
 } from "../../../domain/email";
 import {
   isStrongPassword,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
+  sanitizeText,
 } from "../../../domain/security";
 import {
   approveInstituteApplication,
@@ -39,7 +41,7 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       action?:
         | "create_institution"
         | "approve_application"
@@ -55,7 +57,11 @@ export async function POST(request: Request) {
       seatLimit?: number;
       planName?: string;
       adminPassword?: string;
-    };
+    }>(request, 32_768);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
 
     if (body.action === "reset_institute_password") {
       if (!body.institutionId || !body.newPassword || !isStrongPassword(body.newPassword)) {
@@ -120,12 +126,12 @@ export async function POST(request: Request) {
     }
 
     const institution = createCommercialInstitution({
-      name: body.name ?? "",
-      code: body.code ?? "",
-      adminEmail: body.adminEmail ?? "",
-      city: body.city ?? "",
+      name: sanitizeText(body.name ?? "", 120),
+      code: sanitizeText(body.code ?? "", 32),
+      adminEmail: sanitizeText(body.adminEmail ?? "", 120),
+      city: sanitizeText(body.city ?? "", 80),
       seatLimit: body.seatLimit,
-      planName: body.planName,
+      planName: body.planName ? sanitizeText(body.planName, 60) : undefined,
       adminPassword: body.adminPassword,
     });
     const safe = { ...institution };

@@ -5,11 +5,14 @@ import {
 } from "../../../domain/email";
 import {
   checkRateLimit,
+  isValidEmailAddress,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
 import {
   createInterviewRequest,
+  flushPendingPgWrites,
   hydrateStoreFromPostgres,
   listInterviewRequestsForInstitution,
   updateInterviewRequestStatus,
@@ -38,11 +41,15 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
   }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       requestId?: string;
       institutionId?: string;
       status?: InterviewRequest["status"];
-    };
+    }>(request, 16_384);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
     if (
       !body.requestId ||
       (body.status !== "pending" && body.status !== "accepted" && body.status !== "scheduled")
@@ -57,10 +64,11 @@ export async function PATCH(request: Request) {
         ? body.institutionId ?? "inst-vit"
         : session.id;
     const updated = updateInterviewRequestStatus({
-      requestId: body.requestId,
+      requestId: sanitizeText(body.requestId, 80),
       institutionId: targetInstitutionId,
       status: body.status,
     });
+    await flushPendingPgWrites();
     return NextResponse.json({ ok: true, request: updated });
   } catch (err) {
     return NextResponse.json(
@@ -82,14 +90,18 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       institutionCode?: string;
       studentUsername?: string;
       recruiterName?: string;
       recruiterEmail?: string;
       companyName?: string;
       message?: string;
-    };
+    }>(request, 32_768);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
 
     const recruiterName = sanitizeText(body.recruiterName ?? "", 80);
     const recruiterEmail = sanitizeText(body.recruiterEmail ?? "", 120);
@@ -100,7 +112,7 @@ export async function POST(request: Request) {
       !body.institutionCode ||
       !body.studentUsername ||
       !recruiterName ||
-      !recruiterEmail.includes("@") ||
+      !isValidEmailAddress(recruiterEmail) ||
       !companyName
     ) {
       return NextResponse.json(
@@ -110,13 +122,14 @@ export async function POST(request: Request) {
     }
 
     const result = createInterviewRequest({
-      institutionCode: body.institutionCode,
-      studentUsername: body.studentUsername,
+      institutionCode: sanitizeText(body.institutionCode, 32),
+      studentUsername: sanitizeText(body.studentUsername, 60),
       recruiterName,
       recruiterEmail,
       companyName,
-      message: message || `Interested in interviewing @${body.studentUsername} for an engineering role.`,
+      message: message || `Interested in interviewing @${sanitizeText(body.studentUsername, 60)} for an engineering role.`,
     });
+    await flushPendingPgWrites();
 
     void sendRoleLoopEmail({
       to: result.student.email,

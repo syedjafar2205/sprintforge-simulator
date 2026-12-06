@@ -68,19 +68,19 @@ const TABLE_ACCENTS: Record<
   { dot: string; rowBg: string; border: string }
 > = {
   yellow: {
-    dot: "bg-[var(--yellow)]",
-    rowBg: "bg-[var(--yellow)]/75 text-[#111]",
-    border: "border-[var(--yellow)]",
+    dot: "bg-[#3b82f6]",
+    rowBg: "bg-[#eff6ff] dark:bg-[#1e293b]/80 text-[var(--ink)] shadow-[inset_3px_0_0_#2563eb]",
+    border: "border-[#cbd5e1] dark:border-[#343a44]",
   },
   cyan: {
-    dot: "bg-[var(--cyan)]",
-    rowBg: "bg-[var(--cyan)]/70 text-[#111]",
-    border: "border-[var(--cyan)]",
+    dot: "bg-[#64748b]",
+    rowBg: "bg-[#f1f5f9] dark:bg-[#252c38] text-[var(--ink)] shadow-[inset_3px_0_0_#475569]",
+    border: "border-[#cbd5e1] dark:border-[#343a44]",
   },
   acid: {
-    dot: "bg-[var(--acid)]",
-    rowBg: "bg-[var(--acid)]/75 text-[#111]",
-    border: "border-[var(--acid)]",
+    dot: "bg-[#10b981]",
+    rowBg: "bg-[#ecfdf5]/80 dark:bg-[#132a24] text-[var(--ink)] shadow-[inset_3px_0_0_#059669]",
+    border: "border-[#cbd5e1] dark:border-[#343a44]",
   },
 };
 
@@ -99,6 +99,23 @@ const BAND_STYLES: Record<
  * Database (with SVG Bezier join connectors) -> Query Result -> Real App Preview,
  * plus Partition Bands, B-Tree Index SVG, and Transaction Timelines.
  */
+function parseAppPreviewItem(raw: string): {
+  primary: string;
+  meta: string | null;
+} {
+  const parts = raw
+    .split(/\s+·\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length <= 1) {
+    return { primary: raw, meta: null };
+  }
+  return {
+    primary: parts.slice(0, -1).join(" · "),
+    meta: parts[parts.length - 1] ?? null,
+  };
+}
+
 export function SqlCanvasEngine({
   lesson,
   stepIdx,
@@ -110,6 +127,7 @@ export function SqlCanvasEngine({
   onOpenSqlSandbox,
 }: SqlCanvasEngineProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [appFrameMode, setAppFrameMode] = useState<"desktop" | "mobile">("desktop");
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
 
   const [zoom, setZoom] = useState(1);
@@ -432,15 +450,22 @@ export function SqlCanvasEngine({
                   <TxTimelineView events={cur.txEvents} />
                 )}
 
-              {/* Zone 1: DATABASE (Warm Amber Blueprint Texture) */}
-              <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] tex-zone-db p-3 shadow-[var(--sh-sm)] space-y-2.5">
+              {/* Zone 1: DATABASE (Real SQL Database Table Grid) */}
+              <div className="rounded-[6px] border border-[#cbd5e1] dark:border-[#343a44] bg-[#f8fafc] dark:bg-[#171a1f] p-3 shadow-sm space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider">
-                    <Database className="h-3.5 w-3.5" />
+                  <button
+                    type="button"
+                    data-interactive="true"
+                    onClick={() =>
+                      setSelectedItemId((p) => (p === "zone-db" ? null : "zone-db"))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#334155] bg-[#1e2430] text-[#f8fafc] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider hover:bg-[#0f172a] transition-colors cursor-pointer"
+                  >
+                    <Database className="h-3.5 w-3.5 text-[#94a3b8]" />
                     1. DATABASE · Stored Tables
-                  </span>
-                  {cur.connectors && cur.connectors.length > 0 && (
-                    <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-[var(--ink-2)]">
+                  </button>
+                  {cur.connectors && cur.connectors.length > 0 ? (
+                    <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-[#475569] dark:text-[#94a3b8]">
                       <span className="inline-flex items-center gap-1">
                         <span className="inline-block h-1.5 w-4 rounded bg-[var(--success)]" />
                         Match
@@ -450,6 +475,10 @@ export function SqlCanvasEngine({
                         No Match
                       </span>
                     </div>
+                  ) : (
+                    <span className="rounded-[4px] border border-[#cbd5e1] dark:border-[#343a44] bg-white dark:bg-[#222732] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#475569] dark:text-[#94a3b8]">
+                      PostgreSQL · public schema
+                    </span>
                   )}
                 </div>
 
@@ -464,30 +493,34 @@ export function SqlCanvasEngine({
                   {cur.tables.map((tbl, tIdx) => {
                     const accent =
                       TABLE_ACCENTS[tbl.legendColor ?? "yellow"];
+                    const hasHighlights = (tbl.highlightRows?.length ?? 0) > 0;
                     return (
                       <div
                         key={`${tbl.name}-${tIdx}`}
-                        className="relative z-10 min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] overflow-hidden"
+                        className={`relative z-10 min-w-0 rounded-[4px] border ${accent.border} bg-white dark:bg-[#181c23] overflow-hidden`}
                       >
-                        <div className="flex items-center justify-between gap-1.5 bg-[var(--ink)] text-[var(--paper)] px-2.5 py-1">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-black truncate">
+                        <div className="flex items-center justify-between gap-1.5 bg-[#eef2f6] dark:bg-[#232833] border-b border-[#cbd5e1] dark:border-[#343a44] px-2.5 py-1.5">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#0f172a] dark:text-[#f1f5f9] truncate">
                             <span
-                              className={`h-2.5 w-2.5 rounded-full border border-black shrink-0 ${accent.dot}`}
+                              className={`h-2 w-2 rounded-full shrink-0 ${accent.dot}`}
                             />
-                            {tbl.name}
+                            public.{tbl.name}
                           </span>
-                          <span className="font-mono text-[9px] opacity-75 shrink-0">
+                          <span className="rounded border border-[#cbd5e1] dark:border-[#3b4252] bg-white dark:bg-[#1a1f29] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#475569] dark:text-[#94a3b8] shrink-0">
                             {tbl.rows.length} rows
                           </span>
                         </div>
                         <div className="overflow-x-auto">
-                          <table className="w-full text-[10.5px] font-mono">
+                          <table className="w-full border-collapse text-[10.5px] font-mono tabular-nums">
                             <thead>
-                              <tr className="border-b border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)]">
+                              <tr className="border-b border-[#cbd5e1] dark:border-[#343a44] bg-[#f8fafc] dark:bg-[#202530] text-[#475569] dark:text-[#94a3b8]">
+                                <th className="w-7 px-2 py-1 text-center font-bold border-r border-[#e2e8f0] dark:border-[#2e3440]">
+                                  #
+                                </th>
                                 {tbl.cols.map((col) => (
                                   <th
                                     key={col}
-                                    className="px-2 py-1 text-left font-black whitespace-nowrap"
+                                    className="px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap"
                                   >
                                     {col}
                                   </th>
@@ -498,6 +531,7 @@ export function SqlCanvasEngine({
                               {tbl.rows.map((row, rIdx) => {
                                 const isHighlighted =
                                   tbl.highlightRows?.includes(rIdx) ?? false;
+                                const isFilteredOut = hasHighlights && !isHighlighted;
                                 const rowId = `db-${tIdx}-${rIdx}`;
                                 const isSel = selectedItemId === rowId;
                                 return (
@@ -520,16 +554,21 @@ export function SqlCanvasEngine({
                                     style={{ cursor: "pointer" }}
                                     className={
                                       isSel
-                                        ? "bg-[#2645e8]/20 ring-2 ring-inset ring-[#2645e8] font-extrabold text-[var(--ink)]"
+                                        ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#dbeafe] dark:bg-[#1e3a8a]/40 ring-2 ring-inset ring-[#2563eb] font-bold text-[var(--ink)]"
                                         : isHighlighted
-                                          ? `${accent.rowBg} font-extrabold learn-row-flash hover:brightness-95`
-                                          : "border-t border-[var(--line-soft)] text-[var(--ink)] hover:bg-[var(--yellow)]/30 learn-smooth"
+                                          ? `border-t border-[#e2e8f0] dark:border-[#2c323d] ${accent.rowBg} font-semibold hover:bg-[#dbeafe]/60 dark:hover:bg-[#1e3a8a]/25 learn-smooth`
+                                          : isFilteredOut
+                                            ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] dark:text-[#64748b] opacity-65 hover:opacity-100 learn-smooth"
+                                            : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[var(--ink)] hover:bg-[#f1f5f9] dark:hover:bg-[#252b36] learn-smooth"
                                     }
                                   >
+                                    <td className="px-2 py-1 text-center text-[10px] text-[#64748b] dark:text-[#64748b] border-r border-[#e2e8f0] dark:border-[#2c323d]">
+                                      {rIdx + 1}
+                                    </td>
                                     {row.map((cell, cIdx) => (
                                       <td
                                         key={cIdx}
-                                        className="px-2 py-1 whitespace-nowrap"
+                                        className="px-2.5 py-1 border-r border-[#e2e8f0] dark:border-[#2c323d] last:border-r-0 whitespace-nowrap"
                                       >
                                         {cell}
                                       </td>
@@ -583,32 +622,33 @@ export function SqlCanvasEngine({
               </div>
 
               {/* Visual Data-Flow Connector Strip */}
-              <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-mono font-black text-[var(--ink-2)]">
+              <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-mono font-bold text-[#475569] dark:text-[#94a3b8]">
                 <button
                   type="button"
                   onClick={() => setSelectedItemId((p) => (p === "zone-db" ? null : "zone-db"))}
-                  className={`rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 cursor-pointer transition-all ${
-                    selectedItemId === "zone-db" ? "ring-2 ring-[#2645e8]" : ""
+                  className={`rounded-full border border-[#94a3b8] dark:border-[#475569] bg-white dark:bg-[#1e222a] text-[var(--ink)] px-2.5 py-0.5 cursor-pointer transition-all ${
+                    selectedItemId === "zone-db" ? "ring-2 ring-[#2563eb]" : ""
                   }`}
                 >
                   1. Stored DB
                 </button>
-                <span>&rarr; filters into &rarr;</span>
+                <span>&rarr; runs query &rarr;</span>
                 <button
                   type="button"
                   onClick={() => setSelectedItemId((p) => (p === "zone-res" ? null : "zone-res"))}
-                  className={`rounded-full border border-[var(--ink)] bg-[var(--acid)] text-[#111] px-2 py-0.5 cursor-pointer transition-all ${
-                    selectedItemId === "zone-res" ? "ring-2 ring-[#2645e8]" : ""
+                  className={`inline-flex items-center gap-1.5 rounded-full border border-[#94a3b8] dark:border-[#475569] bg-white dark:bg-[#1e222a] text-[var(--ink)] px-2.5 py-0.5 cursor-pointer transition-all ${
+                    selectedItemId === "zone-res" ? "ring-2 ring-[#2563eb]" : ""
                   }`}
                 >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
                   2. Query Result
                 </button>
-                <span>&rarr; updates &rarr;</span>
+                <span>&rarr; renders in &rarr;</span>
                 <button
                   type="button"
                   onClick={() => setSelectedItemId((p) => (p === "zone-app" ? null : "zone-app"))}
-                  className={`rounded-full border border-[var(--ink)] bg-[var(--cyan)] text-[#111] px-2 py-0.5 cursor-pointer transition-all ${
-                    selectedItemId === "zone-app" ? "ring-2 ring-[#2645e8]" : ""
+                  className={`rounded-full border border-[#1d4ed8] bg-[#dbeafe] dark:bg-[#1e3a8a] text-[#1e3a8a] dark:text-[#eff6ff] px-2.5 py-0.5 cursor-pointer transition-all ${
+                    selectedItemId === "zone-app" ? "ring-2 ring-[#2563eb]" : ""
                   }`}
                 >
                   3. App Screen
@@ -617,34 +657,45 @@ export function SqlCanvasEngine({
 
               {/* Zone 2 & Zone 3 Pipeline */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
-                {/* Zone 2: QUERY RESULT (Fresh Mint Dot-Matrix Texture) */}
-                <div className="min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] tex-zone-result p-3 shadow-[var(--sh-sm)] space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider">
-                      <Table2 className="h-3.5 w-3.5" />
+                {/* Zone 2: QUERY RESULT (Real-Time SQL Output Console Grid) */}
+                <div className="min-w-0 rounded-[6px] border border-[#cbd5e1] dark:border-[#343a44] bg-[#f8fafc] dark:bg-[#171a1f] p-3 shadow-sm space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      data-interactive="true"
+                      onClick={() =>
+                        setSelectedItemId((p) => (p === "zone-res" ? null : "zone-res"))
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#334155] bg-[#1e2430] text-[#f8fafc] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider hover:bg-[#0f172a] transition-colors cursor-pointer"
+                    >
+                      <Table2 className="h-3.5 w-3.5 text-[#94a3b8]" />
                       2. QUERY RESULT
-                    </span>
+                    </button>
                     {!cur.errorMsg && (
-                      <Mark color="acid" className="!text-[9px]">
-                        {cur.resultRows.length} rows
-                      </Mark>
+                      <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#cbd5e1] dark:border-[#343a44] bg-white dark:bg-[#222732] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#334155] dark:text-[#cbd5e1]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
+                        Live · {cur.resultRows.length} rows
+                      </span>
                     )}
                   </div>
 
                   {cur.errorMsg ? (
-                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--coral)] text-[#111] p-2.5 text-xs font-mono font-bold flex items-start gap-2">
+                    <div className="rounded-[4px] border border-[#dc2626] bg-[#fef2f2] dark:bg-[#450a0a]/60 text-[#b91c1c] dark:text-[#fca5a5] p-2.5 text-xs font-mono font-bold flex items-start gap-2">
                       <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                       <span>{cur.errorMsg}</span>
                     </div>
                   ) : (
-                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-x-auto">
-                      <table className="w-full text-[10.5px] font-mono">
+                    <div className="rounded-[4px] border border-[#cbd5e1] dark:border-[#343a44] bg-white dark:bg-[#181c23] overflow-x-auto">
+                      <table className="w-full border-collapse text-[10.5px] font-mono tabular-nums">
                         <thead>
-                          <tr className="border-b border-[var(--line-mid)] bg-[var(--surface)]">
+                          <tr className="border-b border-[#cbd5e1] dark:border-[#343a44] bg-[#eef2f6] dark:bg-[#232833] text-[#475569] dark:text-[#94a3b8]">
+                            <th className="w-7 px-2 py-1 text-center font-bold border-r border-[#e2e8f0] dark:border-[#2e3440]">
+                              #
+                            </th>
                             {cur.resultCols.map((c) => (
                               <th
                                 key={c}
-                                className="px-2 py-1 text-left font-black whitespace-nowrap"
+                                className="px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap"
                               >
                                 {c}
                               </th>
@@ -655,8 +706,8 @@ export function SqlCanvasEngine({
                           {cur.resultRows.length === 0 ? (
                             <tr>
                               <td
-                                colSpan={Math.max(1, cur.resultCols.length)}
-                                className="px-2 py-2 text-center text-[var(--ink-3)]"
+                                colSpan={Math.max(1, cur.resultCols.length + 1)}
+                                className="px-2.5 py-2.5 text-center text-[#64748b]"
                               >
                                 (0 rows returned)
                               </td>
@@ -682,14 +733,17 @@ export function SqlCanvasEngine({
                                   style={{ cursor: "pointer" }}
                                   className={
                                     isSel
-                                      ? "bg-[#2645e8]/20 ring-2 ring-inset ring-[#2645e8] font-extrabold"
-                                      : "border-t border-[var(--line-soft)] bg-[var(--acid)]/20 hover:bg-[var(--acid)]/45 font-bold"
+                                      ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#dbeafe] dark:bg-[#1e3a8a]/40 ring-2 ring-inset ring-[#2563eb] font-bold text-[var(--ink)]"
+                                      : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[var(--ink)] hover:bg-[#f1f5f9] dark:hover:bg-[#252b36] learn-smooth"
                                   }
                                 >
+                                  <td className="px-2 py-1 text-center text-[10px] text-[#64748b] border-r border-[#e2e8f0] dark:border-[#2c323d]">
+                                    {rIdx + 1}
+                                  </td>
                                   {row.map((cell, cIdx) => (
                                     <td
                                       key={cIdx}
-                                      className="px-2 py-1 whitespace-nowrap"
+                                      className="px-2.5 py-1 border-r border-[#e2e8f0] dark:border-[#2c323d] last:border-r-0 whitespace-nowrap"
                                     >
                                       {cell}
                                     </td>
@@ -704,66 +758,184 @@ export function SqlCanvasEngine({
                   )}
                 </div>
 
-                {/* Zone 3: APP PREVIEW (Sky-Blue UI Grid Texture) */}
-                <div className="min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] tex-zone-app p-3 shadow-[var(--sh-sm)] flex flex-col justify-between gap-2">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--cyan)] text-[#111] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider">
-                        <LayoutGrid className="h-3.5 w-3.5" />
-                        3. APP SCREEN
-                      </span>
-                      <Mark
-                        color={
-                          cur.appImpact.severity === "error"
-                            ? "coral"
-                            : cur.appImpact.severity === "warn"
-                              ? "yellow"
-                              : "acid"
-                        }
-                        className="!text-[9px]"
-                      >
-                        {cur.appImpact.badge}
-                      </Mark>
-                    </div>
+                {/* Zone 3: APP PREVIEW (Authentic Windows Desktop App or Mobile App) */}
+                {(() => {
+                  const renderPreviewList = (compact: boolean) => (
+                    <ul className={`space-y-1.5 ${compact ? "p-2" : "p-2.5"}`}>
+                      {cur.appImpact.previewItems.map((item, iIdx) => {
+                        const appId = `app-${iIdx}`;
+                        const isSel = selectedItemId === appId;
+                        const { primary, meta } = parseAppPreviewItem(item);
+                        const metaClass = meta
+                          ? /buy|add|pay|active|live|ok|confirmed/i.test(meta)
+                            ? "bg-[#2563eb] text-white"
+                            : /out|err|fail|block|0/i.test(meta)
+                              ? "bg-[#fee2e2] text-[#b91c1c] dark:bg-[#7f1d1d] dark:text-[#fecaca]"
+                              : "bg-[#e2e8f0] text-[#334155] dark:bg-[#334155] dark:text-[#e2e8f0]"
+                          : "";
+                        return (
+                          <li key={`${item}-${iIdx}`}>
+                            <button
+                              type="button"
+                              data-interactive="true"
+                              onClick={() =>
+                                setSelectedItemId((p) => (p === appId ? null : appId))
+                              }
+                              className={`w-full flex items-center justify-between gap-2 text-left rounded-[5px] border ${
+                                compact ? "px-2 py-1.5 text-[10.5px]" : "px-2.5 py-1.5 text-[11px]"
+                              } font-semibold transition-all cursor-pointer ${
+                                isSel
+                                  ? "border-[#2563eb] bg-[#dbeafe]/70 dark:bg-[#1e3a8a]/50 ring-1 ring-[#2563eb] text-[#0f172a] dark:text-white"
+                                  : "border-[#e2e8f0] dark:border-[#2c3548] bg-[#f8fafc] dark:bg-[#1b2232] hover:border-[#3b82f6] hover:bg-white dark:hover:bg-[#232c40] text-[#0f172a] dark:text-[#f1f5f9]"
+                              }`}
+                            >
+                              <span className="flex items-center gap-1.5 min-w-0">
+                                {!compact && (
+                                  <span className="h-2 w-2 rounded-full bg-[#3b82f6] shrink-0" />
+                                )}
+                                <span className="truncate">{primary}</span>
+                              </span>
+                              {meta && (
+                                <span
+                                  className={`shrink-0 rounded-[4px] px-1.5 py-0.5 font-mono text-[9px] font-bold ${metaClass}`}
+                                >
+                                  {meta}
+                                </span>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  );
 
-                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden space-y-1.5">
-                      <div className="flex items-center gap-1.5 border-b border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1">
-                        <span className="h-2 w-2 rounded-full bg-[#fa9387] border border-black" />
-                        <span className="h-2 w-2 rounded-full bg-[#fadd7c] border border-black" />
-                        <span className="h-2 w-2 rounded-full bg-[#c9f07a] border border-black" />
-                        <p className="ml-1 font-mono text-[10px] font-black text-[var(--ink-2)] truncate">
-                          {lesson.appTitle}
-                        </p>
-                      </div>
-                      <ul className="space-y-1 px-2.5 pb-2.5">
-                        {cur.appImpact.previewItems.map((item, iIdx) => {
-                          const appId = `app-${iIdx}`;
-                          const isSel = selectedItemId === appId;
-                          return (
-                            <li key={`${item}-${iIdx}`}>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSelectedItemId((p) => (p === appId ? null : appId))
+                  return (
+                    <div className="min-w-0 rounded-[8px] border-2 border-[#2563eb] dark:border-[#3b82f6] bg-gradient-to-br from-[#eff6ff] via-[#f8fafc] to-[#dbeafe] dark:from-[#0f172a] dark:via-[#111827] dark:to-[#172554] p-3 shadow-sm flex flex-col justify-between gap-2.5">
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <button
+                            type="button"
+                            data-interactive="true"
+                            onClick={() =>
+                              setSelectedItemId((p) => (p === "zone-app" ? null : "zone-app"))
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#1d4ed8] bg-[#2563eb] text-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider hover:bg-[#1d4ed8] transition-colors cursor-pointer shadow-xs"
+                          >
+                            <LayoutGrid className="h-3.5 w-3.5" />
+                            3. APP SCREEN
+                          </button>
+
+                          {/* Windows App / Mobile App Toggle */}
+                          <div
+                            className="inline-flex items-center rounded-[5px] border border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-[#1e293b] p-0.5"
+                            role="group"
+                            aria-label="App preview device frame"
+                          >
+                            <button
+                              type="button"
+                              data-interactive="true"
+                              aria-pressed={appFrameMode === "desktop"}
+                              onClick={() => setAppFrameMode("desktop")}
+                              className={`inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 font-mono text-[9.5px] font-bold transition-colors cursor-pointer ${
+                                appFrameMode === "desktop"
+                                  ? "bg-[#2563eb] text-white"
+                                  : "text-[#475569] dark:text-[#cbd5e1] hover:bg-[#f1f5f9] dark:hover:bg-[#334155]"
+                              }`}
+                            >
+                              <svg className="h-2.5 w-2.5 shrink-0" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <path d="M1 2.5L7.3 1.6v5.9H1V2.5zm7.2-1l6.8-1v7h-6.8v-6zM1 8.5h6.3v5.9L1 13.5V8.5zm7.2 0H15v7l-6.8-1V8.5z" />
+                              </svg>
+                              Windows
+                            </button>
+                            <button
+                              type="button"
+                              data-interactive="true"
+                              aria-pressed={appFrameMode === "mobile"}
+                              onClick={() => setAppFrameMode("mobile")}
+                              className={`inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 font-mono text-[9.5px] font-bold transition-colors cursor-pointer ${
+                                appFrameMode === "mobile"
+                                  ? "bg-[#2563eb] text-white"
+                                  : "text-[#475569] dark:text-[#cbd5e1] hover:bg-[#f1f5f9] dark:hover:bg-[#334155]"
+                              }`}
+                            >
+                              <svg className="h-2.5 w-2.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                                <rect x="4" y="1.5" width="8" height="13" rx="1.6" />
+                                <line x1="7" y1="12.2" x2="9" y2="12.2" />
+                              </svg>
+                              Mobile
+                            </button>
+                          </div>
+                        </div>
+
+                        {appFrameMode === "desktop" ? (
+                          <div className="rounded-[6px] border border-[#94a3b8] dark:border-[#475569] bg-white dark:bg-[#131722] shadow-md overflow-hidden">
+                            <div className="flex items-center justify-between gap-2 bg-[#e2e8f0] dark:bg-[#1e293b] border-b border-[#cbd5e1] dark:border-[#334155] pl-2.5 pr-1 py-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-[3px] bg-[#2563eb] text-white text-[8px] font-black shrink-0">
+                                  A
+                                </span>
+                                <p className="font-sans text-[10.5px] font-bold text-[#0f172a] dark:text-[#f1f5f9] truncate">
+                                  {lesson.appTitle}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-0.5 text-[10px] font-mono text-[#475569] dark:text-[#94a3b8] shrink-0" aria-hidden="true">
+                                <span className="px-1.5 py-0.5 leading-none">&minus;</span>
+                                <span className="px-1.5 py-0.5 leading-none">&#9633;</span>
+                                <span className="px-1.5 py-0.5 leading-none text-[#dc2626] font-bold">&times;</span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#e2e8f0] dark:border-[#2c3548] bg-[#f8fafc] dark:bg-[#181e2c] px-2.5 py-1.5">
+                              <span className="font-mono text-[9.5px] text-[#64748b] dark:text-[#94a3b8] truncate">
+                                app://campus.store/live
+                              </span>
+                              <Mark
+                                color={
+                                  cur.appImpact.severity === "error"
+                                    ? "coral"
+                                    : cur.appImpact.severity === "warn"
+                                      ? "yellow"
+                                      : "acid"
                                 }
-                                className={`w-full text-left rounded border px-2 py-1 text-[11px] font-bold break-words transition-all cursor-pointer ${
-                                  isSel
-                                    ? "border-[#2645e8] bg-[#2645e8]/15 ring-1 ring-[#2645e8] text-[var(--ink)]"
-                                    : "border-[var(--line-soft)] bg-[var(--surface)] hover:border-[var(--ink)] text-[var(--ink)]"
-                                }`}
+                                className="!text-[9px]"
                               >
-                                {item}
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                                {cur.appImpact.badge}
+                              </Mark>
+                            </div>
+
+                            {renderPreviewList(false)}
+                          </div>
+                        ) : (
+                          <div className="mx-auto w-full max-w-[235px] rounded-[18px] border-[3px] border-[#0f172a] dark:border-[#475569] bg-white dark:bg-[#131722] shadow-md overflow-hidden">
+                            <div className="flex items-center justify-between bg-[#0f172a] text-white px-3 py-1 font-mono text-[8.5px]">
+                              <span>9:41</span>
+                              <span className="h-1.5 w-10 rounded-full bg-[#334155]" aria-hidden="true" />
+                              <span>5G</span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-1.5 bg-[#2563eb] text-white px-2.5 py-1.5">
+                              <p className="font-sans text-[10.5px] font-bold truncate">
+                                {lesson.appTitle}
+                              </p>
+                              <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[8.5px] font-bold shrink-0">
+                                {cur.appImpact.badge}
+                              </span>
+                            </div>
+
+                            {renderPreviewList(true)}
+
+                            <div className="flex justify-center pb-1.5 pt-0.5" aria-hidden="true">
+                              <span className="h-1 w-12 rounded-full bg-[#cbd5e1] dark:bg-[#475569]" />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-[11px] font-semibold text-[#1e3a8a] dark:text-[#bfdbfe] leading-snug">
+                        {cur.appImpact.detail}
+                      </p>
                     </div>
-                  </div>
-                  <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug">
-                    {cur.appImpact.detail}
-                  </p>
-                </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -880,44 +1052,77 @@ export function SqlCanvasEngine({
           )}
         </div>
 
-        {/* Result Set Card */}
+        {/* Result Set Card — Real-Time SQL Output Grid */}
         <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[11px] flex items-center gap-1.5">
-              <Table2 className="h-3.5 w-3.5" />
-              Result Set
+              <Table2 className="h-3.5 w-3.5 text-[#475569] dark:text-[#94a3b8]" />
+              Live Query Result
             </Label>
-            <Mark color={cur.errorMsg ? "coral" : "acid"} className="!text-[9px]">
-              {cur.errorMsg ? "Query Error" : `${cur.resultRows.length} row(s)`}
-            </Mark>
+            {cur.errorMsg ? (
+              <span className="inline-flex items-center gap-1 rounded border border-[#dc2626] bg-[#fef2f2] dark:bg-[#450a0a] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#b91c1c] dark:text-[#fca5a5]">
+                ERROR
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded border border-[#cbd5e1] dark:border-[#343a44] bg-[#f8fafc] dark:bg-[#1e222a] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#334155] dark:text-[#cbd5e1]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
+                OK · {cur.resultRows.length} row(s)
+              </span>
+            )}
           </div>
 
           {cur.errorMsg ? (
-            <p className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--coral)]/30 px-2.5 py-2 font-mono text-[11px] font-bold text-[var(--ink)]">
+            <p className="rounded-[4px] border border-[#dc2626] bg-[#fef2f2] dark:bg-[#450a0a]/60 px-2.5 py-2 font-mono text-[11px] font-bold text-[#b91c1c] dark:text-[#fca5a5]">
               {cur.errorMsg}
             </p>
           ) : (
-            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-x-auto max-h-40">
-              <table className="w-full text-[11px] font-mono">
+            <div className="rounded-[4px] border border-[#cbd5e1] dark:border-[#343a44] bg-white dark:bg-[#181c23] overflow-x-auto max-h-44">
+              <table className="w-full border-collapse text-[11px] font-mono tabular-nums">
                 <thead>
-                  <tr className="border-b border-[var(--line-mid)] bg-[var(--surface)]">
+                  <tr className="border-b border-[#cbd5e1] dark:border-[#343a44] bg-[#eef2f6] dark:bg-[#232833] text-[#475569] dark:text-[#94a3b8]">
+                    <th className="w-7 px-2 py-1 text-center font-bold border-r border-[#cbd5e1] dark:border-[#343a44]">
+                      #
+                    </th>
                     {cur.resultCols.map((c) => (
-                      <th key={c} className="px-2 py-1 text-left font-black whitespace-nowrap">
+                      <th
+                        key={c}
+                        className="px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap"
+                      >
                         {c}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {cur.resultRows.map((row, idx) => (
-                    <tr key={idx} className="border-t border-[var(--line-soft)]">
-                      {row.map((val, cIdx) => (
-                        <td key={cIdx} className="px-2 py-1 whitespace-nowrap">
-                          {val}
-                        </td>
-                      ))}
+                  {cur.resultRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={cur.resultCols.length + 1}
+                        className="px-2.5 py-2 text-center text-[10.5px] text-[var(--ink-3)]"
+                      >
+                        (0 rows returned)
+                      </td>
                     </tr>
-                  ))}
+                  ) : (
+                    cur.resultRows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-t border-[#e2e8f0] dark:border-[#2c323d] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[var(--ink)]"
+                      >
+                        <td className="px-2 py-1 text-center text-[10px] text-[var(--ink-3)] border-r border-[#e2e8f0] dark:border-[#2c323d] bg-[#f8fafc] dark:bg-[#1e232c]">
+                          {idx + 1}
+                        </td>
+                        {row.map((val, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className="px-2.5 py-1 border-r border-[#e2e8f0] dark:border-[#2c323d] last:border-r-0 whitespace-nowrap"
+                          >
+                            {val}
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

@@ -18,7 +18,7 @@ test("RoleLoop landing, branding icons & recruiter JD ranker render cleanly", as
   await expect(page.locator("body")).toContainText("JD Fit");
 
   await page.goto("/portfolio/aarav_fe");
-  await expect(page.locator("body")).toContainText("Verified Proof-of-Work");
+  await expect(page.locator("body")).toContainText("Verified Student Work Portfolio");
   await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
 
   await page.goto("/portfolio/priya_strict");
@@ -40,6 +40,18 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
 
+  // 14-Day Sprint Calendar: present/past days selectable, future days locked
+  const d1Btn = page.getByRole("button", { name: "D1", exact: true });
+  const d2Btn = page.getByRole("button", { name: "D2", exact: true });
+  const d3Btn = page.getByRole("button", { name: "D3", exact: true });
+  await expect(d1Btn).toBeEnabled();
+  await expect(d2Btn).toBeEnabled();
+  await expect(d3Btn).toBeDisabled();
+  await d1Btn.click();
+  await expect(page.locator("body")).toContainText("Calendar Day 1 / 14");
+  await d2Btn.click();
+  await expect(page.locator("body")).toContainText("Calendar Day 2 / 14");
+
   // Desktop topbar has no project clutter & sidebar header toggle works
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
@@ -54,7 +66,7 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
 
   // Squad Chat + Peer Review cards
   await page.getByRole("button", { name: "Squad Chat" }).click();
-  await expect(page.locator("body")).toContainText("Peer Code & Deliverable Reviews");
+  await expect(page.locator("body")).toContainText("Teammate Code & Task Reviews");
 
   // Flow visual blueprint
   await page.goto("/flow");

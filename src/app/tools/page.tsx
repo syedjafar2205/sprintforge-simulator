@@ -55,81 +55,81 @@ const TOOL_GUIDES: Record<
   { name: string; whyWeUse: string; howToUse: string[]; demoLabel: string }
 > = {
   jira: {
-    name: "Jira Software",
+    name: "Jira Software (Task Board)",
     whyWeUse:
-      "Every IT MNC tracks sprint work in Jira so Product, Design, Dev, and QA share one source of truth for priorities, acceptance criteria, subtasks, and blockers.",
+      "In real companies, everyone uses Jira as the shared whiteboard—showing what to build, the exact rules to check off, and who is blocked.",
     howToUse: [
-      "1. Filter or inspect tickets across Active Sprint vs. Backlog Queue, or click + Create Issue.",
-      "2. Check off Acceptance Criteria, log work hours, and move cards To Do -> Done.",
-      "3. Log comments with your PR link or QA findings.",
+      "1. Switch between Active Sprint and Backlog cards, or create a new task.",
+      "2. Tick off each checklist rule (Acceptance Criteria) as you finish it.",
+      "3. Drag/move your card from To Do -> In Progress -> In Review -> Done and leave a short note.",
     ],
-    demoLabel: "Run Demo: Check AC & Move to In Review",
+    demoLabel: "Try Demo: Tick Checklist & Move to In Review",
   },
   github: {
-    name: "GitHub Pull Request & CI",
+    name: "GitHub Pull Request & Auto Checks (CI)",
     whyWeUse:
-      "Engineering teams review multi-file code diffs, leave inline line comments, verify CI logs, and approve Pull Requests before merging.",
+      "Before new code goes live to real users, teammates inspect changes line-by-line on GitHub and automatic tests verify nothing broke.",
     howToUse: [
-      "1. Switch across changed files in the file tree and click + Comment on lines.",
-      "2. Inspect CI Checks logs (Typecheck, Vitest, Lint) and Commit history.",
-      "3. Click Approve PR and choose Squash/Merge strategy.",
+      "1. Click through the changed files and leave a helpful review comment on any buggy line.",
+      "2. Check the automated test logs (Typecheck, Unit Tests, Lint) to make sure everything is green.",
+      "3. Click Approve PR cleanly to confirm the code is safe to merge.",
     ],
-    demoLabel: "Run Demo: Inspect Diff & Approve PR",
+    demoLabel: "Try Demo: Read Diff & Approve Code",
   },
   figma: {
-    name: "Figma Design & Dev Inspect",
+    name: "Figma Design & Mobile Screen Inspector",
     whyWeUse:
-      "UI/UX Designers hand off exact spacing, responsive frames (Mobile/Tablet/Desktop), component states (Loading/Empty/Error), and Tailwind/CSS code tokens.",
+      "Designers build the blueprint screens first (Phone 360px, Tablet 768px, Desktop 1280px, plus Loading & Error views) so developers match exact spacing and colors.",
     howToUse: [
-      "1. Toggle 360px Mobile / 768px Tablet / 1280px Desktop and test Error/Empty/Loading states.",
-      "2. Select any layer on the canvas or left panel to inspect contrast & spacing.",
-      "3. Copy exact CSS or Tailwind utility classes from Dev Mode.",
+      "1. Switch between Phone 360px, Tablet, and Desktop views—and check how Error or Empty screens look.",
+      "2. Click any element on screen to read its spacing, color contrast, and disabled button state.",
+      "3. Copy clean Tailwind/CSS styling straight into Frontend code.",
     ],
-    demoLabel: "Run Demo: Inspect Mobile ErrorToast & Badge",
+    demoLabel: "Try Demo: Check Phone Screen & Error Alert",
   },
   contentful: {
-    name: "Contentful Headless CMS",
+    name: "Contentful Text & Banner Editor (CMS)",
     whyWeUse:
-      "Companies manage localized banners and schemas in Contentful so Product/BA teams can publish copy safely without code deploys.",
+      "Teams keep headlines, offers, and local translations (English/Hindi) here so Product/BA writers update wording safely without waiting for developers.",
     howToUse: [
-      "1. Inspect the Content Model Schema or switch Locales (en-IN / en-US / hi-IN).",
-      "2. Preview live mobile rendering or the Content Delivery API JSON payload.",
-      "3. Set schedule or click Publish Changes.",
+      "1. Switch languages (en-IN / en-US / hi-IN) or check the required text fields.",
+      "2. Edit the banner title/button text and preview how it looks live on a mobile phone.",
+      "3. Click Publish Changes when your copy is clear.",
     ],
-    demoLabel: "Run Demo: Switch to hi-IN & Publish",
+    demoLabel: "Try Demo: Switch Language & Publish",
   },
   db: {
-    name: "PostgreSQL / pgAdmin Studio",
+    name: "PostgreSQL Database Studio",
     whyWeUse:
-      "Backend & Data Engineers inspect Foreign Keys/ER diagrams, B-Tree indexes, and EXPLAIN ANALYZE query latency in production.",
+      "All user orders, products, and money records live safely inside database tables—engineers run SQL queries and add Indexes so searches stay fast (<2ms).",
     howToUse: [
-      "1. Inspect Tables, Primary/Foreign Keys (ERD tab), and saved schema history.",
-      "2. Run preset or custom SQL statements (SELECT, CREATE INDEX, EXPLAIN ANALYZE).",
-      "3. Inspect tabular rows and measured execution latency.",
+      "1. View your Tables (`products`, `orders`) and how they connect together.",
+      "2. Run simple SQL (`SELECT`, `CREATE INDEX`, `EXPLAIN ANALYZE`) cleanly inside your browser.",
+      "3. Check returned rows and speed (`latency`) to make sure there are zero slow scans.",
     ],
-    demoLabel: "Run Demo: Run Indexed Query & Check Latency",
+    demoLabel: "Try Demo: Run Fast Indexed Query",
   },
   postman: {
-    name: "Postman API Platform",
+    name: "Postman API Tester",
     whyWeUse:
-      "Engineers and QA testers configure Query Params, Bearer Auth, Headers, JSON Bodies, and inspect status codes/cURL commands before merging.",
+      "Developers and QA testers use Postman to test backend URLs directly—checking both normal requests (200 OK) and bad/empty inputs (400 Bad Request).",
     howToUse: [
-      "1. Pick a request from Saved Collection or customize URL + Method.",
-      "2. Configure Params, Auth Bearer Token, Headers, or Beautify JSON Body.",
-      "3. Click Send or Copy as cURL.",
+      "1. Pick a saved URL endpoint or type your method (`GET` / `POST`) and route.",
+      "2. Edit JSON inputs (for example try `{ qty: 0 }` to test error protection!).",
+      "3. Click Send and check whether the server responds with the right status code.",
     ],
-    demoLabel: "Run Demo: Test POST /checkout 400 Validation",
+    demoLabel: "Try Demo: Test Bad Input Protection (400)",
   },
   sentry: {
-    name: "Sentry Error Monitoring",
+    name: "Sentry Live Crash & Bug Monitor",
     whyWeUse:
-      "Prod SRE, DevOps, and Backend teams triage production crashes, inspect Stack Traces + Breadcrumbs + Campus NAT tags, assign owners, and resolve incidents.",
+      "After an app launches, Sentry watches 24/7 for hidden user crashes—showing the exact broken file, line number, and steps the user clicked right before crashing.",
     howToUse: [
-      "1. Select an active issue from the stream and review Stack Trace + Breadcrumbs.",
-      "2. Inspect environment tags (Browser, Network, Release).",
-      "3. Assign an engineer and click Resolve Issue.",
+      "1. Click an active alert to read the exact file & line where the app crashed.",
+      "2. Check the user context (phone/desktop, slow Wi-Fi breadcrumbs, release version).",
+      "3. Verify the fix stops the error and click Resolve Issue cleanly.",
     ],
-    demoLabel: "Run Demo: Trace Stack & Resolve P0",
+    demoLabel: "Try Demo: Read Crash Line & Resolve Alert",
   },
 };
 

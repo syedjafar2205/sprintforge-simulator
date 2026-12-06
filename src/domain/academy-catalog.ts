@@ -85,7 +85,7 @@ export const ACADEMY_TRACK_META: AcademyTrackMeta[] = [
   {
     id: "tools",
     name: "Company Tools (Git, Jira, Figma, Postman, Sentry)",
-    pillLabel: "Company Tools (Git, Jira, Figma, Postman, Sentry)",
+    pillLabel: "Company Tools & Git",
     tagline:
       "Full MNC Workflow: Planning, Design Tokens, API Testing, E2E Specs, Docker & Observability",
     color: "acid",

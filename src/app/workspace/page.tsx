@@ -14,6 +14,7 @@ import {
   Send,
 } from "lucide-react";
 import { AppShell } from "../../components/jellykit/AppShell";
+import { PlainEnglishDictionary } from "../../components/jellykit/PlainEnglishDictionary";
 import { ScreenLoaderCard, useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
 import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
@@ -1214,16 +1215,20 @@ function StrictRoleDailyWorkspaceContent() {
 
                 {/* 4 Interview-Ready Learnings */}
                 {selectedTask.learnings.length > 0 && (
-                  <Card variant="flat" className="p-4 space-y-2 bg-[var(--paper-2)]">
+                  <Card variant="flat" className="p-4 space-y-2.5 bg-[var(--paper-2)]">
                     <Label className="flex items-center gap-1.5">
                       <BookOpen className="h-3.5 w-3.5" />
-                      Today&apos;s 4 Learnings (1st–4th Year Interview Prep)
+                      Today&apos;s Lesson in Simple Words (Before You Start)
                     </Label>
-                    <ul className="list-disc pl-4 text-xs space-y-1 text-[var(--ink-2)]">
+                    <ul className="list-disc pl-4 text-xs space-y-1.5 text-[var(--ink-2)]">
                       {selectedTask.learnings.map((l) => (
                         <li key={l}>{l}</li>
                       ))}
                     </ul>
+                    <PlainEnglishDictionary
+                      sourceText={`${selectedTask.title} ${selectedTask.description} ${liveEvent?.message ?? ""} ${selectedTask.learnings.join(" ")}`}
+                      heading="Simple Words Helper (Terms in Today's Task)"
+                    />
                   </Card>
                 )}
 
@@ -1325,12 +1330,12 @@ function StrictRoleDailyWorkspaceContent() {
                         </p>
                         <p className="text-[var(--ink-2)] leading-relaxed">
                           {activeSlot === "1"
-                            ? `Write a real ${roleDef.name} deliverable for "${selectedTask.title}". Include concrete field names, endpoints, status codes, or UI states—not just a generic sentence.`
+                            ? `Write your ${roleDef.name} solution for "${selectedTask.title}" in simple, concrete steps (mention real field names, URL paths, status codes like 200/400, or test rules—not vague guesses).`
                             : activeSlot === "2"
-                              ? "Think about what breaks in production: empty inputs, 0 quantity, null IDs, or network timeouts. Write the exact check and error response (e.g. HTTP 400 or error banner)."
+                              ? "Think like an impatient real user: what happens if someone submits blank text, quantity 0, clicks Pay twice quickly, or loses Wi-Fi? Write your exact safe guard."
                               : activeSlot === "3"
-                                ? "Record proof that your fix works: write what you tested (e.g. GET /api/... -> 200 OK, invalid input -> 400 Bad Request) so QA & peers can verify."
-                                : "Summarize your work in 2 interview-ready lines using STAR: Situation (the bug/feature), Action (what you built), Result (verified outcome)."}
+                                ? "Try your fix inside Company Tools (Postman / DB Studio / Figma / Jira / Sentry) and write down Expected Output vs What Actually Happened."
+                                : "Put today's work into 2–3 clear human sentences (Situation -> Action -> Result) so you can explain it confidently in real job interviews."}
                         </p>
                       </div>
                     )}

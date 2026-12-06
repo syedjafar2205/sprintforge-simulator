@@ -23,9 +23,14 @@ import {
   inferAcademicStage,
 } from "../../src/domain/placement-diagnostic";
 import {
+  buildSprintDailyTasks,
   applyPlacementFastTrack,
   createInitialStudentProgress,
 } from "../../src/domain/progression";
+import {
+  explainCodeLineInSimpleWords,
+  extractMatchingTerms,
+} from "../../src/domain/plain-english";
 import { ROLE_CAREER_GUIDES } from "../../src/domain/role-guides";
 import { ROLE_CATALOG } from "../../src/domain/roles";
 import {
@@ -250,6 +255,24 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
         expect(strongEval.overallReadinessPct).toBeGreaterThanOrEqual(80);
         expect(strongEval.weakLinks).toHaveLength(0);
       }
+    }
+  });
+
+  it("provides plain-English jargon translations, simple code explanations, and role-specific sprint steps across all 14 roles", () => {
+    const hits = extractMatchingTerms(
+      "Build REST endpoint with HTTP 400 validation, composite index, and Idempotency key"
+    );
+    expect(hits.length).toBeGreaterThanOrEqual(3);
+    expect(explainCodeLineInSimpleWords("def get_product(id):")).toContain("recipe called `get_product`");
+    expect(explainCodeLineInSimpleWords("SELECT id FROM orders LEFT JOIN products ON orders.product_id = products.id;")).toContain("EVERY row");
+
+    const roles = Object.keys(ROLE_CATALOG) as RoleId[];
+    for (const rid of roles) {
+      const tasks = buildSprintDailyTasks(1, 1, rid).filter((t) => !t.isWeekend);
+      expect(tasks.length).toBe(10);
+      expect(tasks[0].learnings[0]).toContain("In Simple Words");
+      expect(tasks[0].subItems).toHaveLength(4);
+      expect(tasks[0].subItems[0].steps.some((s) => s.includes("Open Sprint Tool"))).toBe(true);
     }
   });
 });

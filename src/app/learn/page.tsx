@@ -21,6 +21,7 @@ import {
 import { AppShell } from "../../components/jellykit/AppShell";
 import { BackButton } from "../../components/jellykit/BackButton";
 import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
+import { PlainEnglishDictionary } from "../../components/jellykit/PlainEnglishDictionary";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { VisualStepper } from "../../components/learn/VisualStepper";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
@@ -908,7 +909,7 @@ function LearningHubContent() {
               title={t.name}
               variant={trackId === t.id ? "primary" : "default"}
               onClick={() => selectTrack(t.id)}
-              className="w-full justify-center text-center !h-9 !px-2 text-[11px] font-bold leading-tight"
+              className="w-full justify-center text-center !min-h-9 !h-auto !py-1.5 !px-2 text-[11px] font-bold leading-tight"
             >
               {loadingTrackId === t.id ? "Loading..." : t.pillLabel}
             </Button>
@@ -993,7 +994,7 @@ function LearningHubContent() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">
                   <Lightbulb className="h-3.5 w-3.5" />
-                  Plain-English Answer (Even a School Kid Can Understand)
+                  Simple Human Explanation (Zero Scary Jargon)
                 </Label>
                 <div className="flex items-center gap-2">
                   <Mark color={track.color}>
@@ -1018,13 +1019,18 @@ function LearningHubContent() {
 
               {/* Clear Study Notes */}
               <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-1.5">
-                <Label>Clear Study Notes &amp; Key Takeaways</Label>
+                <Label>Line-by-Line Simple Breakdown &amp; Key Rules</Label>
                 <ul className="list-disc pl-4 text-xs space-y-1 text-[var(--ink-2)]">
                   {topic.studyNotes.map((note) => (
                     <li key={note}>{note}</li>
                   ))}
                 </ul>
               </div>
+
+              <PlainEnglishDictionary
+                sourceText={`${topic.title} ${topic.kidAnalogy} ${topic.studyNotes.join(" ")} ${topic.simpleExample.code}`}
+                heading="Simple Words Dictionary (Terms in This Lesson)"
+              />
 
               {/* Interactive Visual Step Animation & Architecture Flow */}
               <div className="pt-2 space-y-3">
@@ -1067,16 +1073,20 @@ function LearningHubContent() {
 
               <div className="pt-2">
                 <Label className="mb-2 block">Quick Flow Diagram</Label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-stretch">
                   {topic.visualSteps.map((st, idx) => (
-                    <div key={st.box} className="flex items-center gap-2">
+                    <div key={st.box} className="flex items-center gap-2 min-w-0">
                       <Card
                         variant="accent"
                         accentColor={idx === 0 ? "yellow" : idx === 2 ? "acid" : track.color}
-                        className="p-3 flex-1 text-center space-y-0.5"
+                        className="p-3 flex-1 min-w-0 overflow-hidden text-center space-y-0.5"
                       >
-                        <p className="text-xs font-mono font-black">{st.box}</p>
-                        <p className="text-[11px]">{st.note}</p>
+                        <p className="text-xs font-mono font-black break-words [overflow-wrap:anywhere]">
+                          {st.box}
+                        </p>
+                        <p className="text-[11px] break-words [overflow-wrap:anywhere]">
+                          {st.note}
+                        </p>
                       </Card>
                       {idx < topic.visualSteps.length - 1 && (
                         <ArrowRight className="hidden sm:block h-4 w-4 shrink-0" />

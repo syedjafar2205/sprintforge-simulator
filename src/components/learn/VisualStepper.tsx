@@ -244,7 +244,7 @@ export function VisualStepper({ topic, trackId, phaseNumber }: VisualStepperProp
               {tiers.map((tier, idx) => (
                 <div
                   key={tier}
-                  className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-2.5 text-center transition-all ${
+                  className={`min-w-0 overflow-hidden rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-2.5 text-center transition-all ${
                     cur.activeNode === idx
                       ? idx === 1 && cur.badge.includes("HIT")
                         ? "bg-[var(--acid)] text-[#111] scale-[1.02]"
@@ -302,7 +302,7 @@ export function VisualStepper({ topic, trackId, phaseNumber }: VisualStepperProp
       })()}
 
       {mode === "blueprint" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-stretch">
           {topic.blueprintLayers.map((bl, idx) => {
             const fills = ["bg-[#fadd7c]", "bg-[#c9bcf5]", "bg-[#8196f5]", "bg-[#c9f07a]"];
             const isActive = clampedStep === idx;
@@ -314,16 +314,18 @@ export function VisualStepper({ topic, trackId, phaseNumber }: VisualStepperProp
                   setPlaying(false);
                   setStep(idx);
                 }}
-                className={`text-left rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 flex flex-col justify-between gap-1.5 text-[#111] transition-all ${
+                className={`min-w-0 overflow-hidden text-left rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 flex flex-col justify-between gap-1.5 text-[#111] transition-all ${
                   fills[idx % fills.length]
-                } ${isActive ? "ring-4 ring-[var(--accent)] -translate-y-0.5" : "opacity-80 hover:opacity-100"}`}
+                } ${isActive ? "ring-4 ring-[var(--accent)] -translate-y-0.5" : "opacity-85 hover:opacity-100"}`}
               >
-                <div className="space-y-1">
-                  <span className="inline-block rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-black">
+                <div className="space-y-1 min-w-0">
+                  <span className="inline-block max-w-full rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-black break-words">
                     {bl.layer}
                   </span>
-                  <p className="text-xs font-black leading-snug">{bl.component}</p>
-                  <p className="text-[11px] font-semibold leading-snug text-[#232321]">
+                  <p className="text-xs font-black leading-snug break-words [overflow-wrap:anywhere]">
+                    {bl.component}
+                  </p>
+                  <p className="text-[11px] font-semibold leading-snug text-[#232321] break-words [overflow-wrap:anywhere]">
                     {bl.detail}
                   </p>
                 </div>

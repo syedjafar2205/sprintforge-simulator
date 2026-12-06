@@ -343,79 +343,216 @@ const DAILY_FOCUS_TEMPLATES: Record<RoleId, string[]> = {
   ],
 };
 
+const ROLE_WORK_PLAYBOOK: Record<
+  RoleId,
+  {
+    toolName: string;
+    plainActionVerb: string;
+    negativeExample: string;
+    verifyExample: string;
+    starExample: string;
+    coreExampleFn: (focus: string, projectName: string) => string;
+  }
+> = {
+  ba: {
+    toolName: "Jira Board & Contentful",
+    plainActionVerb: "Write clear plain-English business rules & edge-case tables so developers never guess",
+    negativeExample: "Rule: If cart quantity <= 0 or coupon expired, reject with clear message 'Coupon invalid' and never apply discount.",
+    verifyExample: "Checked BRD in Jira against finance tax table: Expected 18% GST rounded to nearest paise -> Verified.",
+    starExample: "Situation: Devs were unsure how coupon rules applied on 0-stock items in ShopFast. Action: Wrote a clear decision table with 3 edge cases in Jira. Result: Zero rework bugs during QA.",
+    coreExampleFn: (focus, proj) =>
+      `Business Rule for ${proj} (${focus}): 1) Actor: Logged-in user. 2) Happy Path: Valid input saves record cleanly. 3) Edge Rule: Missing/0 input blocks save with clear user message.`,
+  },
+  po: {
+    toolName: "Jira Board",
+    plainActionVerb: "Write testable 'Given / When / Then' acceptance rules covering both normal users and mistakes",
+    negativeExample: "Given a user with empty cart, When clicking Checkout, Then block submit and show 'Add at least 1 item' with HTTP 400.",
+    verifyExample: "Checked all 3 Jira Acceptance Criteria boxes cleanly after testing staging happy + failure paths.",
+    starExample: "Situation: Sprint story lacked failure rules. Action: Added explicit Given/When/Then criteria in Jira for bad input & timeouts. Result: QA & Dev aligned with zero scope confusion.",
+    coreExampleFn: (focus, proj) =>
+      `User Story (${proj} · ${focus}): Given an active user, When they perform ${focus}, Then system succeeds cleanly and shows confirmation.`,
+  },
+  ui_ux: {
+    toolName: "Figma Design & Dev Inspect",
+    plainActionVerb: "Design Desktop & 360px Mobile layouts plus Loading, Empty, and Error screens",
+    negativeExample: "On 360px phone width: keep button disabled ('Saving...') while API is loading so double-taps cannot double-charge.",
+    verifyExample: "Tested Figma Mobile 360px + Error Toast state: text wraps cleanly, zero horizontal scroll, 4.5:1 contrast passed.",
+    starExample: "Situation: Mobile users double-clicked submit and hit clipped error banners. Action: Designed a loading-lock button & clear Error/Empty states in Figma. Result: Zero mobile layout overlaps.",
+    coreExampleFn: (focus, proj) =>
+      `Figma UX Spec (${proj} · ${focus}): Frame 1 = Mobile 360px + Desktop 1440px. States: Loading skeleton, Empty message CTA, and clear red Error toast.`,
+  },
+  designer: {
+    toolName: "Postman API & DB Studio",
+    plainActionVerb: "Define exact API URLs, JSON shapes, HTTP status codes (200/400/404), and table keys",
+    negativeExample: "Return HTTP 400 Bad Request { error: 'qty must be >= 1' } on bad input, HTTP 409 on conflict, never 500.",
+    verifyExample: "Verified OpenAPI schema & tested valid (200) vs bad payload (400) in Postman cleanly.",
+    starExample: "Situation: Frontend & Backend disagreed on JSON field names. Action: Published clear OpenAPI contract + status codes before coding started. Result: Zero integration bugs on Day 3.",
+    coreExampleFn: (focus, proj) =>
+      `API Contract (${proj} · ${focus}): POST /api/v1/orders { itemId: string, qty: number } -> 201 { orderId, totalPaise } | 400 { error }`,
+  },
+  scrum_master: {
+    toolName: "Jira Board & Standups",
+    plainActionVerb: "Spot stalled blockers early, keep sprint flow smooth, and unblock Dev <-> QA handoffs",
+    negativeExample: "If Backend PR is delayed > 24h blocking QA, split API mock fixture cleanly so QA starts edge tests immediately.",
+    verifyExample: "Reviewed Jira sprint columns & daily standups: 0 overdue blockers, all carried-over risks flagged cleanly.",
+    starExample: "Situation: QA waited 2 days for Backend deployment. Action: Set up daily contract handoff check + mock test unblock in Jira. Result: Finished 100% of sprint stories on time.",
+    coreExampleFn: (focus, proj) =>
+      `Scrum Health Plan (${proj} · ${focus}): Check WIP limits, verify upstream specs done before coding, log owners & target hours for any blocker.`,
+  },
+  frontend: {
+    toolName: "GitHub PR & Figma Inspect",
+    plainActionVerb: "Build clean React/UI screens, handle Loading & Error banners safely, and prevent double-clicks",
+    negativeExample: "Disable submit button (`disabled={busy}`) during fetch and display backend 400 error message clearly instead of silent failure.",
+    verifyExample: "Tested happy submit (200 OK), invalid input error banner (400), and 375px mobile width with 0 console errors.",
+    starExample: "Situation: Slow Wi-Fi caused users to click Pay twice. Action: Added pending lock state + accessible error alert in React. Result: Eliminated duplicate requests and broken mobile UI.",
+    coreExampleFn: (focus, proj) =>
+      `Frontend Component (${proj} · ${focus}): Track loading/error state; validate fields before submit; render accessible error banner on HTTP 400.`,
+  },
+  backend: {
+    toolName: "Postman API & GitHub PR",
+    plainActionVerb: "Write safe server code that checks bad inputs (HTTP 400), protects money/stock, and saves cleanly",
+    negativeExample: "Reject `qty <= 0` or missing fields immediately with HTTP 400; use atomic `WHERE stock >= qty` SQL so parallel clicks never oversell.",
+    verifyExample: "Expected: 200 OK for valid payload, 400 for qty=0, 404 for unknown ID. Actual: Verified all 3 status codes in Postman.",
+    starExample: "Situation: Checkout crashed 500 on empty input in ShopFast. Action: Added input validation returning clean HTTP 400 + tests. Result: Eliminated 500 crashes completely.",
+    coreExampleFn: (focus, proj) =>
+      `export async function handleRequest(input: { qty: number }) { if (!input || input.qty <= 0) return { status: 400, error: "Quantity must be >= 1" }; return { status: 200, ok: true }; } // ${proj}: ${focus}`,
+  },
+  data_eng: {
+    toolName: "DB Studio (PostgreSQL Sandbox)",
+    plainActionVerb: "Design clean tables, foreign keys, and fast database indexes so queries stay fast under load",
+    negativeExample: "Add CHECK (price_paise >= 0) and NOT NULL rules + composite B-Tree index `(tenant_id, status)` to prevent slow full-table scans.",
+    verifyExample: "Ran CREATE INDEX + EXPLAIN ANALYZE in DB Studio: query switched from Seq Scan (184ms) -> Index Scan (1.6ms).",
+    starExample: "Situation: Dashboard query scanned 2M rows slowly. Action: Built composite index `(tenant_id, status)` verified with EXPLAIN. Result: Latency dropped from 184ms to 1.6ms.",
+    coreExampleFn: (focus, proj) =>
+      `CREATE TABLE records (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, amount_paise INTEGER NOT NULL);\nCREATE INDEX idx_records_user ON records(user_id); -- ${proj}: ${focus}`,
+  },
+  security: {
+    toolName: "GitHub PR & Postman",
+    plainActionVerb: "Check for leaked secrets, URL tampering (IDOR), SQL injection, and broken login checks",
+    negativeExample: "Block `?userId=other` on API routes by deriving owner strictly from signed session cookie (`session.id`), returning HTTP 403 on mismatch.",
+    verifyExample: "Tested tampered ID in Postman cleanly: rejected with HTTP 403 Forbidden and 0 leaked student fields.",
+    starExample: "Situation: Route trusted userId from query URL. Action: Enforced server session ownership check + HTTP 403 guard. Result: Closed IDOR vulnerability before release.",
+    coreExampleFn: (focus, proj) =>
+      `Security Check (${proj} · ${focus}): 1) Derive user strictly from verified session. 2) Parameterize all SQL ($1). 3) Mask sensitive keys in responses/logs.`,
+  },
+  manual_qa: {
+    toolName: "Postman API & Jira Board",
+    plainActionVerb: "Try breaking features like a real impatient user (slow 3G, 0/negative values, double-clicks, mobile)",
+    negativeExample: "Slow 3G + double click test: clicked Submit twice rapidly -> verified only 1 record saved and second click was locked.",
+    verifyExample: "Tested boundary matrix (empty, 0, -1, huge string, mobile 375px): Expected HTTP 400 + red alert -> Actual: Passed / Bug filed in Jira.",
+    starExample: "Situation: Negative coupon crashed checkout cleanly in staging. Action: Executed 0/-1 boundary & slow-3G checks before launch. Result: Caught P1 crash early before real students hit it.",
+    coreExampleFn: (focus, proj) =>
+      `Manual QA Charter (${proj} · ${focus}): 1) Happy path -> 200 OK. 2) Empty/0/-1 boundary -> clear error, no crash. 3) Mobile 375px & double-tap check.`,
+  },
+  auto_qa: {
+    toolName: "GitHub PR & CI Suite",
+    plainActionVerb: "Write automated tests that click screens / call APIs on every code push so old features never break",
+    negativeExample: "Assert BOTH valid 200 response AND that negative/empty payload cleanly returns HTTP 400 and visible user error alert.",
+    verifyExample: "Ran automated test assertion: 4/4 visible role checks + negative HTTP 400 assertions green in CI log.",
+    starExample: "Situation: Regressions slipped when Devs edited checkout. Action: Added Playwright/API tests using stable role selectors + negative assertions. Result: CI catches bugs in seconds.",
+    coreExampleFn: (focus, proj) =>
+      `Auto Test Spec (${proj} · ${focus}): Assert accessible button/output text (` + "`getByRole`" + `) and verify invalid input returns 400 error safely.`,
+  },
+  test_lead: {
+    toolName: "Jira Board & Sentry",
+    plainActionVerb: "Check Manual QA proof, Automated CI green status, and open bugs before approving release",
+    negativeExample: "Hold release (NO-GO) if any P0/P1 bug_rework ticket remains open or CI fails; document exact blocker owner cleanly.",
+    verifyExample: "Audited sprint quality gate: Manual matrix passed, Auto CI green, 0 open P0/P1 bugs -> Approved Sign-Off.",
+    starExample: "Situation: Release requested while 1 payment bug was open. Action: Held Go/No-Go sign-off until regression & CI verified fix. Result: Clean 0-P0 production rollout.",
+    coreExampleFn: (focus, proj) =>
+      `QA Sign-Off Check (${proj} · ${focus}): 1) Acceptance criteria verified. 2) Negative/mobile tests passed. 3) 0 open P0/P1 bugs + green CI.`,
+  },
+  devops: {
+    toolName: "GitHub CI & Sentry",
+    plainActionVerb: "Check build pipelines, secret env vars, health checks, and safe 1-click rollback plans",
+    negativeExample: "Verify `/api/health` returns 200 only when app/DB is ready and confirm previous build rollback works in < 60s if 5xx rises.",
+    verifyExample: "Verified CI typecheck + unit tests + Next production build green cleanly; staging `/api/health` returned HTTP 200.",
+    starExample: "Situation: Missing env key caused crash after deploy. Action: Added boot check + staging CI health gate & rollback script. Result: 100% smooth zero-downtime releases.",
+    coreExampleFn: (focus, proj) =>
+      `CI/Deploy Checklist (${proj} · ${focus}): 1) Run tsc/test/build gates. 2) Verify secrets in deployment env. 3) Confirm /api/health 200 & rollback tag.`,
+  },
+  prod_ops: {
+    toolName: "Sentry Error Monitoring",
+    plainActionVerb: "Watch live health metrics & stack traces after launch, fix crashes calmly, and prevent repeats",
+    negativeExample: "When HTTP 5xx error spike > 1%, inspect Sentry breadcrumbs/recent deploy first -> rollback or hotfix -> add alert rule.",
+    verifyExample: "Inspected Sentry trace (`checkout.ts:28` null crash), verified hotfix stopped 500 errors, and marked incident Resolved.",
+    starExample: "Situation: Production 500 error spiked on empty coupon post-deploy. Action: Traced line in Sentry, restored stability, added empty guard. Result: Latency stabilized and 0 repeat crashes.",
+    coreExampleFn: (focus, proj) =>
+      `SRE Runbook (${proj} · ${focus}): 1) Check /api/health & 5xx logs. 2) Read top Sentry stack trace frame. 3) Mitigate/rollback first, then fix root cause.`,
+  },
+};
+
 function buildDailyLearnings(
   roleId: RoleId,
   focus: string,
   difficulty: ProjectDifficulty,
-  workingDay: number
+  workingDay: number,
+  trackName = "This Product"
 ): string[] {
   const roleName = ROLE_CATALOG[roleId].name;
+  const meta = ROLE_WORK_PLAYBOOK[roleId];
   return [
-    `Core Engineering (${difficulty}): Why "${focus}" matters in real ${roleName} production systems.`,
-    `Failure & Edge-Case Thinking: How null/empty inputs, timeouts, and race conditions break ${focus}.`,
-    `AI / ML & LLM Connection: How modern teams apply LLMs, embeddings, or anomaly detection to automate ${focus}.`,
-    `Interview Readiness (Zero-Degree Proof): How to explain "${focus}" in 60 seconds with metrics (STAR format).`,
+    `In Simple Words (Day ${workingDay}): "${focus}" means: ${meta.plainActionVerb}.`,
+    `Why ${trackName} Needs This (${difficulty}): Real users depend on ${roleName} to get "${focus}" right before the next teammate can use it.`,
+    `What Goes Wrong If Skipped: Empty inputs, slow mobile Wi-Fi, or two people clicking at once will break this feature if unprotected.`,
+    `How to Explain It in an Interview: State the simple Problem -> Exact Action you took in ${meta.toolName} -> Clear Verified Result.`,
   ];
 }
 
 function buildDailySubItems(
   taskIdPrefix: string,
   roleId: RoleId,
-  focus: string
+  focus: string,
+  trackName = "this project",
+  scenario = "Deliver reliable, bug-free features users can trust."
 ): DailySubItem[] {
   const roleName = ROLE_CATALOG[roleId].name;
+  const meta = ROLE_WORK_PLAYBOOK[roleId];
   return [
     {
       id: `${taskIdPrefix}-t1`,
-      label: `1. Core Deliverable — ${focus}`,
-      promptHint: `Build or write the primary ${roleName} deliverable for "${focus}".`,
+      label: `1. Core Work (Simple Steps) — ${focus}`,
+      promptHint: `${meta.plainActionVerb} for "${trackName}".`,
       steps: [
-        `Read the Live Real-Time Scenario card above carefully.`,
-        `Open the aligned Company Tool (Jira / Figma / DB / Postman / Sentry) if needed to inspect specs.`,
-        `Write your concrete ${roleName} output (code, SQL, test steps, or spec) below—avoid vague 1-line answers.`,
+        `Read today's problem card above so you know WHY the team needs this (${scenario}).`,
+        `Click "Open Sprint Tool" at the top to launch ${meta.toolName} and practice on real screens/data.`,
+        `Write your real ${roleName} answer below for "${focus}" using exact rules, code, SQL, or checks—avoid 1-line guesses.`,
       ],
-      exampleFormat:
-        roleId === "backend"
-          ? "export async function GET(req: Request) { if (!id) return Response.json({ error: 'Invalid' }, { status: 400 }); return Response.json({ ok: true }, { status: 200 }); }"
-          : roleId === "data_eng"
-            ? "CREATE TABLE orders (id UUID PRIMARY KEY, user_id UUID NOT NULL); CREATE INDEX idx_orders_user ON orders(user_id);"
-            : `Rule / Spec: Given valid input, when ${focus}, then return expected output and handle 400/error states.`,
+      exampleFormat: meta.coreExampleFn(focus, trackName),
       status: "pending",
     },
     {
       id: `${taskIdPrefix}-t2`,
-      label: `2. Edge-Case & Failure Handling`,
-      promptHint: `Handle or test at least 1 negative/failure case (null, 0, timeout, 400/404).`,
+      label: `2. What If Something Goes Wrong? (Edge Check)`,
+      promptHint: `Protect against real mistakes: empty form, qty 0, negative number, slow 3G internet, or double-clicks.`,
       steps: [
-        `Identify what happens if input is empty, 0, negative, or the network times out.`,
-        `Write how your solution rejects or recovers from that failure safely.`,
+        `Ask yourself: "What breaks if a student sends blank input, 0, clicks twice fast, or loses internet?"`,
+        `Write the exact safe rule or guard (like returning HTTP 400 or showing a helpful error message cleanly).`,
       ],
-      exampleFormat:
-        "If input is null or stock === 0, return 400 Bad Request / disable button and show a clear error toast without crashing.",
+      exampleFormat: meta.negativeExample,
       status: "pending",
     },
     {
       id: `${taskIdPrefix}-t3`,
-      label: `3. Verification & Evidence`,
-      promptHint: `Record Expected vs Actual result, HTTP status codes (200/400), or test assertions.`,
+      label: `3. Test in ${meta.toolName} & Save Proof`,
+      promptHint: `Run both a normal test AND a failure test in ${meta.toolName}, then record Expected vs Actual.`,
       steps: [
-        `Test your work in the aligned tool (Postman / DB Studio / Figma / Sentry).`,
-        `Write down the exact Expected result vs Actual observed output.`,
+        `Open ${meta.toolName} (from "Open Sprint Tool") and run your change against real sample data.`,
+        `Note down: 1) What you expected to happen, and 2) What actually happened (status code, latency, or UI look).`,
       ],
-      exampleFormat:
-        "Expected: 200 OK for valid payload and 400 on missing field. Actual: Verified both 200 and 400 responses in Postman.",
+      exampleFormat: meta.verifyExample,
       status: "pending",
     },
     {
       id: `${taskIdPrefix}-t4`,
-      label: `4. Interview Summary (STAR Note)`,
-      promptHint: `Write a clear 2–3 sentence STAR summary you can say in an interview.`,
+      label: `4. Explain Your Work (3-Sentence Interview Story)`,
+      promptHint: `Turn today's work into simple human words you can say proudly to any interviewer (Problem -> Action -> Result).`,
       steps: [
-        `State the Situation/problem you faced today.`,
-        `State the Action you took and the measurable Result/impact.`,
+        `Sentence 1 (Situation): What problem or task were you given today in ${trackName}?`,
+        `Sentence 2 (Action): What exact step did you build, test, or fix?`,
+        `Sentence 3 (Result): How did it make the product safer, faster, or cleaner for users?`,
       ],
-      exampleFormat:
-        "Situation: Checkout failed with 500 on empty coupon. Action: Added boundary validation returning 400. Result: Eliminated 500 crashes and passed regression tests.",
+      exampleFormat: meta.starExample,
       status: "pending",
     },
   ];
@@ -466,9 +603,9 @@ export function buildSprintDailyTasks(
         isWeekend: false,
         roleId,
         title: `Day ${workingDay}: ${focus}`,
-        description: `${track.name} · Sprint ${sprintNumber}/5 · ${roleDef.name} deliverable (${roleDef.deliverableType}).`,
-        learnings: buildDailyLearnings(roleId, focus, track.difficulty, workingDay),
-        subItems: buildDailySubItems(taskId, roleId, focus),
+        description: `${track.name} · Sprint ${sprintNumber}/5 · Your Role: ${roleDef.name} (${roleDef.deliverableType}).`,
+        learnings: buildDailyLearnings(roleId, focus, track.difficulty, workingDay, track.name),
+        subItems: buildDailySubItems(taskId, roleId, focus, track.name, track.realWorldScenario),
         status: "pending",
       });
     }

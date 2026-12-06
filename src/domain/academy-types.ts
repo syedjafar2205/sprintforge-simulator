@@ -1,3 +1,5 @@
+import { explainCodeLineInSimpleWords } from "./plain-english";
+
 export type AcademyTrackId =
   | "java"
   | "python"
@@ -108,7 +110,7 @@ export function buildRichAcademyTopic(
         : "//";
   const lineSteps = lines
     .slice(0, 4)
-    .map((line, i) => `Line ${i + 1}: \`${line.trim()}\` → feeds ${blueprintLayers[Math.min(i, blueprintLayers.length - 1)].component}`);
+    .map((line, i) => `Line ${i + 1}: \`${line.trim()}\` — ${explainCodeLineInSimpleWords(line)}`);
 
   return {
     id: `${trackId}-p${pIdx + 1}-t${tIdx + 1}`,
@@ -116,11 +118,11 @@ export function buildRichAcademyTopic(
     title: `${tIdx + 1}. ${seed.name}`,
     kidAnalogy: seed.analogy,
     studyNotes: [
-      `Mental Model (Simple): ${seed.analogy}`,
-      `Under the Hood Flow: ${blueprintLayers.map((b) => `${b.layer} [${b.component}: ${b.detail}]`).join(" -> ")}.`,
+      `Simple Everyday Idea: ${seed.analogy}`,
+      `Step-by-Step Flow: ${blueprintLayers.map((b) => `${b.layer} (${b.component}: ${b.detail})`).join(" -> ")}.`,
       ...lineSteps,
-      `Pitfall to Guard: ${seed.mistake}`,
-      `Production Use (${domainLabel}): Built directly for ${cleanRealUse}.`,
+      `Common Mistake to Avoid: ${seed.mistake}`,
+      `Where Real Companies Use This (${domainLabel}): Used directly for ${cleanRealUse}.`,
     ],
     blueprintLayers,
     visualSteps,
@@ -227,11 +229,14 @@ export function buildPhaseCheckQuestions(
   const correctUse =
     archTopic.whereUsedInRealProjects[0]?.replace(/\.$/, "") ??
     archTopic.flashcard.answer;
+  const findPitfall = (tp: AcademyTopic) =>
+    tp.studyNotes.find((n) => /^(Pitfall to Guard|Common Mistake to Avoid):/i.test(n))
+      ?.replace(/^(Pitfall to Guard|Common Mistake to Avoid):\s*/i, "");
   const wrongA =
-    decoyTopicA.studyNotes[3]?.replace(/^Pitfall to Guard:\s*/i, "") ||
+    findPitfall(decoyTopicA) ||
     "Disable type checks & input validation in production routes";
   const wrongB =
-    decoyTopicB.studyNotes[3]?.replace(/^Pitfall to Guard:\s*/i, "") ||
+    findPitfall(decoyTopicB) ||
     "Skip automated tests and trust raw client payloads directly";
 
   const q2AnswerIndex = (phase.phaseNumber + trackId.length) % 3;

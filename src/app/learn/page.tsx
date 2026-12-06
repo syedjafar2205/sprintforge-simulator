@@ -13,6 +13,7 @@ import {
   HelpCircle,
   Lightbulb,
   Play,
+  RotateCcw,
   Search,
   Wrench,
   X,
@@ -92,9 +93,11 @@ function LearningHubContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [passedPhaseIds, setPassedPhaseIds] = useState<string[]>([]);
+  const [missedReviewTopicIds, setMissedReviewTopicIds] = useState<string[]>([]);
   const [phaseAnswers, setPhaseAnswers] = useState<Record<string, [number | null, number | null]>>({});
   const [userScope, setUserScope] = useState("anon");
   const [showCheatSheet, setShowCheatSheet] = useState(false);
+  const [showReviewQueue, setShowReviewQueue] = useState(false);
   const [cheatTab, setCheatTab] = useState<"sql" | "http" | "git" | "arch" | "dsa">("sql");
 
   useScreenReady(learnReady, "Loading AI/ML Learning Hub...");
@@ -157,24 +160,74 @@ function LearningHubContent() {
   const isPhaseCheckPassed = passedPhaseIds.includes(phaseKey);
   const phaseTopicsDoneCount = phase.topics.filter((tp) => completedIds.includes(tp.id)).length;
 
+  function saveMissedQueue(nextIds: string[]) {
+    setMissedReviewTopicIds(nextIds);
+    try {
+      localStorage.setItem(`roleloop_learn_missed_${userScope}`, JSON.stringify(nextIds));
+    } catch {
+      // ignore storage errors
+    }
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_state",
+        patch: { missedReviewTopicIds: nextIds },
+      }),
+    }).catch(() => {});
+  }
+
+  function queueTopicForReview(id: string) {
+    if (missedReviewTopicIds.includes(id)) return;
+    saveMissedQueue([...missedReviewTopicIds, id].slice(-60));
+  }
+
+  function clearTopicsFromReview(ids: string[]) {
+    const idSet = new Set(ids);
+    if (!missedReviewTopicIds.some((x) => idSet.has(x))) return;
+    saveMissedQueue(missedReviewTopicIds.filter((x) => !idSet.has(x)));
+  }
+
+  function handleSelectBugOption(optIdx: number) {
+    setSelectedBugOpt(optIdx);
+    if (optIdx === topic.bugHunt.answerIndex) {
+      clearTopicsFromReview([topic.id]);
+    } else {
+      queueTopicForReview(topic.id);
+    }
+  }
+
   function handleSelectPhaseCheckAnswer(qIndex: 0 | 1, optIdx: number) {
     const prev = phaseAnswers[phaseKey] ?? [null, null];
     const nextPair: [number | null, number | null] =
       qIndex === 0 ? [optIdx, prev[1]] : [prev[0], optIdx];
     setPhaseAnswers((map) => ({ ...map, [phaseKey]: nextPair }));
 
+    const isPickedCorrect = optIdx === phaseCheckQuestions[qIndex].answerIndex;
+    if (!isPickedCorrect) {
+      queueTopicForReview(topic.id);
+    }
+
     const q0Right = nextPair[0] === phaseCheckQuestions[0].answerIndex;
     const q1Right = nextPair[1] === phaseCheckQuestions[1].answerIndex;
-    if (q0Right && q1Right && !passedPhaseIds.includes(phaseKey)) {
-      const nextPhases = [...passedPhaseIds, phaseKey];
+    if (q0Right && q1Right) {
+      const phaseTopicIds = phase.topics.map((tp) => tp.id);
+      const nextPhases = passedPhaseIds.includes(phaseKey)
+        ? passedPhaseIds
+        : [...passedPhaseIds, phaseKey];
       const nextCompleted = Array.from(
-        new Set([...completedIds, ...phase.topics.map((tp) => tp.id)])
+        new Set([...completedIds, ...phaseTopicIds])
       );
+      const phaseIdSet = new Set(phaseTopicIds);
+      const nextMissed = missedReviewTopicIds.filter((x) => !phaseIdSet.has(x));
+
       setPassedPhaseIds(nextPhases);
       setCompletedIds(nextCompleted);
+      setMissedReviewTopicIds(nextMissed);
       try {
         localStorage.setItem(`roleloop_learn_phases_${userScope}`, JSON.stringify(nextPhases));
         localStorage.setItem(`roleloop_learn_done_${userScope}`, JSON.stringify(nextCompleted));
+        localStorage.setItem(`roleloop_learn_missed_${userScope}`, JSON.stringify(nextMissed));
       } catch {
         // ignore storage errors
       }
@@ -183,11 +236,49 @@ function LearningHubContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "save_state",
-          patch: { passedPhaseIds: nextPhases, masteredTopicIds: nextCompleted },
+          patch: {
+            passedPhaseIds: nextPhases,
+            masteredTopicIds: nextCompleted,
+            missedReviewTopicIds: nextMissed,
+          },
         }),
       }).catch(() => {});
     }
   }
+
+  const missedQueueItems = useMemo(() => {
+    if (missedReviewTopicIds.length === 0) return [];
+    const queuedSet = new Set(missedReviewTopicIds);
+    const items: Array<{
+      topicId: string;
+      topicTitle: string;
+      trackId: AcademyTrackId;
+      trackName: string;
+      phaseIdx: number;
+      phaseNumber: number;
+      topicIdx: number;
+    }> = [];
+    for (const tr of ACADEMY_TRACKS) {
+      for (let pI = 0; pI < tr.phases.length; pI++) {
+        const ph = tr.phases[pI];
+        for (let tI = 0; tI < ph.topics.length; tI++) {
+          const tp = ph.topics[tI];
+          if (queuedSet.has(tp.id)) {
+            items.push({
+              topicId: tp.id,
+              topicTitle: tp.title,
+              trackId: tr.id,
+              trackName: tr.name,
+              phaseIdx: pI,
+              phaseNumber: ph.phaseNumber,
+              topicIdx: tI,
+            });
+          }
+        }
+      }
+    }
+    return items;
+  }, [missedReviewTopicIds]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -264,7 +355,13 @@ function LearningHubContent() {
       .then(
         ([d, t]: [
           { user?: { id?: string }; projectTrack?: { displayName?: string } } | null,
-          { workspace?: { masteredTopicIds?: string[]; passedPhaseIds?: string[] } } | null,
+          {
+            workspace?: {
+              masteredTopicIds?: string[];
+              passedPhaseIds?: string[];
+              missedReviewTopicIds?: string[];
+            };
+          } | null,
         ]) => {
           if (!d) return;
           const uid = d.user?.id || "anon";
@@ -274,6 +371,7 @@ function LearningHubContent() {
           }
           let localIds: string[] = [];
           let localPhases: string[] = [];
+          let localMissed: string[] = [];
           try {
             const saved = localStorage.getItem(`roleloop_learn_done_${uid}`);
             if (saved) {
@@ -289,6 +387,13 @@ function LearningHubContent() {
                 localPhases = parsedPh.filter((x): x is string => typeof x === "string");
               }
             }
+            const savedMissed = localStorage.getItem(`roleloop_learn_missed_${uid}`);
+            if (savedMissed) {
+              const parsedMissed = JSON.parse(savedMissed) as unknown;
+              if (Array.isArray(parsedMissed)) {
+                localMissed = parsedMissed.filter((x): x is string => typeof x === "string");
+              }
+            }
           } catch {
             // ignore storage errors
           }
@@ -298,13 +403,19 @@ function LearningHubContent() {
           const cloudPhases = Array.isArray(t?.workspace?.passedPhaseIds)
             ? t!.workspace!.passedPhaseIds!
             : [];
+          const cloudMissed = Array.isArray(t?.workspace?.missedReviewTopicIds)
+            ? t!.workspace!.missedReviewTopicIds!
+            : [];
           const merged = Array.from(new Set([...localIds, ...cloudIds]));
           const mergedPhases = Array.from(new Set([...localPhases, ...cloudPhases]));
+          const mergedMissed = Array.from(new Set([...localMissed, ...cloudMissed]));
           setCompletedIds(merged);
           setPassedPhaseIds(mergedPhases);
+          setMissedReviewTopicIds(mergedMissed);
           try {
             localStorage.setItem(`roleloop_learn_done_${uid}`, JSON.stringify(merged));
             localStorage.setItem(`roleloop_learn_phases_${uid}`, JSON.stringify(mergedPhases));
+            localStorage.setItem(`roleloop_learn_missed_${uid}`, JSON.stringify(mergedMissed));
           } catch {
             // ignore storage errors
           }
@@ -464,6 +575,16 @@ function LearningHubContent() {
               <Button
                 type="button"
                 size="sm"
+                variant={showReviewQueue ? "accent" : "default"}
+                accentColor="coral"
+                onClick={() => setShowReviewQueue((v) => !v)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Review Queue ({missedQueueItems.length})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 variant={showCheatSheet ? "primary" : "default"}
                 onClick={() => setShowCheatSheet((v) => !v)}
               >
@@ -551,6 +672,76 @@ function LearningHubContent() {
             </div>
           )}
         </Card>
+
+        {showReviewQueue && (
+          <Card variant="flat" className="p-4 sm:p-5 bg-[var(--surface)] border-2 border-[var(--ink)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <Label className="flex items-center gap-1.5">
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Daily 5-Minute Missed-Check Revision Queue
+                </Label>
+                <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                  Topics missed in Bug Drills or Phase Checks land here automatically until you pass them.
+                </p>
+              </div>
+              {missedQueueItems.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => saveMissedQueue([])}
+                >
+                  Clear All
+                </Button>
+              )}
+            </div>
+
+            {missedQueueItems.length === 0 ? (
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs font-bold text-[var(--success)]">
+                0 missed topics queued — your Bug Drills and Phase Checks are spotless ✓
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {missedQueueItems.map((item) => (
+                  <div
+                    key={item.topicId}
+                    className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-2.5 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold truncate">
+                        {item.topicTitle.replace(/^\d+\.\s*/, "")}
+                      </p>
+                      <p className="text-[10px] font-mono text-[var(--ink-2)]">
+                        {item.trackName} · Phase {item.phaseNumber}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                          jumpToSearchResult(item.trackId, item.phaseIdx, item.topicIdx);
+                          setShowReviewQueue(false);
+                        }}
+                      >
+                        Retry
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => clearTopicsFromReview([item.topicId])}
+                        aria-label={`Dismiss ${item.topicTitle}`}
+                      >
+                        ✓
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
 
         {showCheatSheet && (
           <Card variant="flat" className="p-5 bg-[var(--surface)] border-2 border-[var(--ink)] space-y-3">
@@ -904,7 +1095,7 @@ function LearningHubContent() {
                       <button
                         key={opt}
                         type="button"
-                        onClick={() => setSelectedBugOpt(idx)}
+                        onClick={() => handleSelectBugOption(idx)}
                         className={`w-full text-left rounded-[var(--r-sm)] border-2 px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
                           picked
                             ? isRight

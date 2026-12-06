@@ -9,6 +9,14 @@ export interface SprintFlowStageMeta {
   tagline: string;
 }
 
+export interface SquadFlowArtifactItem {
+  teammateName: string;
+  githubUsername: string;
+  status: "submitted" | "standup";
+  summary: string;
+  prUrl?: string;
+}
+
 export interface SprintFlowStep {
   stepNumber: number;
   stageNumber: 1 | 2 | 3 | 4 | 5;

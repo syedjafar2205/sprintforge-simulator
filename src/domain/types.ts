@@ -364,6 +364,9 @@ export interface StudentToolWorkspace {
   masteredTopicIds?: string[];
   passedPhaseIds?: string[];
   bugReviewIds?: string[];
+  bugFixSolvedIds?: string[];
+  gitMergeSolvedIds?: string[];
+  missedReviewTopicIds?: string[];
   playgroundSnippets?: SavedPlaygroundSnippet[];
   oaResults?: OaChallengeResult[];
   updatedAt: string;

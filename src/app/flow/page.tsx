@@ -23,6 +23,7 @@ import {
   buildSprintDeliveryFlow,
   SPRINT_FLOW_STAGES,
   type SprintFlowStep,
+  type SquadFlowArtifactItem,
 } from "../../domain/sprint-flow";
 import type { RoleDefinition, RoleId, StudentProgress, User } from "../../domain/types";
 
@@ -31,6 +32,10 @@ interface DailyWorkspaceFlowPayload {
   progress: StudentProgress;
   roleDef: RoleDefinition;
   projectTrack: ProjectTrack & { displayName?: string };
+  squadFlowArtifacts?: {
+    groupName: string | null;
+    artifactsByRole: Partial<Record<RoleId, SquadFlowArtifactItem>>;
+  };
 }
 
 export default function SprintDeliveryFlowPage() {
@@ -89,6 +94,10 @@ export default function SprintDeliveryFlowPage() {
     () => steps.find((s) => s.relationToStudent === "current") ?? steps[0] ?? null,
     [steps]
   );
+
+  const squadArtifactsMap = data?.squadFlowArtifacts?.artifactsByRole ?? {};
+  const liveArtifactsCount = Object.keys(squadArtifactsMap).length;
+  const activeLiveArtifact = activeStep ? squadArtifactsMap[activeStep.roleId] : undefined;
 
   const visibleStages = useMemo(
     () =>
@@ -152,6 +161,11 @@ export default function SprintDeliveryFlowPage() {
               <Mark color="yellow">
                 You Are Here: Step {studentStep.stepNumber}/14 ({studentStep.roleDef.name})
               </Mark>
+              {liveArtifactsCount > 0 && (
+                <Mark color="surface">
+                  Live Squad Evidence: {liveArtifactsCount}/14 Roles
+                </Mark>
+              )}
             </div>
             <BackButton fallbackHref="/workspace" label="Back to Work" variant="primary" />
           </div>
@@ -282,6 +296,13 @@ export default function SprintDeliveryFlowPage() {
                                 )}
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
+                                {squadArtifactsMap[step.roleId] && (
+                                  <Mark color="mint">
+                                    {squadArtifactsMap[step.roleId]?.status === "submitted"
+                                      ? "Live Proof ✓"
+                                      : "Standup ✓"}
+                                  </Mark>
+                                )}
                                 <Mark color={step.roleDef.color}>{step.toolLabel}</Mark>
                                 {!isStudentRole && (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[var(--ink-3)]">
@@ -354,6 +375,28 @@ export default function SprintDeliveryFlowPage() {
                   </Label>
                   <p className="font-bold text-[var(--ink)]">{activeStep.producesArtifact}</p>
                 </div>
+
+                {activeLiveArtifact && (
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)]/30 p-3 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <Label className="text-[10px]">
+                        Live Squad Handoff · {activeLiveArtifact.teammateName}
+                      </Label>
+                      <Mark color="surface">@{activeLiveArtifact.githubUsername}</Mark>
+                    </div>
+                    <p className="font-semibold text-[var(--ink)]">{activeLiveArtifact.summary}</p>
+                    {activeLiveArtifact.prUrl && (
+                      <a
+                        href={activeLiveArtifact.prUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block text-[11px] font-mono font-bold text-[var(--accent)] underline break-all"
+                      >
+                        View Linked PR →
+                      </a>
+                    )}
+                  </div>
+                )}
 
                 <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1">
                   <Label className="text-[10px]">3. Delivered To (Downstream)</Label>

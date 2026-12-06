@@ -226,6 +226,36 @@ export async function POST(request: Request) {
         )
       ).slice(0, 30);
     }
+    if (Array.isArray(patch.bugFixSolvedIds)) {
+      sanitizedPatch.bugFixSolvedIds = Array.from(
+        new Set(
+          patch.bugFixSolvedIds
+            .filter((id): id is string => typeof id === "string")
+            .map((id) => sanitizeText(id, 80))
+            .filter(Boolean)
+        )
+      ).slice(0, 30);
+    }
+    if (Array.isArray(patch.gitMergeSolvedIds)) {
+      sanitizedPatch.gitMergeSolvedIds = Array.from(
+        new Set(
+          patch.gitMergeSolvedIds
+            .filter((id): id is string => typeof id === "string")
+            .map((id) => sanitizeText(id, 80))
+            .filter(Boolean)
+        )
+      ).slice(0, 20);
+    }
+    if (Array.isArray(patch.missedReviewTopicIds)) {
+      sanitizedPatch.missedReviewTopicIds = Array.from(
+        new Set(
+          patch.missedReviewTopicIds
+            .filter((id): id is string => typeof id === "string")
+            .map((id) => sanitizeText(id, 80))
+            .filter(Boolean)
+        )
+      ).slice(0, 100);
+    }
     if (Array.isArray(patch.playgroundSnippets)) {
       sanitizedPatch.playgroundSnippets = patch.playgroundSnippets
         .slice(0, 25)

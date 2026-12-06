@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { Award, CheckCircle2, ExternalLink, Mic, ShieldCheck } from "lucide-react";
+import { JdMatcherPanel } from "../../../components/portfolio/JdMatcherPanel";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { Card, Label, Mark } from "../../../components/jellykit/ui";
@@ -160,6 +161,17 @@ export default async function PortfolioPage({
             ))}
           </ul>
         </Card>
+
+        <JdMatcherPanel
+          signals={{
+            resumeBullets,
+            rolesCoveredCount: portfolio.rolesCoveredCount,
+            currentProjectNumber: portfolio.currentProjectNumber,
+            reliabilityScore: portfolio.reliabilityScore,
+            oaPassedCount: portfolio.oaPassedCount,
+            interviewAverageScore: portfolio.interviewAverageScore,
+          }}
+        />
 
         {/* Mock Interview Readiness History */}
         {portfolio.interviewScores.length > 0 && (

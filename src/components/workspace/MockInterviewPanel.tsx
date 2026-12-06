@@ -3,46 +3,31 @@
 import React, { useEffect, useState } from "react";
 import { Award, CheckCircle2, Mic, XCircle } from "lucide-react";
 import { Button, Card, Label, Mark } from "../jellykit/ui";
-import type { InterviewScoreRecord } from "../../domain/types";
+import { buildRoleInterviewQuestions } from "../../domain/role-interviews";
+import type { InterviewScoreRecord, RoleId } from "../../domain/types";
 
 export function MockInterviewPanel({
   projectName,
   roleName,
+  roleId,
   taskTitle,
   submittedPrUrl,
   submittedNotes,
 }: {
   projectName: string;
   roleName: string;
+  roleId?: RoleId;
   taskTitle: string;
   submittedPrUrl?: string;
   submittedNotes?: string;
 }) {
-  const questions = [
-    {
-      id: "q1",
-      prompt: `1. As ${roleName} on ${projectName}, how did you handle edge cases (0, empty, null, or timeouts) in "${taskTitle}"?`,
-      keywords: ["400", "null", "empty", "0", "error", "invalid", "timeout", "guard", "index"],
-      sample:
-        "We added an input validation guard for null/0 values and returned HTTP 400 with a clear error message.",
-    },
-    {
-      id: "q2",
-      prompt: submittedPrUrl
-        ? `2. You linked PR (${submittedPrUrl}). How did you verify your ${roleName} work before requesting review?`
-        : `2. How did you verify your ${roleName} work (API tests, SQL EXPLAIN, or Playwright/UI) before closing today's task?`,
-      keywords: ["test", "200", "400", "postman", "verify", "expected", "actual", "ci", "explain"],
-      sample:
-        "We tested both happy-path (200/201) and negative cases (400/404) in Postman and verified unit tests pass.",
-    },
-    {
-      id: "q3",
-      prompt: `3. Give a complete STAR summary (Situation, Task/Action, Result metric) of your deliverable on ${projectName}.`,
-      keywords: ["situation", "action", "result", "fixed", "built", "verified", "prevented", "%", "ms"],
-      sample:
-        "Situation: Checkout crashed on invalid input. Action: Added validation guard + tests. Result: 100% pass rate with zero 500 errors.",
-    },
-  ];
+  const questions = buildRoleInterviewQuestions({
+    roleId,
+    projectName,
+    roleName,
+    taskTitle,
+    submittedPrUrl,
+  });
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [starCheck, setStarCheck] = useState<{

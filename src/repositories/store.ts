@@ -21,9 +21,11 @@ import {
   encryptAtRest,
   hashPassword,
   isAccountLocked,
+  isSafeHttpsUrl,
   recordFailedLogin,
   verifyPassword,
 } from "../domain/security";
+import type { SquadFlowArtifactItem } from "../domain/sprint-flow";
 import {
   getSprintBlueprint,
   instantiateSprintStories,
@@ -546,6 +548,148 @@ export function getOrCreateStudentProgress(userId: string): StudentProgress {
   return state.studentProgress[userId];
 }
 
+function buildSquadFlowArtifacts(
+  state: StoreState,
+  user: User,
+  progress: StudentProgress
+): {
+  groupName: string | null;
+  artifactsByRole: Partial<Record<RoleId, SquadFlowArtifactItem>>;
+} {
+  const userMembership = state.memberships.find((m) => m.userId === user.id);
+  const group = userMembership
+    ? state.groups.find((g) => g.id === userMembership.groupId)
+    : state.groups.find(
+        (g) => g.institutionId && user.institutionId && g.institutionId === user.institutionId
+      );
+
+  const artifactsByRole: Partial<Record<RoleId, SquadFlowArtifactItem>> = {};
+
+  const ownCompleted = [...progress.tasks]
+    .reverse()
+    .find(
+      (t) =>
+        t.status === "completed" ||
+        t.subItems.some((si) => si.status === "completed" && si.submittedPayload)
+    );
+  if (ownCompleted) {
+    const subWithPayload = [...ownCompleted.subItems]
+      .reverse()
+      .find((si) => si.submittedPayload);
+    const notes =
+      typeof subWithPayload?.submittedPayload?.notes === "string"
+        ? subWithPayload.submittedPayload.notes
+        : typeof ownCompleted.submittedPayload?.notes === "string"
+          ? ownCompleted.submittedPayload.notes
+          : ownCompleted.title;
+    const rawPrUrl =
+      typeof subWithPayload?.submittedPayload?.prUrl === "string"
+        ? subWithPayload.submittedPayload.prUrl
+        : undefined;
+    artifactsByRole[progress.roleId] = {
+      teammateName: `${user.name} (You)`,
+      githubUsername: user.githubUsername,
+      status: "submitted",
+      summary: notes.slice(0, 180),
+      prUrl: rawPrUrl && isSafeHttpsUrl(rawPrUrl) ? rawPrUrl : undefined,
+    };
+  }
+
+  if (!group) {
+    return { groupName: null, artifactsByRole };
+  }
+
+  const groupMembers = state.memberships.filter(
+    (m) => m.groupId === group.id && m.phaseNumber === group.currentPhase
+  );
+  const activeSprint = state.sprints.find(
+    (s) => s.groupId === group.id && s.status === "active"
+  );
+
+  for (const mem of groupMembers) {
+    if (artifactsByRole[mem.roleId]) continue;
+    const memberUser = state.users.find((u) => u.id === mem.userId);
+    if (!memberUser) continue;
+    if (
+      group.institutionId &&
+      !group.isOpenTeam &&
+      memberUser.institutionId &&
+      memberUser.institutionId !== group.institutionId
+    ) {
+      continue;
+    }
+
+    const memberProg = state.studentProgress[memberUser.id];
+    const memberDoneTask = memberProg
+      ? [...memberProg.tasks]
+          .reverse()
+          .find(
+            (t) =>
+              t.roleId === mem.roleId &&
+              (t.status === "completed" ||
+                t.subItems.some((si) => si.status === "completed"))
+          )
+      : undefined;
+
+    if (memberDoneTask) {
+      const subPayload = [...memberDoneTask.subItems]
+        .reverse()
+        .find((si) => si.submittedPayload)?.submittedPayload;
+      const summaryText =
+        typeof subPayload?.notes === "string" && subPayload.notes.trim()
+          ? subPayload.notes.trim()
+          : memberDoneTask.title;
+      const rawPr = typeof subPayload?.prUrl === "string" ? subPayload.prUrl : undefined;
+      artifactsByRole[mem.roleId] = {
+        teammateName: memberUser.name,
+        githubUsername: memberUser.githubUsername,
+        status: "submitted",
+        summary: summaryText.slice(0, 180),
+        prUrl: rawPr && isSafeHttpsUrl(rawPr) ? rawPr : undefined,
+      };
+      continue;
+    }
+
+    const memberSubtask = state.subtasks.find(
+      (st) => st.assigneeId === memberUser.id && st.roleId === mem.roleId && st.status === "done"
+    );
+    if (memberSubtask) {
+      artifactsByRole[mem.roleId] = {
+        teammateName: memberUser.name,
+        githubUsername: memberUser.githubUsername,
+        status: "submitted",
+        summary: memberSubtask.title,
+        prUrl:
+          memberSubtask.prUrl && isSafeHttpsUrl(memberSubtask.prUrl)
+            ? memberSubtask.prUrl
+            : undefined,
+      };
+      continue;
+    }
+
+    const latestStandup = activeSprint
+      ? [...state.standups]
+          .reverse()
+          .find(
+            (st) =>
+              st.sprintId === activeSprint.id &&
+              st.userId === memberUser.id &&
+              st.roleId === mem.roleId
+          )
+      : undefined;
+    if (latestStandup) {
+      artifactsByRole[mem.roleId] = {
+        teammateName: memberUser.name,
+        githubUsername: memberUser.githubUsername,
+        status: "standup",
+        summary: `Standup Today: ${latestStandup.today}${latestStandup.blocker && latestStandup.blocker !== "None" ? ` (Blocker: ${latestStandup.blocker})` : ""}`.slice(0, 180),
+      };
+    }
+  }
+
+  return { groupName: group.name, artifactsByRole };
+}
+
 export function getStudentDailyWorkspace(userId: string) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
@@ -571,6 +715,8 @@ export function getStudentDailyWorkspace(userId: string) {
     activeWorkingDay
   );
 
+  const squadFlowArtifacts = buildSquadFlowArtifacts(state, user, progress);
+
   return {
     user,
     progress,
@@ -580,6 +726,7 @@ export function getStudentDailyWorkspace(userId: string) {
     examHoliday: institution?.examHoliday ?? null,
     roadmap,
     liveEvent,
+    squadFlowArtifacts,
     canChooseRole: Boolean(user.isSandboxTester) || canChooseRoleFreely(progress),
     rolesCoveredCount: Math.min(14, progress.completedProjectsCount + 1),
   };

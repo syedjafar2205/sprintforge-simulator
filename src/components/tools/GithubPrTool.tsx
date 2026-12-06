@@ -2,9 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Bug, CheckCircle2, FileCode2, GitBranch, MessageSquare } from "lucide-react";
-import { PR_BUG_REVIEW_CHALLENGES } from "../../domain/pr-bug-hunt";
+import { Bug, CheckCircle2, FileCode2, GitBranch, MessageSquare, Play } from "lucide-react";
+import { GIT_MERGE_SCENARIOS } from "../../domain/git-sandbox";
+import { PR_BUG_REVIEW_CHALLENGES, verifyPrBugFix } from "../../domain/pr-bug-hunt";
 import type { StudentToolWorkspace } from "../../domain/types";
+import { GitMergeLab } from "./GitMergeLab";
 
 export interface GithubPrToolProps {
   ticketKey: string;
@@ -16,6 +18,10 @@ export interface GithubPrToolProps {
   setPrComments: React.Dispatch<React.SetStateAction<string[]>>;
   bugReviewIds: string[];
   setBugReviewIds: React.Dispatch<React.SetStateAction<string[]>>;
+  bugFixSolvedIds?: string[];
+  setBugFixSolvedIds?: React.Dispatch<React.SetStateAction<string[]>>;
+  gitMergeSolvedIds?: string[];
+  setGitMergeSolvedIds?: React.Dispatch<React.SetStateAction<string[]>>;
   persistToolPatch: (patch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>) => void;
 }
 
@@ -69,9 +75,13 @@ export function GithubPrTool({
   setPrComments,
   bugReviewIds,
   setBugReviewIds,
+  bugFixSolvedIds = [],
+  setBugFixSolvedIds,
+  gitMergeSolvedIds = [],
+  setGitMergeSolvedIds,
   persistToolPatch,
 }: GithubPrToolProps) {
-  const [prTab, setPrTab] = useState<"files" | "bug_review" | "checks" | "commits" | "conversation">("files");
+  const [prTab, setPrTab] = useState<"files" | "bug_review" | "git_lab" | "checks" | "commits" | "conversation">("files");
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
   const [expandedCheck, setExpandedCheck] = useState<string>("unit");
   const [inlineLine, setInlineLine] = useState<string | null>(null);
@@ -80,6 +90,10 @@ export function GithubPrTool({
   const [mergeStrategy, setMergeStrategy] = useState<"squash" | "rebase" | "merge">("squash");
   const [activeBugChallengeId, setActiveBugChallengeId] = useState(PR_BUG_REVIEW_CHALLENGES[0].id);
   const [clickedLinesByPr, setClickedLinesByPr] = useState<Record<string, number[]>>({});
+  const [fixDraftByPr, setFixDraftByPr] = useState<Record<string, string>>({});
+  const [fixFeedbackByPr, setFixFeedbackByPr] = useState<
+    Record<string, { passed: boolean; message: string }>
+  >({});
 
   const activeFile = PR_FILES[selectedFileIdx] ?? PR_FILES[0];
   const activeBugPr =
@@ -89,6 +103,26 @@ export function GithubPrTool({
   const foundCount = activeBugPr.bugLineNumbers.filter((n) => currentClicked.includes(n)).length;
   const challengeCompleted =
     bugReviewIds.includes(activeBugPr.id) || foundCount === activeBugPr.bugLineNumbers.length;
+  const fixSolved = bugFixSolvedIds.includes(activeBugPr.id);
+  const currentFixCode = fixDraftByPr[activeBugPr.id] ?? activeBugPr.fixSpec.starterCode;
+  const currentFixFeedback = fixFeedbackByPr[activeBugPr.id] ?? null;
+
+  function handleRunBugFix() {
+    const check = verifyPrBugFix(activeBugPr, currentFixCode);
+    setFixFeedbackByPr((prev) => ({ ...prev, [activeBugPr.id]: check }));
+    if (check.passed && !bugFixSolvedIds.includes(activeBugPr.id)) {
+      const next = [...bugFixSolvedIds, activeBugPr.id];
+      setBugFixSolvedIds?.(next);
+      persistToolPatch({ bugFixSolvedIds: next });
+    }
+  }
+
+  function handleGitScenarioSolved(scenarioId: string) {
+    if (gitMergeSolvedIds.includes(scenarioId)) return;
+    const next = [...gitMergeSolvedIds, scenarioId];
+    setGitMergeSolvedIds?.(next);
+    persistToolPatch({ gitMergeSolvedIds: next });
+  }
 
   function handleInspectPrLine(lineNum: number) {
     const prev = clickedLinesByPr[activeBugPr.id] ?? [];
@@ -194,7 +228,11 @@ export function GithubPrTool({
           { id: "files", label: "Files changed (3)" },
           {
             id: "bug_review",
-            label: `Spot 2 Bugs Review (${bugReviewIds.length}/${PR_BUG_REVIEW_CHALLENGES.length})`,
+            label: `Spot & Fix Bugs (${bugReviewIds.length}/${PR_BUG_REVIEW_CHALLENGES.length})`,
+          },
+          {
+            id: "git_lab",
+            label: `Git & Merge Lab (${gitMergeSolvedIds.length}/${GIT_MERGE_SCENARIOS.length})`,
           },
           { id: "checks", label: "CI Checks (3/3 Passed)" },
           { id: "commits", label: "Commits (3)" },
@@ -416,7 +454,74 @@ export function GithubPrTool({
                 })}
               </div>
             </div>
+
+            {/* Interactive Fix-the-Bug Code Patch & CI Re-Run */}
+            <div className="rounded border border-[#30363D] bg-[#161B22] p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-extrabold text-[#58A6FF]">
+                  Step 2 · Patch &amp; Verify Fix ({activeBugPr.filePath})
+                </p>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    fixSolved ? "bg-[#238636] text-white" : "bg-[#21262D] text-[#8B949E]"
+                  }`}
+                >
+                  {fixSolved ? "Patched & CI Green ✓" : "Fix Pending"}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#C9D1D9]">{activeBugPr.fixSpec.prompt}</p>
+              <textarea
+                rows={4}
+                spellCheck={false}
+                value={currentFixCode}
+                onChange={(e) =>
+                  setFixDraftByPr((prev) => ({ ...prev, [activeBugPr.id]: e.target.value }))
+                }
+                aria-label="Patch PR bug snippet"
+                className="w-full rounded border border-[#30363D] bg-[#0D1117] p-2.5 font-mono text-[11px] text-[#E6EDF3]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={handleRunBugFix}
+                  className="inline-flex items-center gap-1.5 rounded bg-[#238636] hover:bg-[#2EA043] text-white px-3 py-1.5 font-bold text-[11px]"
+                >
+                  <Play className="h-3 w-3" />
+                  Run CI Fix Verification
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFixDraftByPr((prev) => ({
+                      ...prev,
+                      [activeBugPr.id]: activeBugPr.fixSpec.starterCode,
+                    }))
+                  }
+                  className="text-[11px] text-[#8B949E] hover:text-white underline"
+                >
+                  Reset Snippet
+                </button>
+              </div>
+              {currentFixFeedback && (
+                <div
+                  className={`rounded border px-3 py-2 text-[11px] font-semibold ${
+                    currentFixFeedback.passed
+                      ? "border-[#238636] bg-[#2EA043]/15 text-[#AFF5B4]"
+                      : "border-[#F85149]/50 bg-[#F85149]/15 text-[#FFDCD7]"
+                  }`}
+                >
+                  {currentFixFeedback.message}
+                </div>
+              )}
+            </div>
           </div>
+        )}
+
+        {prTab === "git_lab" && (
+          <GitMergeLab
+            gitMergeSolvedIds={gitMergeSolvedIds}
+            onMarkSolved={handleGitScenarioSolved}
+          />
         )}
 
         {prTab === "checks" && (

@@ -721,6 +721,7 @@ function StrictRoleDailyWorkspaceContent() {
           <MockInterviewPanel
             projectName={projectTrack.name}
             roleName={roleDef.name}
+            roleId={progress.roleId}
             taskTitle={
               selectedTask?.title ??
               dailyState.todayTask?.title ??

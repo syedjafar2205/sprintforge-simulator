@@ -5,6 +5,14 @@ export interface PrBugLine {
   explanation?: string;
 }
 
+export interface PrBugFixSpec {
+  prompt: string;
+  starterCode: string;
+  requiredTokens: string[];
+  forbiddenTokens: string[];
+  hint: string;
+}
+
 export interface PrBugReviewChallenge {
   id: string;
   prNumber: number;
@@ -14,6 +22,7 @@ export interface PrBugReviewChallenge {
   learnHref: string;
   bugLineNumbers: [number, number];
   lines: PrBugLine[];
+  fixSpec: PrBugFixSpec;
 }
 
 export const PR_BUG_REVIEW_CHALLENGES: PrBugReviewChallenge[] = [
@@ -49,6 +58,15 @@ export const PR_BUG_REVIEW_CHALLENGES: PrBugReviewChallenge[] = [
       { lineNumber: 9, code: '  const order = await createOrder(session.id, dbProduct.id, trustedSubtotal);' },
       { lineNumber: 10, code: '  return Response.json({ ok: true, order }, { status: 201 });' },
     ],
+    fixSpec: {
+      prompt: "Patch lines 5 & 7: validate integer `qty > 0` (`Number.isInteger(qty) && qty > 0`) and compute `trustedSubtotal` in integer paise from `dbProduct.pricePaise`.",
+      starterCode: `const dbProduct = await getProductById(productId);
+if (qty == 0) return Response.json({ error: "Zero qty" }, { status: 400 });
+const trustedSubtotal = qty * (Number(unitPriceRupees) * 0.85);`,
+      requiredTokens: ["dbProduct.pricePaise", "qty <= 0", "Number.isInteger"],
+      forbiddenTokens: ["unitPriceRupees", "0.85", "qty == 0"],
+      hint: "Replace `qty == 0` with `if (!Number.isInteger(qty) || qty <= 0)` and compute `Math.round(qty * dbProduct.pricePaise * 85 / 100)` instead of trusting `unitPriceRupees`.",
+    },
   },
   {
     id: "pr-bug-sql-injection",
@@ -80,6 +98,15 @@ export const PR_BUG_REVIEW_CHALLENGES: PrBugReviewChallenge[] = [
       },
       { lineNumber: 8, code: '}' },
     ],
+    fixSpec: {
+      prompt: "Patch auth order + SQL query: reject `!session` BEFORE running the DB query, parameterize with `$1`, and add `LIMIT` pagination without leaking `email`.",
+      starterCode: `const sql = \`SELECT id, name, email FROM users WHERE name LIKE '%\${q}%'\`;
+const result = await pool.query(sql);
+if (!session) return Response.json({ error: "Auth required" }, { status: 401 });`,
+      requiredTokens: ["if (!session)", "401", "$1", "LIMIT"],
+      forbiddenTokens: ["${q}", "email FROM"],
+      hint: "Move `if (!session) return Response.json(..., { status: 401 });` to line 1, query `SELECT id, name FROM users WHERE name ILIKE $1 LIMIT 20` with `pool.query(sql, [\`%\${q}%\`])`.",
+    },
   },
   {
     id: "pr-bug-idor-crash",
@@ -111,6 +138,15 @@ export const PR_BUG_REVIEW_CHALLENGES: PrBugReviewChallenge[] = [
       { lineNumber: 7, code: '  return Response.json({ standup: saved }, { status: 201 });' },
       { lineNumber: 8, code: '}' },
     ],
+    fixSpec: {
+      prompt: "Patch IDOR + JSON crash: enforce `if (!session)` BEFORE parsing JSON inside `try/catch`, and bind `session.id` instead of `body.userId`.",
+      starterCode: `const body = await req.json();
+if (!session) return Response.json({ error: "Unauthorized" }, { status: 401 });
+const saved = addStandup({ sprintId: body.sprintId, userId: body.userId ?? session.id, note: cleanNote });`,
+      requiredTokens: ["if (!session)", "session.id", "try", "catch"],
+      forbiddenTokens: ["body.userId"],
+      hint: "Check `if (!session)` first, wrap `await req.json()` in `try { ... } catch`, and pass `userId: session.id` directly.",
+    },
   },
   {
     id: "pr-bug-dsa-offbyone",
@@ -143,6 +179,17 @@ export const PR_BUG_REVIEW_CHALLENGES: PrBugReviewChallenge[] = [
       { lineNumber: 8, code: '  return -1;' },
       { lineNumber: 9, code: '}' },
     ],
+    fixSpec: {
+      prompt: "Fix the 2 Binary Search bugs: include `left <= right` and advance `left = mid + 1` so `right === left + 1` never infinite-loops.",
+      starterCode: `while (left < right) {
+  const mid = left + Math.floor((right - left) / 2);
+  if (ids[mid] === target) return mid;
+  if (ids[mid] < target) left = mid; else right = mid - 1;
+}`,
+      requiredTokens: ["left <= right", "left = mid + 1"],
+      forbiddenTokens: ["left < right", "left = mid;"],
+      hint: "Use `while (left <= right)` and `left = mid + 1` on the lower-half branch.",
+    },
   },
   {
     id: "pr-bug-react-xss",
@@ -173,5 +220,45 @@ export const PR_BUG_REVIEW_CHALLENGES: PrBugReviewChallenge[] = [
           "Bug #2 (Line 6–7): `<button>` lacks `disabled={busy}` (and `try/finally`), letting rapid double-taps fire duplicate POST charges!",
       },
     ],
+    fixSpec: {
+      prompt: "Patch XSS + double-submit: replace `dangerouslySetInnerHTML` with safe text JSX `{noteText}` and add `disabled={busy}` on `<button>`.",
+      starterCode: `<div>
+  <div dangerouslySetInnerHTML={{ __html: noteHtml }} />
+  <button type="button" onClick={pay}>{busy ? "Processing..." : "Pay Now"}</button>
+</div>`,
+      requiredTokens: ["disabled={busy}", "<p>{noteText}</p>"],
+      forbiddenTokens: ["dangerouslySetInnerHTML", "__html"],
+      hint: "Render `<p>{noteText}</p>` instead of `dangerouslySetInnerHTML`, and add `disabled={busy}` on `<button>`.",
+    },
   },
 ];
+
+export function verifyPrBugFix(
+  challenge: PrBugReviewChallenge,
+  code: string
+): { passed: boolean; message: string } {
+  const trimmed = code.trim();
+  if (!trimmed) {
+    return { passed: false, message: "Paste or edit your patched snippet before running CI tests." };
+  }
+  for (const bad of challenge.fixSpec.forbiddenTokens) {
+    if (trimmed.includes(bad)) {
+      return {
+        passed: false,
+        message: `CI Failed: Unsafe or buggy pattern \`${bad}\` is still present. ${challenge.fixSpec.hint}`,
+      };
+    }
+  }
+  for (const req of challenge.fixSpec.requiredTokens) {
+    if (!trimmed.includes(req)) {
+      return {
+        passed: false,
+        message: `CI Failed: Missing required fix token \`${req}\`. ${challenge.fixSpec.hint}`,
+      };
+    }
+  }
+  return {
+    passed: true,
+    message: `CI Regression Passed ✓ Buggy code replaced cleanly in ${challenge.filePath}!`,
+  };
+}

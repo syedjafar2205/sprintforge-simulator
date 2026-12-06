@@ -230,6 +230,8 @@ function CompanyToolsContent() {
     "tech-lead: Verify 400 validation on empty/zero quantity before merging.",
   ]);
   const [bugReviewIds, setBugReviewIds] = useState<string[]>([]);
+  const [bugFixSolvedIds, setBugFixSolvedIds] = useState<string[]>([]);
+  const [gitMergeSolvedIds, setGitMergeSolvedIds] = useState<string[]>([]);
   const [copiedToast, setCopiedToast] = useState<string | null>(null);
   const [restrictedNotice, setRestrictedNotice] = useState<string | null>(null);
 
@@ -292,6 +294,12 @@ function CompanyToolsContent() {
         }
         if (Array.isArray(st.bugReviewIds)) {
           setBugReviewIds(st.bugReviewIds);
+        }
+        if (Array.isArray(st.bugFixSolvedIds)) {
+          setBugFixSolvedIds(st.bugFixSolvedIds);
+        }
+        if (Array.isArray(st.gitMergeSolvedIds)) {
+          setGitMergeSolvedIds(st.gitMergeSolvedIds);
         }
         if (typeof st.sentryResolved === "boolean") setSentryResolved(st.sentryResolved);
       }
@@ -704,6 +712,10 @@ function CompanyToolsContent() {
             setPrComments={setPrComments}
             bugReviewIds={bugReviewIds}
             setBugReviewIds={setBugReviewIds}
+            bugFixSolvedIds={bugFixSolvedIds}
+            setBugFixSolvedIds={setBugFixSolvedIds}
+            gitMergeSolvedIds={gitMergeSolvedIds}
+            setGitMergeSolvedIds={setGitMergeSolvedIds}
             persistToolPatch={persistToolPatch}
           />
         </div>

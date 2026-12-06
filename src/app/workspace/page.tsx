@@ -17,8 +17,10 @@ import { AppShell } from "../../components/jellykit/AppShell";
 import { ScreenLoaderCard, useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
 import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
+import { runHiddenUnitTestsAsync } from "../../domain/code-runner";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
 import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
+import { PeerReviewsCard } from "../../components/workspace/PeerReviewsCard";
 import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
 import { StandupPanel } from "../../components/workspace/StandupPanel";
 import type {
@@ -27,6 +29,7 @@ import type {
   RoleId,
   Standup,
   StudentProgress,
+  Subtask,
   User,
 } from "../../domain/types";
 
@@ -130,6 +133,10 @@ function StrictRoleDailyWorkspaceContent() {
   const [pastedChars, setPastedChars] = useState(0);
   const [typedChars, setTypedChars] = useState(0);
   const [ideSyncCount, setIdeSyncCount] = useState(0);
+  const [ideTestStatus, setIdeTestStatus] = useState<{
+    allPassed: boolean;
+    summary: string;
+  } | null>(null);
   const [prUrl, setPrUrl] = useState("");
   const [evalResult, setEvalResult] = useState<{
     passed: boolean;
@@ -143,6 +150,7 @@ function StrictRoleDailyWorkspaceContent() {
     "daily" | "standups" | "chat" | "interview" | "roadmap"
   >(initialTab);
   const [standups, setStandups] = useState<Standup[]>([]);
+  const [squadSubtasks, setSquadSubtasks] = useState<Subtask[]>([]);
   const [squadUsers, setSquadUsers] = useState<User[]>([]);
   const [tierFilter, setTierFilter] = useState<
     "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
@@ -219,9 +227,11 @@ function StrictRoleDailyWorkspaceContent() {
           activeSprint?: { id: string } | null;
           sprints?: Array<{ id: string }>;
           standups?: Standup[];
+          subtasks?: Subtask[];
           users?: User[];
         };
         setStandups(gJson.standups ?? []);
+        setSquadSubtasks(gJson.subtasks ?? []);
         setSquadUsers(gJson.users ?? []);
         const spId =
           gJson.activeSprint?.id ??
@@ -360,6 +370,46 @@ function StrictRoleDailyWorkspaceContent() {
     setBannerMsg(null);
 
     try {
+      let computedCiStatus: "passed" | "failed" | "not_required" = "passed";
+      let runtimeRunCount = ideSyncCount;
+
+      if (showCodeOrSqlEditor && activeSlot === "1" && !ideTestStatus?.allPassed) {
+        const trimmed = notes.trim();
+        const looksLikeCode =
+          /\bfunction\b|\bexport\b|\bdef\b|\bCREATE\b|\bSELECT\b|=>|<button/i.test(trimmed);
+        if (looksLikeCode) {
+          const langHint =
+            progress.roleId === "data_eng"
+              ? "sql"
+              : trimmed.includes("def ")
+                ? "python"
+                : progress.roleId === "frontend"
+                  ? "tsx"
+                  : "ts";
+          const autoTests = await runHiddenUnitTestsAsync(progress.roleId, trimmed, langHint);
+          const passCnt = autoTests.filter((t) => t.passed).length;
+          const allOk = passCnt === autoTests.length;
+          runtimeRunCount += 1;
+          setIdeTestStatus({
+            allPassed: allOk,
+            summary: `${passCnt}/${autoTests.length} Automated Tests Passed`,
+          });
+          if (!allOk) {
+            computedCiStatus = "failed";
+            setEvalResult({
+              passed: false,
+              score: Math.round((passCnt / Math.max(1, autoTests.length)) * 100),
+              errors: autoTests.filter((t) => !t.passed).map((t) => `${t.name}: ${t.detail}`),
+              suggestions: [
+                "Fix the failing unit/boundary test checks above or click 'Run Hidden Unit Tests' in the Mini-IDE.",
+              ],
+            });
+            setBusy(false);
+            return;
+          }
+        }
+      }
+
       const res = await fetch("/api/daily", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -368,14 +418,14 @@ function StrictRoleDailyWorkspaceContent() {
           userId: user.id,
           taskId: selectedTask.id,
           subItemId: selectedSubItemId ?? undefined,
-          ciStatus: "passed",
+          ciStatus: computedCiStatus,
           payload: (() => {
             const total = Math.max(1, pastedChars + typedChars);
             const pasteRatioPct = Math.min(100, Math.round((pastedChars / total) * 100));
             const telemetry = {
               pastedChars,
               typedChars,
-              runCount: ideSyncCount,
+              runCount: runtimeRunCount,
               pasteRatioPct,
             };
             return prUrl.trim()
@@ -411,6 +461,7 @@ function StrictRoleDailyWorkspaceContent() {
           setPastedChars(0);
           setTypedChars(0);
           setIdeSyncCount(0);
+          setIdeTestStatus(null);
           const nextActionable =
             body.workspace.dailyState.missedTasks[0] ??
             (body.workspace.dailyState.todayTask?.status !== "completed"
@@ -689,16 +740,26 @@ function StrictRoleDailyWorkspaceContent() {
             onSubmitted={loadWorkspace}
           />
         ) : viewTab === "chat" ? (
-          <SquadChatPanel
-            projectName={projectTrack.name}
-            roleName={roleDef.name}
-            sprintNumber={progress.sprintNumber}
-            taskTitle={
-              dailyState.todayTask?.title ??
-              selectedTask?.title ??
-              "Sprint Deliverable"
-            }
-          />
+          <div className="space-y-5">
+            <SquadChatPanel
+              projectName={projectTrack.name}
+              roleName={roleDef.name}
+              sprintNumber={progress.sprintNumber}
+              taskTitle={
+                dailyState.todayTask?.title ??
+                selectedTask?.title ??
+                "Sprint Deliverable"
+              }
+            />
+            <PeerReviewsCard
+              groupId={activeGroupId}
+              groupName={data.activeGroupName ?? "Active Squad"}
+              subtasks={squadSubtasks}
+              users={squadUsers}
+              currentUserId={user.id}
+              onApproved={loadWorkspace}
+            />
+          </div>
         ) : viewTab === "interview" ? (
           <MockInterviewPanel
             projectName={projectTrack.name}
@@ -1326,7 +1387,22 @@ function StrictRoleDailyWorkspaceContent() {
                       setIdeSyncCount((c) => c + 1);
                       if (idePrUrl) setPrUrl(idePrUrl);
                     }}
+                    onTestsUpdated={(allPassed, summary) => {
+                      setIdeSyncCount((c) => c + 1);
+                      setIdeTestStatus({ allPassed, summary });
+                    }}
                   />
+                )}
+                {showCodeOrSqlEditor && activeSlot === "1" && ideTestStatus && (
+                  <div
+                    className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-1.5 text-xs font-extrabold ${
+                      ideTestStatus.allPassed
+                        ? "bg-[var(--acid)] text-[#111]"
+                        : "bg-[var(--coral)] text-[#111]"
+                    }`}
+                  >
+                    Live Code Gate: {ideTestStatus.summary}
+                  </div>
                 )}
 
                 <form onSubmit={handleSubmitTask} className="space-y-4">

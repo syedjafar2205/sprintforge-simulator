@@ -12,18 +12,22 @@ import {
   flushPendingPgWrites,
   getStudentDailyWorkspace,
   hydrateStoreFromPostgres,
+  hydrateStudentWorkspaceFromPostgres,
   submitStudentDailyTask,
   switchSandboxRole,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json(
       { error: "Student authentication required" },
       { status: 401 }
     );
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   const userId = session.id;
   try {
@@ -37,13 +41,16 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json(
       { error: "Student authentication required" },
       { status: 401 }
     );
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   try {
     const body = (await request.json()) as {

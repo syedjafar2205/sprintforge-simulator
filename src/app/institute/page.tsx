@@ -327,9 +327,9 @@ export default function InstituteDashboardPage() {
     return `"${safe.replace(/"/g, '""')}"`;
   }
 
-  async function handleExportPlacementCsv() {
+  async function handleExportPlacementCsv(onlyAtRisk = false) {
     const res = await fetch(
-      `/api/institute?institutionId=${encodeURIComponent(institutionId)}&limit=2000`
+      `/api/institute?institutionId=${encodeURIComponent(institutionId)}&limit=2000${onlyAtRisk ? "&statusFilter=at_risk" : ""}`
     );
     if (!res.ok) return;
     const json = (await res.json()) as InstitutePayload;
@@ -354,7 +354,7 @@ export default function InstituteDashboardPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${data?.institution.code ?? "institute"}-placement-report.csv`;
+    a.download = `${data?.institution.code ?? "institute"}-${onlyAtRisk ? "at-risk-followup" : "placement-report"}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -768,6 +768,15 @@ export default function InstituteDashboardPage() {
                 <option value="at_risk">At-Risk (Missed 2+)</option>
                 <option value="specialized">Specialized (Project 15+)</option>
               </select>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void handleExportPlacementCsv(true)}
+                className="!h-9 text-xs"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                At-Risk CSV
+              </Button>
             </div>
           </div>
 

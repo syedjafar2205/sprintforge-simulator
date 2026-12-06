@@ -27,10 +27,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   try {
     const body = (await request.json()) as {

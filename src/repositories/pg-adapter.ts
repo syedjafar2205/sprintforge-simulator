@@ -186,12 +186,28 @@ async function ensureTables(pool: Pool): Promise<void> {
           data JSONB NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS sf_memberships (
+          id TEXT PRIMARY KEY,
+          group_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_sprints (
+          id TEXT PRIMARY KEY,
+          group_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
         CREATE INDEX IF NOT EXISTS idx_sf_users_email ON sf_users(email);
         CREATE INDEX IF NOT EXISTS idx_sf_squad_messages_channel ON sf_squad_messages(channel_key, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_interview_requests_inst ON sf_interview_requests(institution_code, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_interview_scores_user ON sf_interview_scores(user_id, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_standups_sprint ON sf_standups(sprint_id, created_at);
-        CREATE INDEX IF NOT EXISTS idx_sf_notifications_user ON sf_notifications(user_id, created_at);`
+        CREATE INDEX IF NOT EXISTS idx_sf_notifications_user ON sf_notifications(user_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_sf_memberships_user ON sf_memberships(user_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_memberships_group ON sf_memberships(group_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_sprints_group ON sf_sprints(group_id);`
       )
       .then(() => undefined)
       .catch((err) => {
@@ -371,6 +387,38 @@ export async function upsertNormalizedNotification(notif: AppNotification): Prom
        VALUES ($1, $2, $3::jsonb, $4::timestamptz)
        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
       [notif.id, notif.userId, JSON.stringify(encryptAtRest(notif)), notif.createdAt]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedMembership(mem: GroupMembership): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_memberships (id, group_id, user_id, data, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET group_id = EXCLUDED.group_id, user_id = EXCLUDED.user_id, data = EXCLUDED.data, updated_at = NOW()`,
+      [mem.id, mem.groupId, mem.userId, JSON.stringify(encryptAtRest(mem))]
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedSprint(sp: Sprint): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_sprints (id, group_id, data, updated_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [sp.id, sp.groupId, JSON.stringify(encryptAtRest(sp))]
     );
   } catch {
     // Non-fatal
@@ -644,6 +692,11 @@ export interface ScopedStudentSnapshot {
   progress: StudentProgress | null;
   toolWorkspace: StudentToolWorkspace | null;
   interviewScores: InterviewScoreRecord[];
+  notifications: AppNotification[];
+  memberships: GroupMembership[];
+  group: Group | null;
+  sprints: Sprint[];
+  standups: Standup[];
 }
 
 export async function loadScopedUserByEmailFromPostgres(email: string): Promise<User | null> {
@@ -672,7 +725,7 @@ export async function loadScopedStudentFromPostgres(
   if (!pool) return null;
   try {
     await ensureTables(pool);
-    const [userRes, progRes, toolRes, scoresRes] = await Promise.all([
+    const [userRes, progRes, toolRes, scoresRes, notifRes, memRes] = await Promise.all([
       pool.query<{ data: unknown }>(`SELECT data FROM sf_users WHERE id = $1 LIMIT 1`, [userId]),
       pool.query<{ data: unknown }>(
         `SELECT data FROM sf_student_progress WHERE user_id = $1 LIMIT 1`,
@@ -684,6 +737,14 @@ export async function loadScopedStudentFromPostgres(
       ),
       pool.query<{ data: unknown }>(
         `SELECT data FROM sf_interview_scores WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
+        [userId]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
+        [userId]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_memberships WHERE user_id = $1 LIMIT 20`,
         [userId]
       ),
     ]);
@@ -705,8 +766,56 @@ export async function loadScopedStudentFromPostgres(
         : null;
 
     const interviewScores = scoresRes.rows.map((r) => decryptAtRest<InterviewScoreRecord>(r.data));
+    const notifications = notifRes.rows.map((r) => decryptAtRest<AppNotification>(r.data));
+    const memberships = memRes.rows.map((r) => decryptAtRest<GroupMembership>(r.data));
 
-    return { user, progress, toolWorkspace, interviewScores };
+    let group: Group | null = null;
+    let sprints: Sprint[] = [];
+    let standups: Standup[] = [];
+    const primaryGroupId = memberships[0]?.groupId;
+    if (primaryGroupId) {
+      const [gRes, spRes, teamMemRes] = await Promise.all([
+        pool.query<{ data: unknown }>(`SELECT data FROM sf_groups WHERE id = $1 LIMIT 1`, [
+          primaryGroupId,
+        ]),
+        pool.query<{ data: unknown }>(`SELECT data FROM sf_sprints WHERE group_id = $1`, [
+          primaryGroupId,
+        ]),
+        pool.query<{ data: unknown }>(`SELECT data FROM sf_memberships WHERE group_id = $1`, [
+          primaryGroupId,
+        ]),
+      ]);
+      if (gRes.rows.length > 0) {
+        group = decryptAtRest<Group>(gRes.rows[0].data);
+      }
+      sprints = spRes.rows.map((r) => decryptAtRest<Sprint>(r.data));
+      const allGroupMems = teamMemRes.rows.map((r) => decryptAtRest<GroupMembership>(r.data));
+      for (const gm of allGroupMems) {
+        if (!memberships.some((m) => m.id === gm.id)) {
+          memberships.push(gm);
+        }
+      }
+      const activeSprint = sprints.find((s) => s.status === "active") ?? sprints[0];
+      if (activeSprint) {
+        const stRes = await pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_standups WHERE sprint_id = $1 ORDER BY created_at DESC LIMIT 80`,
+          [activeSprint.id]
+        );
+        standups = stRes.rows.map((r) => decryptAtRest<Standup>(r.data));
+      }
+    }
+
+    return {
+      user,
+      progress,
+      toolWorkspace,
+      interviewScores,
+      notifications,
+      memberships,
+      group,
+      sprints,
+      standups,
+    };
   } catch {
     return null;
   }
@@ -726,6 +835,25 @@ export async function loadScopedGroupMessagesFromPostgres(
       [channelKey, safeLimit]
     );
     return res.rows.map((r) => decryptAtRest<SquadMessage>(r.data)).reverse();
+  } catch {
+    return [];
+  }
+}
+
+export async function loadScopedStandupsFromPostgres(
+  sprintId: string,
+  limit = 80
+): Promise<Standup[]> {
+  const pool = getPool();
+  if (!pool) return [];
+  try {
+    await ensureTables(pool);
+    const safeLimit = Math.min(Math.max(limit, 1), 200);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_standups WHERE sprint_id = $1 ORDER BY created_at DESC LIMIT $2`,
+      [sprintId, safeLimit]
+    );
+    return res.rows.map((r) => decryptAtRest<Standup>(r.data));
   } catch {
     return [];
   }

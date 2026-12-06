@@ -26,10 +26,12 @@ export function MiniIdePanel({
   roleId,
   projectSlug,
   onSyncToSubmission,
+  onTestsUpdated,
 }: {
   roleId: RoleId;
   projectSlug: string;
   onSyncToSubmission?: (code: string, prUrl?: string) => void;
+  onTestsUpdated?: (allPassed: boolean, summary: string) => void;
 }) {
   const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}`;
 
@@ -152,6 +154,8 @@ export function MiniIdePanel({
       );
       setTestResults(results);
       const passedCount = results.filter((r) => r.passed).length;
+      const summary = `${passedCount}/${results.length} Browser Unit Tests Passed`;
+      onTestsUpdated?.(passedCount === results.length, summary);
       setTerminalLog((prev) => [
         ...prev,
         `$ npm test (${targetFile.path})`,

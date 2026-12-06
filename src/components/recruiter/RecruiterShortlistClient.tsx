@@ -2,10 +2,11 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Award, Download, ExternalLink, Mail, Search, Send, ShieldCheck, X } from "lucide-react";
+import { Award, Download, ExternalLink, Mail, Search, Send, ShieldCheck, Target, X } from "lucide-react";
 import { BackButton } from "../jellykit/BackButton";
 import { RoleLoopBrand } from "../jellykit/RoleLoopLogo";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../jellykit/ui";
+import { analyzeJdMatch } from "../../domain/jd-matcher";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId } from "../../domain/types";
 import type { RecruiterShortlistCandidate } from "../../repositories/store";
@@ -29,6 +30,8 @@ export function RecruiterShortlistClient({
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [minReliability, setMinReliability] = useState<number>(0);
   const [search, setSearch] = useState("");
+  const [showJdRanker, setShowJdRanker] = useState(false);
+  const [jdText, setJdText] = useState("");
   const [selectedCandidate, setSelectedCandidate] =
     useState<RecruiterShortlistCandidate | null>(null);
   const [recruiterName, setRecruiterName] = useState("");
@@ -64,15 +67,37 @@ export function RecruiterShortlistClient({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return candidates.filter((c) => {
-      if (roleFilter !== "all" && c.roleId !== roleFilter) return false;
-      if (c.reliabilityScore < minReliability) return false;
-      if (q && !`${c.name} ${c.githubUsername} ${c.roleName}`.toLowerCase().includes(q)) {
-        return false;
-      }
-      return true;
-    });
-  }, [candidates, roleFilter, minReliability, search]);
+    const list = candidates
+      .filter((c) => {
+        if (roleFilter !== "all" && c.roleId !== roleFilter) return false;
+        if (c.reliabilityScore < minReliability) return false;
+        if (q && !`${c.name} ${c.githubUsername} ${c.roleName}`.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      })
+      .map((c) => {
+        if (jdText.trim().length < 15) {
+          return { ...c, jdMatchPct: null as number | null };
+        }
+        const report = analyzeJdMatch(jdText, {
+          resumeBullets: [
+            `${c.roleName} across ${c.rolesCovered}/14 agile sprint roles with ${c.completedTasksCount} verified deliverables`,
+            `Reliability ${c.reliabilityScore}% on Project ${c.projectNumber}`,
+          ],
+          rolesCoveredCount: c.rolesCovered,
+          currentProjectNumber: c.projectNumber,
+          reliabilityScore: c.reliabilityScore,
+          oaPassedCount: 0,
+          interviewAverageScore: null,
+        });
+        return { ...c, jdMatchPct: report.matchPct };
+      });
+    if (jdText.trim().length >= 15) {
+      list.sort((a, b) => (b.jdMatchPct ?? 0) - (a.jdMatchPct ?? 0));
+    }
+    return list;
+  }, [candidates, roleFilter, minReliability, search, jdText]);
 
   function handleExportCsv() {
     const headers = [
@@ -219,12 +244,63 @@ export function RecruiterShortlistClient({
               <option value="90">90%+ Reliability</option>
               <option value="100">100% Perfect Score</option>
             </select>
+            <Button
+              size="sm"
+              variant={showJdRanker ? "primary" : "default"}
+              onClick={() => setShowJdRanker((v) => !v)}
+              className="!h-9 text-xs"
+            >
+              <Target className="h-3.5 w-3.5" />
+              Rank by JD
+            </Button>
             <Button size="sm" onClick={handleExportCsv} className="!h-9 text-xs">
               <Download className="h-3.5 w-3.5" />
               Export CSV
             </Button>
           </div>
         </div>
+
+        {showJdRanker && (
+          <Card variant="accent" accentColor="surface" className="p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="flex items-center gap-1.5">
+                <Target className="h-3.5 w-3.5" />
+                Auto-Rank College Shortlist by Job Description
+              </Label>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    setJdText(
+                      "Hiring Software Engineer (Full-Stack / Backend): REST APIs, PostgreSQL SQL queries, React TypeScript UI, Git PR code reviews, QA testing, and Agile sprint delivery."
+                    )
+                  }
+                  className="!h-7 text-[11px]"
+                >
+                  Load Sample SDE JD
+                </Button>
+                {jdText && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setJdText("")}
+                    className="!h-7 text-[11px]"
+                  >
+                    Clear JD
+                  </Button>
+                )}
+              </div>
+            </div>
+            <textarea
+              rows={2}
+              value={jdText}
+              onChange={(e) => setJdText(e.target.value)}
+              placeholder="Paste your Job Description requirements to sort verified students by JD Match %..."
+              className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-2.5 text-xs"
+            />
+          </Card>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((c) => (
@@ -234,10 +310,17 @@ export function RecruiterShortlistClient({
                   <Mark color={c.roleColor} className="text-[10px]">
                     {c.roleName}
                   </Mark>
-                  <span className="text-xs font-black text-[var(--success)] inline-flex items-center gap-1">
-                    <Award className="h-3.5 w-3.5" />
-                    {c.reliabilityScore}% Score
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {c.jdMatchPct !== null && (
+                      <Mark color={c.jdMatchPct >= 75 ? "acid" : "yellow"} className="text-[10px]">
+                        {c.jdMatchPct}% JD Fit
+                      </Mark>
+                    )}
+                    <span className="text-xs font-black text-[var(--success)] inline-flex items-center gap-1">
+                      <Award className="h-3.5 w-3.5" />
+                      {c.reliabilityScore}% Score
+                    </span>
+                  </div>
                 </div>
                 <div>
                   <h2 className="text-base font-extrabold">{c.name}</h2>

@@ -22,6 +22,7 @@ import {
   buildUiPreviewSrcdoc,
   runJavaScriptInSandbox,
   runPythonInPyodide,
+  runSqlInBrowserWasm,
 } from "../../domain/browser-runner";
 import {
   buildOaJudgeScript,
@@ -87,9 +88,13 @@ const STARTERS: Record<
   sql: {
     label: "SQL & PostgreSQL",
     badge: "mint",
-    runtimeNote: "Runs live queries & EXPLAIN plans against your persistent Postgres sandbox",
+    runtimeNote: "Runs real SQL (CTEs, OVER() window functions, JOINs) via SQLite WASM + sandbox fallback",
     code: `SELECT o.id AS order_id, p.title, o.total_paise, o.status\nFROM orders o\nINNER JOIN products p ON o.product_id = p.id\nORDER BY o.total_paise DESC;`,
     templates: [
+      {
+        title: "CTE & Window Rank (WASM)",
+        code: `WITH user_spend AS (\n  SELECT u.name, SUM(o.total_paise) AS spent_paise\n  FROM users u LEFT JOIN orders o ON u.id = o.user_id\n  GROUP BY u.id\n)\nSELECT name, COALESCE(spent_paise, 0) AS spent_paise,\n  RANK() OVER (ORDER BY COALESCE(spent_paise, 0) DESC) AS spend_rank\nFROM user_spend;`,
+      },
       {
         title: "Out-of-Stock Query Plan",
         code: `CREATE INDEX idx_products_stock ON products(stock);\nEXPLAIN ANALYZE SELECT id, title, stock, price_paise FROM products WHERE stock = 0;`,
@@ -313,6 +318,15 @@ export default function ZeroInstallPlaygroundPage() {
         return;
       }
       if (lang === "sql") {
+        const wasmRes = await runSqlInBrowserWasm(currentCode);
+        if (wasmRes.runtime === "sql-wasm") {
+          setOutput({
+            ok: wasmRes.ok,
+            text: wasmRes.output,
+            durationMs: wasmRes.durationMs,
+          });
+          return;
+        }
         const res = await fetch("/api/tools/sql", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

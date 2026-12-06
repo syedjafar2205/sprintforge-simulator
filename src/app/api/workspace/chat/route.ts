@@ -8,22 +8,28 @@ import {
   getGroupWorkspace,
   getPrimaryGroupIdForStudent,
   getStudentDailyWorkspace,
+  hydrateScopedMessagesFromPostgres,
   hydrateStoreFromPostgres,
+  hydrateStudentWorkspaceFromPostgres,
   listSquadMessages,
   postSquadMessage,
 } from "../../../../repositories/store";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   const url = new URL(request.url);
   const channelKey = sanitizeText(url.searchParams.get("channel") ?? "default", 80);
   const ws = getStudentDailyWorkspace(session.id);
   const groupId = getPrimaryGroupIdForStudent(session.id);
   const sharedChannel = `squad:${groupId}:${channelKey}`;
+  await hydrateScopedMessagesFromPostgres(sharedChannel);
   const messages = listSquadMessages(sharedChannel);
   let teamMembers: Array<{ id: string; name: string; roleName: string }> = [];
   if (groupId !== "open-cohort") {
@@ -56,10 +62,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   try {
     const body = (await request.json()) as {

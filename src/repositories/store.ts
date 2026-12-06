@@ -5,6 +5,7 @@ import {
   flushPgWrites,
   loadScopedGroupMessagesFromPostgres,
   loadScopedInstitutionFromPostgres,
+  loadScopedStandupsFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedUserByEmailFromPostgres,
   loadStateFromPostgresResult,
@@ -12,7 +13,9 @@ import {
   saveStudentProgressRow,
   upsertNormalizedInterviewRequest,
   upsertNormalizedInterviewScore,
+  upsertNormalizedMembership,
   upsertNormalizedNotification,
+  upsertNormalizedSprint,
   upsertNormalizedSquadMessage,
   upsertNormalizedStandup,
   upsertNormalizedToolWorkspace,
@@ -220,9 +223,24 @@ function createSeedState(): StoreState {
   };
 
   const { stories, subtasks } = instantiateSprintStories(sprint1.id, bp);
-  // Pre-assign subtasks to matching role members in Phase 1
+  // Pre-assign subtasks to matching role members in Phase 1, and seed an active PR ready for peer review
   const assignedSubtasks = subtasks.map((st) => {
     const owner = memberships.find((m) => m.roleId === st.roleId);
+    const isSeedPeerReview =
+      st.storyId === stories[0]?.id &&
+      (st.roleId === "backend" || st.roleId === "frontend");
+    if (isSeedPeerReview) {
+      return {
+        ...st,
+        assigneeId: owner?.userId ?? null,
+        status: "peer_review" as const,
+        ciStatus: "passed" as const,
+        prUrl:
+          st.roleId === "backend"
+            ? "https://github.com/roleloop-templates/shopfast/pull/14"
+            : "https://github.com/roleloop-templates/shopfast/pull/15",
+      };
+    }
     return { ...st, assigneeId: owner?.userId ?? null };
   });
 
@@ -406,7 +424,58 @@ export async function hydrateStudentWorkspaceFromPostgres(userId: string): Promi
       ...existing.filter((s) => !seenIds.has(s.id)),
     ];
   }
+  if (snapshot.notifications.length > 0) {
+    const seenNotif = new Set(snapshot.notifications.map((n) => n.id));
+    state.notifications = [
+      ...snapshot.notifications,
+      ...(state.notifications ?? []).filter((n) => !seenNotif.has(n.id)),
+    ];
+  }
+  if (snapshot.group) {
+    const gIdx = state.groups.findIndex((g) => g.id === snapshot.group!.id);
+    if (gIdx >= 0) state.groups[gIdx] = snapshot.group;
+    else state.groups.push(snapshot.group);
+  }
+  if (snapshot.memberships.length > 0) {
+    const seenMem = new Set(snapshot.memberships.map((m) => m.id));
+    state.memberships = [
+      ...snapshot.memberships,
+      ...state.memberships.filter((m) => !seenMem.has(m.id)),
+    ];
+  }
+  if (snapshot.sprints.length > 0) {
+    const seenSp = new Set(snapshot.sprints.map((sp) => sp.id));
+    state.sprints = [
+      ...snapshot.sprints,
+      ...state.sprints.filter((sp) => !seenSp.has(sp.id)),
+    ];
+  }
+  if (snapshot.standups.length > 0) {
+    const seenSt = new Set(snapshot.standups.map((st) => st.id));
+    state.standups = [
+      ...snapshot.standups,
+      ...state.standups.filter((st) => !seenSt.has(st.id)),
+    ];
+  }
   return true;
+}
+
+export async function hydrateScopedStandupsFromPostgres(sprintId: string): Promise<void> {
+  if (IS_TEST || !process.env.DATABASE_URL) return;
+  const rows = await loadScopedStandupsFromPostgres(sprintId);
+  if (rows.length === 0) return;
+  const state = getState();
+  const seen = new Set(rows.map((r) => r.id));
+  state.standups = [...rows, ...state.standups.filter((s) => !seen.has(s.id))];
+}
+
+export async function hydrateScopedMessagesFromPostgres(channelKey: string): Promise<void> {
+  if (IS_TEST || !process.env.DATABASE_URL) return;
+  const rows = await loadScopedGroupMessagesFromPostgres(channelKey);
+  if (rows.length === 0) return;
+  const state = getState();
+  const seen = new Set(rows.map((r) => r.id));
+  state.squadMessages = [...(state.squadMessages ?? []).filter((m) => !seen.has(m.id)), ...rows];
 }
 
 /**
@@ -1151,7 +1220,9 @@ export function getInstituteDashboard(
     const roleId = prog?.roleId ?? "frontend";
     const rolesCovered = Math.min(14, Math.max(1, projectNumber));
     const completedTasksCount = prog
-      ? prog.tasks.filter((t) => t.status === "completed").length
+      ? prog.tasks.filter(
+          (t) => !t.isWeekend && !/^(saturday|sunday)\s+off$/i.test(t.title) && t.status === "completed"
+        ).length
       : 0;
     const missedCount = prog
       ? getVisibleDailyState(prog, undefined, examPaused).missedTasks.length
@@ -1454,12 +1525,18 @@ export function joinGroupWithRole(
     group.maxSeats
   );
   state.memberships.push(membership);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedMembership(membership));
+  }
 
   // Assign unassigned subtasks in active sprint for this role
   const activeSprint = state.sprints.find(
     (s) => s.groupId === groupId && s.status === "active"
   );
   if (activeSprint) {
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      trackPgWrite(upsertNormalizedSprint(activeSprint));
+    }
     const storyIds = new Set(
       state.stories.filter((st) => st.sprintId === activeSprint.id).map((s) => s.id)
     );
@@ -2157,7 +2234,9 @@ export function getRecruiterShortlistByCode(code: string): {
     const roleId = prog?.roleId ?? "backend";
     const rolesCovered = Math.min(14, Math.max(1, projectNumber));
     const completedTasksCount = prog
-      ? prog.tasks.filter((t) => t.status === "completed").length
+      ? prog.tasks.filter(
+          (t) => !t.isWeekend && !/^(saturday|sunday)\s+off$/i.test(t.title) && t.status === "completed"
+        ).length
       : 0;
     const missedCount = prog
       ? getVisibleDailyState(prog).missedTasks.length

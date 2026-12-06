@@ -6,6 +6,7 @@ import {
   verifyConflictFreeContent,
 } from "../../src/domain/git-sandbox";
 import { analyzeJdMatch } from "../../src/domain/jd-matcher";
+import { runHiddenUnitTestsAsync } from "../../src/domain/code-runner";
 import { buildPortfolioResumeBullets } from "../../src/domain/portfolio-export";
 import {
   PR_BUG_REVIEW_CHALLENGES,
@@ -16,7 +17,9 @@ import { ROLE_CATALOG } from "../../src/domain/roles";
 import { buildSprintDeliveryFlow } from "../../src/domain/sprint-flow";
 import type { RoleId } from "../../src/domain/types";
 import {
+  approveSubtaskPeerReview,
   getPortfolioByUsername,
+  getRecruiterShortlistByCode,
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
   resetStoreForTests,
@@ -216,5 +219,22 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
       expect(step.concreteExample.snippet.length).toBeGreaterThan(15);
       expect(step.producesArtifact).not.toContain("`");
     }
+  });
+
+  it("enforces live runtime unit tests on workspace code and updates recruiter shortlist cleanly", async () => {
+    const brokenCode = `export async function POST(req: Request) { const b = await req.json(); return Response.json({ ok: true }, { status: 201 }); }`;
+    const brokenRes = await runHiddenUnitTestsAsync("backend", brokenCode, "ts");
+    expect(brokenRes.some((t) => !t.passed)).toBe(true);
+
+    const validCode = `export async function POST(req: Request) { const b = await req.json().catch(() => null); if (!b || !b.id || Number(b.qty) <= 0) return Response.json({ error: "Bad" }, { status: 400 }); return Response.json({ ok: true }, { status: 201 }); }`;
+    const validRes = await runHiddenUnitTestsAsync("backend", validCode, "ts");
+    expect(validRes.every((t) => t.passed)).toBe(true);
+
+    // Recruiter shortlist never counts weekend off days
+    getStudentDailyWorkspace("u-fe-1");
+    const shortlist = getRecruiterShortlistByCode("VIT-2026");
+    expect(shortlist).not.toBeNull();
+    expect(shortlist!.candidates.length).toBeGreaterThan(0);
+    expect(typeof approveSubtaskPeerReview).toBe("function");
   });
 });

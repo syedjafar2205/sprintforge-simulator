@@ -1,7 +1,7 @@
 export interface BrowserRunResult {
   ok: boolean;
   output: string;
-  runtime: "js-worker" | "pyodide" | "fallback";
+  runtime: "js-worker" | "pyodide" | "sql-wasm" | "fallback";
   durationMs?: number;
 }
 
@@ -132,6 +132,14 @@ declare global {
   interface Window {
     loadPyodide?: (opts: { indexURL: string }) => Promise<PyodideInstance>;
     __sprintforgePyodide?: PyodideInstance;
+    initSqlJs?: (opts?: { locateFile?: (file: string) => string }) => Promise<{
+      Database: new () => {
+        run: (sql: string) => void;
+        exec: (sql: string) => Array<{ columns: string[]; values: unknown[][] }>;
+        close: () => void;
+      };
+    }>;
+    __roleloopSqlJs?: Awaited<ReturnType<NonNullable<Window["initSqlJs"]>>>;
   }
 }
 
@@ -207,6 +215,105 @@ export async function runPythonInPyodide(
       ok: false,
       output: msg,
       runtime: "pyodide",
+      durationMs,
+    };
+  }
+}
+
+async function getSqlJs() {
+  if (typeof window === "undefined") return null;
+  if (window.__roleloopSqlJs) return window.__roleloopSqlJs;
+
+  if (!window.initSqlJs) {
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js";
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("sql.js CDN unavailable"));
+      document.head.appendChild(script);
+    });
+  }
+  if (!window.initSqlJs) return null;
+  const SQL = await window.initSqlJs({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/${file}`,
+  });
+  window.__roleloopSqlJs = SQL;
+  return SQL;
+}
+
+/**
+ * Executes real SQL queries (including CTE WITH clauses, Window Functions OVER(),
+ * HAVING, CASE, and subqueries) in browser SQLite WebAssembly (`sql.js`) at ₹0 cost.
+ * Returns `runtime: "fallback"` cleanly if CDN is offline so caller can fall back.
+ */
+export async function runSqlInBrowserWasm(sql: string): Promise<BrowserRunResult> {
+  const start = typeof performance !== "undefined" ? performance.now() : Date.now();
+  try {
+    const SQL = await getSqlJs();
+    if (!SQL) {
+      return { ok: false, output: "SQL WASM unavailable", runtime: "fallback" };
+    }
+    const db = new SQL.Database();
+    try {
+      db.run(`
+        CREATE TABLE products (id TEXT PRIMARY KEY, title TEXT, category TEXT, stock INTEGER, price_paise INTEGER);
+        INSERT INTO products VALUES
+          ('prod_101', 'Mechanical Keyboard', 'peripherals', 0, 249900),
+          ('prod_102', 'USB-C Hub 7-in-1', 'accessories', 0, 129900),
+          ('prod_103', '27-inch IPS Monitor', 'displays', 14, 1899900),
+          ('prod_104', 'Wireless Mouse', 'peripherals', 22, 89900);
+        CREATE TABLE orders (id TEXT PRIMARY KEY, user_id TEXT, product_id TEXT, total_paise INTEGER, status TEXT);
+        INSERT INTO orders VALUES
+          ('ord_501', 'u-fe-1', 'prod_101', 249900, 'paid'),
+          ('ord_502', 'u-be-1', 'prod_104', 89900, 'pending'),
+          ('ord_503', 'u-fe-1', 'prod_103', 1899900, 'paid');
+        CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT, tier TEXT);
+        INSERT INTO users VALUES
+          ('u-fe-1', 'Aarav Mehta', 'pro'),
+          ('u-be-1', 'Priya Nair', 'free');
+      `);
+
+      const normalized = sql.replace(/EXPLAIN\s+ANALYZE\s+/gi, "EXPLAIN QUERY PLAN ");
+      const results = db.exec(normalized);
+      const durationMs = Math.max(
+        1,
+        Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - start)
+      );
+      if (results.length === 0) {
+        return {
+          ok: true,
+          output: `SQLite WASM Executed cleanly (${durationMs}ms) — 0 rows returned.`,
+          runtime: "sql-wasm",
+          durationMs,
+        };
+      }
+      const last = results[results.length - 1];
+      const rows = last.values.map((vals) =>
+        Object.fromEntries(last.columns.map((col, idx) => [col, vals[idx]]))
+      );
+      return {
+        ok: true,
+        output: `SQLite WASM (${rows.length} row(s) · ${durationMs}ms)\n${JSON.stringify(rows, null, 2)}`,
+        runtime: "sql-wasm",
+        durationMs,
+      };
+    } finally {
+      db.close();
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const durationMs = Math.max(
+      1,
+      Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - start)
+    );
+    if (msg.includes("CDN unavailable")) {
+      return { ok: false, output: msg, runtime: "fallback", durationMs };
+    }
+    return {
+      ok: false,
+      output: msg,
+      runtime: "sql-wasm",
       durationMs,
     };
   }

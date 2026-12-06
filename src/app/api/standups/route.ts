@@ -9,14 +9,22 @@ import {
   canSessionAccessGroupTarget,
   flushPendingPgWrites,
   getGroupWorkspace,
+  hydrateScopedStandupsFromPostgres,
   hydrateStoreFromPostgres,
+  hydrateStudentWorkspaceFromPostgres,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const scopedOk =
+    session.type === "student"
+      ? await hydrateStudentWorkspaceFromPostgres(session.id)
+      : false;
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId") ?? "group-alpha";
@@ -24,17 +32,24 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
   }
   const ws = getGroupWorkspace(groupId);
-  return NextResponse.json({ standups: ws.standups });
+  if (ws.activeSprint?.id) {
+    await hydrateScopedStandupsFromPostgres(ws.activeSprint.id);
+  }
+  const refreshed = getGroupWorkspace(groupId);
+  return NextResponse.json({ standups: refreshed.standups });
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json(
       { error: "Student authentication required" },
       { status: 401 }
     );
+  }
+  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedOk) {
+    await hydrateStoreFromPostgres();
   }
   try {
     const body = (await request.json()) as {

@@ -1,7 +1,7 @@
-// Playwright E2E smoke test suite (executed in GitHub Actions CI via npx playwright test)
+// Playwright E2E smoke & authenticated regression test suite
 import { test, expect } from "@playwright/test";
 
-test("RoleLoop landing, branding icons & recruiter screens render cleanly", async ({ page }) => {
+test("RoleLoop landing, branding icons & recruiter JD ranker render cleanly", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("body")).toContainText("RoleLoop");
   await expect(page.locator("body")).toContainText("Real Company Workflow. Zero Toy Clones.");
@@ -13,12 +13,63 @@ test("RoleLoop landing, branding icons & recruiter screens render cleanly", asyn
 
   await page.goto("/recruiter/VIT-2026");
   await expect(page.locator("body")).toContainText("Verified Engineering Shortlist");
+  await page.getByRole("button", { name: "Rank by JD" }).click();
+  await page.getByRole("button", { name: "Load Sample SDE JD" }).click();
+  await expect(page.locator("body")).toContainText("JD Fit");
 
   await page.goto("/portfolio/aarav_fe");
   await expect(page.locator("body")).toContainText("Verified Proof-of-Work");
   await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
 
+  await page.goto("/portfolio/priya_strict");
+  await expect(page.locator("body")).not.toContainText("Saturday Off");
+  await expect(page.locator("body")).not.toContainText("Sunday Off");
+
   // Protected /flow route must reject unauthenticated access cleanly
   await page.goto("/flow");
   await expect(page).toHaveURL(/\?login=required/);
+});
+
+test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playground & Mobile 375px", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try Interactive Demo/i }).click();
+  await page.getByRole("button", { name: /Demo 2/i }).click();
+  await page.waitForURL(/\/workspace/);
+
+  // Desktop topbar has no project clutter & has menu toggle
+  const header = page.locator("header");
+  await expect(header).not.toContainText("Project 1/100");
+  await page.getByRole("button", { name: "Hide menu" }).click();
+  await page.getByRole("button", { name: "Show menu" }).click();
+
+  // Mock Interview non-repeating switch
+  await page.getByRole("button", { name: "Mock Interview" }).click();
+  await expect(page.locator("body")).toContainText("Why Interviewers Ask This");
+  await page.getByRole("button", { name: /New Questions/i }).click();
+  await expect(page.locator("body")).toContainText("Round #2");
+
+  // Squad Chat + Peer Review cards
+  await page.getByRole("button", { name: "Squad Chat" }).click();
+  await expect(page.locator("body")).toContainText("Peer Code & Deliverable Reviews");
+
+  // Flow visual blueprint
+  await page.goto("/flow");
+  await expect(page.locator("body")).toContainText("Visual SDLC Architecture Blueprint");
+
+  // Tools + GitHub Git & Merge Lab
+  await page.goto("/tools?tool=github");
+  await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
+  await expect(page.locator("body")).toContainText("Interactive Git Branching");
+
+  // Mobile 375x812 overflow check
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const route of ["/workspace", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
+    await page.goto(route);
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(hasOverflow).toBe(false);
+  }
 });

@@ -2,8 +2,9 @@
 
 import React, { useEffect, useId, useState } from "react";
 import {
+  Check,
   CheckCircle2,
-  Lock,
+  Copy,
   RotateCcw,
   Sparkles,
   X,
@@ -31,7 +32,7 @@ type HintAnimFamily =
   | "ops"
   | "planning";
 
-function getAnimFamily(roleId: RoleId): HintAnimFamily {
+export function getAnimFamily(roleId: RoleId): HintAnimFamily {
   if (roleId === "data_eng") return "db";
   if (roleId === "backend" || roleId === "designer") return "api";
   if (roleId === "frontend" || roleId === "ui_ux") return "ui";
@@ -114,7 +115,7 @@ function getExpectedSummary(
   }
 }
 
-function ExpectedOutcomeAnimation({
+export function ExpectedOutcomeAnimation({
   family,
   projectName,
 }: {
@@ -519,8 +520,13 @@ export function SuperHintModal({
   activeSubItem,
   expectedResultExample,
 }: SuperHintModalProps) {
+  const [copiedExample, setCopiedExample] = useState(false);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setCopiedExample(false);
+      return;
+    }
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
@@ -603,31 +609,49 @@ export function SuperHintModal({
             )}
           </div>
 
-          {/* 3. Expected Result Preview Inside Super Hint (Copy/Paste Disabled) */}
-          {(expectedResultExample || activeSubItem?.exampleFormat) && (
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
-                  Expected Result Example (Read &amp; Understand)
-                </Label>
-                <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]">
-                  <Lock className="h-3 w-3" /> Copy Disabled
-                </span>
+          {/* 3. Expected Result Example Inside Super Hint (Copy & Paste Enabled) */}
+          {(expectedResultExample || activeSubItem?.exampleFormat) && (() => {
+            const textToCopy = expectedResultExample || activeSubItem?.exampleFormat || "";
+            return (
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label className="flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                    Expected Result Example (Copy or Edit Freely)
+                  </Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="default"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(textToCopy);
+                      setCopiedExample(true);
+                      setTimeout(() => setCopiedExample(false), 1800);
+                    }}
+                    className="!h-7 !px-2.5 text-[11px]"
+                  >
+                    {copiedExample ? (
+                      <>
+                        <Check className="h-3 w-3 text-[var(--success)]" />
+                        Copied ✓
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy Example
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 text-xs font-mono whitespace-pre-wrap text-[var(--ink)]">
+                  {textToCopy}
+                </pre>
+                <p className="text-[11px] font-semibold text-[var(--ink-3)]">
+                  Copy, study, or customize this structure directly in your workspace answer box.
+                </p>
               </div>
-              <pre
-                onCopy={(e) => e.preventDefault()}
-                onCut={(e) => e.preventDefault()}
-                onContextMenu={(e) => e.preventDefault()}
-                className="select-none rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 text-xs font-mono whitespace-pre-wrap text-[var(--ink)]"
-              >
-                {expectedResultExample || activeSubItem?.exampleFormat}
-              </pre>
-              <p className="text-[11px] font-semibold text-[var(--ink-3)]">
-                Understand the meaning above, then close this window and type your own version in your own words.
-              </p>
-            </div>
-          )}
+            );
+          })()}
         </div>
       </div>
     </div>

@@ -40,6 +40,9 @@ export interface AppliedTechCanvasEngineProps {
 const DOMAIN_BADGES: Record<AppliedVisualLesson["domainKind"], { label: string; color: string }> = {
   backend: { label: "Backend API Request Flow", color: "orange" },
   js_react: { label: "Browser JS & React Flow", color: "lavender" },
+  web: { label: "HTML, CSS & Responsive UI Flow", color: "pink" },
+  git: { label: "Git & GitHub Team Workflow", color: "mint" },
+  qa_security: { label: "QA Testing & App Security", color: "coral" },
   devops: { label: "Deploy & Server Pipeline", color: "acid" },
   tools: { label: "Engineering Team Flow", color: "yellow" },
   ml: { label: "Machine Learning Flow", color: "pink" },

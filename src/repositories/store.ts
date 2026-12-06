@@ -74,6 +74,7 @@ import {
   getProjectRoadmap,
   getProjectTrack,
   getVisibleDailyState,
+  hydrateDailyTaskForDisplay,
   submitStudentDailyWork,
 } from "../domain/progression";
 import { INTERVIEW_BANK_60, getInterviewBankStats } from "../domain/interview-bank-60";
@@ -876,7 +877,10 @@ export function getStudentDailyWorkspace(userId: string) {
 
   return {
     user,
-    progress,
+    progress: {
+      ...progress,
+      tasks: progress.tasks.map(hydrateDailyTaskForDisplay),
+    },
     projectTrack,
     roleDef,
     dailyState,

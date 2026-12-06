@@ -4,7 +4,10 @@ import {
   evaluateDailyTaskItem,
   type EvaluationResult,
 } from "./evaluator";
-import { buildExpectedResultExample } from "./expected-vault";
+import {
+  buildExpectedResultExample,
+  buildPlainEnglishTaskGuide,
+} from "./expected-vault";
 import { ROLE_CATALOG } from "./roles";
 import type { CiStatus, DailySubItem, DailyTask, RoleId, StudentProgress } from "./types";
 
@@ -122,6 +125,7 @@ export function getProjectTrack(projectNumber: number) {
     ...tier,
     name: spec.name,
     subtitle: spec.subtitle,
+    coreLearning: spec.coreLearning,
     techStack: spec.techStack,
     realWorldScenario: spec.realWorldScenario,
     keyDeliverable: spec.keyDeliverable,
@@ -138,6 +142,7 @@ export interface RoadmapProjectItem {
   difficulty: ProjectDifficulty;
   color: "acid" | "blue" | "orange" | "coral";
   featureScope: string;
+  coreLearning: string;
   keyDeliverable: string;
   techStack: string[];
   assignedRoleName: string;
@@ -159,6 +164,7 @@ export function getProjectRoadmap(
       difficulty: info.difficulty,
       color: info.color,
       featureScope: info.realWorldScenario,
+      coreLearning: info.coreLearning,
       keyDeliverable: info.keyDeliverable,
       techStack: info.techStack,
       assignedRoleName: ROLE_CATALOG[roleId].name,
@@ -576,9 +582,152 @@ function buildDailySubItems(
   ];
 }
 
+const SPRINT_FOCUS_STAGE_ANGLES: Record<
+  number,
+  { badge: string; angles: string[] }
+> = {
+  1: {
+    badge: "Sprint 1 Basics",
+    angles: [
+      "Core Happy Flow",
+      "First Working Form / Table",
+      "Simple Field Rules",
+      "Clear Success Message",
+      "Basic Starter Check",
+      "Clean Screen Layout",
+      "Safe Data Saving",
+      "Reviewer Check",
+      "Small Bug Fix",
+      "Week 1 Demo Ready",
+    ],
+  },
+  2: {
+    badge: "Sprint 2 Error Guards",
+    angles: [
+      "Empty Input Check",
+      "Zero & Negative Blocking",
+      "Double-Click Lock",
+      "Friendly Red Error Text",
+      "Mobile 360px Fit",
+      "Session Expiry Guard",
+      "Network Retry Flow",
+      "Edge Test List",
+      "Fix Validation Bugs",
+      "Error Handling Sign-Off",
+    ],
+  },
+  3: {
+    badge: "Sprint 3 Live Sync",
+    angles: [
+      "UI to API Hookup",
+      "API to Database Write",
+      "Filtering & Pagination",
+      "Foreign Key Integrity",
+      "Clean HTTP 200 vs 400",
+      "Loading & Empty States",
+      "API Contract Match",
+      "Cross-Role Integration",
+      "End-to-End Flow Test",
+      "Live Sync Milestone",
+    ],
+  },
+  4: {
+    badge: "Sprint 4 Speed & Safety",
+    angles: [
+      "Fast Database Index",
+      "Stop Duplicate Requests",
+      "Session & Auth Boundary",
+      "Block SQL/XSS Risk",
+      "Rate Limit Protection",
+      "Automated Test Coverage",
+      "Slow 3G Speed Check",
+      "Security Checklist Audit",
+      "Fix CI Test Flakes",
+      "Security & Speed Gate",
+    ],
+  },
+  5: {
+    badge: "Sprint 5 Scale & Launch",
+    angles: [
+      "High Traffic Ready",
+      "Cache & Latency Tuning",
+      "Live Health Probe",
+      "5xx Alert & Logs Check",
+      "Safe Rollback Drill",
+      "Full Regression Matrix",
+      "Release Readiness Review",
+      "Final Bug Triage",
+      "Stakeholder Demo Notes",
+      "Production Launch Sign-Off",
+    ],
+  },
+};
+
+export function getUniqueDailyFocus(
+  roleId: RoleId,
+  projectNumber: number,
+  sprintNumber: number,
+  workingDay: number
+): string {
+  const templates = DAILY_FOCUS_TEMPLATES[roleId];
+  const shift = ((sprintNumber - 1) * 3 + (projectNumber - 1)) % templates.length;
+  const baseTopic = templates[(workingDay - 1 + shift) % templates.length];
+  const sprintMeta = SPRINT_FOCUS_STAGE_ANGLES[sprintNumber] ?? SPRINT_FOCUS_STAGE_ANGLES[1];
+  const angle = sprintMeta.angles[(workingDay - 1) % sprintMeta.angles.length];
+  return `${baseTopic} · ${angle}`;
+}
+
+export function resolveRichTaskDetails(params: {
+  task: DailyTask;
+  trackName: string;
+  scenario: string;
+  coreLearning?: string;
+  friendlyToolLabel: string;
+}): {
+  title: string;
+  plainEnglishSummary: string;
+  coreLearning: string;
+  bulletPoints: string[];
+  expectedResultExample: string;
+} {
+  const { task, trackName, scenario, coreLearning, friendlyToolLabel } = params;
+  const wd = task.workingDayNumber ?? Math.min(10, task.calendarDay);
+  const focus = getUniqueDailyFocus(task.roleId, task.projectNumber, task.sprintNumber, wd);
+  const title = task.isWeekend ? task.title : `Day ${wd}: ${focus}`;
+
+  const guide = buildPlainEnglishTaskGuide({
+    projectNumber: task.projectNumber,
+    sprintNumber: task.sprintNumber,
+    workingDay: wd,
+    roleId: task.roleId,
+    focus,
+    trackName,
+    scenario,
+    coreLearning,
+    friendlyToolLabel,
+  });
+
+  const expectedResultExample = buildExpectedResultExample(
+    task.projectNumber,
+    task.roleId,
+    focus,
+    trackName,
+    task.sprintNumber,
+    wd
+  );
+
+  return {
+    title,
+    plainEnglishSummary: guide.plainEnglishSummary,
+    coreLearning: coreLearning ?? `Master "${focus}" cleanly in ${trackName}.`,
+    bulletPoints: guide.bulletPoints,
+    expectedResultExample,
+  };
+}
+
 /**
  * Builds the 14-calendar-day schedule (10 working days, Sat/Sun off)
- * strictly for the student's assigned role, with 4 learnings & 4 tasks per working day.
+ * strictly for the student's assigned role, with unique Sprint/Project progression.
  */
 export function buildSprintDailyTasks(
   projectNumber: number,
@@ -587,8 +736,8 @@ export function buildSprintDailyTasks(
 ): DailyTask[] {
   const track = getProjectTrack(projectNumber);
   const roleDef = ROLE_CATALOG[roleId];
-  const templates = DAILY_FOCUS_TEMPLATES[roleId];
   const tasks: DailyTask[] = [];
+  const meta = ROLE_WORK_PLAYBOOK[roleId];
 
   let workingDay = 0;
   for (let calDay = 1; calDay <= SPRINT_CALENDAR_DAYS; calDay++) {
@@ -610,9 +759,20 @@ export function buildSprintDailyTasks(
       });
     } else {
       workingDay += 1;
-      const focus = templates[(workingDay - 1) % templates.length];
+      const focus = getUniqueDailyFocus(roleId, projectNumber, sprintNumber, workingDay);
       const taskId = `dt-p${projectNumber}-s${sprintNumber}-d${calDay}-${roleId}`;
-      const meta = ROLE_WORK_PLAYBOOK[roleId];
+      const guide = buildPlainEnglishTaskGuide({
+        projectNumber,
+        sprintNumber,
+        workingDay,
+        roleId,
+        focus,
+        trackName: track.name,
+        scenario: track.realWorldScenario,
+        coreLearning: track.coreLearning,
+        friendlyToolLabel: meta.toolName,
+      });
+
       tasks.push({
         id: taskId,
         projectNumber,
@@ -622,19 +782,18 @@ export function buildSprintDailyTasks(
         isWeekend: false,
         roleId,
         title: `Day ${workingDay}: ${focus}`,
-        description: `${track.name} · Sprint ${sprintNumber}/5 · Role: ${roleDef.name}.`,
+        description: `${track.name} · Sprint ${sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}.`,
+        coreLearning: track.coreLearning,
+        plainEnglishSummary: guide.plainEnglishSummary,
         learnings: buildDailyLearnings(roleId, focus, track.difficulty, workingDay, track.name),
-        bulletPoints: [
-          `Goal: ${meta.plainActionVerb} for ${track.name} ("${focus}").`,
-          `Safety Check: Handle blank inputs, 0/negative values, or failed states cleanly so nothing crashes.`,
-          `Hands-On Practice: Try your flow inside Company Tools (${meta.toolName}) before submitting.`,
-          `Write & Submit: Write your real answer in your own words (type cleanly below — copy/paste is disabled).`,
-        ],
+        bulletPoints: guide.bulletPoints,
         expectedResultExample: buildExpectedResultExample(
           projectNumber,
           roleId,
           focus,
-          track.name
+          track.name,
+          sprintNumber,
+          workingDay
         ),
         subItems: buildDailySubItems(taskId, roleId, focus, track.name, track.realWorldScenario),
         status: "pending",
@@ -679,6 +838,28 @@ export function getCurrentCalendarDay(
   return Math.min(SPRINT_CALENDAR_DAYS, 1 + elapsed + progress.demoDayOffset);
 }
 
+export function hydrateDailyTaskForDisplay(t: DailyTask): DailyTask {
+  if (t.isWeekend) return t;
+  const track = getProjectTrack(t.projectNumber);
+  const roleDef = ROLE_CATALOG[t.roleId];
+  const rich = resolveRichTaskDetails({
+    task: t,
+    trackName: track.name,
+    scenario: track.realWorldScenario,
+    coreLearning: track.coreLearning,
+    friendlyToolLabel: ROLE_WORK_PLAYBOOK[t.roleId].toolName,
+  });
+  return {
+    ...t,
+    title: rich.title,
+    description: `${track.name} · Sprint ${t.sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}.`,
+    coreLearning: rich.coreLearning,
+    plainEnglishSummary: rich.plainEnglishSummary,
+    bulletPoints: rich.bulletPoints,
+    expectedResultExample: rich.expectedResultExample,
+  };
+}
+
 /**
  * Computes what the student sees on today's login:
  * - Today's task (or Weekend Off)
@@ -691,7 +872,8 @@ export function getVisibleDailyState(
   examPaused = false
 ) {
   const currentCalendarDay = getCurrentCalendarDay(progress, todayIsoDate);
-  const workingTasks = progress.tasks.filter((t) => !t.isWeekend);
+  const hydratedTasks = progress.tasks.map(hydrateDailyTaskForDisplay);
+  const workingTasks = hydratedTasks.filter((t) => !t.isWeekend);
 
   const missedTasks = examPaused
     ? []
@@ -699,7 +881,7 @@ export function getVisibleDailyState(
         .filter((t) => t.calendarDay < currentCalendarDay && t.status !== "completed")
         .map((t) => ({ ...t, status: "missed" as const }));
 
-  const todayEntry = progress.tasks.find(
+  const todayEntry = hydratedTasks.find(
     (t) => t.calendarDay === currentCalendarDay
   );
   const isTodayWeekend = isWeekendCalendarDay(currentCalendarDay);

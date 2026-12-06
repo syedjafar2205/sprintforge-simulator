@@ -30,17 +30,29 @@ test("RoleLoop landing, branding icons & recruiter JD ranker render cleanly", as
   await expect(page).toHaveURL(/\?login=required/);
 });
 
-test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playground & Mobile 375px", async ({
+test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn, Playground & Mobile 375px", async ({
   page,
 }) => {
   test.setTimeout(90000);
   await page.goto("/");
   await page.getByRole("button", { name: /Try Interactive Demo/i }).click();
+
+  // Wrong demo password must be rejected without revealing the real password
+  const demoPassInput = page.locator("#demo-access-password");
+  await demoPassInput.fill("WrongPass");
   await page.getByRole("button", { name: /Demo 2/i }).click();
+  await expect(page.locator("body")).toContainText(/Invalid demo access password/i);
+  await expect(page.locator("body")).not.toContainText("Demo1234");
+
+  // Correct Demo1234 password unlocks Interactive Demo and routes to Lobby (/) first
+  await demoPassInput.fill("Demo1234");
+  await page.getByRole("button", { name: /Demo 2/i }).click();
+  await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
+  await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  // 14-Day Sprint Calendar: present/past days selectable, future days locked
+  // 14-Day Sprint Calendar: present/past days selectable, future days locked & each day unique
   const d1Btn = page.getByRole("button", { name: "D1", exact: true });
   const d2Btn = page.getByRole("button", { name: "D2", exact: true });
   const d3Btn = page.getByRole("button", { name: "D3", exact: true });
@@ -55,26 +67,30 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
   await d2Btn.click();
   await expect(page.locator("body")).toContainText("Calendar Day 2 / 14");
 
-  // Clean workspace task structure: 4 bullets, no clutter, no Import Tool Proof
+  // Clean workspace task structure: inline live animation preview, 4 bullets, no Import Tool Proof
   await expect(page.locator("body")).toContainText("What You Need to Do");
+  await expect(page.getByRole("button", { name: /Hide Live Preview/i })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Import Tool Proof");
   await expect(page.locator("body")).not.toContainText("From: Manual QA Kavya");
 
-  // Evaluation gate: fail without % score + popup for Expected Result & Super Hint
+  // Evaluation gate: fail without % score + Expected Result Guide popup with Copy button
   await page.getByRole("button", { name: /^Submit Work$/i }).click();
   await expect(page.locator("body")).toContainText("Expected Result Not Matching");
   await expect(page.locator("body")).not.toContainText("Not Matched With Expected Result (");
   await page.getByRole("button", { name: /Click to See Expected Result/i }).click();
   await expect(page.getByRole("dialog", { name: /Expected Result Reference/i })).toBeVisible();
-  await page.getByRole("button", { name: /Got It/i }).click();
+  await expect(page.getByRole("button", { name: /Copy Expected Result/i })).toBeVisible();
+  await page.getByRole("dialog", { name: /Expected Result Reference/i }).getByRole("button", { name: /^Close$/i }).click();
 
   await page.getByRole("button", { name: /Super Hint/i }).click();
   await expect(page.locator("body")).toContainText("Expected Result Example");
-  await page.getByRole("button", { name: /Close/i }).first().click();
+  await expect(page.getByRole("button", { name: /Copy Example/i })).toBeVisible();
+  await page.getByRole("button", { name: /Close Super Hint/i }).click();
 
-  // Paste is blocked in workspace editor
+  // Paste is ENABLED cleanly (no copy/paste restrictions)
   const editor = page.locator("#daily-notes");
   await editor.focus();
+  await editor.fill("");
   await editor.evaluate((el) => {
     const dt = new DataTransfer();
     dt.setData("text/plain", "copied solution");
@@ -85,7 +101,7 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
     });
     el.dispatchEvent(evt);
   });
-  await expect(page.locator("body")).toContainText(/Copy & paste is disabled/i);
+  await expect(page.locator("body")).not.toContainText(/Copy & paste is disabled/i);
 
   // Desktop topbar has no project clutter & sidebar header toggle works
   const header = page.locator("header");
@@ -113,10 +129,10 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
 
-  // Visual Learning Hub applied tracks render animated 30 SVG nodes cleanly
+  // Visual Learning Hub applied tracks render animated SVG nodes cleanly across all 12 tracks
   await page.goto("/learn?track=backend");
-  for (const label of ["Backend APIs", "JS & React", "DevOps", "ML", "LLMs"]) {
-    await page.getByRole("button", { name: new RegExp(label, "i") }).click();
+  for (const rx of [/^HTML & CSS/i, /^Backend APIs/i, /^JS & React/i, /^Git & GitHub/i, /^QA & Security/i, /^DevOps/i, /^ML\b/i, /^LLMs\b/i]) {
+    await page.getByRole("button", { name: rx }).click();
     await expect(page.locator(".pipe-node").first()).toBeVisible();
   }
 
@@ -170,6 +186,9 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
   await page.getByRole("button", { name: /Login as Student/i }).click();
 
+  // Student Login lands in Lobby (/), then opens My Role Workspace
+  await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
+  await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
 

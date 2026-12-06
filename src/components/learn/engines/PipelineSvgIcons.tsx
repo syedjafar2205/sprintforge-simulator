@@ -62,8 +62,14 @@ export function resolvePipelineIconId(
   if (/(matrix|feature eng|tensor|scale|encode|norm|pca|distribution|psi)/.test(txt)) return "matrix";
   if (/(metric|eval|f1|auc|roc|ks |alert|logits|top-p|temp|slo|precision|recall)/.test(txt)) return "metrics";
 
+  // Git & GitHub / QA & Web
+  if (domainKind === "git" && /(commit|stage|add|push|pull|rebase|stash|tag|init)/.test(txt)) return "git";
+  if (domainKind === "qa_security" && /(test|bug|assert|spec|playwright|e2e|matrix|verify)/.test(txt)) return "test";
+  if (/(owasp|idor|secret|xss|sql inj|cookie|session|hash|csrf|cors)/.test(txt)) return "shield";
+  if (/(flex|grid|box|margin|padding|semantic|html|css|theme|cls|layout|a11y)/.test(txt)) return "paint";
+
   // DevOps
-  if (/(git|push|commit|branch|pr |pull request|repo)/.test(txt)) return "git";
+  if (/(git|push|commit|branch|pr |pull request|repo|merge|rebase|conflict)/.test(txt)) return "git";
   if (/(lint|unit|test|smoke|e2e|assert|jest|vitest|playwright)/.test(txt)) return "test";
   if (/(docker|container|image|buildkit|multi-stage)/.test(txt)) return "docker";
   if (/(k8s|helm|pod|kubernetes|deploy|green provision|replica|cluster)/.test(txt)) return "k8s";

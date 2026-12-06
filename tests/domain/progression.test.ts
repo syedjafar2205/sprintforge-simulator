@@ -131,4 +131,45 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
     const switched = chooseSpecializationRole(p15, "security");
     expect(switched.roleId).toBe("security");
   });
+
+  it("generates unique daily tasks, matching 4 bullets, and distinct expected results across all 5 sprints", () => {
+    let progress = createInitialStudentProgress("u-uniq", 0, "2026-12-01");
+    const seenTitles = new Set<string>();
+    const seenExpected = new Set<string>();
+
+    for (let sprint = 1; sprint <= 5; sprint++) {
+      const workDays = progress.tasks.filter((t) => !t.isWeekend);
+      expect(workDays).toHaveLength(10);
+      for (const task of workDays) {
+        expect(task.coreLearning?.length).toBeGreaterThan(10);
+        expect(task.plainEnglishSummary?.length).toBeGreaterThan(15);
+        expect(task.expectedResultExample?.length).toBeGreaterThan(20);
+        expect(task.subItems).toHaveLength(4);
+        expect(seenTitles.has(task.title)).toBe(false);
+        expect(seenExpected.has(task.expectedResultExample!)).toBe(false);
+        seenTitles.add(task.title);
+        seenExpected.add(task.expectedResultExample!);
+
+        while (
+          getVisibleDailyState(progress, "2026-12-01").currentCalendarDay <
+          task.calendarDay
+        ) {
+          progress = advanceToNextDemoDay(progress, true);
+        }
+        const res = submitStudentDailyWork(
+          progress,
+          task.id,
+          {
+            notes: `${task.expectedResultExample} Validated happy path and error handling cleanly.`,
+          },
+          "passed",
+          "2026-12-01"
+        );
+        progress = res.progress;
+      }
+    }
+
+    expect(seenTitles.size).toBe(50);
+    expect(seenExpected.size).toBe(50);
+  });
 });

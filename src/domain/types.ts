@@ -124,6 +124,8 @@ export interface DailyTask {
   roleId: RoleId;
   title: string;
   description: string;
+  coreLearning?: string;
+  plainEnglishSummary?: string;
   learnings: string[];
   bulletPoints?: string[];
   expectedResultExample?: string;

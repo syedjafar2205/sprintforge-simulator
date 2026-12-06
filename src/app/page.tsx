@@ -84,6 +84,7 @@ export default function LobbyPage() {
   const [studentDept, setStudentDept] = useState("CSE");
   const [studentGradYear, setStudentGradYear] = useState("2027");
   const [showDemoOptions, setShowDemoOptions] = useState(false);
+  const [demoPassword, setDemoPassword] = useState("");
 
   // Institute Login / Campus Pilot Application fields
   const [instTab, setInstTab] = useState<"login" | "apply">("login");
@@ -121,6 +122,7 @@ export default function LobbyPage() {
   const [lobbyStats, setLobbyStats] = useState<{
     projectNumber: number;
     sprintNumber: number;
+    coreLearning?: string;
     rolesCoveredCount: number;
     currentCalendarDay: number;
     completedCount: number;
@@ -218,7 +220,7 @@ export default function LobbyPage() {
                 | "cyan"
                 | "acid";
             };
-            projectTrack?: { displayName: string };
+            projectTrack?: { displayName: string; coreLearning?: string };
             canChooseRole?: boolean;
             rolesCoveredCount?: number;
             dailyState?: {
@@ -242,6 +244,7 @@ export default function LobbyPage() {
             setLobbyStats({
               projectNumber: d.progress.projectNumber ?? 1,
               sprintNumber: d.progress.sprintNumber ?? 1,
+              coreLearning: d.projectTrack?.coreLearning,
               rolesCoveredCount: d.rolesCoveredCount ?? 1,
               currentCalendarDay: d.dailyState?.currentCalendarDay ?? 1,
               completedCount: d.dailyState?.completedTasks?.length ?? 0,
@@ -474,11 +477,14 @@ export default function LobbyPage() {
       } else {
         clearSavedLogin("student");
       }
-      setCurrentUser(data.user);
       localStorage.setItem("roleloop_user", JSON.stringify(data.user));
       localStorage.setItem("roleloop_last_active", String(Date.now()));
-      triggerScreenLoad("Signing you in cleanly...");
-      router.push("/workspace");
+      if (typeof window !== "undefined" && window.location.search.includes("login=")) {
+        window.history.replaceState(null, "", "/");
+      }
+      await loadGroups();
+      setCurrentUser(data.user);
+      setAuthBusy(null);
     } catch {
       setAuthError("Network error while signing in. Please try again.");
       setAuthBusy(null);
@@ -647,29 +653,31 @@ export default function LobbyPage() {
   async function handleDemoStudent(userId: "u-real-demo" | "u-fe-1") {
     if (authBusy) return;
     setAuthError(null);
+    if (!demoPassword.trim()) {
+      setAuthError("Enter the Demo Password before starting Interactive Demo.");
+      return;
+    }
     setAuthBusy(userId === "u-real-demo" ? "demo_real" : "demo_sandbox");
-    triggerScreenLoad(
-      userId === "u-real-demo"
-        ? "Starting Demo 1 (Real Student)..."
-        : "Starting Demo 2 (Sandbox Tester)..."
-    );
     try {
       const res = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "demo_login", userId }),
+        body: JSON.stringify({ action: "demo_login", userId, password: demoPassword }),
       });
       const data = (await res.json()) as { user?: User; error?: string };
-      const demo = data.user ?? demoUsers.find((u) => u.id === userId) ?? demoUsers[0];
-      if (!res.ok || !demo) {
+      if (!res.ok || !data.user) {
         setAuthError(data.error ?? "Demo login failed");
         setAuthBusy(null);
         return;
       }
-      setCurrentUser(demo);
-      localStorage.setItem("roleloop_user", JSON.stringify(demo));
+      localStorage.setItem("roleloop_user", JSON.stringify(data.user));
       localStorage.setItem("roleloop_last_active", String(Date.now()));
-      router.push("/workspace");
+      if (typeof window !== "undefined" && window.location.search.includes("login=")) {
+        window.history.replaceState(null, "", "/");
+      }
+      await loadGroups();
+      setCurrentUser(data.user);
+      setAuthBusy(null);
     } catch {
       setAuthError("Could not start demo session. Please retry.");
       setAuthBusy(null);
@@ -1302,6 +1310,16 @@ export default function LobbyPage() {
                     </button>
                     {showDemoOptions && (
                       <div className="space-y-2 pt-1">
+                        <div className="space-y-1">
+                          <Label htmlFor="demo-access-password">Demo Password</Label>
+                          <Input
+                            id="demo-access-password"
+                            type="password"
+                            placeholder="Enter demo password"
+                            value={demoPassword}
+                            onChange={(e) => setDemoPassword(e.target.value)}
+                          />
+                        </div>
                         <Button
                           size="sm"
                           variant="accent"
@@ -1782,6 +1800,12 @@ export default function LobbyPage() {
             <p className="headline text-lg">
               Project {lobbyStats?.projectNumber ?? 1}/100 · Sprint {lobbyStats?.sprintNumber ?? 1}/5
             </p>
+            {lobbyStats?.coreLearning && (
+              <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug line-clamp-2">
+                <strong className="text-[var(--ink)]">Core Learning:</strong>{" "}
+                {lobbyStats.coreLearning}
+              </p>
+            )}
             <p className="text-xs text-[var(--ink-2)]">
               Roles Mastered: <strong>{lobbyStats?.rolesCoveredCount ?? 1} / 14</strong> · Days Completed:{" "}
               <strong>

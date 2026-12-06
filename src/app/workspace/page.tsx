@@ -6,7 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpen,
   CalendarDays,
+  Check,
   CheckCircle2,
+  Copy,
   FastForward,
   Lock,
   Send,
@@ -24,7 +26,11 @@ import { PeerReviewsCard } from "../../components/workspace/PeerReviewsCard";
 import { PlacementFastTrackCard } from "../../components/workspace/PlacementFastTrackCard";
 import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
 import { StandupPanel } from "../../components/workspace/StandupPanel";
-import { SuperHintModal } from "../../components/workspace/SuperHintModal";
+import {
+  ExpectedOutcomeAnimation,
+  getAnimFamily,
+  SuperHintModal,
+} from "../../components/workspace/SuperHintModal";
 import type {
   DailyTask,
   RoleDefinition,
@@ -42,6 +48,7 @@ interface RoadmapItem {
   difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
   color: "acid" | "blue" | "orange" | "coral";
   featureScope: string;
+  coreLearning?: string;
   keyDeliverable?: string;
   techStack?: string[];
   assignedRoleName: string;
@@ -59,6 +66,7 @@ interface DailyWorkspacePayload {
     difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
     tierLabel: string;
     color: "acid" | "blue" | "orange" | "coral";
+    coreLearning?: string;
     realWorldScenario?: string;
     keyDeliverable?: string;
     techStack?: string[];
@@ -160,7 +168,8 @@ function StrictRoleDailyWorkspaceContent() {
     suggestions: string[];
   } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
-  const [pasteBlockedMsg, setPasteBlockedMsg] = useState<string | null>(null);
+  const [copiedExpected, setCopiedExpected] = useState(false);
+  const [showInlinePreview, setShowInlinePreview] = useState(true);
   const [busy, setBusy] = useState(false);
   const [viewTab, setViewTab] = useState<
     "daily" | "standups" | "chat" | "interview" | "roadmap"
@@ -192,7 +201,7 @@ function StrictRoleDailyWorkspaceContent() {
 
   const selectTaskAndDefaultSubItem = useCallback((task: DailyTask | null) => {
     setSelectedTask(task);
-    setPasteBlockedMsg(null);
+    setCopiedExpected(false);
     setExpectedModalOpen(false);
   }, []);
 
@@ -299,10 +308,10 @@ function StrictRoleDailyWorkspaceContent() {
 
   const editorPlaceholder =
     progress.roleId === "data_eng"
-      ? "CREATE TABLE products (id UUID PRIMARY KEY, ...);\nCREATE INDEX idx_products_cat ON products(category);"
+      ? "Write or paste your SQL query / schema here..."
       : progress.roleId === "manual_qa"
-        ? "Write steps + expected & actual results (type directly — copy/paste is disabled)..."
-        : `Type your solution clearly in your own words or code (copy/paste is disabled)...`;
+        ? "Write steps + expected & actual results cleanly in your own words (copy/paste is allowed)..."
+        : `Write or paste your ${roleDef.name} solution clearly here...`;
 
   const taskBullets: string[] =
     selectedTask?.bulletPoints && selectedTask.bulletPoints.length >= 4
@@ -312,7 +321,7 @@ function StrictRoleDailyWorkspaceContent() {
             `Goal: Complete "${selectedTask.title.replace(/^Day \d+:\s*/i, "")}" for ${projectTrack.name} as the ${roleDef.name}.`,
             `Safety Check: Handle blank inputs, invalid/zero values, and error cases cleanly so users never hit silent crashes.`,
             `Try the Tool: Open ${getFriendlyToolLabel(progress.roleId)} above to test real screens, APIs, or queries first.`,
-            `Write & Submit: Type your solution cleanly in the workspace below (copy/paste is disabled so you build real skill).`,
+            `Write & Submit: Write or paste your solution below covering both normal success and error cases.`,
           ]
         : [];
 
@@ -325,7 +334,6 @@ function StrictRoleDailyWorkspaceContent() {
     setBusy(true);
     setEvalResult(null);
     setBannerMsg(null);
-    setPasteBlockedMsg(null);
 
     try {
       let computedCiStatus: "passed" | "failed" | "not_required" = "passed";
@@ -528,30 +536,38 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Slim Single-Line Sprint Context Bar (No Tall Banner) */}
-            <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                <Mark color="surface">Project {progress.projectNumber}/100</Mark>
-                <Mark color="yellow">Sprint {progress.sprintNumber}/5</Mark>
-                <Mark color={roleDef.color}>{roleDef.name}</Mark>
-                <span className="font-bold text-[var(--ink-2)] truncate">
-                  {projectTrack.name}
-                </span>
+            {/* Slim Context Bar with Project's 1 Core Learning */}
+            <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 space-y-1 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <Mark color="surface">Project {progress.projectNumber}/100</Mark>
+                  <Mark color="yellow">Sprint {progress.sprintNumber}/5</Mark>
+                  <Mark color={roleDef.color}>{roleDef.name}</Mark>
+                  <span className="font-bold text-[var(--ink-2)] truncate">
+                    {projectTrack.name}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link href="/flow" className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)]">
+                    Team Delivery Flow
+                  </Link>
+                  {progress.projectNumber < 41 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowFastTrack((v) => !v)}
+                      className="font-extrabold underline text-[var(--ink)] text-left"
+                    >
+                      {showFastTrack ? "Hide Skip Check" : "Already experienced? Skip Basics ->"}
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <Link href="/flow" className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)]">
-                  Team Delivery Flow
-                </Link>
-                {progress.projectNumber < 41 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowFastTrack((v) => !v)}
-                    className="font-extrabold underline text-[var(--ink)] text-left"
-                  >
-                    {showFastTrack ? "Hide Skip Check" : "Already experienced? Skip Basics ->"}
-                  </button>
-                )}
-              </div>
+              {projectTrack.coreLearning && (
+                <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug">
+                  <strong className="text-[var(--ink)]">Today&apos;s Project Learning:</strong>{" "}
+                  {projectTrack.coreLearning}
+                </p>
+              )}
             </div>
 
             {showFastTrack && (
@@ -812,6 +828,11 @@ function StrictRoleDailyWorkspaceContent() {
                     <p className="text-xs text-[var(--ink-2)] leading-relaxed">
                       {item.featureScope}
                     </p>
+                    {item.coreLearning && (
+                      <p className="text-[11px] font-bold text-[var(--ink)] bg-[var(--yellow)]/30 rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
+                        <strong>Core Learning:</strong> {item.coreLearning}
+                      </p>
+                    )}
                     {item.keyDeliverable && (
                       <p className="text-[11px] font-semibold text-[var(--ink)] bg-[var(--paper-2)] rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
                         <strong>What You Need to Ship:</strong> {item.keyDeliverable}
@@ -1085,8 +1106,8 @@ function StrictRoleDailyWorkspaceContent() {
                     </Mark>
                   </div>
                   <h2 className="headline text-xl sm:text-2xl">{selectedTask.title}</h2>
-                  <p className="text-xs sm:text-sm text-[var(--ink-2)]">
-                    {selectedTask.description}
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
+                    {selectedTask.plainEnglishSummary || selectedTask.description}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1108,6 +1129,15 @@ function StrictRoleDailyWorkspaceContent() {
                   <Button
                     type="button"
                     size="sm"
+                    variant="default"
+                    onClick={() => setShowInlinePreview((v) => !v)}
+                    className="!h-9 text-xs shrink-0"
+                  >
+                    {showInlinePreview ? "Hide Live Preview" : "Show Live Preview"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
                     variant="accent"
                     accentColor="yellow"
                     onClick={() => setSuperHintOpen(true)}
@@ -1118,6 +1148,13 @@ function StrictRoleDailyWorkspaceContent() {
                   </Button>
                 </div>
               </div>
+
+              {showInlinePreview && (
+                <ExpectedOutcomeAnimation
+                  family={getAnimFamily(progress.roleId)}
+                  projectName={projectTrack.name}
+                />
+              )}
 
               {/* Clean 4-Bullet Plain-English Task Brief */}
               <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 sm:p-4 space-y-2">
@@ -1211,29 +1248,23 @@ function StrictRoleDailyWorkspaceContent() {
                 <form noValidate onSubmit={handleSubmitTask} className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Label htmlFor="daily-notes">{editorLabel}</Label>
-                    <span className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-2)]">
-                      <Lock className="h-3 w-3" />
-                      Copy &amp; paste disabled · Type your own work
-                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="default"
+                      onClick={() => setExpectedModalOpen(true)}
+                      className="!h-7 !px-2.5 text-[11px]"
+                    >
+                      <BookOpen className="h-3 w-3" />
+                      View Expected Result
+                    </Button>
                   </div>
-
-                  {pasteBlockedMsg && (
-                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
-                      {pasteBlockedMsg}
-                    </div>
-                  )}
 
                   {showCodeOrSqlEditor ? (
                     <MiniIdePanel
                       editorId="daily-notes"
                       roleId={progress.roleId}
                       projectSlug={projectTrack.id}
-                      disablePaste
-                      onPasteBlocked={() =>
-                        setPasteBlockedMsg(
-                          "Copy & paste is disabled — type the solution in your own code to build real engineering skill."
-                        )
-                      }
                       onActiveCodeChange={(ideCode) => {
                         setNotes(ideCode);
                         setTypedChars((t) => t + 1);
@@ -1256,10 +1287,10 @@ function StrictRoleDailyWorkspaceContent() {
                         setNotes(e.target.value);
                       }}
                       onPaste={(e) => {
-                        e.preventDefault();
-                        setPasteBlockedMsg(
-                          "Copy & paste is disabled — read the task and type your answer clearly in your own words."
-                        );
+                        const text = e.clipboardData?.getData("text") ?? "";
+                        if (text.length > 0) {
+                          setPastedChars((p) => p + text.length);
+                        }
                       }}
                       placeholder={editorPlaceholder}
                       className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
@@ -1327,39 +1358,58 @@ function StrictRoleDailyWorkspaceContent() {
                 <span className="headline text-base sm:text-lg truncate">
                   Expected Result Guide
                 </span>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[#111] bg-white px-2 py-0.5 text-[10px] font-bold shrink-0">
-                  <Lock className="h-2.5 w-2.5" />
-                  Copy Disabled
-                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setExpectedModalOpen(false)}
-                className="btn press !h-8 !w-8 !p-0 bg-white text-[#111]"
-                aria-label="Close Expected Result"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="default"
+                  onClick={() => {
+                    const txt =
+                      expectedResultText ||
+                      primarySubItem?.exampleFormat ||
+                      "Explain what the user does, the validation or rule applied, and the verified output clearly.";
+                    void navigator.clipboard?.writeText(txt);
+                    setCopiedExpected(true);
+                    setTimeout(() => setCopiedExpected(false), 1800);
+                  }}
+                  className="!h-8 text-xs bg-white text-[#111]"
+                >
+                  {copiedExpected ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[var(--success)]" />
+                      Copied ✓
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Expected Result
+                    </>
+                  )}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setExpectedModalOpen(false)}
+                  className="btn press !h-8 !w-8 !p-0 bg-white text-[#111]"
+                  aria-label="Close Expected Result"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
-            <div
-              className="p-4 sm:p-5 space-y-3 select-none"
-              style={{ userSelect: "none", WebkitUserSelect: "none" }}
-              onCopy={(e) => e.preventDefault()}
-              onCut={(e) => e.preventDefault()}
-              onContextMenu={(e) => e.preventDefault()}
-            >
+            <div className="p-4 sm:p-5 space-y-3">
               <p className="text-xs font-bold text-[var(--ink-2)]">
-                Read the expected structure below and type it in your own words or code. Different wording with the same clear meaning will pass!
+                Here is the expected result for this specific task. You can copy, study, or customize it in your own words or code below!
               </p>
-              <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 text-xs font-mono whitespace-pre-wrap text-[var(--ink)] leading-relaxed select-none">
+              <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 text-xs font-mono whitespace-pre-wrap text-[var(--ink)] leading-relaxed">
                 {expectedResultText ||
                   primarySubItem?.exampleFormat ||
                   "Explain what the user does, the validation or rule applied, and the verified output clearly."}
               </pre>
             </div>
 
-            <div className="px-4 sm:px-5 py-3 border-t-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-end">
+            <div className="px-4 sm:px-5 py-3 border-t-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-end gap-2">
               <Button
                 type="button"
                 size="sm"
@@ -1367,7 +1417,7 @@ function StrictRoleDailyWorkspaceContent() {
                 onClick={() => setExpectedModalOpen(false)}
                 className="!h-9"
               >
-                Got It — I&apos;ll Type My Solution
+                Close
               </Button>
             </div>
           </div>

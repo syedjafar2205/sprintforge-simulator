@@ -9,14 +9,17 @@ import {
 } from "../../src/domain/visual-syllabus/catalog";
 
 describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
-  it("separates Java and Python Zero-to-Hero tracks, removes tools, and keeps all 9 visual tracks intact", () => {
-    expect(VISUAL_TRACK_CATALOG).toHaveLength(9);
+  it("separates Java and Python Zero-to-Hero tracks, removes tools, and keeps all 12 visual tracks intact", () => {
+    expect(VISUAL_TRACK_CATALOG).toHaveLength(12);
     expect(VISUAL_TRACK_CATALOG.some((t) => t.id === ("tools" as string))).toBe(false);
-    expect(TOTAL_VISUAL_LESSONS).toBe(350);
+    expect(TOTAL_VISUAL_LESSONS).toBe(414);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sql")?.lessonCount).toBe(57);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "java")?.lessonCount).toBe(95);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "python")?.lessonCount).toBe(94);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "java")?.lessonCount).toBe(99);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "python")?.lessonCount).toBe(98);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sysdesign")?.lessonCount).toBe(40);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "web")?.lessonCount).toBe(12);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "git")?.lessonCount).toBe(12);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "qa_security")?.lessonCount).toBe(12);
   });
 
   it("maps legacy ?track and ?phase deep-links accurately without dead routes", () => {
@@ -32,14 +35,24 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
     const legacyTools = resolveLegacyTrackAndModule("tools", "1");
     expect(legacyTools.trackId).toBe("backend");
 
+    const htmlCss = resolveLegacyTrackAndModule("html", "2");
+    expect(htmlCss.trackId).toBe("web");
+    expect(htmlCss.moduleIdx).toBe(1);
+
+    const gitFlow = resolveLegacyTrackAndModule("github", "1");
+    expect(gitFlow.trackId).toBe("git");
+
+    const qaSec = resolveLegacyTrackAndModule("testing", "1");
+    expect(qaSec.trackId).toBe("qa_security");
+
     const sqlPhase15 = resolveLegacyTrackAndModule("sql", "15");
     expect(sqlPhase15.trackId).toBe("sql");
     expect(sqlPhase15.moduleIdx).toBeLessThan(9);
   });
 
-  it("loads all 9 lazy tracks and validates every visual lesson", async () => {
+  it("loads all 12 lazy tracks and validates every visual lesson", async () => {
     const allTracks = await loadAllVisualTracks();
-    expect(allTracks).toHaveLength(9);
+    expect(allTracks).toHaveLength(12);
 
     let totalLoaded = 0;
     const seenTrackLessonPairs = new Set<string>();
@@ -95,7 +108,7 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
       totalLoaded += trackLessons;
     }
 
-    expect(totalLoaded).toBe(350);
+    expect(totalLoaded).toBe(414);
   });
 
   it("prepares Java 17 snippets and detects unbalanced syntax cleanly", () => {

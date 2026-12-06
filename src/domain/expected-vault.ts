@@ -292,44 +292,308 @@ export function getSemanticConceptClustersForRole(
   }
 }
 
+interface ProjectDomainEntity {
+  table: string;
+  endpoint: string;
+  field: string;
+  action: string;
+  uiItem: string;
+  badValue: string;
+}
+
+function getDomainEntity(projectNumber: number, trackName: string): ProjectDomainEntity {
+  const lower = trackName.toLowerCase();
+  if (lower.includes("fintrack") || lower.includes("wallet") || lower.includes("upi")) {
+    return {
+      table: "wallet_transfers",
+      endpoint: "/api/transfers",
+      field: "amountPaise",
+      action: "send UPI payment",
+      uiItem: "Transfer Amount",
+      badValue: "0 or negative ₹",
+    };
+  }
+  if (lower.includes("supportai") || lower.includes("rag")) {
+    return {
+      table: "knowledge_chunks",
+      endpoint: "/api/copilot/ask",
+      field: "question",
+      action: "ask support question",
+      uiItem: "Question Box",
+      badValue: "blank question or injected prompt",
+    };
+  }
+  if (lower.includes("medibook") || lower.includes("clinic")) {
+    return {
+      table: "appointments",
+      endpoint: "/api/bookings",
+      field: "slotId",
+      action: "book clinic slot",
+      uiItem: "Doctor Slot",
+      badValue: "already-booked slot or empty phone",
+    };
+  }
+  if (lower.includes("shieldml") || lower.includes("fraud")) {
+    return {
+      table: "risk_events",
+      endpoint: "/api/risk/score",
+      field: "txAmount",
+      action: "score transaction risk",
+      uiItem: "Risk Review Card",
+      badValue: "missing deviceId or negative amount",
+    };
+  }
+  if (lower.includes("edustream") || lower.includes("lms")) {
+    return {
+      table: "enrollments",
+      endpoint: "/api/lessons/complete",
+      field: "lessonId",
+      action: "mark lesson completed",
+      uiItem: "Complete Lesson Button",
+      badValue: "locked lessonId or blank studentId",
+    };
+  }
+  if (lower.includes("talentllm") || lower.includes("resume")) {
+    return {
+      table: "candidate_scores",
+      endpoint: "/api/resumes/match",
+      field: "resumeText",
+      action: "match candidate skills",
+      uiItem: "Resume Analyzer",
+      badValue: "empty resume text or oversized payload",
+    };
+  }
+  if (lower.includes("fleetops") || lower.includes("delivery")) {
+    return {
+      table: "shipments",
+      endpoint: "/api/shipments/status",
+      field: "otpCode",
+      action: "confirm package delivery",
+      uiItem: "Delivery Status Card",
+      badValue: "wrong OTP or missing trackingId",
+    };
+  }
+  if (lower.includes("docvault") || lower.includes("health")) {
+    return {
+      table: "medical_reports",
+      endpoint: "/api/reports/upload",
+      field: "fileSizeBytes",
+      action: "upload lab report securely",
+      uiItem: "Report Uploader",
+      badValue: "corrupt file type or >10MB file",
+    };
+  }
+  if (lower.includes("eventpass") || lower.includes("ticketing")) {
+    return {
+      table: "seat_holds",
+      endpoint: "/api/tickets/reserve",
+      field: "seatCount",
+      action: "reserve event seats",
+      uiItem: "Seat Picker",
+      badValue: "0 seats or expired 10-min hold",
+    };
+  }
+  return {
+    table: projectNumber <= 10 ? "cart_items" : "orders",
+    endpoint: "/api/orders",
+    field: "qty",
+    action: "place product order",
+    uiItem: "Buy Button",
+    badValue: "0 qty or sold-out stock",
+  };
+}
+
 /**
- * Generates a realistic, plain-English Expected Result preview tailored to the role & task.
+ * Generates a realistic, plain-English 4-bullet action guide + simple explanation
+ * matched specifically to the current Project, Sprint, Role, and Day topic.
+ */
+export function buildPlainEnglishTaskGuide(params: {
+  projectNumber: number;
+  sprintNumber: number;
+  workingDay: number;
+  roleId: RoleId;
+  focus: string;
+  trackName: string;
+  scenario: string;
+  coreLearning?: string;
+  friendlyToolLabel: string;
+}): {
+  plainEnglishSummary: string;
+  bulletPoints: string[];
+} {
+  const {
+    projectNumber,
+    sprintNumber,
+    workingDay,
+    roleId,
+    focus,
+    trackName,
+    scenario,
+    friendlyToolLabel,
+  } = params;
+  const e = getDomainEntity(projectNumber, trackName);
+  const sprintPhaseNote =
+    sprintNumber === 1
+      ? "Sprint 1 focuses on clean basics so the main feature works smoothly."
+      : sprintNumber === 2
+        ? `Sprint 2 protects users from common mistakes (like ${e.badValue}).`
+        : sprintNumber === 3
+          ? "Sprint 3 connects screens, server APIs, and database tables together cleanly."
+          : sprintNumber === 4
+            ? "Sprint 4 adds speed, automated checks, and security protection."
+            : "Sprint 5 prepares the project for heavy real-world traffic and safe launch.";
+
+  const plainEnglishSummary =
+    `What we're doing today (Sprint ${sprintNumber}/5 · Day ${workingDay}): Work on "${focus}" for ${trackName}. ` +
+    `Why users need it: ${scenario} (${sprintPhaseNote})`;
+
+  let b1 = `Focus on "${focus}" for ${trackName} when a user tries to ${e.action}.`;
+  let b2 = `Stop bad inputs early (like ${e.badValue}) so the app shows a helpful message instead of crashing.`;
+  let b3 = `Try this flow in ${friendlyToolLabel} to see how ${e.endpoint} and ${e.table} behave cleanly.`;
+  let b4 = `Write or paste your clear answer below covering both normal success and what happens on mistakes.`;
+
+  switch (roleId) {
+    case "ba":
+      b1 = `Write simple yes/no business rules for "${focus}" inside ${trackName} (how ${e.action} should work step by step).`;
+      b2 = `Add an explicit rule showing what happens when someone sends ${e.badValue}.`;
+      b3 = `List what is included in Sprint ${sprintNumber} and what stays out of scope so engineers stay focused.`;
+      break;
+    case "po":
+      b1 = `Write a clear User Story for "${focus}" explaining who benefits when they ${e.action} in ${trackName}.`;
+      b2 = `Write clear Acceptance Criteria ("When a user does X -> Y happens") for normal success and ${e.badValue}.`;
+      b3 = `Prioritize the rule that stops users from losing data or hitting confusing screens on Sprint ${sprintNumber}.`;
+      break;
+    case "ui_ux":
+      b1 = `Describe the clean layout for "${e.uiItem}" (${focus}) across both a 360px phone and a laptop screen.`;
+      b2 = `Include all screen states clearly: Loading indicator, Empty screen message, and Red error box for ${e.badValue}.`;
+      b3 = `Use ${friendlyToolLabel} to make sure buttons are big enough to tap and text stays clear in Dark & Light themes.`;
+      break;
+    case "designer":
+      b1 = `Define the API request and JSON reply shape for ${e.endpoint} (${focus} in Sprint ${sprintNumber}).`;
+      b2 = `Include required fields (such as \`${e.field}\`) and status numbers: \`200/201\` on success and \`400/404/409\` on ${e.badValue}.`;
+      b3 = `Check in ${friendlyToolLabel} that Frontend, Backend, and Database (${e.table}) agree on exact field names.`;
+      break;
+    case "scrum_master":
+      b1 = `Check Sprint ${sprintNumber} progress for "${focus}" across BA, Design, Dev, and QA in ${trackName}.`;
+      b2 = `Spot any blocker early (for example Dev waiting on API shape or QA waiting on staging test data).`;
+      b3 = `Write clear daily ownership and next steps so Day ${workingDay} finishes without delaying testers.`;
+      break;
+    case "frontend":
+      b1 = `Build/update the React UI logic for "${e.uiItem}" (${focus}) in ${trackName}.`;
+      b2 = `Lock the submit button while waiting (disable double-clicks) and show a friendly red alert if ${e.badValue} occurs.`;
+      b3 = `Make sure the screen works smoothly on 375px phones and passes the UI preview check in ${friendlyToolLabel}.`;
+      break;
+    case "backend":
+      b1 = `Write server handler code for ${e.endpoint} focused on "${focus}" (Sprint ${sprintNumber} Day ${workingDay}).`;
+      b2 = `Validate \`${e.field}\` at the top so ${e.badValue} stops immediately with HTTP 400 JSON error (never a 500 crash).`;
+      b3 = `Save valid data safely into \`${e.table}\` and verify HTTP 200/201 vs 400 responses in ${friendlyToolLabel}.`;
+      break;
+    case "data_eng":
+      b1 = `Write clean PostgreSQL SQL for \`${e.table}\` focused on "${focus}" (Sprint ${sprintNumber} Day ${workingDay}).`;
+      b2 = `Protect data quality with strict column rules (\`PRIMARY KEY\`, \`NOT NULL\`, \`CHECK\`) against ${e.badValue}.`;
+      b3 = `Run queries in ${friendlyToolLabel} and use indexes cleanly when filtering or sorting large tables.`;
+      break;
+    case "security":
+      b1 = `Inspect ${e.endpoint} for "${focus}" in ${trackName} (Sprint ${sprintNumber}) to find security gaps.`;
+      b2 = `Ensure login identity comes strictly from the verified server session (never URL parameters) and reject unauthorized calls with 401/403.`;
+      b3 = `Confirm safe SQL parameters, input cleaning, and no leaked passwords/tokens in ${friendlyToolLabel}.`;
+      break;
+    case "manual_qa":
+      b1 = `Test "${focus}" in ${trackName} first on the Happy Path (valid ${e.action} saves cleanly).`;
+      b2 = `Try breaking "${e.uiItem}" with ${e.badValue}, rapid double-clicks, and slow network on mobile width.`;
+      b3 = `Write clear Expected vs Actual test steps in ${friendlyToolLabel} so developers can reproduce any issue fast.`;
+      break;
+    case "auto_qa":
+      b1 = `Write automated test checks for "${focus}" verifying ${e.uiItem} and ${e.endpoint} end-to-end.`;
+      b2 = `Include negative assertions confirming ${e.badValue} cleanly displays an error banner or HTTP 400 instead of crashing.`;
+      b3 = `Use clear button/label selectors in ${friendlyToolLabel} so tests stay green reliably on every push.`;
+      break;
+    case "test_lead":
+      b1 = `Review Sprint ${sprintNumber} Day ${workingDay} test coverage for "${focus}" in ${trackName}.`;
+      b2 = `Verify both valid flow tests and negative checks (${e.badValue}, mobile layout, double-click safety) are complete.`;
+      b3 = `Check QA board & ${friendlyToolLabel} for zero blocking P0/P1 bugs before giving release Go / No-Go sign-off.`;
+      break;
+    case "devops":
+      b1 = `Configure CI/CD & server checks for "${focus}" in ${trackName} (Sprint ${sprintNumber} Day ${workingDay}).`;
+      b2 = `Verify build, unit tests, '/api/health', and secret environment variables fail fast on bad config.`;
+      b3 = `Keep a clean rollback plan in ${friendlyToolLabel} so any broken deploy can be undone safely in seconds.`;
+      break;
+    case "prod_ops":
+      b1 = `Inspect staging/production stability for "${focus}" in ${trackName} (Sprint ${sprintNumber} Day ${workingDay}).`;
+      b2 = `Watch HTTP 5xx error rates, latency spikes, and /api/health database checks to catch user issues early.`;
+      b3 = `Log root cause and safe rollback/mitigation steps clearly using ${friendlyToolLabel}.`;
+      break;
+  }
+
+  return {
+    plainEnglishSummary,
+    bulletPoints: [b1, b2, b3, b4],
+  };
+}
+
+/**
+ * Generates a realistic, task-specific Expected Result preview tailored cleanly
+ * to the exact Project, Sprint difficulty, Role, and Working Day topic.
  */
 export function buildExpectedResultExample(
   projectNumber: number,
   roleId: RoleId,
   focus: string,
-  trackName: string
+  trackName: string,
+  sprintNumber = 1,
+  workingDay = 1
 ): string {
+  const e = getDomainEntity(projectNumber, trackName);
+  const tag = `P${projectNumber} S${sprintNumber} D${workingDay} · ${focus}`;
+  const isAdvanced = sprintNumber >= 4 || projectNumber >= 41;
+
   switch (roleId) {
-    case "backend":
-      return `export async function POST(req: Request) {\n  const body = await req.json();\n  if (!body?.id || Number(body.qty) <= 0) {\n    return Response.json({ error: "Invalid qty" }, { status: 400 });\n  }\n  // Project ${projectNumber} (${trackName}): ${focus}\n  return Response.json({ ok: true, saved: true }, { status: 201 });\n}`;
-    case "frontend":
-      return `export function ActionButton({ stock, onSubmit }) {\n  const [loading, setLoading] = useState(false);\n  const [error, setError] = useState("");\n  // Prevent double-clicks and disable button cleanly when out of stock\n  return (\n    <button disabled={loading || stock <= 0} onClick={handleClick}>\n      {stock <= 0 ? "Out of Stock" : loading ? "Saving..." : "Confirm Order"}\n    </button>\n  );\n}`;
-    case "data_eng":
-      return `CREATE TABLE order_items (\n  id TEXT PRIMARY KEY,\n  product_id TEXT NOT NULL REFERENCES products(id),\n  qty INTEGER NOT NULL CHECK (qty > 0)\n);\nCREATE INDEX idx_order_product ON order_items(product_id);`;
+    case "backend": {
+      if (workingDay % 3 === 1) {
+        return `// ${tag} (${trackName})\nexport async function POST(req: Request) {\n  const body = await req.json();\n  const val = Number(body?.${e.field});\n  if (!body || !Number.isFinite(val) || val <= 0) {\n    return Response.json({ error: "Invalid ${e.field}: blocked ${e.badValue}" }, { status: 400 });\n  }\n  return Response.json({ ok: true, table: "${e.table}", sprint: ${sprintNumber} }, { status: 201 });\n}`;
+      }
+      if (workingDay % 3 === 2) {
+        return `// ${tag} (${trackName})\nexport async function GET(req: Request) {\n  const url = new URL(req.url);\n  const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") ?? 10)));\n  // Fetch safely from ${e.table} without full-table scan\n  return Response.json({ ok: true, items: [], limit, endpoint: "${e.endpoint}" }, { status: 200 });\n}`;
+      }
+      return `// ${tag} (${trackName})\n// Safe guard & idempotent check for ${e.action}\nexport async function PATCH(req: Request) {\n  const { id, version } = await req.json();\n  if (!id) return Response.json({ error: "Missing record id" }, { status: 400 });\n  // ${isAdvanced ? "Atomic update WHERE version = $2 prevents race bugs" : "Reject empty fields cleanly with HTTP 400"}\n  return Response.json({ ok: true, id, updated: true }, { status: 200 });\n}`;
+    }
+    case "frontend": {
+      if (workingDay % 2 === 1) {
+        return `// ${tag} (${trackName})\nexport function TaskScreen({ initialBusy = false }: { initialBusy?: boolean }) {\n  const [loading, setLoading] = useState(initialBusy);\n  const [error, setError] = useState<string | null>(null);\n  async function handleAction() {\n    if (loading) return; // Block double-clicks\n    setLoading(true); setError(null);\n    const res = await fetch("${e.endpoint}", { method: "POST" });\n    if (!res.ok) setError("Could not ${e.action}. Please check ${e.badValue}.");\n    setLoading(false);\n  }\n  return (\n    <div>\n      {error && <p role="alert">{error}</p>}\n      <button disabled={loading} onClick={handleAction}>{loading ? "Saving..." : "${e.uiItem}"}</button>\n    </div>\n  );\n}`;
+      }
+      return `// ${tag} (${trackName})\nexport function DataStateList({ items, isLoading }: { items: string[]; isLoading: boolean }) {\n  if (isLoading) return <p>Loading ${e.uiItem}...</p>;\n  if (items.length === 0) return <p>No items found yet — try updating your filter.</p>;\n  return <ul>{items.map((x) => <li key={x}>{x}</li>)}</ul>;\n}`;
+    }
+    case "data_eng": {
+      if (workingDay === 1 || workingDay === 2 || sprintNumber === 1) {
+        return `-- ${tag} (${trackName})\nCREATE TABLE IF NOT EXISTS ${e.table} (\n  id TEXT PRIMARY KEY,\n  user_id TEXT NOT NULL,\n  ${e.field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)} INTEGER NOT NULL CHECK (${e.field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)} > 0),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);`;
+      }
+      if (workingDay % 2 === 1) {
+        return `-- ${tag} (${trackName})\nCREATE INDEX IF NOT EXISTS idx_${e.table}_user_created\n  ON ${e.table} (user_id, created_at DESC);\n-- Verifies fast Index Scan instead of slow sequential table scan\nEXPLAIN ANALYZE SELECT id, created_at FROM ${e.table} WHERE user_id = $1 LIMIT 20;`;
+      }
+      return `-- ${tag} (${trackName})\nSELECT user_id, COUNT(*) AS total_records\nFROM ${e.table}\nWHERE created_at >= NOW() - INTERVAL '7 days'\nGROUP BY user_id\nORDER BY total_records DESC\nLIMIT 25;`;
+    }
     case "manual_qa":
-      return `Test Case (${trackName} — ${focus}):\n1. Valid Flow: Select in-stock item (qty 1) and submit -> Expect confirmation saved and 200 OK.\n2. Negative Flow: Enter qty 0 or blank email -> Expect red validation warning, no page crash, and submit blocked cleanly.\n3. Mobile Check: Open at 360px phone width -> No horizontal scroll overflow.`;
+      return `Manual QA Test Matrix (${tag}):\n1. Happy Path: Perform "${e.action}" with valid input -> Expect HTTP 200/201 and saved record in ${e.uiItem}.\n2. Negative Case: Test ${e.badValue} -> Expect action blocked, helpful warning shown, no 500 crash.\n3. Concurrency & Mobile: Double-tap "${e.uiItem}" fast on 375px screen -> Expect single submission only & 0 horizontal cutoff.`;
     case "auto_qa":
-      return `test("${focus} blocks invalid 0 quantity", async ({ page }) => {\n  await page.getByLabel("Qty").fill("0");\n  await page.getByRole("button", { name: "Submit" }).click();\n  await expect(page.getByText(/invalid|error/i)).toBeVisible();\n});`;
+      return `// Automated Test (${tag} · ${trackName})\ntest("${focus} safely validates and blocks bad input", async ({ page }) => {\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n  // Confirm HTTP 400 / friendly error shown when ${e.badValue} is submitted\n  await expect(page.getByRole("alert")).toBeVisible();\n});`;
     case "designer":
-      return `Endpoint: POST /api/orders\nRequest: { productId: string, qty: number }\nResponses:\n- 201 Created: { ok: true, orderId: "ord_101" }\n- 400 Bad Request: { error: "Quantity must be greater than 0" }\n- 409 Conflict: { error: "Item is out of stock" }`;
+      return `API Contract (${tag} · ${trackName}):\n- Method & Path: POST ${e.endpoint}\n- Request JSON: { "${e.field}": "valid_value", "userId": "from_session" }\n- Success Reply: 200 OK / 201 Created -> { ok: true, id: "rec_101" }\n- Error Replies: 400 Bad Request (when ${e.badValue}), 409 Conflict (duplicate request)`;
     case "ui_ux":
-      return `Layout Plan (${trackName}):\n- Desktop & Mobile 360px: Single-column form cards with >= 44px tap targets and 0px horizontal overflow.\n- States: Show skeleton loader while fetching, disabled button while saving, empty state message when 0 rows match, and high-contrast red banner on API errors.`;
+      return `UI/UX Screen Plan (${tag} · ${trackName}):\n- Desktop (1440px) & Phone (360px): Place "${e.uiItem}" cleanly inside one stacked card with >=44px tap targets and 0px sideways scroll.\n- Visual States:\n  1. Loading -> Disabled button ("Saving...") so users cannot double-click.\n  2. Empty -> Friendly message explaining what to do next.\n  3. Error -> High-contrast alert box explaining how to fix ${e.badValue}.`;
     case "security":
-      return `Security Checklist (${trackName}):\n1. Verify signed session cookie on server (never trust userId in query/body — return 401/403 otherwise).\n2. Sanitize text inputs & enforce parameterized queries to block XSS/SQL injection.\n3. Apply per-account rate limiting and mask passwordHash from API JSON.`;
+      return `Security Checklist (${tag} · ${trackName}):\n1. Identity Check: Read user identity ONLY from signed server session cookie for ${e.endpoint}; return 403 on ?userId tampering.\n2. Input Guard: Validate \`${e.field}\` and use parameterized SQL ($1) on \`${e.table}\` to prevent injection/XSS.\n3. Data & Rate Shield: Mask private fields from JSON responses and block rapid brute-force calls with HTTP 429.`;
     case "devops":
-      return `CI/CD Pipeline:\njobs:\n  verify_and_deploy:\n    steps:\n      - run: npm run lint && npm test && npm run build\n      - run: curl -f https://staging.roleloop.in/api/health # Expect 200 OK\n      # Rollback: redeploy previous green image tag if /api/health or 5xx check fails`;
+      return `# DevOps CI/CD Gate (${tag} · ${trackName})\njobs:\n  verify_release:\n    steps:\n      - run: npm run lint && npm test && npm run build\n      - run: curl -f https://staging.roleloop.in/api/health # Requires 200 OK\n      # Safety Rule: Auto-stop rollout & rollback to previous green release if 5xx rises`;
     case "prod_ops":
-      return `Production Release Check (${trackName}):\n1. Staging build passed and GET /api/health returns 200 OK with database reachable.\n2. Monitor logs and latency for 15 minutes after release — confirm 0 spike in 5xx errors.\n3. Rollback plan ready: revert deployment alias if error rate exceeds threshold.`;
+      return `SRE Health & Incident Runbook (${tag} · ${trackName}):\n1. Live Check: Confirm GET /api/health returns 200 OK and ${e.endpoint} p95 latency stays fast.\n2. Error Watch: Inspect logs & alerts for 15 mins after deploy — verify zero 5xx spike from ${e.badValue}.\n3. Quick Recovery: Roll back deployment alias immediately if error budget drops before fixing root cause.`;
     case "ba":
-      return `Business Rules (${trackName} — ${focus}):\n- Rule 1 (Normal Flow): Customer selects a valid item with stock >= 1 and receives confirmation cleanly.\n- Rule 2 (Negative Scope): Reject 0 or negative quantity with a clear alert; coupons and taxes calculate in strict order.\n- Out of Scope: Manual offline billing edits remain excluded from this release.`;
+      return `Business Rules (${tag} · ${trackName}):\n- Rule 1 (Normal User): When user sends valid data to "${e.action}", save cleanly and confirm on screen.\n- Rule 2 (Error Rule): If input has ${e.badValue}, block save cleanly and display plain error wording.\n- Scope Note: Focus strictly on Sprint ${sprintNumber} goal ("${focus}"); defer non-essential extras cleanly.`;
     case "po":
-      return `User Story (${trackName} — ${focus}):\n- Goal: As a customer, I want clear status & instant feedback so I never buy unavailable items by mistake.\n- Acceptance Criteria:\n  1. When item is available and details are valid, system saves the action cleanly and confirms on screen.\n  2. When stock is 0, input is blank, or session expires, block the order cleanly, keep cart items safe, and show a clear error alert.`;
+      return `User Story & Acceptance Criteria (${tag} · ${trackName}):\n- Goal: As a user of ${trackName}, I want "${focus}" to work clearly when I ${e.action} so I make zero mistakes.\n- Acceptance Criteria:\n  1. Given valid data, When user submits "${e.uiItem}", Then ${e.endpoint} saves cleanly and shows success confirmation.\n  2. Given ${e.badValue}, When user submits, Then system blocks the action safely and shows a clear error message.`;
     case "scrum_master":
-      return `Daily Squad Update (${trackName}):\n- Completed: API schema and core rules finished cleanly.\n- Blocker Check: UI was waiting on HTTP 400 error shape — unblocked today by syncing API doc with Frontend.\n- Sprint Health: Zero carryover risk; all tickets moving to QA review on schedule.`;
+      return `Sprint Sync & Unblock Plan (${tag} · ${trackName}):\n- Sprint ${sprintNumber} Focus: Keep "${focus}" moving smoothly between Design, Code, and QA.\n- Blocker Guard: If ${e.endpoint} or test data isn't ready yet, share a clean sample contract immediately so Frontend & QA keep working.\n- Today's Target: Complete Day ${workingDay} review cleanly with zero hidden blockers.`;
     case "test_lead":
-      return `QA Release Sign-Off (${trackName}):\n- Manual & automated regression tests passed across desktop and 360px mobile.\n- Negative checks (blank input, 0 quantity, unauthorized access) verified.\n- Zero open P0/P1 bugs remain — Approved for staging deployment.`;
+      return `QA Sign-Off Gate (${tag} · ${trackName}):\n1. Verify "${focus}" passes happy path (${e.action}) AND failure path (${e.badValue}).\n2. Confirm automated CI tests & 375px phone layout check are 100% green.\n3. Sign-Off Decision: Approve only if zero P0/P1 bugs remain open on ${e.endpoint} / ${e.uiItem}.`;
   }
 }
 

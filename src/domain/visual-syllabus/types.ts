@@ -5,8 +5,11 @@ export type VisualTrackId =
   | "java"
   | "python"
   | "sysdesign"
-  | "backend"
+  | "web"
   | "js_react"
+  | "backend"
+  | "git"
+  | "qa_security"
   | "devops"
   | "ml"
   | "llm";
@@ -241,6 +244,9 @@ export interface SysDesignVisualLesson {
 export type AppliedDomainKind =
   | "backend"
   | "js_react"
+  | "web"
+  | "git"
+  | "qa_security"
   | "devops"
   | "tools"
   | "ml"
@@ -271,7 +277,7 @@ export interface AppliedVisualLesson {
   id: string;
   moduleNumber: number;
   title: string;
-  codeLang: "javascript" | "python" | "typescript" | "yaml";
+  codeLang: "javascript" | "python" | "typescript" | "yaml" | "html" | "css" | "bash";
   runnableSnippet?: string;
   steps: AppliedStep[];
 }

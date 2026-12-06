@@ -4,6 +4,7 @@ export interface DetailedProjectSpec {
   name: string;
   subtitle: string;
   domain: string;
+  coreLearning: string;
   techStack: string[];
   realWorldScenario: string;
   keyDeliverable: string;
@@ -823,12 +824,22 @@ export function getDetailedProjectSpec(projectNumber: number): DetailedProjectSp
   const bucketList = mission.tiers[tier.bucket];
   const picked = bucketList[tierCycle % bucketList.length];
 
+  const coreLearningPrefix =
+    tier.difficulty === "Easy"
+      ? "Core Basics"
+      : tier.difficulty === "Intermediate"
+        ? "Real Feature Engineering"
+        : tier.difficulty === "Advanced"
+          ? "High-Scale & Security Mastery"
+          : "Production Architect & SRE";
+
   return {
     projectNumber: num,
     baseTrackId: mission.id,
     name: `${mission.baseName}: ${picked.sub}`,
     subtitle: picked.sub,
     domain: mission.domain,
+    coreLearning: `${coreLearningPrefix} (${picked.sub}): Learn how to ${picked.scenario.charAt(0).toLowerCase()}${picked.scenario.slice(1)}`,
     techStack: picked.stack,
     realWorldScenario: picked.scenario,
     keyDeliverable: picked.deliverable,

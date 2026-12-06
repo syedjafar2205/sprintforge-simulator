@@ -223,6 +223,23 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
+      const demoLockKey = `demo-auth:${ip}`;
+      if (await isPersistedAccountLocked(demoLockKey)) {
+        return NextResponse.json(
+          { error: "Too many incorrect demo password attempts. Wait 5 minutes." },
+          { status: 429 }
+        );
+      }
+      const expectedDemoPass = process.env.DEMO_INTERACTION_PASSWORD ?? "Demo1234";
+      const providedDemoPass = typeof body.password === "string" ? body.password : "";
+      if (!timingSafeSecretEquals(providedDemoPass, expectedDemoPass)) {
+        await recordPersistedFailedLogin(demoLockKey);
+        return NextResponse.json(
+          { error: "Invalid demo access password." },
+          { status: 401 }
+        );
+      }
+      await clearPersistedFailedLogins(demoLockKey);
       const targetId = body.userId === "u-real-demo" ? "u-real-demo" : "u-fe-1";
       let demo = await hydrateUserByIdFromPostgres(targetId);
       if (!demo) {

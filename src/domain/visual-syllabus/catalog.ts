@@ -20,22 +20,22 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
   {
     id: "java",
     name: "Java Zero to Hero",
-    pillLabel: "Java (95)",
+    pillLabel: "Java (99)",
     tagline:
-      "Start from zero (variables, loops, OOP, collections) through full interview algorithms with Java animations & live runner",
+      "Start from zero (variables, loops, OOP, collections, streams & threads) through full interview algorithms with Java animations & live runner",
     color: "blue",
-    moduleCount: 18,
-    lessonCount: 95,
+    moduleCount: 19,
+    lessonCount: 99,
   },
   {
     id: "python",
     name: "Python Zero to Hero",
-    pillLabel: "Python (94)",
+    pillLabel: "Python (98)",
     tagline:
-      "Start from zero (basics, lists, dicts, functions, OOP) through full interview algorithms with Python animations & live Pyodide",
+      "Start from zero (basics, lists, dicts, functions, OOP, decorators & async) through full interview algorithms with Python animations & live Pyodide",
     color: "yellow",
-    moduleCount: 18,
-    lessonCount: 94,
+    moduleCount: 19,
+    lessonCount: 98,
   },
   {
     id: "sysdesign",
@@ -48,54 +48,84 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 40,
   },
   {
-    id: "backend",
-    name: "Backend APIs (Java & Python)",
-    pillLabel: "Backend APIs (12)",
+    id: "web",
+    name: "HTML, CSS & Responsive Web UI",
+    pillLabel: "HTML & CSS (12)",
     tagline:
-      "Spring Boot & FastAPI request flows, JWT auth boundaries, ORM transactions & caching",
-    color: "orange",
-    moduleCount: 3,
-    lessonCount: 12,
-  },
-  {
-    id: "js_react",
-    name: "JavaScript, TypeScript & React",
-    pillLabel: "JS & React (16)",
-    tagline:
-      "Visual Event Loop, Type narrowing, React reconciliation & accessible async UI states",
-    color: "lavender",
-    moduleCount: 4,
-    lessonCount: 16,
-  },
-  {
-    id: "devops",
-    name: "DevOps, Docker & CI/CD",
-    pillLabel: "DevOps & CI (12)",
-    tagline:
-      "Multi-stage Docker builds, GitHub Actions gates, Sentry alerts & zero-downtime rollouts",
-    color: "acid",
-    moduleCount: 3,
-    lessonCount: 12,
-  },
-  {
-    id: "ml",
-    name: "Machine Learning Pipelines",
-    pillLabel: "Machine Learning (12)",
-    tagline:
-      "Feature matrices, gradient descent steps, precision/recall tradeoffs & drift detection",
+      "Semantic HTML tags, Flexbox & Grid layouts, mobile breakpoints, forms & accessible UI states",
     color: "pink",
     moduleCount: 3,
     lessonCount: 12,
   },
   {
-    id: "llm",
-    name: "LLMs, RAG & Agents",
-    pillLabel: "LLMs & RAG (12)",
+    id: "backend",
+    name: "Backend APIs (Java & Python)",
+    pillLabel: "Backend APIs (16)",
     tagline:
-      "Tokens, embeddings, vector retrieval, structured JSON schemas & guardrail pipelines",
-    color: "cyan",
+      "Spring Boot & FastAPI request flows, JWT auth boundaries, uploads, real-time & OpenAPI",
+    color: "orange",
+    moduleCount: 4,
+    lessonCount: 16,
+  },
+  {
+    id: "js_react",
+    name: "JavaScript, TypeScript & React",
+    pillLabel: "JS & React (20)",
+    tagline:
+      "Event Loop, Type narrowing, React reconciliation, Next.js App Router, custom hooks & Context",
+    color: "lavender",
+    moduleCount: 5,
+    lessonCount: 20,
+  },
+  {
+    id: "git",
+    name: "Git, GitHub & Team Workflow",
+    pillLabel: "Git & GitHub (12)",
+    tagline:
+      "Commits, branching, pull requests, safe conflict resolution, rebase/reset recovery & releases",
+    color: "mint",
     moduleCount: 3,
     lessonCount: 12,
+  },
+  {
+    id: "qa_security",
+    name: "QA Testing & App Security",
+    pillLabel: "QA & Security (12)",
+    tagline:
+      "Test pyramid, API assertions, Playwright E2E, XSS/CSRF/SQLi defense & rate-limit security",
+    color: "orange",
+    moduleCount: 3,
+    lessonCount: 12,
+  },
+  {
+    id: "devops",
+    name: "DevOps, Docker & CI/CD",
+    pillLabel: "DevOps & CI (16)",
+    tagline:
+      "Multi-stage Docker builds, GitHub Actions, Kubernetes autoscaling, Terraform & backups",
+    color: "acid",
+    moduleCount: 4,
+    lessonCount: 16,
+  },
+  {
+    id: "ml",
+    name: "Machine Learning Pipelines",
+    pillLabel: "Machine Learning (16)",
+    tagline:
+      "Feature matrices, neural networks, CNNs, batch vs live inference, drift & fairness checks",
+    color: "pink",
+    moduleCount: 4,
+    lessonCount: 16,
+  },
+  {
+    id: "llm",
+    name: "LLMs, RAG & Agents",
+    pillLabel: "LLMs & RAG (16)",
+    tagline:
+      "Attention, embeddings, RAG retrieval, MCP tool calling, chat memory & smart model routing",
+    color: "cyan",
+    moduleCount: 4,
+    lessonCount: 16,
   },
 ];
 
@@ -129,6 +159,17 @@ export function resolveLegacyTrackAndModule(
     defaultAlgoLang = "python";
   } else if (rawTrack === "tools") {
     trackId = "backend";
+  } else if (rawTrack === "html" || rawTrack === "css" || rawTrack === "web") {
+    trackId = "web";
+  } else if (rawTrack === "git" || rawTrack === "github") {
+    trackId = "git";
+  } else if (
+    rawTrack === "qa_security" ||
+    rawTrack === "qa" ||
+    rawTrack === "testing" ||
+    rawTrack === "security"
+  ) {
+    trackId = "qa_security";
   } else if (
     rawTrack === "sql" ||
     rawTrack === "sysdesign" ||
@@ -224,6 +265,12 @@ export async function loadVisualTrack(
     case "llm": {
       const m = await import("./applied-js-ai");
       return m.APPLIED_JS_AI_TRACKS[trackId] as VisualTrack<AnyVisualLesson>;
+    }
+    case "web":
+    case "git":
+    case "qa_security": {
+      const m = await import("./applied-web-git-qa");
+      return m.APPLIED_WEB_GIT_QA_TRACKS[trackId] as VisualTrack<AnyVisualLesson>;
     }
   }
 }

@@ -280,5 +280,27 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
     });
     expect(attackerOAuth.id).not.toBe("u-fe-1");
     expect(attackerOAuth.email).toBe("attacker@evil.test");
+
+    // 8. Interactive Demo login enforces server-side Demo1234 password without leaking secret
+    const badDemoRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "demo_login",
+        userId: "u-real-demo",
+        password: "WrongPass",
+      })
+    );
+    expect(badDemoRes.status).toBe(401);
+    const badDemoJson = (await badDemoRes.json()) as { error?: string };
+    expect(badDemoJson.error).not.toContain("Demo1234");
+
+    const okDemoRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "demo_login",
+        userId: "u-real-demo",
+        password: "Demo1234",
+      })
+    );
+    expect(okDemoRes.status).toBe(200);
+    expect(okDemoRes.headers.get("set-cookie")).toContain("roleloop_session=");
   });
 });

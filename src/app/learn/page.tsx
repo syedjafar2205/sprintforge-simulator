@@ -845,19 +845,34 @@ function LearningHubContent() {
           </Card>
         )}
 
-        {/* Compact 10-Track Pill Strip (eliminates tall vertical gap above lessons) */}
-        <div className="flex flex-wrap gap-1.5">
-          {ACADEMY_TRACKS.map((t) => (
-            <Button
-              key={t.id}
-              size="sm"
-              variant={trackId === t.id ? "primary" : "default"}
-              onClick={() => selectTrack(t.id)}
-              className="!h-8 !px-2.5 text-[11px] font-bold"
-            >
-              {t.name}
-            </Button>
-          ))}
+        {/* Balanced 10-Track Grid (2x5 on mobile/tablet, 5x2 full-width on desktop) */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+          {ACADEMY_TRACKS.map((t) => {
+            const pillLabels: Record<AcademyTrackId, string> = {
+              java: "Java & Spring Boot",
+              python: "Python & FastAPI",
+              sql: "SQL & PostgreSQL",
+              js_react: "JS, React & Next.js",
+              dsa: "DSA & Interviews",
+              ml: "ML & Data Science",
+              llm: "Gen-AI, LLMs & RAG",
+              tools: "Company Tools & Git",
+              sysdesign: "System Design (HLD/LLD)",
+              devops: "Cloud, Linux & DevOps",
+            };
+            return (
+              <Button
+                key={t.id}
+                size="sm"
+                title={t.name}
+                variant={trackId === t.id ? "primary" : "default"}
+                onClick={() => selectTrack(t.id)}
+                className="w-full justify-center text-center !h-9 !px-2 text-[11px] font-bold leading-tight"
+              >
+                {pillLabels[t.id] ?? t.name}
+              </Button>
+            );
+          })}
         </div>
 
         {/* Sticky Phase 1..10 + Track + 4 Topics Bar (stays pinned under 56px navbar on Mobile, Tablet & Desktop) */}

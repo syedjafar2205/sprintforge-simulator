@@ -212,9 +212,8 @@ export function AppShell({
   const sidebarContent = (
     <div className="flex h-full flex-col">
       <div className="h-[56px] px-3.5 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 shrink-0">
-        <Link href="/" className="flex items-center gap-2 no-underline min-w-0">
+        <Link href="/" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
           <RoleLoopBrand size={24} />
-          <span className="label text-[10px] truncate hidden sm:inline">100 Projects</span>
         </Link>
         <button
           type="button"

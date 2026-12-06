@@ -191,4 +191,29 @@ describe("Hidden expected-result evaluation engine", () => {
     });
     expect(goodStar.passed).toBe(true);
   });
+
+  it("rejects repeated-character nonsense and accepts semantic natural-English paraphrases", () => {
+    const junk = evaluateDailyTaskItem({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "po",
+      workingDay: 1,
+      taskSlot: 1,
+      submissionText: "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+    });
+    expect(junk.passed).toBe(false);
+    expect(junk.errors.some((e) => /meaningful|repeated/i.test(e))).toBe(true);
+
+    // Different words conveying the same PO goal + user scenario + expected verification
+    const semanticParaphrase = evaluateDailyTaskItem({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "po",
+      workingDay: 1,
+      taskSlot: 1,
+      submissionText:
+        "A shopper needs clear filter rules so empty search criteria shows a clean validation state, and matching catalog products appear with confirmation.",
+    });
+    expect(semanticParaphrase.passed).toBe(true);
+  });
 });

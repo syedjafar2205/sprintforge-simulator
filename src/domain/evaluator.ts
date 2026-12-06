@@ -353,8 +353,27 @@ export function evaluateSubmission(
 }
 
 /**
- * Evaluates a daily task submission (code, SQL query, test cases, or notes)
- * against the pre-saved hidden expected result in expected-vault.ts.
+ * Detects repetitive key-mashing or non-meaningful filler (e.g. "qqqqqqqqq..." or "< 4 words").
+ */
+export function detectNonsenseSubmission(rawText: string): string | null {
+  const trimmed = rawText.trim();
+  if (/(.)\1{6,}/.test(trimmed.replace(/\s+/g, ""))) {
+    return "Your answer contains repeated characters. Write real explanation or code in your own words.";
+  }
+  const uniqueChars = new Set(trimmed.toLowerCase().replace(/\s+/g, "")).size;
+  if (trimmed.length >= 15 && uniqueChars < 6) {
+    return "Your answer needs real sentence variety or code syntax rather than repeated characters.";
+  }
+  const tokens = trimmed.match(/[a-zA-Z0-9_]+/g) ?? [];
+  if (tokens.length < 4) {
+    return "Write a complete sentence or working code snippet (at least a few clear words or statements).";
+  }
+  return null;
+}
+
+/**
+ * Evaluates a daily task submission (code, SQL query, test cases, or everyday sentence)
+ * by checking semantic meaning / intent clusters + anti-gibberish + live SQL sandbox checks.
  */
 export function evaluateDailyTaskItem(params: {
   projectNumber: number;
@@ -378,25 +397,33 @@ export function evaluateDailyTaskItem(params: {
 
   if (text.length < spec.minLength) {
     errors.push(
-      `Submission is too short (${text.length} chars; expected at least ${spec.minLength} chars of real work).`
+      `Submission is too short (${text.length} chars; write at least ${spec.minLength} characters explaining or coding your answer).`
     );
     suggestions.push(
-      `Expand your ${spec.inputMode.replace("_", " ")} with complete, specific details.`
+      `Write your answer cleanly in plain English or working ${spec.inputMode.replace("_", " ")} steps.`
     );
   }
 
-  for (const rule of spec.requiredPatterns) {
-    if (!hasAny(text, rule.keywords)) {
-      errors.push(rule.explanation);
-      suggestions.push(rule.hint);
+  const nonsenseReason = detectNonsenseSubmission(text);
+  if (nonsenseReason) {
+    errors.push(nonsenseReason);
+    suggestions.push("Click Super Hint or See Expected Result to understand the goal, then type your own answer.");
+  }
+
+  if (!nonsenseReason) {
+    for (const rule of spec.requiredPatterns) {
+      if (!hasAny(text, rule.keywords)) {
+        errors.push(rule.explanation);
+        suggestions.push(rule.hint);
+      }
     }
   }
 
-  if (spec.inputMode === "sql" && text.length >= spec.minLength) {
+  if (spec.inputMode === "sql" && text.length >= spec.minLength && !nonsenseReason) {
     const sqlRes = executeSandboxSql(text);
     if (!sqlRes.ok && sqlRes.error) {
       errors.push(`SQL Execution Error: ${sqlRes.error}`);
-      suggestions.push("Fix the SQL syntax or table name and test in DB Studio (/tools?tool=db).");
+      suggestions.push("Fix the SQL syntax or table name and test in DB Studio (Company Tools -> DB Studio).");
     }
   }
 

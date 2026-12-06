@@ -50,13 +50,17 @@ export function RoleLoopLogo({
 export function RoleLoopWordmark({
   compact = false,
   className = "",
+  hideOnXs = false,
 }: {
   compact?: boolean;
   className?: string;
+  hideOnXs?: boolean;
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#fadd7c] font-sans font-black tracking-tight leading-none shrink-0 ${
+      className={`${
+        hideOnXs ? "hidden min-[420px]:inline-flex" : "inline-flex"
+      } items-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#fadd7c] font-sans font-black tracking-tight leading-none shrink-0 ${
         compact ? "px-1.5 py-1 text-xs" : "px-2 py-1 text-sm"
       } ${className}`}
     >
@@ -70,15 +74,17 @@ export function RoleLoopBrand({
   size = 24,
   compact = false,
   className = "",
+  hideWordmarkOnXs = false,
 }: {
   size?: number;
   compact?: boolean;
   className?: string;
+  hideWordmarkOnXs?: boolean;
 }) {
   return (
     <span className={`inline-flex items-center gap-1.5 sm:gap-2 shrink-0 ${className}`}>
       <RoleLoopLogo size={size} />
-      <RoleLoopWordmark compact={compact} />
+      <RoleLoopWordmark compact={compact} hideOnXs={hideWordmarkOnXs} />
     </span>
   );
 }

@@ -357,10 +357,14 @@ export function AppShell({
               className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
-              <RoleLoopBrand size={22} compact={!sidebarHidden} />
+              <RoleLoopBrand
+                size={22}
+                compact={!sidebarHidden}
+                hideWordmarkOnXs={Boolean(headerRight)}
+              />
             </Link>
             {activeRoleLabel && (
-              <Mark color={activeRoleColor} className="hidden md:inline-flex !text-[11px] !py-1 !px-2.5 whitespace-nowrap truncate max-w-[240px]">
+              <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[11px] !py-1 !px-2.5 whitespace-nowrap truncate max-w-[240px]">
                 {activeRoleLabel}
               </Mark>
             )}

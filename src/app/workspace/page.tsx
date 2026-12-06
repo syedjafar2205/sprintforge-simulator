@@ -4,7 +4,6 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertTriangle,
   BookOpen,
   CalendarDays,
   CheckCircle2,
@@ -12,11 +11,11 @@ import {
   Lock,
   Send,
   Sparkles,
+  X,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
-import { PlainEnglishDictionary } from "../../components/roleloop/PlainEnglishDictionary";
 import { ScreenLoaderCard, useScreenReady } from "../../components/roleloop/ScreenLoader";
-import { Button, Card, Input, Label, Mark } from "../../components/roleloop/ui";
+import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
 import { runHiddenUnitTestsAsync } from "../../domain/code-runner";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
@@ -144,7 +143,6 @@ function StrictRoleDailyWorkspaceContent() {
   const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
 
   useScreenReady(Boolean(data || loadError), "Loading your role workspace...");
-  const [selectedSubItemId, setSelectedSubItemId] = useState<string | null>(null);
   const [activeGroupId, setActiveGroupId] = useState("group-alpha");
   const [activeSprintId, setActiveSprintId] = useState("sp-group-alpha-1");
   const [notes, setNotes] = useState("");
@@ -155,7 +153,6 @@ function StrictRoleDailyWorkspaceContent() {
     allPassed: boolean;
     summary: string;
   } | null>(null);
-  const [prUrl, setPrUrl] = useState("");
   const [evalResult, setEvalResult] = useState<{
     passed: boolean;
     score: number;
@@ -163,6 +160,7 @@ function StrictRoleDailyWorkspaceContent() {
     suggestions: string[];
   } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [pasteBlockedMsg, setPasteBlockedMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [viewTab, setViewTab] = useState<
     "daily" | "standups" | "chat" | "interview" | "roadmap"
@@ -174,22 +172,9 @@ function StrictRoleDailyWorkspaceContent() {
     "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
   const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
-  const [toolState, setToolState] = useState<{
-    jiraCol?: string;
-    jiraPriority?: string;
-    jiraPoints?: number;
-    jiraAcChecked?: boolean[];
-    cmsLocale?: string;
-    cmsStatus?: string;
-    prApproved?: boolean;
-    prMerged?: boolean;
-    sentryResolved?: boolean;
-    sqlStatements?: string[];
-  } | null>(null);
-  const [toolImportHint, setToolImportHint] = useState<string | null>(null);
-  const [beginnerGuideDismissed, setBeginnerGuideDismissed] = useState(false);
   const [showFastTrack, setShowFastTrack] = useState(false);
   const [superHintOpen, setSuperHintOpen] = useState(false);
+  const [expectedModalOpen, setExpectedModalOpen] = useState(false);
 
   useEffect(() => {
     const t = searchParams.get("tab");
@@ -207,16 +192,12 @@ function StrictRoleDailyWorkspaceContent() {
 
   const selectTaskAndDefaultSubItem = useCallback((task: DailyTask | null) => {
     setSelectedTask(task);
-    setSelectedSubItemId(
-      task?.subItems.find((si) => si.status !== "completed")?.id ??
-        task?.subItems[0]?.id ??
-        null
-    );
+    setPasteBlockedMsg(null);
+    setExpectedModalOpen(false);
   }, []);
 
   const loadWorkspace = useCallback(async () => {
     setLoadError(null);
-    let currentUserId = "";
     try {
       const res = await fetch("/api/daily");
       if (res.status === 401 || res.status === 403) {
@@ -229,7 +210,6 @@ function StrictRoleDailyWorkspaceContent() {
         return;
       }
       const json = (await res.json()) as DailyWorkspacePayload;
-      currentUserId = json.user.id;
       setData(json);
       const firstActionable =
         json.dailyState.missedTasks[0] ??
@@ -260,24 +240,6 @@ function StrictRoleDailyWorkspaceContent() {
           gJson.sprints?.[0]?.id ??
           `sp-${resolvedGroupId}-1`;
         setActiveSprintId(spId);
-      }
-      const tRes = await fetch("/api/tools/state");
-      if (tRes.ok) {
-        const tJson = (await tRes.json()) as {
-          workspace?: {
-            jiraCol?: string;
-            jiraPriority?: string;
-            jiraPoints?: number;
-            jiraAcChecked?: boolean[];
-            cmsLocale?: string;
-            cmsStatus?: string;
-            prApproved?: boolean;
-            prMerged?: boolean;
-            sentryResolved?: boolean;
-            sqlStatements?: string[];
-          };
-        };
-        setToolState(tJson.workspace ?? null);
       }
     } catch {
       setLoadError("Network error while loading your workspace.");
@@ -312,7 +274,6 @@ function StrictRoleDailyWorkspaceContent() {
     roleDef,
     dailyState,
     roadmap,
-    liveEvent,
     canChooseRole,
     rolesCoveredCount,
   } = data;
@@ -320,51 +281,43 @@ function StrictRoleDailyWorkspaceContent() {
     tierFilter === "all"
       ? roadmap
       : roadmap.filter((r) => r.difficulty === tierFilter);
-  const activeSubItem =
-    selectedTask?.subItems.find((si) => si.id === selectedSubItemId) ??
-    selectedTask?.subItems[0] ??
-    null;
+  const primarySubItem = selectedTask?.subItems[0] ?? null;
 
-  const activeSlot = activeSubItem?.id.match(/-t([1-4])$/)?.[1] ?? "1";
   const showCodeOrSqlEditor =
-    activeSlot === "1" &&
-    (progress.roleId === "frontend" ||
-      progress.roleId === "backend" ||
-      progress.roleId === "data_eng" ||
-      progress.roleId === "auto_qa" ||
-      progress.roleId === "devops");
+    progress.roleId === "frontend" ||
+    progress.roleId === "backend" ||
+    progress.roleId === "data_eng" ||
+    progress.roleId === "auto_qa" ||
+    progress.roleId === "devops";
 
   const editorLabel =
-    activeSlot === "4"
-      ? "Write Your Interview STAR Summary (Situation, Task, Action, Result)"
-      : activeSlot === "2"
-        ? "Write Edge-Case & Failure Handling"
-        : activeSlot === "3"
-          ? "Write Verification Evidence (Expected vs Actual / Status Codes)"
-          : progress.roleId === "data_eng"
-            ? "Write SQL Query / Schema Migration"
-            : progress.roleId === "manual_qa"
-              ? "Write Test Cases (Steps -> Expected -> Actual)"
-              : showCodeOrSqlEditor
-                ? `Write Your ${roleDef.name} Code / Config`
-                : `Write Your ${roleDef.name} Deliverable`;
+    progress.roleId === "data_eng"
+      ? "Write Your SQL Query / Schema Code"
+      : showCodeOrSqlEditor
+        ? `Write Your ${roleDef.name} Code / Solution`
+        : `Write Your ${roleDef.name} Work`;
 
   const editorPlaceholder =
-    activeSlot === "4"
-      ? "Situation: ... Task: ... Action: ... Result: ..."
-      : activeSlot === "2"
-        ? "Handle null/empty input, 0 value, timeout, or 400/404 error..."
-        : activeSlot === "3"
-          ? "Expected: 200 OK with JSON... Actual: Verified 200 OK & 400 on invalid input..."
-          : progress.roleId === "data_eng"
-            ? "CREATE TABLE products (id UUID PRIMARY KEY, ...);\nCREATE INDEX idx_products_cat ON products(category);"
-            : progress.roleId === "manual_qa"
-              ? "Step 1: Enter 0 stock -> Expected: Disabled button -> Actual: Passed"
-              : progress.roleId === "backend"
-                ? "export async function GET(req: Request) {\n  if (!id) return Response.json({ error: 'Invalid' }, { status: 400 });\n  return Response.json({ ok: true }, { status: 200 });\n}"
-                : `Write your ${roleDef.name} work here...`;
+    progress.roleId === "data_eng"
+      ? "CREATE TABLE products (id UUID PRIMARY KEY, ...);\nCREATE INDEX idx_products_cat ON products(category);"
+      : progress.roleId === "manual_qa"
+        ? "Write steps + expected & actual results (type directly — copy/paste is disabled)..."
+        : `Type your solution clearly in your own words or code (copy/paste is disabled)...`;
 
-  const isBeginnerGuidedMode = progress.projectNumber <= 2;
+  const taskBullets: string[] =
+    selectedTask?.bulletPoints && selectedTask.bulletPoints.length >= 4
+      ? selectedTask.bulletPoints.slice(0, 4)
+      : selectedTask
+        ? [
+            `Goal: Complete "${selectedTask.title.replace(/^Day \d+:\s*/i, "")}" for ${projectTrack.name} as the ${roleDef.name}.`,
+            `Safety Check: Handle blank inputs, invalid/zero values, and error cases cleanly so users never hit silent crashes.`,
+            `Try the Tool: Open ${getFriendlyToolLabel(progress.roleId)} above to test real screens, APIs, or queries first.`,
+            `Write & Submit: Type your solution cleanly in the workspace below (copy/paste is disabled so you build real skill).`,
+          ]
+        : [];
+
+  const expectedResultText =
+    selectedTask?.expectedResultExample ?? primarySubItem?.exampleFormat ?? "";
 
   async function handleSubmitTask(e: React.FormEvent) {
     e.preventDefault();
@@ -372,12 +325,13 @@ function StrictRoleDailyWorkspaceContent() {
     setBusy(true);
     setEvalResult(null);
     setBannerMsg(null);
+    setPasteBlockedMsg(null);
 
     try {
       let computedCiStatus: "passed" | "failed" | "not_required" = "passed";
       let runtimeRunCount = ideSyncCount;
 
-      if (showCodeOrSqlEditor && activeSlot === "1" && !ideTestStatus?.allPassed) {
+      if (showCodeOrSqlEditor && !ideTestStatus?.allPassed) {
         const trimmed = notes.trim();
         const looksLikeCode =
           /\bfunction\b|\bexport\b|\bdef\b|\bCREATE\b|\bSELECT\b|=>|<button/i.test(trimmed);
@@ -402,10 +356,10 @@ function StrictRoleDailyWorkspaceContent() {
             computedCiStatus = "failed";
             setEvalResult({
               passed: false,
-              score: Math.round((passCnt / Math.max(1, autoTests.length)) * 100),
+              score: 0,
               errors: autoTests.filter((t) => !t.passed).map((t) => `${t.name}: ${t.detail}`),
               suggestions: [
-                "Fix the failing unit/boundary test checks above or click 'Run Hidden Unit Tests' in the Mini-IDE.",
+                "Review the expected result pattern and fix the failing checks in your code above.",
               ],
             });
             setBusy(false);
@@ -421,7 +375,6 @@ function StrictRoleDailyWorkspaceContent() {
           action: "submit",
           userId: user.id,
           taskId: selectedTask.id,
-          subItemId: selectedSubItemId ?? undefined,
           ciStatus: computedCiStatus,
           payload: (() => {
             const total = Math.max(1, pastedChars + typedChars);
@@ -432,9 +385,7 @@ function StrictRoleDailyWorkspaceContent() {
               runCount: runtimeRunCount,
               pasteRatioPct,
             };
-            return prUrl.trim()
-              ? { prUrl: prUrl.trim(), notes, telemetry }
-              : { notes, telemetry };
+            return { notes, telemetry };
           })(),
         }),
       });
@@ -461,7 +412,6 @@ function StrictRoleDailyWorkspaceContent() {
         setData(body.workspace);
         if (body.evaluation?.passed) {
           setNotes("");
-          setPrUrl("");
           setPastedChars(0);
           setTypedChars(0);
           setIdeSyncCount(0);
@@ -572,74 +522,37 @@ function StrictRoleDailyWorkspaceContent() {
       <div className="space-y-6">
         {viewTab !== "roadmap" && (
           <>
-            {/* Strict Role & Project Header */}
-            <Card variant="accent" accentColor={roleDef.color} className="p-4 sm:p-6 space-y-2.5 sm:space-y-3">
-              {data.examHoliday?.paused && (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
-                  Semester Exam Pause Active ({data.examHoliday.reason}) — Missed-day penalties are paused so you can focus cleanly on exams.
-                </div>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                <Mark color="surface">Project {progress.projectNumber} / 100</Mark>
-                <Mark color={projectTrack.color}>{projectTrack.difficulty}</Mark>
-                <Mark color="yellow">Sprint {progress.sprintNumber} / 5 (2 Weeks)</Mark>
-                <Mark color="acid">
-                  Day {dailyState.currentCalendarDay} / 14 · Sat/Sun Off
-                </Mark>
-                <Mark color="lavender">
-                  Roles Covered: {rolesCoveredCount} / 14
-                </Mark>
+            {data.examHoliday?.paused && (
+              <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
+                Semester Exam Pause Active ({data.examHoliday.reason}) — Missed-day penalties are paused so you can focus cleanly on exams.
               </div>
-              <h1 className="display text-2xl sm:text-3xl">
-                {projectTrack.name} — {roleDef.name} Workspace
-              </h1>
-              {projectTrack.realWorldScenario && (
-                <p className="text-xs sm:text-sm font-bold text-[var(--ink)]">
-                  Today&apos;s Product Goal: {projectTrack.realWorldScenario}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-                <p>
-                  {canChooseRole && !user.isSandboxTester ? (
-                    <>
-                      All 14 company roles completed! You can now pick any role
-                      you want for Projects 15–100.
-                    </>
-                  ) : (
-                    <>
-                      Focused MNC Seat: right now you handle{" "}
-                      <strong>{roleDef.name}</strong> tickets while 13 teammates
-                      handle the other stages ({" "}
-                      <Link href="/flow" className="underline font-bold text-[var(--ink)]">
-                        see how all 14 roles connect
-                      </Link>
-                      ).
-                    </>
-                  )}
-                </p>
+            )}
+
+            {/* Slim Single-Line Sprint Context Bar (No Tall Banner) */}
+            <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <Mark color="surface">Project {progress.projectNumber}/100</Mark>
+                <Mark color="yellow">Sprint {progress.sprintNumber}/5</Mark>
+                <Mark color={roleDef.color}>{roleDef.name}</Mark>
+                <span className="font-bold text-[var(--ink-2)] truncate">
+                  {projectTrack.name}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Link href="/flow" className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  Team Delivery Flow
+                </Link>
                 {progress.projectNumber < 41 && (
                   <button
                     type="button"
                     onClick={() => setShowFastTrack((v) => !v)}
-                    className="text-xs font-extrabold underline text-[var(--ink)] shrink-0"
+                    className="font-extrabold underline text-[var(--ink)] text-left"
                   >
-                    {showFastTrack ? "Hide Skip-Basics Check" : "Already experienced? Skip Basics ->"}
+                    {showFastTrack ? "Hide Skip Check" : "Already experienced? Skip Basics ->"}
                   </button>
                 )}
               </div>
-              {(projectTrack.techStack?.length ?? 0) > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {projectTrack.techStack!.map((tech) => (
-                    <span
-                      key={tech}
-                      className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-mono font-extrabold"
-                    >
-                      {tech}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </Card>
+            </div>
 
             {showFastTrack && (
               <PlacementFastTrackCard
@@ -957,26 +870,23 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
           </div>
         ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left (Sticky beneath 4-tab bar): Clean 2-Card Sprint Navigator */}
-          <div className="lg:col-span-4 min-w-0 space-y-4 lg:sticky lg:top-[132px]">
-            {/* 1. Today's Work (+ Catch Up Past Days only if needed) */}
-            <Card className="p-4 space-y-3">
+        <div className="space-y-4">
+          {/* Compact Top Control Bar (Today's Work + 14-Day Calendar + Tool/Concept Links) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <Card className="lg:col-span-5 p-3.5 space-y-2.5 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-2">
                 <Label>Today&apos;s Work (Day {dailyState.currentCalendarDay})</Label>
-                <Mark color="surface" className="!text-[10px]">
-                  {isBeginnerGuidedMode ? "Guided" : "Independent"}
-                </Mark>
+                <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
+                  Roles Covered: {rolesCoveredCount}/14
+                </span>
               </div>
               {dailyState.isTodayWeekend ? (
-                <Card variant="flat" className="p-3.5 bg-[var(--paper-2)] space-y-1">
-                  <p className="text-sm font-extrabold">
-                    Weekend Off (Saturday / Sunday)
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-xs">
+                  <p className="font-extrabold">Weekend Off (Saturday / Sunday)</p>
+                  <p className="text-[var(--ink-2)] mt-0.5">
+                    Pick any past open day in the calendar to review or catch up.
                   </p>
-                  <p className="text-xs text-[var(--ink-2)]">
-                    No new task today. You can click any past day in the calendar below to review or catch up.
-                  </p>
-                </Card>
+                </div>
               ) : dailyState.todayTask ? (
                 <button
                   type="button"
@@ -984,13 +894,13 @@ function StrictRoleDailyWorkspaceContent() {
                     selectTaskAndDefaultSubItem(dailyState.todayTask);
                     setEvalResult(null);
                   }}
-                  className={`card-flat press w-full text-left p-3.5 space-y-1.5 ${
+                  className={`card-flat press w-full text-left p-2.5 space-y-1 ${
                     selectedTask?.id === dailyState.todayTask.id
                       ? "!bg-[var(--yellow)] !text-[#111]"
                       : ""
                   }`}
                 >
-                  <div className="flex justify-between items-center">
+                  <div className="flex items-center justify-between gap-2">
                     <Mark
                       color={
                         dailyState.todayTask.status === "completed"
@@ -1004,19 +914,19 @@ function StrictRoleDailyWorkspaceContent() {
                         : "ACTIVE TODAY"}
                     </Mark>
                   </div>
-                  <p className="text-sm font-extrabold">
+                  <p className="text-xs sm:text-sm font-extrabold leading-snug">
                     {dailyState.todayTask.title}
                   </p>
                 </button>
               ) : null}
 
               {dailyState.missedTasks.length > 0 && (
-                <div className="pt-2.5 border-t border-[var(--line-soft)] space-y-1.5">
+                <div className="pt-2 border-t border-[var(--line-soft)] space-y-1.5">
                   <span className="inline-flex items-center gap-1 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
                     <CalendarDays className="h-3 w-3" />
                     Catch Up Open Days ({dailyState.missedTasks.length})
                   </span>
-                  <div className="space-y-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     {dailyState.missedTasks.map((t) => (
                       <button
                         key={t.id}
@@ -1025,7 +935,7 @@ function StrictRoleDailyWorkspaceContent() {
                           selectTaskAndDefaultSubItem(t);
                           setEvalResult(null);
                         }}
-                        className={`w-full rounded-[var(--r-sm)] border border-[var(--ink)] px-2.5 py-1.5 text-left text-xs font-bold transition-colors ${
+                        className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-1 text-[11px] font-bold transition-colors ${
                           selectedTask?.id === t.id
                             ? "bg-[var(--yellow)] text-[#111]"
                             : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
@@ -1039,18 +949,32 @@ function StrictRoleDailyWorkspaceContent() {
               )}
             </Card>
 
-            {/* 2. Clean 14-Day Sprint Calendar + Single Helpful Learn Link */}
-            <Card variant="flat" className="p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <Label>14-Day Sprint Calendar</Label>
-                <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
-                  {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
-                </span>
+            <Card variant="flat" className="lg:col-span-7 p-3.5 space-y-2.5 flex flex-col justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Label>14-Day Sprint Calendar</Label>
+                  <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
+                    {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Link
+                    href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                    className="btn press !h-7 !px-2.5 text-[11px]"
+                  >
+                    Open {getFriendlyToolLabel(progress.roleId)}
+                  </Link>
+                  <Link
+                    href={getLearnLinkForRole(progress.roleId)}
+                    className="btn press btn-primary !h-7 !px-2.5 text-[11px]"
+                  >
+                    <BookOpen className="h-3 w-3" />
+                    Open {roleDef.shortLabel} Guide
+                  </Link>
+                </div>
               </div>
-              <p className="text-[11px] text-[var(--ink-2)]">
-                Pick today or any unlocked day. New days unlock one per login (Sat/Sun off).
-              </p>
-              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono">
+
+              <div className="grid grid-cols-7 lg:[grid-template-columns:repeat(14,minmax(0,1fr))] gap-1 text-center text-[10px] font-mono">
                 {Array.from({ length: 14 }, (_, idx) => {
                   const d = idx + 1;
                   const isWknd = d === 6 || d === 7 || d === 13 || d === 14;
@@ -1109,461 +1033,217 @@ function StrictRoleDailyWorkspaceContent() {
                   );
                 })}
               </div>
-              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-bold text-[var(--ink-2)]">
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--yellow)]" />
-                  Today
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--acid)]" />
-                  Done
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--coral)]" />
-                  Missed
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-[var(--ink-3)] bg-[var(--paper-2)] opacity-70" />
-                  Locked
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 pt-1">
-                <Link
-                  href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
-                  className="btn press w-full !h-8 text-xs"
-                >
-                  Open {getFriendlyToolLabel(progress.roleId)}
-                </Link>
-                <Link
-                  href={getLearnLinkForRole(progress.roleId)}
-                  className="btn press btn-primary w-full !h-8 text-xs"
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  Need Concept Help? Open {roleDef.shortLabel} Guide
-                </Link>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-[var(--ink-2)]">
+                <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--yellow)]" />
+                    Today
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--acid)]" />
+                    Done
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--coral)]" />
+                    Missed
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-[var(--ink-3)] bg-[var(--paper-2)] opacity-70" />
+                    Locked
+                  </span>
+                </div>
+                <span className="hidden sm:inline">Mon–Fri active · Sat/Sun off</span>
               </div>
             </Card>
           </div>
 
-          {/* Right: Active Task Submission & Super Hint */}
-          <div className="lg:col-span-8 min-w-0">
-            {selectedTask ? (
-              <Card className="p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap gap-2">
-                      <Mark color={roleDef.color}>{roleDef.name}</Mark>
-                      <Mark color="surface">
-                        Calendar Day {selectedTask.calendarDay} / 14
-                      </Mark>
-                      <Mark
-                        color={
-                          selectedTask.status === "completed"
-                            ? "acid"
-                            : selectedTask.calendarDay === dailyState.currentCalendarDay
-                              ? "yellow"
-                              : "surface"
-                        }
-                      >
-                        {selectedTask.status === "completed"
-                          ? "Completed ✓"
+          {/* Full-Width Focused Task Workspace */}
+          {selectedTask ? (
+            <Card className="p-4 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap gap-2">
+                    <Mark color={roleDef.color}>{roleDef.name}</Mark>
+                    <Mark color="surface">
+                      Calendar Day {selectedTask.calendarDay} / 14
+                    </Mark>
+                    <Mark
+                      color={
+                        selectedTask.status === "completed"
+                          ? "acid"
                           : selectedTask.calendarDay === dailyState.currentCalendarDay
-                            ? "Today's Active Task"
-                            : "Open Task (Catch Up)"}
-                      </Mark>
-                    </div>
-                    <h2 className="headline text-2xl">{selectedTask.title}</h2>
-                    <p className="text-sm text-[var(--ink-2)]">
-                      {selectedTask.description}
-                    </p>
+                            ? "yellow"
+                            : "surface"
+                      }
+                    >
+                      {selectedTask.status === "completed"
+                        ? "Completed ✓"
+                        : selectedTask.calendarDay === dailyState.currentCalendarDay
+                          ? "Today's Active Task"
+                          : "Open Task (Catch Up)"}
+                    </Mark>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {selectedTask.calendarDay !== dailyState.currentCalendarDay &&
-                      dailyState.todayTask && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="accent"
-                          accentColor="yellow"
-                          onClick={() => {
-                            selectTaskAndDefaultSubItem(dailyState.todayTask);
-                            setEvalResult(null);
-                          }}
-                        >
-                          Jump to Today (D{dailyState.currentCalendarDay})
-                        </Button>
-                      )}
+                  <h2 className="headline text-xl sm:text-2xl">{selectedTask.title}</h2>
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)]">
+                    {selectedTask.description}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {selectedTask.calendarDay !== dailyState.currentCalendarDay &&
+                    dailyState.todayTask && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="accent"
+                        accentColor="yellow"
+                        onClick={() => {
+                          selectTaskAndDefaultSubItem(dailyState.todayTask);
+                          setEvalResult(null);
+                        }}
+                      >
+                        Jump to Today (D{dailyState.currentCalendarDay})
+                      </Button>
+                    )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    accentColor="yellow"
+                    onClick={() => setSuperHintOpen(true)}
+                    className="!h-9 text-xs shrink-0"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Super Hint (Animation + Result)
+                  </Button>
+                </div>
+              </div>
+
+              {/* Clean 4-Bullet Plain-English Task Brief */}
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 sm:p-4 space-y-2">
+                <Label>What You Need to Do</Label>
+                <ul className="list-disc pl-5 text-xs sm:text-sm space-y-1.5 text-[var(--ink)] leading-relaxed">
+                  {taskBullets.map((bullet) => (
+                    <li key={bullet}>{bullet}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Expected Result Evaluation Feedback (No % Score) */}
+              {evalResult && !evalResult.passed && (
+                <Card variant="accent" accentColor="coral" className="p-4 space-y-2.5">
+                  <Label>Expected Result Not Matching</Label>
+                  <ul className="list-disc pl-4 text-xs space-y-1 font-bold">
+                    {evalResult.errors.map((err) => (
+                      <li key={err}>{err}</li>
+                    ))}
+                  </ul>
+                  {evalResult.suggestions.length > 0 && (
+                    <ul className="list-disc pl-4 text-xs space-y-0.5 text-[var(--ink)]">
+                      {evalResult.suggestions.map((sug) => (
+                        <li key={sug}>{sug}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="pt-1 flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       size="sm"
-                      variant="accent"
-                      accentColor="yellow"
-                      onClick={() => setSuperHintOpen(true)}
-                      className="!h-9 text-xs shrink-0"
+                      variant="default"
+                      onClick={() => setExpectedModalOpen(true)}
+                      className="!h-8 text-xs bg-white text-[#111]"
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Super Hint (Animation + Result)
+                      <BookOpen className="h-3.5 w-3.5" />
+                      Click to See Expected Result
                     </Button>
                   </div>
-                </div>
+                </Card>
+              )}
 
-                {/* Live Company Incident / Bug / Slack Alert */}
-                {liveEvent && (
-                  <Card
-                    variant="accent"
-                    accentColor={
-                      liveEvent.severity === "P0_PROD"
-                        ? "coral"
-                        : liveEvent.severity === "P1_BUG"
-                          ? "orange"
-                          : "cyan"
-                    }
-                    className="p-4 space-y-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Mark color="surface">{liveEvent.severity}</Mark>
-                        <span className="label text-[10px]">
-                          From: {liveEvent.sender}
-                        </span>
-                      </div>
-                      <span className="label text-[10px]">
-                        LIVE REAL-TIME SCENARIO
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-extrabold">{liveEvent.title}</h3>
-                    <p className="text-xs text-[var(--ink-2)]">
-                      {liveEvent.message}
-                    </p>
-                    <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2.5 text-[11px] font-mono whitespace-pre-wrap">
-                      {liveEvent.artifactSnippet}
-                    </pre>
-                  </Card>
-                )}
+              {evalResult && evalResult.passed && (
+                <Card variant="accent" accentColor="acid" className="p-3.5 text-xs sm:text-sm font-extrabold text-[#111]">
+                  Expected Result Matched — Day completed!
+                </Card>
+              )}
 
-                {/* 4 Interview-Ready Learnings */}
-                {selectedTask.learnings.length > 0 && (
-                  <Card variant="flat" className="p-4 space-y-2.5 bg-[var(--paper-2)]">
-                    <Label className="flex items-center gap-1.5">
-                      <BookOpen className="h-3.5 w-3.5" />
-                      1. Understand Today&apos;s Work (Basic &rarr; Advanced)
-                    </Label>
-                    <ul className="list-disc pl-4 text-xs space-y-1.5 text-[var(--ink-2)]">
-                      {selectedTask.learnings.map((l) => (
-                        <li key={l}>{l}</li>
-                      ))}
-                    </ul>
-                    <PlainEnglishDictionary
-                      sourceText={`${selectedTask.title} ${selectedTask.description} ${liveEvent?.message ?? ""} ${selectedTask.learnings.join(" ")}`}
-                      heading="Simple Words Helper (Terms in Today's Task)"
-                    />
-                  </Card>
-                )}
-
-                {/* 4 Daily Tasks Checklist */}
-                {selectedTask.subItems.length > 0 && (
-                  <div className="space-y-2">
-                    <Label>
-                      2. Your 4 Tasks Today (Finish All 4 to Complete Day {selectedTask.calendarDay})
-                    </Label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {selectedTask.subItems.map((si) => {
-                        const isPicked = selectedSubItemId === si.id;
-                        return (
-                          <button
-                            key={si.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedSubItemId(si.id);
-                              setEvalResult(null);
-                            }}
-                            className={`card-flat press text-left p-3 space-y-1 ${
-                              si.status === "completed"
-                                ? "!bg-[var(--acid)] !text-[#111]"
-                                : isPicked
-                                  ? "!bg-[var(--yellow)] !text-[#111]"
-                                  : ""
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-extrabold">
-                                {si.label}
-                              </span>
-                              {si.status === "completed" && (
-                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                              )}
-                            </div>
-                            <p className="text-[11px] text-[var(--ink-2)]">
-                              {si.promptHint}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
+              {/* Completed State OR Clean Single Code/Answer Submission Window */}
+              {selectedTask.status === "completed" ? (
+                <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[#111]">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span className="text-xs sm:text-sm font-extrabold">
+                      Day {selectedTask.calendarDay} Completed &amp; Verified
+                    </span>
                   </div>
-                )}
-
-                {/* Compact Day-1 Beginner Helper Strip */}
-                {progress.projectNumber === 1 &&
-                  dailyState.completedTasks.length === 0 &&
-                  !beginnerGuideDismissed && (
-                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-3.5 py-2.5 text-[#111] flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-extrabold">
-                        Quick Start: 1. Read the task guide above &rarr; 2. Pick Task 1–4 &rarr; 3. Fill &amp; Submit your answer below.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setBeginnerGuideDismissed(true)}
-                        className="text-xs font-black underline shrink-0"
-                      >
-                        Got it
-                      </button>
-                    </div>
-                  )}
-
-                {/* Clear Step-by-Step Task Brief + Beginner Guided Hints (Projects 1-2 / First 10 Sprints) */}
-                {activeSubItem && (
-                  <Card variant="flat" className="p-4 space-y-3 border-2 border-[var(--ink)] bg-[var(--surface)]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Label>How to Complete: {activeSubItem.label}</Label>
-                      {isBeginnerGuidedMode && (
-                        <Mark color="yellow" className="text-[10px]">
-                          Guided Hint Mode · Sprint {progress.sprintNumber}/5 (Projects 1–2)
-                        </Mark>
-                      )}
-                    </div>
-                    {isBeginnerGuidedMode && (
-                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs space-y-1">
-                        <p className="font-extrabold text-[var(--ink)]">
-                          Plain-English Explanation &amp; Hint:
-                        </p>
-                        <p className="text-[var(--ink-2)] leading-relaxed">
-                          {activeSlot === "1"
-                            ? `Write your ${roleDef.name} solution for "${selectedTask.title}" in simple, concrete steps (mention real field names, URL paths, status codes like 200/400, or test rules—not vague guesses).`
-                            : activeSlot === "2"
-                              ? "Think like an impatient real user: what happens if someone submits blank text, quantity 0, clicks Pay twice quickly, or loses Wi-Fi? Write your exact safe guard."
-                              : activeSlot === "3"
-                                ? "Try your fix inside Company Tools (Postman / DB Studio / Figma / Jira / Sentry) and write down Expected Output vs What Actually Happened."
-                                : "Put today's work into 2–3 clear human sentences (Situation -> Action -> Result) so you can explain it confidently in real job interviews."}
-                        </p>
-                      </div>
-                    )}
-                    <ol className="list-decimal pl-4 text-xs space-y-1 text-[var(--ink)]">
-                      {(activeSubItem.steps ?? []).map((st) => (
-                        <li key={st}>{st}</li>
-                      ))}
-                    </ol>
-                    {activeSubItem.exampleFormat && (
-                      <div className="pt-1">
-                        <span className="label text-[10px]">Example Expected Format:</span>
-                        <pre className="mt-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 text-[11px] font-mono whitespace-pre-wrap">
-                          {activeSubItem.exampleFormat}
-                        </pre>
-                      </div>
-                    )}
-                  </Card>
-                )}
-
-                {evalResult && !evalResult.passed && (
-                  <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
-                    <Label>
-                      Not Matched With Expected Result ({evalResult.score}%)
-                    </Label>
-                    <p className="text-xs font-extrabold">Explanation:</p>
-                    <ul className="list-disc pl-4 text-xs space-y-0.5 font-bold">
-                      {evalResult.errors.map((err) => (
-                        <li key={err}>{err}</li>
-                      ))}
-                    </ul>
-                    <div className="pt-2 border-t border-[var(--ink)]">
-                      <p className="text-xs font-extrabold">Hint to Fix:</p>
-                      <ul className="list-disc pl-4 text-xs space-y-0.5">
-                        {evalResult.suggestions.map((sug) => (
-                          <li key={sug}>{sug}</li>
-                        ))}
-                      </ul>
-                      <div className="pt-2">
-                        <Link
-                          href={getLearnLinkForRole(progress.roleId)}
-                          className="btn press !h-7 text-[11px] bg-white text-[#111]"
-                        >
-                          <BookOpen className="h-3 w-3" />
-                          Review {roleDef.shortLabel} Concept in Academy &rarr;
-                        </Link>
-                      </div>
-                    </div>
-                  </Card>
-                )}
-
-                {evalResult && evalResult.passed && (
-                  <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">
-                    Matched Expected Result (100%) — Task completed!
-                  </Card>
-                )}
-
-                {showCodeOrSqlEditor && activeSlot === "1" && (
-                  <MiniIdePanel
-                    roleId={progress.roleId}
-                    projectSlug={projectTrack.id}
-                    onSyncToSubmission={(ideCode, idePrUrl) => {
-                      setNotes(ideCode);
-                      setIdeSyncCount((c) => c + 1);
-                      if (idePrUrl) setPrUrl(idePrUrl);
-                    }}
-                    onTestsUpdated={(allPassed, summary) => {
-                      setIdeSyncCount((c) => c + 1);
-                      setIdeTestStatus({ allPassed, summary });
-                    }}
-                  />
-                )}
-                {showCodeOrSqlEditor && activeSlot === "1" && ideTestStatus && (
-                  <div
-                    className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-1.5 text-xs font-extrabold ${
-                      ideTestStatus.allPassed
-                        ? "bg-[var(--acid)] text-[#111]"
-                        : "bg-[var(--coral)] text-[#111]"
-                    }`}
-                  >
-                    Live Code Gate: {ideTestStatus.summary}
-                  </div>
-                )}
-
-                {selectedTask.status === "completed" || activeSubItem?.status === "completed" ? (
-                  <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[#111]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span className="text-xs font-extrabold">
-                          {selectedTask.status === "completed"
-                            ? `Day ${selectedTask.calendarDay} Completed & Verified`
-                            : `Completed Step: ${activeSubItem?.label}`}
-                        </span>
-                      </div>
-                      {selectedTask.status !== "completed" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="default"
-                          onClick={() => {
-                            const nextPending = selectedTask.subItems.find(
-                              (si) => si.status !== "completed"
-                            );
-                            if (nextPending) {
-                              setSelectedSubItemId(nextPending.id);
-                              setEvalResult(null);
-                            }
-                          }}
-                        >
-                          Next Pending Task &rarr;
-                        </Button>
-                      )}
-                    </div>
-                    {(() => {
-                      const savedNotes =
-                        typeof activeSubItem?.submittedPayload?.notes === "string"
-                          ? activeSubItem.submittedPayload.notes
-                          : typeof selectedTask.submittedPayload?.notes === "string"
-                            ? selectedTask.submittedPayload.notes
-                            : null;
-                      const savedPrUrl =
-                        typeof activeSubItem?.submittedPayload?.prUrl === "string"
-                          ? activeSubItem.submittedPayload.prUrl
-                          : typeof selectedTask.submittedPayload?.prUrl === "string"
-                            ? selectedTask.submittedPayload.prUrl
-                            : null;
-                      return (
-                        <div className="space-y-1.5">
-                          {savedPrUrl && (
-                            <p className="text-xs font-bold break-all">
-                              PR / Link: {savedPrUrl}
+                  {(() => {
+                    const savedNotes =
+                      typeof selectedTask.submittedPayload?.notes === "string"
+                        ? selectedTask.submittedPayload.notes
+                        : typeof primarySubItem?.submittedPayload?.notes === "string"
+                          ? primarySubItem.submittedPayload.notes
+                          : null;
+                    return (
+                      <div className="space-y-2">
+                        {savedNotes && (
+                          <div>
+                            <p className="text-[11px] font-extrabold uppercase tracking-wide">
+                              Your Submitted Work:
                             </p>
-                          )}
-                          {savedNotes && (
-                            <div>
-                              <p className="text-[11px] font-extrabold uppercase tracking-wide">
-                                Your Submitted Work:
-                              </p>
-                              <pre className="mt-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#111]">
-                                {savedNotes}
-                              </pre>
-                            </div>
-                          )}
-                          {selectedTask.status === "completed" &&
-                            selectedTask.calendarDay === dailyState.currentCalendarDay && (
-                              <p className="text-xs font-bold">
-                                {dailyState.lockedCount > 0
-                                  ? `Great work! Come back on your next login day to unlock Day ${
-                                      dailyState.currentCalendarDay + 1
-                                    }, or click any previous day in the calendar to review.`
-                                  : "Sprint complete!"}
-                              </p>
-                            )}
-                        </div>
-                      );
-                    })()}
-                  </Card>
-                ) : (
-                <form onSubmit={handleSubmitTask} className="space-y-4">
-                  {showCodeOrSqlEditor && activeSlot === "1" && progress.roleId !== "data_eng" && (
-                    <div className="space-y-1">
-                      <Label htmlFor="daily-pr">Pull Request Link (Optional)</Label>
-                      <Input
-                        id="daily-pr"
-                        placeholder="https://github.com/org/repo/pull/12"
-                        value={prUrl}
-                        onChange={(e) => setPrUrl(e.target.value)}
-                      />
-                    </div>
-                  )}
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Label htmlFor="daily-notes">{editorLabel}</Label>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="accent"
-                          accentColor="yellow"
-                          onClick={() => setSuperHintOpen(true)}
-                        >
-                          <Sparkles className="h-3.5 w-3.5" />
-                          Super Hint
-                        </Button>
-                        {toolState && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="default"
-                            onClick={() => {
-                              const acDone = (toolState.jiraAcChecked ?? []).filter(Boolean).length;
-                              const acTotal = Math.max(3, (toolState.jiraAcChecked ?? []).length);
-                              const ticketKey = `${projectTrack.id.toUpperCase()}-P${progress.projectNumber}S${progress.sprintNumber}`;
-                              const proofLines = [
-                                `[MNC Workbench Evidence · ${ticketKey}]`,
-                                `- Jira: ${(toolState.jiraCol ?? "in_progress").toUpperCase()} (${acDone}/${acTotal} AC checked, ${toolState.jiraPoints ?? 3} pts, ${toolState.jiraPriority ?? "P1 High"})`,
-                                `- GitHub PR: ${toolState.prMerged ? "Merged" : toolState.prApproved ? "Approved & CI Passed" : "Ready for Review"}`,
-                                `- PostgreSQL Studio: ${toolState.sqlStatements?.length ?? 0} persisted SQL changes`,
-                                `- Contentful CMS: ${toolState.cmsStatus ?? "Draft"} (${toolState.cmsLocale ?? "en-IN"}) · Sentry: ${toolState.sentryResolved ? "P0 Resolved" : "Monitored"}`,
-                              ].join("\n");
-                              setNotes((prev) =>
-                                prev.trim() ? `${prev.trim()}\n\n${proofLines}` : proofLines
-                              );
-                              if (showCodeOrSqlEditor && !prUrl.trim()) {
-                                setPrUrl(`https://github.com/roleloop/${projectTrack.id}/pull/142`);
-                              }
-                              setToolImportHint("Synced live MNC Tooling proof into your submission!");
-                            }}
-                          >
-                            Import Tool Proof
-                          </Button>
+                            <pre className="mt-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#111]">
+                              {savedNotes}
+                            </pre>
+                          </div>
+                        )}
+                        {selectedTask.calendarDay === dailyState.currentCalendarDay && (
+                          <p className="text-xs font-bold">
+                            {dailyState.lockedCount > 0
+                              ? `Great work! Come back on your next login day to unlock Day ${
+                                  dailyState.currentCalendarDay + 1
+                                }, or click any previous day in the calendar to review.`
+                              : "Sprint complete!"}
+                          </p>
                         )}
                       </div>
+                    );
+                  })()}
+                </Card>
+              ) : (
+                <form noValidate onSubmit={handleSubmitTask} className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label htmlFor="daily-notes">{editorLabel}</Label>
+                    <span className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-2)]">
+                      <Lock className="h-3 w-3" />
+                      Copy &amp; paste disabled · Type your own work
+                    </span>
+                  </div>
+
+                  {pasteBlockedMsg && (
+                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
+                      {pasteBlockedMsg}
                     </div>
-                    {toolImportHint && (
-                      <p className="text-[11px] font-bold text-[var(--success)]">
-                        {toolImportHint}
-                      </p>
-                    )}
+                  )}
+
+                  {showCodeOrSqlEditor ? (
+                    <MiniIdePanel
+                      editorId="daily-notes"
+                      roleId={progress.roleId}
+                      projectSlug={projectTrack.id}
+                      disablePaste
+                      onPasteBlocked={() =>
+                        setPasteBlockedMsg(
+                          "Copy & paste is disabled — type the solution in your own code to build real engineering skill."
+                        )
+                      }
+                      onActiveCodeChange={(ideCode) => {
+                        setNotes(ideCode);
+                        setTypedChars((t) => t + 1);
+                      }}
+                      onTestsUpdated={(allPassed, summary) => {
+                        setIdeSyncCount((c) => c + 1);
+                        setIdeTestStatus({ allPassed, summary });
+                      }}
+                    />
+                  ) : (
                     <textarea
                       id="daily-notes"
                       rows={6}
@@ -1576,18 +1256,16 @@ function StrictRoleDailyWorkspaceContent() {
                         setNotes(e.target.value);
                       }}
                       onPaste={(e) => {
-                        const text = e.clipboardData?.getData("text") ?? "";
-                        if (text.length > 0) {
-                          setPastedChars((p) => p + text.length);
-                        }
+                        e.preventDefault();
+                        setPasteBlockedMsg(
+                          "Copy & paste is disabled — read the task and type your answer clearly in your own words."
+                        );
                       }}
                       placeholder={editorPlaceholder}
-                      className={`w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm ${
-                        showCodeOrSqlEditor ? "font-mono text-xs" : ""
-                      }`}
-                      required
+                      className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
                     />
-                  </div>
+                  )}
+
                   <Button
                     type="submit"
                     variant="primary"
@@ -1596,27 +1274,26 @@ function StrictRoleDailyWorkspaceContent() {
                     className="w-full"
                   >
                     <Send className="h-4 w-4" />
-                    {busy ? "Evaluating..." : "Submit & Evaluate Against Expected Result"}
+                    {busy ? "Evaluating..." : "Submit Work"}
                   </Button>
                 </form>
-                )}
-              </Card>
-            ) : (
-              <Card className="p-8 text-center space-y-3">
-                <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />
-                <h2 className="headline text-2xl">
-                  All Available Work Completed!
-                </h2>
-                <p className="text-sm text-[var(--ink-2)]">
-                  {dailyState.lockedCount > 0
-                    ? `Come back on your next login day to unlock Day ${
-                        dailyState.currentCalendarDay + 1
-                      }.`
-                    : "Sprint complete!"}
-                </p>
-              </Card>
-            )}
-          </div>
+              )}
+            </Card>
+          ) : (
+            <Card className="p-8 text-center space-y-3">
+              <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />
+              <h2 className="headline text-2xl">
+                All Available Work Completed!
+              </h2>
+              <p className="text-sm text-[var(--ink-2)]">
+                {dailyState.lockedCount > 0
+                  ? `Come back on your next login day to unlock Day ${
+                      dailyState.currentCalendarDay + 1
+                    }.`
+                  : "Sprint complete!"}
+              </p>
+            </Card>
+          )}
         </div>
         )}
       </div>
@@ -1628,12 +1305,74 @@ function StrictRoleDailyWorkspaceContent() {
         roleName={roleDef.name}
         projectName={projectTrack.name}
         taskTitle={selectedTask?.title ?? `Day ${dailyState.currentCalendarDay} Task`}
-        activeSubItem={activeSubItem}
-        onUseStarter={(starter) => {
-          setNotes(starter);
-          setToolImportHint("Starter structure loaded below — customize it with your own values!");
-        }}
+        activeSubItem={primarySubItem}
+        expectedResultExample={expectedResultText}
       />
+
+      {expectedModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-5 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Expected Result Reference"
+          onClick={() => setExpectedModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--sh)] overflow-hidden my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+              <div className="flex items-center gap-2 min-w-0">
+                <BookOpen className="h-4 w-4 shrink-0" />
+                <span className="headline text-base sm:text-lg truncate">
+                  Expected Result Guide
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[#111] bg-white px-2 py-0.5 text-[10px] font-bold shrink-0">
+                  <Lock className="h-2.5 w-2.5" />
+                  Copy Disabled
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpectedModalOpen(false)}
+                className="btn press !h-8 !w-8 !p-0 bg-white text-[#111]"
+                aria-label="Close Expected Result"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div
+              className="p-4 sm:p-5 space-y-3 select-none"
+              style={{ userSelect: "none", WebkitUserSelect: "none" }}
+              onCopy={(e) => e.preventDefault()}
+              onCut={(e) => e.preventDefault()}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              <p className="text-xs font-bold text-[var(--ink-2)]">
+                Read the expected structure below and type it in your own words or code. Different wording with the same clear meaning will pass!
+              </p>
+              <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 text-xs font-mono whitespace-pre-wrap text-[var(--ink)] leading-relaxed select-none">
+                {expectedResultText ||
+                  primarySubItem?.exampleFormat ||
+                  "Explain what the user does, the validation or rule applied, and the verified output clearly."}
+              </pre>
+            </div>
+
+            <div className="px-4 sm:px-5 py-3 border-t-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={() => setExpectedModalOpen(false)}
+                className="!h-9"
+              >
+                Got It — I&apos;ll Type My Solution
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

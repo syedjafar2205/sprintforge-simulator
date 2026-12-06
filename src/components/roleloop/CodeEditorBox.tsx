@@ -3,10 +3,13 @@
 import React, { useMemo, useRef } from "react";
 
 export interface CodeEditorBoxProps {
+  id?: string;
   value: string;
   onChange: (next: string) => void;
   onRun?: () => void;
   onPasteChars?: (chars: number) => void;
+  disablePaste?: boolean;
+  onPasteBlocked?: () => void;
   rows?: number;
   placeholder?: string;
   ariaLabel?: string;
@@ -18,10 +21,13 @@ export interface CodeEditorBoxProps {
  * Ctrl/Cmd+Enter run shortcut, and zero external dependencies.
  */
 export function CodeEditorBox({
+  id,
   value,
   onChange,
   onRun,
   onPasteChars,
+  disablePaste = false,
+  onPasteBlocked,
   rows = 10,
   placeholder,
   ariaLabel = "Code editor",
@@ -98,11 +104,17 @@ export function CodeEditorBox({
         ))}
       </div>
       <textarea
+        id={id}
         ref={textareaRef}
         rows={rows}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onPaste={(e) => {
+          if (disablePaste) {
+            e.preventDefault();
+            onPasteBlocked?.();
+            return;
+          }
           const text = e.clipboardData?.getData("text") ?? "";
           if (text.length > 0 && onPasteChars) onPasteChars(text.length);
         }}

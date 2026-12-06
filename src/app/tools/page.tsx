@@ -628,51 +628,6 @@ function CompanyToolsContent() {
               </div>
             )}
 
-            {/* Live MNC Sprint Task Context Strip */}
-            {!isFullscreen && (
-              <Card variant="flat" className="p-3.5 bg-[var(--paper-2)] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Mark color={ws.roleDef.color}>
-                      {ws.projectTrack.id.toUpperCase()}-P{ws.progress.projectNumber}S{ws.progress.sprintNumber}
-                    </Mark>
-                    <Mark color="surface">Jira (Demo): {jiraCol.toUpperCase()}</Mark>
-                    <Mark color={prMerged || prApproved ? "acid" : "surface"}>
-                      GitHub (Demo): {prMerged ? "Merged" : prApproved ? "Approved" : "Open"}
-                    </Mark>
-                    <Mark color="surface">DB (Demo): {sqlStatementsHistory.length} ops</Mark>
-                    <Mark color={sentryResolved ? "mint" : "surface"}>
-                      Sentry (Demo): {sentryResolved ? "Resolved" : "Monitoring"}
-                    </Mark>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const acDone = jiraAcChecked.filter(Boolean).length;
-                      const acTotal = Math.max(3, jiraAcChecked.length);
-                      const key = `${ws.projectTrack.id.toUpperCase()}-P${ws.progress.projectNumber}S${ws.progress.sprintNumber}`;
-                      const summary = [
-                        `[MNC Workbench Evidence · ${key}]`,
-                        `- Jira (Demo): ${jiraCol.toUpperCase()} (${acDone}/${acTotal} AC checked, ${jiraPoints} pts, ${jiraPriority})`,
-                        `- GitHub (Demo): ${prMerged ? "Merged" : prApproved ? "Approved & CI Passed" : "Ready for Review"}`,
-                        `- DB Studio (Demo): ${sqlStatementsHistory.length} persisted SQL operations`,
-                        `- Contentful (Demo): ${cmsStatus} (${cmsLocale}) · Sentry (Demo): ${sentryResolved ? "P0 Resolved" : "Monitored"}`,
-                      ].join("\n");
-                      copyWithNotice(summary, "MNC Tool Proof");
-                    }}
-                    className="btn press !h-7 text-[11px]"
-                  >
-                    Copy Live Tool Proof
-                  </button>
-                </div>
-                {activeTask?.description && (
-                  <p className="text-xs text-[var(--ink-2)]">
-                    <strong>Today&apos;s Deliverable:</strong> {activeTask.description}
-                  </p>
-                )}
-              </Card>
-            )}
-
             {/* Tool Switcher */}
             <div
               className={
@@ -910,22 +865,16 @@ function CompanyToolsContent() {
               </div>
             </div>
 
-            <Card variant="flat" className="p-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+            <Card variant="flat" className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
-                <span className="text-xs font-bold">
-                  All changes saved cleanly to {ws.projectTrack.displayName} · Sprint{" "}
-                  {ws.progress.sprintNumber}/5.
+                <span className="text-xs font-bold truncate">
+                  Saved cleanly to {ws.projectTrack.displayName} · Sprint {ws.progress.sprintNumber}/5.
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-mono text-[var(--ink-2)]">
-                  Tip: Click &quot;Import Tool Proof&quot; in Daily Submission!
-                </span>
-                <Link href="/workspace" className="btn press btn-primary !h-8 text-xs">
-                  Import &amp; Submit in Workspace →
-                </Link>
-              </div>
+              <Link href="/workspace" className="btn press btn-primary !h-8 text-xs shrink-0">
+                Back to Workspace &rarr;
+              </Link>
             </Card>
           </div>
         </div>

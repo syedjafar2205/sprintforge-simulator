@@ -61,48 +61,40 @@ export default async function PortfolioPage({
 
   return (
     <PortfolioShell username={username} isInstituteView={isInstituteView}>
-      <div className="space-y-6">
-        {/* Verified Graduation Header */}
-        <Card variant="accent" accentColor="acid" className="p-6 space-y-4">
+      <div className="space-y-5">
+        {/* Crisp Executive Portfolio Header */}
+        <Card variant="accent" accentColor="acid" className="p-4 sm:p-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Mark color="surface">
                   <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
-                  Verified Student Work Portfolio
+                  Verified Work Portfolio
                 </Mark>
                 <Mark color="yellow">{portfolio.verificationHash}</Mark>
                 {portfolio.user.githubVerified && (
-                  <Mark color="mint">GitHub OAuth Verified</Mark>
+                  <Mark color="mint">GitHub Verified</Mark>
                 )}
                 {portfolio.interviewAverageScore !== null && (
                   <Mark color="lavender">
-                    Mock Interview Avg: {portfolio.interviewAverageScore}%
+                    Interview Avg: {portfolio.interviewAverageScore}%
                   </Mark>
                 )}
                 {portfolio.oaPassedCount > 0 && (
                   <Mark color="cyan">
-                    Coding Exams Passed: {portfolio.oaPassedCount}/{OA_CHALLENGES.length}
-                  </Mark>
-                )}
-                {(portfolio.interviewBankStats.independentSolves > 0 ||
-                  portfolio.interviewBankStats.guidedPracticeSolves > 0) && (
-                  <Mark color="acid">
-                    Coding Practice ({portfolio.interviewBankStats.totalQuestions} Qs): {portfolio.interviewBankStats.independentSolves} Solved Alone ·{" "}
-                    {portfolio.interviewBankStats.guidedPracticeSolves} With Hints
+                    Exams: {portfolio.oaPassedCount}/{OA_CHALLENGES.length}
                   </Mark>
                 )}
               </div>
-              <h1 className="display text-3xl sm:text-4xl">
+              <h1 className="display text-2xl sm:text-3xl truncate">
                 {portfolio.user.name}
               </h1>
-              <p className="text-sm font-bold text-[var(--ink-2)]">
+              <p className="text-xs sm:text-sm font-bold text-[var(--ink-2)]">
                 @{portfolio.user.githubUsername} · {portfolio.user.college}
-                {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class
-                of {portfolio.user.graduationYear}) · Roles Covered:{" "}
-                {portfolio.rolesCoveredCount}/14
+                {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class of{" "}
+                {portfolio.user.graduationYear}) · Roles Covered: {portfolio.rolesCoveredCount}/14
               </p>
-              <div className="pt-2">
+              <div className="pt-1.5">
                 <PortfolioActions
                   username={portfolio.user.githubUsername}
                   resumeBullets={resumeBullets}
@@ -110,9 +102,9 @@ export default async function PortfolioPage({
               </div>
             </div>
 
-            <div className="card p-4 text-center min-w-[160px]">
+            <div className="card p-3 sm:p-4 text-center min-w-[140px] shrink-0">
               <Label>Reliability Score</Label>
-              <p className="display text-4xl mt-1">
+              <p className="display text-3xl sm:text-4xl mt-1">
                 {portfolio.reliabilityScore}%
               </p>
             </div>

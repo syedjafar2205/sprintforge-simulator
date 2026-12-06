@@ -125,6 +125,8 @@ export interface DailyTask {
   title: string;
   description: string;
   learnings: string[];
+  bulletPoints?: string[];
+  expectedResultExample?: string;
   subItems: DailySubItem[];
   status: DailyTaskStatus;
   submittedPayload?: Record<string, unknown>;

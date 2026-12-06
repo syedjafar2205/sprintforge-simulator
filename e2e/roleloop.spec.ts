@@ -18,7 +18,7 @@ test("RoleLoop landing, branding icons & recruiter JD ranker render cleanly", as
   await expect(page.locator("body")).toContainText("JD Fit");
 
   await page.goto("/portfolio/aarav_fe");
-  await expect(page.locator("body")).toContainText("Verified Student Work Portfolio");
+  await expect(page.locator("body")).toContainText("Verified Work Portfolio");
   await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
 
   await page.goto("/portfolio/priya_strict");
@@ -55,6 +55,38 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
   await d2Btn.click();
   await expect(page.locator("body")).toContainText("Calendar Day 2 / 14");
 
+  // Clean workspace task structure: 4 bullets, no clutter, no Import Tool Proof
+  await expect(page.locator("body")).toContainText("What You Need to Do");
+  await expect(page.locator("body")).not.toContainText("Import Tool Proof");
+  await expect(page.locator("body")).not.toContainText("From: Manual QA Kavya");
+
+  // Evaluation gate: fail without % score + popup for Expected Result & Super Hint
+  await page.getByRole("button", { name: /^Submit Work$/i }).click();
+  await expect(page.locator("body")).toContainText("Expected Result Not Matching");
+  await expect(page.locator("body")).not.toContainText("Not Matched With Expected Result (");
+  await page.getByRole("button", { name: /Click to See Expected Result/i }).click();
+  await expect(page.getByRole("dialog", { name: /Expected Result Reference/i })).toBeVisible();
+  await page.getByRole("button", { name: /Got It/i }).click();
+
+  await page.getByRole("button", { name: /Super Hint/i }).click();
+  await expect(page.locator("body")).toContainText("Expected Result Example");
+  await page.getByRole("button", { name: /Close/i }).first().click();
+
+  // Paste is blocked in workspace editor
+  const editor = page.locator("#daily-notes");
+  await editor.focus();
+  await editor.evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", "copied solution");
+    const evt = new ClipboardEvent("paste", {
+      clipboardData: dt,
+      bubbles: true,
+      cancelable: true,
+    });
+    el.dispatchEvent(evt);
+  });
+  await expect(page.locator("body")).toContainText(/Copy & paste is disabled/i);
+
   // Desktop topbar has no project clutter & sidebar header toggle works
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
@@ -81,15 +113,27 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
 
-  // Mobile 375x812 overflow check
-  await page.setViewportSize({ width: 375, height: 812 });
-  for (const route of ["/workspace", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
-    await page.goto(route);
-    await expect(page.locator("main")).toBeVisible();
-    const hasOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth
-    );
-    expect(hasOverflow).toBe(false);
+  // Visual Learning Hub applied tracks render animated 30 SVG nodes cleanly
+  await page.goto("/learn?track=backend");
+  for (const label of ["Backend APIs", "JS & React", "DevOps", "ML", "LLMs"]) {
+    await page.getByRole("button", { name: new RegExp(label, "i") }).click();
+    await expect(page.locator(".pipe-node").first()).toBeVisible();
+  }
+
+  // Responsive overflow & Dark/Light check across Tablet (768px) and Mobile (375px)
+  for (const vp of [
+    { width: 768, height: 1024 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(vp);
+    for (const route of ["/workspace", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
+      await page.goto(route);
+      await expect(page.locator("main")).toBeVisible();
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(hasOverflow).toBe(false);
+    }
   }
 });
 

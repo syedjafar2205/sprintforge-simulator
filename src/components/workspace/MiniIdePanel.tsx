@@ -23,15 +23,23 @@ import type { RoleId } from "../../domain/types";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 
 export function MiniIdePanel({
+  editorId,
   roleId,
   projectSlug,
   onSyncToSubmission,
+  onActiveCodeChange,
   onTestsUpdated,
+  disablePaste = false,
+  onPasteBlocked,
 }: {
+  editorId?: string;
   roleId: RoleId;
   projectSlug: string;
   onSyncToSubmission?: (code: string, prUrl?: string) => void;
+  onActiveCodeChange?: (code: string) => void;
   onTestsUpdated?: (allPassed: boolean, summary: string) => void;
+  disablePaste?: boolean;
+  onPasteBlocked?: () => void;
 }) {
   const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}`;
 
@@ -107,6 +115,7 @@ export function MiniIdePanel({
       }
       return updated;
     });
+    onActiveCodeChange?.(next);
   }
 
   function handleResetStarter() {
@@ -379,10 +388,13 @@ export function MiniIdePanel({
         <div className="md:col-span-8 lg:col-span-9 min-w-0 flex flex-col">
           <div className="border-b border-[#333]">
             <CodeEditorBox
-              rows={9}
+              id={editorId}
+              rows={10}
               value={activeFile?.content ?? ""}
               onChange={updateActiveContent}
               onRun={() => void handleRunActiveCode()}
+              disablePaste={disablePaste}
+              onPasteBlocked={onPasteBlocked}
               ariaLabel={`Edit ${activeFile?.path ?? "code"}`}
             />
           </div>

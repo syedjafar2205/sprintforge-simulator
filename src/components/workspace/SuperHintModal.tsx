@@ -3,8 +3,7 @@
 import React, { useEffect, useId, useState } from "react";
 import {
   CheckCircle2,
-  Eye,
-  EyeOff,
+  Lock,
   RotateCcw,
   Sparkles,
   X,
@@ -20,7 +19,7 @@ export interface SuperHintModalProps {
   projectName: string;
   taskTitle: string;
   activeSubItem: DailySubItem | null;
-  onUseStarter?: (starter: string) => void;
+  expectedResultExample?: string;
 }
 
 type HintAnimFamily =
@@ -518,14 +517,8 @@ export function SuperHintModal({
   projectName,
   taskTitle,
   activeSubItem,
-  onUseStarter,
+  expectedResultExample,
 }: SuperHintModalProps) {
-  const [showStarter, setShowStarter] = useState(false);
-
-  useEffect(() => {
-    setShowStarter(false);
-  }, [activeSubItem?.id, open]);
-
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
@@ -563,7 +556,7 @@ export function SuperHintModal({
               </Mark>
             </div>
             <h2 id="super-hint-title" className="headline text-base sm:text-xl !text-[#111]">
-              {activeSubItem?.label ?? taskTitle}
+              {taskTitle}
             </h2>
           </div>
           <Button
@@ -610,55 +603,29 @@ export function SuperHintModal({
             )}
           </div>
 
-          {/* 3. Optional Starter Example Toggle (Hidden Until Requested) */}
-          {activeSubItem?.exampleFormat && (
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 space-y-2.5">
+          {/* 3. Expected Result Preview Inside Super Hint (Copy/Paste Disabled) */}
+          {(expectedResultExample || activeSubItem?.exampleFormat) && (
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[var(--ink)]">
-                  Need a Starter Structure? (Try writing on your own first!)
+                <Label className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                  Expected Result Example (Read &amp; Understand)
+                </Label>
+                <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                  <Lock className="h-3 w-3" /> Copy Disabled
                 </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={showStarter ? "default" : "accent"}
-                  accentColor="cyan"
-                  onClick={() => setShowStarter((s) => !s)}
-                >
-                  {showStarter ? (
-                    <>
-                      <EyeOff className="h-3.5 w-3.5" />
-                      Hide Starter Example
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-3.5 w-3.5" />
-                      Show Starter Example
-                    </>
-                  )}
-                </Button>
               </div>
-              {showStarter && (
-                <div className="space-y-2">
-                  <pre className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs font-mono whitespace-pre-wrap text-[var(--ink)]">
-                    {activeSubItem.exampleFormat}
-                  </pre>
-                  {onUseStarter && (
-                    <div className="flex justify-end">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="primary"
-                        onClick={() => {
-                          onUseStarter(activeSubItem.exampleFormat!);
-                          onClose();
-                        }}
-                      >
-                        Use as Starting Draft &rarr;
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
+              <pre
+                onCopy={(e) => e.preventDefault()}
+                onCut={(e) => e.preventDefault()}
+                onContextMenu={(e) => e.preventDefault()}
+                className="select-none rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 text-xs font-mono whitespace-pre-wrap text-[var(--ink)]"
+              >
+                {expectedResultExample || activeSubItem?.exampleFormat}
+              </pre>
+              <p className="text-[11px] font-semibold text-[var(--ink-3)]">
+                Understand the meaning above, then close this window and type your own version in your own words.
+              </p>
             </div>
           )}
         </div>

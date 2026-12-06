@@ -473,25 +473,22 @@ export default function ZeroInstallPlaygroundPage() {
 
   return (
     <AppShell groupName="Coding Playground" phaseNumber={1} sprintNumber={1}>
-      <div className="space-y-5">
-        <Card variant="accent" accentColor="cyan" className="p-5 sm:p-6 space-y-2.5">
+      <div className="space-y-4">
+        <Card variant="accent" accentColor="cyan" className="p-3.5 sm:p-4 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-2">
-              <Mark color="surface">Runs Right in Your Browser</Mark>
-              <Mark color="acid">Nothing to Install</Mark>
+            <div className="flex flex-wrap gap-1.5">
+              <Mark color="surface">Browser Runtime</Mark>
+              <Mark color="acid">Zero Install</Mark>
               <Mark color="yellow">Ctrl+Enter to Run</Mark>
             </div>
             <BackButton fallbackHref="/workspace" label="Back to Workspace" />
           </div>
-          <h1 className="display text-2xl sm:text-3xl flex items-center gap-2">
-            <Code2 className="h-7 w-7 shrink-0" />
+          <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
+            <Code2 className="h-5 w-5 shrink-0" />
             Coding Playground, 120 Interview Qs &amp; 30 Exams
           </h1>
-          <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-            Write and run <strong>Java 17</strong>, <strong>Python 3.12</strong>,{" "}
-            <strong>JavaScript / TypeScript</strong>, <strong>SQL</strong>, or{" "}
-            <strong>HTML / CSS UI</strong> right inside your phone or laptop browser with zero
-            setup.
+          <p className="text-xs font-medium text-[var(--ink-2)]">
+            Run <strong>Java</strong>, <strong>Python</strong>, <strong>JS / TS</strong>, <strong>SQL</strong>, or <strong>UI</strong> right in your browser.
           </p>
         </Card>
 

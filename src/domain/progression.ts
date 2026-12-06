@@ -2,9 +2,9 @@ import { PROJECT_TRACKS } from "./blueprints";
 import { getDetailedProjectSpec } from "./projects-100";
 import {
   evaluateDailyTaskItem,
-  evaluateSubmission,
   type EvaluationResult,
 } from "./evaluator";
+import { buildExpectedResultExample } from "./expected-vault";
 import { ROLE_CATALOG } from "./roles";
 import type { CiStatus, DailySubItem, DailyTask, RoleId, StudentProgress } from "./types";
 
@@ -612,6 +612,7 @@ export function buildSprintDailyTasks(
       workingDay += 1;
       const focus = templates[(workingDay - 1) % templates.length];
       const taskId = `dt-p${projectNumber}-s${sprintNumber}-d${calDay}-${roleId}`;
+      const meta = ROLE_WORK_PLAYBOOK[roleId];
       tasks.push({
         id: taskId,
         projectNumber,
@@ -621,8 +622,20 @@ export function buildSprintDailyTasks(
         isWeekend: false,
         roleId,
         title: `Day ${workingDay}: ${focus}`,
-        description: `${track.name} · Sprint ${sprintNumber}/5 · Your Role: ${roleDef.name} (${roleDef.deliverableType}).`,
+        description: `${track.name} · Sprint ${sprintNumber}/5 · Role: ${roleDef.name}.`,
         learnings: buildDailyLearnings(roleId, focus, track.difficulty, workingDay, track.name),
+        bulletPoints: [
+          `Goal: ${meta.plainActionVerb} for ${track.name} ("${focus}").`,
+          `Safety Check: Handle blank inputs, 0/negative values, or failed states cleanly so nothing crashes.`,
+          `Hands-On Practice: Try your flow inside Company Tools (${meta.toolName}) before submitting.`,
+          `Write & Submit: Write your real answer in your own words (type cleanly below — copy/paste is disabled).`,
+        ],
+        expectedResultExample: buildExpectedResultExample(
+          projectNumber,
+          roleId,
+          focus,
+          track.name
+        ),
         subItems: buildDailySubItems(taskId, roleId, focus, track.name, track.realWorldScenario),
         status: "pending",
       });
@@ -753,47 +766,18 @@ export function submitStudentDailyWork(
     );
   }
 
-  const track = getProjectTrack(progress.projectNumber);
   const notesText = typeof payload.notes === "string" ? payload.notes : "";
   const slotMatch = subItemId?.match(/-t([1-4])$/);
-  const taskSlot = slotMatch ? (Number(slotMatch[1]) as 1 | 2 | 3 | 4) : null;
+  const taskSlot: 1 | 2 | 3 | 4 = slotMatch ? (Number(slotMatch[1]) as 1 | 2 | 3 | 4) : 1;
 
-  const evaluation = taskSlot
-    ? evaluateDailyTaskItem({
-        projectNumber: progress.projectNumber,
-        sprintNumber: progress.sprintNumber,
-        roleId: progress.roleId,
-        workingDay: task.workingDayNumber ?? 1,
-        taskSlot,
-        submissionText: notesText,
-      })
-    : evaluateSubmission(
-        {
-          id: task.id,
-          storyId: `p${progress.projectNumber}-s${progress.sprintNumber}`,
-          roleId: progress.roleId,
-          title: task.title,
-          assigneeId: progress.userId,
-          status: "in_progress",
-          isFallbackSimulated: false,
-          reworkCount: 0,
-          ciStatus,
-        },
-        {
-          id: `p${progress.projectNumber}-s${progress.sprintNumber}`,
-          sprintId: `sp-${progress.sprintNumber}`,
-          storyKey: `P${progress.projectNumber}-S${progress.sprintNumber}`,
-          title: task.title,
-          description: task.description,
-          acceptanceCriteria: [task.description],
-          status: "in_sprint",
-          priority: "P0",
-        },
-        track.id,
-        progress.sprintNumber,
-        payload,
-        ciStatus
-      );
+  const evaluation = evaluateDailyTaskItem({
+    projectNumber: progress.projectNumber,
+    sprintNumber: progress.sprintNumber,
+    roleId: progress.roleId,
+    workingDay: task.workingDayNumber ?? 1,
+    taskSlot,
+    submissionText: notesText,
+  });
 
   if (!evaluation.passed) {
     return { progress, evaluation };

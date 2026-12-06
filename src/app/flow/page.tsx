@@ -180,24 +180,24 @@ export default function SprintDeliveryFlowPage() {
       activeRoleColor={data.roleDef.color}
       portfolioUsername={data.user.githubUsername}
     >
-      <div className="space-y-5">
-        {/* Hero */}
-        <Card variant="accent" accentColor="mint" className="p-4 sm:p-6 space-y-2.5 sm:space-y-3">
+      <div className="space-y-4">
+        {/* Clean Compact Delivery Header */}
+        <Card variant="accent" accentColor="mint" className="p-3.5 sm:p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <Mark color="surface">
                 Project {data.progress.projectNumber}/100 · Sprint {data.progress.sprintNumber}/5
               </Mark>
               <Mark color="yellow">
-                You Are Here: Step {studentStep.stepNumber}/14 ({studentStep.roleDef.name})
+                Step {studentStep.stepNumber}/14: {studentStep.roleDef.name}
               </Mark>
               {liveArtifactsCount > 0 && (
                 <Mark color="surface">
-                  Live Squad Evidence: {liveArtifactsCount}/14 Roles
+                  Live Evidence: {liveArtifactsCount}/14
                 </Mark>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"
                 size="sm"
@@ -216,7 +216,7 @@ export default function SprintDeliveryFlowPage() {
                 className="!h-8 text-xs"
               >
                 <Briefcase className="h-3.5 w-3.5 shrink-0" />
-                14 Roles Career Guide
+                14 Roles Guide
               </Button>
               <Button
                 type="button"
@@ -226,32 +226,27 @@ export default function SprintDeliveryFlowPage() {
                 className="!h-8 text-xs"
               >
                 <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                10 Company Products
+                10 Products
               </Button>
               <BackButton fallbackHref="/workspace" label="Back to Work" variant="default" />
             </div>
           </div>
-          <h1 className="display text-2xl sm:text-3xl flex items-center gap-2">
-            <GitBranch className="h-6 w-6 sm:h-7 sm:w-7 shrink-0" />
+          <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
+            <GitBranch className="h-5 w-5 shrink-0" />
             <span>
               {viewMode === "roles"
                 ? "All 14 IT Company Roles · What Each Job Does"
                 : viewMode === "products"
                   ? "10 Real Company Products · Basic to Advanced Guide"
-                  : "How a Software Team Ships Products · Step by Step"}
+                  : `How ${activeProductGuide.name} Ships Through All 14 Roles`}
             </span>
           </h1>
-          <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] leading-relaxed">
+          <p className="text-xs text-[var(--ink-2)]">
             {viewMode === "roles"
-              ? "Understand what every single person in a real tech company does day-to-day in plain English, why their step matters, and what skills land that job."
+              ? "See what every role owns day-to-day in a real software team."
               : viewMode === "products"
-                ? "Read clear, everyday explanations of all 10 real-world apps built across our 100 projects—who uses them, how they work, and how skills level up from Basic to Pro."
-                : (
-                  <>
-                    Watch how <strong>{activeProductGuide.name}</strong> moves through all 14 real company
-                    roles in clear plain English—from first user rule to design, code, security, testing, and live launch.
-                  </>
-                )}
+                ? "Plain-English guide to all 10 products built across Projects 1–100."
+                : `${activeProductGuide.simpleSummary} Users: ${activeProductGuide.whoUsesIt}`}
           </p>
         </Card>
 
@@ -442,45 +437,7 @@ export default function SprintDeliveryFlowPage() {
         })() : (
         <>
 
-        {/* Active Product Plain-English Explainer Strip */}
-        <Card variant="flat" className="p-3.5 sm:p-4 bg-[var(--surface)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Label className="text-[10px]">Product Being Built:</Label>
-              <Mark color="cyan">{activeProductGuide.name}</Mark>
-              <span className="text-[11px] font-bold text-[var(--ink-3)]">
-                {activeProductGuide.domain}
-              </span>
-            </div>
-            <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed">
-              {activeProductGuide.simpleSummary} <strong>Users:</strong> {activeProductGuide.whoUsesIt}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <select
-              aria-label="Switch company product to preview"
-              value={activeProductGuide.id}
-              onChange={(e) => setPreviewProductId(e.target.value)}
-              className="h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-extrabold text-[var(--ink)]"
-            >
-              {PRODUCT_CATALOG_GUIDES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setViewMode("products")}
-              className="!h-8 text-xs"
-            >
-              Read All 10 Products
-            </Button>
-          </div>
-        </Card>
-
-        {/* Sticky Stage Filter & Walkthrough Controls (Mobile, Tablet & Desktop) */}
+        {/* Sticky Stage Filter, Product Switcher & Walkthrough Controls */}
         <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
           <Card variant="flat" className="p-2 sm:p-2.5 bg-[var(--surface)] shadow-[var(--sh-sm)] space-y-2">
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
@@ -509,9 +466,23 @@ export default function SprintDeliveryFlowPage() {
               ))}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)] text-xs">
-              <span className="font-mono font-bold text-[11px] text-[var(--ink-2)]">
-                Inspecting Step {activeStep.stepNumber}/14: <strong>{activeStep.roleDef.name}</strong>
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Switch company product to preview"
+                  value={activeProductGuide.id}
+                  onChange={(e) => setPreviewProductId(e.target.value)}
+                  className="h-7 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2 text-[11px] font-extrabold text-[var(--ink)]"
+                >
+                  {PRODUCT_CATALOG_GUIDES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="font-mono font-bold text-[11px] text-[var(--ink-2)]">
+                  Step {activeStep.stepNumber}/14: <strong>{activeStep.roleDef.name}</strong>
+                </span>
+              </div>
               <div className="flex items-center gap-1.5">
                 <Button
                   size="sm"
@@ -521,7 +492,7 @@ export default function SprintDeliveryFlowPage() {
                   }}
                   className="!h-7 !px-2 text-[11px]"
                 >
-                  My Seat (Step {studentStep.stepNumber})
+                  My Seat ({studentStep.stepNumber})
                 </Button>
                 <Button
                   size="sm"

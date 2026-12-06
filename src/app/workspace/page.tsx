@@ -16,7 +16,7 @@ import {
 import { AppShell } from "../../components/jellykit/AppShell";
 import { ScreenLoaderCard, useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
-import { ROLE_CATALOG } from "../../domain/roles";
+import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
 import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
 import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
@@ -102,25 +102,6 @@ function getPrimaryToolForRole(roleId: RoleId): string {
       return "sentry";
     default:
       return "jira";
-  }
-}
-
-function getLearnLinkForRole(roleId: RoleId): string {
-  switch (roleId) {
-    case "frontend":
-      return "/learn?track=js_react&phase=1";
-    case "backend":
-      return "/learn?track=python&phase=6";
-    case "data_eng":
-      return "/learn?track=sql&phase=3";
-    case "designer":
-      return "/learn?track=sysdesign&phase=1";
-    case "devops":
-    case "prod_ops":
-    case "security":
-      return "/learn?track=devops&phase=1";
-    default:
-      return "/learn?track=tools&phase=1";
   }
 }
 

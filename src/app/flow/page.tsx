@@ -1,0 +1,409 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Briefcase,
+  CheckCircle2,
+  GitBranch,
+  Lock,
+  Wrench,
+} from "lucide-react";
+import { AppShell } from "../../components/jellykit/AppShell";
+import { BackButton } from "../../components/jellykit/BackButton";
+import { useScreenReady } from "../../components/jellykit/ScreenLoader";
+import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
+import type { ProjectTrack } from "../../domain/blueprints";
+import {
+  buildSprintDeliveryFlow,
+  SPRINT_FLOW_STAGES,
+  type SprintFlowStep,
+} from "../../domain/sprint-flow";
+import type { RoleDefinition, RoleId, StudentProgress, User } from "../../domain/types";
+
+interface DailyWorkspaceFlowPayload {
+  user: User;
+  progress: StudentProgress;
+  roleDef: RoleDefinition;
+  projectTrack: ProjectTrack & { displayName?: string };
+}
+
+export default function SprintDeliveryFlowPage() {
+  const [data, setData] = useState<DailyWorkspaceFlowPayload | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [stageFilter, setStageFilter] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
+  const [selectedRoleId, setSelectedRoleId] = useState<RoleId | null>(null);
+
+  useScreenReady(Boolean(data || loadError), "Loading Sprint Delivery Flow...");
+
+  useEffect(() => {
+    void fetch("/api/daily")
+      .then(async (r) => {
+        if (r.status === 401 || r.status === 403) {
+          window.location.href = "/?login=required";
+          return null;
+        }
+        if (!r.ok) {
+          throw new Error(`HTTP ${r.status}`);
+        }
+        return (await r.json()) as DailyWorkspaceFlowPayload;
+      })
+      .then((payload) => {
+        if (!payload) return;
+        setData(payload);
+        setSelectedRoleId(payload.progress.roleId);
+      })
+      .catch((err) => {
+        setLoadError(
+          err instanceof Error
+            ? `Could not load Sprint Delivery Flow (${err.message}).`
+            : "Could not load Sprint Delivery Flow."
+        );
+      });
+  }, []);
+
+  const steps = useMemo<SprintFlowStep[]>(() => {
+    if (!data) return [];
+    return buildSprintDeliveryFlow({
+      projectTrack: data.projectTrack,
+      sprintNumber: data.progress.sprintNumber,
+      activeRoleId: data.progress.roleId,
+    });
+  }, [data]);
+
+  const activeStep = useMemo(() => {
+    if (steps.length === 0) return null;
+    return (
+      steps.find((s) => s.roleId === selectedRoleId) ??
+      steps.find((s) => s.relationToStudent === "current") ??
+      steps[0]
+    );
+  }, [steps, selectedRoleId]);
+
+  const studentStep = useMemo(
+    () => steps.find((s) => s.relationToStudent === "current") ?? steps[0] ?? null,
+    [steps]
+  );
+
+  const visibleStages = useMemo(
+    () =>
+      stageFilter === 0
+        ? SPRINT_FLOW_STAGES
+        : SPRINT_FLOW_STAGES.filter((st) => st.stageNumber === stageFilter),
+    [stageFilter]
+  );
+
+  function stepRelative(delta: -1 | 1) {
+    if (!activeStep || steps.length === 0) return;
+    const nextIdx = Math.max(0, Math.min(steps.length - 1, activeStep.stepNumber - 1 + delta));
+    const target = steps[nextIdx];
+    if (target) {
+      setSelectedRoleId(target.roleId);
+      if (stageFilter !== 0 && target.stageNumber !== stageFilter) {
+        setStageFilter(target.stageNumber);
+      }
+    }
+  }
+
+  if (loadError) {
+    return (
+      <AppShell groupName="Delivery Flow" phaseNumber={1} sprintNumber={1}>
+        <Card className="p-6 max-w-lg mx-auto my-8 space-y-3 text-center">
+          <Label>Connection Issue</Label>
+          <p className="text-sm font-bold text-[var(--danger)]">{loadError}</p>
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            Reload Flow
+          </Button>
+        </Card>
+      </AppShell>
+    );
+  }
+
+  if (!data || !activeStep || !studentStep) {
+    return (
+      <AppShell groupName="Delivery Flow" phaseNumber={1} sprintNumber={1}>
+        <div className="min-h-[60vh]" aria-hidden="true" />
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell
+      groupName={data.projectTrack.displayName ?? data.projectTrack.name}
+      phaseNumber={data.progress.projectNumber}
+      sprintNumber={data.progress.sprintNumber}
+      activeRoleLabel={`${data.roleDef.name} · Step ${studentStep.stepNumber}/14`}
+      activeRoleColor={data.roleDef.color}
+      portfolioUsername={data.user.githubUsername}
+    >
+      <div className="space-y-5">
+        {/* Hero */}
+        <Card variant="accent" accentColor="mint" className="p-4 sm:p-6 space-y-2.5 sm:space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark color="surface">
+                Project {data.progress.projectNumber}/100 · Sprint {data.progress.sprintNumber}/5
+              </Mark>
+              <Mark color="yellow">
+                You Are Here: Step {studentStep.stepNumber}/14 ({studentStep.roleDef.name})
+              </Mark>
+            </div>
+            <BackButton fallbackHref="/workspace" label="Back to Work" variant="primary" />
+          </div>
+          <h1 className="display text-2xl sm:text-3xl flex items-center gap-2">
+            <GitBranch className="h-6 w-6 sm:h-7 sm:w-7 shrink-0" />
+            <span>Sprint Delivery Flow · Idea to Production</span>
+          </h1>
+          <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] leading-relaxed">
+            Watch how <strong>{data.projectTrack.name}</strong> travels through all 14 real company
+            roles—from Product Owner requirements to Backend/Frontend code, QA testing, and live DevOps delivery.
+          </p>
+        </Card>
+
+        {/* Sticky Stage Filter & Walkthrough Controls (Mobile, Tablet & Desktop) */}
+        <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
+          <Card variant="flat" className="p-2 sm:p-2.5 bg-[var(--surface)] shadow-[var(--sh-sm)] space-y-2">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+              <Button
+                size="sm"
+                variant={stageFilter === 0 ? "primary" : "default"}
+                onClick={() => setStageFilter(0)}
+                className="justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
+              >
+                All 14 Steps
+              </Button>
+              {SPRINT_FLOW_STAGES.map((st) => (
+                <Button
+                  key={st.stageNumber}
+                  size="sm"
+                  variant={stageFilter === st.stageNumber ? "primary" : "default"}
+                  onClick={() => {
+                    setStageFilter(st.stageNumber);
+                    const firstInStage = steps.find((s) => s.stageNumber === st.stageNumber);
+                    if (firstInStage) setSelectedRoleId(firstInStage.roleId);
+                  }}
+                  className="justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
+                >
+                  {st.shortLabel}
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)] text-xs">
+              <span className="font-mono font-bold text-[11px] text-[var(--ink-2)]">
+                Inspecting Step {activeStep.stepNumber}/14: <strong>{activeStep.roleDef.name}</strong>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setStageFilter(0);
+                    setSelectedRoleId(studentStep.roleId);
+                  }}
+                  className="!h-7 !px-2 text-[11px]"
+                >
+                  My Seat (Step {studentStep.stepNumber})
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={activeStep.stepNumber <= 1}
+                  onClick={() => stepRelative(-1)}
+                  className="!h-7 !px-2 text-[11px]"
+                  aria-label="Previous role step"
+                >
+                  <ArrowLeft className="h-3 w-3" />
+                  Prev
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={activeStep.stepNumber >= 14}
+                  onClick={() => stepRelative(1)}
+                  className="!h-7 !px-2 text-[11px]"
+                  aria-label="Next role step"
+                >
+                  Next
+                  <ArrowRight className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        {/* Main 2-Pane Split: Left = Visual Stage Pipeline; Right = Sticky Handoff Inspector */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Pipeline Timeline */}
+          <div className="lg:col-span-7 min-w-0 space-y-5">
+            {visibleStages.map((stage) => {
+              const stageSteps = steps.filter((s) => s.stageNumber === stage.stageNumber);
+              return (
+                <Card key={stage.stageNumber} className="p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                    <div>
+                      <h2 className="headline text-base sm:text-lg">{stage.title}</h2>
+                      <p className="text-xs text-[var(--ink-2)]">{stage.tagline}</p>
+                    </div>
+                    <Mark color="surface">
+                      Steps {stageSteps[0]?.stepNumber}–{stageSteps[stageSteps.length - 1]?.stepNumber}
+                    </Mark>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {stageSteps.map((step, idx) => {
+                      const isSelected = activeStep.roleId === step.roleId;
+                      const isStudentRole = step.relationToStudent === "current";
+                      return (
+                        <div key={step.roleId} className="space-y-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRoleId(step.roleId)}
+                            className={`w-full text-left rounded-[var(--r)] border-2 p-3 sm:p-3.5 transition-all ${
+                              isSelected
+                                ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh)] ring-2 ring-[var(--accent)]"
+                                : isStudentRole
+                                  ? "border-[var(--ink)] bg-[var(--yellow)]/30 hover:bg-[var(--surface)]"
+                                  : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)] hover:bg-[var(--surface)]"
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--surface)] text-xs font-black shrink-0">
+                                  {step.stepNumber}
+                                </span>
+                                <span className="font-extrabold text-sm">
+                                  {step.roleDef.name}
+                                </span>
+                                {isStudentRole && (
+                                  <Mark color="acid">You Are Here</Mark>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <Mark color={step.roleDef.color}>{step.toolLabel}</Mark>
+                                {!isStudentRole && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[var(--ink-3)]">
+                                    <Lock className="h-3 w-3" />
+                                    {step.relationToStudent === "upstream" ? "Upstream" : "Downstream"}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-xs text-[var(--ink-2)] mt-1.5 leading-relaxed">
+                              {step.producesArtifact}
+                            </p>
+                          </button>
+
+                          {idx < stageSteps.length - 1 && (
+                            <div className="flex items-center gap-2 pl-5 text-[10px] font-mono font-bold text-[var(--ink-3)]">
+                              <ArrowDown className="h-3 w-3 shrink-0" />
+                              <span>Hands off to Step {step.stepNumber + 1}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Right Handoff Inspector */}
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[160px] space-y-4">
+            <Card
+              variant="accent"
+              accentColor={activeStep.relationToStudent === "current" ? "yellow" : "surface"}
+              className="p-4 sm:p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>
+                  {activeStep.stageTitle} · Step {activeStep.stepNumber}/14
+                </Label>
+                {activeStep.relationToStudent === "current" ? (
+                  <Mark color="acid">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Your Active Seat
+                  </Mark>
+                ) : (
+                  <Mark color="surface">
+                    <Lock className="h-3 w-3" />
+                    Read-Only Teammate View
+                  </Mark>
+                )}
+              </div>
+
+              <div>
+                <h2 className="headline text-xl">{activeStep.roleDef.name}</h2>
+                <p className="text-xs text-[var(--ink-2)] mt-1">
+                  {activeStep.roleDef.description}
+                </p>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1">
+                  <Label className="text-[10px]">1. Input Received (Upstream)</Label>
+                  <p className="font-semibold text-[var(--ink)]">{activeStep.receivesFrom}</p>
+                </div>
+
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1">
+                  <Label className="text-[10px]">
+                    2. Output Built ({data.projectTrack.name} · Sprint {data.progress.sprintNumber})
+                  </Label>
+                  <p className="font-bold text-[var(--ink)]">{activeStep.producesArtifact}</p>
+                </div>
+
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1">
+                  <Label className="text-[10px]">3. Delivered To (Downstream)</Label>
+                  <p className="font-semibold text-[var(--ink)]">{activeStep.handsOffTo}</p>
+                </div>
+
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--coral)]/25 p-3 space-y-1">
+                  <p className="font-extrabold text-[11px] flex items-center gap-1.5 text-[var(--danger)]">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    What Breaks in Production If This Step Is Skipped
+                  </p>
+                  <p className="font-medium text-[var(--ink)]">{activeStep.riskIfSkipped}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                {activeStep.relationToStudent === "current" ? (
+                  <>
+                    <Link href="/workspace" className="btn press btn-primary !h-9 text-xs justify-center">
+                      <Briefcase className="h-3.5 w-3.5 shrink-0" />
+                      Open My Daily Work
+                    </Link>
+                    <Link href={activeStep.toolHref} className="btn press !h-9 text-xs justify-center">
+                      <Wrench className="h-3.5 w-3.5 shrink-0" />
+                      Open {activeStep.toolLabel}
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link href={activeStep.learnHref} className="btn press btn-primary !h-9 text-xs justify-center">
+                      <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                      Study Role Skills
+                    </Link>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setStageFilter(0);
+                        setSelectedRoleId(studentStep.roleId);
+                      }}
+                      className="!h-9 text-xs justify-center"
+                    >
+                      Back to My Seat (#{studentStep.stepNumber})
+                    </Button>
+                  </>
+                )}
+              </div>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

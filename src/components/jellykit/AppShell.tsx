@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Map, Menu, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
 import { RoleLoopBrand } from "./RoleLoopLogo";
@@ -149,6 +149,12 @@ export function AppShell({
       label: "My Role Workspace",
       icon: Kanban,
       color: "blue",
+    },
+    {
+      href: "/flow",
+      label: "Delivery Flow",
+      icon: GitBranch,
+      color: "mint",
     },
     {
       href: "/workspace?tab=roadmap",

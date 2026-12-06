@@ -16,4 +16,8 @@ test("RoleLoop landing, branding icons & recruiter screens render cleanly", asyn
 
   await page.goto("/portfolio/aarav_fe");
   await expect(page.locator("body")).toContainText("Verified Proof-of-Work");
+
+  // Protected /flow route must reject unauthenticated access cleanly
+  await page.goto("/flow");
+  await expect(page).toHaveURL(/\?login=required/);
 });

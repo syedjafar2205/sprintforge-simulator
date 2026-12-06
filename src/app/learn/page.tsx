@@ -685,7 +685,7 @@ function LearningHubContent() {
                   value={trackId}
                   onChange={(e) => selectTrack(e.target.value as AcademyTrackId)}
                   aria-label="Select learning track"
-                  className="h-8 sm:h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-2.5 text-[11px] sm:text-xs font-extrabold"
+                  className="h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-2.5 text-[11px] sm:text-xs font-extrabold"
                 >
                   {ACADEMY_TRACKS.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -701,7 +701,7 @@ function LearningHubContent() {
                   value={phaseIdx}
                   onChange={(e) => selectPhase(Number(e.target.value))}
                   aria-label="Select curriculum phase"
-                  className="h-8 sm:h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-2.5 text-[11px] sm:text-xs font-extrabold"
+                  className="h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-2.5 text-[11px] sm:text-xs font-extrabold"
                 >
                   {track.phases.map((p, idx) => (
                     <option key={p.phaseNumber} value={idx}>

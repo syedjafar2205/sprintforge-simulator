@@ -433,3 +433,22 @@ export function suggestPhaseAssignments(
   return assignments;
 }
 
+export function getLearnLinkForRole(roleId: RoleId): string {
+  switch (roleId) {
+    case "frontend":
+      return "/learn?track=js_react&phase=1";
+    case "backend":
+      return "/learn?track=python&phase=6";
+    case "data_eng":
+      return "/learn?track=sql&phase=3";
+    case "designer":
+      return "/learn?track=sysdesign&phase=1";
+    case "devops":
+    case "prod_ops":
+    case "security":
+      return "/learn?track=devops&phase=1";
+    default:
+      return "/learn?track=tools&phase=1";
+  }
+}
+

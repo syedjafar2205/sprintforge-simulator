@@ -164,6 +164,7 @@ export async function middleware(request: NextRequest) {
     }
     if (
       (pathname.startsWith("/workspace") ||
+        pathname.startsWith("/flow") ||
         pathname.startsWith("/tools") ||
         pathname.startsWith("/learn") ||
         pathname.startsWith("/playground")) &&

@@ -1,4 +1,8 @@
+import fs from "fs";
+import path from "path";
 import { describe, expect, it } from "vitest";
+import { PROJECT_TRACKS } from "../../src/domain/blueprints";
+import { buildSprintDeliveryFlow, SPRINT_FLOW_STAGES } from "../../src/domain/sprint-flow";
 import {
   advanceSubtask,
   approvePeerReview,
@@ -138,5 +142,36 @@ describe("Workflow state machine & deterministic fallback engine", () => {
     expect(result.carriedOverStories).toHaveLength(1);
     expect(result.carriedOverStories[0].sprintId).toBe("sp-2");
     expect(result.carriedOverStories[0].id).toBe("s2");
+  });
+
+  it("builds end-to-end 14-role Sprint Delivery Flow across 5 stages with middleware protection", () => {
+    expect(SPRINT_FLOW_STAGES).toHaveLength(5);
+    const flow = buildSprintDeliveryFlow({
+      projectTrack: PROJECT_TRACKS[0],
+      sprintNumber: 2,
+      activeRoleId: "backend",
+    });
+
+    expect(flow).toHaveLength(14);
+    expect(flow[0].roleId).toBe("ba");
+    expect(flow[1].roleId).toBe("po");
+    expect(flow[flow.length - 1].roleId).toBe("prod_ops");
+
+    const currentSteps = flow.filter((s) => s.relationToStudent === "current");
+    expect(currentSteps).toHaveLength(1);
+    expect(currentSteps[0].roleId).toBe("backend");
+    expect(flow[0].relationToStudent).toBe("upstream");
+    expect(flow[flow.length - 1].relationToStudent).toBe("downstream");
+
+    for (const step of flow) {
+      expect(step.receivesFrom.length).toBeGreaterThan(10);
+      expect(step.producesArtifact).toContain(PROJECT_TRACKS[0].name);
+      expect(step.handsOffTo.length).toBeGreaterThan(10);
+      expect(step.riskIfSkipped.length).toBeGreaterThan(10);
+      expect(step.learnHref.startsWith("/learn?track=")).toBe(true);
+    }
+
+    const mwRaw = fs.readFileSync(path.resolve(process.cwd(), "src/middleware.ts"), "utf8");
+    expect(mwRaw).toContain('pathname.startsWith("/flow")');
   });
 });

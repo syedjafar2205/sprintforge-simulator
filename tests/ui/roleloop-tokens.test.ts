@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 
 const rootDir = path.resolve(__dirname, "../..");
 const globalsCssPath = path.join(rootDir, "src/app/globals.css");
-const uiPrimitivesPath = path.join(rootDir, "src/components/jellykit/ui.tsx");
+const uiPrimitivesPath = path.join(rootDir, "src/components/roleloop/ui.tsx");
 
 function normalizeCss(css: string): string {
   return css.replace(/\s*:\s*/g, ":").replace(/\s+/g, " ");
 }
 
-describe("Jellykit design system tokens", () => {
+describe("RoleLoop design system tokens", () => {
   it("defines exact light and dark mode CSS custom properties in globals.css", () => {
     const rawCss = fs.readFileSync(globalsCssPath, "utf8");
     const css = normalizeCss(rawCss);
@@ -44,7 +44,7 @@ describe("Jellykit design system tokens", () => {
     expect(css).toContain("--shadow-color:#000000");
   });
 
-  it("defines Jellykit tactile utility classes in globals.css", () => {
+  it("defines RoleLoop tactile utility classes in globals.css", () => {
     const rawCss = fs.readFileSync(globalsCssPath, "utf8");
 
     const requiredClasses = [
@@ -68,7 +68,7 @@ describe("Jellykit design system tokens", () => {
 
   it("exports Button, Card, Mark, Label, Input, and ThemeToggle primitives", async () => {
     expect(fs.existsSync(uiPrimitivesPath)).toBe(true);
-    const ui = await import("@/components/jellykit/ui");
+    const ui = await import("@/components/roleloop/ui");
     expect(ui.Button).toBeDefined();
     expect(ui.Card).toBeDefined();
     expect(ui.Mark).toBeDefined();
@@ -97,7 +97,7 @@ describe("Jellykit design system tokens", () => {
     expect(appleRaw).toContain("#3554f5");
     expect(appleRaw).toContain("#fadd7c");
 
-    const logoMod = await import("@/components/jellykit/RoleLoopLogo");
+    const logoMod = await import("@/components/roleloop/RoleLoopLogo");
     expect(logoMod.RoleLoopLogo).toBeDefined();
     expect(logoMod.RoleLoopWordmark).toBeDefined();
     expect(logoMod.RoleLoopBrand).toBeDefined();
@@ -133,7 +133,7 @@ describe("Jellykit design system tokens", () => {
     expect(layoutRaw).toContain("/favicon-96x96.png");
     expect(layoutRaw).toContain("/favicon-48x48.png");
 
-    const shellRaw = fs.readFileSync(path.join(rootDir, "src/components/jellykit/AppShell.tsx"), "utf8");
+    const shellRaw = fs.readFileSync(path.join(rootDir, "src/components/roleloop/AppShell.tsx"), "utf8");
     expect(shellRaw).toContain("support@roleloop.in");
 
     const flowMod = await import("@/domain/sprint-flow");

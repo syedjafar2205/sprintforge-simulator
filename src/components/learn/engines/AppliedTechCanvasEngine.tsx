@@ -9,7 +9,7 @@ import {
   Terminal,
 } from "lucide-react";
 import type { AppliedVisualLesson } from "../../../domain/visual-syllabus/types";
-import { Button, Label, Mark } from "../../jellykit/ui";
+import { Button, Label, Mark } from "../../roleloop/ui";
 import {
   InteractiveFocusBar,
   LineCodeCard,

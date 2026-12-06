@@ -1,4 +1,4 @@
-import type { JellykitAccent } from "../types";
+import type { RoleLoopAccent } from "../types";
 
 export type VisualTrackId =
   | "sql"
@@ -292,7 +292,7 @@ export interface VisualTrack<L extends AnyVisualLesson = AnyVisualLesson> {
   id: VisualTrackId;
   name: string;
   tagline: string;
-  color: JellykitAccent;
+  color: RoleLoopAccent;
   modules: VisualModule<L>[];
 }
 
@@ -301,7 +301,7 @@ export interface VisualTrackMeta {
   name: string;
   pillLabel: string;
   tagline: string;
-  color: JellykitAccent;
+  color: RoleLoopAccent;
   moduleCount: number;
   lessonCount: number;
 }

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { MessageSquare, Send, Users } from "lucide-react";
-import { Button, Card, Input, Label, Mark } from "../jellykit/ui";
+import { Button, Card, Input, Label, Mark } from "../roleloop/ui";
 import type { SquadMessage } from "../../domain/types";
 
 interface ChatMessage {

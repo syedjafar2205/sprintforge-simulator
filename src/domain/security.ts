@@ -21,7 +21,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 const SESSION_SECRET =
-  process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
+  process.env.SESSION_SECRET ?? "roleloop-local-session-secret";
 
 const DATA_ENCRYPTION_SECRET =
   process.env.DATA_ENCRYPTION_KEY ?? SESSION_SECRET;
@@ -206,9 +206,9 @@ export function readVerifiedSessionFromRequest(
   const match = cookieHeader
     .split(";")
     .map((c) => c.trim())
-    .find((c) => c.startsWith("sprintforge_session="));
+    .find((c) => c.startsWith("roleloop_session="));
   if (!match) return null;
-  const rawToken = decodeURIComponent(match.slice("sprintforge_session=".length));
+  const rawToken = decodeURIComponent(match.slice("roleloop_session=".length));
   return verifySessionToken(rawToken);
 }
 

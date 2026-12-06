@@ -9,7 +9,7 @@ import {
 } from "./domain/edge-security";
 
 const SESSION_SECRET =
-  process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
+  process.env.SESSION_SECRET ?? "roleloop-local-session-secret";
 
 function isShareableAssetPath(pathname: string): boolean {
   return (
@@ -117,7 +117,7 @@ export async function middleware(request: NextRequest) {
     }
 
     if (!isPublicApi(pathname, request.method.toUpperCase())) {
-      const rawCookie = request.cookies.get("sprintforge_session")?.value;
+      const rawCookie = request.cookies.get("roleloop_session")?.value;
       const session = await verifyEdgeSessionToken(rawCookie, SESSION_SECRET);
       if (!session) {
         return applySecurityHeaders(
@@ -152,13 +152,13 @@ export async function middleware(request: NextRequest) {
 
   // Page routes: enforce mandatory login on all non-public URLs
   if (!isPublicPage(pathname)) {
-    const rawCookie = request.cookies.get("sprintforge_session")?.value;
+    const rawCookie = request.cookies.get("roleloop_session")?.value;
     const session = await verifyEdgeSessionToken(rawCookie, SESSION_SECRET);
 
     if (!session) {
       const loginUrl = new URL("/?login=required", request.url);
       const res = NextResponse.redirect(loginUrl);
-      res.cookies.delete("sprintforge_session");
+      res.cookies.delete("roleloop_session");
       return applySecurityHeaders(res, pathname);
     }
 

@@ -71,12 +71,12 @@ describe("Hidden expected-result evaluation engine", () => {
           "Sprint 1 daily standup completed, blocker on API schema resolved, zero carryover risk.",
       },
       frontend: {
-        prUrl: "https://github.com/sprintforge-templates/shopfast/pull/12",
+        prUrl: "https://github.com/roleloop-templates/shopfast/pull/12",
         notes:
           "Built ProductGrid with loading skeleton, disabled button on 0 stock, and error fallback.",
       },
       backend: {
-        prUrl: "https://github.com/sprintforge-templates/shopfast/pull/13",
+        prUrl: "https://github.com/roleloop-templates/shopfast/pull/13",
         notes:
           "Implemented GET /api/products with input validation (400), indexed query, and DB stock check.",
       },
@@ -93,7 +93,7 @@ describe("Hidden expected-result evaluation engine", () => {
           "Executed boundary test with stock=0, slow 3G throttling, and invalid filter: expected error shown, actual matched.",
       },
       auto_qa: {
-        prUrl: "https://github.com/sprintforge-templates/shopfast/pull/14",
+        prUrl: "https://github.com/roleloop-templates/shopfast/pull/14",
         notes:
           "Added Playwright spec with expect assertions for catalog grid and 0-stock negative case.",
       },

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Layers, X } from "lucide-react";
 import type { AnyVisualLesson, VisualTrack } from "../../domain/visual-syllabus/types";
-import { Button, Label, Mark } from "../jellykit/ui";
+import { Button, Label, Mark } from "../roleloop/ui";
 
 export interface CourseDrawerProps {
   open: boolean;

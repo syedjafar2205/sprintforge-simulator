@@ -115,7 +115,7 @@ export async function GET(request: Request) {
 
     const res = NextResponse.redirect(`${origin}/workspace`);
     res.cookies.delete("roleloop_gh_oauth");
-    res.cookies.set("sprintforge_session", signSessionToken({ id: user.id, type: "student" }), {
+    res.cookies.set("roleloop_session", signSessionToken({ id: user.id, type: "student" }), {
       httpOnly: true,
       secure: isHttpsRequest(request),
       sameSite: "lax",

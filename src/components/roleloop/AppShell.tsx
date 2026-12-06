@@ -113,11 +113,11 @@ export function AppShell({
   useEffect(() => {
     setNavigating(false);
     try {
-      const saved = localStorage.getItem("sprintforge_user");
+      const saved = localStorage.getItem("roleloop_user");
       const parsed = saved ? (JSON.parse(saved) as User) : null;
       setSavedUser(parsed);
     } catch {
-      localStorage.removeItem("sprintforge_user");
+      localStorage.removeItem("roleloop_user");
       setSavedUser(null);
     }
     void fetch("/api/notifications")
@@ -147,8 +147,8 @@ export function AppShell({
   }
 
   async function handleUniversalSignOut() {
-    localStorage.removeItem("sprintforge_user");
-    localStorage.removeItem("sprintforge_institute");
+    localStorage.removeItem("roleloop_user");
+    localStorage.removeItem("roleloop_institute");
     localStorage.removeItem("roleloop_last_active");
     await fetch("/api/auth", {
       method: "POST",

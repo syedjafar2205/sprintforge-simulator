@@ -14,7 +14,7 @@ import type {
   SysNodeSpec,
   TelemetryCardSpec,
 } from "../../../domain/visual-syllabus/types";
-import { Button, Mark } from "../../jellykit/ui";
+import { Button, Mark } from "../../roleloop/ui";
 import {
   InteractiveFocusBar,
   StagePlaybackButton,

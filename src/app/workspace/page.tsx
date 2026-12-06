@@ -11,11 +11,12 @@ import {
   FastForward,
   Lock,
   Send,
+  Sparkles,
 } from "lucide-react";
-import { AppShell } from "../../components/jellykit/AppShell";
-import { PlainEnglishDictionary } from "../../components/jellykit/PlainEnglishDictionary";
-import { ScreenLoaderCard, useScreenReady } from "../../components/jellykit/ScreenLoader";
-import { Button, Card, Input, Label, Mark } from "../../components/jellykit/ui";
+import { AppShell } from "../../components/roleloop/AppShell";
+import { PlainEnglishDictionary } from "../../components/roleloop/PlainEnglishDictionary";
+import { ScreenLoaderCard, useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { Button, Card, Input, Label, Mark } from "../../components/roleloop/ui";
 import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
 import { runHiddenUnitTestsAsync } from "../../domain/code-runner";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
@@ -24,6 +25,7 @@ import { PeerReviewsCard } from "../../components/workspace/PeerReviewsCard";
 import { PlacementFastTrackCard } from "../../components/workspace/PlacementFastTrackCard";
 import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
 import { StandupPanel } from "../../components/workspace/StandupPanel";
+import { SuperHintModal } from "../../components/workspace/SuperHintModal";
 import type {
   DailyTask,
   RoleDefinition,
@@ -187,6 +189,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [toolImportHint, setToolImportHint] = useState<string | null>(null);
   const [beginnerGuideDismissed, setBeginnerGuideDismissed] = useState(false);
   const [showFastTrack, setShowFastTrack] = useState(false);
+  const [superHintOpen, setSuperHintOpen] = useState(false);
 
   useEffect(() => {
     const t = searchParams.get("tab");
@@ -217,7 +220,7 @@ function StrictRoleDailyWorkspaceContent() {
     try {
       const res = await fetch("/api/daily");
       if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem("sprintforge_user");
+        localStorage.removeItem("roleloop_user");
         router.replace("/?login=required");
         return;
       }
@@ -362,24 +365,6 @@ function StrictRoleDailyWorkspaceContent() {
                 : `Write your ${roleDef.name} work here...`;
 
   const isBeginnerGuidedMode = progress.projectNumber <= 2;
-  const guidedSampleLines = (
-    activeSubItem?.exampleFormat || editorPlaceholder
-  )
-    .split("\n")
-    .map((l) => l.trimEnd())
-    .filter(Boolean);
-
-  function handleInsertNextGuidedLine() {
-    if (guidedSampleLines.length === 0) return;
-    const currentLines = notes ? notes.split("\n") : [];
-    const nextIdx = Math.min(currentLines.length, guidedSampleLines.length - 1);
-    const nextLine = guidedSampleLines[nextIdx];
-    if (!notes.trim()) {
-      setNotes(nextLine);
-    } else if (currentLines.length < guidedSampleLines.length) {
-      setNotes(`${notes}\n${nextLine}`);
-    }
-  }
 
   async function handleSubmitTask(e: React.FormEvent) {
     e.preventDefault();
@@ -1142,17 +1127,25 @@ function StrictRoleDailyWorkspaceContent() {
                   Locked
                 </span>
               </div>
-              <Link
-                href={getLearnLinkForRole(progress.roleId)}
-                className="btn press btn-primary w-full !h-8 text-xs"
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                Need Concept Help? Open {roleDef.shortLabel} Guide
-              </Link>
+              <div className="grid grid-cols-1 gap-1.5 pt-1">
+                <Link
+                  href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                  className="btn press w-full !h-8 text-xs"
+                >
+                  Open {getFriendlyToolLabel(progress.roleId)}
+                </Link>
+                <Link
+                  href={getLearnLinkForRole(progress.roleId)}
+                  className="btn press btn-primary w-full !h-8 text-xs"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  Need Concept Help? Open {roleDef.shortLabel} Guide
+                </Link>
+              </div>
             </Card>
           </div>
 
-          {/* Right: Active Task Submission & Hidden Evaluator Feedback */}
+          {/* Right: Active Task Submission & Super Hint */}
           <div className="lg:col-span-8 min-w-0">
             {selectedTask ? (
               <Card className="p-6 space-y-5">
@@ -1200,13 +1193,17 @@ function StrictRoleDailyWorkspaceContent() {
                           Jump to Today (D{dailyState.currentCalendarDay})
                         </Button>
                       )}
-                    <Link
-                      href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
-                      title="Open Sprint Tool"
-                      className="btn press !h-9 text-xs shrink-0"
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="accent"
+                      accentColor="yellow"
+                      onClick={() => setSuperHintOpen(true)}
+                      className="!h-9 text-xs shrink-0"
                     >
-                      Open {getFriendlyToolLabel(progress.roleId)}
-                    </Link>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Super Hint (Animation + Result)
+                    </Button>
                   </div>
                 </div>
 
@@ -1507,14 +1504,9 @@ function StrictRoleDailyWorkspaceContent() {
                   </Card>
                 ) : (
                 <form onSubmit={handleSubmitTask} className="space-y-4">
-                  <Card variant="flat" className="p-3 bg-[var(--paper-2)] text-xs font-bold text-[var(--ink-2)]">
-                    Note: Don&apos;t use AI to copy answers. This is for your real
-                    learning—if you cheat here, you&apos;re only cheating yourself
-                    in real interviews.
-                  </Card>
                   {showCodeOrSqlEditor && activeSlot === "1" && progress.roleId !== "data_eng" && (
                     <div className="space-y-1">
-                      <Label htmlFor="daily-pr">GitHub PR URL (Optional)</Label>
+                      <Label htmlFor="daily-pr">Pull Request Link (Optional)</Label>
                       <Input
                         id="daily-pr"
                         placeholder="https://github.com/org/repo/pull/12"
@@ -1527,14 +1519,16 @@ function StrictRoleDailyWorkspaceContent() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Label htmlFor="daily-notes">{editorLabel}</Label>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {showCodeOrSqlEditor && activeSlot === "1" && (
-                          <Link
-                            href="/playground"
-                            className="btn press !h-8 text-xs"
-                          >
-                            Test in Playground &rarr;
-                          </Link>
-                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="accent"
+                          accentColor="yellow"
+                          onClick={() => setSuperHintOpen(true)}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Super Hint
+                        </Button>
                         {toolState && (
                           <Button
                             type="button"
@@ -1563,35 +1557,11 @@ function StrictRoleDailyWorkspaceContent() {
                             Import Tool Proof
                           </Button>
                         )}
-                        {isBeginnerGuidedMode && guidedSampleLines.length > 0 && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="accent"
-                            accentColor="mint"
-                            onClick={handleInsertNextGuidedLine}
-                          >
-                            Show / Insert Next Line (+1)
-                          </Button>
-                        )}
                       </div>
                     </div>
                     {toolImportHint && (
                       <p className="text-[11px] font-bold text-[var(--success)]">
                         {toolImportHint}
-                      </p>
-                    )}
-                    {isBeginnerGuidedMode && guidedSampleLines.length > 0 && (
-                      <p className="text-[11px] font-mono text-[var(--ink-2)] bg-[var(--paper-2)] rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
-                        Next Guided Line:{" "}
-                        <span className="font-bold text-[var(--ink)]">
-                          {guidedSampleLines[
-                            Math.min(
-                              notes ? notes.split("\n").length : 0,
-                              guidedSampleLines.length - 1
-                            )
-                          ]}
-                        </span>
                       </p>
                     )}
                     <textarea
@@ -1650,6 +1620,20 @@ function StrictRoleDailyWorkspaceContent() {
         </div>
         )}
       </div>
+
+      <SuperHintModal
+        open={superHintOpen}
+        onClose={() => setSuperHintOpen(false)}
+        roleId={progress.roleId}
+        roleName={roleDef.name}
+        projectName={projectTrack.name}
+        taskTitle={selectedTask?.title ?? `Day ${dailyState.currentCalendarDay} Task`}
+        activeSubItem={activeSubItem}
+        onUseStarter={(starter) => {
+          setNotes(starter);
+          setToolImportHint("Starter structure loaded below — customize it with your own values!");
+        }}
+      />
     </AppShell>
   );
 }

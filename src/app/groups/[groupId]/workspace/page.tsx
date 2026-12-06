@@ -9,9 +9,9 @@ import {
   Filter,
   Layers,
 } from "lucide-react";
-import { AppShell } from "../../../../components/jellykit/AppShell";
-import { ScreenLoaderCard, useScreenReady } from "../../../../components/jellykit/ScreenLoader";
-import { Button, Card, Label, Mark } from "../../../../components/jellykit/ui";
+import { AppShell } from "../../../../components/roleloop/AppShell";
+import { ScreenLoaderCard, useScreenReady } from "../../../../components/roleloop/ScreenLoader";
+import { Button, Card, Label, Mark } from "../../../../components/roleloop/ui";
 import { StandupPanel } from "../../../../components/workspace/StandupPanel";
 import { SubtaskDrawer } from "../../../../components/workspace/SubtaskDrawer";
 import { ROLE_CATALOG } from "../../../../domain/roles";

@@ -11,8 +11,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Search } from "lucide-react";
-import { CodeEditorBox } from "../jellykit/CodeEditorBox";
-import { Button, Card, Label, Mark } from "../jellykit/ui";
+import { CodeEditorBox } from "../roleloop/CodeEditorBox";
+import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { runPythonInPyodide } from "../../domain/browser-runner";
 import {
   INTERVIEW_BANK_ALL,

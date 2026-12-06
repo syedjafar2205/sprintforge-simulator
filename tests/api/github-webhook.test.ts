@@ -33,7 +33,7 @@ describe("GitHub PR/CI webhook endpoint", () => {
     resetStoreForTests();
     const ws = getGroupWorkspace("group-alpha");
     const feSubtask = ws.subtasks.find((s) => s.roleId === "frontend")!;
-    const prUrl = "https://github.com/sprintforge-templates/shopfast-alpha/pull/77";
+    const prUrl = "https://github.com/roleloop-templates/shopfast-alpha/pull/77";
 
     submitSubtaskArtifact(feSubtask.id, {
       submittedBy: "u-fe-1",
@@ -45,7 +45,7 @@ describe("GitHub PR/CI webhook endpoint", () => {
       ciStatus: "passed",
     });
 
-    const secret = process.env.GITHUB_WEBHOOK_SECRET ?? "sprintforge-dev-secret";
+    const secret = process.env.GITHUB_WEBHOOK_SECRET ?? "roleloop-dev-secret";
     const body = JSON.stringify({
       action: "completed",
       check_run: {

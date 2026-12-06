@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Check, Copy, FileText, Printer } from "lucide-react";
-import { Button } from "../jellykit/ui";
+import { Button } from "../roleloop/ui";
 
 export function PortfolioActions({
   username,

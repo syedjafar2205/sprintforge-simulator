@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { BookOpen, FileCode2, X } from "lucide-react";
-import { Button, Label, Mark } from "../jellykit/ui";
+import { Button, Label, Mark } from "../roleloop/ui";
 
 export type CheatsheetTab = "sql" | "algo" | "sysdesign" | "http" | "git";
 
@@ -21,7 +21,7 @@ const TABS: Array<{ id: CheatsheetTab; label: string }> = [
 ];
 
 /**
- * Quick-reference engineering cheatsheet modal styled in Jellykit Neo-Brutalist cards.
+ * Quick-reference engineering cheatsheet modal styled in RoleLoop Neo-Brutalist cards.
  */
 export function CheatsheetModal({
   open,

@@ -2,11 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
-import { AppShell } from "../jellykit/AppShell";
-import { BackButton } from "../jellykit/BackButton";
-import { RoleLoopBrand } from "../jellykit/RoleLoopLogo";
-import { useScreenReady } from "../jellykit/ScreenLoader";
-import { Mark, ThemeToggle } from "../jellykit/ui";
+import { AppShell } from "../roleloop/AppShell";
+import { BackButton } from "../roleloop/BackButton";
+import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
+import { useScreenReady } from "../roleloop/ScreenLoader";
+import { Mark, ThemeToggle } from "../roleloop/ui";
 
 export function PortfolioShell({
   username,
@@ -28,8 +28,8 @@ export function PortfolioShell({
   useScreenReady(shellReady, "Loading verified proof-of-work portfolio...");
 
   useEffect(() => {
-    const inst = localStorage.getItem("sprintforge_institute");
-    const student = localStorage.getItem("sprintforge_user");
+    const inst = localStorage.getItem("roleloop_institute");
+    const student = localStorage.getItem("roleloop_user");
     setHasInstituteSession(Boolean(isInstituteView || inst));
     if (!isInstituteView && student && !inst) {
       setViewerMode("student");

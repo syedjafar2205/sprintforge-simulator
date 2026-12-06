@@ -44,17 +44,17 @@ export interface PersistedStoreShape {
 const UNNEST_BATCH_SIZE = 500;
 
 const globalForPg = globalThis as unknown as {
-  __sprintforgePgPool?: Pool;
-  __sprintforgePgInit?: Promise<void>;
-  __sprintforgePgHashes?: Map<string, string>;
-  __sprintforgePgWriteQueue?: Promise<void>;
+  __roleloopPgPool?: Pool;
+  __roleloopPgInit?: Promise<void>;
+  __roleloopPgHashes?: Map<string, string>;
+  __roleloopPgWriteQueue?: Promise<void>;
 };
 
 function getHashCache(): Map<string, string> {
-  if (!globalForPg.__sprintforgePgHashes) {
-    globalForPg.__sprintforgePgHashes = new Map<string, string>();
+  if (!globalForPg.__roleloopPgHashes) {
+    globalForPg.__roleloopPgHashes = new Map<string, string>();
   }
-  return globalForPg.__sprintforgePgHashes;
+  return globalForPg.__roleloopPgHashes;
 }
 
 export function hashPersistedPayload(value: unknown): string {
@@ -92,20 +92,20 @@ export function selectDirtyEntries<T>(
 }
 
 export function clearPgHashCacheForTests(): void {
-  globalForPg.__sprintforgePgHashes?.clear();
+  globalForPg.__roleloopPgHashes?.clear();
 }
 
 function getPool(): Pool | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
-  if (!globalForPg.__sprintforgePgPool) {
+  if (!globalForPg.__roleloopPgPool) {
     const caCert = process.env.PGSSL_CA_CERT?.replace(/\\n/g, "\n");
     const ssl = caCert
       ? { ca: caCert, rejectUnauthorized: true }
       : url.includes("localhost")
         ? undefined
         : { rejectUnauthorized: false };
-    globalForPg.__sprintforgePgPool = new Pool({
+    globalForPg.__roleloopPgPool = new Pool({
       connectionString: url,
       ssl,
       max: Number(process.env.PG_POOL_MAX ?? 15),
@@ -113,12 +113,12 @@ function getPool(): Pool | null {
       connectionTimeoutMillis: 5_000,
     });
   }
-  return globalForPg.__sprintforgePgPool;
+  return globalForPg.__roleloopPgPool;
 }
 
 async function ensureTables(pool: Pool): Promise<void> {
-  if (!globalForPg.__sprintforgePgInit) {
-    globalForPg.__sprintforgePgInit = pool
+  if (!globalForPg.__roleloopPgInit) {
+    globalForPg.__roleloopPgInit = pool
       .query(
         `CREATE TABLE IF NOT EXISTS sf_institutions (
           id TEXT PRIMARY KEY,
@@ -234,11 +234,11 @@ async function ensureTables(pool: Pool): Promise<void> {
       )
       .then(() => undefined)
       .catch((err) => {
-        globalForPg.__sprintforgePgInit = undefined;
+        globalForPg.__roleloopPgInit = undefined;
         throw err;
       });
   }
-  await globalForPg.__sprintforgePgInit;
+  await globalForPg.__roleloopPgInit;
 }
 
 function hashEmailLookup(email: string): string {
@@ -1003,14 +1003,14 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
 }
 
 export async function saveStateToPostgres(state: PersistedStoreShape): Promise<void> {
-  const prev = globalForPg.__sprintforgePgWriteQueue ?? Promise.resolve();
+  const prev = globalForPg.__roleloopPgWriteQueue ?? Promise.resolve();
   const next = prev.then(() => flushDiffedStateToPostgres(state));
-  globalForPg.__sprintforgePgWriteQueue = next.catch(() => undefined);
+  globalForPg.__roleloopPgWriteQueue = next.catch(() => undefined);
   await next;
 }
 
 export async function flushPgWrites(): Promise<void> {
-  await (globalForPg.__sprintforgePgWriteQueue ?? Promise.resolve());
+  await (globalForPg.__roleloopPgWriteQueue ?? Promise.resolve());
 }
 
 export interface ScopedStudentSnapshot {

@@ -261,7 +261,7 @@ describe("Store & end-to-end sprint workflow", () => {
       {
         notes:
           "export async function GET(req: Request) { if (!id) return Response.json({ error: 'Invalid' }, { status: 400 }); return Response.json({ ok: true }, { status: 200 }); }",
-        prUrl: "https://github.com/sprintforge/shopfast/pull/1",
+        prUrl: "https://github.com/roleloop/shopfast/pull/1",
       },
       "passed",
       todayTask.subItems[0].id

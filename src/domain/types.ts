@@ -50,7 +50,7 @@ export interface InstituteApplication {
   createdAt: string;
 }
 
-export type JellykitAccent =
+export type RoleLoopAccent =
   | "yellow"
   | "lavender"
   | "orange"
@@ -67,7 +67,7 @@ export interface RoleDefinition {
   shortLabel: string;
   description: string;
   deliverableType: string;
-  color: JellykitAccent;
+  color: RoleLoopAccent;
   baseMaxSeats: number;
   expandedMaxSeats: number;
 }
@@ -170,7 +170,7 @@ export interface GroupMembership {
 export interface RoleAvailability {
   roleId: RoleId;
   name: string;
-  color: JellykitAccent;
+  color: RoleLoopAccent;
   maxSeats: number;
   takenSeats: number;
   available: boolean;
@@ -308,7 +308,7 @@ export interface SquadMessage {
   userId: string;
   senderName: string;
   roleBadge: string;
-  badgeColor: JellykitAccent;
+  badgeColor: RoleLoopAccent;
   text: string;
   createdAt: string;
   isAutoReply?: boolean;

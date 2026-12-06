@@ -5,18 +5,24 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Award,
+  BookOpen,
   Building2,
+  Code2,
+  GitBranch,
   GraduationCap,
   KeyRound,
+  Layers,
   Loader2,
   LogOut,
   Plus,
   UserCheck,
   Users,
+  Wrench,
 } from "lucide-react";
-import { AppShell } from "../components/jellykit/AppShell";
-import { RoleLoopBrand } from "../components/jellykit/RoleLoopLogo";
-import { useScreenReady, useScreenTransition } from "../components/jellykit/ScreenLoader";
+import { AppShell } from "../components/roleloop/AppShell";
+import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
+import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
 import {
   Button,
   Card,
@@ -24,7 +30,7 @@ import {
   Label,
   Mark,
   ThemeToggle,
-} from "../components/jellykit/ui";
+} from "../components/roleloop/ui";
 import { ROLE_CATALOG } from "../domain/roles";
 import type { Group, Institution, RoleId, User } from "../domain/types";
 
@@ -105,6 +111,21 @@ export default function LobbyPage() {
     projectDisplayName: string;
     canChooseRole: boolean;
   } | null>(null);
+  const [lobbyStats, setLobbyStats] = useState<{
+    projectNumber: number;
+    sprintNumber: number;
+    rolesCoveredCount: number;
+    currentCalendarDay: number;
+    completedCount: number;
+    totalWorkingDays: number;
+    todayTitle: string;
+    todayDone: boolean;
+    missedCount: number;
+    jiraCol: string;
+    prStatus: string;
+    sqlCount: number;
+    sentryResolved: boolean;
+  } | null>(null);
   const [startTab, setStartTab] = useState<"open" | "invite" | "create">("open");
   const [inviteCode, setInviteCode] = useState("VIT-SQ1");
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -129,8 +150,8 @@ export default function LobbyPage() {
       setGithubOAuthEnabled(Boolean(authJson.githubOAuthEnabled));
 
       if (!authJson.authenticated) {
-        localStorage.removeItem("sprintforge_user");
-        localStorage.removeItem("sprintforge_institute");
+        localStorage.removeItem("roleloop_user");
+        localStorage.removeItem("roleloop_institute");
         setCurrentUser(null);
         setAuthChecked(true);
         return;
@@ -138,7 +159,7 @@ export default function LobbyPage() {
 
       if (authJson.type === "institute" && authJson.institution) {
         localStorage.setItem(
-          "sprintforge_institute",
+          "roleloop_institute",
           JSON.stringify(authJson.institution)
         );
         router.replace("/institute");
@@ -147,20 +168,36 @@ export default function LobbyPage() {
 
       if (authJson.type === "student" && authJson.user) {
         setCurrentUser(authJson.user);
-        localStorage.setItem("sprintforge_user", JSON.stringify(authJson.user));
+        localStorage.setItem("roleloop_user", JSON.stringify(authJson.user));
 
-        const [grpRes, dailyRes] = await Promise.all([
+        const [grpRes, dailyRes, toolsRes] = await Promise.all([
           fetch("/api/groups"),
           fetch("/api/daily"),
+          fetch("/api/tools/state").catch(() => null),
         ]);
         if (grpRes.ok) {
           const data = (await grpRes.json()) as { groups: Group[]; users: User[] };
           setGroups(data.groups ?? []);
           setDemoUsers(data.users ?? []);
         }
+        let toolSnap: {
+          jiraCol?: string;
+          prApproved?: boolean;
+          prMerged?: boolean;
+          sqlStatements?: string[];
+          sentryResolved?: boolean;
+        } = {};
+        if (toolsRes && toolsRes.ok) {
+          const tJson = (await toolsRes.json()) as { workspace?: typeof toolSnap };
+          toolSnap = tJson.workspace ?? {};
+        }
         if (dailyRes.ok) {
           const d = (await dailyRes.json()) as {
-            progress?: { roleId: RoleId };
+            progress?: {
+              roleId: RoleId;
+              projectNumber?: number;
+              sprintNumber?: number;
+            };
             roleDef?: {
               name: string;
               color:
@@ -176,6 +213,15 @@ export default function LobbyPage() {
             };
             projectTrack?: { displayName: string };
             canChooseRole?: boolean;
+            rolesCoveredCount?: number;
+            dailyState?: {
+              currentCalendarDay: number;
+              completedTasks?: Array<{ id: string }>;
+              totalWorkingDays?: number;
+              missedTasks?: Array<{ id: string }>;
+              todayTask?: { title: string; status: string } | null;
+              isTodayWeekend?: boolean;
+            };
           };
           if (d.progress?.roleId && d.roleDef) {
             setActiveDailyRole({
@@ -185,6 +231,27 @@ export default function LobbyPage() {
               projectDisplayName:
                 d.projectTrack?.displayName ?? "Squad Alpha · ShopFast",
               canChooseRole: Boolean(d.canChooseRole),
+            });
+            setLobbyStats({
+              projectNumber: d.progress.projectNumber ?? 1,
+              sprintNumber: d.progress.sprintNumber ?? 1,
+              rolesCoveredCount: d.rolesCoveredCount ?? 1,
+              currentCalendarDay: d.dailyState?.currentCalendarDay ?? 1,
+              completedCount: d.dailyState?.completedTasks?.length ?? 0,
+              totalWorkingDays: d.dailyState?.totalWorkingDays ?? 10,
+              todayTitle: d.dailyState?.isTodayWeekend
+                ? "Weekend Off · Optional Past Catch-Up"
+                : d.dailyState?.todayTask?.title ?? "Ready for Sprint Execution",
+              todayDone: d.dailyState?.todayTask?.status === "completed",
+              missedCount: d.dailyState?.missedTasks?.length ?? 0,
+              jiraCol: (toolSnap.jiraCol ?? "in_progress").replace(/_/g, " ").toUpperCase(),
+              prStatus: toolSnap.prMerged
+                ? "Merged ✓"
+                : toolSnap.prApproved
+                  ? "Approved ✓"
+                  : "In Review",
+              sqlCount: toolSnap.sqlStatements?.length ?? 0,
+              sentryResolved: Boolean(toolSnap.sentryResolved),
             });
           }
         }
@@ -256,7 +323,7 @@ export default function LobbyPage() {
         return;
       }
       setCurrentUser(data.user);
-      localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+      localStorage.setItem("roleloop_user", JSON.stringify(data.user));
       localStorage.setItem("roleloop_last_active", String(Date.now()));
       if (data.assignedGroup && data.assignedRole) {
         setAssignedInfo({
@@ -337,7 +404,7 @@ export default function LobbyPage() {
         clearSavedLogin("student");
       }
       setCurrentUser(data.user);
-      localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+      localStorage.setItem("roleloop_user", JSON.stringify(data.user));
       localStorage.setItem("roleloop_last_active", String(Date.now()));
       triggerScreenLoad("Signing you in cleanly...");
       router.push("/workspace");
@@ -381,7 +448,7 @@ export default function LobbyPage() {
         clearSavedLogin("institute");
       }
       localStorage.setItem(
-        "sprintforge_institute",
+        "roleloop_institute",
         JSON.stringify(data.institution)
       );
       localStorage.setItem("roleloop_last_active", String(Date.now()));
@@ -529,7 +596,7 @@ export default function LobbyPage() {
         return;
       }
       setCurrentUser(demo);
-      localStorage.setItem("sprintforge_user", JSON.stringify(demo));
+      localStorage.setItem("roleloop_user", JSON.stringify(demo));
       localStorage.setItem("roleloop_last_active", String(Date.now()));
       router.push("/workspace");
     } catch {
@@ -539,7 +606,7 @@ export default function LobbyPage() {
   }
 
   function handleSignOut() {
-    localStorage.removeItem("sprintforge_user");
+    localStorage.removeItem("roleloop_user");
     localStorage.removeItem("roleloop_last_active");
     setCurrentUser(null);
     void fetch("/api/auth", {
@@ -1550,6 +1617,92 @@ export default function LobbyPage() {
           </div>
         </Card>
 
+        {/* Command Center Telemetry & Company Workbench Hub (Relocated cleanly from /workspace) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label>Active Sprint</Label>
+              <Mark color="yellow" className="!text-[10px]">
+                Day {lobbyStats?.currentCalendarDay ?? 1}/14
+              </Mark>
+            </div>
+            <p className="headline text-lg">
+              Project {lobbyStats?.projectNumber ?? 1}/100 · Sprint {lobbyStats?.sprintNumber ?? 1}/5
+            </p>
+            <p className="text-xs text-[var(--ink-2)]">
+              Roles Mastered: <strong>{lobbyStats?.rolesCoveredCount ?? 1} / 14</strong> · Days Completed:{" "}
+              <strong>
+                {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 10}
+              </strong>
+            </p>
+            <Link href="/workspace?tab=roadmap" className="btn press !h-8 w-full text-xs">
+              <Layers className="h-3.5 w-3.5" />
+              100-Project Roadmap
+            </Link>
+          </Card>
+
+          <Card className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label>Today&apos;s Work</Label>
+              <Mark color={lobbyStats?.todayDone ? "acid" : "blue"} className="!text-[10px]">
+                {lobbyStats?.todayDone ? "Done ✓" : "Active"}
+              </Mark>
+            </div>
+            <p className="headline text-base leading-snug line-clamp-2">
+              {lobbyStats?.todayTitle ?? "Open your workspace to inspect today's ticket"}
+            </p>
+            {(lobbyStats?.missedCount ?? 0) > 0 && (
+              <p className="text-[11px] font-bold text-[var(--warning)]">
+                {lobbyStats!.missedCount} past open day(s) ready to catch up.
+              </p>
+            )}
+            <Link href="/workspace" className="btn press btn-primary !h-8 w-full text-xs">
+              Work on Today&apos;s Ticket &rarr;
+            </Link>
+          </Card>
+
+          <Card className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label>Company Tools Floor</Label>
+              <Wrench className="h-3.5 w-3.5 text-[var(--accent)]" />
+            </div>
+            <div className="text-[11px] font-mono text-[var(--ink-2)] space-y-0.5">
+              <p>Jira Board: <strong>{lobbyStats?.jiraCol ?? "IN PROGRESS"}</strong></p>
+              <p>GitHub PR: <strong>{lobbyStats?.prStatus ?? "In Review"}</strong> · SQL: <strong>{lobbyStats?.sqlCount ?? 0}</strong></p>
+              <p>Sentry Alerts: <strong>{lobbyStats?.sentryResolved ? "Resolved ✓" : "Watching"}</strong></p>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+              <Link href="/tools?tool=jira" className="btn press !h-7 text-[10.5px]">Jira</Link>
+              <Link href="/tools?tool=github" className="btn press !h-7 text-[10.5px]">GitHub PR</Link>
+              <Link href="/tools?tool=db" className="btn press !h-7 text-[10.5px]">DB Studio</Link>
+              <Link href="/tools?tool=postman" className="btn press !h-7 text-[10.5px]">Postman</Link>
+            </div>
+          </Card>
+
+          <Card className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label>Practice &amp; Proof</Label>
+              <Award className="h-3.5 w-3.5 text-[var(--success)]" />
+            </div>
+            <p className="text-xs text-[var(--ink-2)] leading-snug">
+              Test Java/Python/SQL code, see how all 14 IT roles connect, or share your verified portfolio.
+            </p>
+            <div className="grid grid-cols-1 gap-1.5">
+              <Link href="/playground" className="btn press !h-7 text-[11px]">
+                <Code2 className="h-3.5 w-3.5" />
+                Open Coding Playground
+              </Link>
+              <Link
+                href={`/portfolio/${currentUser.githubUsername}`}
+                className="btn press !h-7 text-[11px]"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                Open Verified Portfolio
+              </Link>
+            </div>
+          </Card>
+        </div>
+
         {/* Auto-Assigned Squad Banner (after Student Registration) */}
         {assignedInfo && (
           <Card variant="accent" accentColor="acid" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1745,22 +1898,27 @@ export default function LobbyPage() {
         </Card>
         )}
 
-        {/* Strict Role-Only Notice (no cross-role switching for students) */}
+        {/* Team Workflow & Delivery Map Strip */}
         <Card variant="flat" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <Label>Strict Role Isolation Active</Label>
+            <Label>How Your Simulated Company Works</Label>
             <h2 className="headline text-xl">
-              You only see work for your assigned role
+              Master one real IT role per project — automatic rotation across 14 roles
             </h2>
             <p className="text-xs text-[var(--ink-2)]">
-              Your role automatically rotates after you finish all 5 sprints
-              of your current project.
+              Work inside Company Tools, test code, explain solutions in plain English, and automatically publish proof to your recruiter portfolio.
             </p>
           </div>
-          <Link href="/workspace" className="btn btn-primary press shrink-0">
-            Open My Role Workspace
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Link href="/flow" className="btn press">
+              <GitBranch className="h-4 w-4" />
+              See All 14 Team Roles
+            </Link>
+            <Link href="/workspace" className="btn btn-primary press">
+              Open My Role Workspace
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </Card>
       </div>
     </AppShell>

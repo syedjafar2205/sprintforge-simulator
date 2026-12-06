@@ -12,13 +12,15 @@ import {
   Info,
   Kanban,
   Lock,
+  Maximize2,
+  Minimize2,
   Play,
   Table2,
 } from "lucide-react";
-import { AppShell } from "../../components/jellykit/AppShell";
-import { BackButton } from "../../components/jellykit/BackButton";
-import { ScreenLoaderCard, useScreenReady } from "../../components/jellykit/ScreenLoader";
-import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
+import { AppShell } from "../../components/roleloop/AppShell";
+import { BackButton } from "../../components/roleloop/BackButton";
+import { ScreenLoaderCard, useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { ContentfulTool } from "../../components/tools/ContentfulTool";
 import { DbStudioTool } from "../../components/tools/DbStudioTool";
 import { FigmaTool } from "../../components/tools/FigmaTool";
@@ -178,7 +180,17 @@ function CompanyToolsContent() {
   const [ws, setWs] = useState<DailyWorkspacePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setIsFullscreen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isFullscreen]);
 
   useScreenReady(Boolean((ws && activeTool) || loadError), "Loading your role-aligned tools...");
 
@@ -544,6 +556,27 @@ function CompanyToolsContent() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="accent"
+              accentColor="yellow"
+              onClick={() => setIsFullscreen((f) => !f)}
+              aria-label={isFullscreen ? "Exit full screen" : "Enter full screen"}
+              className="!h-9 text-xs"
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  Exit Full Screen
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  Full Screen
+                </>
+              )}
+            </Button>
             <Link
               href={activeTool === "db" ? "/learn?track=sql&phase=1" : "/learn?track=backend&phase=1"}
               className="btn press !h-9 text-xs"
@@ -558,7 +591,37 @@ function CompanyToolsContent() {
           </div>
         </div>
 
+        {/* Interactive Fullscreen-Capable Workbench Container */}
+        <div
+          className={
+            isFullscreen
+              ? "fixed inset-0 z-50 bg-[var(--paper)] overflow-auto p-3 sm:p-6 space-y-4"
+              : "space-y-5"
+          }
+        >
+          {isFullscreen && (
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-4 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
+                <span className="headline text-sm sm:text-base truncate">
+                  {toolMeta[activeTool].label} · Full Screen Mode
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={() => setIsFullscreen(false)}
+                className="!h-8 text-xs shrink-0"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+                Exit Full Screen (Esc)
+              </Button>
+            </div>
+          )}
+
         {/* Live MNC Sprint Task Context Strip */}
+        {!isFullscreen && (
         <Card variant="flat" className="p-3.5 bg-[var(--paper-2)] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -600,10 +663,18 @@ function CompanyToolsContent() {
             </p>
           )}
         </Card>
+        )}
 
-        {/* Tool Switcher (Pinned sticky under 56px navbar on Mobile, Tablet & Desktop) */}
-        <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)] space-y-1.5 sm:space-y-2">
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
+        {/* Tool Switcher (Pinned sticky under navbar, or top inside Full Screen) */}
+        <div
+          className={
+            isFullscreen
+              ? "sticky top-0 z-30 pt-1 pb-1.5 bg-[var(--paper)] space-y-2"
+              : "sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)] space-y-1.5 sm:space-y-2"
+          }
+        >
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
+            <div className="flex-1 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2 min-w-0">
             {allowedTools.map((t) => {
               const Icon = toolMeta[t].icon;
               const active = activeTool === t;
@@ -632,6 +703,26 @@ function CompanyToolsContent() {
                 <span className="truncate">{toolMeta[t].label}</span>
               </span>
             ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((f) => !f)}
+              aria-label={isFullscreen ? "Exit tool full screen" : "Open tool in full screen"}
+              title={isFullscreen ? "Exit Full Screen (Esc)" : "Full Screen Mode"}
+              className="btn press !h-8 sm:!h-9 !px-2.5 text-[11px] sm:text-xs shrink-0 bg-[var(--surface)]"
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden lg:inline">Exit Full</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden lg:inline">Full Screen</span>
+                </>
+              )}
+            </button>
           </div>
           {restrictedNotice && (
             <Card variant="accent" accentColor="coral" className="p-3 text-xs font-bold">
@@ -810,6 +901,7 @@ function CompanyToolsContent() {
             </Link>
           </div>
         </Card>
+        </div>
       </div>
     </AppShell>
   );

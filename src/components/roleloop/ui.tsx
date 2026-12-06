@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
-export type JellykitColor =
+export type RoleLoopColor =
   | "blue"
   | "coral"
   | "acid"
@@ -14,7 +14,7 @@ export type JellykitColor =
   | "orange"
   | "cyan";
 
-function resolveColorVar(color?: JellykitColor | string): string | undefined {
+function resolveColorVar(color?: RoleLoopColor | string): string | undefined {
   if (!color) return undefined;
   if (color.startsWith("var(") || color.startsWith("#")) return color;
   return `var(--${color})`;
@@ -28,7 +28,7 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "default" | "primary" | "accent" | "danger" | "ghost";
   size?: "sm" | "md" | "lg";
-  accentColor?: JellykitColor | string;
+  accentColor?: RoleLoopColor | string;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -91,7 +91,7 @@ Button.displayName = "Button";
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: "default" | "flat" | "accent" | "ink";
   interactive?: boolean;
-  accentColor?: JellykitColor | string;
+  accentColor?: RoleLoopColor | string;
 }
 
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(
@@ -136,7 +136,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
 Card.displayName = "Card";
 
 export interface MarkProps extends React.HTMLAttributes<HTMLSpanElement> {
-  color?: JellykitColor | string;
+  color?: RoleLoopColor | string;
   tone?: "solid" | "outline";
 }
 
@@ -202,7 +202,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cx(
-            "jk-input",
+            "rl-input",
             error && "!border-[var(--danger)]",
             className
           )}
@@ -240,7 +240,7 @@ export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
       document.documentElement.removeAttribute("data-theme");
     }
     try {
-      localStorage.setItem("jellykit-theme", next);
+      localStorage.setItem("roleloop-theme", next);
     } catch {
       // Ignore storage errors in restricted environments
     }

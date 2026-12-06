@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, ExternalLink, GitPullRequest } from "lucide-react";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { Subtask, User } from "../../domain/types";
-import { Button, Card, Label, Mark } from "../jellykit/ui";
+import { Button, Card, Label, Mark } from "../roleloop/ui";
 
 export function PeerReviewsCard({
   groupId,

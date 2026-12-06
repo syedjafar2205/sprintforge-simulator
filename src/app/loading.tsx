@@ -1,5 +1,5 @@
 import React from "react";
-import { ScreenLoaderCard } from "../components/jellykit/ScreenLoader";
+import { ScreenLoaderCard } from "../components/roleloop/ScreenLoader";
 
 export default function GlobalLoading() {
   return (

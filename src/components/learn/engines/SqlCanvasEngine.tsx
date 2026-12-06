@@ -29,7 +29,7 @@ import type {
   SqlVisualLesson,
   SqlVisualTable,
 } from "../../../domain/visual-syllabus/types";
-import { Button, Label, Mark } from "../../jellykit/ui";
+import { Button, Label, Mark } from "../../roleloop/ui";
 import {
   InteractiveFocusBar,
   LineCodeCard,

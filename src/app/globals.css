@@ -113,7 +113,7 @@ a,
 }
 
 @layer components {
-/* Jellykit Cards */
+/* RoleLoop Cards */
 .card {
   background-color: var(--surface);
   color: var(--ink);
@@ -275,7 +275,7 @@ html[data-theme=dark] .card-accent {
 }
 
 /* Form Input */
-.jk-input {
+.rl-input {
   width: 100%;
   padding: 0.55rem 0.75rem;
   background-color: var(--field);
@@ -287,11 +287,11 @@ html[data-theme=dark] .card-accent {
   transition: box-shadow var(--dur-fast) var(--ease);
 }
 
-.jk-input::placeholder {
+.rl-input::placeholder {
   color: var(--ink-3);
 }
 
-.jk-input:focus {
+.rl-input:focus {
   outline: none;
   box-shadow: var(--sh-sm);
   border-color: var(--focus);

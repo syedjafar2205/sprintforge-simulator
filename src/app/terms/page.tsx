@@ -1,6 +1,6 @@
 import React from "react";
-import { BackButton } from "../../components/jellykit/BackButton";
-import { Card, Label } from "../../components/jellykit/ui";
+import { BackButton } from "../../components/roleloop/BackButton";
+import { Card, Label } from "../../components/roleloop/ui";
 
 export default function TermsPage() {
   return (

@@ -81,7 +81,7 @@ export async function GET(request: Request) {
     }
     if (!user) {
       const res = NextResponse.json({ authenticated: false, githubOAuthEnabled });
-      res.cookies.delete("sprintforge_session");
+      res.cookies.delete("roleloop_session");
       return res;
     }
     return NextResponse.json({
@@ -100,7 +100,7 @@ export async function GET(request: Request) {
     }
     if (!institution) {
       const res = NextResponse.json({ authenticated: false, githubOAuthEnabled });
-      res.cookies.delete("sprintforge_session");
+      res.cookies.delete("roleloop_session");
       return res;
     }
     return NextResponse.json({
@@ -163,7 +163,7 @@ export async function POST(request: Request) {
 
     if (body.action === "logout") {
       const res = NextResponse.json({ ok: true });
-      res.cookies.delete("sprintforge_session");
+      res.cookies.delete("roleloop_session");
       return res;
     }
 
@@ -171,12 +171,12 @@ export async function POST(request: Request) {
       const session = readVerifiedSessionFromRequest(request);
       if (!session) {
         const res = NextResponse.json({ error: "Session expired" }, { status: 401 });
-        res.cookies.delete("sprintforge_session");
+        res.cookies.delete("roleloop_session");
         return res;
       }
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
-        "sprintforge_session",
+        "roleloop_session",
         signSessionToken({ id: session.id, type: session.type }),
         getCookieOptions(request)
       );
@@ -220,7 +220,7 @@ export async function POST(request: Request) {
       }
       const res = NextResponse.json({ user: stripPassword(demo) });
       res.cookies.set(
-        "sprintforge_session",
+        "roleloop_session",
         signSessionToken({ id: demo.id, type: "student" }),
         getCookieOptions(request)
       );
@@ -243,7 +243,7 @@ export async function POST(request: Request) {
           { status: 503 }
         );
       }
-      const expected = configuredAdmin ?? "sprintforge-admin-2026";
+      const expected = configuredAdmin ?? "roleloop-admin-2026";
       if (!body.secret || !timingSafeSecretEquals(body.secret.trim(), expected)) {
         await recordPersistedFailedLogin(lockKey);
         return NextResponse.json({ error: "Invalid Super-Admin key" }, { status: 401 });
@@ -251,7 +251,7 @@ export async function POST(request: Request) {
       await clearPersistedFailedLogins(lockKey);
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
-        "sprintforge_session",
+        "roleloop_session",
         signSessionToken({ id: "superadmin", type: "superadmin" }),
         getCookieOptions(request)
       );
@@ -380,7 +380,7 @@ export async function POST(request: Request) {
         { status: 201 }
       );
       res.cookies.set(
-        "sprintforge_session",
+        "roleloop_session",
         signSessionToken({ id: result.user.id, type: "student" }),
         getCookieOptions(request)
       );
@@ -409,7 +409,7 @@ export async function POST(request: Request) {
         await clearPersistedFailedLogins(body.email);
         const res = NextResponse.json({ user: stripPassword(user) });
         res.cookies.set(
-          "sprintforge_session",
+          "roleloop_session",
           signSessionToken({ id: user.id, type: "student" }),
           getCookieOptions(request)
         );
@@ -476,7 +476,7 @@ export async function POST(request: Request) {
         await clearPersistedFailedLogins(lockKey);
         const res = NextResponse.json({ institution: stripInstPassword(institution) });
         res.cookies.set(
-          "sprintforge_session",
+          "roleloop_session",
           signSessionToken({ id: institution.id, type: "institute" }),
           getCookieOptions(request)
         );

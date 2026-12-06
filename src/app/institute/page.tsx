@@ -17,10 +17,10 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import { BackButton } from "../../components/jellykit/BackButton";
-import { RoleLoopBrand } from "../../components/jellykit/RoleLoopLogo";
-import { useScreenReady } from "../../components/jellykit/ScreenLoader";
-import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
+import { BackButton } from "../../components/roleloop/BackButton";
+import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
+import { useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { Group, Institution, InterviewRequest, RoleId, Sprint, User } from "../../domain/types";
 
@@ -215,7 +215,7 @@ export default function InstituteDashboardPage() {
           signal: opts?.signal,
         });
         if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem("sprintforge_institute");
+          localStorage.removeItem("roleloop_institute");
           router.replace("/?login=required");
           return;
         }
@@ -243,10 +243,10 @@ export default function InstituteDashboardPage() {
   useEffect(() => {
     let inst: Institution | null = null;
     try {
-      const raw = localStorage.getItem("sprintforge_institute");
+      const raw = localStorage.getItem("roleloop_institute");
       inst = raw ? (JSON.parse(raw) as Institution) : null;
     } catch {
-      localStorage.removeItem("sprintforge_institute");
+      localStorage.removeItem("roleloop_institute");
     }
     const instId = inst?.id ?? "inst-vit";
     setInstitutionId(instId);
@@ -265,7 +265,7 @@ export default function InstituteDashboardPage() {
   }, [loadDashboard, search]);
 
   function handleSignOut() {
-    localStorage.removeItem("sprintforge_institute");
+    localStorage.removeItem("roleloop_institute");
     void fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -480,7 +480,7 @@ export default function InstituteDashboardPage() {
               id="exam-reason"
               value={examReason}
               onChange={(e) => setExamReason(e.target.value)}
-              className="jk-input !w-auto min-w-[220px] !py-1.5 text-xs"
+              className="rl-input !w-auto min-w-[220px] !py-1.5 text-xs"
               placeholder="e.g., End-Semester Exams Dec 10-20"
             />
             {data?.institution.examHoliday?.paused && (

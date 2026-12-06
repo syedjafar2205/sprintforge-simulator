@@ -13,12 +13,12 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { AppShell } from "../../components/jellykit/AppShell";
-import { BackButton } from "../../components/jellykit/BackButton";
-import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
+import { AppShell } from "../../components/roleloop/AppShell";
+import { BackButton } from "../../components/roleloop/BackButton";
+import { CodeEditorBox } from "../../components/roleloop/CodeEditorBox";
 import { InterviewBankPanel } from "../../components/playground/InterviewBankPanel";
-import { useScreenReady } from "../../components/jellykit/ScreenLoader";
-import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
+import { useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import {
   buildUiPreviewSrcdoc,
   runJavaInSandbox,
@@ -763,7 +763,7 @@ export default function ZeroInstallPlaygroundPage() {
                 value={snippetTitle}
                 onChange={(e) => setSnippetTitle(e.target.value)}
                 placeholder="Name snippet to bookmark..."
-                className="jk-input !w-auto flex-1 min-w-[160px] !py-1.5 text-xs"
+                className="rl-input !w-auto flex-1 min-w-[160px] !py-1.5 text-xs"
               />
               <Button type="button" size="sm" onClick={handleSaveSnippet}>
                 <BookmarkPlus className="h-3.5 w-3.5" />

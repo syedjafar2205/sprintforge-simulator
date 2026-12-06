@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { MessageSquarePlus, RefreshCw, Users } from "lucide-react";
-import { Button, Card, Input, Label, Mark } from "../jellykit/ui";
+import { Button, Card, Input, Label, Mark } from "../roleloop/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId, Standup, User } from "../../domain/types";
 

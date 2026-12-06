@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, ShieldCheck, XCircle } from "lucide-react";
-import { BackButton } from "../../components/jellykit/BackButton";
-import { RoleLoopBrand } from "../../components/jellykit/RoleLoopLogo";
-import { useScreenReady } from "../../components/jellykit/ScreenLoader";
-import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/jellykit/ui";
+import { BackButton } from "../../components/roleloop/BackButton";
+import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
+import { useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
 
 interface AdminInstitutionRow {
   id: string;

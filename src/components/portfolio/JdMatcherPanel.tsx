@@ -7,7 +7,7 @@ import {
   analyzeJdMatch,
   type JdCandidateSignals,
 } from "../../domain/jd-matcher";
-import { Button, Card, Label, Mark } from "../jellykit/ui";
+import { Button, Card, Label, Mark } from "../roleloop/ui";
 
 const SAMPLE_MNC_JD =
   "Hiring Software Engineer (Full-Stack / Backend): Build scalable REST APIs in TypeScript/Java/Python, design indexed PostgreSQL schemas, implement React UI with OWASP auth/XSS protection, maintain Git PR reviews & CI/CD tests, and solve DSA problems cleanly.";

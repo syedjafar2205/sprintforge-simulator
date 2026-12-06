@@ -11,7 +11,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { Button, Card, Input, Label, Mark } from "../jellykit/ui";
+import { Button, Card, Input, Label, Mark } from "../roleloop/ui";
 import { ROLE_CATALOG, ROLE_HINTS } from "../../domain/roles";
 import type {
   ArtifactType,

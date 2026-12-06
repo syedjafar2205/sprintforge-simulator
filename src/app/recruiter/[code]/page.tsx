@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Card, Label } from "../../../components/jellykit/ui";
+import { Card, Label } from "../../../components/roleloop/ui";
 import { RecruiterShortlistClient } from "../../../components/recruiter/RecruiterShortlistClient";
 import {
   getRecruiterShortlistByCode,

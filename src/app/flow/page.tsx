@@ -14,11 +14,11 @@ import {
   Lock,
   Wrench,
 } from "lucide-react";
-import { AppShell } from "../../components/jellykit/AppShell";
-import { BackButton } from "../../components/jellykit/BackButton";
+import { AppShell } from "../../components/roleloop/AppShell";
+import { BackButton } from "../../components/roleloop/BackButton";
 import { FlowBlueprintDiagram } from "../../components/flow/FlowBlueprintDiagram";
-import { useScreenReady } from "../../components/jellykit/ScreenLoader";
-import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
+import { useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import type { ProjectTrack } from "../../domain/blueprints";
 import {
   buildSprintDeliveryFlow,

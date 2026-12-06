@@ -89,7 +89,7 @@ describe("Application security hardening", () => {
     expect(
       await verifyEdgeSessionToken(
         expired,
-        process.env.SESSION_SECRET ?? "sprintforge-local-session-secret"
+        process.env.SESSION_SECRET ?? "roleloop-local-session-secret"
       )
     ).toBeNull();
 
@@ -97,7 +97,7 @@ describe("Application security hardening", () => {
     expect(
       await verifyEdgeSessionToken(
         valid,
-        process.env.SESSION_SECRET ?? "sprintforge-local-session-secret"
+        process.env.SESSION_SECRET ?? "roleloop-local-session-secret"
       )
     ).toEqual({ id: "u-9", type: "student" });
   });
@@ -134,7 +134,7 @@ describe("Application security hardening", () => {
     });
 
     const secret =
-      process.env.SESSION_SECRET ?? "sprintforge-local-session-secret";
+      process.env.SESSION_SECRET ?? "roleloop-local-session-secret";
     expect(await verifyEdgeSessionToken(token, secret)).toEqual({
       id: "u-secret-42",
       type: "institute",

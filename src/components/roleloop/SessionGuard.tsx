@@ -20,15 +20,15 @@ function isPublicUnauthenticatedPath(pathname: string): boolean {
 function hasStoredSessionHint(): boolean {
   if (typeof window === "undefined") return false;
   return Boolean(
-    localStorage.getItem("sprintforge_user") ||
-      localStorage.getItem("sprintforge_institute")
+    localStorage.getItem("roleloop_user") ||
+      localStorage.getItem("roleloop_institute")
   );
 }
 
 async function performIdleLogout() {
   if (typeof window === "undefined") return;
-  localStorage.removeItem("sprintforge_user");
-  localStorage.removeItem("sprintforge_institute");
+  localStorage.removeItem("roleloop_user");
+  localStorage.removeItem("roleloop_institute");
   localStorage.removeItem(LAST_ACTIVE_KEY);
   try {
     await fetch("/api/auth", {

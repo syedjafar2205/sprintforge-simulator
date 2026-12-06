@@ -20,7 +20,7 @@ import {
   type TestCaseResult,
 } from "../../domain/code-runner";
 import type { RoleId } from "../../domain/types";
-import { CodeEditorBox } from "../jellykit/CodeEditorBox";
+import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 
 export function MiniIdePanel({
   roleId,

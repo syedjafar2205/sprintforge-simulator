@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Award, CheckCircle2, Lightbulb, Mic, RefreshCw, XCircle } from "lucide-react";
-import { Button, Card, Label, Mark } from "../jellykit/ui";
+import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { TechInterviewEngineView } from "./TechInterviewEngineView";
 import { buildRoleInterviewQuestions } from "../../domain/role-interviews";
 import type { InterviewScoreRecord, RoleId } from "../../domain/types";

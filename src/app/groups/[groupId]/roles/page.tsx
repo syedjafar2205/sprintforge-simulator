@@ -3,9 +3,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { CheckCircle2, Lock, RotateCw, Users } from "lucide-react";
-import { AppShell } from "../../../../components/jellykit/AppShell";
-import { useScreenReady } from "../../../../components/jellykit/ScreenLoader";
-import { Button, Card, Label, Mark } from "../../../../components/jellykit/ui";
+import { AppShell } from "../../../../components/roleloop/AppShell";
+import { useScreenReady } from "../../../../components/roleloop/ScreenLoader";
+import { Button, Card, Label, Mark } from "../../../../components/roleloop/ui";
 import { ROLE_CATALOG, getAvailableRolesForMember } from "../../../../domain/roles";
 import type { Group, GroupMembership, RoleId, User } from "../../../../domain/types";
 

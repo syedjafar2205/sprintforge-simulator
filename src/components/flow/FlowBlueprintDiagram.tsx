@@ -3,7 +3,7 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import type { SprintFlowStageMeta, SprintFlowStep } from "../../domain/sprint-flow";
-import { Card, Label, Mark } from "../jellykit/ui";
+import { Card, Label, Mark } from "../roleloop/ui";
 
 export function FlowBlueprintDiagram({
   stages,

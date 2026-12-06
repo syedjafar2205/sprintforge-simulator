@@ -22,9 +22,9 @@ import type {
   VisualTrack,
   VisualTrackId,
 } from "../../domain/visual-syllabus/types";
-import { AppShell } from "../jellykit/AppShell";
-import { useScreenReady } from "../jellykit/ScreenLoader";
-import { Button, Mark } from "../jellykit/ui";
+import { AppShell } from "../roleloop/AppShell";
+import { useScreenReady } from "../roleloop/ScreenLoader";
+import { Button, Mark } from "../roleloop/ui";
 import { CheatsheetModal, type CheatsheetTab } from "./CheatsheetModal";
 import { CourseDrawer } from "./CourseDrawer";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
@@ -156,7 +156,7 @@ function getDefaultSandboxPayload(
 }
 
 /**
- * Clean-slate Visual Learning Studio Shell styled in RoleLoop's Jellykit Neo-Brutalist theme.
+ * Clean-slate Visual Learning Studio Shell styled in RoleLoop's RoleLoop Neo-Brutalist theme.
  */
 export function VisualStudioShell({
   initialTrackParam,

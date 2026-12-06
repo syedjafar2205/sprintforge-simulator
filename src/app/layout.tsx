@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import React, { Suspense } from "react";
-import { ScreenLoaderProvider } from "../components/jellykit/ScreenLoader";
+import { ScreenLoaderProvider } from "../components/roleloop/ScreenLoader";
 import GlobalLoading from "./loading";
 import "./globals.css";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   applicationName: "RoleLoop",
   title: "RoleLoop — Learn in a Real Work Environment",
   description:
-    "Start from zero and learn software development by working through realistic projects, step-by-step visuals, and team workflows in a simulated workplace.",
+    "Start from zero and learn software development by working through realistic projects and team workflows in a simulated workplace.",
   keywords: [
     "RoleLoop",
     "learn software development",
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "RoleLoop — Learn in a Real Work Environment",
     description:
-      "Start from zero and learn software development by working through realistic projects, step-by-step visuals, and team workflows in a simulated workplace.",
+      "Start from zero and learn software development by working through realistic projects and team workflows in a simulated workplace.",
     url: "https://www.roleloop.in/",
     siteName: "RoleLoop",
     type: "website",
@@ -67,7 +67,7 @@ export const viewport: Viewport = {
 const themeInitScript = `
 (function() {
   try {
-    var saved = localStorage.getItem('jellykit-theme');
+    var saved = localStorage.getItem('roleloop-theme');
     if (saved === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
     }

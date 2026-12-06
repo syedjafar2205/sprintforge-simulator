@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Award, BookOpen, CheckCircle2, Code2, Sparkles, XCircle } from "lucide-react";
-import { Button, Card, Label, Mark } from "../jellykit/ui";
+import { Button, Card, Label, Mark } from "../roleloop/ui";
 import {
   TECH_STACK_BLUEPRINTS,
   evaluateTechInterviewSession,

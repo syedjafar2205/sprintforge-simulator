@@ -26,7 +26,7 @@ import type {
   AlgoMatrixView,
   AlgoVisualLesson,
 } from "../../../domain/visual-syllabus/types";
-import { Button, Label, Mark } from "../../jellykit/ui";
+import { Button, Label, Mark } from "../../roleloop/ui";
 
 /**
  * Provides native Fullscreen API with an automatic fixed-overlay React fallback

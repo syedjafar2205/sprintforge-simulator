@@ -3,9 +3,9 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Award, Download, ExternalLink, Mail, Search, Send, ShieldCheck, Target, X } from "lucide-react";
-import { BackButton } from "../jellykit/BackButton";
-import { RoleLoopBrand } from "../jellykit/RoleLoopLogo";
-import { Button, Card, Input, Label, Mark, ThemeToggle } from "../jellykit/ui";
+import { BackButton } from "../roleloop/BackButton";
+import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
+import { Button, Card, Input, Label, Mark, ThemeToggle } from "../roleloop/ui";
 import { analyzeJdMatch } from "../../domain/jd-matcher";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId } from "../../domain/types";

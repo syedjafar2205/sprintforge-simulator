@@ -341,17 +341,17 @@ function createSeedState(): StoreState {
 
 const globalForStore = globalThis as unknown as {
   __sprintSimStore?: StoreState;
-  __sprintforgePgHydrationPromise?: Promise<void>;
-  __sprintforgePendingWrites?: Set<Promise<void>>;
+  __roleloopPgHydrationPromise?: Promise<void>;
+  __roleloopPendingWrites?: Set<Promise<void>>;
 };
-const DB_FILE = path.join(process.cwd(), ".data", "sprintforge-db.json");
+const DB_FILE = path.join(process.cwd(), ".data", "roleloop-db.json");
 const IS_TEST = Boolean(process.env.VITEST);
 
 function trackPgWrite(p: Promise<void>): void {
-  if (!globalForStore.__sprintforgePendingWrites) {
-    globalForStore.__sprintforgePendingWrites = new Set();
+  if (!globalForStore.__roleloopPendingWrites) {
+    globalForStore.__roleloopPendingWrites = new Set();
   }
-  const set = globalForStore.__sprintforgePendingWrites;
+  const set = globalForStore.__roleloopPendingWrites;
   const wrapped = p.catch(() => undefined).finally(() => {
     set.delete(wrapped);
   });
@@ -359,7 +359,7 @@ function trackPgWrite(p: Promise<void>): void {
 }
 
 export async function flushPendingPgWrites(): Promise<void> {
-  const pending = Array.from(globalForStore.__sprintforgePendingWrites ?? []);
+  const pending = Array.from(globalForStore.__roleloopPendingWrites ?? []);
   if (pending.length > 0) {
     await Promise.all(pending);
   }
@@ -386,8 +386,8 @@ let pgHydrated = false;
 
 export async function hydrateStoreFromPostgres(): Promise<void> {
   if (IS_TEST || pgHydrated || !process.env.DATABASE_URL) return;
-  if (globalForStore.__sprintforgePgHydrationPromise) {
-    await globalForStore.__sprintforgePgHydrationPromise;
+  if (globalForStore.__roleloopPgHydrationPromise) {
+    await globalForStore.__roleloopPgHydrationPromise;
     return;
   }
   const job = (async () => {
@@ -402,9 +402,9 @@ export async function hydrateStoreFromPostgres(): Promise<void> {
     }
     // Note: if res.status === "error", leave pgHydrated=false so we NEVER overwrite Postgres with seed on transient failures
   })().finally(() => {
-    globalForStore.__sprintforgePgHydrationPromise = undefined;
+    globalForStore.__roleloopPgHydrationPromise = undefined;
   });
-  globalForStore.__sprintforgePgHydrationPromise = job;
+  globalForStore.__roleloopPgHydrationPromise = job;
   await job;
 }
 

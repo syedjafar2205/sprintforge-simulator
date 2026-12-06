@@ -9,8 +9,8 @@ import {
   runSqlInBrowserWasm,
   type BrowserRunResult,
 } from "../../domain/browser-runner";
-import { CodeEditorBox } from "../jellykit/CodeEditorBox";
-import { Button, Label, Mark } from "../jellykit/ui";
+import { CodeEditorBox } from "../roleloop/CodeEditorBox";
+import { Button, Label, Mark } from "../roleloop/ui";
 
 export type SandboxLang = "java" | "python" | "sql" | "javascript";
 
@@ -307,7 +307,7 @@ export function LiveSandboxDrawer({
                 value={stdinText}
                 onChange={(e) => setStdinText(e.target.value)}
                 placeholder="e.g. 5"
-                className="jk-input !py-1.5 !text-xs font-mono"
+                className="rl-input !py-1.5 !text-xs font-mono"
               />
             </div>
           )}

@@ -423,7 +423,7 @@ interface PyodideInstance {
 declare global {
   interface Window {
     loadPyodide?: (opts: { indexURL: string }) => Promise<PyodideInstance>;
-    __sprintforgePyodide?: PyodideInstance;
+    __roleloopPyodide?: PyodideInstance;
     initSqlJs?: (opts?: { locateFile?: (file: string) => string }) => Promise<{
       Database: new () => {
         run: (sql: string) => void;
@@ -437,7 +437,7 @@ declare global {
 
 async function getPyodide(): Promise<PyodideInstance | null> {
   if (typeof window === "undefined") return null;
-  if (window.__sprintforgePyodide) return window.__sprintforgePyodide;
+  if (window.__roleloopPyodide) return window.__roleloopPyodide;
 
   if (!window.loadPyodide) {
     await new Promise<void>((resolve, reject) => {
@@ -454,7 +454,7 @@ async function getPyodide(): Promise<PyodideInstance | null> {
   const pyodide = await window.loadPyodide({
     indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/",
   });
-  window.__sprintforgePyodide = pyodide;
+  window.__roleloopPyodide = pyodide;
   return pyodide;
 }
 

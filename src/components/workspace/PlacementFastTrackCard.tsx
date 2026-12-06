@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { FastForward, Rocket, CheckCircle2 } from "lucide-react";
-import { Button, Card, Label, Mark } from "../jellykit/ui";
+import { Button, Card, Label, Mark } from "../roleloop/ui";
 import {
   PLACEMENT_DIAGNOSTIC_QUESTIONS,
   evaluatePlacementDiagnostic,

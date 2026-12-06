@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   }
-  const secret = configuredSecret ?? "sprintforge-dev-secret";
+  const secret = configuredSecret ?? "roleloop-dev-secret";
 
   if (!verifySignature(rawBody, signature, secret)) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });

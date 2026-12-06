@@ -89,7 +89,7 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
           {
             notes:
               "Stakeholder BRD business rule and scope: Given valid input when user submits then show success and handle error/empty/0 edge cases.",
-            prUrl: "https://github.com/sprintforge-templates/shopfast/pull/1",
+            prUrl: "https://github.com/roleloop-templates/shopfast/pull/1",
           },
           "passed",
           "2026-12-01"

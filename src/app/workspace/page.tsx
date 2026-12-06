@@ -741,7 +741,7 @@ function StrictRoleDailyWorkspaceContent() {
         {viewTab === "standups" ? (
           <StandupPanel
             groupId={activeGroupId}
-            groupName={data.activeGroupName ?? "Active Squad"}
+            groupName={data.activeGroupName ?? "Your Team"}
             sprintId={activeSprintId}
             standups={standups}
             users={squadUsers}
@@ -763,7 +763,7 @@ function StrictRoleDailyWorkspaceContent() {
             />
             <PeerReviewsCard
               groupId={activeGroupId}
-              groupName={data.activeGroupName ?? "Active Squad"}
+              groupName={data.activeGroupName ?? "Your Team"}
               subtasks={squadSubtasks}
               users={squadUsers}
               currentUserId={user.id}
@@ -883,7 +883,7 @@ function StrictRoleDailyWorkspaceContent() {
                     </p>
                     {item.keyDeliverable && (
                       <p className="text-[11px] font-semibold text-[var(--ink)] bg-[var(--paper-2)] rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
-                        <strong>Deliverable:</strong> {item.keyDeliverable}
+                        <strong>What You Need to Ship:</strong> {item.keyDeliverable}
                       </p>
                     )}
                     {(item.techStack?.length ?? 0) > 0 && (
@@ -1072,11 +1072,11 @@ function StrictRoleDailyWorkspaceContent() {
                   Study {roleDef.shortLabel} Lesson in Academy
                 </Link>
                 <Link href="/playground" className="btn press w-full !h-8 text-xs">
-                  Practice Coding / SQL / OA Judge
+                  Practice 120 Coding Qs &amp; 30 Exams
                 </Link>
                 <Link href="/tools?tool=github" className="btn press w-full !h-8 text-xs">
                   <Bug className="h-3.5 w-3.5" />
-                  Spot 2 Bugs in PR Review
+                  Spot 2 Bugs in Code Review
                 </Link>
               </div>
             </Card>

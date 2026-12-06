@@ -682,7 +682,7 @@ function LearningHubContent() {
               </div>
               <Link href="/playground" className="btn press !h-9 text-xs justify-center shrink-0">
                 <FileCode2 className="h-3.5 w-3.5 shrink-0" />
-                <span>30 OA Judges</span>
+                <span>30 Coding Exams</span>
               </Link>
             </div>
           </div>
@@ -1046,7 +1046,7 @@ function LearningHubContent() {
                     {trackId === "dsa" && (
                       <Link href="/playground" className="text-[11px] font-extrabold text-[var(--accent)] underline inline-flex items-center gap-1">
                         <FileCode2 className="h-3 w-3" />
-                        Practice 30 OA Judges →
+                        Practice 30 Coding Exams →
                       </Link>
                     )}
                     {trackId === "sysdesign" && (

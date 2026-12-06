@@ -19,7 +19,7 @@ interface StandupPanelProps {
 
 export function StandupPanel({
   groupId = "group-alpha",
-  groupName = "Active Squad",
+  groupName = "Your Team",
   sprintId,
   standups,
   users,

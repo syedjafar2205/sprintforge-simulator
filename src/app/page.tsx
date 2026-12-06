@@ -659,8 +659,8 @@ export default function LobbyPage() {
                       ]
                     : [
                         "1. Master 14 real roles (Backend, SQL, Security, QA, DevOps & more)",
-                        "2. 400 interactive lessons, 7 company tools & 30 hidden-test OA checks built in",
-                        "3. Verified Proof Portfolio that proves your engineering skills cleanly",
+                        "2. 600 interactive lessons, 7 company tools & 30 hidden-test coding exams built in",
+                        "3. Verified Student Portfolio proving your real work & coding exams",
                       ]
                   ).map((item) => (
                     <li key={item} className="flex items-start gap-2">

@@ -449,20 +449,20 @@ export default function ZeroInstallPlaygroundPage() {
   );
 
   return (
-    <AppShell groupName="Zero-Install Playground" phaseNumber={1} sprintNumber={1}>
+    <AppShell groupName="Coding Playground" phaseNumber={1} sprintNumber={1}>
       <div className="space-y-5">
         <Card variant="accent" accentColor="cyan" className="p-5 sm:p-6 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              <Mark color="surface">100% Browser Executed</Mark>
-              <Mark color="acid">Zero Installation Needed</Mark>
+              <Mark color="surface">Runs Right in Your Browser</Mark>
+              <Mark color="acid">Nothing to Install</Mark>
               <Mark color="yellow">Ctrl+Enter to Run</Mark>
             </div>
             <BackButton fallbackHref="/workspace" label="Back to Workspace" />
           </div>
           <h1 className="display text-2xl sm:text-3xl flex items-center gap-2">
             <Code2 className="h-7 w-7 shrink-0" />
-            Zero-Install Multi-Language Code Playground
+            Coding Playground, 120 Interview Qs &amp; 30 Exams
           </h1>
           <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
             Write and test <strong>Python 3.12</strong>, <strong>JavaScript / TypeScript</strong>,{" "}
@@ -504,7 +504,7 @@ export default function ZeroInstallPlaygroundPage() {
           >
             <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
             <span className="truncate">
-              OA Judge ({oaResults.filter((r) => r.passed === r.total).length}/
+              Coding Exam ({oaResults.filter((r) => r.passed === r.total).length}/
               {OA_CHALLENGES.length})
             </span>
           </Button>
@@ -521,7 +521,7 @@ export default function ZeroInstallPlaygroundPage() {
           >
             <Code2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
             <span className="truncate">
-              120 Interview Qs ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120)
+              Coding Qs ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120)
             </span>
           </Button>
           </div>
@@ -558,8 +558,8 @@ export default function ZeroInstallPlaygroundPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
               <div className="lg:col-span-5">
                 <Label>
-                  Round-1 OA Verification{" "}
-                  {activeChallenge.pattern ? `· ${activeChallenge.pattern}` : "(Browser Hidden Tests)"}
+                  Timed-Style Coding Exam (Zero Hints · Auto-Graded){" "}
+                  {activeChallenge.pattern ? `· ${activeChallenge.pattern}` : ""}
                 </Label>
                 <h2 className="text-sm font-extrabold mt-0.5">{activeChallenge.title}</h2>
               </div>
@@ -653,12 +653,12 @@ export default function ZeroInstallPlaygroundPage() {
               <div>
                 <Label>
                   {oaMode
-                    ? `${activeChallenge.title} · Hidden Assertions`
+                    ? `${activeChallenge.title} · Auto-Graded Tests`
                     : STARTERS[lang].label}
                 </Label>
                 <p className="text-[11px] text-[var(--ink-2)]">
                   {oaMode
-                    ? `Runs ${activeChallenge.cases.length} visible + hidden tests inside browser`
+                    ? `Tests your solution against ${activeChallenge.cases.length} sample + hidden edge cases`
                     : STARTERS[lang].runtimeNote}{" "}
                   · Runs: {runCount}
                   {pastedChars > 0 ? ` · Pasted: ${pastedChars} chars` : ""}
@@ -732,7 +732,7 @@ export default function ZeroInstallPlaygroundPage() {
                 {running
                   ? "Running..."
                   : oaMode
-                    ? "Run Hidden OA Tests"
+                    ? "Submit Exam Solution"
                     : `Run ${STARTERS[lang].label}`}
               </Button>
               <input

@@ -299,7 +299,7 @@ export default function InstituteDashboardPage() {
         setImportNotice(json.error ?? "Import failed");
       } else {
         setImportNotice(
-          `Imported ${json.createdCount ?? 0} students (skipped ${json.skippedCount ?? 0}). Active squads: ${json.totalSquads ?? 0}.`
+          `Imported ${json.createdCount ?? 0} students (skipped ${json.skippedCount ?? 0}). Active teams: ${json.totalSquads ?? 0}.`
         );
         await loadDashboard(institutionId, { p: 1 });
         setPage(1);
@@ -498,7 +498,7 @@ export default function InstituteDashboardPage() {
               </p>
             </Card>
             <Card className="p-3.5 text-center">
-              <Label>Active Squads</Label>
+              <Label>Active Student Teams</Label>
               <p className="display text-2xl mt-1">
                 {data?.projects.length ?? 0}
               </p>
@@ -574,7 +574,7 @@ export default function InstituteDashboardPage() {
         <section className="space-y-4">
           <div className="flex items-center gap-2">
             <FolderKanban className="h-5 w-5" />
-            <h2 className="headline text-2xl">Active Squads &amp; Sprint Progress</h2>
+            <h2 className="headline text-2xl">Active Student Teams &amp; Sprint Progress</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

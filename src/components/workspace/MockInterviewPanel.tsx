@@ -137,7 +137,7 @@ export function MockInterviewPanel({
         <div>
           <Label className="flex items-center gap-1.5">
             <Mic className="h-3.5 w-3.5" />
-            Adaptive Knowledge &amp; STAR Interviewer · Round #{questionSetIdx + 1}
+            Practice Technical &amp; Story Interviewer · Round #{questionSetIdx + 1}
           </Label>
           <h2 className="headline text-lg sm:text-xl mt-0.5">
             {engineMode === "tech_loop"
@@ -175,7 +175,7 @@ export function MockInterviewPanel({
               New Questions
             </Button>
           )}
-          <Mark color="lavender">Saved to Proof Portfolio</Mark>
+          <Mark color="lavender">Saved to Verified Portfolio</Mark>
         </div>
       </div>
 
@@ -186,7 +186,7 @@ export function MockInterviewPanel({
 
       {submittedNotes && (
         <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs space-y-1">
-          <Label>Context From Your Deliverable Notes</Label>
+          <Label>Notes From Your Completed Work</Label>
           <p className="text-[var(--ink-2)] italic">&ldquo;{submittedNotes.slice(0, 180)}&rdquo;</p>
         </div>
       )}

@@ -34,7 +34,7 @@ export function JdMatcherPanel({
             ATS Job Description Proof Matcher
           </Label>
           <p className="text-xs text-[var(--ink-2)] mt-0.5">
-            Paste any company Job Description to score how well your verified sprints, OA judges, and mock interviews match it.
+            Paste any job post below to check how well your completed projects, coding exams, and mock interviews match what recruiters want.
           </p>
         </div>
         <Button
@@ -108,7 +108,7 @@ export function JdMatcherPanel({
                       <p className="text-[11px] text-[var(--ink-2)]">
                         {item.status === "matched"
                           ? item.evidence
-                          : "No verified deliverable/OA proof detected for this skill yet."}
+                          : "Complete projects or coding exams in this skill to verify it on your profile."}
                       </p>
                     </div>
                     {item.status === "gap" && (

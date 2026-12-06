@@ -64,7 +64,7 @@ export function PeerReviewsCard({
         <div>
           <Label className="flex items-center gap-1.5">
             <GitPullRequest className="h-3.5 w-3.5" />
-            Peer Code &amp; Deliverable Reviews · {groupName}
+            Teammate Code &amp; Task Reviews · {groupName}
           </Label>
           <p className="text-xs text-[var(--ink-2)] mt-0.5">
             Review classmates&apos; sprint tasks and approve PRs ready for QA &amp; release.

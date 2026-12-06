@@ -191,19 +191,19 @@ export function AppShell({
     },
     {
       href: "/learn",
-      label: "Learning Hub (AI/ML)",
+      label: "Learning Hub (600 Lessons)",
       icon: BookOpen,
       color: "pink",
     },
     {
       href: "/playground",
-      label: "Zero-Install Playground",
+      label: "Coding Playground",
       icon: Code2,
       color: "cyan",
     },
     {
       href: `/portfolio/${effectivePortfolioUsername}`,
-      label: "Proof Portfolio",
+      label: "Verified Portfolio",
       icon: Award,
       color: "acid",
     },
@@ -237,7 +237,7 @@ export function AppShell({
 
       <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-5">
         <div className="card-flat p-3 space-y-2">
-          <Label>Active Squad</Label>
+          <Label>Your Team &amp; Track</Label>
           <p className="text-sm font-extrabold leading-snug">{groupName}</p>
           <div className="flex flex-wrap gap-1.5">
             <Mark color="yellow" className="text-[10px]">

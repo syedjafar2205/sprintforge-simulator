@@ -68,7 +68,7 @@ export default async function PortfolioPage({
               <div className="flex flex-wrap items-center gap-2">
                 <Mark color="surface">
                   <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
-                  Verified Proof-of-Work
+                  Verified Student Work Portfolio
                 </Mark>
                 <Mark color="yellow">{portfolio.verificationHash}</Mark>
                 {portfolio.user.githubVerified && (
@@ -81,14 +81,14 @@ export default async function PortfolioPage({
                 )}
                 {portfolio.oaPassedCount > 0 && (
                   <Mark color="cyan">
-                    OA Hidden Tests: {portfolio.oaPassedCount}/{OA_CHALLENGES.length} Passed
+                    Coding Exams Passed: {portfolio.oaPassedCount}/{OA_CHALLENGES.length}
                   </Mark>
                 )}
                 {(portfolio.interviewBankStats.independentSolves > 0 ||
                   portfolio.interviewBankStats.guidedPracticeSolves > 0) && (
                   <Mark color="acid">
-                    {portfolio.interviewBankStats.totalQuestions}-Q Bank: {portfolio.interviewBankStats.independentSolves} Independent ·{" "}
-                    {portfolio.interviewBankStats.guidedPracticeSolves} Guided
+                    Coding Practice ({portfolio.interviewBankStats.totalQuestions} Qs): {portfolio.interviewBankStats.independentSolves} Solved Alone ·{" "}
+                    {portfolio.interviewBankStats.guidedPracticeSolves} With Hints
                   </Mark>
                 )}
               </div>
@@ -161,12 +161,12 @@ export default async function PortfolioPage({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label>ATS Resume Bullets (Auto-Built from Verified Sprints)</Label>
             <Mark color={resumeBullets.length > 0 ? "mint" : "surface"}>
-              {resumeBullets.length > 0 ? "Zero Hallucinations · 100% Verified" : "Awaiting First Deliverable"}
+              {resumeBullets.length > 0 ? "Zero Hallucinations · 100% Verified" : "Awaiting First Completed Task"}
             </Mark>
           </div>
           {resumeBullets.length === 0 ? (
             <p className="text-xs text-[var(--ink-2)]">
-              No verified engineering deliverables recorded yet. Complete Day 1–5 sprint tasks, OA Judges, or Mock Interviews in your Workspace to unlock real, proof-backed resume bullets.
+              No verified project tasks recorded yet. Complete Day 1–5 tasks, Coding Exams, or Practice Interviews in your Workspace to unlock real, proof-backed resume bullets.
             </p>
           ) : (
             <ul className="list-disc pl-5 text-xs space-y-1.5 text-[var(--ink-2)]">

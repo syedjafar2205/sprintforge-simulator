@@ -275,7 +275,7 @@ export function SubtaskDrawer({
         {/* Role Deliverable Submission */}
         {subtask.status !== "done" && subtask.status !== "peer_review" && (
           <Card className="p-4 space-y-3">
-            <Label>Submit {roleDef.deliverableType}</Label>
+            <Label>Submit Today&apos;s Work ({roleDef.deliverableType})</Label>
             <form onSubmit={handleSubmitDeliverable} className="space-y-3">
               {isPrRole && (
                 <div className="space-y-1">
@@ -301,7 +301,7 @@ export function SubtaskDrawer({
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder={`Describe your ${roleDef.name} deliverable...`}
+                  placeholder={`Describe what you built or checked as ${roleDef.name}...`}
                   className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-2.5 text-sm"
                 />
               </div>
@@ -317,7 +317,7 @@ export function SubtaskDrawer({
                 ) : (
                   <CheckCircle2 className="h-4 w-4" />
                 )}
-                {isPrRole ? "Submit PR for Peer Review" : "Complete Role Deliverable"}
+                {isPrRole ? "Submit Code for Teammate Review" : "Submit Today's Work"}
               </Button>
             </form>
           </Card>
@@ -326,7 +326,7 @@ export function SubtaskDrawer({
         {/* Peer Review Gate */}
         {subtask.status === "peer_review" && (
           <Card variant="accent" accentColor="lavender" className="p-4 space-y-3">
-            <Label>Peer Code Review Gate</Label>
+            <Label>Teammate Review Step</Label>
             <p className="text-xs font-medium">
               PR submitted ({subtask.prUrl}). Another teammate must approve before
               QA can start.

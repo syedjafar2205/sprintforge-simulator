@@ -332,7 +332,7 @@ export default function SuperAdminPage() {
                   </p>
                 </Card>
                 <Card className="p-4 text-center">
-                  <Label>Active Squads</Label>
+                  <Label>Active Student Teams</Label>
                   <p className="display text-3xl mt-1">
                     {overview?.totalSquads ?? 0}
                   </p>

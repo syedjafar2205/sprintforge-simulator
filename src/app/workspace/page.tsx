@@ -1149,166 +1149,174 @@ function StrictRoleDailyWorkspaceContent() {
                 </div>
               </div>
 
-              {showInlinePreview && (
-                <ExpectedOutcomeAnimation
-                  family={getAnimFamily(progress.roleId)}
-                  projectName={projectTrack.name}
-                />
-              )}
+              {/* Side-by-Side Split: Visual Preview + 4 Bullets (Left) | Code / Solution Editor (Right) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div className="lg:col-span-5 space-y-3 min-w-0 lg:sticky lg:top-[72px]">
+                  {showInlinePreview && (
+                    <ExpectedOutcomeAnimation
+                      family={getAnimFamily(progress.roleId)}
+                      projectName={projectTrack.name}
+                    />
+                  )}
 
-              {/* Clean 4-Bullet Plain-English Task Brief */}
-              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 sm:p-4 space-y-2">
-                <Label>What You Need to Do</Label>
-                <ul className="list-disc pl-5 text-xs sm:text-sm space-y-1.5 text-[var(--ink)] leading-relaxed">
-                  {taskBullets.map((bullet) => (
-                    <li key={bullet}>{bullet}</li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Expected Result Evaluation Feedback (No % Score) */}
-              {evalResult && !evalResult.passed && (
-                <Card variant="accent" accentColor="coral" className="p-4 space-y-2.5">
-                  <Label>Expected Result Not Matching</Label>
-                  <ul className="list-disc pl-4 text-xs space-y-1 font-bold">
-                    {evalResult.errors.map((err) => (
-                      <li key={err}>{err}</li>
-                    ))}
-                  </ul>
-                  {evalResult.suggestions.length > 0 && (
-                    <ul className="list-disc pl-4 text-xs space-y-0.5 text-[var(--ink)]">
-                      {evalResult.suggestions.map((sug) => (
-                        <li key={sug}>{sug}</li>
+                  {/* Clean 4-Bullet Plain-English Task Brief */}
+                  <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 sm:p-4 space-y-2">
+                    <Label>What You Need to Do</Label>
+                    <ul className="list-disc pl-5 text-xs sm:text-sm space-y-1.5 text-[var(--ink)] leading-relaxed">
+                      {taskBullets.map((bullet) => (
+                        <li key={bullet}>{bullet}</li>
                       ))}
                     </ul>
-                  )}
-                  <div className="pt-1 flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="default"
-                      onClick={() => setExpectedModalOpen(true)}
-                      className="!h-8 text-xs bg-white text-[#111]"
-                    >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      Click to See Expected Result
-                    </Button>
                   </div>
-                </Card>
-              )}
+                </div>
 
-              {evalResult && evalResult.passed && (
-                <Card variant="accent" accentColor="acid" className="p-3.5 text-xs sm:text-sm font-extrabold text-[#111]">
-                  Expected Result Matched — Day completed!
-                </Card>
-              )}
-
-              {/* Completed State OR Clean Single Code/Answer Submission Window */}
-              {selectedTask.status === "completed" ? (
-                <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[#111]">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span className="text-xs sm:text-sm font-extrabold">
-                      Day {selectedTask.calendarDay} Completed &amp; Verified
-                    </span>
-                  </div>
-                  {(() => {
-                    const savedNotes =
-                      typeof selectedTask.submittedPayload?.notes === "string"
-                        ? selectedTask.submittedPayload.notes
-                        : typeof primarySubItem?.submittedPayload?.notes === "string"
-                          ? primarySubItem.submittedPayload.notes
-                          : null;
-                    return (
-                      <div className="space-y-2">
-                        {savedNotes && (
-                          <div>
-                            <p className="text-[11px] font-extrabold uppercase tracking-wide">
-                              Your Submitted Work:
-                            </p>
-                            <pre className="mt-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#111]">
-                              {savedNotes}
-                            </pre>
-                          </div>
-                        )}
-                        {selectedTask.calendarDay === dailyState.currentCalendarDay && (
-                          <p className="text-xs font-bold">
-                            {dailyState.lockedCount > 0
-                              ? `Great work! Come back on your next login day to unlock Day ${
-                                  dailyState.currentCalendarDay + 1
-                                }, or click any previous day in the calendar to review.`
-                              : "Sprint complete!"}
-                          </p>
-                        )}
+                <div className="lg:col-span-7 space-y-3 min-w-0">
+                  {/* Expected Result Evaluation Feedback (No % Score) */}
+                  {evalResult && !evalResult.passed && (
+                    <Card variant="accent" accentColor="coral" className="p-4 space-y-2.5">
+                      <Label>Expected Result Not Matching</Label>
+                      <ul className="list-disc pl-4 text-xs space-y-1 font-bold">
+                        {evalResult.errors.map((err) => (
+                          <li key={err}>{err}</li>
+                        ))}
+                      </ul>
+                      {evalResult.suggestions.length > 0 && (
+                        <ul className="list-disc pl-4 text-xs space-y-0.5 text-[var(--ink)]">
+                          {evalResult.suggestions.map((sug) => (
+                            <li key={sug}>{sug}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="pt-1 flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="default"
+                          onClick={() => setExpectedModalOpen(true)}
+                          className="!h-8 text-xs bg-white text-[#111]"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          Click to See Expected Result
+                        </Button>
                       </div>
-                    );
-                  })()}
-                </Card>
-              ) : (
-                <form noValidate onSubmit={handleSubmitTask} className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Label htmlFor="daily-notes">{editorLabel}</Label>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="default"
-                      onClick={() => setExpectedModalOpen(true)}
-                      className="!h-7 !px-2.5 text-[11px]"
-                    >
-                      <BookOpen className="h-3 w-3" />
-                      View Expected Result
-                    </Button>
-                  </div>
-
-                  {showCodeOrSqlEditor ? (
-                    <MiniIdePanel
-                      editorId="daily-notes"
-                      roleId={progress.roleId}
-                      projectSlug={projectTrack.id}
-                      onActiveCodeChange={(ideCode) => {
-                        setNotes(ideCode);
-                        setTypedChars((t) => t + 1);
-                      }}
-                      onTestsUpdated={(allPassed, summary) => {
-                        setIdeSyncCount((c) => c + 1);
-                        setIdeTestStatus({ allPassed, summary });
-                      }}
-                    />
-                  ) : (
-                    <textarea
-                      id="daily-notes"
-                      rows={6}
-                      value={notes}
-                      onChange={(e) => {
-                        const diff = e.target.value.length - notes.length;
-                        if (diff > 0 && diff <= 4) {
-                          setTypedChars((t) => t + diff);
-                        }
-                        setNotes(e.target.value);
-                      }}
-                      onPaste={(e) => {
-                        const text = e.clipboardData?.getData("text") ?? "";
-                        if (text.length > 0) {
-                          setPastedChars((p) => p + text.length);
-                        }
-                      }}
-                      placeholder={editorPlaceholder}
-                      className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
-                    />
+                    </Card>
                   )}
 
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="lg"
-                    disabled={busy}
-                    className="w-full"
-                  >
-                    <Send className="h-4 w-4" />
-                    {busy ? "Evaluating..." : "Submit Work"}
-                  </Button>
-                </form>
-              )}
+                  {evalResult && evalResult.passed && (
+                    <Card variant="accent" accentColor="acid" className="p-3.5 text-xs sm:text-sm font-extrabold text-[#111]">
+                      Expected Result Matched — Day completed!
+                    </Card>
+                  )}
+
+                  {/* Completed State OR Clean Single Code/Answer Submission Window */}
+                  {selectedTask.status === "completed" ? (
+                    <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[#111]">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span className="text-xs sm:text-sm font-extrabold">
+                          Day {selectedTask.calendarDay} Completed &amp; Verified
+                        </span>
+                      </div>
+                      {(() => {
+                        const savedNotes =
+                          typeof selectedTask.submittedPayload?.notes === "string"
+                            ? selectedTask.submittedPayload.notes
+                            : typeof primarySubItem?.submittedPayload?.notes === "string"
+                              ? primarySubItem.submittedPayload.notes
+                              : null;
+                        return (
+                          <div className="space-y-2">
+                            {savedNotes && (
+                              <div>
+                                <p className="text-[11px] font-extrabold uppercase tracking-wide">
+                                  Your Submitted Work:
+                                </p>
+                                <pre className="mt-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#111]">
+                                  {savedNotes}
+                                </pre>
+                              </div>
+                            )}
+                            {selectedTask.calendarDay === dailyState.currentCalendarDay && (
+                              <p className="text-xs font-bold">
+                                {dailyState.lockedCount > 0
+                                  ? `Great work! Come back on your next login day to unlock Day ${
+                                      dailyState.currentCalendarDay + 1
+                                    }, or click any previous day in the calendar to review.`
+                                  : "Sprint complete!"}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </Card>
+                  ) : (
+                    <form noValidate onSubmit={handleSubmitTask} className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Label htmlFor="daily-notes">{editorLabel}</Label>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="default"
+                          onClick={() => setExpectedModalOpen(true)}
+                          className="!h-7 !px-2.5 text-[11px]"
+                        >
+                          <BookOpen className="h-3 w-3" />
+                          View Expected Result
+                        </Button>
+                      </div>
+
+                      {showCodeOrSqlEditor ? (
+                        <MiniIdePanel
+                          editorId="daily-notes"
+                          roleId={progress.roleId}
+                          projectSlug={projectTrack.id}
+                          compactFileTabs
+                          onActiveCodeChange={(ideCode) => {
+                            setNotes(ideCode);
+                            setTypedChars((t) => t + 1);
+                          }}
+                          onTestsUpdated={(allPassed, summary) => {
+                            setIdeSyncCount((c) => c + 1);
+                            setIdeTestStatus({ allPassed, summary });
+                          }}
+                        />
+                      ) : (
+                        <textarea
+                          id="daily-notes"
+                          rows={12}
+                          value={notes}
+                          onChange={(e) => {
+                            const diff = e.target.value.length - notes.length;
+                            if (diff > 0 && diff <= 4) {
+                              setTypedChars((t) => t + diff);
+                            }
+                            setNotes(e.target.value);
+                          }}
+                          onPaste={(e) => {
+                            const text = e.clipboardData?.getData("text") ?? "";
+                            if (text.length > 0) {
+                              setPastedChars((p) => p + text.length);
+                            }
+                          }}
+                          placeholder={editorPlaceholder}
+                          className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
+                        />
+                      )}
+
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="lg"
+                        disabled={busy}
+                        className="w-full"
+                      >
+                        <Send className="h-4 w-4" />
+                        {busy ? "Evaluating..." : "Submit Work"}
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              </div>
             </Card>
           ) : (
             <Card className="p-8 text-center space-y-3">

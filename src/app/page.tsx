@@ -23,6 +23,7 @@ import {
 import { AppShell } from "../components/roleloop/AppShell";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
 import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
+import { SESSION_AUTH_EVENT } from "../components/roleloop/SessionGuard";
 import {
   Button,
   Card,
@@ -479,6 +480,7 @@ export default function LobbyPage() {
       }
       localStorage.setItem("roleloop_user", JSON.stringify(data.user));
       localStorage.setItem("roleloop_last_active", String(Date.now()));
+      window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
       if (typeof window !== "undefined" && window.location.search.includes("login=")) {
         window.history.replaceState(null, "", "/");
       }
@@ -529,6 +531,7 @@ export default function LobbyPage() {
         JSON.stringify(data.institution)
       );
       localStorage.setItem("roleloop_last_active", String(Date.now()));
+      window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
       triggerScreenLoad("Loading Institute Command Center...");
       router.push("/institute");
     } catch {
@@ -672,6 +675,7 @@ export default function LobbyPage() {
       }
       localStorage.setItem("roleloop_user", JSON.stringify(data.user));
       localStorage.setItem("roleloop_last_active", String(Date.now()));
+      window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
       if (typeof window !== "undefined" && window.location.search.includes("login=")) {
         window.history.replaceState(null, "", "/");
       }
@@ -687,6 +691,7 @@ export default function LobbyPage() {
   function handleSignOut() {
     localStorage.removeItem("roleloop_user");
     localStorage.removeItem("roleloop_last_active");
+    window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
     setCurrentUser(null);
     void fetch("/api/auth", {
       method: "POST",

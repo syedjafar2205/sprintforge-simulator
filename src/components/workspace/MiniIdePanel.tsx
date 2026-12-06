@@ -31,6 +31,7 @@ export function MiniIdePanel({
   onTestsUpdated,
   disablePaste = false,
   onPasteBlocked,
+  compactFileTabs = false,
 }: {
   editorId?: string;
   roleId: RoleId;
@@ -40,6 +41,7 @@ export function MiniIdePanel({
   onTestsUpdated?: (allPassed: boolean, summary: string) => void;
   disablePaste?: boolean;
   onPasteBlocked?: () => void;
+  compactFileTabs?: boolean;
 }) {
   const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}`;
 
@@ -332,60 +334,112 @@ export function MiniIdePanel({
       </div>
 
       {/* File Tabs + Code Area */}
-      <div className="grid grid-cols-1 md:grid-cols-12">
-        <div className="md:col-span-4 lg:col-span-3 min-w-0 bg-[#252526] border-b md:border-b-0 md:border-r border-[#333] p-2.5 space-y-1 text-xs">
-          <div className="text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1 mb-1">
-            Files ({files.length}) · Zero Install
-          </div>
-          {files.map((f, idx) => (
-            <button
-              key={f.path}
-              type="button"
-              onClick={() => {
-                setActiveFileIdx(idx);
-                setRunOutput(null);
-              }}
-              className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-mono truncate flex items-center justify-between gap-1 ${
-                idx === activeFileIdx
-                  ? "bg-[#37373D] text-white font-bold"
-                  : "text-[#CCCCCC] hover:bg-[#2A2D2E]"
-              }`}
-            >
-              <span className="truncate">{f.path}</span>
-              <span className="text-[9px] uppercase px-1 rounded bg-[#1E1E1E] text-[#9CDCFE] shrink-0">
-                {f.language}
+      <div className={compactFileTabs ? "flex flex-col min-w-0" : "grid grid-cols-1 md:grid-cols-12"}>
+        {compactFileTabs ? (
+          <>
+            <div className="bg-[#252526] border-b border-[#333] px-2.5 py-2 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-[10px] uppercase tracking-wider text-[#858585] font-bold mr-1">
+                Files ({files.length}):
               </span>
-            </button>
-          ))}
-
-          {testResults && (
-            <div className="pt-3 border-t border-[#333] space-y-1.5">
-              <div className="text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1">
-                Hidden Test Cases
-              </div>
-              {testResults.map((tr) => (
-                <div
-                  key={tr.name}
-                  className="rounded bg-[#1E1E1E] border border-[#333] p-2 text-[11px] space-y-0.5"
+              {files.map((f, idx) => (
+                <button
+                  key={f.path}
+                  type="button"
+                  onClick={() => {
+                    setActiveFileIdx(idx);
+                    setRunOutput(null);
+                  }}
+                  className={`px-2 py-1 rounded text-[11px] font-mono inline-flex items-center gap-1.5 border ${
+                    idx === activeFileIdx
+                      ? "bg-[#37373D] border-[#555] text-white font-bold"
+                      : "bg-[#1E1E1E] border-[#333] text-[#CCCCCC] hover:bg-[#2A2D2E]"
+                  }`}
                 >
-                  <div className="flex items-center gap-1.5 font-bold">
-                    {tr.passed ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#4EC9B0] shrink-0" />
-                    ) : (
-                      <XCircle className="h-3.5 w-3.5 text-[#F48771] shrink-0" />
-                    )}
-                    <span className={tr.passed ? "text-[#4EC9B0]" : "text-[#F48771]"}>
-                      {tr.name}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-[#9CDCFE]">{tr.detail}</p>
-                </div>
+                  <span className="truncate max-w-[180px]">{f.path.split("/").pop()}</span>
+                  <span className="text-[9px] uppercase px-1 rounded bg-[#252526] text-[#9CDCFE] shrink-0">
+                    {f.language}
+                  </span>
+                </button>
               ))}
             </div>
-          )}
-        </div>
+            {testResults && (
+              <div className="border-b border-[#333] bg-[#252526] px-2.5 py-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {testResults.map((tr) => (
+                  <div
+                    key={tr.name}
+                    className="rounded bg-[#1E1E1E] border border-[#333] px-2 py-1.5 text-[11px] space-y-0.5"
+                  >
+                    <div className="flex items-center gap-1.5 font-bold">
+                      {tr.passed ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#4EC9B0] shrink-0" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 text-[#F48771] shrink-0" />
+                      )}
+                      <span className={tr.passed ? "text-[#4EC9B0]" : "text-[#F48771]"}>
+                        {tr.name}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-[#9CDCFE] truncate">{tr.detail}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="md:col-span-4 lg:col-span-3 min-w-0 bg-[#252526] border-b md:border-b-0 md:border-r border-[#333] p-2.5 space-y-1 text-xs">
+            <div className="text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1 mb-1">
+              Files ({files.length}) · Zero Install
+            </div>
+            {files.map((f, idx) => (
+              <button
+                key={f.path}
+                type="button"
+                onClick={() => {
+                  setActiveFileIdx(idx);
+                  setRunOutput(null);
+                }}
+                className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-mono truncate flex items-center justify-between gap-1 ${
+                  idx === activeFileIdx
+                    ? "bg-[#37373D] text-white font-bold"
+                    : "text-[#CCCCCC] hover:bg-[#2A2D2E]"
+                }`}
+              >
+                <span className="truncate">{f.path}</span>
+                <span className="text-[9px] uppercase px-1 rounded bg-[#1E1E1E] text-[#9CDCFE] shrink-0">
+                  {f.language}
+                </span>
+              </button>
+            ))}
 
-        <div className="md:col-span-8 lg:col-span-9 min-w-0 flex flex-col">
+            {testResults && (
+              <div className="pt-3 border-t border-[#333] space-y-1.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1">
+                  Hidden Test Cases
+                </div>
+                {testResults.map((tr) => (
+                  <div
+                    key={tr.name}
+                    className="rounded bg-[#1E1E1E] border border-[#333] p-2 text-[11px] space-y-0.5"
+                  >
+                    <div className="flex items-center gap-1.5 font-bold">
+                      {tr.passed ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#4EC9B0] shrink-0" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 text-[#F48771] shrink-0" />
+                      )}
+                      <span className={tr.passed ? "text-[#4EC9B0]" : "text-[#F48771]"}>
+                        {tr.name}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-[#9CDCFE]">{tr.detail}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className={compactFileTabs ? "min-w-0 flex flex-col" : "md:col-span-8 lg:col-span-9 min-w-0 flex flex-col"}>
           <div className="border-b border-[#333]">
             <CodeEditorBox
               id={editorId}

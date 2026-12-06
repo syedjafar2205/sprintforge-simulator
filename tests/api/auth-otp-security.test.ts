@@ -301,6 +301,20 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
       })
     );
     expect(okDemoRes.status).toBe(200);
-    expect(okDemoRes.headers.get("set-cookie")).toContain("roleloop_session=");
+    const setCookieHeader = okDemoRes.headers.get("set-cookie") ?? "";
+    expect(setCookieHeader).toContain("roleloop_session=");
+
+    // 9. Active session sliding refresh succeeds with valid cookie & rejects unauthenticated/expired calls
+    const unauthRefresh = await postAuth(
+      jsonReq("http://localhost/api/auth", { action: "refresh_session" })
+    );
+    expect(unauthRefresh.status).toBe(401);
+
+    const sessionCookiePair = setCookieHeader.split(";")[0];
+    const okRefresh = await postAuth(
+      jsonReq("http://localhost/api/auth", { action: "refresh_session" }, sessionCookiePair)
+    );
+    expect(okRefresh.status).toBe(200);
+    expect(okRefresh.headers.get("set-cookie")).toContain("roleloop_session=");
   });
 });

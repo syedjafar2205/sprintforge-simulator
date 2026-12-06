@@ -8,6 +8,7 @@ import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { useScreenTransition } from "./ScreenLoader";
+import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { Label, Mark, ThemeToggle } from "./ui";
 
 export interface AppShellProps {
@@ -150,6 +151,7 @@ export function AppShell({
     localStorage.removeItem("roleloop_user");
     localStorage.removeItem("roleloop_institute");
     localStorage.removeItem("roleloop_last_active");
+    window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
     await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -67,11 +67,23 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await d2Btn.click();
   await expect(page.locator("body")).toContainText("Calendar Day 2 / 14");
 
-  // Clean workspace task structure: inline live animation preview, 4 bullets, no Import Tool Proof
+  // Clean workspace task structure: side-by-side preview + 4 bullets next to solution editor
   await expect(page.locator("body")).toContainText("What You Need to Do");
   await expect(page.getByRole("button", { name: /Hide Live Preview/i })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Import Tool Proof");
   await expect(page.locator("body")).not.toContainText("From: Manual QA Kavya");
+
+  const briefBox = await page.getByText("What You Need to Do").boundingBox();
+  const submitBox = await page.getByRole("button", { name: /^Submit Work$/i }).boundingBox();
+  expect(briefBox).not.toBeNull();
+  expect(submitBox).not.toBeNull();
+  expect(submitBox!.x).toBeGreaterThan(briefBox!.x + briefBox!.width * 0.5);
+
+  // Active user interaction keeps roleloop_last_active fresh cleanly
+  await page.evaluate(() => localStorage.setItem("roleloop_last_active", String(Date.now() - 120_000)));
+  await page.mouse.click(submitBox!.x + 10, submitBox!.y - 30);
+  const refreshedTs = await page.evaluate(() => Number(localStorage.getItem("roleloop_last_active") || "0"));
+  expect(Date.now() - refreshedTs).toBeLessThan(10_000);
 
   // Evaluation gate: fail without % score + Expected Result Guide popup with Copy button
   await page.getByRole("button", { name: /^Submit Work$/i }).click();

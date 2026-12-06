@@ -521,7 +521,7 @@ export default function ZeroInstallPlaygroundPage() {
           >
             <Code2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
             <span className="truncate">
-              60 Interview Qs ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/60)
+              120 Interview Qs ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120)
             </span>
           </Button>
           </div>

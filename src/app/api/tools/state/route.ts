@@ -295,7 +295,7 @@ export async function POST(request: Request) {
 
     if (patch.interviewBankAttempts && typeof patch.interviewBankAttempts === "object") {
       const cleanMap: NonNullable<StudentToolWorkspace["interviewBankAttempts"]> = {};
-      for (const [k, raw] of Object.entries(patch.interviewBankAttempts).slice(0, 80)) {
+      for (const [k, raw] of Object.entries(patch.interviewBankAttempts).slice(0, 150)) {
         const cleanKey = sanitizeText(k, 40);
         if (!cleanKey || !raw || typeof raw !== "object") continue;
         const r = raw as unknown as Record<string, unknown>;

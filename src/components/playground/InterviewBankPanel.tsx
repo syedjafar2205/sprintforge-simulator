@@ -10,11 +10,12 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
+import { Search } from "lucide-react";
 import { CodeEditorBox } from "../jellykit/CodeEditorBox";
 import { Button, Card, Label, Mark } from "../jellykit/ui";
 import { runPythonInPyodide } from "../../domain/browser-runner";
 import {
-  INTERVIEW_BANK_60,
+  INTERVIEW_BANK_ALL,
   canUnlockHint1,
   canUnlockHint2,
   canUnlockSolution,
@@ -40,13 +41,32 @@ export function InterviewBankPanel({
   onUpdateAttempts,
 }: InterviewBankPanelProps) {
   const [langFilter, setLangFilter] = useState<InterviewBankLang>("python");
-  const filteredQuestions = useMemo(
-    () => INTERVIEW_BANK_60.filter((q) => q.lang === langFilter),
-    [langFilter]
-  );
-  const [selectedId, setSelectedId] = useState(INTERVIEW_BANK_60[0].id);
+  const [bankQuery, setBankQuery] = useState("");
+  const [packFilter, setPackFilter] = useState<"all" | "placement" | "systems">("all");
+  const filteredQuestions = useMemo(() => {
+    const qLower = bankQuery.trim().toLowerCase();
+    return INTERVIEW_BANK_ALL.filter((q) => {
+      if (q.lang !== langFilter) return false;
+      if (q.lang !== "sql") {
+        if (packFilter === "placement" && q.number <= 20) return false;
+        if (packFilter === "systems" && q.number > 20) return false;
+      }
+      if (
+        qLower &&
+        !`${q.title} ${q.companyPattern} ${q.realTimeContext} ${q.prompt}`
+          .toLowerCase()
+          .includes(qLower)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [langFilter, packFilter, bankQuery]);
+  const [selectedId, setSelectedId] = useState(INTERVIEW_BANK_ALL[0].id);
   const activeQ =
-    INTERVIEW_BANK_60.find((q) => q.id === selectedId) ?? filteredQuestions[0];
+    INTERVIEW_BANK_ALL.find((q) => q.id === selectedId) ??
+    filteredQuestions[0] ??
+    INTERVIEW_BANK_ALL[0];
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
@@ -62,7 +82,7 @@ export function InterviewBankPanel({
     drafts[activeQ.id] ?? attempt?.lastCode ?? activeQ.starterCode;
 
   const stats = useMemo(
-    () => getInterviewBankStats(INTERVIEW_BANK_60, attempts),
+    () => getInterviewBankStats(INTERVIEW_BANK_ALL, attempts),
     [attempts]
   );
 
@@ -98,7 +118,9 @@ export function InterviewBankPanel({
 
   function handleSelectLang(nextLang: InterviewBankLang) {
     setLangFilter(nextLang);
-    const first = INTERVIEW_BANK_60.find((q) => q.lang === nextLang);
+    setBankQuery("");
+    setPackFilter("all");
+    const first = INTERVIEW_BANK_ALL.find((q) => q.lang === nextLang);
     if (first) {
       setSelectedId(first.id);
       setCheckResult(null);
@@ -186,14 +208,14 @@ export function InterviewBankPanel({
       <Card variant="accent" accentColor="yellow" className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <Label>60 Most-Asked Real-Time Interview Questions</Label>
+            <Label>{stats.totalQuestions} Real-Time &amp; Placement Coding Questions</Label>
             <h2 className="headline text-lg sm:text-xl">
               {activeQ.title}
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Mark color="acid">
-              Independent Solves: {stats.independentSolves}/60
+              Independent Solves: {stats.independentSolves}/{stats.totalQuestions}
             </Mark>
             <Mark color="lavender">
               Guided Practice: {stats.guidedPracticeSolves}
@@ -208,9 +230,9 @@ export function InterviewBankPanel({
           <div className="md:col-span-5 grid grid-cols-3 gap-1.5">
             {(
               [
-                ["python", `Python (${stats.byLang.python.independent}/20)`],
-                ["sql", `SQL (${stats.byLang.sql.independent}/20)`],
-                ["java", `Java (${stats.byLang.java.independent}/20)`],
+                ["python", `Python (${stats.byLang.python.independent}/${stats.byLang.python.total})`],
+                ["sql", `SQL (${stats.byLang.sql.independent}/${stats.byLang.sql.total})`],
+                ["java", `Java (${stats.byLang.java.independent}/${stats.byLang.java.total})`],
               ] as const
             ).map(([k, lbl]) => (
               <Button
@@ -250,6 +272,42 @@ export function InterviewBankPanel({
               );
             })}
           </select>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+          <div className="relative flex-1 min-w-0">
+            <Search className="h-3.5 w-3.5 text-[var(--ink-2)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={bankQuery}
+              onChange={(e) => setBankQuery(e.target.value)}
+              placeholder={`Search all ${stats.totalQuestions} questions (Armstrong, GCD, Palindrome, Anagram, Lock, Index)...`}
+              className="w-full h-8 rounded-[var(--r)] border border-[var(--ink)] bg-[var(--surface)] pl-8 pr-3 text-xs font-semibold"
+              aria-label="Search coding interview questions"
+            />
+          </div>
+          {langFilter !== "sql" && (
+            <div className="flex flex-wrap gap-1 shrink-0">
+              {(
+                [
+                  ["all", "All (50)"],
+                  ["placement", "Placement Classics (#21–50)"],
+                  ["systems", "Real-Time DSA (#1–20)"],
+                ] as const
+              ).map(([pKey, pLbl]) => (
+                <Button
+                  key={pKey}
+                  type="button"
+                  size="sm"
+                  variant={packFilter === pKey ? "primary" : "default"}
+                  onClick={() => setPackFilter(pKey)}
+                  className="!h-8 !px-2 text-[11px]"
+                >
+                  {pLbl}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1 text-xs">

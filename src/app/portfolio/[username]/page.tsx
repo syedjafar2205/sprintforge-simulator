@@ -87,7 +87,7 @@ export default async function PortfolioPage({
                 {(portfolio.interviewBankStats.independentSolves > 0 ||
                   portfolio.interviewBankStats.guidedPracticeSolves > 0) && (
                   <Mark color="acid">
-                    60-Q Bank: {portfolio.interviewBankStats.independentSolves} Independent ·{" "}
+                    {portfolio.interviewBankStats.totalQuestions}-Q Bank: {portfolio.interviewBankStats.independentSolves} Independent ·{" "}
                     {portfolio.interviewBankStats.guidedPracticeSolves} Guided
                   </Mark>
                 )}

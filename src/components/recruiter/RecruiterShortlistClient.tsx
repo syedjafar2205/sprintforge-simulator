@@ -342,7 +342,7 @@ export function RecruiterShortlistClient({
                   {((c.independentInterviewSolves ?? 0) > 0 ||
                     (c.guidedInterviewPractice ?? 0) > 0) && (
                     <span className="rounded bg-[var(--acid)]/40 px-2 py-0.5 text-[#111] font-bold">
-                      Solved Independently: {c.independentInterviewSolves ?? 0}/60 · Guided:{" "}
+                      Solved Independently: {c.independentInterviewSolves ?? 0}/120 · Guided:{" "}
                       {c.guidedInterviewPractice ?? 0}
                     </span>
                   )}

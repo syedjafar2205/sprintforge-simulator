@@ -1,9 +1,11 @@
 import { spawnSync } from "child_process";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  INTERVIEW_BANK_60,
+  INTERVIEW_BANK_ALL,
   INTERVIEW_BANK_JAVA,
+  INTERVIEW_BANK_JAVA_PLACEMENT,
   INTERVIEW_BANK_PYTHON,
+  INTERVIEW_BANK_PYTHON_PLACEMENT,
   INTERVIEW_BANK_SQL,
   canUnlockHint1,
   canUnlockHint2,
@@ -52,14 +54,16 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
     resetStoreForTests();
   });
 
-  it("contains 60 unique interview questions (20 Python, 20 SQL, 20 Java) with complete hints & dry-run traces", () => {
+  it("contains 120 unique interview questions (50 Python, 20 SQL, 50 Java) with complete hints & dry-run traces", () => {
     expect(INTERVIEW_BANK_PYTHON).toHaveLength(20);
+    expect(INTERVIEW_BANK_PYTHON_PLACEMENT).toHaveLength(30);
     expect(INTERVIEW_BANK_SQL).toHaveLength(20);
     expect(INTERVIEW_BANK_JAVA).toHaveLength(20);
-    expect(INTERVIEW_BANK_60).toHaveLength(60);
+    expect(INTERVIEW_BANK_JAVA_PLACEMENT).toHaveLength(30);
+    expect(INTERVIEW_BANK_ALL).toHaveLength(120);
 
     const seen = new Set<string>();
-    for (const q of INTERVIEW_BANK_60) {
+    for (const q of INTERVIEW_BANK_ALL) {
       expect(seen.has(q.id)).toBe(false);
       seen.add(q.id);
       expect(q.hint1.length).toBeGreaterThan(15);
@@ -70,11 +74,11 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
     }
   });
 
-  it("executes all 20 Python interview questions (reference passes & starter fails) when Python is installed", () => {
+  it("executes all 50 Python interview questions (reference passes & starter fails) when Python is installed", () => {
     const pyCheck = spawnSync("python", ["--version"], { encoding: "utf8" });
     if (pyCheck.status !== 0) return;
 
-    for (const q of INTERVIEW_BANK_PYTHON) {
+    for (const q of [...INTERVIEW_BANK_PYTHON, ...INTERVIEW_BANK_PYTHON_PLACEMENT]) {
       const adapter: OaChallenge = {
         id: q.id,
         title: q.title,
@@ -102,9 +106,9 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
       const parsedFail = parseOaJudgeOutput(failRun.stdout);
       expect(parsedFail.allPassed, `Starter stub unexpectedly passed ${q.id}`).toBe(false);
     }
-  }, 20_000);
+  }, 60_000);
 
-  it("validates all 20 SQL interview queries and 20 Java Guided Studio challenges strictly", () => {
+  it("validates all 20 SQL interview queries and all 50 Java Guided Studio challenges strictly", () => {
     for (const q of INTERVIEW_BANK_SQL) {
       const passRes = evaluateSqlInterviewAttempt(q, q.referenceSolution);
       expect(passRes.passed, `SQL ref failed ${q.id}: ${passRes.summary} (${passRes.details.join("; ")})`).toBe(true);
@@ -113,7 +117,7 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
       expect(failRes.passed, `SQL starter unexpectedly passed ${q.id}`).toBe(false);
     }
 
-    for (const q of INTERVIEW_BANK_JAVA) {
+    for (const q of [...INTERVIEW_BANK_JAVA, ...INTERVIEW_BANK_JAVA_PLACEMENT]) {
       const passRes = evaluateJavaInterviewAttempt(q, q.referenceSolution);
       expect(passRes.passed, `Java ref failed ${q.id}: ${passRes.details.join("; ")}`).toBe(true);
 
@@ -168,7 +172,7 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
     expect(pf?.interviewBankStats.independentSolves).toBe(1);
     expect(pf?.interviewBankStats.guidedPracticeSolves).toBe(1);
 
-    const stats = getInterviewBankStats(INTERVIEW_BANK_60, {
+    const stats = getInterviewBankStats(INTERVIEW_BANK_ALL, {
       "iq-py-01": {
         questionId: "iq-py-01",
         attemptsRun: 1,

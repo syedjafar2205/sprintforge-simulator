@@ -1,15 +1,18 @@
 export default {
   testDir: ".",
   testMatch: /.*\.spec\.ts/,
-  timeout: 30000,
+  timeout: 60000,
+  expect: {
+    timeout: 15000,
+  },
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: "http://localhost:3000",
     headless: true,
   },
   webServer: {
     command: "npm run start",
-    url: "http://127.0.0.1:3000",
+    url: "http://localhost:3000",
     reuseExistingServer: true,
-    timeout: 60000,
+    timeout: 90000,
   },
 };

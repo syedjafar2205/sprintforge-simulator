@@ -9,6 +9,7 @@ import {
   hashPassword,
   isAccountLocked,
   isEncryptedEnvelope,
+  isHttpsRequest,
   isSafeHttpsUrl,
   isStrongPassword,
   recordFailedLogin,
@@ -28,6 +29,9 @@ import {
 import {
   canSessionAccessGroupTarget,
   getPortfolioByUsername,
+  loginInstitute,
+  loginStudent,
+  resetStoreForTests,
 } from "../../src/repositories/store";
 
 describe("Application security hardening", () => {
@@ -255,5 +259,29 @@ describe("Application security hardening", () => {
     expect(checkRateLimit(`target-classmate-${Date.now()}`, PER_ACCOUNT_AUTH_LIMIT, 60_000)).toBe(
       true
     );
+  });
+
+  it("prevents claiming pre-seeded student or institute accounts via arbitrary passwords and detects HTTPS accurately", () => {
+    resetStoreForTests();
+    expect(() => loginStudent("aarav@student.edu", "attackerPass99")).toThrow(
+      /not yet set/i
+    );
+    expect(() =>
+      loginInstitute({
+        code: "VIT-2026",
+        adminEmail: "placement@vit.ac.in",
+        password: "attackerPass99",
+      })
+    ).toThrow(/not yet activated/i);
+
+    expect(
+      isHttpsRequest(
+        new Request("http://localhost:3000/api/auth", {
+          headers: { "x-forwarded-proto": "https" },
+        })
+      )
+    ).toBe(true);
+    expect(isHttpsRequest(new Request("https://www.roleloop.in/api/auth"))).toBe(true);
+    expect(isHttpsRequest(new Request("http://127.0.0.1:3000/api/auth"))).toBe(false);
   });
 });

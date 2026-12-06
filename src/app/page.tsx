@@ -8,6 +8,7 @@ import {
   Building2,
   GraduationCap,
   KeyRound,
+  Loader2,
   LogOut,
   Plus,
   UserCheck,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../components/jellykit/AppShell";
 import { RoleLoopBrand } from "../components/jellykit/RoleLoopLogo";
-import { useScreenReady } from "../components/jellykit/ScreenLoader";
+import { useScreenReady, useScreenTransition } from "../components/jellykit/ScreenLoader";
 import {
   Button,
   Card,
@@ -36,6 +37,18 @@ export default function LobbyPage() {
   const [githubOAuthEnabled, setGithubOAuthEnabled] = useState(false);
 
   useScreenReady(authChecked, "Securing your RoleLoop session...");
+  const { triggerScreenLoad } = useScreenTransition();
+  const [authBusy, setAuthBusy] = useState<
+    | null
+    | "student_register"
+    | "student_login"
+    | "institute_login"
+    | "institute_apply"
+    | "demo_real"
+    | "demo_sandbox"
+    | "forgot"
+    | "nav"
+  >(null);
 
   // Login screen state: Student vs Institute
   const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
@@ -212,42 +225,51 @@ export default function LobbyPage() {
 
   async function handleStudentRegister(e: React.FormEvent) {
     e.preventDefault();
+    if (authBusy) return;
     setAuthError(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "register_student",
-        name: studentName,
-        email: studentEmail,
-        password: studentPassword,
-        githubUsername: studentGithub,
-        institutionCode: isIndividualLearner ? "OPEN-COHORT" : studentInstCode,
-        isIndividualLearner,
-        department: studentDept,
-        graduationYear: Number(studentGradYear) || 2027,
-      }),
-    });
-    const data = (await res.json()) as {
-      user?: User;
-      assignedGroup?: Group;
-      assignedRole?: RoleId;
-      error?: string;
-    };
-    if (!res.ok || !data.user) {
-      setAuthError(data.error ?? "Registration failed");
-      return;
-    }
-    setCurrentUser(data.user);
-    localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
-    localStorage.setItem("roleloop_last_active", String(Date.now()));
-    if (data.assignedGroup && data.assignedRole) {
-      setAssignedInfo({
-        group: data.assignedGroup,
-        roleId: data.assignedRole,
+    setAuthBusy("student_register");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "register_student",
+          name: studentName,
+          email: studentEmail,
+          password: studentPassword,
+          githubUsername: studentGithub,
+          institutionCode: isIndividualLearner ? "OPEN-COHORT" : studentInstCode,
+          isIndividualLearner,
+          department: studentDept,
+          graduationYear: Number(studentGradYear) || 2027,
+        }),
       });
+      const data = (await res.json()) as {
+        user?: User;
+        assignedGroup?: Group;
+        assignedRole?: RoleId;
+        error?: string;
+      };
+      if (!res.ok || !data.user) {
+        setAuthError(data.error ?? "Registration failed");
+        setAuthBusy(null);
+        return;
+      }
+      setCurrentUser(data.user);
+      localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+      localStorage.setItem("roleloop_last_active", String(Date.now()));
+      if (data.assignedGroup && data.assignedRole) {
+        setAssignedInfo({
+          group: data.assignedGroup,
+          roleId: data.assignedRole,
+        });
+      }
+      triggerScreenLoad("Creating squad & opening your workspace...");
+      router.push("/workspace");
+    } catch {
+      setAuthError("Network error while creating account. Please try again.");
+      setAuthBusy(null);
     }
-    router.push("/workspace");
   }
 
   function updateSavedLogin(patch: {
@@ -290,175 +312,230 @@ export default function LobbyPage() {
 
   async function handleStudentLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (authBusy) return;
     setAuthError(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "login_student",
-        email: studentEmail,
-        password: studentPassword,
-      }),
-    });
-    const data = (await res.json()) as { user?: User; error?: string };
-    if (!res.ok || !data.user) {
-      setAuthError(data.error ?? "Login failed");
-      return;
+    setAuthBusy("student_login");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login_student",
+          email: studentEmail,
+          password: studentPassword,
+        }),
+      });
+      const data = (await res.json()) as { user?: User; error?: string };
+      if (!res.ok || !data.user) {
+        setAuthError(data.error ?? "Login failed");
+        setAuthBusy(null);
+        return;
+      }
+      if (saveStudentLogin) {
+        updateSavedLogin({ studentEmail: studentEmail.trim() });
+      } else {
+        clearSavedLogin("student");
+      }
+      setCurrentUser(data.user);
+      localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
+      localStorage.setItem("roleloop_last_active", String(Date.now()));
+      triggerScreenLoad("Signing you in cleanly...");
+      router.push("/workspace");
+    } catch {
+      setAuthError("Network error while signing in. Please try again.");
+      setAuthBusy(null);
     }
-    if (saveStudentLogin) {
-      updateSavedLogin({ studentEmail: studentEmail.trim() });
-    } else {
-      clearSavedLogin("student");
-    }
-    setCurrentUser(data.user);
-    localStorage.setItem("sprintforge_user", JSON.stringify(data.user));
-    localStorage.setItem("roleloop_last_active", String(Date.now()));
-    router.push("/workspace");
   }
 
   async function handleInstituteLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (authBusy) return;
     setAuthError(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "login_institute",
-        institutionCode: instCode,
-        adminEmail: instEmail,
-        password: instPassword,
-      }),
-    });
-    const data = (await res.json()) as {
-      institution?: Institution;
-      error?: string;
-    };
-    if (!res.ok || !data.institution) {
-      setAuthError(data.error ?? "Invalid institution credentials");
-      return;
-    }
-    if (saveInstLogin) {
-      updateSavedLogin({
-        instCode: instCode.trim().toUpperCase(),
-        instEmail: instEmail.trim(),
+    setAuthBusy("institute_login");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login_institute",
+          institutionCode: instCode,
+          adminEmail: instEmail,
+          password: instPassword,
+        }),
       });
-    } else {
-      clearSavedLogin("institute");
+      const data = (await res.json()) as {
+        institution?: Institution;
+        error?: string;
+      };
+      if (!res.ok || !data.institution) {
+        setAuthError(data.error ?? "Invalid institution credentials");
+        setAuthBusy(null);
+        return;
+      }
+      if (saveInstLogin) {
+        updateSavedLogin({
+          instCode: instCode.trim().toUpperCase(),
+          instEmail: instEmail.trim(),
+        });
+      } else {
+        clearSavedLogin("institute");
+      }
+      localStorage.setItem(
+        "sprintforge_institute",
+        JSON.stringify(data.institution)
+      );
+      localStorage.setItem("roleloop_last_active", String(Date.now()));
+      triggerScreenLoad("Loading Institute Command Center...");
+      router.push("/institute");
+    } catch {
+      setAuthError("Network error while signing into Institute Hub.");
+      setAuthBusy(null);
     }
-    localStorage.setItem(
-      "sprintforge_institute",
-      JSON.stringify(data.institution)
-    );
-    localStorage.setItem("roleloop_last_active", String(Date.now()));
-    router.push("/institute");
   }
 
   async function handleInstituteApply(e: React.FormEvent) {
     e.preventDefault();
+    if (authBusy) return;
     setAuthError(null);
     setApplySuccess(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "apply_institute",
-        institutionName: applyCollegeName,
-        adminEmail: instEmail,
-        contactName: applyContactName,
-        contactPhone: applyPhone,
-        city: applyCity,
-        requestedSeats: Number(applySeats) || 100,
-        password: instPassword,
-      }),
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string };
-    if (!res.ok || !data.ok) {
-      setAuthError(data.error ?? "Could not submit campus application");
-      return;
+    setAuthBusy("institute_apply");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "apply_institute",
+          institutionName: applyCollegeName,
+          adminEmail: instEmail,
+          contactName: applyContactName,
+          contactPhone: applyPhone,
+          city: applyCity,
+          requestedSeats: Number(applySeats) || 100,
+          password: instPassword,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setAuthError(data.error ?? "Could not submit campus application");
+        return;
+      }
+      setApplySuccess(
+        "Campus Pilot application received! Our team will verify your institution and share your active Campus Code shortly."
+      );
+      setApplyCollegeName("");
+      setApplyContactName("");
+      setApplyPhone("");
+      setApplyCity("");
+      setInstPassword("");
+    } catch {
+      setAuthError("Network error while submitting application.");
+    } finally {
+      setAuthBusy(null);
     }
-    setApplySuccess(
-      "Campus Pilot application received! Our team will verify your institution and share your active Campus Code shortly."
-    );
-    setApplyCollegeName("");
-    setApplyContactName("");
-    setApplyPhone("");
-    setApplyCity("");
-    setInstPassword("");
   }
 
   async function handleForgotRequest(e: React.FormEvent) {
     e.preventDefault();
+    if (authBusy) return;
     setAuthError(null);
     setForgotMsg(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "forgot_password_request",
-        email: forgotEmail,
-        accountType: forgotMode === "institute" ? "institute" : "student",
-      }),
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      mode?: "email_otp" | "admin_queue";
-      message?: string;
-      error?: string;
-    };
-    if (!res.ok || !data.ok) {
-      setAuthError(data.error ?? "Could not process reset request");
-      return;
-    }
-    setForgotMsg(data.message ?? "Reset request submitted.");
-    if (data.mode === "email_otp") {
-      setForgotStage("otp");
+    setAuthBusy("forgot");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "forgot_password_request",
+          email: forgotEmail,
+          accountType: forgotMode === "institute" ? "institute" : "student",
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        mode?: "email_otp" | "admin_queue";
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setAuthError(data.error ?? "Could not process reset request");
+        return;
+      }
+      setForgotMsg(data.message ?? "Reset request submitted.");
+      if (data.mode === "email_otp") {
+        setForgotStage("otp");
+      }
+    } finally {
+      setAuthBusy(null);
     }
   }
 
   async function handleForgotConfirm(e: React.FormEvent) {
     e.preventDefault();
+    if (authBusy) return;
     setAuthError(null);
     setForgotMsg(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "forgot_password_confirm",
-        email: forgotEmail,
-        otp: forgotOtp,
-        newPassword: forgotNewPass,
-        accountType: forgotMode === "institute" ? "institute" : "student",
-      }),
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      message?: string;
-      error?: string;
-    };
-    if (!res.ok || !data.ok) {
-      setAuthError(data.error ?? "Invalid code or password");
-      return;
+    setAuthBusy("forgot");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "forgot_password_confirm",
+          email: forgotEmail,
+          otp: forgotOtp,
+          newPassword: forgotNewPass,
+          accountType: forgotMode === "institute" ? "institute" : "student",
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setAuthError(data.error ?? "Invalid code or password");
+        return;
+      }
+      setForgotMsg(data.message ?? "Password updated!");
+      setForgotMode("none");
+      setForgotStage("request");
+      setForgotOtp("");
+      setForgotNewPass("");
+    } finally {
+      setAuthBusy(null);
     }
-    setForgotMsg(data.message ?? "Password updated!");
-    setForgotMode("none");
-    setForgotStage("request");
-    setForgotOtp("");
-    setForgotNewPass("");
   }
 
   async function handleDemoStudent(userId: "u-real-demo" | "u-fe-1") {
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "demo_login", userId }),
-    });
-    const data = (await res.json()) as { user?: User };
-    const demo = data.user ?? demoUsers.find((u) => u.id === userId) ?? demoUsers[0];
-    if (!demo) return;
-    setCurrentUser(demo);
-    localStorage.setItem("sprintforge_user", JSON.stringify(demo));
-    localStorage.setItem("roleloop_last_active", String(Date.now()));
-    router.push("/workspace");
+    if (authBusy) return;
+    setAuthError(null);
+    setAuthBusy(userId === "u-real-demo" ? "demo_real" : "demo_sandbox");
+    triggerScreenLoad(
+      userId === "u-real-demo"
+        ? "Starting Demo 1 (Real Student)..."
+        : "Starting Demo 2 (Sandbox Tester)..."
+    );
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "demo_login", userId }),
+      });
+      const data = (await res.json()) as { user?: User; error?: string };
+      const demo = data.user ?? demoUsers.find((u) => u.id === userId) ?? demoUsers[0];
+      if (!res.ok || !demo) {
+        setAuthError(data.error ?? "Demo login failed");
+        setAuthBusy(null);
+        return;
+      }
+      setCurrentUser(demo);
+      localStorage.setItem("sprintforge_user", JSON.stringify(demo));
+      localStorage.setItem("roleloop_last_active", String(Date.now()));
+      router.push("/workspace");
+    } catch {
+      setAuthError("Could not start demo session. Please retry.");
+      setAuthBusy(null);
+    }
   }
 
   function handleSignOut() {
@@ -529,21 +606,25 @@ export default function LobbyPage() {
     return (
       <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
         <header
-          className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link
-              href="/"
-              className="flex items-center no-underline shrink-0"
-              aria-label="RoleLoop Home"
-            >
-              <RoleLoopBrand size={24} />
-            </Link>
-            <span className="label text-[11px] hidden sm:inline truncate">
-              100-Project · 14-Role Company Simulator
-            </span>
+          <div className="max-w-7xl mx-auto w-full h-[56px] px-3 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link
+                href="/"
+                className="flex items-center no-underline shrink-0"
+                aria-label="RoleLoop Home"
+              >
+                <RoleLoopBrand size={24} />
+              </Link>
+              <span className="label text-[11px] hidden sm:inline truncate">
+                100-Project · 14-Role Company Simulator
+              </span>
+            </div>
+            <div className="shrink-0">
+              <ThemeToggle />
+            </div>
           </div>
-          <ThemeToggle />
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4 lg:p-8">
@@ -595,6 +676,7 @@ export default function LobbyPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <Link
                     href="/portfolio/priya_strict"
+                    onClick={() => triggerScreenLoad("Opening Verified Student Portfolio...")}
                     className="inline-flex items-center gap-1 underline hover:text-[#2645e8]"
                   >
                     Student Portfolio
@@ -602,6 +684,7 @@ export default function LobbyPage() {
                   </Link>
                   <Link
                     href="/recruiter/VIT-2026"
+                    onClick={() => triggerScreenLoad("Opening Recruiter Shortlist Room...")}
                     className="inline-flex items-center gap-1 underline hover:text-[#2645e8]"
                   >
                     Recruiter Portal
@@ -811,10 +894,20 @@ export default function LobbyPage() {
                         variant="accent"
                         accentColor="blue"
                         size="lg"
+                        disabled={Boolean(authBusy)}
                         className="w-full"
                       >
-                        Register &amp; Enter
-                        <ArrowRight className="h-4 w-4" />
+                        {authBusy === "student_register" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Creating Account &amp; Assigning Squad...
+                          </>
+                        ) : (
+                          <>
+                            Register &amp; Enter
+                            <ArrowRight className="h-4 w-4" />
+                          </>
+                        )}
                       </Button>
                       <p className="text-[11px] font-bold text-[var(--ink-3)] text-center pt-1">
                         Don&apos;t use AI to copy answers—if you cheat here,
@@ -901,10 +994,20 @@ export default function LobbyPage() {
                         variant="accent"
                         accentColor="blue"
                         size="lg"
+                        disabled={Boolean(authBusy)}
                         className="w-full"
                       >
-                        Login as Student
-                        <ArrowRight className="h-4 w-4" />
+                        {authBusy === "student_login" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Signing In Securely...
+                          </>
+                        ) : (
+                          <>
+                            Login as Student
+                            <ArrowRight className="h-4 w-4" />
+                          </>
+                        )}
                       </Button>
                     </form>
                   )}
@@ -913,6 +1016,7 @@ export default function LobbyPage() {
                     <div className="pt-2">
                       <a
                         href="/api/auth/github"
+                        onClick={() => triggerScreenLoad("Connecting to GitHub OAuth...")}
                         className="btn press w-full justify-center text-xs bg-[var(--surface)]"
                       >
                         <KeyRound className="h-3.5 w-3.5" />
@@ -937,18 +1041,37 @@ export default function LobbyPage() {
                           size="sm"
                           variant="accent"
                           accentColor="acid"
+                          disabled={Boolean(authBusy)}
                           onClick={() => void handleDemoStudent("u-real-demo")}
                           className="w-full"
                         >
-                          Demo 1: Real Student (Strict 14-Role Rotation)
+                          {authBusy === "demo_real" ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Starting Demo 1...
+                            </>
+                          ) : (
+                            "Demo 1: Real Student (Strict 14-Role Rotation)"
+                          )}
                         </Button>
                         <Button
                           size="sm"
+                          disabled={Boolean(authBusy)}
                           onClick={() => void handleDemoStudent("u-fe-1")}
                           className="w-full"
                         >
-                          Demo 2: Full Sandbox Tester (All Roles + Next Day)
+                          {authBusy === "demo_sandbox" ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Starting Demo 2...
+                            </>
+                          ) : (
+                            "Demo 2: Full Sandbox Tester (All Roles + Next Day)"
+                          )}
                         </Button>
+                        <p className="text-[10px] font-medium text-[var(--ink-3)]">
+                          Demo Student previews only—all registered Students &amp; Institutions require verified password + encrypted session auth.
+                        </p>
                       </div>
                     )}
                   </div>
@@ -1075,10 +1198,20 @@ export default function LobbyPage() {
                         variant="accent"
                         accentColor="lavender"
                         size="lg"
+                        disabled={Boolean(authBusy)}
                         className="w-full"
                       >
-                        Sign In to Institute Hub
-                        <ArrowRight className="h-4 w-4" />
+                        {authBusy === "institute_login" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Signing In to Institute Hub...
+                          </>
+                        ) : (
+                          <>
+                            Sign In to Institute Hub
+                            <ArrowRight className="h-4 w-4" />
+                          </>
+                        )}
                       </Button>
                     </form>
                   ) : (
@@ -1178,10 +1311,20 @@ export default function LobbyPage() {
                         variant="accent"
                         accentColor="acid"
                         size="lg"
+                        disabled={Boolean(authBusy)}
                         className="w-full"
                       >
-                        Request Campus Pilot License
-                        <ArrowRight className="h-4 w-4" />
+                        {authBusy === "institute_apply" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Submitting Campus Pilot Request...
+                          </>
+                        ) : (
+                          <>
+                            Request Campus Pilot License
+                            <ArrowRight className="h-4 w-4" />
+                          </>
+                        )}
                       </Button>
                     </form>
                   )}
@@ -1213,8 +1356,15 @@ export default function LobbyPage() {
                         onChange={(e) => setForgotEmail(e.target.value)}
                         required
                       />
-                      <Button type="submit" size="sm" variant="primary" className="w-full">
-                        Send Password Reset
+                      <Button type="submit" size="sm" variant="primary" disabled={Boolean(authBusy)} className="w-full">
+                        {authBusy === "forgot" ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Sending Password Reset...
+                          </>
+                        ) : (
+                          "Send Password Reset"
+                        )}
                       </Button>
                     </form>
                   ) : (
@@ -1233,8 +1383,15 @@ export default function LobbyPage() {
                         onChange={(e) => setForgotNewPass(e.target.value)}
                         required
                       />
-                      <Button type="submit" size="sm" variant="primary" className="w-full">
-                        Verify Code &amp; Update Password
+                      <Button type="submit" size="sm" variant="primary" disabled={Boolean(authBusy)} className="w-full">
+                        {authBusy === "forgot" ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Updating Password...
+                          </>
+                        ) : (
+                          "Verify Code & Update Password"
+                        )}
                       </Button>
                     </form>
                   )}
@@ -1286,13 +1443,13 @@ export default function LobbyPage() {
       activeRoleColor={assignedRoleDef?.color}
       portfolioUsername={currentUser.githubUsername}
       headerRight={
-        <div className="flex items-center gap-2">
-          <Mark color="mint" className="hidden sm:inline-flex">
-            <UserCheck className="h-3 w-3" />@{currentUser.githubUsername}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <Mark color="mint" className="hidden sm:inline-flex !text-[11px] !py-1 !px-2.5">
+            <UserCheck className="h-3 w-3 shrink-0" />@{currentUser.githubUsername}
           </Mark>
-          <Button size="sm" onClick={handleSignOut}>
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
+          <Button size="sm" onClick={handleSignOut} className="!h-8 sm:!h-9 !px-2 sm:!px-2.5">
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden md:inline">Sign Out</span>
           </Button>
         </div>
       }

@@ -301,3 +301,17 @@ export function verifyAndConsumePasswordResetOtp(
   resetOtpBuckets.delete(key);
   return true;
 }
+
+/**
+ * Determines whether the incoming request arrived over HTTPS (either directly or behind a TLS-terminating proxy).
+ * Ensures `Secure` session cookies are enforced in production HTTPS while preserving local HTTP Playwright/E2E runs.
+ */
+export function isHttpsRequest(request: Request): boolean {
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (proto) return proto === "https";
+  try {
+    return new URL(request.url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}

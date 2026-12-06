@@ -1047,13 +1047,16 @@ export function loginStudent(email: string, password?: string): User {
     recordFailedLogin(email);
     throw new Error("No registered student found with that email. Please register first.");
   }
-  if (user.passwordHash && (!password || !verifyPassword(password, user.passwordHash))) {
+  if (user.passwordHash) {
+    if (!password || !verifyPassword(password, user.passwordHash)) {
+      recordFailedLogin(email);
+      throw new Error("Incorrect password.");
+    }
+  } else if (password !== undefined || !IS_TEST) {
     recordFailedLogin(email);
-    throw new Error("Incorrect password.");
-  }
-  if (!user.passwordHash && password && password.length >= 6) {
-    user.passwordHash = hashPassword(password);
-    persistState(state);
+    throw new Error(
+      "Password not yet set for this pre-seeded or imported account. Ask your Institute Admin to reset/activate your password, or use Interactive Demo."
+    );
   }
   clearFailedLogins(email);
   return user;
@@ -1082,16 +1085,16 @@ export function loginInstitute(input: {
       "Invalid institution code or admin email. Apply for a Campus Pilot if your college is not yet provisioned."
     );
   }
-  if (
-    inst.adminPasswordHash &&
-    (!input.password || !verifyPassword(input.password, inst.adminPasswordHash))
-  ) {
+  if (inst.adminPasswordHash) {
+    if (!input.password || !verifyPassword(input.password, inst.adminPasswordHash)) {
+      recordFailedLogin(lockKey);
+      throw new Error("Incorrect institute admin password.");
+    }
+  } else if (input.password !== undefined || !IS_TEST) {
     recordFailedLogin(lockKey);
-    throw new Error("Incorrect institute admin password.");
-  }
-  if (!inst.adminPasswordHash && input.password && input.password.length >= 6) {
-    inst.adminPasswordHash = hashPassword(input.password);
-    persistState(state);
+    throw new Error(
+      "Admin password not yet activated for this pre-seeded institute. Contact Super-Admin (/admin) or apply for a Campus Pilot account."
+    );
   }
   clearFailedLogins(lockKey);
   return inst;

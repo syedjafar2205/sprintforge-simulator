@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Award, CheckCircle2, Lightbulb, Mic, RefreshCw, XCircle } from "lucide-react";
 import { Button, Card, Label, Mark } from "../jellykit/ui";
 import { buildRoleInterviewQuestions } from "../../domain/role-interviews";
@@ -32,6 +32,7 @@ export function MockInterviewPanel({
   const [score, setScore] = useState<{ total: number; feedback: string[] } | null>(null);
   const [history, setHistory] = useState<InterviewScoreRecord[]>([]);
   const [saving, setSaving] = useState(false);
+  const userSwitchedRef = useRef(false);
 
   useEffect(() => {
     void fetch("/api/workspace/interview")
@@ -39,7 +40,9 @@ export function MockInterviewPanel({
       .then((d: { scores?: InterviewScoreRecord[] } | null) => {
         if (d?.scores) {
           setHistory(d.scores);
-          setQuestionSetIdx(d.scores.length);
+          if (!userSwitchedRef.current) {
+            setQuestionSetIdx(d.scores.length);
+          }
         }
       })
       .catch(() => {});
@@ -55,6 +58,7 @@ export function MockInterviewPanel({
   });
 
   function switchQuestionSet() {
+    userSwitchedRef.current = true;
     setQuestionSetIdx((prev) => prev + 1);
     setAnswers({});
     setScore(null);

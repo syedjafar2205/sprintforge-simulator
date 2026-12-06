@@ -210,58 +210,80 @@ export function AppShell({
   ];
 
   const sidebarContent = (
-    <div className="flex h-full flex-col p-4 gap-6">
-      <Link href="/" className="flex items-center gap-2 no-underline">
-        <RoleLoopBrand size={26} />
-        <span className="label text-[10px]">100 Projects</span>
-      </Link>
-
-      <div className="card-flat p-3 space-y-2">
-        <Label>Active Squad</Label>
-        <p className="text-sm font-extrabold leading-snug">{groupName}</p>
-        <div className="flex flex-wrap gap-1.5">
-          <Mark color="yellow" className="text-[10px]">
-            Project {phaseNumber}/100
-          </Mark>
-          <Mark color="cyan" className="text-[10px]">
-            Sprint {sprintNumber}/5
-          </Mark>
-        </div>
+    <div className="flex h-full flex-col">
+      <div className="h-[56px] px-3.5 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 shrink-0">
+        <Link href="/" className="flex items-center gap-2 no-underline min-w-0">
+          <RoleLoopBrand size={24} />
+          <span className="label text-[10px] truncate hidden sm:inline">100 Projects</span>
+        </Link>
+        <button
+          type="button"
+          onClick={toggleDesktopSidebar}
+          className="btn press hidden lg:inline-flex !h-8 !w-8 !p-0 shrink-0"
+          aria-label="Hide menu"
+          title="Hide menu"
+        >
+          <PanelLeftClose className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          className="btn press lg:hidden !h-8 !w-8 !p-0 shrink-0"
+          aria-label="Close navigation"
+          title="Close navigation"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
-      <nav className="space-y-1.5" aria-label="Main navigation">
-        <Label className="px-1">Workspace</Label>
-        <Suspense fallback={null}>
-          <SidebarNavLinks
-            navItems={navItems}
-            onNavigate={(href) => {
-              setMobileOpen(false);
-              try {
-                window.sessionStorage.setItem("roleloop_has_navigated", "1");
-              } catch {
-                // ignore storage errors
-              }
-              const targetPath = href.split("?")[0];
-              if (targetPath !== pathname) {
-                triggerScreenLoad(`Loading ${navItems.find((i) => i.href === href)?.label ?? "screen"}...`);
-                setNavigating(true);
-              }
-            }}
-          />
-        </Suspense>
-      </nav>
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-5">
+        <div className="card-flat p-3 space-y-2">
+          <Label>Active Squad</Label>
+          <p className="text-sm font-extrabold leading-snug">{groupName}</p>
+          <div className="flex flex-wrap gap-1.5">
+            <Mark color="yellow" className="text-[10px]">
+              Project {phaseNumber}/100
+            </Mark>
+            <Mark color="cyan" className="text-[10px]">
+              Sprint {sprintNumber}/5
+            </Mark>
+          </div>
+        </div>
+
+        <nav className="space-y-1" aria-label="Main navigation">
+          <Label className="px-1">Workspace</Label>
+          <Suspense fallback={null}>
+            <SidebarNavLinks
+              navItems={navItems}
+              onNavigate={(href) => {
+                setMobileOpen(false);
+                try {
+                  window.sessionStorage.setItem("roleloop_has_navigated", "1");
+                } catch {
+                  // ignore storage errors
+                }
+                const targetPath = href.split("?")[0];
+                if (targetPath !== pathname) {
+                  triggerScreenLoad(`Loading ${navItems.find((i) => i.href === href)?.label ?? "screen"}...`);
+                  setNavigating(true);
+                }
+              }}
+            />
+          </Suspense>
+        </nav>
+      </div>
     </div>
   );
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
-      {/* Desktop 248px Sidebar (collapsible via top bar menu toggle) */}
+      {/* Desktop 248px Sidebar (collapsible via sidebar header Hide button) */}
       {!sidebarHidden && (
         <aside
           className="hidden lg:block print:hidden shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
           style={{ width: "var(--sidebar-width)" }}
         >
-          <div className="sticky top-0 h-dvh overflow-y-auto overscroll-contain">
+          <div className="sticky top-0 h-dvh">
             {sidebarContent}
           </div>
         </aside>
@@ -274,15 +296,7 @@ export function AppShell({
             className="fixed inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-[min(280px,82vw)] h-dvh overflow-y-auto overscroll-contain border-r-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              className="btn press absolute right-3 top-3 !h-8 !px-2"
-              aria-label="Close navigation"
-            >
-              <X className="h-4 w-4" />
-            </button>
+          <aside className="relative z-10 w-[min(280px,82vw)] h-dvh border-r-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             {sidebarContent}
           </aside>
         </div>
@@ -293,11 +307,11 @@ export function AppShell({
         {navigating && (
           <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-[var(--accent)] animate-pulse" />
         )}
-        {/* Sticky Responsive Header (Always crisp 56px single row on Mobile, Tablet & Desktop) */}
+        {/* Sticky Responsive Header (Aligned 56px single row on Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-5 lg:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
         >
-          <div className="flex items-center gap-1 sm:gap-2.5 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -306,19 +320,17 @@ export function AppShell({
             >
               <Menu className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={toggleDesktopSidebar}
-              className="btn press hidden lg:inline-flex !h-9 !px-2.5 shrink-0"
-              aria-label={sidebarHidden ? "Show menu" : "Hide menu"}
-              title={sidebarHidden ? "Show menu" : "Hide menu"}
-            >
-              {sidebarHidden ? (
+            {sidebarHidden && (
+              <button
+                type="button"
+                onClick={toggleDesktopSidebar}
+                className="btn press hidden lg:inline-flex !h-9 !px-2.5 shrink-0"
+                aria-label="Show menu"
+                title="Show menu"
+              >
                 <PanelLeftOpen className="h-4 w-4" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" />
-              )}
-            </button>
+              </button>
+            )}
             {pathname !== "/" && (
               <BackButton
                 fallbackHref={pathname === "/workspace" ? "/" : "/workspace"}
@@ -328,13 +340,13 @@ export function AppShell({
             )}
             <Link
               href="/"
-              className={`${sidebarHidden ? "inline-flex" : "sm:hidden inline-flex"} items-center no-underline shrink-0`}
+              className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
               <RoleLoopBrand size={22} compact={!sidebarHidden} />
             </Link>
             {activeRoleLabel && (
-              <Mark color={activeRoleColor} className="hidden sm:inline-flex text-xs whitespace-nowrap shrink-0">
+              <Mark color={activeRoleColor} className="hidden md:inline-flex !text-[11px] !py-1 !px-2.5 whitespace-nowrap truncate max-w-[240px]">
                 {activeRoleLabel}
               </Mark>
             )}
@@ -346,7 +358,7 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 relative">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
             {headerRight}
             <button
               type="button"

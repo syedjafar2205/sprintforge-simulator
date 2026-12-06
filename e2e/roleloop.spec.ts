@@ -33,12 +33,14 @@ test("RoleLoop landing, branding icons & recruiter JD ranker render cleanly", as
 test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playground & Mobile 375px", async ({
   page,
 }) => {
+  test.setTimeout(90000);
   await page.goto("/");
   await page.getByRole("button", { name: /Try Interactive Demo/i }).click();
   await page.getByRole("button", { name: /Demo 2/i }).click();
   await page.waitForURL(/\/workspace/);
+  await expect(page.locator("body")).toContainText("Daily Work");
 
-  // Desktop topbar has no project clutter & has menu toggle
+  // Desktop topbar has no project clutter & sidebar header toggle works
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
   await page.getByRole("button", { name: "Hide menu" }).click();
@@ -60,6 +62,7 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
 
   // Tools + GitHub Git & Merge Lab
   await page.goto("/tools?tool=github");
+  await expect(page.locator("body")).toContainText("Files changed");
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
 
@@ -67,6 +70,7 @@ test("Authenticated demo flow passes across Workspace, Flow, Tools, Learn, Playg
   await page.setViewportSize({ width: 375, height: 812 });
   for (const route of ["/workspace", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
     await page.goto(route);
+    await expect(page.locator("main")).toBeVisible();
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
     );

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { encryptAtRest } from "../../../../domain/security";
+import { encryptAtRest, isHttpsRequest } from "../../../../domain/security";
 
 export async function GET(request: Request) {
   const clientId = process.env.GITHUB_CLIENT_ID;
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   const res = NextResponse.redirect(authorizeUrl.toString());
   res.cookies.set("roleloop_gh_oauth", encryptedState, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttpsRequest(request),
     sameSite: "lax",
     path: "/",
     maxAge: 300,

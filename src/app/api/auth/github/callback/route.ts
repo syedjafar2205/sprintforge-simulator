@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   DEFAULT_SESSION_TTL_MS,
   decryptAtRest,
+  isHttpsRequest,
   signSessionToken,
   timingSafeSecretEquals,
 } from "../../../../../domain/security";
@@ -116,7 +117,7 @@ export async function GET(request: Request) {
     res.cookies.delete("roleloop_gh_oauth");
     res.cookies.set("sprintforge_session", signSessionToken({ id: user.id, type: "student" }), {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttpsRequest(request),
       sameSite: "lax",
       path: "/",
       maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),

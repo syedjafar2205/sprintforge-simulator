@@ -7,6 +7,7 @@ import {
   CAMPUS_NAT_AUTH_IP_LIMIT,
   checkRateLimit,
   DEFAULT_SESSION_TTL_MS,
+  isHttpsRequest,
   isStrongPassword,
   PER_ACCOUNT_AUTH_LIMIT,
   readVerifiedSessionFromRequest,
@@ -33,13 +34,15 @@ import {
   submitInstituteApplication,
 } from "../../../repositories/store";
 
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/",
-  maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
-};
+function getCookieOptions(request: Request) {
+  return {
+    httpOnly: true,
+    secure: isHttpsRequest(request),
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
+  };
+}
 
 function stripPassword(user: User): Omit<User, "passwordHash"> {
   const safe = { ...user };
@@ -160,7 +163,7 @@ export async function POST(request: Request) {
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: session.id, type: session.type }),
-        COOKIE_OPTIONS
+        getCookieOptions(request)
       );
       return res;
     }
@@ -200,7 +203,7 @@ export async function POST(request: Request) {
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: demo.id, type: "student" }),
-        COOKIE_OPTIONS
+        getCookieOptions(request)
       );
       return res;
     }
@@ -233,7 +236,7 @@ export async function POST(request: Request) {
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: "superadmin", type: "superadmin" }),
-        COOKIE_OPTIONS
+        getCookieOptions(request)
       );
       return res;
     }
@@ -358,7 +361,7 @@ export async function POST(request: Request) {
       res.cookies.set(
         "sprintforge_session",
         signSessionToken({ id: result.user.id, type: "student" }),
-        COOKIE_OPTIONS
+        getCookieOptions(request)
       );
       return res;
     }
@@ -383,7 +386,7 @@ export async function POST(request: Request) {
         res.cookies.set(
           "sprintforge_session",
           signSessionToken({ id: user.id, type: "student" }),
-          COOKIE_OPTIONS
+          getCookieOptions(request)
         );
         return res;
       } catch (err) {
@@ -445,7 +448,7 @@ export async function POST(request: Request) {
         res.cookies.set(
           "sprintforge_session",
           signSessionToken({ id: institution.id, type: "institute" }),
-          COOKIE_OPTIONS
+          getCookieOptions(request)
         );
         return res;
       } catch (err) {

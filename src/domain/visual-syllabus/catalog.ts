@@ -19,23 +19,23 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
   },
   {
     id: "java",
-    name: "Java & DSA",
-    pillLabel: "Java (86)",
+    name: "Java Zero to Hero",
+    pillLabel: "Java (95)",
     tagline:
-      "Isometric SVG algorithm visualizations synchronized with Java 17 code & Live Java Console",
+      "Start from zero (variables, loops, OOP, collections) through full interview algorithms with Java animations & live runner",
     color: "blue",
-    moduleCount: 14,
-    lessonCount: 86,
+    moduleCount: 18,
+    lessonCount: 95,
   },
   {
     id: "python",
-    name: "Python & DSA",
-    pillLabel: "Python (86)",
+    name: "Python Zero to Hero",
+    pillLabel: "Python (94)",
     tagline:
-      "Isometric SVG algorithm visualizations synchronized with Python 3 code & Live Pyodide Console",
+      "Start from zero (basics, lists, dicts, functions, OOP) through full interview algorithms with Python animations & live Pyodide",
     color: "yellow",
-    moduleCount: 14,
-    lessonCount: 86,
+    moduleCount: 18,
+    lessonCount: 94,
   },
   {
     id: "sysdesign",
@@ -163,25 +163,51 @@ export async function loadVisualTrack(
       return m.SQL_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
     }
     case "java": {
-      const m = await import("./algo");
+      const [foundMod, algoMod] = await Promise.all([
+        import("./java-zero-to-hero"),
+        import("./algo"),
+      ]);
+      const baseOffset = foundMod.JAVA_FOUNDATION_MODULES.length;
+      const dsaModules = algoMod.ALGO_VISUAL_TRACK.modules.map((mod, idx) => ({
+        ...mod,
+        moduleNumber: baseOffset + idx + 1,
+        lessons: mod.lessons.map((l) => ({
+          ...l,
+          moduleNumber: baseOffset + idx + 1,
+        })),
+      }));
       return {
-        ...m.ALGO_VISUAL_TRACK,
+        ...algoMod.ALGO_VISUAL_TRACK,
         id: "java",
-        name: "Java & DSA",
+        name: "Java Zero to Hero",
         tagline:
-          "Isometric SVG algorithm visualizations synchronized with Java 17 code & Live Java Console",
+          "Start from variables & loops, learn OOP & collections, and finish all 14 interview algorithm modules in plain English",
         color: "blue",
+        modules: [...foundMod.JAVA_FOUNDATION_MODULES, ...dsaModules],
       } as VisualTrack<AnyVisualLesson>;
     }
     case "python": {
-      const m = await import("./algo");
+      const [foundMod, algoMod] = await Promise.all([
+        import("./python-zero-to-hero"),
+        import("./algo"),
+      ]);
+      const baseOffset = foundMod.PYTHON_FOUNDATION_MODULES.length;
+      const dsaModules = algoMod.ALGO_VISUAL_TRACK.modules.map((mod, idx) => ({
+        ...mod,
+        moduleNumber: baseOffset + idx + 1,
+        lessons: mod.lessons.map((l) => ({
+          ...l,
+          moduleNumber: baseOffset + idx + 1,
+        })),
+      }));
       return {
-        ...m.ALGO_VISUAL_TRACK,
+        ...algoMod.ALGO_VISUAL_TRACK,
         id: "python",
-        name: "Python & DSA",
+        name: "Python Zero to Hero",
         tagline:
-          "Isometric SVG algorithm visualizations synchronized with Python 3 code & Live Pyodide Console",
+          "Start from Python basics, lists, dicts, functions & OOP, then master all 14 interview algorithm modules visually",
         color: "yellow",
+        modules: [...foundMod.PYTHON_FOUNDATION_MODULES, ...dsaModules],
       } as VisualTrack<AnyVisualLesson>;
     }
     case "sysdesign": {

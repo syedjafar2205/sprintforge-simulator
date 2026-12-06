@@ -8,19 +8,41 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://roleloop.in"
   ),
-  title: "RoleLoop · Practice Real IT Jobs, Coding & Interviews",
+  title: "RoleLoop — Learn Java, Python & SQL by Building Real Apps",
   description:
-    "Learn coding from basics, solve 120+ Python/Java/SQL interview questions, work in 14 real IT roles in your browser, and graduate with verified proof.",
+    "Learn Java, Python, SQL & System Design with simple step-by-step animations, live coding labs, mock interviews & real team projects.",
+  keywords: [
+    "learn java visually",
+    "learn python interactive",
+    "learn sql animations",
+    "system design for beginners",
+    "coding playground online",
+    "interview prep for students",
+  ],
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon",
+  },
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "RoleLoop · Practice Real IT Jobs, Coding & Interviews",
+    title: "RoleLoop — Learn Java, Python & SQL Visually",
     description:
-      "Learn coding from basics, solve 120+ Python/Java/SQL interview questions, work in 14 real IT roles in your browser, and graduate with verified proof.",
+      "Understand how code, databases, and backend systems actually work with colorful step-by-step animations, live code consoles & real team projects.",
     url: "/",
     siteName: "RoleLoop",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "RoleLoop — Visual Coding Labs & Real Projects for Students",
+    description:
+      "Learn Java, Python, SQL & System Design in plain human English with interactive animations and a zero-setup coding playground.",
   },
 };
 

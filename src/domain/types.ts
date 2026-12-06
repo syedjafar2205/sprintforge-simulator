@@ -329,7 +329,7 @@ export interface InterviewScoreRecord {
 export interface SavedPlaygroundSnippet {
   id: string;
   title: string;
-  lang: "python" | "js" | "sql" | "html";
+  lang: "java" | "python" | "js" | "sql" | "html";
   code: string;
   savedAt: string;
 }

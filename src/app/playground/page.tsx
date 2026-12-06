@@ -21,6 +21,7 @@ import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import {
   buildUiPreviewSrcdoc,
+  runJavaInSandbox,
   runJavaScriptInSandbox,
   runPythonInPyodide,
   runSqlInBrowserWasm,
@@ -34,7 +35,7 @@ import {
 } from "../../domain/oa-judge";
 import type { InterviewBankAttempt, OaChallengeResult } from "../../domain/types";
 
-type PlaygroundLang = "python" | "js" | "sql" | "html";
+type PlaygroundLang = "java" | "python" | "js" | "sql" | "html";
 
 interface SavedSnippet {
   id: string;
@@ -48,12 +49,28 @@ const STARTERS: Record<
   PlaygroundLang,
   {
     label: string;
-    badge: "blue" | "yellow" | "mint" | "pink";
+    badge: "blue" | "yellow" | "mint" | "pink" | "coral";
     runtimeNote: string;
     code: string;
     templates: Array<{ title: string; code: string }>;
   }
 > = {
+  java: {
+    label: "Java 17 Console",
+    badge: "coral",
+    runtimeNote: "Runs Java 17 step logic in your browser (loops, Arrays, HashMap, Stack & println)",
+    code: `public class Main {\n  public static void main(String[] args) {\n    int[] prices = {249, 129, 499, 99};\n    int total = 0;\n    for (int p : prices) {\n      total += p;\n    }\n    System.out.println("Items: " + prices.length + ", Cart Total: ₹" + total);\n  }\n}`,
+    templates: [
+      {
+        title: "Two Sum (HashMap O(n))",
+        code: `public class Main {\n  public static void main(String[] args) {\n    int[] nums = {2, 7, 11, 15};\n    int target = 9;\n    Map<Integer, Integer> seen = new HashMap<>();\n    for (int i = 0; i < nums.length; i++) {\n      int need = target - nums[i];\n      if (seen.containsKey(need)) {\n        System.out.println("Pair indices: [" + seen.get(need) + ", " + i + "]");\n        return;\n      }\n      seen.put(nums[i], i);\n    }\n  }\n}`,
+      },
+      {
+        title: "Balanced Brackets Stack",
+        code: `public class Main {\n  static boolean isValid(String s) {\n    Stack<String> st = new Stack<>();\n    for (int i = 0; i < s.length(); i++) {\n      String ch = s.at(i);\n      if (ch == "(" || ch == "[") st.push(ch);\n      else if (st.isEmpty()) return false;\n      else st.pop();\n    }\n    return st.isEmpty();\n  }\n  public static void main(String[] args) {\n    System.out.println("([]) valid? " + isValid("([])"));\n    System.out.println("([) valid? " + isValid("([)"));\n  }\n}`,
+      },
+    ],
+  },
   python: {
     label: "Python 3.12 (WASM)",
     badge: "blue",
@@ -127,6 +144,7 @@ const STARTERS: Record<
 export default function ZeroInstallPlaygroundPage() {
   const [lang, setLang] = useState<PlaygroundLang>("python");
   const [codeByLang, setCodeByLang] = useState<Record<PlaygroundLang, string>>({
+    java: STARTERS.java.code,
     python: STARTERS.python.code,
     js: STARTERS.js.code,
     sql: STARTERS.sql.code,
@@ -186,7 +204,7 @@ export default function ZeroInstallPlaygroundPage() {
 
         try {
           const nextDrafts = { ...codeByLang };
-          (["python", "js", "sql", "html"] as PlaygroundLang[]).forEach((k) => {
+          (["java", "python", "js", "sql", "html"] as PlaygroundLang[]).forEach((k) => {
             const d = localStorage.getItem(`roleloop_pg_draft_${uid}_${k}`);
             if (d !== null) nextDrafts[k] = d;
           });
@@ -384,6 +402,11 @@ export default function ZeroInstallPlaygroundPage() {
         );
         return;
       }
+      if (lang === "java") {
+        const javaRes = await runJavaInSandbox(currentCode, stdinInput);
+        setOutput({ ok: javaRes.ok, text: javaRes.output, durationMs: javaRes.durationMs });
+        return;
+      }
       if (lang === "js") {
         const jsRes = await runJavaScriptInSandbox(currentCode);
         setOutput({ ok: jsRes.ok, text: jsRes.output, durationMs: jsRes.durationMs });
@@ -465,16 +488,17 @@ export default function ZeroInstallPlaygroundPage() {
             Coding Playground, 120 Interview Qs &amp; 30 Exams
           </h1>
           <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-            Write and test <strong>Python 3.12</strong>, <strong>JavaScript / TypeScript</strong>,{" "}
-            <strong>SQL</strong>, or <strong>HTML / CSS UI</strong> directly inside your phone, iPad,
-            or laptop browser with auto-saved drafts.
+            Write and run <strong>Java 17</strong>, <strong>Python 3.12</strong>,{" "}
+            <strong>JavaScript / TypeScript</strong>, <strong>SQL</strong>, or{" "}
+            <strong>HTML / CSS UI</strong> right inside your phone or laptop browser with zero
+            setup.
           </p>
         </Card>
 
         {/* Sticky Runtime & OA Judge Switcher Bar (Pinned under 56px navbar on Mobile, Tablet & Desktop) */}
         <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2">
-          {(["python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
+          {(["java", "python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
             <Button
               key={k}
               variant={!oaMode && !bankMode && lang === k ? "primary" : "default"}
@@ -705,10 +729,10 @@ export default function ZeroInstallPlaygroundPage() {
               />
             </div>
 
-            {lang === "python" && !oaMode && (
+            {(lang === "python" || lang === "java") && !oaMode && (
               <div className="space-y-1">
                 <Label htmlFor="pg-stdin" className="text-[10px]">
-                  Optional Stdin Queue (for Python input() calls, one line per prompt)
+                  Optional Stdin Queue (one line per {lang === "java" ? "Scanner" : "input()"} read)
                 </Label>
                 <textarea
                   id="pg-stdin"

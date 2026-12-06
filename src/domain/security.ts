@@ -223,9 +223,54 @@ export function sanitizeText(input: string, maxLength = 4000): string {
 export function isSafeHttpsUrl(url: string): boolean {
   try {
     const parsed = new URL(url.trim());
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return false;
+    }
+    // Reject embedded credentials (user:pass@host) and cloud metadata SSRF targets
+    if (parsed.username || parsed.password) {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "169.254.169.254" ||
+      host === "metadata.google.internal" ||
+      host.endsWith(".internal")
+    ) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Safely parses JSON bodies while rejecting oversized payloads cleanly (HTTP 413 defense).
+ */
+export async function parseBoundedJson<T>(
+  request: Request,
+  maxBytes = 65_536
+): Promise<{ ok: true; data: T } | { ok: false; error: string; status: 400 | 413 }> {
+  const lenHeader = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(lenHeader) && lenHeader > maxBytes) {
+    return {
+      ok: false,
+      error: `Request body too large (max ${Math.round(maxBytes / 1024)} KB).`,
+      status: 413,
+    };
+  }
+  const raw = await request.text();
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+    return {
+      ok: false,
+      error: `Request body too large (max ${Math.round(maxBytes / 1024)} KB).`,
+      status: 413,
+    };
+  }
+  try {
+    return { ok: true, data: JSON.parse(raw) as T };
+  } catch {
+    return { ok: false, error: "Malformed JSON payload", status: 400 };
   }
 }
 

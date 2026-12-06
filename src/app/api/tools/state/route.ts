@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
@@ -31,13 +32,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       action?: "save_state" | "simulate_api";
       patch?: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>;
       method?: "GET" | "POST" | "PUT";
       endpoint?: string;
       reqBody?: string;
-    };
+    }>(request, 524_288);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
 
     if (body.action === "simulate_api") {
       await hydrateStoreFromPostgres();
@@ -266,7 +271,11 @@ export async function POST(request: Request) {
           id: sanitizeText(s.id, 60),
           title: sanitizeText(String(s.title ?? "Snippet"), 80),
           lang:
-            s.lang === "python" || s.lang === "js" || s.lang === "sql" || s.lang === "html"
+            s.lang === "java" ||
+            s.lang === "python" ||
+            s.lang === "js" ||
+            s.lang === "sql" ||
+            s.lang === "html"
               ? s.lang
               : ("python" as const),
           code: String(s.code).slice(0, 8000),

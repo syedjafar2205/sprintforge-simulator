@@ -692,8 +692,8 @@ export function VisualStudioShell({
       <div className="space-y-4 min-w-0">
         {/* Sticky Clean Studio Navigation Bar (Tracks + Module & Topic Dropdowns + Run Console) */}
         <div className="sticky top-[56px] z-30 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)]/95 backdrop-blur-sm p-2.5 shadow-[var(--sh-sm)] space-y-2">
-          {/* Desktop/Tablet Clean Track Pills */}
-          <div className="hidden md:flex flex-wrap items-center gap-1.5">
+          {/* Desktop/Tablet Full-Width Aligned Track Strip */}
+          <div className="hidden md:flex flex-wrap lg:flex-nowrap items-center gap-1.5 w-full">
             {VISUAL_TRACK_CATALOG.map((meta) => {
               const active = meta.id === trackId;
               const isLoading = loadingTrackId === meta.id;
@@ -703,7 +703,7 @@ export function VisualStudioShell({
                   type="button"
                   onClick={() => handleSelectTrack(meta.id)}
                   title={meta.tagline}
-                  className={`inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1 text-[11px] font-extrabold transition-all ${
+                  className={`flex-1 min-w-fit whitespace-nowrap inline-flex items-center justify-between gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
                     active
                       ? "bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
                       : "bg-[var(--paper)] text-[var(--ink-2)] hover:bg-[var(--paper-2)]"

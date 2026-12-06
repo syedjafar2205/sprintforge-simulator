@@ -191,7 +191,7 @@ export function AppShell({
     },
     {
       href: "/learn",
-      label: "Learning Hub (259 Labs)",
+      label: "Visual Learning Hub",
       icon: BookOpen,
       color: "pink",
     },

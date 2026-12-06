@@ -34,12 +34,12 @@ export interface AppliedTechCanvasEngineProps {
 }
 
 const DOMAIN_BADGES: Record<AppliedVisualLesson["domainKind"], { label: string; color: string }> = {
-  backend: { label: "Backend API Pipeline", color: "orange" },
-  js_react: { label: "JS / TS & React Runtime", color: "lavender" },
-  devops: { label: "DevOps & CI/CD Stage", color: "acid" },
-  tools: { label: "Company Workflow Stage", color: "yellow" },
-  ml: { label: "ML Pipeline Stage", color: "pink" },
-  llm: { label: "LLM & RAG Trace", color: "cyan" },
+  backend: { label: "Backend API Request Flow", color: "orange" },
+  js_react: { label: "Browser JS & React Flow", color: "lavender" },
+  devops: { label: "Deploy & Server Pipeline", color: "acid" },
+  tools: { label: "Engineering Team Flow", color: "yellow" },
+  ml: { label: "Machine Learning Flow", color: "pink" },
+  llm: { label: "AI & Smart Search Flow", color: "cyan" },
 };
 
 function getStageVisualStyle(state: "idle" | "active" | "done" | "error") {
@@ -253,6 +253,12 @@ export function AppliedTechCanvasEngine({
                       strokeWidth="1"
                     />
                   </pattern>
+                  <pattern id={`${gridId}-dots`} width="10" height="10" patternUnits="userSpaceOnUse">
+                    <circle cx="3" cy="3" r="1.2" fill="#111111" fillOpacity="0.14" />
+                  </pattern>
+                  <pattern id={`${gridId}-hatch`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <line x1="0" y1="0" x2="0" y2="8" stroke="#111111" strokeOpacity="0.16" strokeWidth="2" />
+                  </pattern>
                   <filter id={shadowId} x="-10%" y="-10%" width="125%" height="128%">
                     <feDropShadow
                       dx="3"
@@ -423,6 +429,18 @@ export function AppliedTechCanvasEngine({
                         strokeWidth="2"
                         filter={`url(#${shadowId})`}
                       />
+                      {st.state !== "idle" && (
+                        <rect
+                          x={x}
+                          y={y}
+                          width={cardW}
+                          height={cardH}
+                          rx="6"
+                          fill={`url(#${
+                            st.state === "done" ? `${gridId}-dots` : `${gridId}-hatch`
+                          })`}
+                        />
+                      )}
 
                       <text
                         x={cx}

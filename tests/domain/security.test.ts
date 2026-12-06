@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildUiPreviewSrcdoc,
+  prepareJavaForSandbox,
+} from "../../src/domain/browser-runner";
+import {
   checkRateLimit,
   clearFailedLogins,
   createPasswordResetOtp,
@@ -12,6 +16,7 @@ import {
   isHttpsRequest,
   isSafeHttpsUrl,
   isStrongPassword,
+  parseBoundedJson,
   recordFailedLogin,
   sanitizeText,
   signSessionToken,
@@ -283,5 +288,32 @@ describe("Application security hardening", () => {
     ).toBe(true);
     expect(isHttpsRequest(new Request("https://www.roleloop.in/api/auth"))).toBe(true);
     expect(isHttpsRequest(new Request("http://127.0.0.1:3000/api/auth"))).toBe(false);
+  });
+
+  it("blocks credentialed/SSRF URLs, oversized payloads, Worker escapes & external iframe requests", async () => {
+    expect(isSafeHttpsUrl("https://user:pass@evil.test/steal")).toBe(false);
+    expect(isSafeHttpsUrl("http://169.254.169.254/latest/meta-data")).toBe(false);
+    expect(isSafeHttpsUrl("http://db.internal/admin")).toBe(false);
+
+    const nullOriginPost = new Request("https://roleloop.in/api/daily", {
+      method: "POST",
+      headers: { origin: "null" },
+    });
+    expect(isValidSameOriginRequest(nullOriginPost)).toBe(false);
+
+    const hugeReq = new Request("https://roleloop.in/api/auth", {
+      method: "POST",
+      body: JSON.stringify({ data: "x".repeat(40_000) }),
+    });
+    const bounded = await parseBoundedJson(hugeReq, 32_768);
+    expect(bounded.ok).toBe(false);
+    if (!bounded.ok) expect(bounded.status).toBe(413);
+
+    const workerEscape = prepareJavaForSandbox('fetch("/api/daily"); globalThis.postMessage("x");');
+    expect(workerEscape.ok).toBe(false);
+
+    const srcdoc = buildUiPreviewSrcdoc("<html><head></head><body><img src='https://evil.test/x'></body></html>");
+    expect(srcdoc).toContain("Content-Security-Policy");
+    expect(srcdoc).toContain("default-src 'none'");
   });
 });

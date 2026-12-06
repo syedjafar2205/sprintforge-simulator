@@ -239,7 +239,7 @@ export function SystemDesignCanvasEngine({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <Mark color="cyan" className="!text-[10px]">
-                  Live Network Topology
+                  How Requests Travel Live
                 </Mark>
                 {paused && (
                   <Mark color="coral" className="!text-[9px]">
@@ -284,6 +284,12 @@ export function SystemDesignCanvasEngine({
                       stroke="var(--line-soft)"
                       strokeWidth="1"
                     />
+                  </pattern>
+                  <pattern id={`${gridId}-dots`} width="10" height="10" patternUnits="userSpaceOnUse">
+                    <circle cx="3" cy="3" r="1.2" fill="#111111" fillOpacity="0.14" />
+                  </pattern>
+                  <pattern id={`${gridId}-hatch`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <line x1="0" y1="0" x2="0" y2="8" stroke="#111111" strokeOpacity="0.16" strokeWidth="2" />
                   </pattern>
                   <filter id={shadowId} x="-10%" y="-10%" width="125%" height="128%">
                     <feDropShadow
@@ -428,6 +434,20 @@ export function SystemDesignCanvasEngine({
                         strokeWidth="2"
                         filter={`url(#${shadowId})`}
                       />
+                      {node.state !== "idle" && (
+                        <rect
+                          x={x}
+                          y={y}
+                          width={w}
+                          height={h}
+                          rx="6"
+                          fill={`url(#${
+                            node.state === "cached" || node.state === "added"
+                              ? `${gridId}-dots`
+                              : `${gridId}-hatch`
+                          })`}
+                        />
+                      )}
 
                       <text
                         x={pos.cx}

@@ -9,6 +9,7 @@ import {
   DEFAULT_SESSION_TTL_MS,
   isHttpsRequest,
   isStrongPassword,
+  parseBoundedJson,
   PER_ACCOUNT_AUTH_LIMIT,
   readVerifiedSessionFromRequest,
   signSessionToken,
@@ -123,7 +124,7 @@ export async function POST(request: Request) {
     "local-client";
 
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       action:
         | "register_student"
         | "login_student"
@@ -154,7 +155,11 @@ export async function POST(request: Request) {
       requestedSeats?: number;
       userId?: string;
       secret?: string;
-    };
+    }>(request, 32_768);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
 
     if (body.action === "logout") {
       const res = NextResponse.json({ ok: true });
@@ -231,9 +236,7 @@ export async function POST(request: Request) {
         );
       }
       const configuredAdmin =
-        process.env.SUPERADMIN_KEY ??
-        process.env.ADMIN_SECRET ??
-        process.env.SESSION_SECRET;
+        process.env.SUPERADMIN_KEY ?? process.env.ADMIN_SECRET;
       if (process.env.NODE_ENV === "production" && !configuredAdmin) {
         return NextResponse.json(
           { error: "Super-Admin authentication is not configured" },

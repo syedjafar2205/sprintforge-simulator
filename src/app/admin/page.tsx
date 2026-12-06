@@ -286,7 +286,7 @@ export default function SuperAdminPage() {
               </Label>
               <h1 className="headline text-2xl">Super-Admin Sign In</h1>
               <p className="text-xs text-[var(--ink-2)]">
-                Enter your <code>ADMIN_SECRET</code> (or <code>SESSION_SECRET</code>)
+                Enter your <code>ADMIN_SECRET</code> (or <code>SUPERADMIN_KEY</code>)
                 to approve campus pilot requests and provision commercial college licenses.
               </p>
             </div>

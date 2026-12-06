@@ -82,12 +82,12 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
           steps: [
             step({
               tag: "SETUP",
-              title: "1. DNS Resolves roleloop.in to an IP Address",
+              title: "1. Finding the Server Address (DNS Lookup)",
               explanation:
-                "Before any sprint board data can move, the student's browser asks a nearby DNS resolver for the IP behind roleloop.in.",
+                "Before any screen data loads, your browser asks the internet's phonebook (DNS) for the server address behind roleloop.in.",
               calloutTitle: "Good to know",
               callout:
-                "A warm DNS cache with a 5-minute TTL answers in ~12ms instead of querying root nameservers.",
+                "When a nearby DNS server already remembers the address (cached for 5 minutes), it replies in ~12ms instead of asking across the internet.",
               whatChanged: [
                 "+ Browser sends UDP query to DNS Resolver",
                 "~ IP 203.0.113.42 returned from edge cache",
@@ -111,12 +111,12 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
             }),
             step({
               tag: "TECHNIQUE",
-              title: "2. TCP + TLS Handshake Secures the Tunnel",
+              title: "2. Locking the Connection Safely (TCP + HTTPS)",
               explanation:
-                "Now that the browser has the server IP, it opens a TCP socket and negotiates TLS 1.3 keys before sending the HTTPS GET request.",
+                "Once the browser knows the server's address, it opens a secure lock (HTTPS / TLS 1.3) and asks the server for your sprint data.",
               calloutTitle: "Key idea",
               callout:
-                "HTTP/2 connection reuse keeps this encrypted pipe open so subsequent clicks skip the 18ms handshake.",
+                "Modern browsers keep this encrypted tunnel open so your next clicks happen right away without locking again.",
               whatChanged: [
                 "+ TCP SYN/ACK + TLS 1.3 key exchange (18 ms)",
                 "+ GET /api/sprints/active sent over HTTPS",
@@ -140,12 +140,12 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
             }),
             step({
               tag: "PROBLEM",
-              title: "3. Indexed Query Replies Fast, Full Scan Stalls",
+              title: "3. Fast Database Shortcut vs Slow Row-by-Row Scan",
               explanation:
-                "With a primary-key lookup, PostgreSQL replies in 9ms. Remove that index during a 500-student campus check-in and the same request balloons to 410ms.",
+                "When PostgreSQL uses an index (like a book's index page), it finds rows in 9ms. Without an index during a 500-student rush, it scans every row and slows to 410ms.",
               calloutTitle: "Watch out",
               callout:
-                "Network hops are rarely the villain—slow SQL queries inside the datacenter dominate total request time.",
+                "Internet cables are usually fast — slow database searches inside the server are what cause loading spinners.",
               whatChanged: [
                 "+ SELECT * FROM stories WHERE sprint_id = $1",
                 "~ Missing index pushes Server time 14ms -> 410ms",

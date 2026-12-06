@@ -169,10 +169,17 @@ export function isValidSameOriginRequest(request: Request): boolean {
     return false;
   }
   const reqUrl = new URL(request.url);
+  const allowedHosts = new Set<string>([reqUrl.host.toLowerCase()]);
+  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const hostHdr = request.headers.get("host")?.split(",")[0]?.trim();
+  if (fwdHost) allowedHosts.add(fwdHost.toLowerCase());
+  if (hostHdr) allowedHosts.add(hostHdr.toLowerCase());
+
   const origin = request.headers.get("origin");
   if (origin) {
+    if (origin === "null") return false;
     try {
-      return new URL(origin).host === reqUrl.host;
+      return allowedHosts.has(new URL(origin).host.toLowerCase());
     } catch {
       return false;
     }
@@ -180,7 +187,7 @@ export function isValidSameOriginRequest(request: Request): boolean {
   const referer = request.headers.get("referer");
   if (referer) {
     try {
-      return new URL(referer).host === reqUrl.host;
+      return allowedHosts.has(new URL(referer).host.toLowerCase());
     } catch {
       return false;
     }

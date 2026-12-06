@@ -9,13 +9,13 @@ import {
 } from "../../src/domain/visual-syllabus/catalog";
 
 describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
-  it("separates Java and Python tracks, removes tools, and keeps all 9 visual tracks intact", () => {
+  it("separates Java and Python Zero-to-Hero tracks, removes tools, and keeps all 9 visual tracks intact", () => {
     expect(VISUAL_TRACK_CATALOG).toHaveLength(9);
     expect(VISUAL_TRACK_CATALOG.some((t) => t.id === ("tools" as string))).toBe(false);
-    expect(TOTAL_VISUAL_LESSONS).toBe(333);
+    expect(TOTAL_VISUAL_LESSONS).toBe(350);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sql")?.lessonCount).toBe(57);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "java")?.lessonCount).toBe(86);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "python")?.lessonCount).toBe(86);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "java")?.lessonCount).toBe(95);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "python")?.lessonCount).toBe(94);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sysdesign")?.lessonCount).toBe(40);
   });
 
@@ -95,7 +95,7 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
       totalLoaded += trackLessons;
     }
 
-    expect(totalLoaded).toBe(333);
+    expect(totalLoaded).toBe(350);
   });
 
   it("prepares Java 17 snippets and detects unbalanced syntax cleanly", () => {

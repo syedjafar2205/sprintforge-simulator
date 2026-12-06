@@ -1,3 +1,14 @@
+export const MAX_SANDBOX_CODE_CHARS = 32_768;
+
+const WORKER_SANDBOX_LOCKDOWN = `
+const __rlPost = self.postMessage.bind(self);
+for (const __api of ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts", "indexedDB", "caches", "BroadcastChannel", "open"]) {
+  try {
+    Object.defineProperty(self, __api, { value: undefined, writable: false, configurable: false });
+  } catch {}
+}
+`;
+
 export interface BrowserRunResult {
   ok: boolean;
   output: string;
@@ -29,6 +40,13 @@ export function stripLightweightTypeScript(code: string): string {
  * Zero server cost.
  */
 export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> {
+  if (code.length > MAX_SANDBOX_CODE_CHARS) {
+    return Promise.resolve({
+      ok: false,
+      output: "Code exceeds 32 KB sandbox execution limit.",
+      runtime: "js-worker",
+    });
+  }
   return new Promise((resolve) => {
     if (typeof window === "undefined" || typeof Worker === "undefined") {
       resolve({
@@ -42,6 +60,7 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
     const preparedCode = stripLightweightTypeScript(code);
 
     const workerSource = `
+      ${WORKER_SANDBOX_LOCKDOWN}
       self.onmessage = async function(e) {
         const startTime = performance.now();
         const logs = [];
@@ -73,10 +92,10 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
           const ret = await fn(console, Response);
           if (ret !== undefined) logs.push(formatArg(ret));
           const durationMs = Math.max(1, Math.round(performance.now() - startTime));
-          self.postMessage({ ok: true, output: logs.join('\\n') || '(Executed cleanly — no console output)', durationMs });
+          __rlPost({ ok: true, output: logs.join('\\n') || '(Executed cleanly — no console output)', durationMs });
         } catch (err) {
           const durationMs = Math.max(1, Math.round(performance.now() - startTime));
-          self.postMessage({ ok: false, output: (err && err.message) ? String(err.message) : String(err), durationMs });
+          __rlPost({ ok: false, output: (err && err.message) ? String(err.message) : String(err), durationMs });
         }
       };
     `;
@@ -127,9 +146,15 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
  * Executes isolated inside a Web Worker with 2-second infinite-loop protection.
  */
 export function prepareJavaForSandbox(code: string): { ok: true; js: string } | { ok: false; error: string } {
+  if (code.length > MAX_SANDBOX_CODE_CHARS) {
+    return { ok: false, error: "Java program exceeds 32 KB sandbox execution limit." };
+  }
   const src = code.replace(/\r\n/g, "\n").trim();
   if (!src) {
     return { ok: false, error: "Empty Java program — write System.out.println(...) to run." };
+  }
+  if (/\b(?:importScripts|XMLHttpRequest|WebSocket|EventSource|indexedDB|globalThis|postMessage)\b/.test(src)) {
+    return { ok: false, error: "Security Error: Blocked Worker global identifier inside Java sandbox." };
   }
 
   // Basic structural bracket check ignoring string & char literals
@@ -243,6 +268,7 @@ export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserR
 
   return new Promise((resolve) => {
     const workerSource = `
+      ${WORKER_SANDBOX_LOCKDOWN}
       self.onmessage = function(e) {
         const { code, stdinText } = e.data;
         const startTime = performance.now();
@@ -330,7 +356,7 @@ export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserR
           if (__top !== undefined) System.out.println("Returned: " + JSON.stringify(__top));
           flushLine();
           const durationMs = Math.max(1, Math.round(performance.now() - startTime));
-          self.postMessage({
+          __rlPost({
             ok: true,
             output: out.join("\\n") || "(Java snippet compiled & executed cleanly — add System.out.println(...) to print output.)",
             durationMs,
@@ -338,7 +364,7 @@ export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserR
         } catch (err) {
           flushLine();
           const durationMs = Math.max(1, Math.round(performance.now() - startTime));
-          self.postMessage({
+          __rlPost({
             ok: false,
             output: (err && err.message) ? String(err.message) : String(err),
             durationMs,
@@ -589,11 +615,16 @@ export async function runSqlInBrowserWasm(sql: string): Promise<BrowserRunResult
  * Builds a self-contained HTML srcdoc for instant zero-install UI preview inside
  * a sandboxed iframe (<iframe sandbox="allow-scripts" />).
  */
+const PREVIEW_CSP_META = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;" />`;
+
 export function buildUiPreviewSrcdoc(source: string): string {
-  const trimmed = source.trim();
+  const trimmed = source.trim().slice(0, MAX_SANDBOX_CODE_CHARS);
   const isFullHtml = /^<!doctype html|<html[\s>]/i.test(trimmed);
   if (isFullHtml) {
-    return trimmed;
+    if (/<head[^>]*>/i.test(trimmed)) {
+      return trimmed.replace(/<head([^>]*)>/i, `<head$1>\n${PREVIEW_CSP_META}`);
+    }
+    return trimmed.replace(/<html([^>]*)>/i, `<html$1><head>${PREVIEW_CSP_META}</head>`);
   }
 
   // If it looks like plain HTML fragment (contains <style> or clean HTML tags without export function)
@@ -604,6 +635,7 @@ export function buildUiPreviewSrcdoc(source: string): string {
     return `<!doctype html>
 <html lang="en">
 <head>
+${PREVIEW_CSP_META}
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <style>
@@ -625,6 +657,7 @@ ${trimmed}
   return `<!doctype html>
 <html lang="en">
 <head>
+${PREVIEW_CSP_META}
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <style>

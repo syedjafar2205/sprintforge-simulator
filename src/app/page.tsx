@@ -618,7 +618,7 @@ export default function LobbyPage() {
                 <RoleLoopBrand size={24} />
               </Link>
               <span className="label text-[11px] hidden sm:inline truncate">
-                100-Project · 14-Role Company Simulator
+                Visual Coding Labs · Real Projects · Interview Prep
               </span>
             </div>
             <div className="shrink-0">
@@ -637,30 +637,30 @@ export default function LobbyPage() {
             >
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
-                  <Mark color="acid">100 Projects · 14 Company Roles</Mark>
+                  <Mark color="acid">Learn Visually · Build Real Apps</Mark>
                 </div>
                 <h1 className="display text-3xl sm:text-4xl">
                   {portalMode === "institute"
-                    ? "Audit Your Batch. Prove Placement Readiness."
+                    ? "Help Your Batch Learn Coding & Prove Real Skills."
                     : "Real Company Workflow. Zero Toy Clones."}
                 </h1>
                 <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
                   {portalMode === "institute"
-                    ? "Verify 100–2,000+ students with zero-install coding sprints, copy detection, exam pauses, and a shareable Recruiter Shortlist portal."
-                    : "Build end-to-end inside a real engineering sprint—code, query SQL, review PRs, test edge cases, and graduate with verified proof."}
+                    ? "Get 100 to 2,000+ students coding right in their browser with zero setup, clear animated lessons, real coding tests, and a clean Recruiter Shortlist page."
+                    : "Learn Java, Python, SQL, and System Design with clear everyday explanations and animations—then apply them inside real team projects, coding exams, and a verified portfolio."}
                 </p>
 
                 <ul className="space-y-2.5 pt-2 text-xs sm:text-sm font-bold text-[var(--ink)]">
                   {(portalMode === "institute"
                     ? [
-                        "1. Bulk-onboard batches with automated 14-member squad matching",
-                        "2. Zero-setup Python, JS & SQL workspace accessible on any lab PC or phone",
-                        "3. One-click Recruiter Shortlist room with copy-paste & reliability audits",
+                        "1. Onboard entire classes quickly into guided 14-role engineering teams",
+                        "2. Built-in Java, Python, SQL & JS consoles — works on any laptop or phone",
+                        "3. One-click Recruiter Shortlist room showing verified projects & coding scores",
                       ]
                     : [
-                        "1. Master 14 real roles (Backend, SQL, Security, QA, DevOps & more)",
-                        "2. 600 interactive lessons, 7 company tools & 30 hidden-test coding exams built in",
-                        "3. Verified Student Portfolio proving your real work & coding exams",
+                        "1. Complete Zero-to-Hero Java, Python, SQL & System Design lessons in simple English",
+                        "2. Live browser coding playground, 120 interview questions & 30 practice exams",
+                        "3. Practice real team roles & build a verified portfolio link you can share on resumes",
                       ]
                   ).map((item) => (
                     <li key={item} className="flex items-start gap-2">

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   isSafeHttpsUrl,
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
@@ -27,7 +28,7 @@ export async function POST(
   }
   const { id } = await context.params;
   try {
-    const body = (await request.json()) as {
+    const parsedReq = await parseBoundedJson<{
       action:
         | "submit_artifact"
         | "approve_peer_review"
@@ -45,7 +46,11 @@ export async function POST(
       actorRole?: "scrum_master" | "mentor" | "quorum";
       mentorId?: string;
       comment?: string;
-    };
+    }>(request, 65_536);
+    if (!parsedReq.ok) {
+      return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+    }
+    const body = parsedReq.data;
 
     const scopedOk = await hydrateSubtaskContextFromPostgres(
       body.action === "report_bug" ? { storyId: body.storyId } : { subtaskId: id }
@@ -103,7 +108,11 @@ export async function POST(
     }
 
     if (body.action === "report_bug") {
-      if (!body.storyId || !body.targetRole || !body.bugReport) {
+      if (
+        !body.storyId ||
+        (body.targetRole !== "frontend" && body.targetRole !== "backend") ||
+        !body.bugReport
+      ) {
         return NextResponse.json({ error: "Missing bug report fields" }, { status: 400 });
       }
       const res = reportSubtaskBug(body.storyId, body.targetRole, actorId, {
@@ -117,10 +126,14 @@ export async function POST(
     }
 
     if (body.action === "trigger_fallback") {
+      const safeActorRole =
+        body.actorRole === "mentor" || body.actorRole === "quorum"
+          ? body.actorRole
+          : "scrum_master";
       const res = triggerSubtaskFallback(
         id,
         actorId,
-        body.actorRole ?? "scrum_master"
+        safeActorRole
       );
       await flushPendingPgWrites();
       return NextResponse.json(res);
@@ -138,7 +151,7 @@ export async function POST(
       }
       const feedback = addMentorFeedback({
         subtaskId: id,
-        mentorId: body.mentorId ?? "mentor-1",
+        mentorId: session.id,
         comment: sanitizeText(body.comment, 1000),
       });
       await flushPendingPgWrites();

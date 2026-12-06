@@ -317,7 +317,7 @@ export function SqlCanvasEngine({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <Mark color="mint" className="!text-[10px]">
-                3-Zone SQL Canvas
+                Data Flow: DB &rarr; Result &rarr; App
               </Mark>
               <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[var(--ink-3)]">
                 <Move className="h-3 w-3" /> Drag to pan
@@ -442,12 +442,12 @@ export function SqlCanvasEngine({
                   <TxTimelineView events={cur.txEvents} />
                 )}
 
-              {/* Zone 1: DATABASE (Tables + SVG Bezier Join Connectors) */}
-              <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 shadow-[var(--sh-sm)] space-y-2.5">
+              {/* Zone 1: DATABASE (Warm Amber Blueprint Texture) */}
+              <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] tex-zone-db p-3 shadow-[var(--sh-sm)] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
-                    <Database className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    1. DATABASE
+                  <span className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider">
+                    <Database className="h-3.5 w-3.5" />
+                    1. DATABASE · Stored Tables
                   </span>
                   {cur.connectors && cur.connectors.length > 0 && (
                     <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-[var(--ink-2)]">
@@ -576,13 +576,28 @@ export function SqlCanvasEngine({
                 </div>
               </div>
 
+              {/* Visual Data-Flow Connector Strip */}
+              <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-mono font-black text-[var(--ink-2)]">
+                <span className="rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5">
+                  1. Stored DB
+                </span>
+                <span>&rarr; filters into &rarr;</span>
+                <span className="rounded-full border border-[var(--ink)] bg-[var(--acid)] text-[#111] px-2 py-0.5">
+                  2. Query Result
+                </span>
+                <span>&rarr; updates &rarr;</span>
+                <span className="rounded-full border border-[var(--ink)] bg-[var(--cyan)] text-[#111] px-2 py-0.5">
+                  3. App Screen
+                </span>
+              </div>
+
               {/* Zone 2 & Zone 3 Pipeline */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
-                {/* Zone 2: QUERY RESULT */}
-                <div className="min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 shadow-[var(--sh-sm)] space-y-2">
+                {/* Zone 2: QUERY RESULT (Fresh Mint Dot-Matrix Texture) */}
+                <div className="min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] tex-zone-result p-3 shadow-[var(--sh-sm)] space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
-                      <Table2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider">
+                      <Table2 className="h-3.5 w-3.5" />
                       2. QUERY RESULT
                     </span>
                     {!cur.errorMsg && (
@@ -645,13 +660,13 @@ export function SqlCanvasEngine({
                   )}
                 </div>
 
-                {/* Zone 3: APP PREVIEW */}
-                <div className="min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 shadow-[var(--sh-sm)] flex flex-col justify-between gap-2">
+                {/* Zone 3: APP PREVIEW (Sky-Blue UI Grid Texture) */}
+                <div className="min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] tex-zone-app p-3 shadow-[var(--sh-sm)] flex flex-col justify-between gap-2">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
-                        <LayoutGrid className="h-3.5 w-3.5 text-[var(--accent)]" />
-                        3. APP
+                      <span className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--cyan)] text-[#111] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider">
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        3. APP SCREEN
                       </span>
                       <Mark
                         color={
@@ -667,11 +682,16 @@ export function SqlCanvasEngine({
                       </Mark>
                     </div>
 
-                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1.5">
-                      <p className="font-mono text-[10px] font-black text-[var(--ink-3)] truncate">
-                        {lesson.appTitle}
-                      </p>
-                      <ul className="space-y-1">
+                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden space-y-1.5">
+                      <div className="flex items-center gap-1.5 border-b border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1">
+                        <span className="h-2 w-2 rounded-full bg-[#fa9387] border border-black" />
+                        <span className="h-2 w-2 rounded-full bg-[#fadd7c] border border-black" />
+                        <span className="h-2 w-2 rounded-full bg-[#c9f07a] border border-black" />
+                        <p className="ml-1 font-mono text-[10px] font-black text-[var(--ink-2)] truncate">
+                          {lesson.appTitle}
+                        </p>
+                      </div>
+                      <ul className="space-y-1 px-2.5 pb-2.5">
                         {cur.appImpact.previewItems.map((item) => (
                           <li
                             key={item}

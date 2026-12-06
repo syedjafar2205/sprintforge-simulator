@@ -255,36 +255,36 @@ export interface AlgoCanvasEngineProps {
   onOpenJavaSandbox?: (code: string) => void;
 }
 
-const BAR_COLORS: Record<NonNullable<AlgoBar["accent"]>, { front: string; top: string; side: string; hatch?: boolean }> = {
+const BAR_COLORS: Record<NonNullable<AlgoBar["accent"]>, { front: string; top: string; side: string; texture?: "hatch" | "dots" }> = {
   yellow: { front: "#fadd7c", top: "#fde9a6", side: "#d9b94c" },
-  acid: { front: "#c9f07a", top: "#def8a7", side: "#9ec94b" },
-  coral: { front: "#fa9387", top: "#fcb6ae", side: "#d46256", hatch: true },
-  cyan: { front: "#7cdbe4", top: "#ade9ef", side: "#4bb3be" },
+  acid: { front: "#c9f07a", top: "#def8a7", side: "#9ec94b", texture: "dots" },
+  coral: { front: "#fa9387", top: "#fcb6ae", side: "#d46256", texture: "hatch" },
+  cyan: { front: "#7cdbe4", top: "#ade9ef", side: "#4bb3be", texture: "dots" },
 };
 
 function getCellStyle(state: AlgoArrayCell["state"]) {
   switch (state) {
     case "match":
-      return { front: "#c9f07a", top: "#def8a7", side: "#9ec94b", text: "#111", hatch: false };
+      return { front: "#c9f07a", top: "#def8a7", side: "#9ec94b", text: "#111", texture: "dots" as const };
     case "active":
-      return { front: "#fadd7c", top: "#fde9a6", side: "#d9b94c", text: "#111", hatch: true };
+      return { front: "#fadd7c", top: "#fde9a6", side: "#d9b94c", text: "#111", texture: "hatch" as const };
     case "dim":
-      return { front: "var(--surface-2)", top: "var(--paper)", side: "var(--paper-2)", text: "var(--ink-3)", hatch: false };
+      return { front: "var(--surface-2)", top: "var(--paper)", side: "var(--paper-2)", text: "var(--ink-3)", texture: undefined };
     default:
-      return { front: "var(--surface)", top: "var(--field)", side: "var(--surface-2)", text: "var(--ink)", hatch: false };
+      return { front: "var(--surface)", top: "var(--field)", side: "var(--surface-2)", text: "var(--ink)", texture: undefined };
   }
 }
 
 function getNodeStateColor(state: AlgoChainNode["state"]) {
   switch (state) {
     case "match":
-      return { fill: "#c9f07a", top: "#def8a7", text: "#111", hatch: false };
+      return { fill: "#c9f07a", top: "#def8a7", text: "#111", texture: "dots" as const };
     case "active":
-      return { fill: "#fadd7c", top: "#fde9a6", text: "#111", hatch: true };
+      return { fill: "#fadd7c", top: "#fde9a6", text: "#111", texture: "hatch" as const };
     case "dim":
-      return { fill: "var(--surface-2)", top: "var(--paper)", text: "var(--ink-3)", hatch: false };
+      return { fill: "var(--surface-2)", top: "var(--paper)", text: "var(--ink-3)", texture: undefined };
     default:
-      return { fill: "var(--surface)", top: "var(--field)", text: "var(--ink)", hatch: false };
+      return { fill: "var(--surface)", top: "var(--field)", text: "var(--ink)", texture: undefined };
   }
 }
 
@@ -400,7 +400,7 @@ export function AlgoCanvasEngine({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <Mark color="blue" className="!text-[10px]">
-                Isometric Algo Stage
+                Step-by-Step Visual Stage
               </Mark>
               <span className="font-mono text-[10px] font-bold text-[var(--ink-2)] truncate">
                 {lesson.visualMode.replace(/_/g, " ")}
@@ -489,6 +489,15 @@ export function AlgoCanvasEngine({
                     strokeWidth="2.5"
                   />
                 </pattern>
+                {/* Distinct dot matrix texture for matched/completed items */}
+                <pattern
+                  id={`${gridPatternId}-dots`}
+                  width="9"
+                  height="9"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <circle cx="3" cy="3" r="1.2" fill="#111111" fillOpacity="0.13" />
+                </pattern>
                 {/* Hard Neo-Brutalist isometric shadow */}
                 <filter id={shadowFilterId} x="-8%" y="-8%" width="124%" height="124%">
                   <feDropShadow
@@ -526,12 +535,14 @@ export function AlgoCanvasEngine({
               <rect width="640" height={svgHeight} fill={`url(#${gridPatternId})`} />
 
               {sections.map((sec) => {
+                const dotsPatternId = `${gridPatternId}-dots`;
                 if (sec.kind === "bars" && cur.bars) {
                   return renderBars(
                     cur.bars,
                     sec.y,
                     sec.h,
                     hatchPatternId,
+                    dotsPatternId,
                     shadowFilterId
                   );
                 }
@@ -541,6 +552,7 @@ export function AlgoCanvasEngine({
                     cur.windowBadge,
                     sec.y,
                     hatchPatternId,
+                    dotsPatternId,
                     shadowFilterId
                   );
                 }
@@ -550,6 +562,7 @@ export function AlgoCanvasEngine({
                     lesson.visualMode === "stack_queue_heap",
                     sec.y,
                     hatchPatternId,
+                    dotsPatternId,
                     shadowFilterId,
                     arrowId
                   );
@@ -558,7 +571,7 @@ export function AlgoCanvasEngine({
                   return renderBuckets(
                     cur.buckets,
                     sec.y,
-                    hatchPatternId,
+                    dotsPatternId,
                     shadowFilterId
                   );
                 }
@@ -569,6 +582,7 @@ export function AlgoCanvasEngine({
                     sec.y,
                     sec.h,
                     hatchPatternId,
+                    dotsPatternId,
                     shadowFilterId,
                     arrowId,
                     activeArrowId
@@ -732,8 +746,8 @@ export function AlgoCanvasEngine({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold text-[var(--ink-2)]">
                 {effectiveLang === "java"
-                  ? "Execute & trace Java step logic in Live Console"
-                  : "Run live with Pyodide WebAssembly"}
+                  ? "Run and edit this Java code right in your browser"
+                  : "Run and edit this Python code right in your browser"}
               </span>
               {effectiveLang === "java" && onOpenJavaSandbox ? (
                 <Button
@@ -780,6 +794,7 @@ function renderBars(
   startY: number,
   height: number,
   hatchId: string,
+  dotsId: string,
   shadowId: string
 ) {
   const maxVal = Math.max(1, ...bars.map((b) => b.value));
@@ -815,13 +830,13 @@ function renderBars(
                 strokeWidth="2"
                 className="learn-smooth"
               />
-              {style.hatch && (
+              {style.texture && (
                 <rect
                   x={bx}
                   y={by}
                   width={barW}
                   height={bh}
-                  fill={`url(#${hatchId})`}
+                  fill={`url(#${style.texture === "dots" ? dotsId : hatchId})`}
                   className="learn-smooth"
                 />
               )}
@@ -880,6 +895,7 @@ function renderCells(
   windowBadge: string | undefined,
   startY: number,
   hatchId: string,
+  dotsId: string,
   shadowId: string
 ) {
   const perRow = cells.length > 10 ? 8 : cells.length;
@@ -992,13 +1008,13 @@ function renderCells(
                   stroke="var(--ink)"
                   strokeWidth="2"
                 />
-                {st.hatch && (
+                {st.texture && (
                   <rect
                     x={x}
                     y={cellY}
                     width={cellW}
                     height={cellH}
-                    fill={`url(#${hatchId})`}
+                    fill={`url(#${st.texture === "dots" ? dotsId : hatchId})`}
                   />
                 )}
               </g>
@@ -1039,6 +1055,7 @@ function renderChainNodes(
   isStackQueueHeap: boolean,
   startY: number,
   hatchId: string,
+  dotsId: string,
   shadowId: string,
   arrowId: string
 ) {
@@ -1122,14 +1139,14 @@ function renderChainNodes(
                   stroke="var(--ink)"
                   strokeWidth="2"
                 />
-                {st.hatch && (
+                {st.texture && (
                   <rect
                     x={x}
                     y={y}
                     width={nodeW}
                     height={nodeH}
                     rx="4"
-                    fill={`url(#${hatchId})`}
+                    fill={`url(#${st.texture === "dots" ? dotsId : hatchId})`}
                   />
                 )}
               </g>
@@ -1193,7 +1210,7 @@ function renderChainNodes(
 function renderBuckets(
   buckets: AlgoBucketItem[],
   startY: number,
-  hatchId: string,
+  dotsId: string,
   shadowId: string
 ) {
   const twoCols = buckets.length > 4;
@@ -1231,7 +1248,7 @@ function renderBuckets(
                 width={colW}
                 height={rowH}
                 rx="5"
-                fill={`url(#${hatchId})`}
+                fill={`url(#${dotsId})`}
               />
             )}
             <rect
@@ -1291,6 +1308,7 @@ function renderGraph(
   startY: number,
   height: number,
   hatchId: string,
+  dotsId: string,
   shadowId: string,
   arrowId: string,
   activeArrowId: string
@@ -1413,14 +1431,14 @@ function renderGraph(
                   strokeWidth="2.5"
                   filter={`url(#${shadowId})`}
                 />
-                {node.state === "active" && (
+                {(node.state === "active" || node.state === "visited" || node.state === "queued") && (
                   <rect
                     x={pt.cx - boxW / 2}
                     y={pt.cy - boxH / 2}
                     width={boxW}
                     height={boxH}
                     rx="14"
-                    fill={`url(#${hatchId})`}
+                    fill={`url(#${node.state === "active" ? hatchId : dotsId})`}
                   />
                 )}
               </>
@@ -1436,12 +1454,12 @@ function renderGraph(
                   strokeWidth="2.5"
                   filter={`url(#${shadowId})`}
                 />
-                {node.state === "active" && (
+                {(node.state === "active" || node.state === "visited" || node.state === "queued") && (
                   <circle
                     cx={pt.cx}
                     cy={pt.cy}
                     r="22"
-                    fill={`url(#${hatchId})`}
+                    fill={`url(#${node.state === "active" ? hatchId : dotsId})`}
                   />
                 )}
               </>

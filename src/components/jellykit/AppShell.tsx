@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Map, Menu, PanelLeftClose, PanelLeftOpen, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Wrench, X } from "lucide-react";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
 import { RoleLoopBrand } from "./RoleLoopLogo";
@@ -270,6 +270,21 @@ export function AppShell({
             />
           </Suspense>
         </nav>
+
+        {/* Contact Us / Help Card */}
+        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1.5">
+          <Label className="text-[10px]">Need Help?</Label>
+          <p className="text-[11px] font-medium text-[var(--ink-2)] leading-snug">
+            Questions, bug reports, or college support? Email us anytime:
+          </p>
+          <a
+            href="mailto:support@roleloop.in"
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)] break-all"
+          >
+            <Mail className="h-3.5 w-3.5 shrink-0" />
+            support@roleloop.in
+          </a>
+        </div>
       </div>
     </div>
   );

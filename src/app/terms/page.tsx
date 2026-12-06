@@ -32,6 +32,15 @@ export default function TermsPage() {
               ongoing commercial SaaS basis.
             </li>
           </ul>
+          <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold">Need Help or Have Questions?</span>
+            <a
+              href="mailto:support@roleloop.in"
+              className="font-extrabold underline hover:text-[var(--accent)]"
+            >
+              support@roleloop.in
+            </a>
+          </div>
         </Card>
       </div>
     </div>

@@ -1,7 +1,7 @@
 {
-  "name": "RoleLoop — Learn Java, Python & SQL Visually",
+  "name": "RoleLoop — Learn in a Real Work Environment",
   "short_name": "RoleLoop",
-  "description": "Learn Java, Python, SQL & System Design with step-by-step animations, live coding labs & real team projects.",
+  "description": "Start from zero and learn software development by working through realistic projects, step-by-step visuals, and team workflows in a simulated workplace.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#eee9df",

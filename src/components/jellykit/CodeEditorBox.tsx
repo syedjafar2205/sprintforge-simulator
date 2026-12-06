@@ -113,7 +113,8 @@ export function CodeEditorBox({
         spellCheck={false}
         autoCapitalize="none"
         autoCorrect="off"
-        className="w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-3 text-xs leading-6 font-mono focus:outline-none resize-y"
+        wrap="off"
+        className="w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-3 text-xs leading-6 font-mono whitespace-pre overflow-x-auto focus:outline-none resize-y"
       />
     </div>
   );

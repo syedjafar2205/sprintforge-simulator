@@ -1,15 +1,12 @@
 "use client";
 
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   Activity,
   CheckCircle2,
   Clock,
   Maximize2,
   Minimize2,
-  Pause,
-  Play,
-  RotateCcw,
 } from "lucide-react";
 import type {
   PacketKind,
@@ -18,7 +15,13 @@ import type {
   TelemetryCardSpec,
 } from "../../../domain/visual-syllabus/types";
 import { Button, Mark } from "../../jellykit/ui";
-import { StepTimelineBar, useStageFullscreen } from "./AlgoCanvasEngine";
+import {
+  InteractiveFocusBar,
+  StagePlaybackButton,
+  StepTimelineBar,
+  useStageFullscreen,
+  type InteractiveItemSpec,
+} from "./AlgoCanvasEngine";
 
 export interface TelemetryStripProps {
   cards: TelemetryCardSpec[];
@@ -143,6 +146,7 @@ export interface SystemDesignCanvasEngineProps {
   stepIdx: number;
   onStepChange: (idx: number) => void;
   autoplay: boolean;
+  playCompleted?: boolean;
   onToggleAutoplay: () => void;
   paused: boolean;
   onTogglePaused: () => void;
@@ -150,28 +154,28 @@ export interface SystemDesignCanvasEngineProps {
   replayNonce?: number;
 }
 
-/**
- * Interactive Isometric System Design Network Canvas with live telemetry strip,
- * SVG animated packet flows, What-Changed diff chips, and auto-checked goals.
- */
 export function SystemDesignCanvasEngine({
   lesson,
   stepIdx,
   onStepChange,
   autoplay,
+  playCompleted = false,
   onToggleAutoplay,
   paused,
-  onTogglePaused,
-  onReplay,
   replayNonce = 0,
 }: SystemDesignCanvasEngineProps) {
   const uid = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement | null>(null);
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
   const cur = lesson.steps[clamped];
+
+  useEffect(() => {
+    setSelectedItemId(null);
+  }, [lesson.id, clamped]);
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -247,18 +251,11 @@ export function SystemDesignCanvasEngine({
                   </Mark>
                 )}
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant={autoplay ? "accent" : "default"}
-                accentColor="acid"
-                onClick={onToggleAutoplay}
-                aria-pressed={autoplay}
-                className="!h-7 !px-2 !text-[11px]"
-              >
-                {autoplay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                {autoplay ? "Playing (P)" : "Autoplay (P)"}
-              </Button>
+              <StagePlaybackButton
+                playing={autoplay && !paused}
+                playCompleted={playCompleted}
+                onPlayAction={onToggleAutoplay}
+              />
             </div>
 
             {/* Isometric SVG Network Canvas */}
@@ -391,9 +388,26 @@ export function SystemDesignCanvasEngine({
                   const h = 52;
                   const x = pos.cx - w / 2;
                   const y = pos.cy - h / 2;
+                  const itemId = `sysnode-${node.id}`;
+                  const isSel = selectedItemId === itemId;
 
                   return (
-                    <g key={node.id}>
+                    <g
+                      key={node.id}
+                      onClick={() =>
+                        setSelectedItemId((p) => (p === itemId ? null : itemId))
+                      }
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Inspect ${node.label}`}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedItemId((p) => (p === itemId ? null : itemId));
+                        }
+                      }}
+                      style={{ cursor: "pointer" }}
+                    >
                       {/* Status Glow Halo */}
                       {st.glow && (
                         <rect
@@ -430,8 +444,8 @@ export function SystemDesignCanvasEngine({
                         height={h}
                         rx="6"
                         fill={st.fill}
-                        stroke="var(--ink)"
-                        strokeWidth="2"
+                        stroke={isSel ? "#2645e8" : "var(--ink)"}
+                        strokeWidth={isSel ? "3.5" : "2"}
                         filter={`url(#${shadowId})`}
                       />
                       {node.state !== "idle" && (
@@ -636,15 +650,6 @@ export function SystemDesignCanvasEngine({
                 <Button
                   type="button"
                   size="sm"
-                  onClick={onReplay}
-                  className="!h-7 !px-2 !text-[11px]"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Replay (R)
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
                   onClick={toggleFullscreen}
                   className="!h-7 !px-2 !text-[11px]"
                   aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
@@ -657,6 +662,24 @@ export function SystemDesignCanvasEngine({
                 </Button>
               </div>
             </div>
+
+            <InteractiveFocusBar
+              items={cur.nodes.map((n) => {
+                const touching = cur.packets.filter((pk) => pk.fromId === n.id || pk.toId === n.id);
+                return {
+                  id: `sysnode-${n.id}`,
+                  badge: n.label,
+                  title: `${n.label} (${n.sub})${n.loadPill ? ` · ${n.loadPill}` : ""}`,
+                  detail:
+                    touching.length > 0
+                      ? `Currently handling: ${touching.map((pk) => `${pk.fromId} -> ${pk.toId} (${pk.label})`).join("; ")}.`
+                      : `Component status on this step: ${n.state}.`,
+                };
+              })}
+              selectedId={selectedItemId}
+              onSelectId={setSelectedItemId}
+              promptText="Click any server, browser, cache, or database box above to inspect its role & traffic"
+            />
           </div>
 
           {/* Step Timeline */}

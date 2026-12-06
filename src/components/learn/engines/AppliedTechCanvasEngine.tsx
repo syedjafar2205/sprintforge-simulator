@@ -1,20 +1,19 @@
 "use client";
 
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   CheckCircle2,
   Cpu,
   Maximize2,
   Minimize2,
-  Pause,
-  Play,
-  RotateCcw,
   Terminal,
 } from "lucide-react";
 import type { AppliedVisualLesson } from "../../../domain/visual-syllabus/types";
 import { Button, Label, Mark } from "../../jellykit/ui";
 import {
+  InteractiveFocusBar,
   LineCodeCard,
+  StagePlaybackButton,
   StepTimelineBar,
   useStageFullscreen,
 } from "./AlgoCanvasEngine";
@@ -25,6 +24,7 @@ export interface AppliedTechCanvasEngineProps {
   stepIdx: number;
   onStepChange: (idx: number) => void;
   autoplay: boolean;
+  playCompleted?: boolean;
   onToggleAutoplay: () => void;
   paused: boolean;
   onTogglePaused: () => void;
@@ -87,20 +87,24 @@ export function AppliedTechCanvasEngine({
   stepIdx,
   onStepChange,
   autoplay,
+  playCompleted = false,
   onToggleAutoplay,
   paused,
-  onTogglePaused,
-  onReplay,
   replayNonce = 0,
   onOpenRunnableSandbox,
 }: AppliedTechCanvasEngineProps) {
   const uid = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement | null>(null);
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
   const cur = lesson.steps[clamped];
+
+  useEffect(() => {
+    setSelectedItemId(null);
+  }, [lesson.id, clamped]);
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -191,28 +195,11 @@ export function AppliedTechCanvasEngine({
               </div>
 
               <div className="flex flex-wrap items-center gap-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={autoplay ? "accent" : "default"}
-                  accentColor="acid"
-                  onClick={onToggleAutoplay}
-                  aria-pressed={autoplay}
-                  className="!h-7 !px-2 !text-[11px]"
-                >
-                  {autoplay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                  {autoplay ? "Playing (P)" : "Autoplay (P)"}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={onReplay}
-                  title="Replay step (R)"
-                  className="!h-7 !px-2 !text-[11px]"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Replay (R)
-                </Button>
+                <StagePlaybackButton
+                  playing={autoplay && !paused}
+                  playCompleted={playCompleted}
+                  onPlayAction={onToggleAutoplay}
+                />
                 <Button
                   type="button"
                   size="sm"
@@ -387,9 +374,26 @@ export function AppliedTechCanvasEngine({
                   const x = cx - cardW / 2;
                   const y = cy - cardH / 2;
                   const maxChars = cardW < 150 ? 17 : 22;
+                  const itemId = `stage-${st.id}-${idx}`;
+                  const isSel = selectedItemId === itemId;
 
                   return (
-                    <g key={`${st.id}-${idx}`}>
+                    <g
+                      key={`${st.id}-${idx}`}
+                      onClick={() =>
+                        setSelectedItemId((p) => (p === itemId ? null : itemId))
+                      }
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Inspect stage ${st.label}`}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedItemId((p) => (p === itemId ? null : itemId));
+                        }
+                      }}
+                      style={{ cursor: "pointer" }}
+                    >
                       {style.glow && (
                         <rect
                           x={x - 5}
@@ -425,8 +429,8 @@ export function AppliedTechCanvasEngine({
                         height={cardH}
                         rx="6"
                         fill={style.fill}
-                        stroke="var(--ink)"
-                        strokeWidth="2"
+                        stroke={isSel ? "#2645e8" : "var(--ink)"}
+                        strokeWidth={isSel ? "3.5" : "2"}
                         filter={`url(#${shadowId})`}
                       />
                       {st.state !== "idle" && (
@@ -501,6 +505,25 @@ export function AppliedTechCanvasEngine({
                 })}
               </svg>
             </div>
+
+            <InteractiveFocusBar
+              items={stages.map((s, idx) => ({
+                id: `stage-${s.id}-${idx}`,
+                badge: `${idx + 1}. ${s.label}`,
+                title: `${s.label} — ${s.sub}${s.badge ? ` (${s.badge})` : ""}`,
+                detail:
+                  s.state === "done"
+                    ? "Completed cleanly and passed data onward to the next stage."
+                    : s.state === "active"
+                      ? `Currently executing this step (${cur.activePacketLabel ?? s.sub}).`
+                      : s.state === "error"
+                        ? "Flagged an error or security block here—stops unsafe work early."
+                        : "Waiting in the pipeline until earlier stages pass.",
+              }))}
+              selectedId={selectedItemId}
+              onSelectId={setSelectedItemId}
+              promptText="Click any pipeline box above to highlight it and inspect what happens here"
+            />
           </div>
 
           {/* Live State Inspector Card */}

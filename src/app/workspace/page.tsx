@@ -112,6 +112,21 @@ function getPrimaryToolForRole(roleId: RoleId): string {
   }
 }
 
+function getFriendlyToolLabel(roleId: RoleId): string {
+  switch (getPrimaryToolForRole(roleId)) {
+    case "figma":
+      return "Design Board (Figma)";
+    case "db":
+      return "Database Studio";
+    case "postman":
+      return "API Tester (Postman)";
+    case "sentry":
+      return "Health & Error Monitor";
+    default:
+      return "Team Task Board (Jira)";
+  }
+}
+
 function StrictRoleDailyWorkspaceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -172,6 +187,7 @@ function StrictRoleDailyWorkspaceContent() {
   } | null>(null);
   const [toolImportHint, setToolImportHint] = useState<string | null>(null);
   const [beginnerGuideDismissed, setBeginnerGuideDismissed] = useState(false);
+  const [showFastTrack, setShowFastTrack] = useState(false);
 
   useEffect(() => {
     const t = searchParams.get("tab");
@@ -595,24 +611,38 @@ function StrictRoleDailyWorkspaceContent() {
               </h1>
               {projectTrack.realWorldScenario && (
                 <p className="text-xs sm:text-sm font-bold text-[var(--ink)]">
-                  Mission: {projectTrack.realWorldScenario}
+                  Today&apos;s Product Goal: {projectTrack.realWorldScenario}
                 </p>
               )}
-              <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-                {canChooseRole && !user.isSandboxTester ? (
-                  <>
-                    All 14 roles completed! You now have full freedom to choose any
-                    role for Projects 15–100.
-                  </>
-                ) : (
-                  <>
-                    You only see <strong>{roleDef.name}</strong> work. After
-                    Sprint 5, you advance to Project {progress.projectNumber + 1}{" "}
-                    with an auto-switched role ({rolesCoveredCount}/14 roles
-                    covered; free role choice unlocks after Project 14).
-                  </>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+                <p>
+                  {canChooseRole && !user.isSandboxTester ? (
+                    <>
+                      All 14 company roles completed! You can now pick any role
+                      you want for Projects 15–100.
+                    </>
+                  ) : (
+                    <>
+                      Focused MNC Seat: right now you handle{" "}
+                      <strong>{roleDef.name}</strong> tickets while 13 teammates
+                      handle the other stages ({" "}
+                      <Link href="/flow" className="underline font-bold text-[var(--ink)]">
+                        see how all 14 roles connect
+                      </Link>
+                      ).
+                    </>
+                  )}
+                </p>
+                {progress.projectNumber < 41 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowFastTrack((v) => !v)}
+                    className="text-xs font-extrabold underline text-[var(--ink)] shrink-0"
+                  >
+                    {showFastTrack ? "Hide Skip-Basics Check" : "Already experienced? Skip Basics ->"}
+                  </button>
                 )}
-              </p>
+              </div>
               {(projectTrack.techStack?.length ?? 0) > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {projectTrack.techStack!.map((tech) => (
@@ -627,13 +657,15 @@ function StrictRoleDailyWorkspaceContent() {
               )}
             </Card>
 
-            <PlacementFastTrackCard
-              userId={user.id}
-              projectNumber={progress.projectNumber}
-              graduationYear={user.graduationYear}
-              academicStage={user.academicStage}
-              onFastTracked={loadWorkspace}
-            />
+            {showFastTrack && (
+              <PlacementFastTrackCard
+                userId={user.id}
+                projectNumber={progress.projectNumber}
+                graduationYear={user.graduationYear}
+                academicStage={user.academicStage}
+                onFastTracked={loadWorkspace}
+              />
+            )}
 
             {/* Sticky 4-Tab Workspace Mode Dock (pinned beneath 56px navbar on Mobile, Tablet & Desktop) */}
             <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
@@ -944,13 +976,13 @@ function StrictRoleDailyWorkspaceContent() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left (Sticky beneath 4-tab bar): Today's Work + Missed Days + 14-Day Calendar */}
           <div className="lg:col-span-4 min-w-0 space-y-4 lg:sticky lg:top-[132px]">
-            {/* Missed Days Catch-up */}
+            {/* Open Past Days (Catch Up) */}
             {dailyState.missedTasks.length > 0 && (
-              <Card className="p-4 space-y-3">
+              <Card className="p-4 space-y-2.5 bg-[var(--paper-2)]">
                 <div className="flex items-center justify-between">
-                  <Label className="text-[var(--danger)] flex items-center gap-1">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Missed / Incomplete Days ({dailyState.missedTasks.length})
+                  <Label className="text-[var(--ink)] flex items-center gap-1.5">
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    Open Past Days ({dailyState.missedTasks.length})
                   </Label>
                 </div>
                 <div className="space-y-2">
@@ -963,12 +995,12 @@ function StrictRoleDailyWorkspaceContent() {
                         setEvalResult(null);
                       }}
                       className={`card-flat press w-full text-left p-3 space-y-1 ${
-                        selectedTask?.id === t.id ? "!bg-[var(--coral)] !text-[#111]" : ""
+                        selectedTask?.id === t.id ? "!bg-[var(--yellow)] !text-[#111]" : "bg-[var(--surface)]"
                       }`}
                     >
                       <div className="flex justify-between items-center">
-                        <Mark color="coral" className="text-[10px]">
-                          MISSED · CAL DAY {t.calendarDay}
+                        <Mark color="yellow" className="text-[10px]">
+                          Day {t.calendarDay} · Open to Finish
                         </Mark>
                       </div>
                       <p className="text-xs font-extrabold">{t.title}</p>
@@ -1128,14 +1160,14 @@ function StrictRoleDailyWorkspaceContent() {
                   className="btn press btn-primary w-full !h-8 text-xs"
                 >
                   <BookOpen className="h-3.5 w-3.5" />
-                  Study {roleDef.shortLabel} Lesson in Academy
+                  Learn {roleDef.name} Visually
                 </Link>
-                <Link href="/playground" className="btn press w-full !h-8 text-xs">
-                  Practice 120 Coding Qs &amp; 30 Exams
+                <Link href="/flow" className="btn press w-full !h-8 text-xs">
+                  See All 14 Team Roles &amp; Products
                 </Link>
                 <Link href="/tools?tool=github" className="btn press w-full !h-8 text-xs">
                   <Bug className="h-3.5 w-3.5" />
-                  Spot 2 Bugs in Code Review
+                  Practice Spot-the-Bug Code Review
                 </Link>
               </div>
             </Card>
@@ -1182,22 +1214,22 @@ function StrictRoleDailyWorkspaceContent() {
                   : "Independent Mode (Project 3+)"}
               </Label>
               <p className="text-xs text-[var(--ink-2)]">
-                <strong>Primary Tool:</strong>{" "}
-                {getPrimaryToolForRole(progress.roleId).toUpperCase()} ·{" "}
-                <strong>Roles Covered:</strong> {rolesCoveredCount}/14
+                <strong>Your Work Tool:</strong>{" "}
+                {getFriendlyToolLabel(progress.roleId)} ·{" "}
+                <strong>Roles Mastered:</strong> {rolesCoveredCount}/14
               </p>
               {toolState && (
                 <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-1 text-[11px]">
-                  <p className="font-extrabold text-[var(--ink)]">Live MNC Tooling Status:</p>
+                  <p className="font-extrabold text-[var(--ink)]">Team Tools Progress:</p>
                   <p className="text-[var(--ink-2)] font-mono">
-                    Jira: {(toolState.jiraCol ?? "in_progress").toUpperCase()} (
+                    Board: {(toolState.jiraCol ?? "in_progress").replace(/_/g, " ")} (
                     {(toolState.jiraAcChecked ?? []).filter(Boolean).length}/
-                    {Math.max(3, (toolState.jiraAcChecked ?? []).length)} AC)
+                    {Math.max(3, (toolState.jiraAcChecked ?? []).length)} checks)
                   </p>
                   <p className="text-[var(--ink-2)] font-mono">
-                    PR: {toolState.prMerged ? "MERGED" : toolState.prApproved ? "APPROVED" : "OPEN"} · SQL:{" "}
-                    {toolState.sqlStatements?.length ?? 0} ops · Sentry:{" "}
-                    {toolState.sentryResolved ? "RESOLVED" : "OPEN"}
+                    Code PR: {toolState.prMerged ? "Merged ✓" : toolState.prApproved ? "Approved ✓" : "In Review"} · DB:{" "}
+                    {toolState.sqlStatements?.length ?? 0} queries · Errors:{" "}
+                    {toolState.sentryResolved ? "Fixed ✓" : "Watching"}
                   </p>
                 </div>
               )}
@@ -1205,7 +1237,7 @@ function StrictRoleDailyWorkspaceContent() {
                 href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
                 className="btn press w-full !h-8 text-xs"
               >
-                Open {getPrimaryToolForRole(progress.roleId).toUpperCase()} Tool
+                Open {getFriendlyToolLabel(progress.roleId)}
               </Link>
               <div className="grid grid-cols-2 gap-1.5">
                 <Link href="/tools?tool=jira" className="btn press !h-7 text-[11px]">
@@ -1241,14 +1273,14 @@ function StrictRoleDailyWorkspaceContent() {
                             ? "acid"
                             : selectedTask.calendarDay === dailyState.currentCalendarDay
                               ? "yellow"
-                              : "coral"
+                              : "surface"
                         }
                       >
                         {selectedTask.status === "completed"
-                          ? "Completed"
+                          ? "Completed ✓"
                           : selectedTask.calendarDay === dailyState.currentCalendarDay
-                            ? "Present Day"
-                            : "Missed · Past Day"}
+                            ? "Today's Active Task"
+                            : "Open Task (Catch Up)"}
                       </Mark>
                     </div>
                     <h2 className="headline text-2xl">{selectedTask.title}</h2>
@@ -1274,9 +1306,10 @@ function StrictRoleDailyWorkspaceContent() {
                       )}
                     <Link
                       href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                      title="Open Sprint Tool"
                       className="btn press !h-9 text-xs shrink-0"
                     >
-                      Open Sprint Tool ({getPrimaryToolForRole(progress.roleId).toUpperCase()})
+                      Open {getFriendlyToolLabel(progress.roleId)}
                     </Link>
                   </div>
                 </div>
@@ -1320,7 +1353,7 @@ function StrictRoleDailyWorkspaceContent() {
                   <Card variant="flat" className="p-4 space-y-2.5 bg-[var(--paper-2)]">
                     <Label className="flex items-center gap-1.5">
                       <BookOpen className="h-3.5 w-3.5" />
-                      Today&apos;s Lesson in Simple Words (Before You Start)
+                      1. Understand Today&apos;s Work (Basic &rarr; Advanced)
                     </Label>
                     <ul className="list-disc pl-4 text-xs space-y-1.5 text-[var(--ink-2)]">
                       {selectedTask.learnings.map((l) => (
@@ -1338,7 +1371,7 @@ function StrictRoleDailyWorkspaceContent() {
                 {selectedTask.subItems.length > 0 && (
                   <div className="space-y-2">
                     <Label>
-                      Today&apos;s 4 Tasks (Complete all 4 to finish Day)
+                      2. Your 4 Tasks Today (Finish All 4 to Complete Day {selectedTask.calendarDay})
                     </Label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {selectedTask.subItems.map((si) => {

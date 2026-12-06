@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "RoleLoop — Learn Java, Python & SQL Visually";
+export const alt = "RoleLoop — Learn in a Real Work Environment";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -52,10 +52,10 @@ export default function OpenGraphImage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div style={{ display: "flex", fontSize: 64, fontWeight: 900, lineHeight: 1.08 }}>
-            Learn Java, Python &amp; SQL by Building Real Apps
+            Learn in a Real Work Environment
           </div>
           <div style={{ display: "flex", fontSize: 30, fontWeight: 700, color: "#4f4d46" }}>
-            Step-by-step animations, live coding labs, mock interviews &amp; team sprints.
+            Start from zero and learn software development through realistic projects &amp; team workflows.
           </div>
         </div>
 

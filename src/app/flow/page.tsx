@@ -22,6 +22,7 @@ import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import type { ProjectTrack } from "../../domain/blueprints";
 import {
   buildSprintDeliveryFlow,
+  PRODUCT_CATALOG_GUIDES,
   SPRINT_FLOW_STAGES,
   type SprintFlowStep,
   type SquadFlowArtifactItem,
@@ -45,15 +46,17 @@ export default function SprintDeliveryFlowPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [stageFilter, setStageFilter] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
   const [selectedRoleId, setSelectedRoleId] = useState<RoleId | null>(null);
-  const [viewMode, setViewMode] = useState<"pipeline" | "roles">("pipeline");
+  const [viewMode, setViewMode] = useState<"pipeline" | "roles" | "products">("pipeline");
+  const [previewProductId, setPreviewProductId] = useState<string | null>(null);
 
   useScreenReady(Boolean(data || loadError), "Loading Sprint Delivery Flow...");
 
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
-      if (sp.get("view") === "roles") {
-        setViewMode("roles");
+      const v = sp.get("view");
+      if (v === "roles" || v === "products") {
+        setViewMode(v);
       }
     } catch {
       // ignore URL search error
@@ -83,14 +86,30 @@ export default function SprintDeliveryFlowPage() {
       });
   }, []);
 
+  const activeProductGuide = useMemo(() => {
+    const id = previewProductId ?? data?.projectTrack.id ?? "shopfast";
+    return (
+      PRODUCT_CATALOG_GUIDES.find((p) => p.id === id) ??
+      PRODUCT_CATALOG_GUIDES[0]
+    );
+  }, [previewProductId, data]);
+
   const steps = useMemo<SprintFlowStep[]>(() => {
     if (!data) return [];
+    const previewTrack = previewProductId
+      ? {
+          ...data.projectTrack,
+          id: activeProductGuide.id,
+          name: activeProductGuide.name,
+          domain: activeProductGuide.domain,
+        }
+      : data.projectTrack;
     return buildSprintDeliveryFlow({
-      projectTrack: data.projectTrack,
+      projectTrack: previewTrack,
       sprintNumber: data.progress.sprintNumber,
       activeRoleId: data.progress.roleId,
     });
-  }, [data]);
+  }, [data, previewProductId, activeProductGuide]);
 
   const activeStep = useMemo(() => {
     if (steps.length === 0) return null;
@@ -199,6 +218,16 @@ export default function SprintDeliveryFlowPage() {
                 <Briefcase className="h-3.5 w-3.5 shrink-0" />
                 14 Roles Career Guide
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "products" ? "primary" : "default"}
+                onClick={() => setViewMode("products")}
+                className="!h-8 text-xs"
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                10 Company Products
+              </Button>
               <BackButton fallbackHref="/workspace" label="Back to Work" variant="default" />
             </div>
           </div>
@@ -206,23 +235,84 @@ export default function SprintDeliveryFlowPage() {
             <GitBranch className="h-6 w-6 sm:h-7 sm:w-7 shrink-0" />
             <span>
               {viewMode === "roles"
-                ? "14 IT Company Roles · Skills, Impact & Career Guide"
-                : "Sprint Delivery Flow · Idea to Production"}
+                ? "All 14 IT Company Roles · What Each Job Does"
+                : viewMode === "products"
+                  ? "10 Real Company Products · Basic to Advanced Guide"
+                  : "How a Software Team Ships Products · Step by Step"}
             </span>
           </h1>
           <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] leading-relaxed">
             {viewMode === "roles"
-              ? "Understand what every single role in a real tech team does day-to-day, why the company depends on them, and the exact skills & interview topics to land that job."
-              : (
-                <>
-                  Watch how <strong>{data.projectTrack.name}</strong> travels through all 14 real company
-                  roles—from Product Owner requirements to Backend/Frontend code, QA testing, and live DevOps delivery.
-                </>
-              )}
+              ? "Understand what every single person in a real tech company does day-to-day in plain English, why their step matters, and what skills land that job."
+              : viewMode === "products"
+                ? "Read clear, everyday explanations of all 10 real-world apps built across our 100 projects—who uses them, how they work, and how skills level up from Basic to Pro."
+                : (
+                  <>
+                    Watch how <strong>{activeProductGuide.name}</strong> moves through all 14 real company
+                    roles in clear plain English—from first user rule to design, code, security, testing, and live launch.
+                  </>
+                )}
           </p>
         </Card>
 
-        {viewMode === "roles" ? (() => {
+        {viewMode === "products" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {PRODUCT_CATALOG_GUIDES.map((prod, idx) => {
+              const isCurrent = prod.id === data.projectTrack.id;
+              return (
+                <Card
+                  key={prod.id}
+                  variant="accent"
+                  accentColor={isCurrent ? "yellow" : "surface"}
+                  className="p-4 sm:p-5 space-y-3 flex flex-col justify-between"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Mark color={isCurrent ? "acid" : "surface"}>
+                        Product {idx + 1}/10 · {prod.domain}
+                      </Mark>
+                      {isCurrent && <Mark color="blue">Your Active Product</Mark>}
+                    </div>
+                    <h2 className="headline text-lg sm:text-xl">{prod.name}</h2>
+                    <p className="text-xs sm:text-[13px] font-medium text-[var(--ink)] leading-relaxed">
+                      {prod.simpleSummary}
+                    </p>
+                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-xs space-y-1">
+                      <p>
+                        <strong>Who Uses It:</strong> {prod.whoUsesIt}
+                      </p>
+                      <p>
+                        <strong>Basic &rarr; Advanced Growth:</strong> {prod.basicToAdvancedPath}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px]">How It Works Step-by-Step:</Label>
+                      <ol className="list-decimal pl-4 text-xs space-y-0.5 text-[var(--ink-2)]">
+                        {prod.howItWorks.map((stepTxt) => (
+                          <li key={stepTxt}>{stepTxt}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  </div>
+                  <div className="pt-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        setPreviewProductId(prod.id);
+                        setViewMode("pipeline");
+                      }}
+                      className="w-full justify-center"
+                    >
+                      See All 14 Team Roles Build {prod.name} &rarr;
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        ) : viewMode === "roles" ? (() => {
           const guide = ROLE_CAREER_GUIDES[activeStep.roleId];
           return (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -351,6 +441,44 @@ export default function SprintDeliveryFlowPage() {
           );
         })() : (
         <>
+
+        {/* Active Product Plain-English Explainer Strip */}
+        <Card variant="flat" className="p-3.5 sm:p-4 bg-[var(--surface)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Label className="text-[10px]">Product Being Built:</Label>
+              <Mark color="cyan">{activeProductGuide.name}</Mark>
+              <span className="text-[11px] font-bold text-[var(--ink-3)]">
+                {activeProductGuide.domain}
+              </span>
+            </div>
+            <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed">
+              {activeProductGuide.simpleSummary} <strong>Users:</strong> {activeProductGuide.whoUsesIt}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <select
+              aria-label="Switch company product to preview"
+              value={activeProductGuide.id}
+              onChange={(e) => setPreviewProductId(e.target.value)}
+              className="h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-extrabold text-[var(--ink)]"
+            >
+              {PRODUCT_CATALOG_GUIDES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setViewMode("products")}
+              className="!h-8 text-xs"
+            >
+              Read All 10 Products
+            </Button>
+          </div>
+        </Card>
 
         {/* Sticky Stage Filter & Walkthrough Controls (Mobile, Tablet & Desktop) */}
         <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
@@ -587,7 +715,7 @@ export default function SprintDeliveryFlowPage() {
 
                 <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1">
                   <Label className="text-[10px]">
-                    2. Output Built ({data.projectTrack.name} · Sprint {data.progress.sprintNumber})
+                    2. Output Built ({activeProductGuide.name} · Sprint {data.progress.sprintNumber})
                   </Label>
                   <p className="font-bold text-[var(--ink)]">{activeStep.producesArtifact}</p>
                 </div>

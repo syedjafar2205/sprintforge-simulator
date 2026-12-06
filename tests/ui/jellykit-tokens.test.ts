@@ -129,12 +129,20 @@ describe("Jellykit design system tokens", () => {
 
     const layoutRaw = fs.readFileSync(path.join(rootDir, "src/app/layout.tsx"), "utf8");
     expect(layoutRaw).toContain("https://www.roleloop.in");
+    expect(layoutRaw).toContain("RoleLoop — Learn in a Real Work Environment");
     expect(layoutRaw).toContain("/favicon-96x96.png");
     expect(layoutRaw).toContain("/favicon-48x48.png");
+
+    const shellRaw = fs.readFileSync(path.join(rootDir, "src/components/jellykit/AppShell.tsx"), "utf8");
+    expect(shellRaw).toContain("support@roleloop.in");
+
+    const flowMod = await import("@/domain/sprint-flow");
+    expect(flowMod.PRODUCT_CATALOG_GUIDES).toHaveLength(10);
 
     const pageRaw = fs.readFileSync(path.join(rootDir, "src/app/page.tsx"), "utf8");
     expect(pageRaw).toContain("application/ld+json");
     expect(pageRaw).toContain('"@type": "WebSite"');
     expect(pageRaw).toContain('name: "RoleLoop"');
+    expect(pageRaw).toContain("support@roleloop.in");
   });
 });

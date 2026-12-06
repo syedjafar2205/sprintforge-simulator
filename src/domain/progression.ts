@@ -84,32 +84,32 @@ export function getProjectDifficulty(projectNumber: number): {
   if (projectNumber <= 10) {
     return {
       difficulty: "Easy",
-      tierLabel: "Foundation (Projects 1–10)",
+      tierLabel: "Step 1: Basics (Projects 1–10)",
       color: "acid",
-      featureScope: `Core UI, basic REST APIs, and foundational ${projectNumber}-feature workflows.`,
+      featureScope: `Learn the core building blocks cleanly: simple screens, clean server checks, and safe saving for project ${projectNumber}.`,
     };
   }
   if (projectNumber <= 40) {
     return {
       difficulty: "Intermediate",
-      tierLabel: "Growth (Projects 11–40)",
+      tierLabel: "Step 2: Real Features (Projects 11–40)",
       color: "blue",
-      featureScope: `Auth/OTP, payments, edge-case QA, and multi-step ${projectNumber}-module integration.`,
+      featureScope: `Build real-world logins, payments, clear error handling, and full team testing for project ${projectNumber}.`,
     };
   }
   if (projectNumber <= 80) {
     return {
       difficulty: "Advanced",
-      tierLabel: "Scale (Projects 41–80)",
+      tierLabel: "Step 3: Scale & Security (Projects 41–80)",
       color: "orange",
-      featureScope: `Caching, async queues, OWASP security hardening, and high-load resilience.`,
+      featureScope: `Protect against heavy traffic crashes, duplicate requests, and security attacks.`,
     };
   }
   return {
     difficulty: "Production",
-    tierLabel: "Production Architect (Projects 81–100)",
+    tierLabel: "Step 4: Pro & Live Ops (Projects 81–100)",
     color: "coral",
-    featureScope: `Zero-downtime migrations, canary rollbacks, and live incident drills.`,
+    featureScope: `Run zero-downtime updates, fast rollbacks, and live production incident fixes.`,
   };
 }
 
@@ -282,16 +282,16 @@ const DAILY_FOCUS_TEMPLATES: Record<RoleId, string[]> = {
     "Verify final UI on staging build",
   ],
   backend: [
-    "Define DB schema & migration",
-    "Implement core API route handler",
-    "Add boundary input validation (400)",
-    "Implement idempotency & race-condition lock",
-    "Write unit & API integration tests",
-    "Optimize indexed DB queries",
-    "Open Backend PR & verify CI tests",
-    "Address peer code review feedback",
-    "Fix QA-reported API edge-case bugs",
-    "Verify API healthcheck on staging",
+    "Design clean data tables & setup script",
+    "Build the main server API route",
+    "Check for blank, zero & negative inputs safely",
+    "Prevent duplicate orders when two clicks hit together",
+    "Write automated unit & API checks",
+    "Speed up slow database lookups with indexes",
+    "Open a team Pull Request & run checks",
+    "Reply cleanly to teammate code review comments",
+    "Fix edge-case bugs reported by Testers",
+    "Verify the server stays healthy on staging",
   ],
   manual_qa: [
     "Review PO acceptance criteria & test plan",
@@ -482,6 +482,23 @@ const ROLE_WORK_PLAYBOOK: Record<
   },
 };
 
+const ROLE_LEARNING_LADDER: Record<RoleId, { basic: string; advanced: string }> = {
+  ba: { basic: "Write clear rules & yes/no user scenarios so nothing is ambiguous.", advanced: "Handle tax rounding, multi-step refunds, and complex edge policies across systems." },
+  po: { basic: "Turn user needs into clear checklists with normal + failure cases.", advanced: "Prioritize across conflicting business goals using real user conversion metrics." },
+  ui_ux: { basic: "Design clean phone & laptop layouts with loading and empty states.", advanced: "Build accessible multi-screen systems that block accidental double clicks cleanly." },
+  designer: { basic: "Plan clear API request/response formats and error numbers (200 vs 400).", advanced: "Architect scalable caches, queues, and safe retries across services." },
+  scrum_master: { basic: "Keep daily updates short and spot blockers before teammates get stuck.", advanced: "Balance team workload, protect release deadlines, and run calm retrospectives." },
+  frontend: { basic: "Show data cleanly on screen, validate inputs, and lock double-clicks.", advanced: "Eliminate page jumps, handle expired logins, and keep slow 3G fast." },
+  backend: { basic: "Save clean records, reject bad numbers (400), and avoid crashes.", advanced: "Prevent race conditions under heavy load using safe database locks & idempotency." },
+  data_eng: { basic: "Store facts in separate clean columns with primary & foreign keys.", advanced: "Cut slow multi-second queries to 2ms with composite B-Tree indexes & zero-downtime updates." },
+  security: { basic: "Ensure users must log in and cannot peek at another student's data.", advanced: "Stop SQL injection, CSRF, secret leaks, and rapid brute-force attacks." },
+  manual_qa: { basic: "Test normal usage plus blank, zero, negative, and phone-width screens.", advanced: "Expose subtle timing, slow-network, and double-tap race bugs before launch." },
+  auto_qa: { basic: "Write repeatable checks for happy paths and error banners.", advanced: "Run full zero-flake browser & API safety suites automatically on every code push." },
+  test_lead: { basic: "Check that every task passes its acceptance checklist before shipping.", advanced: "Run strict Go/No-Go release gates balancing launch speed with zero critical bugs." },
+  devops: { basic: "Verify automated builds, tests, and environment keys pass cleanly.", advanced: "Ship zero-downtime updates with automated healthchecks & 1-minute safe rollbacks." },
+  prod_ops: { basic: "Check `/api/health` and logs so live crashes never sit unnoticed.", advanced: "Triage sudden traffic spikes or 500 alerts calmly and prevent repeat incidents." },
+};
+
 function buildDailyLearnings(
   roleId: RoleId,
   focus: string,
@@ -491,11 +508,12 @@ function buildDailyLearnings(
 ): string[] {
   const roleName = ROLE_CATALOG[roleId].name;
   const meta = ROLE_WORK_PLAYBOOK[roleId];
+  const ladder = ROLE_LEARNING_LADDER[roleId];
   return [
-    `In Simple Words (Day ${workingDay}): "${focus}" means: ${meta.plainActionVerb}.`,
-    `Why ${trackName} Needs This (${difficulty}): Real users depend on ${roleName} to get "${focus}" right before the next teammate can use it.`,
-    `What Goes Wrong If Skipped: Empty inputs, slow mobile Wi-Fi, or two people clicking at once will break this feature if unprotected.`,
-    `How to Explain It in an Interview: State the simple Problem -> Exact Action you took in ${meta.toolName} -> Clear Verified Result.`,
+    `In Simple Words (Day ${workingDay}): "${focus}" simply means ${meta.plainActionVerb}.`,
+    `Basic -> Advanced Progression (${difficulty} Level): Start by mastering the basics (${ladder.basic}) and grow toward senior work (${ladder.advanced}).`,
+    `Why Your Team Needs This: Teammates building ${trackName} count on you as ${roleName} to finish "${focus}" safely before they can build their step.`,
+    `How to Explain It in an Interview: State the real Problem -> the Exact Step you took in ${meta.toolName} -> how it helped users.`,
   ];
 }
 

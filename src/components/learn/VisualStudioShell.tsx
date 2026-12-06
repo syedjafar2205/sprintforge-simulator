@@ -180,6 +180,7 @@ export function VisualStudioShell({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [autoplay, setAutoplay] = useState(false);
+  const [playCompleted, setPlayCompleted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
 
@@ -398,11 +399,25 @@ export function VisualStudioShell({
     }).catch(() => {});
   }, [learnReady, activeLesson, clampedStepIdx, userScope]);
 
-  // Autoplay step timer — immediately resets pause & smoothly cycles every 1.8s
+  // Play-once timer: steps through the lesson from current step to the end and stops cleanly showing Replay
   useEffect(() => {
-    if (!autoplay || paused || totalSteps <= 1) return;
+    if (!autoplay || paused) return;
+    if (totalSteps <= 1) {
+      const doneTimer = window.setTimeout(() => {
+        setAutoplay(false);
+        setPlayCompleted(true);
+      }, 1400);
+      return () => window.clearTimeout(doneTimer);
+    }
     const timer = window.setInterval(() => {
-      setStepIdx((prev) => (prev + 1 >= totalSteps ? 0 : prev + 1));
+      setStepIdx((prev) => {
+        if (prev + 1 >= totalSteps) {
+          setAutoplay(false);
+          setPlayCompleted(true);
+          return totalSteps - 1;
+        }
+        return prev + 1;
+      });
     }, 1800);
     return () => window.clearInterval(timer);
   }, [autoplay, paused, totalSteps]);
@@ -446,14 +461,17 @@ export function VisualStudioShell({
 
   const handleToggleAutoplay = useCallback(() => {
     setPaused(false);
-    setAutoplay((prev) => {
-      const next = !prev;
-      if (next) {
-        setReplayNonce((n) => n + 1);
-      }
-      return next;
-    });
-  }, []);
+    if (autoplay) {
+      setAutoplay(false);
+      return;
+    }
+    if (playCompleted || (totalSteps > 1 && clampedStepIdx >= totalSteps - 1)) {
+      setStepIdx(0);
+    }
+    setPlayCompleted(false);
+    setReplayNonce((n) => n + 1);
+    setAutoplay(true);
+  }, [autoplay, playCompleted, totalSteps, clampedStepIdx]);
 
   const handleSelectTrack = useCallback(
     (nextId: VisualTrackId) => {
@@ -461,6 +479,7 @@ export function VisualStudioShell({
       if (nextId === "java") setAlgoLang("java");
       else if (nextId === "python") setAlgoLang("python");
       setAutoplay(false);
+      setPlayCompleted(false);
       setPaused(false);
       setStepIdx(0);
       void ensureTrackLoaded(nextId, 0, 0);
@@ -474,6 +493,7 @@ export function VisualStudioShell({
       setLessonIdx(0);
       setStepIdx(0);
       setAutoplay(false);
+      setPlayCompleted(false);
       setPaused(false);
       setReplayNonce((n) => n + 1);
     },
@@ -486,6 +506,7 @@ export function VisualStudioShell({
       setLessonIdx(lIdx);
       setStepIdx(0);
       setAutoplay(false);
+      setPlayCompleted(false);
       setPaused(false);
       setReplayNonce((n) => n + 1);
     },
@@ -494,12 +515,16 @@ export function VisualStudioShell({
 
   const handleStepChange = useCallback((nextIdx: number) => {
     setAutoplay(false);
+    if (nextIdx === 0) setPlayCompleted(false);
     setStepIdx(nextIdx);
   }, []);
 
   const handleReplayStep = useCallback(() => {
     setPaused(false);
+    setPlayCompleted(false);
+    setStepIdx(0);
     setReplayNonce((n) => n + 1);
+    setAutoplay(true);
   }, []);
 
   // Global keyboard shortcuts (ArrowLeft/Right, P, R, Space, Ctrl/Cmd+K)
@@ -895,6 +920,7 @@ export function VisualStudioShell({
                 stepIdx={clampedStepIdx}
                 onStepChange={handleStepChange}
                 autoplay={autoplay}
+                playCompleted={playCompleted}
                 onToggleAutoplay={handleToggleAutoplay}
                 onReplay={handleReplayStep}
                 replayNonce={replayNonce}
@@ -911,6 +937,7 @@ export function VisualStudioShell({
                 onAlgoLangChange={setAlgoLang}
                 lockedLang={trackId === "python" ? "python" : "java"}
                 autoplay={autoplay}
+                playCompleted={playCompleted}
                 onToggleAutoplay={handleToggleAutoplay}
                 onReplay={handleReplayStep}
                 replayNonce={replayNonce}
@@ -932,6 +959,7 @@ export function VisualStudioShell({
                 stepIdx={clampedStepIdx}
                 onStepChange={handleStepChange}
                 autoplay={autoplay}
+                playCompleted={playCompleted}
                 onToggleAutoplay={handleToggleAutoplay}
                 paused={paused}
                 onTogglePaused={() => setPaused((p) => !p)}
@@ -946,6 +974,7 @@ export function VisualStudioShell({
                 stepIdx={clampedStepIdx}
                 onStepChange={handleStepChange}
                 autoplay={autoplay}
+                playCompleted={playCompleted}
                 onToggleAutoplay={handleToggleAutoplay}
                 paused={paused}
                 onTogglePaused={() => setPaused((p) => !p)}

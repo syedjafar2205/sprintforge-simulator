@@ -9,17 +9,18 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.roleloop.in"
   ),
   applicationName: "RoleLoop",
-  title: "RoleLoop — Learn Java, Python & SQL by Building Real Apps",
+  title: "RoleLoop — Learn in a Real Work Environment",
   description:
-    "Learn Java, Python, SQL & System Design with simple step-by-step animations, live coding labs, mock interviews & real team projects.",
+    "Start from zero and learn software development by working through realistic projects, step-by-step visuals, and team workflows in a simulated workplace.",
   keywords: [
     "RoleLoop",
+    "learn software development",
+    "simulated tech workplace",
     "learn java visually",
     "learn python interactive",
     "learn sql animations",
     "system design for beginners",
     "coding playground online",
-    "interview prep for students",
   ],
   icons: {
     icon: [
@@ -37,18 +38,18 @@ export const metadata: Metadata = {
     canonical: "https://www.roleloop.in/",
   },
   openGraph: {
-    title: "RoleLoop — Learn Java, Python & SQL Visually",
+    title: "RoleLoop — Learn in a Real Work Environment",
     description:
-      "Understand how code, databases, and backend systems actually work with colorful step-by-step animations, live code consoles & real team projects.",
+      "Start from zero and learn software development by working through realistic projects, step-by-step visuals, and team workflows in a simulated workplace.",
     url: "https://www.roleloop.in/",
     siteName: "RoleLoop",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "RoleLoop — Visual Coding Labs & Real Projects for Students",
+    title: "RoleLoop — Learn in a Real Work Environment",
     description:
-      "Learn Java, Python, SQL & System Design in plain human English with interactive animations and a zero-setup coding playground.",
+      "Start from zero and learn software development by working through realistic projects and team workflows in a simulated workplace.",
   },
 };
 

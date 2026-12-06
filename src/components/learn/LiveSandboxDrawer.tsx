@@ -186,7 +186,7 @@ export function LiveSandboxDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 flex h-dvh w-full max-w-[600px] flex-col border-l-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
+      <aside className="relative z-10 flex h-dvh w-full md:w-1/2 max-w-none flex-col border-l-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
         {/* Drawer Header */}
         <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-3">
           <div className="min-w-0 space-y-0.5">
@@ -284,7 +284,7 @@ export function LiveSandboxDrawer({
               value={code}
               onChange={onCodeChange}
               onRun={() => void executeCode(lang, code)}
-              rows={11}
+              rows={13}
               ariaLabel="Live sandbox code editor"
               placeholder={
                 lang === "sql"

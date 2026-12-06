@@ -12,6 +12,7 @@ import {
   Play,
   RotateCcw,
   Terminal,
+  X,
 } from "lucide-react";
 import type {
   AlgoArrayCell,
@@ -146,6 +147,170 @@ export function StepTimelineBar({
   );
 }
 
+/**
+ * Single Play -> Pause -> Replay button (plays step-by-step once cleanly, then shows Replay).
+ */
+export function StagePlaybackButton({
+  playing,
+  playCompleted = false,
+  onPlayAction,
+}: {
+  playing: boolean;
+  playCompleted?: boolean;
+  onPlayAction: () => void;
+}) {
+  const icon = playing ? (
+    <Pause className="h-3 w-3" />
+  ) : playCompleted ? (
+    <RotateCcw className="h-3 w-3" />
+  ) : (
+    <Play className="h-3 w-3" />
+  );
+  const label = playing ? "Pause" : playCompleted ? "Replay" : "Play";
+
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant={playing ? "accent" : "default"}
+      accentColor="acid"
+      onClick={onPlayAction}
+      className="!h-7 !px-2.5 !text-[11px]"
+      aria-label={`${label} lesson animation`}
+      title={playing ? "Pause animation (P)" : playCompleted ? "Replay from Step 1 (P)" : "Play once from current step (P)"}
+    >
+      {icon}
+      {label}
+    </Button>
+  );
+}
+
+export interface InteractiveItemSpec {
+  id: string;
+  badge: string;
+  title: string;
+  detail: string;
+  tip?: string;
+  codeSnippet?: string;
+}
+
+/**
+ * Clickable & step-navigable item inspector rendered cleanly below the visual stage.
+ */
+export function InteractiveFocusBar({
+  items,
+  selectedId,
+  onSelectId,
+  promptText = "Click any box, bar, row, or node above to highlight and inspect it",
+}: {
+  items: InteractiveItemSpec[];
+  selectedId: string | null;
+  onSelectId: (id: string | null) => void;
+  promptText?: string;
+}) {
+  if (!items || items.length === 0) return null;
+  const activeIdx = selectedId ? items.findIndex((i) => i.id === selectedId) : -1;
+  const current = activeIdx >= 0 ? items[activeIdx] : null;
+
+  function stepSelection(delta: -1 | 1) {
+    if (items.length === 0) return;
+    if (activeIdx < 0) {
+      onSelectId(delta > 0 ? items[0].id : items[items.length - 1].id);
+      return;
+    }
+    const next = (activeIdx + delta + items.length) % items.length;
+    onSelectId(items[next].id);
+  }
+
+  return (
+    <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2.5 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1 min-w-0">
+          {items.map((item, idx) => {
+            const isSel = item.id === selectedId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectId(isSel ? null : item.id)}
+                className={`rounded-[var(--r-sm)] border px-2 py-0.5 font-mono text-[10px] font-black transition-all ${
+                  isSel
+                    ? "border-[var(--ink)] bg-[#2645e8] text-white shadow-[var(--sh-sm)]"
+                    : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111]"
+                }`}
+              >
+                {item.badge || `#${idx + 1}`}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => stepSelection(-1)}
+            aria-label="Select previous item"
+            className="!h-6 !px-1.5"
+          >
+            <ChevronLeft className="h-3 w-3" />
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => stepSelection(1)}
+            aria-label="Select next item"
+            className="!h-6 !px-1.5"
+          >
+            <ChevronRight className="h-3 w-3" />
+          </Button>
+          {current && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onSelectId(null)}
+              aria-label="Clear selected item"
+              className="!h-6 !px-1.5"
+            >
+              <X className="h-3 w-3" />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {current ? (
+        <div className="rounded-[var(--r-sm)] border-2 border-[#2645e8] bg-[var(--surface)] px-3 py-2 space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="font-mono text-xs font-black text-[var(--ink)]">
+              {current.title}
+            </span>
+            <Mark color="blue" className="!text-[9.5px]">
+              {current.badge}
+            </Mark>
+          </div>
+          <p className="text-xs leading-relaxed text-[var(--ink-2)]">
+            {current.detail}
+          </p>
+          {current.tip && (
+            <p className="font-mono text-[10.5px] font-bold text-[#12804a]">
+              Tip: {current.tip}
+            </p>
+          )}
+          {current.codeSnippet && (
+            <pre className="mt-1 rounded border border-[var(--line-mid)] bg-[#1B1B1A] text-[#F5F2EA] px-2.5 py-1.5 font-mono text-[10.5px] overflow-x-auto whitespace-pre">
+              {current.codeSnippet}
+            </pre>
+          )}
+        </div>
+      ) : (
+        <p className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
+          {promptText}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export interface LineCodeCardProps {
   langLabel: string;
   code: string;
@@ -248,6 +413,7 @@ export interface AlgoCanvasEngineProps {
   onAlgoLangChange: (lang: AlgoLang) => void;
   lockedLang?: AlgoLang;
   autoplay: boolean;
+  playCompleted?: boolean;
   onToggleAutoplay: () => void;
   onReplay: () => void;
   replayNonce?: number;
@@ -299,8 +465,8 @@ export function AlgoCanvasEngine({
   onAlgoLangChange,
   lockedLang,
   autoplay,
+  playCompleted = false,
   onToggleAutoplay,
-  onReplay,
   replayNonce = 0,
   onOpenPythonSandbox,
   onOpenJavaSandbox,
@@ -313,10 +479,15 @@ export function AlgoCanvasEngine({
   const activeArrowId = `algo-arrow-active-${uid}`;
 
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
   const cur = lesson.steps[clamped];
+
+  useEffect(() => {
+    setSelectedItemId(null);
+  }, [lesson.id, clamped]);
 
   if (!cur) return null;
 
@@ -331,8 +502,114 @@ export function AlgoCanvasEngine({
 
   const effectiveLang = lockedLang ?? algoLang;
   const displayedCode = effectiveLang === "python" ? cur.pythonCode : cur.javaCode;
-  const activeLines =
+  const baseActiveLines =
     effectiveLang === "python" ? cur.pythonActiveLines : cur.javaActiveLines;
+
+  // Build clickable/inspectable metadata for every visible element on this step
+  const interactiveItems: InteractiveItemSpec[] = [];
+  if (cur.buckets) {
+    cur.buckets.forEach((b, idx) => {
+      const codeLines = displayedCode.split("\n");
+      const token = b.key.split(/[\s(=:]+/).filter((w) => w.length >= 2).pop() ?? b.key;
+      const matchingLine = codeLines.find((l) => l.toLowerCase().includes(token.toLowerCase()));
+      interactiveItems.push({
+        id: `bucket-${idx}`,
+        badge: `#${idx}`,
+        title: `${b.key} -> ${String(b.val)}`,
+        detail: b.highlight
+          ? `Active box in this step: "${b.key}" currently holds ${String(b.val)}.`
+          : `Stored box "${b.key}" holds ${String(b.val)} while the step runs.`,
+        tip: matchingLine ? `Used directly in your code: ${matchingLine.trim()}` : undefined,
+      });
+    });
+  }
+  if (cur.bars) {
+    cur.bars.forEach((bar, idx) => {
+      interactiveItems.push({
+        id: `bar-${idx}`,
+        badge: bar.label,
+        title: `${bar.label} = ${bar.unitLabel}`,
+        detail: `Shows work needed (${bar.unitLabel}) for ${bar.label}. Taller bars mean more steps as data grows.`,
+        tip: bar.accent === "coral" ? "Watch out: this grows fast on large inputs!" : undefined,
+      });
+    });
+  }
+  if (cur.cells) {
+    cur.cells.forEach((cell, idx) => {
+      interactiveItems.push({
+        id: `cell-${idx}`,
+        badge: `[${cell.idx}]`,
+        title: `Index [${cell.idx}] = ${String(cell.val)}${cell.pointer ? ` (${cell.pointer})` : ""}`,
+        detail:
+          cell.state === "match"
+            ? `Matched item at slot [${cell.idx}] with value ${String(cell.val)}.`
+            : cell.state === "active"
+              ? `Currently inspecting slot [${cell.idx}] (value ${String(cell.val)}).`
+              : cell.state === "dim"
+                ? `Already ruled out / outside the current window at [${cell.idx}].`
+                : `Waiting slot [${cell.idx}] holding ${String(cell.val)}.`,
+      });
+    });
+  }
+  if (cur.nodes) {
+    cur.nodes.forEach((node, idx) => {
+      interactiveItems.push({
+        id: `node-${idx}`,
+        badge: node.badge || `Node ${idx + 1}`,
+        title: `${node.label}${node.next ? ` -> ${node.next}` : ""}`,
+        detail:
+          node.state === "match"
+            ? `Completed/matched node "${node.label}".`
+            : node.state === "active"
+              ? `Currently running / active node "${node.label}".`
+              : `Node "${node.label}" in sequence (${node.state ?? "idle"}).`,
+      });
+    });
+  }
+  if (cur.graphNodes) {
+    cur.graphNodes.forEach((gn, idx) => {
+      const edges = (cur.graphEdges ?? []).filter((e) => e.from === gn.id || e.to === gn.id);
+      interactiveItems.push({
+        id: `graph-${gn.id}`,
+        badge: gn.id,
+        title: `Node ${gn.id}${gn.dist !== undefined ? ` (dist: ${gn.dist})` : ""}`,
+        detail: `State: ${gn.state}. Connects to ${edges.length} edge(s) in the graph.`,
+      });
+    });
+  }
+  if (cur.matrix) {
+    cur.matrix.rows.forEach((row, rIdx) => {
+      row.forEach((cell, cIdx) => {
+        if (cell.state === "active" || cell.state === "best" || interactiveItems.length < 10) {
+          interactiveItems.push({
+            id: `mat-${rIdx}-${cIdx}`,
+            badge: `[${cur.matrix?.rowLabels[rIdx] ?? rIdx},${cur.matrix?.colLabels[cIdx] ?? cIdx}]`,
+            title: `Cell (${cur.matrix?.rowLabels[rIdx] ?? rIdx}, ${cur.matrix?.colLabels[cIdx] ?? cIdx}) = ${String(cell.val)}`,
+            detail: `DP table state: ${cell.state}.`,
+          });
+        }
+      });
+    });
+  }
+
+  // Also highlight code lines matching the clicked item
+  const selectedItemObj = interactiveItems.find((i) => i.id === selectedItemId) ?? null;
+  const activeLines = (() => {
+    if (!selectedItemObj || !cur.buckets) return baseActiveLines;
+    const matchToken = selectedItemObj.title.split(/[\s(=:->]+/).filter((w) => w.length >= 2);
+    const codeLines = displayedCode.split("\n");
+    const extra: number[] = [];
+    codeLines.forEach((line, lIdx) => {
+      if (matchToken.some((tok) => tok !== "int" && tok !== "String" && line.toLowerCase().includes(tok.toLowerCase()))) {
+        extra.push(lIdx + 1);
+      }
+    });
+    return extra.length > 0 ? extra : baseActiveLines;
+  })();
+
+  function toggleItemSelection(id: string) {
+    setSelectedItemId((prev) => (prev === id ? null : id));
+  }
 
   // Compute stacked section offsets cleanly inside 640-wide SVG
   interface Section {
@@ -408,27 +685,11 @@ export function AlgoCanvasEngine({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={autoplay ? "accent" : "default"}
-                accentColor="acid"
-                onClick={onToggleAutoplay}
-                className="!h-7 !px-2 !text-[11px]"
-              >
-                {autoplay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                {autoplay ? "Pause (P)" : "Autoplay (P)"}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onReplay}
-                className="!h-7 !px-2 !text-[11px]"
-                title="Replay step (R)"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Replay (R)
-              </Button>
+              <StagePlaybackButton
+                playing={autoplay}
+                playCompleted={playCompleted}
+                onPlayAction={onToggleAutoplay}
+              />
               <Button
                 type="button"
                 size="sm"
@@ -543,7 +804,9 @@ export function AlgoCanvasEngine({
                     sec.h,
                     hatchPatternId,
                     dotsPatternId,
-                    shadowFilterId
+                    shadowFilterId,
+                    selectedItemId,
+                    toggleItemSelection
                   );
                 }
                 if (sec.kind === "cells" && cur.cells) {
@@ -553,7 +816,9 @@ export function AlgoCanvasEngine({
                     sec.y,
                     hatchPatternId,
                     dotsPatternId,
-                    shadowFilterId
+                    shadowFilterId,
+                    selectedItemId,
+                    toggleItemSelection
                   );
                 }
                 if (sec.kind === "nodes" && cur.nodes) {
@@ -564,7 +829,9 @@ export function AlgoCanvasEngine({
                     hatchPatternId,
                     dotsPatternId,
                     shadowFilterId,
-                    arrowId
+                    arrowId,
+                    selectedItemId,
+                    toggleItemSelection
                   );
                 }
                 if (sec.kind === "buckets" && cur.buckets) {
@@ -572,7 +839,9 @@ export function AlgoCanvasEngine({
                     cur.buckets,
                     sec.y,
                     dotsPatternId,
-                    shadowFilterId
+                    shadowFilterId,
+                    selectedItemId,
+                    toggleItemSelection
                   );
                 }
                 if (sec.kind === "graph" && cur.graphNodes) {
@@ -585,7 +854,9 @@ export function AlgoCanvasEngine({
                     dotsPatternId,
                     shadowFilterId,
                     arrowId,
-                    activeArrowId
+                    activeArrowId,
+                    selectedItemId,
+                    toggleItemSelection
                   );
                 }
                 if (sec.kind === "matrix" && cur.matrix) {
@@ -593,7 +864,9 @@ export function AlgoCanvasEngine({
                     cur.matrix,
                     sec.y,
                     hatchPatternId,
-                    shadowFilterId
+                    shadowFilterId,
+                    selectedItemId,
+                    toggleItemSelection
                   );
                 }
                 if (sec.kind === "bits" && cur.bits) {
@@ -639,6 +912,13 @@ export function AlgoCanvasEngine({
               )}
             </svg>
           </div>
+
+          <InteractiveFocusBar
+            items={interactiveItems}
+            selectedId={selectedItemId}
+            onSelectId={setSelectedItemId}
+            promptText="Click any box, bar, cell, or node above (or use < > arrows) to highlight it and see matching code lines"
+          />
         </div>
 
         {/* Bottom Step Timeline */}
@@ -795,7 +1075,9 @@ function renderBars(
   height: number,
   hatchId: string,
   dotsId: string,
-  shadowId: string
+  shadowId: string,
+  selectedId: string | null,
+  onSelect: (id: string) => void
 ) {
   const maxVal = Math.max(1, ...bars.map((b) => b.value));
   const areaW = 540;
@@ -815,9 +1097,24 @@ function renderBars(
         const bh = Math.max(18, Math.round((bar.value / maxVal) * maxBarH));
         const by = baseY - bh;
         const style = BAR_COLORS[bar.accent ?? "acid"];
+        const itemId = `bar-${idx}`;
+        const isSel = selectedId === itemId;
 
         return (
-          <g key={`${bar.label}-${idx}`}>
+          <g
+            key={`${bar.label}-${idx}`}
+            onClick={() => onSelect(itemId)}
+            role="button"
+            tabIndex={0}
+            aria-label={`Inspect ${bar.label}`}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(itemId);
+              }
+            }}
+            style={{ cursor: "pointer" }}
+          >
             <g filter={`url(#${shadowId})`} className="learn-smooth">
               {/* Front face */}
               <rect
@@ -826,8 +1123,8 @@ function renderBars(
                 width={barW}
                 height={bh}
                 fill={style.front}
-                stroke="var(--ink)"
-                strokeWidth="2"
+                stroke={isSel ? "#2645e8" : "var(--ink)"}
+                strokeWidth={isSel ? "3.5" : "2"}
                 className="learn-smooth"
               />
               {style.texture && (
@@ -896,7 +1193,9 @@ function renderCells(
   startY: number,
   hatchId: string,
   dotsId: string,
-  shadowId: string
+  shadowId: string,
+  selectedId: string | null,
+  onSelect: (id: string) => void
 ) {
   const perRow = cells.length > 10 ? 8 : cells.length;
   const rows = Math.ceil(cells.length / Math.max(1, perRow));
@@ -943,11 +1242,27 @@ function renderCells(
         const cellY = startY + badgeOffset + rIdx * 102 + 28;
 
         return slice.map((cell, cIdx) => {
+          const globalIdx = rIdx * perRow + cIdx;
+          const itemId = `cell-${globalIdx}`;
+          const isSel = selectedId === itemId;
           const x = startX + cIdx * (cellW + gap);
           const st = getCellStyle(cell.state);
           const ptrYOffset = cIdx > 0 && slice[cIdx - 1]?.pointer ? -20 : 0;
           return (
-            <g key={`${cell.idx}-${cIdx}`}>
+            <g
+              key={`${cell.idx}-${cIdx}`}
+              onClick={() => onSelect(itemId)}
+              role="button"
+              tabIndex={0}
+              aria-label={`Inspect index ${cell.idx}`}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect(itemId);
+                }
+              }}
+              style={{ cursor: "pointer" }}
+            >
               {cell.pointer && (
                 <g transform={`translate(${x + cellW / 2}, ${cellY - 26 + ptrYOffset})`}>
                   <g className="learn-pop-in">
@@ -1005,8 +1320,8 @@ function renderCells(
                   width={cellW}
                   height={cellH}
                   fill={st.front}
-                  stroke="var(--ink)"
-                  strokeWidth="2"
+                  stroke={isSel ? "#2645e8" : "var(--ink)"}
+                  strokeWidth={isSel ? "3.5" : "2"}
                 />
                 {st.texture && (
                   <rect
@@ -1057,7 +1372,9 @@ function renderChainNodes(
   hatchId: string,
   dotsId: string,
   shadowId: string,
-  arrowId: string
+  arrowId: string,
+  selectedId: string | null,
+  onSelect: (id: string) => void
 ) {
   const perRow = Math.min(5, Math.max(1, nodes.length));
   const rows = Math.ceil(nodes.length / perRow);
@@ -1092,9 +1409,25 @@ function renderChainNodes(
           const st = getNodeStateColor(node.state);
           const hasNextInRow = idx < slice.length - 1;
           const isLastOverall = rIdx * perRow + idx === nodes.length - 1;
+          const globalIdx = rIdx * perRow + idx;
+          const itemId = `node-${globalIdx}`;
+          const isSel = selectedId === itemId;
 
           return (
-            <g key={node.id}>
+            <g
+              key={node.id}
+              onClick={() => onSelect(itemId)}
+              role="button"
+              tabIndex={0}
+              aria-label={`Inspect node ${node.label}`}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect(itemId);
+                }
+              }}
+              style={{ cursor: "pointer" }}
+            >
               {node.badge && (
                 <g transform={`translate(${x + nodeW / 2}, ${y - 22})`}>
                   <rect
@@ -1136,8 +1469,8 @@ function renderChainNodes(
                   height={nodeH}
                   rx="4"
                   fill={st.fill}
-                  stroke="var(--ink)"
-                  strokeWidth="2"
+                  stroke={isSel ? "#2645e8" : "var(--ink)"}
+                  strokeWidth={isSel ? "3.5" : "2"}
                 />
                 {st.texture && (
                   <rect
@@ -1211,7 +1544,9 @@ function renderBuckets(
   buckets: AlgoBucketItem[],
   startY: number,
   dotsId: string,
-  shadowId: string
+  shadowId: string,
+  selectedId: string | null,
+  onSelect: (id: string) => void
 ) {
   const twoCols = buckets.length > 4;
   const colW = twoCols ? 275 : 460;
@@ -1226,9 +1561,36 @@ function renderBuckets(
         const y = startY + 12 + row * (rowH + 8);
         const bg = bucket.highlight ? "#c9f07a" : "var(--surface)";
         const textFill = bucket.highlight ? "#111111" : "var(--ink)";
+        const itemId = `bucket-${idx}`;
+        const isSel = selectedId === itemId;
 
         return (
-          <g key={`${bucket.key}-${idx}`}>
+          <g
+            key={`${bucket.key}-${idx}`}
+            onClick={() => onSelect(itemId)}
+            role="button"
+            tabIndex={0}
+            aria-label={`Inspect ${bucket.key}`}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(itemId);
+              }
+            }}
+            style={{ cursor: "pointer" }}
+          >
+            {isSel && (
+              <rect
+                x={x - 4}
+                y={y - 4}
+                width={colW + 8}
+                height={rowH + 8}
+                rx="7"
+                fill="none"
+                stroke="#2645e8"
+                strokeWidth="3"
+              />
+            )}
             <rect
               x={x}
               y={y}
@@ -1236,8 +1598,8 @@ function renderBuckets(
               height={rowH}
               rx="5"
               fill={bg}
-              stroke="var(--ink)"
-              strokeWidth="2"
+              stroke={isSel ? "#2645e8" : "var(--ink)"}
+              strokeWidth={isSel ? "2.5" : "2"}
               filter={`url(#${shadowId})`}
               className="learn-smooth"
             />
@@ -1311,7 +1673,9 @@ function renderGraph(
   dotsId: string,
   shadowId: string,
   arrowId: string,
-  activeArrowId: string
+  activeArrowId: string,
+  selectedId: string | null,
+  onSelect: (id: string) => void
 ) {
   const maxX = Math.max(100, ...nodes.map((n) => n.x));
   const maxY = Math.max(100, ...nodes.map((n) => n.y));
@@ -1408,8 +1772,24 @@ function renderGraph(
         const distLabel = node.dist !== undefined ? String(node.dist) : "";
         const distW = Math.max(30, distLabel.length * 6.5 + 12);
 
+        const itemId = `graph-${node.id}`;
+        const isSel = selectedId === itemId;
+
         return (
-          <g key={node.id}>
+          <g
+            key={node.id}
+            onClick={() => onSelect(itemId)}
+            role="button"
+            tabIndex={0}
+            aria-label={`Inspect node ${node.id}`}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(itemId);
+              }
+            }}
+            style={{ cursor: "pointer" }}
+          >
             {isWide ? (
               <>
                 <rect
@@ -1427,8 +1807,8 @@ function renderGraph(
                   height={boxH}
                   rx="14"
                   fill={fill}
-                  stroke="var(--ink)"
-                  strokeWidth="2.5"
+                  stroke={isSel ? "#2645e8" : "var(--ink)"}
+                  strokeWidth={isSel ? "3.5" : "2.5"}
                   filter={`url(#${shadowId})`}
                 />
                 {(node.state === "active" || node.state === "visited" || node.state === "queued") && (
@@ -1450,8 +1830,8 @@ function renderGraph(
                   cy={pt.cy}
                   r="22"
                   fill={fill}
-                  stroke="var(--ink)"
-                  strokeWidth="2.5"
+                  stroke={isSel ? "#2645e8" : "var(--ink)"}
+                  strokeWidth={isSel ? "3.5" : "2.5"}
                   filter={`url(#${shadowId})`}
                 />
                 {(node.state === "active" || node.state === "visited" || node.state === "queued") && (
@@ -1513,7 +1893,9 @@ function renderMatrix(
   matrix: AlgoMatrixView,
   startY: number,
   hatchId: string,
-  shadowId: string
+  shadowId: string,
+  selectedId: string | null,
+  onSelect: (id: string) => void
 ) {
   const cols = Math.max(1, matrix.colLabels.length);
   const cellW = Math.min(58, Math.max(34, Math.floor(460 / cols)));
@@ -1573,8 +1955,15 @@ function renderMatrix(
                     ? "var(--ink-3)"
                     : "var(--ink)";
 
+              const cellId = `mat-${rIdx}-${cIdx}`;
+              const isSel = selectedId === cellId;
+
               return (
-                <g key={`cell-${rIdx}-${cIdx}`}>
+                <g
+                  key={`cell-${rIdx}-${cIdx}`}
+                  onClick={() => onSelect(cellId)}
+                  style={{ cursor: "pointer" }}
+                >
                   <rect
                     x={x + 1}
                     y={y + 1}
@@ -1582,8 +1971,8 @@ function renderMatrix(
                     height={cellH - 2}
                     rx="4"
                     fill={fill}
-                    stroke="var(--ink)"
-                    strokeWidth={cell.state === "active" || cell.state === "best" ? 2.2 : 1.5}
+                    stroke={isSel ? "#2645e8" : "var(--ink)"}
+                    strokeWidth={isSel ? 3.2 : cell.state === "active" || cell.state === "best" ? 2.2 : 1.5}
                     strokeDasharray={cell.state === "empty" ? "3 2" : undefined}
                     filter={`url(#${shadowId})`}
                     className="learn-smooth"

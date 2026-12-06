@@ -28,8 +28,8 @@ const DOMAIN_MISSIONS: Array<{
       easy: [
         {
           sub: "Catalog Filters & Stock Guard",
-          scenario: "Prevent users from ordering qty <= 0 or out-of-stock SKUs during flash sales.",
-          deliverable: "Strict integer validation + HTTP 400 boundary tests + mobile filter drawer.",
+          scenario: "Stop buyers from placing orders when item quantity is 0 or negative, or when an item is sold out during busy sales.",
+          deliverable: "Clean server number checks, friendly user error messages, and working mobile category filters.",
           stack: ["Next.js", "TypeScript", "PostgreSQL"],
         },
       ],

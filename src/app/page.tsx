@@ -629,7 +629,7 @@ export default function LobbyPage() {
               Real Company Workflow. Zero Toy Clones.
             </h1>
             <p className="text-sm font-medium text-[#2b2a27]">
-              Learn Java, Python, SQL, and System Design with clear step-by-step animations, live browser consoles, mock interviews, and real team sprints.
+              Start from zero and learn software development by working through realistic projects, step-by-step visuals, and team workflows in a simulated workplace.
             </p>
           </div>
         </main>
@@ -687,7 +687,7 @@ export default function LobbyPage() {
                 <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
                   {portalMode === "institute"
                     ? "Get 100 to 2,000+ students coding right in their browser with zero setup, clear animated lessons, real coding tests, and a clean Recruiter Shortlist page."
-                    : "Learn Java, Python, SQL, and System Design with clear everyday explanations and animations—then apply them inside real team projects, coding exams, and a verified portfolio."}
+                    : "Start from zero and learn software development by working through realistic projects, simple visual lessons, and real team workflows in a simulated workplace."}
                 </p>
 
                 <ul className="space-y-2.5 pt-2 text-xs sm:text-sm font-bold text-[var(--ink)]">
@@ -1447,13 +1447,19 @@ export default function LobbyPage() {
               )}
 
               <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-3)]">
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                   <Link href="/terms" className="hover:underline">
                     Terms of Service
                   </Link>
                   <Link href="/privacy" className="hover:underline">
                     Privacy Policy
                   </Link>
+                  <a
+                    href="mailto:support@roleloop.in"
+                    className="font-extrabold text-[var(--ink)] hover:underline"
+                  >
+                    Help: support@roleloop.in
+                  </a>
                 </div>
                 <span>Encrypted Session Auth</span>
               </div>

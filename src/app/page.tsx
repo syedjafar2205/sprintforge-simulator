@@ -597,14 +597,54 @@ export default function LobbyPage() {
     }
   }
 
+  const websiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "RoleLoop",
+    alternateName: ["roleloop.in", "RoleLoop Visual Learning Hub"],
+    url: "https://www.roleloop.in/",
+  };
+
   if (!authChecked) {
-    return <div className="min-h-screen bg-[var(--paper)]" aria-hidden="true" />;
+    return (
+      <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
+        <header className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]">
+          <div className="max-w-7xl mx-auto w-full h-[56px] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <RoleLoopBrand size={24} />
+              <span className="label text-[11px] hidden sm:inline truncate">
+                Visual Coding Labs · Real Projects · Interview Prep
+              </span>
+            </div>
+            <ThemeToggle />
+          </div>
+        </header>
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-2xl w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 shadow-[var(--sh)] space-y-3">
+            <h1 className="display text-3xl text-[#111]">
+              Real Company Workflow. Zero Toy Clones.
+            </h1>
+            <p className="text-sm font-medium text-[#2b2a27]">
+              Learn Java, Python, SQL, and System Design with clear step-by-step animations, live browser consoles, mock interviews, and real team sprints.
+            </p>
+          </div>
+        </main>
+      </div>
+    );
   }
 
   // First Screen: Student / Institute Portal
   if (!currentUser) {
     return (
       <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
         <header
           className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]"
         >

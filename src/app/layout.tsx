@@ -6,12 +6,14 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://roleloop.in"
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.roleloop.in"
   ),
+  applicationName: "RoleLoop",
   title: "RoleLoop — Learn Java, Python & SQL by Building Real Apps",
   description:
     "Learn Java, Python, SQL & System Design with simple step-by-step animations, live coding labs, mock interviews & real team projects.",
   keywords: [
+    "RoleLoop",
     "learn java visually",
     "learn python interactive",
     "learn sql animations",
@@ -21,20 +23,24 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
+      { url: "/favicon-48x48.png", type: "image/png", sizes: "48x48" },
+      { url: "/favicon-192x192.png", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico", sizes: "48x48 32x32 16x16" },
       { url: "/icon.svg", type: "image/svg+xml" },
     ],
     shortcut: "/favicon.ico",
     apple: "/apple-icon",
   },
+  manifest: "/manifest.webmanifest",
   alternates: {
-    canonical: "/",
+    canonical: "https://www.roleloop.in/",
   },
   openGraph: {
     title: "RoleLoop — Learn Java, Python & SQL Visually",
     description:
       "Understand how code, databases, and backend systems actually work with colorful step-by-step animations, live code consoles & real team projects.",
-    url: "/",
+    url: "https://www.roleloop.in/",
     siteName: "RoleLoop",
     type: "website",
   },

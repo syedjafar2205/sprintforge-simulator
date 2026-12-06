@@ -115,5 +115,26 @@ describe("Jellykit design system tokens", () => {
     expect(mwRaw).toContain('pathname.startsWith("/apple-icon")');
     expect(mwRaw).toMatch(/icon\\+\.svg/);
     expect(mwRaw).toContain("apple-icon");
+    expect(mwRaw).toContain('pathname.startsWith("/favicon-")');
+    expect(mwRaw).toContain("/manifest.webmanifest");
+    expect(mwRaw).toContain("/opengraph-image");
+
+    // Google Search 48px/96px/192px favicon + aligned www canonical + WebSite schema checks
+    expect(fs.existsSync(path.join(rootDir, "src/app/favicon.ico"))).toBe(true);
+    expect(fs.statSync(path.join(rootDir, "src/app/favicon.ico")).size).toBeGreaterThan(1000);
+    expect(fs.existsSync(path.join(rootDir, "public/favicon-48x48.png"))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, "public/favicon-96x96.png"))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, "public/favicon-192x192.png"))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, "public/manifest.webmanifest"))).toBe(true);
+
+    const layoutRaw = fs.readFileSync(path.join(rootDir, "src/app/layout.tsx"), "utf8");
+    expect(layoutRaw).toContain("https://www.roleloop.in");
+    expect(layoutRaw).toContain("/favicon-96x96.png");
+    expect(layoutRaw).toContain("/favicon-48x48.png");
+
+    const pageRaw = fs.readFileSync(path.join(rootDir, "src/app/page.tsx"), "utf8");
+    expect(pageRaw).toContain("application/ld+json");
+    expect(pageRaw).toContain('"@type": "WebSite"');
+    expect(pageRaw).toContain('name: "RoleLoop"');
   });
 });

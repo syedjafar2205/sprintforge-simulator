@@ -13,6 +13,10 @@ const SESSION_SECRET =
 
 function isShareableAssetPath(pathname: string): boolean {
   return (
+    pathname === "/favicon.ico" ||
+    pathname.startsWith("/favicon-") ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/opengraph-image" ||
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon") ||
     pathname.endsWith("/opengraph-image")
@@ -60,6 +64,9 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
     pathname === "/favicon.ico" ||
+    pathname.startsWith("/favicon-") ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/opengraph-image" ||
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon") ||
     pathname.startsWith("/portfolio/") ||
@@ -182,6 +189,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon\\.svg|apple-icon).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|favicon-.*\\.png|manifest\\.webmanifest|icon\\.svg|apple-icon).*)",
   ],
 };

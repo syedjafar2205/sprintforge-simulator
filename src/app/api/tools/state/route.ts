@@ -204,7 +204,7 @@ export async function POST(request: Request) {
             .map((id) => sanitizeText(id, 80))
             .filter(Boolean)
         )
-      ).slice(0, 450);
+      ).slice(0, 650);
     }
     if (Array.isArray(patch.passedPhaseIds)) {
       sanitizedPatch.passedPhaseIds = Array.from(
@@ -214,7 +214,7 @@ export async function POST(request: Request) {
             .map((id) => sanitizeText(id, 80))
             .filter(Boolean)
         )
-      ).slice(0, 120);
+      ).slice(0, 160);
     }
     if (Array.isArray(patch.bugReviewIds)) {
       sanitizedPatch.bugReviewIds = Array.from(
@@ -291,6 +291,26 @@ export async function POST(request: Request) {
           total: Math.max(1, Math.min(20, Math.round(Number(r.total ?? 1)))),
           passedAt: sanitizeText(String(r.passedAt ?? ""), 40),
         }));
+    }
+
+    if (patch.interviewBankAttempts && typeof patch.interviewBankAttempts === "object") {
+      const cleanMap: NonNullable<StudentToolWorkspace["interviewBankAttempts"]> = {};
+      for (const [k, raw] of Object.entries(patch.interviewBankAttempts).slice(0, 80)) {
+        const cleanKey = sanitizeText(k, 40);
+        if (!cleanKey || !raw || typeof raw !== "object") continue;
+        const r = raw as unknown as Record<string, unknown>;
+        cleanMap[cleanKey] = {
+          questionId: sanitizeText(String(r.questionId ?? cleanKey), 40),
+          attemptsRun: Math.max(0, Math.min(500, Math.round(Number(r.attemptsRun ?? 0)))),
+          hintsUnlocked: Math.max(0, Math.min(2, Math.round(Number(r.hintsUnlocked ?? 0)))),
+          solutionViewed: Boolean(r.solutionViewed),
+          solvedIndependently: Boolean(r.solvedIndependently) && !Boolean(r.solutionViewed),
+          lastCode:
+            typeof r.lastCode === "string" ? r.lastCode.slice(0, 8000) : undefined,
+          updatedAt: sanitizeText(String(r.updatedAt ?? new Date().toISOString()), 40),
+        };
+      }
+      sanitizedPatch.interviewBankAttempts = cleanMap;
     }
 
     const updated = saveStudentToolWorkspace(session.id, sanitizedPatch);

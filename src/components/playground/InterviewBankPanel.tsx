@@ -1,0 +1,496 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Eye,
+  Lightbulb,
+  Lock,
+  Play,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+import { CodeEditorBox } from "../jellykit/CodeEditorBox";
+import { Button, Card, Label, Mark } from "../jellykit/ui";
+import { runPythonInPyodide } from "../../domain/browser-runner";
+import {
+  INTERVIEW_BANK_60,
+  canUnlockHint1,
+  canUnlockHint2,
+  canUnlockSolution,
+  evaluateJavaInterviewAttempt,
+  evaluateSqlInterviewAttempt,
+  getInterviewBankStats,
+  type InterviewBankLang,
+} from "../../domain/interview-bank-60";
+import {
+  buildOaJudgeScript,
+  parseOaJudgeOutput,
+  type OaChallenge,
+} from "../../domain/oa-judge";
+import type { InterviewBankAttempt } from "../../domain/types";
+
+interface InterviewBankPanelProps {
+  attempts: Record<string, InterviewBankAttempt>;
+  onUpdateAttempts: (next: Record<string, InterviewBankAttempt>) => void;
+}
+
+export function InterviewBankPanel({
+  attempts,
+  onUpdateAttempts,
+}: InterviewBankPanelProps) {
+  const [langFilter, setLangFilter] = useState<InterviewBankLang>("python");
+  const filteredQuestions = useMemo(
+    () => INTERVIEW_BANK_60.filter((q) => q.lang === langFilter),
+    [langFilter]
+  );
+  const [selectedId, setSelectedId] = useState(INTERVIEW_BANK_60[0].id);
+  const activeQ =
+    INTERVIEW_BANK_60.find((q) => q.id === selectedId) ?? filteredQuestions[0];
+
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [running, setRunning] = useState(false);
+  const [checkResult, setCheckResult] = useState<{
+    passed: boolean;
+    summary: string;
+    details: string[];
+  } | null>(null);
+  const [dryRunStep, setDryRunStep] = useState(0);
+
+  const attempt = attempts[activeQ.id];
+  const currentCode =
+    drafts[activeQ.id] ?? attempt?.lastCode ?? activeQ.starterCode;
+
+  const stats = useMemo(
+    () => getInterviewBankStats(INTERVIEW_BANK_60, attempts),
+    [attempts]
+  );
+
+  const hint1Open = canUnlockHint1(attempt);
+  const hint2Open = canUnlockHint2(attempt);
+  const solutionOpen = Boolean(attempt?.solutionViewed);
+  const solutionUnlockable = canUnlockSolution(attempt);
+
+  function saveAttemptPatch(patch: Partial<InterviewBankAttempt>) {
+    const prev: InterviewBankAttempt = attempts[activeQ.id] ?? {
+      questionId: activeQ.id,
+      attemptsRun: 0,
+      hintsUnlocked: 0,
+      solutionViewed: false,
+      solvedIndependently: false,
+      updatedAt: new Date().toISOString(),
+    };
+    const mergedSolutionViewed =
+      Boolean(patch.solutionViewed ?? prev.solutionViewed);
+    const nextEntry: InterviewBankAttempt = {
+      ...prev,
+      ...patch,
+      questionId: activeQ.id,
+      solutionViewed: mergedSolutionViewed,
+      // Never convert a guided solve back into an independent solve retroactively
+      solvedIndependently:
+        Boolean(patch.solvedIndependently ?? prev.solvedIndependently) &&
+        !mergedSolutionViewed,
+      updatedAt: new Date().toISOString(),
+    };
+    onUpdateAttempts({ ...attempts, [activeQ.id]: nextEntry });
+  }
+
+  function handleSelectLang(nextLang: InterviewBankLang) {
+    setLangFilter(nextLang);
+    const first = INTERVIEW_BANK_60.find((q) => q.lang === nextLang);
+    if (first) {
+      setSelectedId(first.id);
+      setCheckResult(null);
+      setDryRunStep(0);
+    }
+  }
+
+  async function handleRunCheck() {
+    setRunning(true);
+    setCheckResult(null);
+    const nextRunCount = (attempt?.attemptsRun ?? 0) + 1;
+    try {
+      if (activeQ.lang === "python") {
+        const oaAdapter: OaChallenge = {
+          id: activeQ.id,
+          title: activeQ.title,
+          lang: "python",
+          difficulty: activeQ.difficulty === "Hard" ? "Medium" : activeQ.difficulty,
+          prompt: activeQ.prompt,
+          starterCode: activeQ.starterCode,
+          referenceSolution: activeQ.referenceSolution,
+          cases: activeQ.pythonCases ?? [],
+        };
+        const script = buildOaJudgeScript(oaAdapter, currentCode);
+        const pyRes = await runPythonInPyodide(script);
+        const parsed = parseOaJudgeOutput(pyRes.output);
+        if (parsed.found) {
+          const passed = parsed.allPassed;
+          setCheckResult({
+            passed,
+            summary: `${parsed.passed}/${parsed.total} Python Test Cases Passed`,
+            details: [
+              parsed.firstFailure ??
+                "All visible + hidden edge-case assertions succeeded in Pyodide WASM.",
+            ],
+          });
+          saveAttemptPatch({
+            attemptsRun: nextRunCount,
+            lastCode: currentCode,
+            solvedIndependently:
+              (attempt?.solvedIndependently ?? false) ||
+              (passed && !(attempt?.solutionViewed ?? false)),
+          });
+        } else {
+          setCheckResult({
+            passed: false,
+            summary: "Python Runtime / Syntax Error",
+            details: [pyRes.output || "Check indentation and `solve(...)` return value."],
+          });
+          saveAttemptPatch({ attemptsRun: nextRunCount, lastCode: currentCode });
+        }
+        return;
+      }
+
+      if (activeQ.lang === "sql") {
+        const res = evaluateSqlInterviewAttempt(activeQ, currentCode);
+        setCheckResult(res);
+        saveAttemptPatch({
+          attemptsRun: nextRunCount,
+          lastCode: currentCode,
+          solvedIndependently:
+            (attempt?.solvedIndependently ?? false) ||
+            (res.passed && !(attempt?.solutionViewed ?? false)),
+        });
+        return;
+      }
+
+      const javaRes = evaluateJavaInterviewAttempt(activeQ, currentCode);
+      setCheckResult(javaRes);
+      saveAttemptPatch({
+        attemptsRun: nextRunCount,
+        lastCode: currentCode,
+        solvedIndependently:
+          (attempt?.solvedIndependently ?? false) ||
+          (javaRes.passed && !(attempt?.solutionViewed ?? false)),
+      });
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Header Controls & Honest Metrics */}
+      <Card variant="accent" accentColor="yellow" className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Label>60 Most-Asked Real-Time Interview Questions</Label>
+            <h2 className="headline text-lg sm:text-xl">
+              {activeQ.title}
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Mark color="acid">
+              Independent Solves: {stats.independentSolves}/60
+            </Mark>
+            <Mark color="lavender">
+              Guided Practice: {stats.guidedPracticeSolves}
+            </Mark>
+            <Mark color={activeQ.difficulty === "Hard" ? "coral" : "surface"}>
+              {activeQ.difficulty} · {activeQ.companyPattern}
+            </Mark>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+          <div className="md:col-span-5 grid grid-cols-3 gap-1.5">
+            {(
+              [
+                ["python", `Python (${stats.byLang.python.independent}/20)`],
+                ["sql", `SQL (${stats.byLang.sql.independent}/20)`],
+                ["java", `Java (${stats.byLang.java.independent}/20)`],
+              ] as const
+            ).map(([k, lbl]) => (
+              <Button
+                key={k}
+                type="button"
+                size="sm"
+                variant={langFilter === k ? "primary" : "default"}
+                onClick={() => handleSelectLang(k)}
+                className="justify-center !h-9 text-[11px] font-bold"
+              >
+                {lbl}
+              </Button>
+            ))}
+          </div>
+          <select
+            value={activeQ.id}
+            onChange={(e) => {
+              setSelectedId(e.target.value);
+              setCheckResult(null);
+              setDryRunStep(0);
+            }}
+            aria-label="Select interview question"
+            className="md:col-span-7 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
+          >
+            {filteredQuestions.map((q) => {
+              const att = attempts[q.id];
+              const badge = att?.solvedIndependently
+                ? "✓ Independent · "
+                : att?.solutionViewed
+                  ? "★ Guided · "
+                  : "";
+              return (
+                <option key={q.id} value={q.id}>
+                  {badge}
+                  {q.title} ({q.difficulty})
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1 text-xs">
+          <p className="font-extrabold text-[var(--ink)]">
+            Real-Time Scenario: {activeQ.realTimeContext}
+          </p>
+          <p className="text-[var(--ink-2)] font-medium">{activeQ.prompt}</p>
+          {activeQ.lang === "java" && (
+            <p className="text-[11px] font-mono text-[var(--ink-3)] pt-0.5">
+              Guided Java Studio: Checks required structures, concurrency/overflow guards &amp; dry-run trace 100% in-browser at ₹0 (full JVM bytecode compilation omitted).
+            </p>
+          )}
+        </div>
+      </Card>
+
+      {/* Main 2-Pane Split: Left Editor + Runner | Right Attempt-First Hint & Solution Gate */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <Card className="lg:col-span-7 min-w-0 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <Label>
+                {activeQ.lang === "python"
+                  ? "Python 3.12 (Pyodide Hidden Tests)"
+                  : activeQ.lang === "sql"
+                    ? "SQL Relational Sandbox (products & orders)"
+                    : "Guided Java Studio Editor"}
+              </Label>
+              <p className="text-[11px] text-[var(--ink-2)]">
+                Attempts run: {attempt?.attemptsRun ?? 0} ·{" "}
+                {attempt?.solvedIndependently
+                  ? "Status: Verified Independent Solve ✓"
+                  : attempt?.solutionViewed
+                    ? "Status: Guided Practice (Solution Viewed)"
+                    : "Try coding before unlocking hints!"}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setDrafts((d) => ({ ...d, [activeQ.id]: activeQ.starterCode }));
+                setCheckResult(null);
+              }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </Button>
+          </div>
+
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] overflow-hidden">
+            <CodeEditorBox
+              rows={12}
+              value={currentCode}
+              onChange={(next) =>
+                setDrafts((prev) => ({ ...prev, [activeQ.id]: next }))
+              }
+              onRun={() => void handleRunCheck()}
+              ariaLabel={`Interview coding editor for ${activeQ.title}`}
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="primary"
+              disabled={running}
+              onClick={() => void handleRunCheck()}
+              className="flex-1"
+            >
+              <Play className="h-4 w-4" />
+              {running
+                ? "Checking..."
+                : activeQ.lang === "java"
+                  ? "Run Logic & Pattern Check"
+                  : "Run & Verify Tests"}
+            </Button>
+            <Button
+              type="button"
+              variant="accent"
+              accentColor="lavender"
+              onClick={() =>
+                setDryRunStep((s) =>
+                  s >= activeQ.dryRunSteps.length ? 1 : s + 1
+                )
+              }
+            >
+              Dry-Run Trace ({dryRunStep}/{activeQ.dryRunSteps.length})
+            </Button>
+          </div>
+
+          {dryRunStep > 0 && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1">
+              <Label className="text-[10px]">
+                Interactive Memory Trace (Step {dryRunStep} of {activeQ.dryRunSteps.length})
+              </Label>
+              <pre className="text-xs font-mono text-[var(--ink)] whitespace-pre-wrap">
+                {activeQ.dryRunSteps[dryRunStep - 1]}
+              </pre>
+            </div>
+          )}
+
+          {checkResult && (
+            <Card
+              variant="accent"
+              accentColor={checkResult.passed ? "acid" : "coral"}
+              className="p-3.5 space-y-1.5"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-extrabold">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{checkResult.summary}</span>
+              </div>
+              <ul className="list-disc pl-4 text-xs font-mono space-y-0.5">
+                {checkResult.details.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </Card>
+
+        {/* Right: Progressive Attempt -> Hint 1 -> Hint 2 -> Complete Solution Gate */}
+        <div className="lg:col-span-5 min-w-0 space-y-3">
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="flex items-center gap-1.5">
+                <Lightbulb className="h-3.5 w-3.5" />
+                Progressive Hint &amp; Solution Gate
+              </Label>
+              <Mark color="surface">Step-by-Step</Mark>
+            </div>
+            <p className="text-[11px] text-[var(--ink-2)]">
+              Strong engineers try first! Run your code once (or click Unlock Hint 1) -&gt; unlock Hint 2 -&gt; then unlock Solution.
+            </p>
+
+            {/* Hint 1 */}
+            <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold">1. Hint 1 (Data Structure / Strategy)</span>
+                {!hint1Open && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => saveAttemptPatch({ hintsUnlocked: Math.max(1, attempt?.hintsUnlocked ?? 0) })}
+                    className="!h-7 text-[11px]"
+                  >
+                    Unlock Hint 1
+                  </Button>
+                )}
+              </div>
+              {hint1Open ? (
+                <p className="text-xs font-medium text-[var(--ink)]">{activeQ.hint1}</p>
+              ) : (
+                <p className="text-[11px] text-[var(--ink-3)] flex items-center gap-1">
+                  <Lock className="h-3 w-3 shrink-0" /> Run code once or click Unlock Hint 1.
+                </p>
+              )}
+            </div>
+
+            {/* Hint 2 */}
+            <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold">2. Hint 2 (Edge Case &amp; Implementation Step)</span>
+                {(attempt?.hintsUnlocked ?? 0) < 2 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!hint1Open}
+                    onClick={() => saveAttemptPatch({ hintsUnlocked: 2 })}
+                    className="!h-7 text-[11px]"
+                  >
+                    Unlock Hint 2
+                  </Button>
+                )}
+              </div>
+              {(attempt?.hintsUnlocked ?? 0) >= 2 ? (
+                <p className="text-xs font-medium text-[var(--ink)]">{activeQ.hint2}</p>
+              ) : (
+                <p className="text-[11px] text-[var(--ink-3)] flex items-center gap-1">
+                  <Lock className="h-3 w-3 shrink-0" />{" "}
+                  {hint1Open ? "Click Unlock Hint 2 when ready." : "Unlock Hint 1 first."}
+                </p>
+              )}
+            </div>
+
+            {/* Reference Solution */}
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold flex items-center gap-1">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  3. Complete Clear Solution &amp; Explanation
+                </span>
+                {!solutionOpen && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    accentColor="coral"
+                    disabled={!solutionUnlockable}
+                    onClick={() => saveAttemptPatch({ solutionViewed: true })}
+                    className="!h-7 text-[11px]"
+                  >
+                    <Eye className="h-3 w-3" />
+                    Reveal Solution
+                  </Button>
+                )}
+              </div>
+
+              {solutionOpen ? (
+                <div className="space-y-2">
+                  <pre className="rounded-[var(--r-sm)] bg-[#161B22] text-[#A5F3FC] p-2.5 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
+                    {activeQ.referenceSolution}
+                  </pre>
+                  <p className="text-xs font-semibold text-[var(--ink-2)]">
+                    Why It Works: {activeQ.explanation}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      setDrafts((d) => ({
+                        ...d,
+                        [activeQ.id]: activeQ.referenceSolution,
+                      }))
+                    }
+                    className="w-full text-xs"
+                  >
+                    Copy Solution to Editor to Trace &amp; Practice
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-[11px] text-[var(--ink-3)] flex items-center gap-1">
+                  <Lock className="h-3 w-3 shrink-0" />{" "}
+                  {hint2Open
+                    ? "Unlock Hint 2 above to reveal complete solution (marks Guided Practice)."
+                    : "Complete Hint 1 -> Hint 2 first before viewing answer."}
+                </p>
+              )}
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

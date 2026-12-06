@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Award, CheckCircle2, Lightbulb, Mic, RefreshCw, XCircle } from "lucide-react";
 import { Button, Card, Label, Mark } from "../jellykit/ui";
+import { TechInterviewEngineView } from "./TechInterviewEngineView";
 import { buildRoleInterviewQuestions } from "../../domain/role-interviews";
 import type { InterviewScoreRecord, RoleId } from "../../domain/types";
 
@@ -32,6 +33,7 @@ export function MockInterviewPanel({
   const [score, setScore] = useState<{ total: number; feedback: string[] } | null>(null);
   const [history, setHistory] = useState<InterviewScoreRecord[]>([]);
   const [saving, setSaving] = useState(false);
+  const [engineMode, setEngineMode] = useState<"role" | "tech_loop">("role");
   const userSwitchedRef = useRef(false);
 
   useEffect(() => {
@@ -138,22 +140,49 @@ export function MockInterviewPanel({
             Adaptive Knowledge &amp; STAR Interviewer · Round #{questionSetIdx + 1}
           </Label>
           <h2 className="headline text-lg sm:text-xl mt-0.5">
-            {projectName} · {roleName} Interview Drill
+            {engineMode === "tech_loop"
+              ? "Tech-Selected End-to-End 4-Round Interview Readiness"
+              : `${projectName} · ${roleName} Interview Drill`}
           </h2>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             size="sm"
-            onClick={switchQuestionSet}
+            variant={engineMode === "role" ? "primary" : "default"}
+            onClick={() => setEngineMode("role")}
             className="!h-8 text-xs"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            New Questions (No Repeats)
+            Sprint Role Drill
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={engineMode === "tech_loop" ? "primary" : "default"}
+            onClick={() => setEngineMode("tech_loop")}
+            className="!h-8 text-xs"
+          >
+            End-to-End 4-Round Loop
+          </Button>
+          {engineMode === "role" && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={switchQuestionSet}
+              className="!h-8 text-xs"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              New Questions
+            </Button>
+          )}
           <Mark color="lavender">Saved to Proof Portfolio</Mark>
         </div>
       </div>
+
+      {engineMode === "tech_loop" ? (
+        <TechInterviewEngineView onScoreSaved={(scores) => setHistory(scores)} />
+      ) : (
+      <>
 
       {submittedNotes && (
         <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs space-y-1">
@@ -267,6 +296,8 @@ export function MockInterviewPanel({
             ))}
           </ul>
         </Card>
+      )}
+      </>
       )}
 
       {history.length > 0 && (

@@ -1,0 +1,255 @@
+import { spawnSync } from "child_process";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  INTERVIEW_BANK_60,
+  INTERVIEW_BANK_JAVA,
+  INTERVIEW_BANK_PYTHON,
+  INTERVIEW_BANK_SQL,
+  canUnlockHint1,
+  canUnlockHint2,
+  canUnlockSolution,
+  evaluateJavaInterviewAttempt,
+  evaluateSqlInterviewAttempt,
+  getInterviewBankStats,
+} from "../../src/domain/interview-bank-60";
+import {
+  buildOaJudgeScript,
+  parseOaJudgeOutput,
+  type OaChallenge,
+} from "../../src/domain/oa-judge";
+import {
+  PLACEMENT_DIAGNOSTIC_QUESTIONS,
+  evaluatePlacementDiagnostic,
+  inferAcademicStage,
+} from "../../src/domain/placement-diagnostic";
+import {
+  applyPlacementFastTrack,
+  createInitialStudentProgress,
+} from "../../src/domain/progression";
+import { ROLE_CAREER_GUIDES } from "../../src/domain/role-guides";
+import { ROLE_CATALOG } from "../../src/domain/roles";
+import {
+  TECH_STACK_BLUEPRINTS,
+  evaluateTechInterviewSession,
+  type TechStackId,
+} from "../../src/domain/tech-interview-engine";
+import type { InterviewBankAttempt, RoleId } from "../../src/domain/types";
+import {
+  fastTrackStudentPlacement,
+  getPortfolioByUsername,
+  getRecruiterShortlistByCode,
+  resetStoreForTests,
+  saveStudentToolWorkspace,
+} from "../../src/repositories/store";
+
+describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & Tech Readiness Engine", () => {
+  beforeEach(() => {
+    resetStoreForTests();
+  });
+
+  it("contains 60 unique interview questions (20 Python, 20 SQL, 20 Java) with complete hints & dry-run traces", () => {
+    expect(INTERVIEW_BANK_PYTHON).toHaveLength(20);
+    expect(INTERVIEW_BANK_SQL).toHaveLength(20);
+    expect(INTERVIEW_BANK_JAVA).toHaveLength(20);
+    expect(INTERVIEW_BANK_60).toHaveLength(60);
+
+    const seen = new Set<string>();
+    for (const q of INTERVIEW_BANK_60) {
+      expect(seen.has(q.id)).toBe(false);
+      seen.add(q.id);
+      expect(q.hint1.length).toBeGreaterThan(15);
+      expect(q.hint2.length).toBeGreaterThan(15);
+      expect(q.referenceSolution.length).toBeGreaterThan(15);
+      expect(q.explanation.length).toBeGreaterThan(15);
+      expect(q.dryRunSteps.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("executes all 20 Python interview questions (reference passes & starter fails) when Python is installed", () => {
+    const pyCheck = spawnSync("python", ["--version"], { encoding: "utf8" });
+    if (pyCheck.status !== 0) return;
+
+    for (const q of INTERVIEW_BANK_PYTHON) {
+      const adapter: OaChallenge = {
+        id: q.id,
+        title: q.title,
+        lang: "python",
+        difficulty: "Medium",
+        prompt: q.prompt,
+        starterCode: q.starterCode,
+        referenceSolution: q.referenceSolution,
+        cases: q.pythonCases ?? [],
+      };
+      const passRun = spawnSync(
+        "python",
+        ["-c", buildOaJudgeScript(adapter, q.referenceSolution)],
+        { encoding: "utf8" }
+      );
+      expect(passRun.status, `Python error on ${q.id}: ${passRun.stderr}`).toBe(0);
+      const parsedPass = parseOaJudgeOutput(passRun.stdout);
+      expect(parsedPass.allPassed, `Ref solution failed ${q.id}: ${parsedPass.firstFailure}`).toBe(true);
+
+      const failRun = spawnSync(
+        "python",
+        ["-c", buildOaJudgeScript(adapter, q.starterCode)],
+        { encoding: "utf8" }
+      );
+      const parsedFail = parseOaJudgeOutput(failRun.stdout);
+      expect(parsedFail.allPassed, `Starter stub unexpectedly passed ${q.id}`).toBe(false);
+    }
+  }, 20_000);
+
+  it("validates all 20 SQL interview queries and 20 Java Guided Studio challenges strictly", () => {
+    for (const q of INTERVIEW_BANK_SQL) {
+      const passRes = evaluateSqlInterviewAttempt(q, q.referenceSolution);
+      expect(passRes.passed, `SQL ref failed ${q.id}: ${passRes.summary} (${passRes.details.join("; ")})`).toBe(true);
+
+      const failRes = evaluateSqlInterviewAttempt(q, q.starterCode);
+      expect(failRes.passed, `SQL starter unexpectedly passed ${q.id}`).toBe(false);
+    }
+
+    for (const q of INTERVIEW_BANK_JAVA) {
+      const passRes = evaluateJavaInterviewAttempt(q, q.referenceSolution);
+      expect(passRes.passed, `Java ref failed ${q.id}: ${passRes.details.join("; ")}`).toBe(true);
+
+      const failRes = evaluateJavaInterviewAttempt(q, q.starterCode);
+      expect(failRes.passed, `Java starter unexpectedly passed ${q.id}`).toBe(false);
+    }
+  });
+
+  it("enforces Attempt -> Hint 1 -> Hint 2 -> Solution gate and separates Independent Solves vs Guided Practice", () => {
+    const step0: InterviewBankAttempt = {
+      questionId: "iq-py-01",
+      attemptsRun: 0,
+      hintsUnlocked: 0,
+      solutionViewed: false,
+      solvedIndependently: false,
+      updatedAt: "2026-12-06T00:00:00Z",
+    };
+    expect(canUnlockHint1(step0)).toBe(false);
+    expect(canUnlockHint2(step0)).toBe(false);
+    expect(canUnlockSolution(step0)).toBe(false);
+
+    const step1 = { ...step0, attemptsRun: 1, hintsUnlocked: 1 };
+    expect(canUnlockHint1(step1)).toBe(true);
+    expect(canUnlockHint2(step1)).toBe(true);
+    expect(canUnlockSolution(step1)).toBe(false);
+
+    const step2 = { ...step1, hintsUnlocked: 2 };
+    expect(canUnlockSolution(step2)).toBe(true);
+
+    saveStudentToolWorkspace("u-real-demo", {
+      interviewBankAttempts: {
+        "iq-py-01": {
+          questionId: "iq-py-01",
+          attemptsRun: 2,
+          hintsUnlocked: 0,
+          solutionViewed: false,
+          solvedIndependently: true,
+          updatedAt: "2026-12-06T00:00:00Z",
+        },
+        "iq-sql-01": {
+          questionId: "iq-sql-01",
+          attemptsRun: 1,
+          hintsUnlocked: 2,
+          solutionViewed: true,
+          solvedIndependently: true, // must NOT count as independent if solutionViewed=true!
+          updatedAt: "2026-12-06T00:00:00Z",
+        },
+      },
+    });
+
+    const pf = getPortfolioByUsername("priya_strict");
+    expect(pf?.interviewBankStats.independentSolves).toBe(1);
+    expect(pf?.interviewBankStats.guidedPracticeSolves).toBe(1);
+
+    const stats = getInterviewBankStats(INTERVIEW_BANK_60, {
+      "iq-py-01": {
+        questionId: "iq-py-01",
+        attemptsRun: 1,
+        hintsUnlocked: 0,
+        solutionViewed: false,
+        solvedIndependently: true,
+        updatedAt: "",
+      },
+    });
+    expect(stats.independentSolves).toBe(1);
+
+    const shortlist = getRecruiterShortlistByCode("VIT-2026");
+    const priya = shortlist?.candidates.find((c) => c.githubUsername === "priya_strict");
+    expect(priya?.independentInterviewSolves).toBe(1);
+    expect(priya?.guidedInterviewPractice).toBe(1);
+  });
+
+  it("provides a complete Career Guide for all 14 IT MNC roles", () => {
+    const roleIds = Object.keys(ROLE_CATALOG) as RoleId[];
+    expect(roleIds).toHaveLength(14);
+    for (const rid of roleIds) {
+      const g = ROLE_CAREER_GUIDES[rid];
+      expect(g).toBeDefined();
+      expect(g.dayToDay).toHaveLength(3);
+      expect(g.mustLearnSkills).toHaveLength(4);
+      expect(g.interviewFocus).toHaveLength(3);
+      expect(g.businessImpact.length).toBeGreaterThan(20);
+      expect(g.learnHref.startsWith("/learn")).toBe(true);
+    }
+  });
+
+  it("evaluates 5-Q placement diagnostic and fast-tracks 3rd/4th-year students cleanly without downgrading", () => {
+    expect(inferAcademicStage(2028)).toBe("foundation");
+    expect(inferAcademicStage(2026)).toBe("placement");
+
+    const weakRes = evaluatePlacementDiagnostic([0, 0, 1, 0, 1]);
+    expect(weakRes.recommendedProject).toBe(1);
+
+    const correctAnswers = PLACEMENT_DIAGNOSTIC_QUESTIONS.map((q) => q.answerIndex);
+    const strongRes = evaluatePlacementDiagnostic(correctAnswers);
+    expect(strongRes.score).toBe(5);
+    expect(strongRes.recommendedProject).toBe(41);
+
+    const p1 = createInitialStudentProgress("u-test-ft", 0);
+    const p41 = applyPlacementFastTrack(p1, 41, 5, "java_backend");
+    expect(p41.projectNumber).toBe(41);
+    expect(p41.placementDiagnosticScore).toBe(5);
+    expect(p41.fastTrackedFromProject).toBe(1);
+
+    // Must never downgrade from 41 back to 11
+    const noDowngrade = applyPlacementFastTrack(p41, 11, 3);
+    expect(noDowngrade.projectNumber).toBe(41);
+
+    const ws = fastTrackStudentPlacement("u-fe-1", 11, 3, "python_ai");
+    expect(ws.progress.projectNumber).toBe(11);
+    expect(ws.user.academicStage).toBe("placement");
+  });
+
+  it("evaluates end-to-end 4-round interviews across all 5 tech stacks and computes weak links", () => {
+    const stacks = Object.keys(TECH_STACK_BLUEPRINTS) as TechStackId[];
+    expect(stacks).toHaveLength(5);
+
+    for (const sid of stacks) {
+      for (const tier of ["service_mnc", "product_startup"] as const) {
+        const rounds = TECH_STACK_BLUEPRINTS[sid].roundsByTier[tier];
+        expect(rounds).toHaveLength(4);
+
+        const weakEval = evaluateTechInterviewSession(rounds, {
+          1: "short",
+          2: "",
+          3: "",
+          4: "",
+        });
+        expect(weakEval.overallReadinessPct).toBeLessThan(30);
+        expect(weakEval.weakLinks.length).toBe(4);
+
+        const strongAnswers: Record<number, string> = {};
+        for (const r of rounds) {
+          strongAnswers[r.roundNumber] =
+            `${r.modelTakeaway} ${r.requiredKeywords.join(" ")} ` +
+            "detailed engineering explanation covering edge cases, safety, latency, and verification.";
+        }
+        const strongEval = evaluateTechInterviewSession(rounds, strongAnswers);
+        expect(strongEval.overallReadinessPct).toBeGreaterThanOrEqual(80);
+        expect(strongEval.weakLinks).toHaveLength(0);
+      }
+    }
+  });
+});

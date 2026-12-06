@@ -25,10 +25,17 @@ import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { VisualStepper } from "../../components/learn/VisualStepper";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import {
-  ACADEMY_TRACKS,
+  ACADEMY_TRACK_META,
+  TOTAL_ACADEMY_TOPICS,
+  isValidAcademyTrackId,
+  loadAcademyTrack,
+  loadAllAcademyTracks,
+} from "../../domain/academy-catalog";
+import {
+  buildPhaseCheckQuestions,
+  type AcademyTrack,
   type AcademyTrackId,
-} from "../../domain/academy";
-import { buildPhaseCheckQuestions } from "../../domain/academy-types";
+} from "../../domain/academy-types";
 import {
   runJavaScriptInSandbox,
   runPythonInPyodide,
@@ -37,50 +44,34 @@ import type { User } from "../../domain/types";
 
 function LearningHubContent() {
   const searchParams = useSearchParams();
-  const initialTrackParam = searchParams.get("track") as AcademyTrackId | null;
+  const initialTrackParam = searchParams.get("track");
   const initialPhaseParam = Number(searchParams.get("phase") ?? "1");
 
-  const validInitialTrack: AcademyTrackId = ACADEMY_TRACKS.some(
-    (t) => t.id === initialTrackParam
-  )
-    ? (initialTrackParam as AcademyTrackId)
+  const validInitialTrack: AcademyTrackId = isValidAcademyTrackId(initialTrackParam)
+    ? initialTrackParam
     : "java";
 
   const [trackId, setTrackId] = useState<AcademyTrackId>(validInitialTrack);
-  const track = ACADEMY_TRACKS.find((t) => t.id === trackId) ?? ACADEMY_TRACKS[0];
+  const [loadedTracks, setLoadedTracks] = useState<Partial<Record<AcademyTrackId, AcademyTrack>>>({});
+  const [loadingTrackId, setLoadingTrackId] = useState<AcademyTrackId | null>(null);
+  const activeMeta =
+    ACADEMY_TRACK_META.find((t) => t.id === trackId) ?? ACADEMY_TRACK_META[0];
+  const track = loadedTracks[trackId];
 
   const validInitialPhaseIdx =
     Number.isFinite(initialPhaseParam) &&
     initialPhaseParam >= 1 &&
-    initialPhaseParam <= track.phases.length
+    initialPhaseParam <= activeMeta.phaseCount
       ? initialPhaseParam - 1
       : 0;
 
   const [phaseIdx, setPhaseIdx] = useState(validInitialPhaseIdx);
-  const phase = track.phases[phaseIdx] ?? track.phases[0];
+  const phase = track ? (track.phases[phaseIdx] ?? track.phases[0]) : undefined;
 
   const [topicIdx, setTopicIdx] = useState(0);
-  const topic = phase.topics[topicIdx] ?? phase.topics[0];
+  const topic = phase ? (phase.topics[topicIdx] ?? phase.topics[0]) : undefined;
 
-  const [code, setCode] = useState(topic.starterCode);
-
-  useEffect(() => {
-    const tParam = searchParams.get("track") as AcademyTrackId | null;
-    if (tParam && ACADEMY_TRACKS.some((t) => t.id === tParam)) {
-      const targetTrack = ACADEMY_TRACKS.find((t) => t.id === tParam)!;
-      const pNum = Number(searchParams.get("phase") ?? "1");
-      const targetPhaseIdx =
-        Number.isFinite(pNum) && pNum >= 1 && pNum <= targetTrack.phases.length
-          ? pNum - 1
-          : 0;
-      setTrackId(tParam);
-      setPhaseIdx(targetPhaseIdx);
-      setTopicIdx(0);
-      setCode(targetTrack.phases[targetPhaseIdx].topics[0].starterCode);
-      setRunOutput(null);
-      setTraceStep(0);
-    }
-  }, [searchParams]);
+  const [code, setCode] = useState("");
   const [traceStep, setTraceStep] = useState<number>(0);
   const [running, setRunning] = useState(false);
   const [runOutput, setRunOutput] = useState<{ ok: boolean; text: string } | null>(
@@ -100,10 +91,76 @@ function LearningHubContent() {
   const [showReviewQueue, setShowReviewQueue] = useState(false);
   const [cheatTab, setCheatTab] = useState<"sql" | "http" | "git" | "arch" | "dsa">("sql");
 
-  useScreenReady(learnReady, "Loading AI/ML Learning Hub...");
+  async function ensureTrack(
+    id: AcademyTrackId,
+    targetPhase?: number,
+    targetTopic?: number,
+    syncCode = false
+  ): Promise<AcademyTrack> {
+    const existing = loadedTracks[id];
+    if (existing) {
+      if (syncCode) {
+        const pIdx = Math.max(0, Math.min(targetPhase ?? 0, existing.phases.length - 1));
+        const ph = existing.phases[pIdx] ?? existing.phases[0];
+        const tIdx = Math.max(0, Math.min(targetTopic ?? 0, ph.topics.length - 1));
+        setPhaseIdx(pIdx);
+        setTopicIdx(tIdx);
+        setCode(ph.topics[tIdx].starterCode);
+      }
+      return existing;
+    }
+    setLoadingTrackId(id);
+    try {
+      const loaded = await loadAcademyTrack(id);
+      setLoadedTracks((prev) => ({ ...prev, [id]: loaded }));
+      if (syncCode) {
+        const pIdx = Math.max(0, Math.min(targetPhase ?? 0, loaded.phases.length - 1));
+        const ph = loaded.phases[pIdx] ?? loaded.phases[0];
+        const tIdx = Math.max(0, Math.min(targetTopic ?? 0, ph.topics.length - 1));
+        setPhaseIdx(pIdx);
+        setTopicIdx(tIdx);
+        setCode(ph.topics[tIdx].starterCode);
+      }
+      return loaded;
+    } finally {
+      setLoadingTrackId((curr) => (curr === id ? null : curr));
+    }
+  }
+
+  useEffect(() => {
+    const tParam = searchParams.get("track");
+    const hasUrlTrack = isValidAcademyTrackId(tParam);
+    const id: AcademyTrackId = hasUrlTrack ? tParam : trackId;
+    const pNum = Number(searchParams.get("phase") ?? "1");
+    const targetPhaseIdx =
+      hasUrlTrack && Number.isFinite(pNum) && pNum >= 1 ? pNum - 1 : phaseIdx;
+    if (hasUrlTrack) {
+      setTrackId(id);
+      setRunOutput(null);
+      setTraceStep(0);
+    }
+    void ensureTrack(id, targetPhaseIdx, hasUrlTrack ? 0 : topicIdx, !code || hasUrlTrack);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (searchQuery.trim().length < 2 && !showReviewQueue) return;
+    const missing = ACADEMY_TRACK_META.some((m) => !loadedTracks[m.id]);
+    if (!missing) return;
+    void loadAllAcademyTracks().then((all) => {
+      setLoadedTracks((prev) => {
+        const next = { ...prev };
+        for (const tr of all) next[tr.id] = tr;
+        return next;
+      });
+    });
+  }, [searchQuery, showReviewQueue, loadedTracks]);
+
+  useScreenReady(learnReady && Boolean(track), "Loading AI/ML Learning Hub...");
 
   function handlePracticeCodeChange(next: string) {
     setCode(next);
+    if (!topic) return;
     try {
       localStorage.setItem(`roleloop_learn_code_${userScope}_${topic.id}`, next);
     } catch {
@@ -112,6 +169,7 @@ function LearningHubContent() {
   }
 
   useEffect(() => {
+    if (!topic) return;
     try {
       const savedDraft = localStorage.getItem(`roleloop_learn_code_${userScope}_${topic.id}`);
       if (savedDraft !== null) {
@@ -120,7 +178,7 @@ function LearningHubContent() {
     } catch {
       // ignore storage errors
     }
-  }, [topic.id, userScope]);
+  }, [topic, userScope]);
 
   function toggleCompleted(id: string) {
     const next = completedIds.includes(id)
@@ -142,23 +200,18 @@ function LearningHubContent() {
     }).catch(() => {});
   }
 
-  const totalTopicsCount = useMemo(
-    () =>
-      ACADEMY_TRACKS.reduce(
-        (acc, t) => acc + t.phases.reduce((pAcc, p) => pAcc + p.topics.length, 0),
-        0
-      ),
-    []
-  );
+  const totalTopicsCount = TOTAL_ACADEMY_TOPICS;
 
-  const phaseKey = `${trackId}-p${phase.phaseNumber}`;
+  const phaseKey = phase ? `${trackId}-p${phase.phaseNumber}` : `${trackId}-p1`;
   const phaseCheckQuestions = useMemo(
-    () => buildPhaseCheckQuestions(trackId, phase),
+    () => (phase ? buildPhaseCheckQuestions(trackId, phase) : []),
     [trackId, phase]
   );
   const currentPhaseAnswers = phaseAnswers[phaseKey] ?? [null, null];
   const isPhaseCheckPassed = passedPhaseIds.includes(phaseKey);
-  const phaseTopicsDoneCount = phase.topics.filter((tp) => completedIds.includes(tp.id)).length;
+  const phaseTopicsDoneCount = phase
+    ? phase.topics.filter((tp) => completedIds.includes(tp.id)).length
+    : 0;
 
   function saveMissedQueue(nextIds: string[]) {
     setMissedReviewTopicIds(nextIds);
@@ -189,6 +242,7 @@ function LearningHubContent() {
   }
 
   function handleSelectBugOption(optIdx: number) {
+    if (!topic) return;
     setSelectedBugOpt(optIdx);
     if (optIdx === topic.bugHunt.answerIndex) {
       clearTopicsFromReview([topic.id]);
@@ -198,6 +252,7 @@ function LearningHubContent() {
   }
 
   function handleSelectPhaseCheckAnswer(qIndex: 0 | 1, optIdx: number) {
+    if (!phase || !topic || phaseCheckQuestions.length < 2) return;
     const prev = phaseAnswers[phaseKey] ?? [null, null];
     const nextPair: [number | null, number | null] =
       qIndex === 0 ? [optIdx, prev[1]] : [prev[0], optIdx];
@@ -258,7 +313,8 @@ function LearningHubContent() {
       phaseNumber: number;
       topicIdx: number;
     }> = [];
-    for (const tr of ACADEMY_TRACKS) {
+    for (const tr of Object.values(loadedTracks)) {
+      if (!tr) continue;
       for (let pI = 0; pI < tr.phases.length; pI++) {
         const ph = tr.phases[pI];
         for (let tI = 0; tI < ph.topics.length; tI++) {
@@ -278,7 +334,7 @@ function LearningHubContent() {
       }
     }
     return items;
-  }, [missedReviewTopicIds]);
+  }, [missedReviewTopicIds, loadedTracks]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -292,7 +348,8 @@ function LearningHubContent() {
       topicTitle: string;
       topicId: string;
     }> = [];
-    for (const tr of ACADEMY_TRACKS) {
+    for (const tr of Object.values(loadedTracks)) {
+      if (!tr) continue;
       for (let pI = 0; pI < tr.phases.length; pI++) {
         const ph = tr.phases[pI];
         for (let tI = 0; tI < ph.topics.length; tI++) {
@@ -317,26 +374,20 @@ function LearningHubContent() {
       }
     }
     return hits;
-  }, [searchQuery]);
+  }, [searchQuery, loadedTracks]);
 
   function jumpToSearchResult(
     nextTrackId: AcademyTrackId,
     nextPhaseIdx: number,
     nextTopicIdx: number
   ) {
-    const nextTrack =
-      ACADEMY_TRACKS.find((t) => t.id === nextTrackId) ?? ACADEMY_TRACKS[0];
-    const nextPhase = nextTrack.phases[nextPhaseIdx] ?? nextTrack.phases[0];
-    const nextTopic = nextPhase.topics[nextTopicIdx] ?? nextPhase.topics[0];
     setTrackId(nextTrackId);
-    setPhaseIdx(nextPhaseIdx);
-    setTopicIdx(nextTopicIdx);
-    setCode(nextTopic.starterCode);
     setTraceStep(0);
     setRunOutput(null);
     setSelectedBugOpt(null);
     setShowFlashAnswer(false);
     setSearchQuery("");
+    void ensureTrack(nextTrackId, nextPhaseIdx, nextTopicIdx, true);
   }
 
   useEffect(() => {
@@ -428,18 +479,18 @@ function LearningHubContent() {
   }, []);
 
   function selectTrack(id: AcademyTrackId) {
-    const nextTrack = ACADEMY_TRACKS.find((t) => t.id === id) ?? ACADEMY_TRACKS[0];
     setTrackId(id);
     setPhaseIdx(0);
     setTopicIdx(0);
-    setCode(nextTrack.phases[0].topics[0].starterCode);
     setTraceStep(0);
     setRunOutput(null);
     setSelectedBugOpt(null);
     setShowFlashAnswer(false);
+    void ensureTrack(id, 0, 0, true);
   }
 
   function selectPhase(nextPhaseIdx: number) {
+    if (!track) return;
     const nextPhase = track.phases[nextPhaseIdx] ?? track.phases[0];
     setPhaseIdx(nextPhaseIdx);
     setTopicIdx(0);
@@ -451,6 +502,7 @@ function LearningHubContent() {
   }
 
   function selectTopic(idx: number) {
+    if (!phase) return;
     setTopicIdx(idx);
     setCode(phase.topics[idx].starterCode);
     setTraceStep(0);
@@ -460,6 +512,7 @@ function LearningHubContent() {
   }
 
   function handleInsertNextPracticeLine() {
+    if (!topic) return;
     const hints = topic.nextLineHints ?? [];
     if (hints.length === 0) return;
     const currentLines = code ? code.split("\n") : [];
@@ -473,6 +526,7 @@ function LearningHubContent() {
   }
 
   async function handleRunPractice() {
+    if (!topic) return;
     setRunning(true);
     try {
       if (trackId === "sql") {
@@ -558,7 +612,7 @@ function LearningHubContent() {
   }
 
   return (
-    <AppShell groupName="Zero-to-Hero Academy" phaseNumber={phase.phaseNumber} sprintNumber={1}>
+    <AppShell groupName="Zero-to-Hero Academy" phaseNumber={phase?.phaseNumber ?? 1} sprintNumber={1}>
       <div className="space-y-6">
         {/* Compact Hero (keeps lessons & IDE above the fold) */}
         <Card variant="accent" accentColor="yellow" className="p-3.5 sm:p-4 space-y-2.5">
@@ -600,7 +654,7 @@ function LearningHubContent() {
                 Zero-to-Hero Tech, AI &amp; Tooling Academy
               </h1>
               <p className="text-xs font-medium text-[var(--ink-2)] truncate">
-                {track.tagline} · Interactive visual blueprints, bug drills &amp; browser IDE.
+                {activeMeta.tagline} · Interactive visual blueprints, bug drills &amp; browser IDE.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 lg:w-[460px] shrink-0">
@@ -847,35 +901,23 @@ function LearningHubContent() {
 
         {/* Balanced 10-Track Grid (2x5 on mobile/tablet, 5x2 full-width on desktop) */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
-          {ACADEMY_TRACKS.map((t) => {
-            const pillLabels: Record<AcademyTrackId, string> = {
-              java: "Java & Spring Boot",
-              python: "Python & FastAPI",
-              sql: "SQL & PostgreSQL",
-              js_react: "JS, React & Next.js",
-              dsa: "DSA & Interviews",
-              ml: "ML & Data Science",
-              llm: "Gen-AI, LLMs & RAG",
-              tools: "Company Tools & Git",
-              sysdesign: "System Design (HLD/LLD)",
-              devops: "Cloud, Linux & DevOps",
-            };
-            return (
-              <Button
-                key={t.id}
-                size="sm"
-                title={t.name}
-                variant={trackId === t.id ? "primary" : "default"}
-                onClick={() => selectTrack(t.id)}
-                className="w-full justify-center text-center !h-9 !px-2 text-[11px] font-bold leading-tight"
-              >
-                {pillLabels[t.id] ?? t.name}
-              </Button>
-            );
-          })}
+          {ACADEMY_TRACK_META.map((t) => (
+            <Button
+              key={t.id}
+              size="sm"
+              title={t.name}
+              variant={trackId === t.id ? "primary" : "default"}
+              onClick={() => selectTrack(t.id)}
+              className="w-full justify-center text-center !h-9 !px-2 text-[11px] font-bold leading-tight"
+            >
+              {loadingTrackId === t.id ? "Loading..." : t.pillLabel}
+            </Button>
+          ))}
         </div>
 
-        {/* Sticky Phase 1..10 + Track + 4 Topics Bar (stays pinned under 56px navbar on Mobile, Tablet & Desktop) */}
+        {/* Sticky Phase 1..15 + Track + 4 Topics Bar (stays pinned under 56px navbar on Mobile, Tablet & Desktop) */}
+        {track && phase && topic ? (
+        <>
         <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
           <Card variant="flat" className="p-2.5 sm:p-4 bg-[var(--paper-2)] space-y-2 shadow-[var(--sh-sm)]">
             <div className="grid grid-cols-2 md:grid-cols-12 gap-1.5 sm:gap-2 items-center">
@@ -888,7 +930,7 @@ function LearningHubContent() {
                   aria-label="Select learning track"
                   className="h-9 w-full min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-2.5 text-[11px] sm:text-xs font-extrabold"
                 >
-                  {ACADEMY_TRACKS.map((t) => (
+                  {ACADEMY_TRACK_META.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
                     </option>
@@ -1375,6 +1417,15 @@ function LearningHubContent() {
             </Card>
           </div>
         </div>
+        </>
+        ) : (
+          <Card className="p-8 text-center space-y-2">
+            <Label>Lazy-Loading Track Module (15 Phases · 60 Topics)</Label>
+            <p className="text-sm font-bold text-[var(--ink)]">
+              Loading {activeMeta.name}...
+            </p>
+          </Card>
+        )}
       </div>
     </AppShell>
   );

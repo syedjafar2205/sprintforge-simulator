@@ -9,6 +9,7 @@ import {
 } from "../../../domain/security";
 import {
   advanceStudentDemoDay,
+  fastTrackStudentPlacement,
   flushPendingPgWrites,
   getStudentDailyWorkspace,
   hydrateStoreFromPostgres,
@@ -54,11 +55,18 @@ export async function POST(request: Request) {
   }
   try {
     const body = (await request.json()) as {
-      action: "submit" | "advance_demo_day" | "switch_sandbox_role";
+      action:
+        | "submit"
+        | "advance_demo_day"
+        | "switch_sandbox_role"
+        | "placement_fast_track";
       userId?: string;
       taskId?: string;
       subItemId?: string;
       roleId?: RoleId;
+      targetProjectNumber?: 11 | 41;
+      diagnosticScore?: number;
+      preferredTechStack?: string;
       payload?: Record<string, unknown>;
       ciStatus?: CiStatus;
     };
@@ -80,6 +88,25 @@ export async function POST(request: Request) {
 
     if (body.action === "advance_demo_day") {
       const workspace = advanceStudentDemoDay(effectiveUserId);
+      await flushPendingPgWrites();
+      return NextResponse.json({ workspace });
+    }
+
+    if (body.action === "placement_fast_track") {
+      if (body.targetProjectNumber !== 11 && body.targetProjectNumber !== 41) {
+        return NextResponse.json(
+          { error: "Pass 2+ diagnostic questions to fast-track to Project 11 or 41." },
+          { status: 400 }
+        );
+      }
+      const workspace = fastTrackStudentPlacement(
+        effectiveUserId,
+        body.targetProjectNumber,
+        Number(body.diagnosticScore ?? 0),
+        typeof body.preferredTechStack === "string"
+          ? sanitizeText(body.preferredTechStack)
+          : undefined
+      );
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }

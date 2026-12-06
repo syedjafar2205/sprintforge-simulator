@@ -87,6 +87,8 @@ export interface User {
   passwordHash?: string;
   isDemoAdvanceEnabled?: boolean;
   isSandboxTester?: boolean;
+  academicStage?: "foundation" | "placement";
+  preferredTechStack?: string;
 }
 
 export interface AppNotification {
@@ -137,6 +139,9 @@ export interface StudentProgress {
   tasks: DailyTask[];
   completedProjectsCount: number;
   completedSprintsCount: number;
+  fastTrackedFromProject?: number;
+  placementDiagnosticScore?: number;
+  preferredTechStack?: string;
 }
 
 export interface Group {
@@ -344,6 +349,16 @@ export interface SubmissionTelemetry {
   pasteRatioPct: number;
 }
 
+export interface InterviewBankAttempt {
+  questionId: string;
+  attemptsRun: number;
+  hintsUnlocked: number;
+  solutionViewed: boolean;
+  solvedIndependently: boolean;
+  lastCode?: string;
+  updatedAt: string;
+}
+
 export interface StudentToolWorkspace {
   userId: string;
   jiraCol?: "todo" | "in_progress" | "in_review" | "done";
@@ -369,6 +384,7 @@ export interface StudentToolWorkspace {
   missedReviewTopicIds?: string[];
   playgroundSnippets?: SavedPlaygroundSnippet[];
   oaResults?: OaChallengeResult[];
+  interviewBankAttempts?: Record<string, InterviewBankAttempt>;
   updatedAt: string;
 }
 

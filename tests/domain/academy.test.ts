@@ -1,18 +1,27 @@
 import vm from "vm";
 import { describe, expect, it } from "vitest";
+import {
+  ACADEMY_TRACK_META,
+  TOTAL_ACADEMY_TOPICS,
+  loadAcademyTrack,
+} from "../../src/domain/academy-catalog";
 import { ACADEMY_TRACKS } from "../../src/domain/academy";
 import { buildPhaseCheckQuestions } from "../../src/domain/academy-types";
 import { PR_BUG_REVIEW_CHALLENGES } from "../../src/domain/pr-bug-hunt";
 import { executeSandboxSql } from "../../src/domain/sql-sandbox";
 
-describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
-  it("covers all 10 tracks including DSA, System Design & DevOps with 10 phases and 40 topics each (400 total)", () => {
+describe("15-Phase Zero-to-Hero Academy Syllabus", () => {
+  it("covers all 10 tracks including DSA, System Design & DevOps with 15 phases and 60 topics each (600 total)", async () => {
     expect(ACADEMY_TRACKS).toHaveLength(10);
+    expect(ACADEMY_TRACK_META).toHaveLength(10);
+    expect(TOTAL_ACADEMY_TOPICS).toBe(600);
+    const lazyJava = await loadAcademyTrack("java");
+    expect(lazyJava.phases).toHaveLength(15);
     let totalTopics = 0;
     const seenIds = new Set<string>();
 
     for (const track of ACADEMY_TRACKS) {
-      expect(track.phases).toHaveLength(10);
+      expect(track.phases).toHaveLength(15);
       for (const phase of track.phases) {
         expect(phase.topics).toHaveLength(4);
         for (const topic of phase.topics) {
@@ -43,10 +52,10 @@ describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
         totalTopics += phase.topics.length;
       }
     }
-    expect(totalTopics).toBe(400);
+    expect(totalTopics).toBe(600);
   });
 
-  it("executes all 40 DSA, 40 System Design & 40 DevOps lessons cleanly in isolated JavaScript VM", () => {
+  it("executes all 60 DSA, 60 System Design & 60 DevOps lessons cleanly in isolated JavaScript VM", () => {
     for (const tid of ["dsa", "sysdesign", "devops"] as const) {
       const targetTrack = ACADEMY_TRACKS.find((t) => t.id === tid);
       expect(targetTrack).toBeDefined();
@@ -78,7 +87,7 @@ describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
     }
   });
 
-  it("generates 2 distinct valid mastery check questions for all 100 Academy phases", () => {
+  it("generates 2 distinct valid mastery check questions for all 150 Academy phases", () => {
     let phaseCount = 0;
     for (const track of ACADEMY_TRACKS) {
       for (const phase of track.phases) {
@@ -93,7 +102,7 @@ describe("10-Phase Zero-to-Hero Academy Syllabus", () => {
         phaseCount += 1;
       }
     }
-    expect(phaseCount).toBe(100);
+    expect(phaseCount).toBe(150);
   });
 
   it("provides valid Find-2-Bugs PR Code Review challenges with explanations", () => {

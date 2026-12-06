@@ -108,7 +108,7 @@ function getPool(): Pool | null {
     globalForPg.__sprintforgePgPool = new Pool({
       connectionString: url,
       ssl,
-      max: 15,
+      max: Number(process.env.PG_POOL_MAX ?? 15),
       idleTimeoutMillis: 15_000,
       connectionTimeoutMillis: 5_000,
     });
@@ -199,6 +199,25 @@ async function ensureTables(pool: Pool): Promise<void> {
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS sf_stories (
+          id TEXT PRIMARY KEY,
+          sprint_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_subtasks (
+          id TEXT PRIMARY KEY,
+          sprint_id TEXT NOT NULL,
+          story_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_artifacts (
+          id TEXT PRIMARY KEY,
+          subtask_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
         CREATE INDEX IF NOT EXISTS idx_sf_users_email ON sf_users(email);
         CREATE INDEX IF NOT EXISTS idx_sf_squad_messages_channel ON sf_squad_messages(channel_key, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_interview_requests_inst ON sf_interview_requests(institution_code, created_at);
@@ -207,7 +226,11 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_sf_notifications_user ON sf_notifications(user_id, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_memberships_user ON sf_memberships(user_id);
         CREATE INDEX IF NOT EXISTS idx_sf_memberships_group ON sf_memberships(group_id);
-        CREATE INDEX IF NOT EXISTS idx_sf_sprints_group ON sf_sprints(group_id);`
+        CREATE INDEX IF NOT EXISTS idx_sf_sprints_group ON sf_sprints(group_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_stories_sprint ON sf_stories(sprint_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_subtasks_sprint ON sf_subtasks(sprint_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_subtasks_story ON sf_subtasks(story_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_artifacts_subtask ON sf_artifacts(subtask_id);`
       )
       .then(() => undefined)
       .catch((err) => {
@@ -409,6 +432,40 @@ export async function upsertNormalizedMembership(mem: GroupMembership): Promise<
   }
 }
 
+export async function upsertNormalizedUser(user: User): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_users (id, email, data, updated_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, data = EXCLUDED.data, updated_at = NOW()`,
+      [user.id, hashEmailLookup(user.email), JSON.stringify(encryptAtRest(user))]
+    );
+    getHashCache().set(`user:${user.id}`, hashPersistedPayload(user));
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedGroup(group: Group): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_groups (id, data, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [group.id, JSON.stringify(encryptAtRest(group))]
+    );
+    getHashCache().set(`group:${group.id}`, hashPersistedPayload(group));
+  } catch {
+    // Non-fatal
+  }
+}
+
 export async function upsertNormalizedSprint(sp: Sprint): Promise<void> {
   const pool = getPool();
   if (!pool) return;
@@ -420,6 +477,90 @@ export async function upsertNormalizedSprint(sp: Sprint): Promise<void> {
        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
       [sp.id, sp.groupId, JSON.stringify(encryptAtRest(sp))]
     );
+    getHashCache().set(`sp:${sp.id}`, hashPersistedPayload(sp));
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedStory(story: Story): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_stories (id, sprint_id, data, updated_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET sprint_id = EXCLUDED.sprint_id, data = EXCLUDED.data, updated_at = NOW()`,
+      [story.id, story.sprintId, JSON.stringify(encryptAtRest(story))]
+    );
+    getHashCache().set(`st:${story.id}`, hashPersistedPayload(story));
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedSubtask(sub: Subtask, sprintId = ""): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_subtasks (id, sprint_id, story_id, data, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         sprint_id = CASE WHEN EXCLUDED.sprint_id <> '' THEN EXCLUDED.sprint_id ELSE sf_subtasks.sprint_id END,
+         story_id = EXCLUDED.story_id,
+         data = EXCLUDED.data,
+         updated_at = NOW()`,
+      [sub.id, sprintId, sub.storyId, JSON.stringify(encryptAtRest(sub))]
+    );
+    getHashCache().set(`sub:${sub.id}`, hashPersistedPayload(sub));
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedArtifact(art: SubtaskArtifact): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_artifacts (id, subtask_id, data, created_at)
+       VALUES ($1, $2, $3::jsonb, $4::timestamptz)
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+      [art.id, art.subtaskId, JSON.stringify(encryptAtRest(art)), art.createdAt]
+    );
+    getHashCache().set(`art:${art.id}`, hashPersistedPayload(art));
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedNotificationsBatch(notifs: AppNotification[]): Promise<void> {
+  const pool = getPool();
+  if (!pool || notifs.length === 0) return;
+  try {
+    await ensureTables(pool);
+    const hashes = getHashCache();
+    for (const batch of chunkArray(notifs)) {
+      await pool.query(
+        `INSERT INTO sf_notifications (id, user_id, data, created_at)
+         SELECT id, uid, d::jsonb, ts::timestamptz
+         FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS t(id, uid, d, ts)
+         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+        [
+          batch.map((n) => n.id),
+          batch.map((n) => n.userId),
+          batch.map((n) => JSON.stringify(encryptAtRest(n))),
+          batch.map((n) => n.createdAt),
+        ]
+      );
+      for (const n of batch) {
+        hashes.set(`notif:${n.id}`, hashPersistedPayload(n));
+      }
+    }
   } catch {
     // Non-fatal
   }
@@ -447,6 +588,11 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
       toolRes,
       standupRes,
       notifRes,
+      memRes,
+      spRes,
+      storyRes,
+      subRes,
+      artRes,
     ] = await Promise.all([
       pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`),
       pool.query<{ data: unknown }>(`SELECT data FROM sf_users`),
@@ -461,6 +607,11 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
       pool.query<{ user_id: string; data: unknown }>(`SELECT user_id, data FROM sf_tool_workspaces`),
       pool.query<{ data: unknown }>(`SELECT data FROM sf_standups ORDER BY created_at ASC`),
       pool.query<{ data: unknown }>(`SELECT data FROM sf_notifications ORDER BY created_at ASC`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_memberships`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_sprints`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_stories`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_subtasks`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_artifacts ORDER BY created_at ASC`),
     ]);
 
     if (instRes.rows.length === 0 && usersRes.rows.length === 0) {
@@ -501,10 +652,23 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
     const normalizedScores = iscoreRes.rows.map((r) => decryptAtRest<InterviewScoreRecord>(r.data));
     const normalizedStandups = standupRes.rows.map((r) => decryptAtRest<Standup>(r.data));
     const normalizedNotifs = notifRes.rows.map((r) => decryptAtRest<AppNotification>(r.data));
+    const normalizedMems = memRes.rows.map((r) => decryptAtRest<GroupMembership>(r.data));
+    const normalizedSprints = spRes.rows.map((r) => decryptAtRest<Sprint>(r.data));
+    const normalizedStories = storyRes.rows.map((r) => decryptAtRest<Story>(r.data));
+    const normalizedSubtasks = subRes.rows.map((r) => decryptAtRest<Subtask>(r.data));
+    const normalizedArtifacts = artRes.rows.map((r) => decryptAtRest<SubtaskArtifact>(r.data));
     const normalizedTools: Record<string, StudentToolWorkspace> = {};
     for (const row of toolRes.rows) {
       normalizedTools[row.user_id] = decryptAtRest<StudentToolWorkspace>(row.data);
     }
+
+    for (const m of normalizedMems) hashes.set(`mem:${m.id}`, hashPersistedPayload(m));
+    for (const sp of normalizedSprints) hashes.set(`sp:${sp.id}`, hashPersistedPayload(sp));
+    for (const st of normalizedStories) hashes.set(`st:${st.id}`, hashPersistedPayload(st));
+    for (const sub of normalizedSubtasks) hashes.set(`sub:${sub.id}`, hashPersistedPayload(sub));
+    for (const art of normalizedArtifacts) hashes.set(`art:${art.id}`, hashPersistedPayload(art));
+    for (const st of normalizedStandups) hashes.set(`std:${st.id}`, hashPersistedPayload(st));
+    for (const n of normalizedNotifs) hashes.set(`notif:${n.id}`, hashPersistedPayload(n));
 
     return {
       status: "ok",
@@ -512,11 +676,26 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
         institutions,
         users,
         groups,
-        memberships: (colMap.get("memberships") as GroupMembership[]) ?? [],
-        sprints: (colMap.get("sprints") as Sprint[]) ?? [],
-        stories: (colMap.get("stories") as Story[]) ?? [],
-        subtasks: (colMap.get("subtasks") as Subtask[]) ?? [],
-        artifacts: (colMap.get("artifacts") as SubtaskArtifact[]) ?? [],
+        memberships:
+          normalizedMems.length > 0
+            ? normalizedMems
+            : (colMap.get("memberships") as GroupMembership[]) ?? [],
+        sprints:
+          normalizedSprints.length > 0
+            ? normalizedSprints
+            : (colMap.get("sprints") as Sprint[]) ?? [],
+        stories:
+          normalizedStories.length > 0
+            ? normalizedStories
+            : (colMap.get("stories") as Story[]) ?? [],
+        subtasks:
+          normalizedSubtasks.length > 0
+            ? normalizedSubtasks
+            : (colMap.get("subtasks") as Subtask[]) ?? [],
+        artifacts:
+          normalizedArtifacts.length > 0
+            ? normalizedArtifacts
+            : (colMap.get("artifacts") as SubtaskArtifact[]) ?? [],
         standups:
           normalizedStandups.length > 0
             ? normalizedStandups
@@ -638,17 +817,14 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
       id: d.cacheKey.slice("prog:".length),
     }));
 
+    // Persist ONLY small admin/feedback collections in sf_collections;
+    // student & sprint entities use row-level normalized tables so 3,000+ concurrent writers never overwrite each other.
     const collectionPairs: Array<[string, unknown]> = [
-      ["memberships", state.memberships],
-      ["sprints", state.sprints],
-      ["stories", state.stories],
-      ["subtasks", state.subtasks],
-      ["artifacts", state.artifacts],
-      ["standups", state.standups],
       ["feedbacks", state.feedbacks],
-      ["notifications", state.notifications],
       ["instituteApplications", state.instituteApplications ?? []],
     ];
+
+    const storySprintMap = new Map(state.stories.map((st) => [st.id, st.sprintId]));
 
     const dirtyCollections = selectDirtyEntries(
       collectionPairs.map(([key, data]) => ({ cacheKey: `col:${key}`, item: data })),
@@ -657,6 +833,35 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
       ...d,
       id: d.cacheKey.slice("col:".length),
     }));
+
+    const dirtyMemberships = selectDirtyEntries(
+      state.memberships.map((m) => ({ cacheKey: `mem:${m.id}`, item: m })),
+      hashes
+    );
+    const dirtySprints = selectDirtyEntries(
+      state.sprints.map((sp) => ({ cacheKey: `sp:${sp.id}`, item: sp })),
+      hashes
+    );
+    const dirtyStories = selectDirtyEntries(
+      state.stories.map((st) => ({ cacheKey: `st:${st.id}`, item: st })),
+      hashes
+    );
+    const dirtySubtasks = selectDirtyEntries(
+      state.subtasks.map((sub) => ({ cacheKey: `sub:${sub.id}`, item: sub })),
+      hashes
+    );
+    const dirtyArtifacts = selectDirtyEntries(
+      state.artifacts.map((art) => ({ cacheKey: `art:${art.id}`, item: art })),
+      hashes
+    );
+    const dirtyStandups = selectDirtyEntries(
+      state.standups.map((st) => ({ cacheKey: `std:${st.id}`, item: st })),
+      hashes
+    );
+    const dirtyNotifs = selectDirtyEntries(
+      state.notifications.map((n) => ({ cacheKey: `notif:${n.id}`, item: n })),
+      hashes
+    );
 
     await Promise.all([
       runBatchKeyValueUpsert(pool, "sf_institutions", "id", dirtyInsts, hashes),
@@ -670,6 +875,127 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
         hashes
       ),
       runBatchKeyValueUpsert(pool, "sf_collections", "key", dirtyCollections, hashes),
+      (async () => {
+        for (const batch of chunkArray(dirtyMemberships)) {
+          await pool.query(
+            `INSERT INTO sf_memberships (id, group_id, user_id, data, updated_at)
+             SELECT i, gid, uid, d::jsonb, NOW()
+             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS t(i, gid, uid, d)
+             ON CONFLICT (id) DO UPDATE SET group_id = EXCLUDED.group_id, user_id = EXCLUDED.user_id, data = EXCLUDED.data, updated_at = NOW()`,
+            [
+              batch.map((b) => b.item.id),
+              batch.map((b) => b.item.groupId),
+              batch.map((b) => b.item.userId),
+              batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
+            ]
+          );
+          for (const row of batch) hashes.set(row.cacheKey, row.hash);
+        }
+      })(),
+      (async () => {
+        for (const batch of chunkArray(dirtySprints)) {
+          await pool.query(
+            `INSERT INTO sf_sprints (id, group_id, data, updated_at)
+             SELECT i, gid, d::jsonb, NOW()
+             FROM UNNEST($1::text[], $2::text[], $3::text[]) AS t(i, gid, d)
+             ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+            [
+              batch.map((b) => b.item.id),
+              batch.map((b) => b.item.groupId),
+              batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
+            ]
+          );
+          for (const row of batch) hashes.set(row.cacheKey, row.hash);
+        }
+      })(),
+      (async () => {
+        for (const batch of chunkArray(dirtyStories)) {
+          await pool.query(
+            `INSERT INTO sf_stories (id, sprint_id, data, updated_at)
+             SELECT i, sid, d::jsonb, NOW()
+             FROM UNNEST($1::text[], $2::text[], $3::text[]) AS t(i, sid, d)
+             ON CONFLICT (id) DO UPDATE SET sprint_id = EXCLUDED.sprint_id, data = EXCLUDED.data, updated_at = NOW()`,
+            [
+              batch.map((b) => b.item.id),
+              batch.map((b) => b.item.sprintId),
+              batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
+            ]
+          );
+          for (const row of batch) hashes.set(row.cacheKey, row.hash);
+        }
+      })(),
+      (async () => {
+        for (const batch of chunkArray(dirtySubtasks)) {
+          await pool.query(
+            `INSERT INTO sf_subtasks (id, sprint_id, story_id, data, updated_at)
+             SELECT i, spid, stid, d::jsonb, NOW()
+             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS t(i, spid, stid, d)
+             ON CONFLICT (id) DO UPDATE SET
+               sprint_id = CASE WHEN EXCLUDED.sprint_id <> '' THEN EXCLUDED.sprint_id ELSE sf_subtasks.sprint_id END,
+               story_id = EXCLUDED.story_id,
+               data = EXCLUDED.data,
+               updated_at = NOW()`,
+            [
+              batch.map((b) => b.item.id),
+              batch.map((b) => storySprintMap.get(b.item.storyId) ?? ""),
+              batch.map((b) => b.item.storyId),
+              batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
+            ]
+          );
+          for (const row of batch) hashes.set(row.cacheKey, row.hash);
+        }
+      })(),
+      (async () => {
+        for (const batch of chunkArray(dirtyArtifacts)) {
+          await pool.query(
+            `INSERT INTO sf_artifacts (id, subtask_id, data, created_at)
+             SELECT i, subid, d::jsonb, ts::timestamptz
+             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS t(i, subid, d, ts)
+             ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+            [
+              batch.map((b) => b.item.id),
+              batch.map((b) => b.item.subtaskId),
+              batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
+              batch.map((b) => b.item.createdAt),
+            ]
+          );
+          for (const row of batch) hashes.set(row.cacheKey, row.hash);
+        }
+      })(),
+      (async () => {
+        for (const batch of chunkArray(dirtyStandups)) {
+          await pool.query(
+            `INSERT INTO sf_standups (id, sprint_id, data, created_at)
+             SELECT i, spid, d::jsonb, ts::timestamptz
+             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS t(i, spid, d, ts)
+             ON CONFLICT (id) DO NOTHING`,
+            [
+              batch.map((b) => b.item.id),
+              batch.map((b) => b.item.sprintId),
+              batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
+              batch.map((b) => b.item.createdAt),
+            ]
+          );
+          for (const row of batch) hashes.set(row.cacheKey, row.hash);
+        }
+      })(),
+      (async () => {
+        for (const batch of chunkArray(dirtyNotifs)) {
+          await pool.query(
+            `INSERT INTO sf_notifications (id, user_id, data, created_at)
+             SELECT i, uid, d::jsonb, ts::timestamptz
+             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS t(i, uid, d, ts)
+             ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+            [
+              batch.map((b) => b.item.id),
+              batch.map((b) => b.item.userId),
+              batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
+              batch.map((b) => b.item.createdAt),
+            ]
+          );
+          for (const row of batch) hashes.set(row.cacheKey, row.hash);
+        }
+      })(),
     ]);
   } catch {
     // Non-fatal fallback
@@ -696,7 +1022,27 @@ export interface ScopedStudentSnapshot {
   memberships: GroupMembership[];
   group: Group | null;
   sprints: Sprint[];
+  stories: Story[];
+  subtasks: Subtask[];
   standups: Standup[];
+}
+
+export async function loadScopedUserByIdFromPostgres(userId: string): Promise<User | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_users WHERE id = $1 LIMIT 1`,
+      [userId]
+    );
+    if (res.rows.length === 0) return null;
+    const user = decryptAtRest<User>(res.rows[0].data);
+    getHashCache().set(`user:${user.id}`, hashPersistedPayload(user));
+    return user;
+  } catch {
+    return null;
+  }
 }
 
 export async function loadScopedUserByEmailFromPostgres(email: string): Promise<User | null> {
@@ -771,6 +1117,8 @@ export async function loadScopedStudentFromPostgres(
 
     let group: Group | null = null;
     let sprints: Sprint[] = [];
+    let stories: Story[] = [];
+    let subtasks: Subtask[] = [];
     let standups: Standup[] = [];
     const primaryGroupId = memberships[0]?.groupId;
     if (primaryGroupId) {
@@ -787,21 +1135,38 @@ export async function loadScopedStudentFromPostgres(
       ]);
       if (gRes.rows.length > 0) {
         group = decryptAtRest<Group>(gRes.rows[0].data);
+        hashes.set(`group:${group.id}`, hashPersistedPayload(group));
       }
       sprints = spRes.rows.map((r) => decryptAtRest<Sprint>(r.data));
+      for (const sp of sprints) hashes.set(`sp:${sp.id}`, hashPersistedPayload(sp));
       const allGroupMems = teamMemRes.rows.map((r) => decryptAtRest<GroupMembership>(r.data));
       for (const gm of allGroupMems) {
+        hashes.set(`mem:${gm.id}`, hashPersistedPayload(gm));
         if (!memberships.some((m) => m.id === gm.id)) {
           memberships.push(gm);
         }
       }
       const activeSprint = sprints.find((s) => s.status === "active") ?? sprints[0];
       if (activeSprint) {
-        const stRes = await pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_standups WHERE sprint_id = $1 ORDER BY created_at DESC LIMIT 80`,
-          [activeSprint.id]
-        );
+        const [stRes, storyRes, subRes] = await Promise.all([
+          pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_standups WHERE sprint_id = $1 ORDER BY created_at DESC LIMIT 80`,
+            [activeSprint.id]
+          ),
+          pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_stories WHERE sprint_id = $1`,
+            [activeSprint.id]
+          ),
+          pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_subtasks WHERE sprint_id = $1`,
+            [activeSprint.id]
+          ),
+        ]);
         standups = stRes.rows.map((r) => decryptAtRest<Standup>(r.data));
+        stories = storyRes.rows.map((r) => decryptAtRest<Story>(r.data));
+        subtasks = subRes.rows.map((r) => decryptAtRest<Subtask>(r.data));
+        for (const s of stories) hashes.set(`st:${s.id}`, hashPersistedPayload(s));
+        for (const sb of subtasks) hashes.set(`sub:${sb.id}`, hashPersistedPayload(sb));
       }
     }
 
@@ -814,6 +1179,8 @@ export async function loadScopedStudentFromPostgres(
       memberships,
       group,
       sprints,
+      stories,
+      subtasks,
       standups,
     };
   } catch {
@@ -959,6 +1326,201 @@ export async function loadScopedInstitutionFromPostgres(
       studentProgress,
       interviewRequests,
     };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadScopedNotificationsFromPostgres(
+  userId: string,
+  limit = 40
+): Promise<AppNotification[] | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const safeLimit = Math.min(Math.max(limit, 1), 100);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
+      [userId, safeLimit]
+    );
+    const notifs = res.rows.map((r) => decryptAtRest<AppNotification>(r.data));
+    const hashes = getHashCache();
+    for (const n of notifs) hashes.set(`notif:${n.id}`, hashPersistedPayload(n));
+    return notifs;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadScopedInstitutionOnlyFromPostgres(
+  institutionIdOrCode: string
+): Promise<Institution | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const instRes = await pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`);
+    const institutions = instRes.rows.map((r) => decryptAtRest<Institution>(r.data));
+    const target = institutions.find(
+      (i) =>
+        i.id === institutionIdOrCode ||
+        i.code.toUpperCase() === institutionIdOrCode.trim().toUpperCase()
+    );
+    if (!target) return null;
+    getHashCache().set(`inst:${target.id}`, hashPersistedPayload(target));
+    return target;
+  } catch {
+    return null;
+  }
+}
+
+export interface ScopedGroupBundle {
+  group: Group;
+  memberships: GroupMembership[];
+  users: User[];
+  sprints: Sprint[];
+  stories: Story[];
+  subtasks: Subtask[];
+  artifacts: SubtaskArtifact[];
+  standups: Standup[];
+}
+
+export async function loadScopedGroupBundleFromPostgres(
+  groupId: string
+): Promise<ScopedGroupBundle | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const [gRes, memRes, spRes] = await Promise.all([
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_groups WHERE id = $1 LIMIT 1`, [groupId]),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_memberships WHERE group_id = $1`, [groupId]),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_sprints WHERE group_id = $1`, [groupId]),
+    ]);
+    if (gRes.rows.length === 0) return null;
+    const hashes = getHashCache();
+    const group = decryptAtRest<Group>(gRes.rows[0].data);
+    hashes.set(`group:${group.id}`, hashPersistedPayload(group));
+    const memberships = memRes.rows.map((r) => decryptAtRest<GroupMembership>(r.data));
+    const sprints = spRes.rows.map((r) => decryptAtRest<Sprint>(r.data));
+    for (const m of memberships) hashes.set(`mem:${m.id}`, hashPersistedPayload(m));
+    for (const sp of sprints) hashes.set(`sp:${sp.id}`, hashPersistedPayload(sp));
+
+    const memberIds = Array.from(new Set(memberships.map((m) => m.userId)));
+    const activeSprint = sprints.find((s) => s.status === "active") ?? sprints[0];
+
+    const [usersRes, storyRes, subRes, standupRes] = await Promise.all([
+      memberIds.length > 0
+        ? pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_users WHERE id = ANY($1::text[])`,
+            [memberIds]
+          )
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
+      activeSprint
+        ? pool.query<{ data: unknown }>(`SELECT data FROM sf_stories WHERE sprint_id = $1`, [
+            activeSprint.id,
+          ])
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
+      activeSprint
+        ? pool.query<{ data: unknown }>(`SELECT data FROM sf_subtasks WHERE sprint_id = $1`, [
+            activeSprint.id,
+          ])
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
+      activeSprint
+        ? pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_standups WHERE sprint_id = $1 ORDER BY created_at DESC LIMIT 80`,
+            [activeSprint.id]
+          )
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
+    ]);
+
+    const users = usersRes.rows.map((r) => decryptAtRest<User>(r.data));
+    const stories = storyRes.rows.map((r) => decryptAtRest<Story>(r.data));
+    const subtasks = subRes.rows.map((r) => decryptAtRest<Subtask>(r.data));
+    const standups = standupRes.rows.map((r) => decryptAtRest<Standup>(r.data));
+    for (const u of users) hashes.set(`user:${u.id}`, hashPersistedPayload(u));
+    for (const st of stories) hashes.set(`st:${st.id}`, hashPersistedPayload(st));
+    for (const sb of subtasks) hashes.set(`sub:${sb.id}`, hashPersistedPayload(sb));
+
+    const subtaskIds = subtasks.map((s) => s.id);
+    const artRes =
+      subtaskIds.length > 0
+        ? await pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_artifacts WHERE subtask_id = ANY($1::text[]) ORDER BY created_at DESC LIMIT 100`,
+            [subtaskIds]
+          )
+        : { rows: [] as Array<{ data: unknown }> };
+    const artifacts = artRes.rows.map((r) => decryptAtRest<SubtaskArtifact>(r.data));
+    for (const a of artifacts) hashes.set(`art:${a.id}`, hashPersistedPayload(a));
+
+    return { group, memberships, users, sprints, stories, subtasks, artifacts, standups };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadScopedGroupsSummaryFromPostgres(): Promise<{
+  groups: Group[];
+  institutions: Institution[];
+} | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const [gRes, instRes] = await Promise.all([
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_groups`),
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`),
+    ]);
+    const groups = gRes.rows.map((r) => decryptAtRest<Group>(r.data));
+    const institutions = instRes.rows.map((r) => decryptAtRest<Institution>(r.data));
+    const hashes = getHashCache();
+    for (const g of groups) hashes.set(`group:${g.id}`, hashPersistedPayload(g));
+    for (const inst of institutions) hashes.set(`inst:${inst.id}`, hashPersistedPayload(inst));
+    return { groups, institutions };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadScopedSubtaskContextFromPostgres(
+  target: { subtaskId?: string; storyId?: string }
+): Promise<ScopedGroupBundle | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    let sprintId: string | null = null;
+    if (target.subtaskId) {
+      const subRes = await pool.query<{ sprint_id: string; story_id: string }>(
+        `SELECT sprint_id, story_id FROM sf_subtasks WHERE id = $1 LIMIT 1`,
+        [target.subtaskId]
+      );
+      if (subRes.rows.length > 0) {
+        sprintId = subRes.rows[0].sprint_id || null;
+        if (!sprintId && subRes.rows[0].story_id) {
+          const stRes = await pool.query<{ sprint_id: string }>(
+            `SELECT sprint_id FROM sf_stories WHERE id = $1 LIMIT 1`,
+            [subRes.rows[0].story_id]
+          );
+          sprintId = stRes.rows[0]?.sprint_id ?? null;
+        }
+      }
+    } else if (target.storyId) {
+      const stRes = await pool.query<{ sprint_id: string }>(
+        `SELECT sprint_id FROM sf_stories WHERE id = $1 LIMIT 1`,
+        [target.storyId]
+      );
+      sprintId = stRes.rows[0]?.sprint_id ?? null;
+    }
+    if (!sprintId) return null;
+    const spRes = await pool.query<{ group_id: string }>(
+      `SELECT group_id FROM sf_sprints WHERE id = $1 LIMIT 1`,
+      [sprintId]
+    );
+    const groupId = spRes.rows[0]?.group_id;
+    if (!groupId) return null;
+    return await loadScopedGroupBundleFromPostgres(groupId);
   } catch {
     return null;
   }

@@ -26,6 +26,7 @@ import {
   type SprintFlowStep,
   type SquadFlowArtifactItem,
 } from "../../domain/sprint-flow";
+import { ROLE_CAREER_GUIDES } from "../../domain/role-guides";
 import type { RoleDefinition, RoleId, StudentProgress, User } from "../../domain/types";
 
 interface DailyWorkspaceFlowPayload {
@@ -44,10 +45,19 @@ export default function SprintDeliveryFlowPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [stageFilter, setStageFilter] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
   const [selectedRoleId, setSelectedRoleId] = useState<RoleId | null>(null);
+  const [viewMode, setViewMode] = useState<"pipeline" | "roles">("pipeline");
 
   useScreenReady(Boolean(data || loadError), "Loading Sprint Delivery Flow...");
 
   useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("view") === "roles") {
+        setViewMode("roles");
+      }
+    } catch {
+      // ignore URL search error
+    }
     void fetch("/api/daily")
       .then(async (r) => {
         if (r.status === 401 || r.status === 403) {
@@ -168,17 +178,179 @@ export default function SprintDeliveryFlowPage() {
                 </Mark>
               )}
             </div>
-            <BackButton fallbackHref="/workspace" label="Back to Work" variant="primary" />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "pipeline" ? "primary" : "default"}
+                onClick={() => setViewMode("pipeline")}
+                className="!h-8 text-xs"
+              >
+                <GitBranch className="h-3.5 w-3.5 shrink-0" />
+                Sprint Pipeline
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "roles" ? "primary" : "default"}
+                onClick={() => setViewMode("roles")}
+                className="!h-8 text-xs"
+              >
+                <Briefcase className="h-3.5 w-3.5 shrink-0" />
+                14 Roles Career Guide
+              </Button>
+              <BackButton fallbackHref="/workspace" label="Back to Work" variant="default" />
+            </div>
           </div>
           <h1 className="display text-2xl sm:text-3xl flex items-center gap-2">
             <GitBranch className="h-6 w-6 sm:h-7 sm:w-7 shrink-0" />
-            <span>Sprint Delivery Flow · Idea to Production</span>
+            <span>
+              {viewMode === "roles"
+                ? "14 IT Company Roles · Skills, Impact & Career Guide"
+                : "Sprint Delivery Flow · Idea to Production"}
+            </span>
           </h1>
           <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] leading-relaxed">
-            Watch how <strong>{data.projectTrack.name}</strong> travels through all 14 real company
-            roles—from Product Owner requirements to Backend/Frontend code, QA testing, and live DevOps delivery.
+            {viewMode === "roles"
+              ? "Understand what every single role in a real tech team does day-to-day, why the company depends on them, and the exact skills & interview topics to land that job."
+              : (
+                <>
+                  Watch how <strong>{data.projectTrack.name}</strong> travels through all 14 real company
+                  roles—from Product Owner requirements to Backend/Frontend code, QA testing, and live DevOps delivery.
+                </>
+              )}
           </p>
         </Card>
+
+        {viewMode === "roles" ? (() => {
+          const guide = ROLE_CAREER_GUIDES[activeStep.roleId];
+          return (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-5 min-w-0 space-y-2">
+                <Card className="p-3.5 sm:p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>All 14 IT MNC Roles (Click to Explore)</Label>
+                    <Mark color="surface">14/14 Roles</Mark>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                    {steps.map((step) => {
+                      const isSel = activeStep.roleId === step.roleId;
+                      const isMine = step.relationToStudent === "current";
+                      const g = ROLE_CAREER_GUIDES[step.roleId];
+                      return (
+                        <button
+                          key={step.roleId}
+                          type="button"
+                          onClick={() => setSelectedRoleId(step.roleId)}
+                          className={`w-full text-left rounded-[var(--r)] border-2 p-2.5 sm:p-3 transition-all ${
+                            isSel
+                              ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh)] ring-2 ring-[var(--accent)]"
+                              : isMine
+                                ? "border-[var(--ink)] bg-[var(--yellow)]/30 hover:bg-[var(--surface)]"
+                                : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold text-xs sm:text-sm truncate">
+                              {step.stepNumber}. {step.roleDef.name}
+                            </span>
+                            <Mark color={step.roleDef.color}>{step.roleDef.shortLabel}</Mark>
+                          </div>
+                          <p className="text-[11px] text-[var(--ink-2)] mt-1 line-clamp-1">
+                            {g.headline}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Card>
+              </div>
+
+              <div className="lg:col-span-7 min-w-0 lg:sticky lg:top-[76px]">
+                <Card variant="accent" accentColor="surface" className="p-4 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Mark color="yellow">
+                      Step {activeStep.stepNumber}/14 · {guide.stageGroup}
+                    </Mark>
+                    <Mark color={activeStep.roleDef.color}>{guide.careerPaths}</Mark>
+                  </div>
+
+                  <div>
+                    <h2 className="headline text-xl sm:text-2xl">{activeStep.roleDef.name}</h2>
+                    <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] mt-1">
+                      {guide.headline}
+                    </p>
+                  </div>
+
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 space-y-1.5">
+                    <Label>1. What This Role Actually Does Day-to-Day</Label>
+                    <ul className="list-disc pl-4 space-y-1 text-xs font-medium text-[var(--ink)]">
+                      {guide.dayToDay.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)]/25 p-3.5 space-y-1">
+                      <Label>2. Company &amp; Product Impact</Label>
+                      <p className="font-medium text-[var(--ink)] leading-relaxed">
+                        {guide.businessImpact}
+                      </p>
+                    </div>
+                    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--coral)]/20 p-3.5 space-y-1">
+                      <Label>What Breaks If Missing</Label>
+                      <p className="font-medium text-[var(--ink)] leading-relaxed">
+                        {guide.whatBreaksIfSkipped}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 space-y-2">
+                    <Label>3. Skills &amp; Tools You Must Learn to Get This Job</Label>
+                    <ul className="list-disc pl-4 space-y-1 text-xs font-semibold text-[var(--ink)]">
+                      {guide.mustLearnSkills.map((sk) => (
+                        <li key={sk}>{sk}</li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {guide.toolsUsed.map((tool) => (
+                        <Mark key={tool} color="surface">
+                          {tool}
+                        </Mark>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#161B22] text-[#E6EDF3] p-3.5 space-y-1.5">
+                    <Label className="text-[#58A6FF]">4. Top Interview Questions for This Role</Label>
+                    <ol className="list-decimal pl-4 space-y-1 text-xs text-[#E6EDF3]">
+                      {guide.interviewFocus.map((q) => (
+                        <li key={q}>{q}</li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <Link href={guide.learnHref} className="btn press btn-primary !h-9 text-xs justify-center">
+                      <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                      Study Role Track
+                    </Link>
+                    <Link href={guide.toolHref} className="btn press !h-9 text-xs justify-center">
+                      <Wrench className="h-3.5 w-3.5 shrink-0" />
+                      Open Role Tool
+                    </Link>
+                    <Link href="/playground" className="btn press !h-9 text-xs justify-center">
+                      <Briefcase className="h-3.5 w-3.5 shrink-0" />
+                      Interview Coding
+                    </Link>
+                  </div>
+                </Card>
+              </div>
+            </div>
+          );
+        })() : (
+        <>
 
         {/* Sticky Stage Filter & Walkthrough Controls (Mobile, Tablet & Desktop) */}
         <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
@@ -490,6 +662,8 @@ export default function SprintDeliveryFlowPage() {
             </Card>
           </div>
         </div>
+        </>
+        )}
       </div>
     </AppShell>
   );

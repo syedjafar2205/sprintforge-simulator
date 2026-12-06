@@ -11,7 +11,10 @@ import {
   findGroupByInviteCode,
   flushPendingPgWrites,
   getGroupWorkspace,
+  hydrateGroupBundleFromPostgres,
+  hydrateGroupsSummaryFromPostgres,
   hydrateStoreFromPostgres,
+  hydrateUserByIdFromPostgres,
   joinGroupWithRole,
   listGroups,
   listUsers,
@@ -30,13 +33,29 @@ function toPublicTeammateSummary(u: User) {
 }
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId");
+  if (groupId) {
+    const [scopedGroupOk, scopedUser] = await Promise.all([
+      hydrateGroupBundleFromPostgres(groupId),
+      session.type === "student" ? hydrateUserByIdFromPostgres(session.id) : Promise.resolve(null),
+    ]);
+    if (!scopedGroupOk || (session.type === "student" && !scopedUser)) {
+      await hydrateStoreFromPostgres();
+    }
+  } else {
+    const [summaryOk, scopedUser] = await Promise.all([
+      hydrateGroupsSummaryFromPostgres(),
+      session.type === "student" ? hydrateUserByIdFromPostgres(session.id) : Promise.resolve(null),
+    ]);
+    if (!summaryOk || (session.type === "student" && !scopedUser)) {
+      await hydrateStoreFromPostgres();
+    }
+  }
   const caller =
     session.type === "student"
       ? listUsers().find((u) => u.id === session.id)
@@ -88,7 +107,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
@@ -105,6 +123,16 @@ export async function POST(request: Request) {
       userId?: string;
       roleId?: RoleId;
     };
+
+    if (body.action === "join" && body.groupId) {
+      const ok = await hydrateGroupBundleFromPostgres(body.groupId);
+      if (!ok) await hydrateStoreFromPostgres();
+    } else if (body.action === "join_by_invite") {
+      const ok = await hydrateGroupsSummaryFromPostgres();
+      if (!ok) await hydrateStoreFromPostgres();
+    } else {
+      await hydrateStoreFromPostgres();
+    }
 
     if (body.action === "create") {
       if (!body.name) {
@@ -125,6 +153,7 @@ export async function POST(request: Request) {
         githubRepoUrl: repoUrl,
         isOpenTeam: body.isOpenTeam ?? false,
       });
+      await flushPendingPgWrites();
       return NextResponse.json(created, { status: 201 });
     }
 

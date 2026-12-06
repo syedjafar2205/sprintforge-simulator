@@ -16,6 +16,7 @@ import {
 import { AppShell } from "../../components/jellykit/AppShell";
 import { BackButton } from "../../components/jellykit/BackButton";
 import { CodeEditorBox } from "../../components/jellykit/CodeEditorBox";
+import { InterviewBankPanel } from "../../components/playground/InterviewBankPanel";
 import { useScreenReady } from "../../components/jellykit/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/jellykit/ui";
 import {
@@ -31,7 +32,7 @@ import {
   parseOaJudgeOutput,
   type OaJudgeOutcome,
 } from "../../domain/oa-judge";
-import type { OaChallengeResult } from "../../domain/types";
+import type { InterviewBankAttempt, OaChallengeResult } from "../../domain/types";
 
 type PlaygroundLang = "python" | "js" | "sql" | "html";
 
@@ -139,6 +140,10 @@ export default function ZeroInstallPlaygroundPage() {
   const [snippetTitle, setSnippetTitle] = useState("");
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
   const [oaMode, setOaMode] = useState(false);
+  const [bankMode, setBankMode] = useState(false);
+  const [interviewBankAttempts, setInterviewBankAttempts] = useState<
+    Record<string, InterviewBankAttempt>
+  >({});
   const [oaLangFilter, setOaLangFilter] = useState<"all" | "js" | "python" | "sql">("all");
   const [selectedOaId, setSelectedOaId] = useState(OA_CHALLENGES[0].id);
   const [oaCodeById, setOaCodeById] = useState<Record<string, string>>(() =>
@@ -154,6 +159,15 @@ export default function ZeroInstallPlaygroundPage() {
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
 
   useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("tab") === "interview60") {
+        setBankMode(true);
+        setOaMode(false);
+      }
+    } catch {
+      // ignore URL search error
+    }
     void Promise.all([
       fetch("/api/daily").then(async (r) => {
         if (r.status === 401 || r.status === 403) {
@@ -166,7 +180,7 @@ export default function ZeroInstallPlaygroundPage() {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ])
-      .then(([dailyData, t]: [{ user?: { id?: string } } | null, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[] } } | null]) => {
+      .then(([dailyData, t]: [{ user?: { id?: string } } | null, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[]; interviewBankAttempts?: Record<string, InterviewBankAttempt> } } | null]) => {
         const uid = dailyData?.user?.id || "anon";
         setUserIdScope(uid);
 
@@ -198,6 +212,23 @@ export default function ZeroInstallPlaygroundPage() {
         if (cloudOa.length > 0) {
           setOaResults(cloudOa);
         }
+        let localAttempts: Record<string, InterviewBankAttempt> = {};
+        try {
+          const rawAtt = localStorage.getItem(`roleloop_pg_bank_${uid}`);
+          if (rawAtt) {
+            const parsed = JSON.parse(rawAtt) as Record<string, InterviewBankAttempt>;
+            if (parsed && typeof parsed === "object") localAttempts = parsed;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        const cloudAttempts =
+          t?.workspace?.interviewBankAttempts &&
+          typeof t.workspace.interviewBankAttempts === "object"
+            ? t.workspace.interviewBankAttempts
+            : {};
+        const mergedAttempts = { ...localAttempts, ...cloudAttempts };
+        setInterviewBankAttempts(mergedAttempts);
         const cloudSnippets = Array.isArray(t?.workspace?.playgroundSnippets)
           ? t!.workspace!.playgroundSnippets!
           : [];
@@ -442,14 +473,15 @@ export default function ZeroInstallPlaygroundPage() {
 
         {/* Sticky Runtime & OA Judge Switcher Bar (Pinned under 56px navbar on Mobile, Tablet & Desktop) */}
         <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 sm:gap-2">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2">
           {(["python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
             <Button
               key={k}
-              variant={!oaMode && lang === k ? "primary" : "default"}
+              variant={!oaMode && !bankMode && lang === k ? "primary" : "default"}
               className="w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
               onClick={() => {
                 setOaMode(false);
+                setBankMode(false);
                 setLang(k);
                 setOutput(null);
                 setOaOutcome(null);
@@ -459,10 +491,11 @@ export default function ZeroInstallPlaygroundPage() {
             </Button>
           ))}
           <Button
-            variant={oaMode ? "accent" : "default"}
+            variant={oaMode && !bankMode ? "accent" : "default"}
             accentColor="acid"
-            className="col-span-2 lg:col-span-1 w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
+            className="w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
             onClick={() => {
+              setBankMode(false);
               setOaMode((v) => !v);
               setLang(activeChallenge.lang);
               setOutput(null);
@@ -475,8 +508,50 @@ export default function ZeroInstallPlaygroundPage() {
               {OA_CHALLENGES.length})
             </span>
           </Button>
+          <Button
+            variant={bankMode ? "accent" : "default"}
+            accentColor="lavender"
+            className="w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
+            onClick={() => {
+              setOaMode(false);
+              setBankMode((v) => !v);
+              setOutput(null);
+              setOaOutcome(null);
+            }}
+          >
+            <Code2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="truncate">
+              60 Interview Qs ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/60)
+            </span>
+          </Button>
           </div>
         </div>
+
+        {bankMode ? (
+          <InterviewBankPanel
+            attempts={interviewBankAttempts}
+            onUpdateAttempts={(next) => {
+              setInterviewBankAttempts(next);
+              try {
+                localStorage.setItem(
+                  `roleloop_pg_bank_${userIdScope}`,
+                  JSON.stringify(next)
+                );
+              } catch {
+                // ignore storage errors
+              }
+              void fetch("/api/tools/state", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "save_state",
+                  patch: { interviewBankAttempts: next },
+                }),
+              }).catch(() => {});
+            }}
+          />
+        ) : (
+        <>
 
         {oaMode && (
           <Card variant="accent" accentColor="yellow" className="p-4 space-y-3">
@@ -810,6 +885,8 @@ export default function ZeroInstallPlaygroundPage() {
             </Card>
           </div>
         </div>
+        </>
+        )}
       </div>
     </AppShell>
   );

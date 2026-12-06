@@ -21,6 +21,7 @@ import { runHiddenUnitTestsAsync } from "../../domain/code-runner";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
 import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
 import { PeerReviewsCard } from "../../components/workspace/PeerReviewsCard";
+import { PlacementFastTrackCard } from "../../components/workspace/PlacementFastTrackCard";
 import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
 import { StandupPanel } from "../../components/workspace/StandupPanel";
 import type {
@@ -622,6 +623,14 @@ function StrictRoleDailyWorkspaceContent() {
                 </div>
               )}
             </Card>
+
+            <PlacementFastTrackCard
+              userId={user.id}
+              projectNumber={progress.projectNumber}
+              graduationYear={user.graduationYear}
+              academicStage={user.academicStage}
+              onFastTracked={loadWorkspace}
+            />
 
             {/* Sticky 4-Tab Workspace Mode Dock (pinned beneath 56px navbar on Mobile, Tablet & Desktop) */}
             <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">

@@ -156,6 +156,38 @@ export function buildRichAcademyTopic(
   };
 }
 
+export const PHASE_NAMES_1_TO_15 = [
+  "Phase 1: Core Foundations",
+  "Phase 2: Control Flow & Logic",
+  "Phase 3: Modeling & Structure",
+  "Phase 4: Data & Collections",
+  "Phase 5: Error & Edge Handling",
+  "Phase 6: APIs & Integration",
+  "Phase 7: Storage & Performance",
+  "Phase 8: Automated Testing",
+  "Phase 9: Security & Scale",
+  "Phase 10: Production & Interviews",
+  "Phase 11: Internals & Memory",
+  "Phase 12: Concurrency & Async",
+  "Phase 13: Advanced Patterns",
+  "Phase 14: Observability & Tuning",
+  "Phase 15: Senior Architecture & Drills",
+];
+
+export function buildRichTrackPhases(
+  trackId: Exclude<AcademyTrackId, "java">,
+  domainLabel: string,
+  phasesData: RichLessonSeed[][]
+): AcademyPhase[] {
+  return phasesData.map((topics, pIdx) => ({
+    phaseNumber: pIdx + 1,
+    title: PHASE_NAMES_1_TO_15[pIdx] ?? `Phase ${pIdx + 1}: Deep Mastery`,
+    topics: topics.map((seed, tIdx) =>
+      buildRichAcademyTopic(trackId, domainLabel, pIdx, tIdx, seed)
+    ),
+  }));
+}
+
 export interface PhaseCheckQuestion {
   id: string;
   prompt: string;

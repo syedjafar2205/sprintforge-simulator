@@ -84,6 +84,13 @@ export default async function PortfolioPage({
                     OA Hidden Tests: {portfolio.oaPassedCount}/{OA_CHALLENGES.length} Passed
                   </Mark>
                 )}
+                {(portfolio.interviewBankStats.independentSolves > 0 ||
+                  portfolio.interviewBankStats.guidedPracticeSolves > 0) && (
+                  <Mark color="acid">
+                    60-Q Bank: {portfolio.interviewBankStats.independentSolves} Independent ·{" "}
+                    {portfolio.interviewBankStats.guidedPracticeSolves} Guided
+                  </Mark>
+                )}
               </div>
               <h1 className="display text-3xl sm:text-4xl">
                 {portfolio.user.name}

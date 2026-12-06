@@ -24,7 +24,11 @@ import {
 } from "../../../repositories/auth-state";
 import {
   flagPasswordResetRequest,
+  flushPendingPgWrites,
+  hydrateInstitutionOnlyFromPostgres,
   hydrateStoreFromPostgres,
+  hydrateUserByEmailFromPostgres,
+  hydrateUserByIdFromPostgres,
   listInstitutions,
   listUsers,
   loginInstitute,
@@ -60,7 +64,6 @@ function stripInstPassword(inst: Institution): Omit<Institution, "adminPasswordH
  * Returns ONLY the caller's verified session identity (no public user enumeration).
  */
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const githubOAuthEnabled = Boolean(
     process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
   );
@@ -70,7 +73,11 @@ export async function GET(request: Request) {
   }
 
   if (session.type === "student") {
-    const user = listUsers().find((u) => u.id === session.id);
+    let user = await hydrateUserByIdFromPostgres(session.id);
+    if (!user) {
+      await hydrateStoreFromPostgres();
+      user = listUsers().find((u) => u.id === session.id) ?? null;
+    }
     if (!user) {
       const res = NextResponse.json({ authenticated: false, githubOAuthEnabled });
       res.cookies.delete("sprintforge_session");
@@ -85,7 +92,11 @@ export async function GET(request: Request) {
   }
 
   if (session.type === "institute") {
-    const institution = listInstitutions().find((i) => i.id === session.id);
+    let institution = await hydrateInstitutionOnlyFromPostgres(session.id);
+    if (!institution) {
+      await hydrateStoreFromPostgres();
+      institution = listInstitutions().find((i) => i.id === session.id) ?? null;
+    }
     if (!institution) {
       const res = NextResponse.json({ authenticated: false, githubOAuthEnabled });
       res.cookies.delete("sprintforge_session");
@@ -107,7 +118,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     "local-client";
@@ -195,7 +205,11 @@ export async function POST(request: Request) {
         );
       }
       const targetId = body.userId === "u-real-demo" ? "u-real-demo" : "u-fe-1";
-      const demo = listUsers().find((u) => u.id === targetId);
+      let demo = await hydrateUserByIdFromPostgres(targetId);
+      if (!demo) {
+        await hydrateStoreFromPostgres();
+        demo = listUsers().find((u) => u.id === targetId) ?? null;
+      }
       if (!demo) {
         return NextResponse.json({ error: "Demo account not found" }, { status: 404 });
       }
@@ -242,6 +256,7 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "forgot_password_request") {
+      await hydrateStoreFromPostgres();
       if (!body.email || !body.email.includes("@")) {
         return NextResponse.json({ error: "Valid email is required" }, { status: 400 });
       }
@@ -284,6 +299,7 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "forgot_password_confirm") {
+      await hydrateStoreFromPostgres();
       if (!body.email || !body.otp || !body.newPassword) {
         return NextResponse.json(
           { error: "Email, 6-digit code, and new password are required" },
@@ -312,6 +328,7 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "register_student") {
+      await hydrateStoreFromPostgres();
       if (
         !body.name ||
         !body.email ||
@@ -344,6 +361,7 @@ export async function POST(request: Request) {
         githubUsername: body.githubUsername,
         password: body.password,
       });
+      await flushPendingPgWrites();
       void sendRoleLoopEmail({
         to: result.user.email,
         subject: "Welcome to RoleLoop!",
@@ -379,6 +397,10 @@ export async function POST(request: Request) {
           { status: 429 }
         );
       }
+      const foundByEmail = await hydrateUserByEmailFromPostgres(body.email);
+      if (!foundByEmail) {
+        await hydrateStoreFromPostgres();
+      }
       try {
         const user = loginStudent(body.email, body.password);
         await clearPersistedFailedLogins(body.email);
@@ -396,6 +418,7 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "apply_institute") {
+      await hydrateStoreFromPostgres();
       if (!body.institutionName || !body.adminEmail) {
         return NextResponse.json(
           { error: "College name and official admin email are required" },
@@ -429,6 +452,10 @@ export async function POST(request: Request) {
           { error: "Institution code, admin email, and admin password are required" },
           { status: 400 }
         );
+      }
+      const instFound = await hydrateInstitutionOnlyFromPostgres(body.institutionCode);
+      if (!instFound) {
+        await hydrateStoreFromPostgres();
       }
       const lockKey = `inst:${body.institutionCode.toUpperCase()}:${body.adminEmail.toLowerCase()}`;
       if (await isPersistedAccountLocked(lockKey)) {

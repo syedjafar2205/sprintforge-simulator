@@ -713,3 +713,33 @@ export function submitStudentDailyWork(
     },
   };
 }
+
+/**
+ * Lets 3rd/4th-year or fast-track students skip repetitive Easy basics
+ * once they pass the 5-question Diagnostic Check, jumping forward cleanly
+ * to Project 11 (Intermediate) or Project 41 (Advanced) without ever downgrading.
+ */
+export function applyPlacementFastTrack(
+  progress: StudentProgress,
+  targetProjectNumber: 11 | 41,
+  diagnosticScore: number,
+  preferredTechStack?: string
+): StudentProgress {
+  const effectiveProject = Math.max(progress.projectNumber, targetProjectNumber);
+  const roleId = getRoleForProject(progress.baseRoleIndex, effectiveProject);
+  return {
+    ...progress,
+    projectNumber: effectiveProject,
+    sprintNumber: effectiveProject > progress.projectNumber ? 1 : progress.sprintNumber,
+    roleId,
+    demoDayOffset: 0,
+    tasks: buildSprintDailyTasks(
+      effectiveProject,
+      effectiveProject > progress.projectNumber ? 1 : progress.sprintNumber,
+      roleId
+    ),
+    fastTrackedFromProject: progress.fastTrackedFromProject ?? progress.projectNumber,
+    placementDiagnosticScore: diagnosticScore,
+    preferredTechStack: preferredTechStack ?? progress.preferredTechStack,
+  };
+}

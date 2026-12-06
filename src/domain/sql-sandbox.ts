@@ -80,6 +80,11 @@ function resolveColValue(row: SqlRow, colRef: string): CellVal {
 
 function evalWhere(row: SqlRow, whereRaw?: string): boolean {
   if (!whereRaw) return true;
+  if (/\s+AND\s+/i.test(whereRaw)) {
+    return whereRaw
+      .split(/\s+AND\s+/i)
+      .every((part) => evalWhere(row, part.trim()));
+  }
   const nullMatch = whereRaw
     .trim()
     .match(/^([\w.]+)\s+IS\s+(NOT\s+)?NULL$/i);
@@ -176,14 +181,17 @@ function applyStatement(
 ):
   | { ok: true; mutated: boolean; result: SqlExecutionResult }
   | { ok: false; error: string; latency: string; columns: string[]; rows: SqlRow[] } {
-  // 1. CREATE INDEX
+  // 1. CREATE INDEX (supports single or multi-column composite indexes & UNIQUE)
   const createIdx = stmt.match(
-    /^CREATE\s+INDEX\s+\w+\s+ON\s+(\w+)\s*\(\s*(\w+)\s*\)$/i
+    /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+\w+\s+ON\s+(\w+)\s*\(\s*([^)]+)\s*\)$/i
   );
   if (createIdx) {
     const tableName = createIdx[1].toLowerCase();
-    const colName = createIdx[2].toLowerCase();
-    if (!tables[tableName]) {
+    const cols = createIdx[2]
+      .split(",")
+      .map((c) => c.trim().toLowerCase())
+      .filter(Boolean);
+    if (!tables[tableName] || cols.length === 0) {
       return {
         ok: false,
         error: `Table "${tableName}" does not exist.`,
@@ -192,16 +200,19 @@ function applyStatement(
         rows: [],
       };
     }
-    tables[tableName].indexes.add(colName);
+    for (const c of cols) {
+      tables[tableName].indexes.add(c);
+    }
+    const colList = cols.join(", ");
     return {
       ok: true,
       mutated: true,
       result: {
         ok: true,
-        plan: `Index created on ${tableName}(${colName})`,
+        plan: `Index created on ${tableName}(${colList})`,
         latency: "2.1 ms",
         columns: ["status"],
-        rows: [{ status: `INDEX ${tableName}(${colName}) CREATED` }],
+        rows: [{ status: `INDEX ${tableName}(${colList}) CREATED` }],
       },
     };
   }
@@ -349,9 +360,9 @@ function applyStatement(
     };
   }
 
-  // 6. SELECT (supports INNER/LEFT JOIN, WHERE, GROUP BY + COUNT/SUM/AVG/MIN/MAX, ORDER BY, LIMIT)
+  // 6. SELECT (supports INNER/LEFT JOIN with ON AND, WHERE, GROUP BY + HAVING, ORDER BY multi-col, LIMIT)
   const selectMatch = stmt.match(
-    /^(?:EXPLAIN\s+(?:ANALYZE\s+)?)?SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?(?:\s+(INNER|LEFT)\s+JOIN\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?\s+ON\s+([\w.]+)\s*=\s*([\w.]+))?(?:\s+WHERE\s+(.+?))?(?:\s+GROUP\s+BY\s+([\w.,\s]+?))?(?:\s+ORDER\s+BY\s+([\w.]+)(?:\s+(ASC|DESC))?)?(?:\s+LIMIT\s+(\d+))?$/i
+    /^(?:EXPLAIN\s+(?:ANALYZE\s+)?)?SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?(?:\s+(INNER|LEFT)\s+JOIN\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?\s+ON\s+([\w.]+)\s*=\s*([\w.]+)(?:\s+AND\s+(.+?))?)?(?:\s+WHERE\s+(.+?))?(?:\s+GROUP\s+BY\s+([\w.,\s]+?))?(?:\s+HAVING\s+(.+?))?(?:\s+ORDER\s+BY\s+([\w.,\s]+?))?(?:\s+LIMIT\s+(\d+))?$/i
   );
   if (selectMatch) {
     const colsRaw = selectMatch[1].trim();
@@ -362,11 +373,12 @@ function applyStatement(
     const rightAlias = selectMatch[6]?.toLowerCase() ?? rightName;
     const joinLeftExpr = selectMatch[7]?.toLowerCase();
     const joinRightExpr = selectMatch[8]?.toLowerCase();
-    const whereClause = selectMatch[9]?.trim();
-    const groupByRaw = selectMatch[10]?.trim();
-    const orderByCol = selectMatch[11]?.toLowerCase();
-    const orderDir = selectMatch[12]?.toUpperCase() === "DESC" ? -1 : 1;
-    const limit = selectMatch[13] ? Number(selectMatch[13]) : 50;
+    const joinExtraAnd = selectMatch[9]?.trim();
+    const whereClause = selectMatch[10]?.trim();
+    const groupByRaw = selectMatch[11]?.trim();
+    const havingClause = selectMatch[12]?.trim();
+    const orderByRaw = selectMatch[13]?.trim();
+    const limit = selectMatch[14] ? Number(selectMatch[14]) : 50;
 
     const leftTable = tables[leftName];
     if (!leftTable) {
@@ -410,7 +422,10 @@ function applyStatement(
             scoped[`${rightName}.${k}`] = v;
             scoped[`${rightAlias}.${k}`] = v;
           }
-          if (String(resolveColValue(scoped, joinLeftExpr)) === String(resolveColValue(scoped, joinRightExpr))) {
+          const keysMatch =
+            String(resolveColValue(scoped, joinLeftExpr)) ===
+            String(resolveColValue(scoped, joinRightExpr));
+          if (keysMatch && (!joinExtraAnd || evalWhere(scoped, joinExtraAnd))) {
             matchedAny = true;
             combinedRows.push(scoped);
           }
@@ -504,7 +519,27 @@ function applyStatement(
             aggRow[outKey] = bucket[0] ? resolveColValue(bucket[0], expr) : "NULL";
           }
         });
-        outputRows.push(aggRow);
+        let keepGroup = true;
+        if (havingClause) {
+          const cntM = havingClause.match(/^COUNT\(\s*\*\s*\)\s*(>=|<=|!=|<>|=|>|<)\s*(\d+)$/i);
+          if (cntM) {
+            const cmp = cntM[1];
+            const rhs = Number(cntM[2]);
+            const lhs = bucket.length;
+            keepGroup =
+              cmp === ">" ? lhs > rhs :
+              cmp === ">=" ? lhs >= rhs :
+              cmp === "<" ? lhs < rhs :
+              cmp === "<=" ? lhs <= rhs :
+              cmp === "=" ? lhs === rhs :
+              lhs !== rhs;
+          } else {
+            keepGroup = evalWhere(aggRow, havingClause);
+          }
+        }
+        if (keepGroup) {
+          outputRows.push(aggRow);
+        }
       }
     } else {
       outputCols = selectItems.map(extractOutputColName);
@@ -519,15 +554,35 @@ function applyStatement(
       });
     }
 
-    if (orderByCol) {
-      outputRows.sort((a, b) => {
-        const av = a[orderByCol] ?? resolveColValue(a, orderByCol);
-        const bv = b[orderByCol] ?? resolveColValue(b, orderByCol);
-        if (typeof av === "number" && typeof bv === "number") {
-          return (av - bv) * orderDir;
-        }
-        return String(av).localeCompare(String(bv)) * orderDir;
-      });
+    if (orderByRaw) {
+      const orderSpecs = orderByRaw
+        .split(",")
+        .map((part) => {
+          const m = part.trim().match(/^([\w.]+)(?:\s+(ASC|DESC))?$/i);
+          if (!m) return null;
+          return {
+            col: m[1].toLowerCase(),
+            dir: m[2]?.toUpperCase() === "DESC" ? -1 : 1,
+          };
+        })
+        .filter((s): s is { col: string; dir: number } => Boolean(s));
+
+      if (orderSpecs.length > 0) {
+        outputRows.sort((a, b) => {
+          for (const spec of orderSpecs) {
+            const av = a[spec.col] ?? resolveColValue(a, spec.col);
+            const bv = b[spec.col] ?? resolveColValue(b, spec.col);
+            let cmp = 0;
+            if (typeof av === "number" && typeof bv === "number") {
+              cmp = av - bv;
+            } else {
+              cmp = String(av).localeCompare(String(bv));
+            }
+            if (cmp !== 0) return cmp * spec.dir;
+          }
+          return 0;
+        });
+      }
     }
 
     outputRows = outputRows.slice(0, limit);

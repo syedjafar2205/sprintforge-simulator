@@ -875,6 +875,11 @@ export default function LobbyPage() {
                           </select>
                         </div>
                       </div>
+                      <p className="text-[11px] font-semibold text-[var(--ink-2)] rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5">
+                        {Number(studentGradYear) <= 2027
+                          ? "3rd/4th Year Placement Mode: Unlocks optional 5-Q Diagnostic Skip to Intermediate (Project 11) or Advanced (Project 41) inside Workspace."
+                          : "1st/2nd Year Foundation Mode: Calm, clutter-free guided progression starting at Project 1 (Easy)."}
+                      </p>
                       <div className="space-y-1">
                         <Label htmlFor="st-gh">GitHub Username (Optional)</Label>
                         <Input

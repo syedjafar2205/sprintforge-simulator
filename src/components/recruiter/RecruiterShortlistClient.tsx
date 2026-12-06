@@ -339,6 +339,13 @@ export function RecruiterShortlistClient({
                   <span className="rounded bg-[var(--paper-2)] px-2 py-0.5">
                     Roles Covered: {c.rolesCovered}/14
                   </span>
+                  {((c.independentInterviewSolves ?? 0) > 0 ||
+                    (c.guidedInterviewPractice ?? 0) > 0) && (
+                    <span className="rounded bg-[var(--acid)]/40 px-2 py-0.5 text-[#111] font-bold">
+                      Solved Independently: {c.independentInterviewSolves ?? 0}/60 · Guided:{" "}
+                      {c.guidedInterviewPractice ?? 0}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] font-bold text-[var(--ink-3)]">

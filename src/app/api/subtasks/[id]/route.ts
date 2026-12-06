@@ -11,6 +11,7 @@ import {
   canSessionAccessGroupTarget,
   flushPendingPgWrites,
   hydrateStoreFromPostgres,
+  hydrateSubtaskContextFromPostgres,
   reportSubtaskBug,
   submitSubtaskArtifact,
   triggerSubtaskFallback,
@@ -20,7 +21,6 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
@@ -46,6 +46,13 @@ export async function POST(
       mentorId?: string;
       comment?: string;
     };
+
+    const scopedOk = await hydrateSubtaskContextFromPostgres(
+      body.action === "report_bug" ? { storyId: body.storyId } : { subtaskId: id }
+    );
+    if (!scopedOk) {
+      await hydrateStoreFromPostgres();
+    }
 
     const actorId = session.id;
     const accessTarget =

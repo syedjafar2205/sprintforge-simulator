@@ -3,22 +3,35 @@ import fs from "fs";
 import path from "path";
 import {
   flushPgWrites,
+  loadScopedGroupBundleFromPostgres,
   loadScopedGroupMessagesFromPostgres,
+  loadScopedGroupsSummaryFromPostgres,
   loadScopedInstitutionFromPostgres,
+  loadScopedInstitutionOnlyFromPostgres,
+  loadScopedNotificationsFromPostgres,
   loadScopedStandupsFromPostgres,
   loadScopedStudentFromPostgres,
+  loadScopedSubtaskContextFromPostgres,
   loadScopedUserByEmailFromPostgres,
+  loadScopedUserByIdFromPostgres,
   loadStateFromPostgresResult,
   saveStateToPostgres,
   saveStudentProgressRow,
+  upsertNormalizedArtifact,
+  upsertNormalizedGroup,
   upsertNormalizedInterviewRequest,
   upsertNormalizedInterviewScore,
   upsertNormalizedMembership,
   upsertNormalizedNotification,
+  upsertNormalizedNotificationsBatch,
   upsertNormalizedSprint,
   upsertNormalizedSquadMessage,
   upsertNormalizedStandup,
+  upsertNormalizedStory,
+  upsertNormalizedSubtask,
   upsertNormalizedToolWorkspace,
+  upsertNormalizedUser,
+  type ScopedGroupBundle,
 } from "./pg-adapter";
 import {
   clearFailedLogins,
@@ -51,6 +64,7 @@ import {
 } from "../domain/plagiarism";
 import {
   advanceToNextDemoDay,
+  applyPlacementFastTrack,
   buildSprintDailyTasks,
   canChooseRoleFreely,
   chooseSpecializationRole,
@@ -60,6 +74,8 @@ import {
   getVisibleDailyState,
   submitStudentDailyWork,
 } from "../domain/progression";
+import { INTERVIEW_BANK_60, getInterviewBankStats } from "../domain/interview-bank-60";
+import { inferAcademicStage } from "../domain/placement-diagnostic";
 import type {
   AppNotification,
   CiStatus,
@@ -396,67 +412,109 @@ export async function hydrateStoreFromPostgres(): Promise<void> {
  * Cold-boot friendly scoped hydration for single-student routes (/api/tools/state, /api/tools/sql, etc.).
  * Reads only the signed-in student's rows by primary key instead of scanning thousands of accounts.
  */
+function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  if (incoming.length === 0) return existing;
+  const map = new Map(existing.map((item) => [item.id, item]));
+  for (const item of incoming) {
+    map.set(item.id, item);
+  }
+  return Array.from(map.values());
+}
+
+function mergeScopedGroupBundleIntoState(state: StoreState, bundle: ScopedGroupBundle): void {
+  state.groups = mergeById(state.groups, [bundle.group]);
+  state.users = mergeById(state.users, bundle.users);
+  state.memberships = mergeById(state.memberships, bundle.memberships);
+  state.sprints = mergeById(state.sprints, bundle.sprints);
+  state.stories = mergeById(state.stories, bundle.stories);
+  state.subtasks = mergeById(state.subtasks, bundle.subtasks);
+  state.artifacts = mergeById(state.artifacts, bundle.artifacts);
+  state.standups = mergeById(state.standups, bundle.standups);
+}
+
 export async function hydrateStudentWorkspaceFromPostgres(userId: string): Promise<boolean> {
   if (IS_TEST || !process.env.DATABASE_URL) return false;
   const snapshot = await loadScopedStudentFromPostgres(userId);
   if (!snapshot) return false;
 
   const state = getState();
-  const userIdx = state.users.findIndex((u) => u.id === snapshot.user.id);
-  if (userIdx >= 0) {
-    state.users[userIdx] = snapshot.user;
-  } else {
-    state.users.push(snapshot.user);
-  }
-
-  if (snapshot.progress) {
-    state.studentProgress[userId] = snapshot.progress;
-  }
+  state.users = mergeById(state.users, [snapshot.user]);
+  if (snapshot.progress) state.studentProgress[userId] = snapshot.progress;
   if (snapshot.toolWorkspace) {
     if (!state.toolWorkspaces) state.toolWorkspaces = {};
     state.toolWorkspaces[userId] = snapshot.toolWorkspace;
   }
   if (snapshot.interviewScores.length > 0) {
-    const existing = state.interviewScores ?? [];
-    const seenIds = new Set(snapshot.interviewScores.map((s) => s.id));
-    state.interviewScores = [
-      ...snapshot.interviewScores,
-      ...existing.filter((s) => !seenIds.has(s.id)),
-    ];
+    state.interviewScores = mergeById(state.interviewScores ?? [], snapshot.interviewScores);
   }
   if (snapshot.notifications.length > 0) {
-    const seenNotif = new Set(snapshot.notifications.map((n) => n.id));
-    state.notifications = [
-      ...snapshot.notifications,
-      ...(state.notifications ?? []).filter((n) => !seenNotif.has(n.id)),
-    ];
+    state.notifications = mergeById(state.notifications ?? [], snapshot.notifications);
   }
-  if (snapshot.group) {
-    const gIdx = state.groups.findIndex((g) => g.id === snapshot.group!.id);
-    if (gIdx >= 0) state.groups[gIdx] = snapshot.group;
-    else state.groups.push(snapshot.group);
-  }
-  if (snapshot.memberships.length > 0) {
-    const seenMem = new Set(snapshot.memberships.map((m) => m.id));
-    state.memberships = [
-      ...snapshot.memberships,
-      ...state.memberships.filter((m) => !seenMem.has(m.id)),
-    ];
-  }
-  if (snapshot.sprints.length > 0) {
-    const seenSp = new Set(snapshot.sprints.map((sp) => sp.id));
-    state.sprints = [
-      ...snapshot.sprints,
-      ...state.sprints.filter((sp) => !seenSp.has(sp.id)),
-    ];
-  }
-  if (snapshot.standups.length > 0) {
-    const seenSt = new Set(snapshot.standups.map((st) => st.id));
-    state.standups = [
-      ...snapshot.standups,
-      ...state.standups.filter((st) => !seenSt.has(st.id)),
-    ];
-  }
+  if (snapshot.group) state.groups = mergeById(state.groups, [snapshot.group]);
+  state.memberships = mergeById(state.memberships, snapshot.memberships);
+  state.sprints = mergeById(state.sprints, snapshot.sprints);
+  state.stories = mergeById(state.stories, snapshot.stories);
+  state.subtasks = mergeById(state.subtasks, snapshot.subtasks);
+  state.standups = mergeById(state.standups, snapshot.standups);
+  return true;
+}
+
+export async function hydrateUserByIdFromPostgres(userId: string): Promise<User | null> {
+  if (IS_TEST || !process.env.DATABASE_URL) return null;
+  const user = await loadScopedUserByIdFromPostgres(userId);
+  if (!user) return null;
+  const state = getState();
+  state.users = mergeById(state.users, [user]);
+  return user;
+}
+
+export async function hydrateInstitutionOnlyFromPostgres(
+  institutionIdOrCode: string
+): Promise<Institution | null> {
+  if (IS_TEST || !process.env.DATABASE_URL) return null;
+  const inst = await loadScopedInstitutionOnlyFromPostgres(institutionIdOrCode);
+  if (!inst) return null;
+  const state = getState();
+  state.institutions = mergeById(state.institutions, [inst]);
+  return inst;
+}
+
+export async function hydrateNotificationsFromPostgres(userId: string): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const notifs = await loadScopedNotificationsFromPostgres(userId);
+  if (!notifs) return false;
+  const state = getState();
+  const others = (state.notifications ?? []).filter((n) => n.userId !== userId);
+  state.notifications = [...notifs, ...others];
+  return true;
+}
+
+export async function hydrateGroupBundleFromPostgres(groupId: string): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const bundle = await loadScopedGroupBundleFromPostgres(groupId);
+  if (!bundle) return false;
+  mergeScopedGroupBundleIntoState(getState(), bundle);
+  return true;
+}
+
+export async function hydrateGroupsSummaryFromPostgres(): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const summary = await loadScopedGroupsSummaryFromPostgres();
+  if (!summary || summary.groups.length === 0) return false;
+  const state = getState();
+  state.groups = mergeById(state.groups, summary.groups);
+  state.institutions = mergeById(state.institutions, summary.institutions);
+  return true;
+}
+
+export async function hydrateSubtaskContextFromPostgres(target: {
+  subtaskId?: string;
+  storyId?: string;
+}): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const bundle = await loadScopedSubtaskContextFromPostgres(target);
+  if (!bundle) return false;
+  mergeScopedGroupBundleIntoState(getState(), bundle);
   return true;
 }
 
@@ -491,6 +549,9 @@ export async function hydrateUserByEmailFromPostgres(email: string): Promise<Use
     state.users[idx] = user;
   } else {
     state.users.push(user);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
   }
   return user;
 }
@@ -597,9 +658,18 @@ export function listNotifications(userId: string): AppNotification[] {
 
 export function markNotificationsRead(userId: string): AppNotification[] {
   const state = getState();
-  state.notifications = (state.notifications ?? []).map((n) =>
-    n.userId === userId ? { ...n, read: true } : n
-  );
+  const updatedForUser: AppNotification[] = [];
+  state.notifications = (state.notifications ?? []).map((n) => {
+    if (n.userId === userId && !n.read) {
+      const next = { ...n, read: true };
+      updatedForUser.push(next);
+      return next;
+    }
+    return n;
+  });
+  if (process.env.DATABASE_URL && !IS_TEST && updatedForUser.length > 0) {
+    trackPgWrite(upsertNormalizedNotificationsBatch(updatedForUser));
+  }
   persistState(state);
   return listNotifications(userId);
 }
@@ -894,6 +964,35 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
   return getStudentDailyWorkspace(userId);
 }
 
+export function fastTrackStudentPlacement(
+  userId: string,
+  targetProjectNumber: 11 | 41,
+  diagnosticScore: number,
+  preferredTechStack?: string
+) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+  const progress = getOrCreateStudentProgress(userId);
+  const next = applyPlacementFastTrack(
+    progress,
+    targetProjectNumber,
+    diagnosticScore,
+    preferredTechStack
+  );
+  user.academicStage = "placement";
+  if (preferredTechStack) {
+    user.preferredTechStack = preferredTechStack;
+  }
+  state.studentProgress[userId] = next;
+  persistSingleStudentProgress(userId);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
+  persistState(state);
+  return getStudentDailyWorkspace(userId);
+}
+
 export function listInstitutions(): Institution[] {
   return getState().institutions;
 }
@@ -978,9 +1077,13 @@ export function registerStudent(input: {
     institutionId: institution.id,
     department: input.department?.trim() || "CSE",
     graduationYear: Number(input.graduationYear) || 2027,
+    academicStage: inferAcademicStage(Number(input.graduationYear) || 2027),
     passwordHash: input.password ? hashPassword(input.password) : undefined,
   };
   state.users.push(user);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
 
   // Auto-Squad Partitioning (14 members max per squad, unique project per team)
   const instGroups = state.groups.filter((g) => g.institutionId === institution.id);
@@ -1423,6 +1526,9 @@ export function loginOrRegisterUser(input: {
     graduationYear: 2027,
   };
   state.users.push(user);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
   return user;
 }
 
@@ -1505,6 +1611,12 @@ export function createGroup(input: {
   state.sprints.push(sprint);
   state.stories.push(...stories);
   state.subtasks.push(...subtasks);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedGroup(group));
+    trackPgWrite(upsertNormalizedSprint(sprint));
+    for (const st of stories) trackPgWrite(upsertNormalizedStory(st));
+    for (const sb of subtasks) trackPgWrite(upsertNormalizedSubtask(sb, sprint.id));
+  }
 
   return { group, activeSprint: sprint };
 }
@@ -1543,11 +1655,16 @@ export function joinGroupWithRole(
     const storyIds = new Set(
       state.stories.filter((st) => st.sprintId === activeSprint.id).map((s) => s.id)
     );
-    state.subtasks = state.subtasks.map((sb) =>
-      storyIds.has(sb.storyId) && sb.roleId === roleId && !sb.assigneeId
-        ? { ...sb, assigneeId: userId }
-        : sb
-    );
+    state.subtasks = state.subtasks.map((sb) => {
+      if (storyIds.has(sb.storyId) && sb.roleId === roleId && !sb.assigneeId) {
+        const nextSub = { ...sb, assigneeId: userId };
+        if (process.env.DATABASE_URL && !IS_TEST) {
+          trackPgWrite(upsertNormalizedSubtask(nextSub, activeSprint.id));
+        }
+        return nextSub;
+      }
+      return sb;
+    });
   }
 
   return membership;
@@ -1557,9 +1674,17 @@ function syncStoryStatus(storyId: string): void {
   const state = getState();
   const storySubtasks = state.subtasks.filter((s) => s.storyId === storyId);
   const nextStatus = computeStoryStatus(storySubtasks);
-  state.stories = state.stories.map((st) =>
-    st.id === storyId ? { ...st, status: nextStatus } : st
-  );
+  let updatedStory: Story | undefined;
+  state.stories = state.stories.map((st) => {
+    if (st.id === storyId) {
+      updatedStory = { ...st, status: nextStatus };
+      return updatedStory;
+    }
+    return st;
+  });
+  if (updatedStory && process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedStory(updatedStory));
+  }
 }
 
 export function submitSubtaskArtifact(
@@ -1608,6 +1733,10 @@ export function submitSubtaskArtifact(
     state.subtasks = state.subtasks.map((s) =>
       s.id === subtaskId ? keptInProgress : s
     );
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      trackPgWrite(upsertNormalizedSubtask(keptInProgress, story?.sprintId ?? ""));
+    }
+    persistState(state);
     return { subtask: keptInProgress, evaluation };
   }
 
@@ -1619,6 +1748,11 @@ export function submitSubtaskArtifact(
   state.subtasks = state.subtasks.map((s) => (s.id === subtaskId ? subtask : s));
   state.artifacts.push(artifact);
   syncStoryStatus(subtask.storyId);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedSubtask(subtask, story?.sprintId ?? ""));
+    trackPgWrite(upsertNormalizedArtifact(artifact));
+  }
+  persistState(state);
 
   return { subtask, artifact, evaluation };
 }
@@ -1632,8 +1766,13 @@ export function approveSubtaskPeerReview(
   if (!existing) throw new Error(`Subtask ${subtaskId} not found`);
 
   const updated = approvePeerReview(existing, reviewerUserId);
+  const story = state.stories.find((st) => st.id === updated.storyId);
   state.subtasks = state.subtasks.map((s) => (s.id === subtaskId ? updated : s));
   syncStoryStatus(updated.storyId);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedSubtask(updated, story?.sprintId ?? ""));
+  }
+  persistState(state);
   return updated;
 }
 
@@ -1656,6 +1795,10 @@ export function reportSubtaskBug(
   );
   state.subtasks = subtasks;
   syncStoryStatus(storyId);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedSubtask(bugSubtask, story.sprintId));
+  }
+  persistState(state);
   return { bugSubtask };
 }
 
@@ -1668,6 +1811,7 @@ export function triggerSubtaskFallback(
   const existing = state.subtasks.find((s) => s.id === subtaskId);
   if (!existing) throw new Error(`Subtask ${subtaskId} not found`);
 
+  const story = state.stories.find((st) => st.id === existing.storyId);
   const { subtask, artifact } = triggerFallbackUnblock(
     existing,
     triggeredByUserId,
@@ -1676,6 +1820,11 @@ export function triggerSubtaskFallback(
   state.subtasks = state.subtasks.map((s) => (s.id === subtaskId ? subtask : s));
   state.artifacts.push(artifact);
   syncStoryStatus(subtask.storyId);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedSubtask(subtask, story?.sprintId ?? ""));
+    trackPgWrite(upsertNormalizedArtifact(artifact));
+  }
+  persistState(state);
 
   return { subtask, artifact };
 }
@@ -1875,6 +2024,10 @@ export function getPortfolioByUsername(githubUsername: string) {
   const oaPassedCount = (state.toolWorkspaces?.[user.id]?.oaResults ?? []).filter(
     (r) => r.passed === r.total
   ).length;
+  const interviewBankStats = getInterviewBankStats(
+    INTERVIEW_BANK_60,
+    state.toolWorkspaces?.[user.id]?.interviewBankAttempts
+  );
   const studentInterviews = (state.interviewScores ?? []).filter(
     (r) => r.userId === user.id
   );
@@ -1886,7 +2039,9 @@ export function getPortfolioByUsername(githubUsername: string) {
         ? Math.round(
             (dailyDeliverables.length / Math.max(1, dailyDeliverables.length + missedCount)) * 100
           )
-        : oaPassedCount > 0 || studentInterviews.length > 0
+        : oaPassedCount > 0 ||
+            interviewBankStats.independentSolves > 0 ||
+            studentInterviews.length > 0
           ? 100
           : 0;
 
@@ -1924,6 +2079,7 @@ export function getPortfolioByUsername(githubUsername: string) {
     interviewScores: studentInterviews,
     interviewAverageScore,
     oaPassedCount,
+    interviewBankStats,
     reliabilityScore,
     verificationHash,
   };
@@ -2209,6 +2365,8 @@ export interface RecruiterShortlistCandidate {
   rolesCovered: number;
   completedTasksCount: number;
   reliabilityScore: number;
+  independentInterviewSolves?: number;
+  guidedInterviewPractice?: number;
 }
 
 export function getRecruiterShortlistByCode(code: string): {
@@ -2244,6 +2402,10 @@ export function getRecruiterShortlistByCode(code: string): {
     const missedCount = prog
       ? getVisibleDailyState(prog).missedTasks.length
       : 0;
+    const bankStats = getInterviewBankStats(
+      INTERVIEW_BANK_60,
+      state.toolWorkspaces?.[u.id]?.interviewBankAttempts
+    );
     const reliabilityScore = Math.max(
       70,
       Math.min(100, 100 - missedCount * 5)
@@ -2260,6 +2422,8 @@ export function getRecruiterShortlistByCode(code: string): {
       rolesCovered,
       completedTasksCount,
       reliabilityScore,
+      independentInterviewSolves: bankStats.independentSolves,
+      guidedInterviewPractice: bankStats.guidedPracticeSolves,
     };
   });
 
@@ -2553,6 +2717,9 @@ export function upsertGithubOAuthStudent(input: {
     isDemoAdvanceEnabled: false,
   };
   state.users.push(user);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
   getOrCreateStudentProgress(user.id);
   pushNotification(
     user.id,

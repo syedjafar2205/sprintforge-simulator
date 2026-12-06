@@ -57,7 +57,7 @@ const TOOL_GUIDES: Record<
   { name: string; whyWeUse: string; howToUse: string[]; demoLabel: string }
 > = {
   jira: {
-    name: "Jira Software (Task Board)",
+    name: "Jira (Demo) · Task Board",
     whyWeUse:
       "In real companies, everyone uses Jira as the shared whiteboard—showing what to build, the exact rules to check off, and who is blocked.",
     howToUse: [
@@ -68,7 +68,7 @@ const TOOL_GUIDES: Record<
     demoLabel: "Try Demo: Tick Checklist & Move to In Review",
   },
   github: {
-    name: "GitHub Pull Request & Auto Checks (CI)",
+    name: "GitHub (Demo) · Pull Request & Auto Checks",
     whyWeUse:
       "Before new code goes live to real users, teammates inspect changes line-by-line on GitHub and automatic tests verify nothing broke.",
     howToUse: [
@@ -79,7 +79,7 @@ const TOOL_GUIDES: Record<
     demoLabel: "Try Demo: Read Diff & Approve Code",
   },
   figma: {
-    name: "Figma Design & Mobile Screen Inspector",
+    name: "Figma (Demo) · Design & Screen Inspector",
     whyWeUse:
       "Designers build the blueprint screens first (Phone 360px, Tablet 768px, Desktop 1280px, plus Loading & Error views) so developers match exact spacing and colors.",
     howToUse: [
@@ -90,7 +90,7 @@ const TOOL_GUIDES: Record<
     demoLabel: "Try Demo: Check Phone Screen & Error Alert",
   },
   contentful: {
-    name: "Contentful Text & Banner Editor (CMS)",
+    name: "Contentful (Demo) · Text & Banner Editor",
     whyWeUse:
       "Teams keep headlines, offers, and local translations (English/Hindi) here so Product/BA writers update wording safely without waiting for developers.",
     howToUse: [
@@ -101,7 +101,7 @@ const TOOL_GUIDES: Record<
     demoLabel: "Try Demo: Switch Language & Publish",
   },
   db: {
-    name: "PostgreSQL Database Studio",
+    name: "DB Studio (Demo) · PostgreSQL Database",
     whyWeUse:
       "All user orders, products, and money records live safely inside database tables—engineers run SQL queries and add Indexes so searches stay fast (<2ms).",
     howToUse: [
@@ -112,7 +112,7 @@ const TOOL_GUIDES: Record<
     demoLabel: "Try Demo: Run Fast Indexed Query",
   },
   postman: {
-    name: "Postman API Tester",
+    name: "Postman (Demo) · API Tester",
     whyWeUse:
       "Developers and QA testers use Postman to test backend URLs directly—checking both normal requests (200 OK) and bad/empty inputs (400 Bad Request).",
     howToUse: [
@@ -123,7 +123,7 @@ const TOOL_GUIDES: Record<
     demoLabel: "Try Demo: Test Bad Input Protection (400)",
   },
   sentry: {
-    name: "Sentry Live Crash & Bug Monitor",
+    name: "Sentry (Demo) · Live Bug Monitor",
     whyWeUse:
       "After an app launches, Sentry watches 24/7 for hidden user crashes—showing the exact broken file, line number, and steps the user clicked right before crashing.",
     howToUse: [
@@ -501,13 +501,13 @@ function CompanyToolsContent() {
   }
 
   const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType }> = {
-    jira: { label: "Jira", icon: Kanban },
-    github: { label: "GitHub PR", icon: GitBranch },
-    figma: { label: "Figma", icon: Figma },
-    contentful: { label: "Contentful", icon: FileText },
-    db: { label: "DB / SQL", icon: Table2 },
-    postman: { label: "Postman", icon: Database },
-    sentry: { label: "Sentry", icon: Activity },
+    jira: { label: "Jira (Demo)", icon: Kanban },
+    github: { label: "GitHub (Demo)", icon: GitBranch },
+    figma: { label: "Figma (Demo)", icon: Figma },
+    contentful: { label: "Contentful (Demo)", icon: FileText },
+    db: { label: "DB Studio (Demo)", icon: Table2 },
+    postman: { label: "Postman (Demo)", icon: Database },
+    sentry: { label: "Sentry (Demo)", icon: Activity },
   };
   const allToolsList: ToolTab[] = ["jira", "github", "figma", "contentful", "db", "postman", "sentry"];
   const lockedTools = allToolsList.filter((t) => !allowedTools.includes(t));
@@ -595,179 +595,203 @@ function CompanyToolsContent() {
         <div
           className={
             isFullscreen
-              ? "fixed inset-0 z-50 bg-[var(--paper)] overflow-auto p-3 sm:p-6 space-y-4"
+              ? "fixed inset-0 z-50 flex flex-col bg-[var(--paper)] overflow-hidden"
               : "space-y-5"
           }
         >
-          {isFullscreen && (
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-4 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
-                <span className="headline text-sm sm:text-base truncate">
-                  {toolMeta[activeTool].label} · Full Screen Mode
-                </span>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                onClick={() => setIsFullscreen(false)}
-                className="!h-8 text-xs shrink-0"
-              >
-                <Minimize2 className="h-3.5 w-3.5" />
-                Exit Full Screen (Esc)
-              </Button>
-            </div>
-          )}
-
-        {/* Live MNC Sprint Task Context Strip */}
-        {!isFullscreen && (
-        <Card variant="flat" className="p-3.5 bg-[var(--paper-2)] space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color={ws.roleDef.color}>
-                {ws.projectTrack.id.toUpperCase()}-P{ws.progress.projectNumber}S{ws.progress.sprintNumber}
-              </Mark>
-              <Mark color="surface">Jira: {jiraCol.toUpperCase()}</Mark>
-              <Mark color={prMerged || prApproved ? "acid" : "surface"}>
-                PR: {prMerged ? "Merged" : prApproved ? "Approved" : "Open"}
-              </Mark>
-              <Mark color="surface">SQL: {sqlStatementsHistory.length} ops</Mark>
-              <Mark color={sentryResolved ? "mint" : "surface"}>
-                Sentry: {sentryResolved ? "Resolved" : "Monitoring"}
-              </Mark>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const acDone = jiraAcChecked.filter(Boolean).length;
-                const acTotal = Math.max(3, jiraAcChecked.length);
-                const key = `${ws.projectTrack.id.toUpperCase()}-P${ws.progress.projectNumber}S${ws.progress.sprintNumber}`;
-                const summary = [
-                  `[MNC Workbench Evidence · ${key}]`,
-                  `- Jira: ${jiraCol.toUpperCase()} (${acDone}/${acTotal} AC checked, ${jiraPoints} pts, ${jiraPriority})`,
-                  `- GitHub PR: ${prMerged ? "Merged" : prApproved ? "Approved & CI Passed" : "Ready for Review"}`,
-                  `- PostgreSQL Studio: ${sqlStatementsHistory.length} persisted SQL operations`,
-                  `- Contentful CMS: ${cmsStatus} (${cmsLocale}) · Sentry: ${sentryResolved ? "P0 Resolved" : "Monitored"}`,
-                ].join("\n");
-                copyWithNotice(summary, "MNC Tool Proof");
-              }}
-              className="btn press !h-7 text-[11px]"
-            >
-              Copy Live Tool Proof
-            </button>
-          </div>
-          {activeTask?.description && (
-            <p className="text-xs text-[var(--ink-2)]">
-              <strong>Today&apos;s Deliverable:</strong> {activeTask.description}
-            </p>
-          )}
-        </Card>
-        )}
-
-        {/* Tool Switcher (Pinned sticky under navbar, or top inside Full Screen) */}
-        <div
-          className={
-            isFullscreen
-              ? "sticky top-0 z-30 pt-1 pb-1.5 bg-[var(--paper)] space-y-2"
-              : "sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)] space-y-1.5 sm:space-y-2"
-          }
-        >
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-            <div className="flex-1 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2 min-w-0">
-            {allowedTools.map((t) => {
-              const Icon = toolMeta[t].icon;
-              const active = activeTool === t;
-              return (
-                <button
-                  key={t}
+          {/* Non-Overlapping Pinned Top Bar in Fullscreen, or Sticky Switcher on Normal Page */}
+          <div
+            className={
+              isFullscreen
+                ? "shrink-0 border-b-2 border-[var(--ink)] bg-[var(--paper)] px-3 sm:px-5 py-2.5 space-y-2 z-30 shadow-[var(--sh-sm)]"
+                : "space-y-4"
+            }
+          >
+            {isFullscreen && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
+                  <span className="headline text-sm sm:text-base truncate">
+                    {toolMeta[activeTool].label} · Full Screen Mode
+                  </span>
+                </div>
+                <Button
                   type="button"
-                  onClick={() => {
-                    setActiveTool(t);
-                    setDemoNotice(null);
-                  }}
-                  className={`btn press w-full justify-center !h-8 sm:!h-9 !px-1.5 sm:!px-2.5 !py-1 text-[11px] sm:text-xs ${active ? "btn-primary" : ""}`}
+                  size="sm"
+                  variant="primary"
+                  onClick={() => setIsFullscreen(false)}
+                  className="!h-8 text-xs shrink-0"
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{toolMeta[t].label}</span>
-                </button>
-              );
-            })}
-            {lockedTools.map((t) => (
-              <span
-                key={t}
-                title={`Unlocks in ${TOOL_OWNER_HINT[t]} role`}
-                className="inline-flex items-center justify-center gap-1 rounded-[var(--r)] border-2 border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] h-8 sm:h-9 px-1.5 sm:px-2 text-[11px] sm:text-xs font-bold text-[var(--ink-3)] opacity-75 cursor-not-allowed min-w-0"
-              >
-                <Lock className="h-3 w-3 shrink-0" />
-                <span className="truncate">{toolMeta[t].label}</span>
-              </span>
-            ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsFullscreen((f) => !f)}
-              aria-label={isFullscreen ? "Exit tool full screen" : "Open tool in full screen"}
-              title={isFullscreen ? "Exit Full Screen (Esc)" : "Full Screen Mode"}
-              className="btn press !h-8 sm:!h-9 !px-2.5 text-[11px] sm:text-xs shrink-0 bg-[var(--surface)]"
-            >
-              {isFullscreen ? (
-                <>
-                  <Minimize2 className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden lg:inline">Exit Full</span>
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden lg:inline">Full Screen</span>
-                </>
-              )}
-            </button>
-          </div>
-          {restrictedNotice && (
-            <Card variant="accent" accentColor="coral" className="p-3 text-xs font-bold">
-              {restrictedNotice}
-            </Card>
-          )}
-        </div>
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  Exit Full Screen (Esc)
+                </Button>
+              </div>
+            )}
 
-        {/* Detailed Tool Guide */}
-        <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-            <div className="space-y-1.5">
-              <Label className="flex items-center gap-1.5">
-                <Info className="h-3.5 w-3.5" />
-                {guide.name} — Why &amp; How We Use It
-              </Label>
-              <p className="text-xs font-semibold text-[var(--ink)]">{guide.whyWeUse}</p>
-              <ul className="text-xs text-[var(--ink-2)] space-y-0.5 pt-1">
-                {guide.howToUse.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ul>
-            </div>
-            <Button
-              size="sm"
-              variant="accent"
-              accentColor="yellow"
-              onClick={handleRunToolDemo}
-              className="shrink-0"
+            {/* Live MNC Sprint Task Context Strip */}
+            {!isFullscreen && (
+              <Card variant="flat" className="p-3.5 bg-[var(--paper-2)] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Mark color={ws.roleDef.color}>
+                      {ws.projectTrack.id.toUpperCase()}-P{ws.progress.projectNumber}S{ws.progress.sprintNumber}
+                    </Mark>
+                    <Mark color="surface">Jira (Demo): {jiraCol.toUpperCase()}</Mark>
+                    <Mark color={prMerged || prApproved ? "acid" : "surface"}>
+                      GitHub (Demo): {prMerged ? "Merged" : prApproved ? "Approved" : "Open"}
+                    </Mark>
+                    <Mark color="surface">DB (Demo): {sqlStatementsHistory.length} ops</Mark>
+                    <Mark color={sentryResolved ? "mint" : "surface"}>
+                      Sentry (Demo): {sentryResolved ? "Resolved" : "Monitoring"}
+                    </Mark>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const acDone = jiraAcChecked.filter(Boolean).length;
+                      const acTotal = Math.max(3, jiraAcChecked.length);
+                      const key = `${ws.projectTrack.id.toUpperCase()}-P${ws.progress.projectNumber}S${ws.progress.sprintNumber}`;
+                      const summary = [
+                        `[MNC Workbench Evidence · ${key}]`,
+                        `- Jira (Demo): ${jiraCol.toUpperCase()} (${acDone}/${acTotal} AC checked, ${jiraPoints} pts, ${jiraPriority})`,
+                        `- GitHub (Demo): ${prMerged ? "Merged" : prApproved ? "Approved & CI Passed" : "Ready for Review"}`,
+                        `- DB Studio (Demo): ${sqlStatementsHistory.length} persisted SQL operations`,
+                        `- Contentful (Demo): ${cmsStatus} (${cmsLocale}) · Sentry (Demo): ${sentryResolved ? "P0 Resolved" : "Monitored"}`,
+                      ].join("\n");
+                      copyWithNotice(summary, "MNC Tool Proof");
+                    }}
+                    className="btn press !h-7 text-[11px]"
+                  >
+                    Copy Live Tool Proof
+                  </button>
+                </div>
+                {activeTask?.description && (
+                  <p className="text-xs text-[var(--ink-2)]">
+                    <strong>Today&apos;s Deliverable:</strong> {activeTask.description}
+                  </p>
+                )}
+              </Card>
+            )}
+
+            {/* Tool Switcher */}
+            <div
+              className={
+                isFullscreen
+                  ? "space-y-1.5"
+                  : "sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1 pb-1.5 bg-[var(--paper)] space-y-1.5"
+              }
             >
-              <Play className="h-3.5 w-3.5" />
-              {guide.demoLabel}
-            </Button>
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
+                {allowedTools.map((t) => {
+                  const Icon = toolMeta[t].icon;
+                  const active = activeTool === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setActiveTool(t);
+                        setDemoNotice(null);
+                      }}
+                      className={`btn press w-full justify-center !h-8 sm:!h-9 !px-1.5 sm:!px-2.5 !py-1 text-[11px] sm:text-xs ${active ? "btn-primary" : ""}`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{toolMeta[t].label}</span>
+                    </button>
+                  );
+                })}
+                {lockedTools.map((t) => (
+                  <span
+                    key={t}
+                    title={`Unlocks in ${TOOL_OWNER_HINT[t]} role`}
+                    className="inline-flex items-center justify-center gap-1 rounded-[var(--r)] border-2 border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] h-8 sm:h-9 px-1.5 sm:px-2 text-[11px] sm:text-xs font-bold text-[var(--ink-3)] opacity-75 cursor-not-allowed min-w-0"
+                  >
+                    <Lock className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{toolMeta[t].label}</span>
+                  </span>
+                ))}
+              </div>
+              {restrictedNotice && (
+                <Card variant="accent" accentColor="coral" className="p-3 text-xs font-bold">
+                  {restrictedNotice}
+                </Card>
+              )}
+            </div>
           </div>
-          {demoNotice && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] px-3 py-1.5 text-xs font-extrabold">
-              {demoNotice}
-            </div>
-          )}
-          {copiedToast && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] text-[#111] px-3 py-1 text-xs font-extrabold">
-              {copiedToast}
-            </div>
-          )}
-        </Card>
+
+          {/* Independent Scrollable Viewport (Zero Header Overlap in Normal & Full Screen) */}
+          <div className={isFullscreen ? "flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-4" : "space-y-5"}>
+            {/* Detailed Tool Guide */}
+            <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
+              <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+                <div className="space-y-1.5">
+                  <Label className="flex items-center gap-1.5">
+                    <Info className="h-3.5 w-3.5" />
+                    {guide.name} — Why &amp; How We Use It
+                  </Label>
+                  <p className="text-xs font-semibold text-[var(--ink)]">{guide.whyWeUse}</p>
+                  <ul className="text-xs text-[var(--ink-2)] space-y-0.5 pt-1">
+                    {guide.howToUse.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ul>
+                </div>
+                <Button
+                  size="sm"
+                  variant="accent"
+                  accentColor="yellow"
+                  onClick={handleRunToolDemo}
+                  className="shrink-0"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {guide.demoLabel}
+                </Button>
+              </div>
+              {demoNotice && (
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] px-3 py-1.5 text-xs font-extrabold">
+                  {demoNotice}
+                </div>
+              )}
+              {copiedToast && (
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] text-[#111] px-3 py-1 text-xs font-extrabold">
+                  {copiedToast}
+                </div>
+              )}
+            </Card>
+
+            {/* Inside-Tool Toolbar + Active Tool Workbench */}
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden shadow-[var(--sh-sm)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Mark color={ws.roleDef.color} className="!text-[10px]">
+                    {toolMeta[activeTool].label}
+                  </Mark>
+                  <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] truncate">
+                    Simulated Training Environment · Changes Auto-Save
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={isFullscreen ? "primary" : "default"}
+                  onClick={() => setIsFullscreen((f) => !f)}
+                  aria-label={isFullscreen ? "Exit inside-tool full screen" : "Open inside tool in full screen"}
+                  className="!h-7 !px-2.5 text-[11px] shrink-0"
+                >
+                  {isFullscreen ? (
+                    <>
+                      <Minimize2 className="h-3.5 w-3.5" />
+                      Exit Full Screen (Esc)
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      Full Screen Tool
+                    </>
+                  )}
+                </Button>
+              </div>
+              <div className="p-2 sm:p-3">
 
         {/* Modular Full-Option Real Tool Workbenches (keep mounted so local state persists across tab switches) */}
         <div className={activeTool === "jira" ? "" : "hidden"}>
@@ -874,33 +898,36 @@ function CompanyToolsContent() {
         </div>
 
         <div className={activeTool === "sentry" ? "" : "hidden"}>
-          <SentryTool
-            projectId={ws.projectTrack.id}
-            sentryResolved={sentryResolved}
-            setSentryResolved={setSentryResolved}
-            sentryTab={sentryTab}
-            setSentryTab={setSentryTab}
-            persistToolPatch={persistToolPatch}
-          />
-        </div>
+            <SentryTool
+              projectId={ws.projectTrack.id}
+              sentryResolved={sentryResolved}
+              setSentryResolved={setSentryResolved}
+              sentryTab={sentryTab}
+              setSentryTab={setSentryTab}
+              persistToolPatch={persistToolPatch}
+            />
+          </div>
+              </div>
+            </div>
 
-        <Card variant="flat" className="p-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
-            <span className="text-xs font-bold">
-              All changes saved cleanly to {ws.projectTrack.displayName} · Sprint{" "}
-              {ws.progress.sprintNumber}/5.
-            </span>
+            <Card variant="flat" className="p-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
+                <span className="text-xs font-bold">
+                  All changes saved cleanly to {ws.projectTrack.displayName} · Sprint{" "}
+                  {ws.progress.sprintNumber}/5.
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-mono text-[var(--ink-2)]">
+                  Tip: Click &quot;Import Tool Proof&quot; in Daily Submission!
+                </span>
+                <Link href="/workspace" className="btn press btn-primary !h-8 text-xs">
+                  Import &amp; Submit in Workspace →
+                </Link>
+              </div>
+            </Card>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-mono text-[var(--ink-2)]">
-              Tip: Click &quot;Import Tool Proof&quot; in Daily Submission!
-            </span>
-            <Link href="/workspace" className="btn press btn-primary !h-8 text-xs">
-              Import &amp; Submit in Workspace →
-            </Link>
-          </div>
-        </Card>
         </div>
       </div>
     </AppShell>

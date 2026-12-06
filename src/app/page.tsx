@@ -1672,10 +1672,10 @@ export default function LobbyPage() {
               <p>Sentry Alerts: <strong>{lobbyStats?.sentryResolved ? "Resolved ✓" : "Watching"}</strong></p>
             </div>
             <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-              <Link href="/tools?tool=jira" className="btn press !h-7 text-[10.5px]">Jira</Link>
-              <Link href="/tools?tool=github" className="btn press !h-7 text-[10.5px]">GitHub PR</Link>
-              <Link href="/tools?tool=db" className="btn press !h-7 text-[10.5px]">DB Studio</Link>
-              <Link href="/tools?tool=postman" className="btn press !h-7 text-[10.5px]">Postman</Link>
+              <Link href="/tools?tool=jira" className="btn press !h-7 text-[10.5px]">Jira (Demo)</Link>
+              <Link href="/tools?tool=github" className="btn press !h-7 text-[10.5px]">GitHub (Demo)</Link>
+              <Link href="/tools?tool=db" className="btn press !h-7 text-[10.5px]">DB Studio (Demo)</Link>
+              <Link href="/tools?tool=postman" className="btn press !h-7 text-[10.5px]">Postman (Demo)</Link>
             </div>
           </Card>
 

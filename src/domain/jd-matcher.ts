@@ -62,7 +62,7 @@ const JD_SKILL_RULES: JdSkillRule[] = [
   },
   {
     skill: "Data Structures, Algorithms & Problem Solving",
-    jdTerms: ["dsa", "algorithm", "algorithms", "leetcode", "coding", "complexity", "problem solving", "binary search"],
+    jdTerms: ["dsa", "algorithm", "algorithms", "coding", "complexity", "problem solving", "binary search", "data structures"],
     proofTerms: ["oa", "judge", "hidden test", "algorithm", "python", "js"],
     alwaysVerifiedIf: (c) =>
       c.oaPassedCount > 0 ? `${c.oaPassedCount} OA judges passed (100% hidden tests)` : null,

@@ -2628,7 +2628,7 @@ ORDER BY month;`,
         title: "2. Pivot Rows Into Columns With SUM(CASE WHEN ... ELSE 0 END)",
         explanation:
           "Group only by month, and place conditional CASE expressions inside SUM(...) to route web dollars into web_rev and app dollars into app_rev.",
-        callout: "Conditional aggregation works across every major SQL database (Postgres, MySQL, SQLite, Snowflake).",
+        callout: "Conditional aggregation works across every major SQL database (PostgreSQL, MySQL, SQLite, Cloud SQL Engines).",
         sql: "SELECT month,\n  SUM(CASE WHEN channel = 'web' THEN amt ELSE 0 END) AS web_rev,\n  SUM(CASE WHEN channel = 'app' THEN amt ELSE 0 END) AS app_rev,\n  SUM(amt) AS total_rev\nFROM sales\nGROUP BY month\nORDER BY month;",
         runsAs: ["FROM sales", "GROUP BY month", "CONDITIONAL SUM PER CHANNEL"],
         tables: [

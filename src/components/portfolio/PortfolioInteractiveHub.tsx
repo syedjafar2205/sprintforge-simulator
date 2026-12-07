@@ -68,6 +68,9 @@ export interface PortfolioInteractiveHubProps {
   independentSolves: number;
   guidedPracticeSolves: number;
   totalBankQuestions: number;
+  projectTitle?: string;
+  projectDomain?: string;
+  techStack?: string[];
   resumeBullets: string[];
   dailyDeliverables: PortfolioDeliverableItem[];
   completedSubtasks: PortfolioSubtaskItem[];
@@ -174,6 +177,9 @@ export function PortfolioInteractiveHub({
   independentSolves,
   guidedPracticeSolves,
   totalBankQuestions,
+  projectTitle,
+  projectDomain,
+  techStack,
   resumeBullets,
   dailyDeliverables,
   completedSubtasks,
@@ -385,7 +391,7 @@ export function PortfolioInteractiveHub({
         </Button>
       </div>
 
-      {/* TAB 1: VERIFIED SUMMARY & ATS RESUME BULLETS */}
+          {/* TAB 1: VERIFIED SUMMARY & ATS RESUME BULLETS */}
       {activeTab === "overview" && (
         <div className="space-y-4">
           <Card className="p-4 sm:p-5 space-y-3">
@@ -394,9 +400,31 @@ export function PortfolioInteractiveHub({
                 <Briefcase className="h-3.5 w-3.5" />
                 Verified Resume Highlights
               </Label>
-              {resumeBullets.length > 0 && (
-                <Mark color="mint">Verified Work Only</Mark>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {resumeBullets.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      copyText(
+                        "exp-all",
+                        `${studentName} · Software Engineering Contributor\n${resumeBullets.map((b) => `• ${b}`).join("\n")}`
+                      )
+                    }
+                    className="!h-7 !px-2.5 text-[10px]"
+                  >
+                    {copiedId === "exp-all" ? (
+                      <Check className="h-3 w-3 text-[var(--success)]" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    {copiedId === "exp-all" ? "Copied Block!" : "Copy Experience Block"}
+                  </Button>
+                )}
+                {resumeBullets.length > 0 && (
+                  <Mark color="mint">Verified Work Only</Mark>
+                )}
+              </div>
             </div>
             {resumeBullets.length === 0 ? (
               <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -405,7 +433,7 @@ export function PortfolioInteractiveHub({
                     No shipped proof yet
                   </p>
                   <p className="text-xs text-[var(--ink-2)]">
-                    Complete your current task in the workspace and your real PR links, Quality results, and interview outcomes will appear here automatically.
+                    Complete your current task in the workspace and your real PR links, Code Audit results, and interview outcomes will appear here automatically.
                   </p>
                 </div>
                 <Link href="/workspace" className="btn press btn-primary !h-8 text-xs shrink-0">
@@ -413,28 +441,51 @@ export function PortfolioInteractiveHub({
                 </Link>
               </div>
             ) : (
-              <ul className="space-y-2">
-                {resumeBullets.map((bullet, idx) => (
-                  <li
-                    key={bullet}
-                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 text-xs text-[var(--ink)]"
-                  >
-                    <span className="leading-relaxed">{bullet}</span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => copyText(`b-${idx}`, bullet)}
-                      className="!h-7 !px-2 text-[10px] shrink-0"
+              <div className="space-y-3">
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="space-y-0.5">
+                    <p className="font-extrabold text-[var(--ink)]">
+                      {projectTitle ? projectTitle.split(":")[0].trim() : "Software Engineering Experience"} ·{" "}
+                      {dailyDeliverables[0]?.roleName ?? "Engineering Contributor"}
+                    </p>
+                    <p className="text-[11px] text-[var(--ink-2)]">
+                      {projectDomain ? `${projectDomain} · ` : ""}
+                      Verified Proof Credential: @{githubUsername} · {reliabilityScore}% Delivery Reliability
+                    </p>
+                    {techStack && techStack.length > 0 && (
+                      <p className="text-[10px] font-mono text-[var(--ink-3)]">
+                        Stack: {techStack.join(" · ")}
+                      </p>
+                    )}
+                  </div>
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    ID {verificationHash}
+                  </span>
+                </div>
+                <ul className="space-y-2">
+                  {resumeBullets.map((bullet, idx) => (
+                    <li
+                      key={bullet}
+                      className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 text-xs text-[var(--ink)]"
                     >
-                      {copiedId === `b-${idx}` ? (
-                        <Check className="h-3 w-3 text-[var(--success)]" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+                      <span className="leading-relaxed">• {bullet}</span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => copyText(`b-${idx}`, bullet)}
+                        className="!h-7 !px-2 text-[10px] shrink-0"
+                        title="Copy resume bullet"
+                      >
+                        {copiedId === `b-${idx}` ? (
+                          <Check className="h-3 w-3 text-[var(--success)]" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </Card>
 

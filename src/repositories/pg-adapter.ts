@@ -105,7 +105,7 @@ export function getDefaultPgPoolMax(
       return Math.floor(parsed);
     }
   }
-  return env.VERCEL ? 3 : 5;
+  return env.NODE_ENV === "production" ? 3 : 5;
 }
 
 function getPool(): Pool | null {

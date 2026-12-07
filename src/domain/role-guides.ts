@@ -383,7 +383,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "CI/CD Pipelines (GitHub Actions) & Env Secrets",
       "Zero-Downtime Rollouts (Blue/Green, Canary) & IaC",
     ],
-    toolsUsed: ["GitHub Actions CI", "Docker & Linux CLI", "Nginx / Vercel / AWS"],
+    toolsUsed: ["GitHub Actions CI", "Docker & Linux CLI", "Nginx / Container Host"],
     interviewFocus: [
       "Walk step-by-step through what happens when a container receives `SIGTERM` during rolling deploy.",
       "Design a zero-downtime deployment pipeline with automated healthcheck rollback.",

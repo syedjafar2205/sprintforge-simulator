@@ -1587,7 +1587,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
           duration: "8 min",
           difficulty: "Intermediate",
           goals: [
-            "Compare Auto-Increment INT, UUIDv4, ULID, and Twitter Snowflake 64-bit IDs",
+            "Compare Auto-Increment INT, UUIDv4, ULID, and Time-Ordered 64-Bit IDs",
             "See why random UUIDv4 hurts B-Tree insert locality and cache hit rates",
             "Generate time-sortable, collision-free 64-bit IDs across distributed workers",
           ],
@@ -1627,14 +1627,14 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
             }),
             step({
               tag: "TECHNIQUE",
-              title: "2. 64-Bit Snowflake ID: Time-Ordered Without Central Lock",
+              title: "2. Time-Ordered 64-Bit ID: Sorted Writes Without Central Lock",
               explanation:
                 "Each worker packs `[1b sign | 41b timestamp ms | 10b workerId | 12b sequence]` locally—generating 4,096 unique sortable IDs per millisecond with zero network calls!",
               calloutTitle: "Key idea",
               callout:
                 "Putting timestamp in the high bits keeps new inserts appending cleanly to the rightmost B-Tree leaf.",
               whatChanged: [
-                "+ Switched to 64-bit Snowflake (or ULID/UUIDv7)",
+                "+ Switched to Time-Ordered 64-bit Epoch ID (or ULID/UUIDv7)",
                 "+ Sequential B-Tree appends restore 99% buffer hit",
               ],
               telemetry: [
@@ -1657,7 +1657,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
               tag: "WATCH OUT",
               title: "3. Watch Out: NTP Clock Drift Can Duplicate or Stall Sequences",
               explanation:
-                "If an OS clock jumps backward by 5ms via NTP, a naive Snowflake generator could re-emit an older timestamp! Guard against backward drift before signing IDs.",
+                "If an OS clock jumps backward by 5ms via NTP, a naive Epoch64 generator could re-emit an older timestamp! Guard against backward drift before signing IDs.",
               calloutTitle: "Good to know",
               callout:
                 "If `now < last_ms`, wait out tiny (<5ms) drifts or refuse/shift to a backup worker ID—never silently emit duplicates.",
@@ -1673,7 +1673,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
               ],
               nodes: [
                 n("ntp", 18, 50, "OS NTP Clock", "Stepped -4ms", "hot", "Drift Alert"),
-                n("guard", 52, 50, "Snowflake Guard", "now < last_ms!", "active", "Wait 4ms"),
+                n("guard", 52, 50, "Epoch64 Guard", "now < last_ms!", "active", "Wait 4ms"),
                 n("out", 84, 50, "Unique ID Stream", "Zero Collisions", "cached", "Safe ✓"),
               ],
               packets: [
@@ -2010,13 +2010,13 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
           duration: "8 min",
           difficulty: "Intermediate",
           goals: [
-            "Keep binary blobs out of PostgreSQL using Object Storage (S3 / R2)",
-            "Upload directly from browser to S3 via Presigned URLs so API servers never proxy gigabytes",
+            "Keep binary blobs out of PostgreSQL using Cloud Object Storage",
+            "Upload directly from browser to Object Bucket via Presigned URLs so API servers never proxy gigabytes",
             "Process thumbnails and video transcodes asynchronously via upload events",
           ],
           packetLegend: [
             { kind: "request", label: "Presign / Upload" },
-            { kind: "response", label: "Direct S3 Put" },
+            { kind: "response", label: "Direct Bucket Put" },
             { kind: "heavy", label: "Proxy Bottleneck" },
           ],
           steps: [
@@ -2052,43 +2052,43 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
               tag: "SCALE",
               title: "2. Presigned URLs Let Browsers Upload Directly to Object Storage",
               explanation:
-                "The API verifies auth + file size in 4ms, signs a 5-minute S3 `PUT` URL, and returns it. The browser streams all 50 MB straight into S3 without touching the API again!",
+                "The API verifies auth + file size in 4ms, signs a 5-minute Object Bucket `PUT` URL, and returns it. The browser streams all 50 MB straight into storage without touching the API again!",
               calloutTitle: "Key idea",
               callout:
-                "Your API only touches a tiny 300-byte JSON signature and the final S3 object key stored in PostgreSQL.",
+                "Your API only touches a tiny 300-byte JSON signature and the final object key stored in PostgreSQL.",
               whatChanged: [
-                "+ API issues 5-min signed S3 PUT URL (4ms)",
-                "+ Browser uploads 50 MB directly to S3 + CDN serves downloads",
+                "+ API issues 5-min signed Object PUT URL (4ms)",
+                "+ Browser uploads 50 MB directly to Bucket + CDN serves downloads",
                 "- API bandwidth drops by 99.9%",
               ],
               telemetry: [
                 t("API Payload", "300 bytes", "ok"),
                 t("API RAM", "14%", "ok"),
-                t("Upload Speed", "Direct S3 Edge", "ok"),
+                t("Upload Speed", "Direct Edge Bucket", "ok"),
                 t("CDN Delivery", "22 ms", "ok"),
               ],
               nodes: [
                 n("client", 14, 50, "Student Browser", "Uploads Direct", "active", "2-Step Flow"),
                 n("api", 48, 24, "RoleLoop API", "Signs Presigned URL", "cached", "4ms · 14% RAM"),
-                n("s3", 52, 74, "Object Store (S3)", "Receives 50 MB PUT", "added", "Multipart OK"),
-                n("cdn", 85, 74, "CloudFront CDN", "Streams Playback", "cached", "Global Edge"),
+                n("s3", 52, 74, "Object Bucket", "Receives 50 MB PUT", "added", "Multipart OK"),
+                n("cdn", 85, 74, "Edge CDN", "Streams Playback", "cached", "Global Edge"),
               ],
               packets: [
                 p("client", "api", "request", "1. POST /upload-url"),
-                p("api", "client", "response", "2. Signed S3 URL"),
+                p("api", "client", "response", "2. Signed PUT URL"),
                 p("client", "s3", "response", "3. Direct PUT 50MB ✓"),
               ],
             }),
             step({
               tag: "TECHNIQUE",
-              title: "3. S3 Event Triggers Async Video Transcode + Content Scan",
+              title: "3. Bucket Event Triggers Async Video Transcode + Content Scan",
               explanation:
-                "Once upload finishes, S3 emits an event onto a worker queue to generate WebP thumbnails, transcode 720p HLS chunks, and verify MIME magic bytes safely.",
+                "Once upload finishes, Object Storage emits an event onto a worker queue to generate WebP thumbnails, transcode 720p HLS chunks, and verify MIME magic bytes safely.",
               calloutTitle: "Good to know",
               callout:
                 "Always inspect magic bytes and enforce `Content-Length` bounds in the presigned policy so attackers cannot spoof `.exe` files or upload 50 GB.",
               whatChanged: [
-                "+ S3 PutObject triggers async transcode worker",
+                "+ Bucket PutObject triggers async transcode worker",
                 "+ Magic-byte & max-size policy enforced on bucket",
               ],
               telemetry: [
@@ -2098,7 +2098,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 t("Healthy", "All Clear ✓", "ok"),
               ],
               nodes: [
-                n("s3", 18, 50, "S3 Raw Bucket", "Upload Complete", "active", "Event Fired"),
+                n("s3", 18, 50, "Raw Bucket", "Upload Complete", "active", "Event Fired"),
                 n("worker", 52, 50, "Media Worker", "FFmpeg + Magic Check", "added", "Async"),
                 n("pub", 85, 50, "CDN Bucket", "Ready 720p + Thumb", "cached", "Served Fast"),
               ],
@@ -3335,7 +3335,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 t("Use Case", "Billing / Reports", "ok"),
               ],
               nodes: [
-                n("s3", 15, 50, "S3 Event Archive", "50M Rows / Day", "active", "24h Bucket"),
+                n("s3", 15, 50, "Event Archive Bucket", "50M Rows / Day", "active", "24h Bucket"),
                 n("spark", 50, 50, "02:00 Batch Job", "Scans Full Day", "hot", "42 min Run"),
                 n("dw", 84, 50, "Data Warehouse", "Updated Once/Day", "idle", "24h Stale"),
               ],
@@ -3494,7 +3494,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 "If attacker replays Refresh Token R1 after the student already rotated R1 -> R2, the auth server flags replay immediately and revokes R2 too, forcing clean re-login.",
               calloutTitle: "Watch out",
               callout:
-                "Also enforce PKCE (`code_verifier`) on GitHub/Google OAuth callbacks so authorization codes cannot be hijacked in transit.",
+                "Also enforce PKCE (`code_verifier`) on GitHub/OIDC OAuth callbacks so authorization codes cannot be hijacked in transit.",
               whatChanged: [
                 "~ Replay of spent Refresh Token R1 detected",
                 "+ Entire session family revoked & user alerted",
@@ -3786,7 +3786,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 "Test pure pricing/scoring logic in milliseconds with Vitest/pytest, hit an ephemeral PostgreSQL Testcontainer for API/SQL routes, and keep 8 crisp Playwright E2E checks for critical user journeys.",
               calloutTitle: "Key idea",
               callout:
-                "Stub external third parties (Stripe/GitHub OAuth) at the boundary while running real PostgreSQL + migrations locally in CI.",
+                "Stub external third parties (Payment Gateway/GitHub OAuth) at the boundary while running real PostgreSQL + migrations locally in CI.",
               whatChanged: [
                 "+ Split into Unit (2s) + Real-PG Integration (12s) + 8 E2E (45s)",
                 "- Total CI pipeline drops 40 min -> 60 sec",
@@ -4280,7 +4280,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
           difficulty: "Advanced",
           goals: [
             "Route 1-on-1 and group squad messages over persistent stateful WebSocket gateways",
-            "Guarantee strict per-conversation ordering and offline catch-up via Snowflake sequence IDs",
+            "Guarantee strict per-conversation ordering and offline catch-up via monotonic sequence IDs",
             "Scale presence heartbeats ('Online / Typing') without drowning the main message bus",
           ],
           packetLegend: [
@@ -4326,7 +4326,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
               tag: "TECHNIQUE",
               title: "2. Persist Messages Partitioned by `channel_id` With Monotonic Sequence IDs",
               explanation:
-                "Before forwarding, Chat Service persists the message to Cassandra/ScyllaDB (partition key `channel_id`, clustering key `message_id` Snowflake/ULID) and ACKs Alice (`✓ Sent`). Client retries carry a client UUID to deduplicate!",
+                "Before forwarding, Chat Service persists the message to a partitioned store (partition key `channel_id`, clustering key `message_id` Epoch64/ULID) and ACKs Alice (`✓ Sent`). Client retries carry a client UUID to deduplicate!",
               calloutTitle: "Key idea",
               callout:
                 "Partitioning by `(channel_id, bucket_month)` keeps every chat scrollback as one sequential disk read—and prevents mega-channels from overflowing a single partition.",

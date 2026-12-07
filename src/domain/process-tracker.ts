@@ -98,7 +98,7 @@ export function getProjectWorkspaceFiles(params: {
       content: JSON.stringify(
         {
           name: `RoleLoop Project #${projectNumber} (${projectName})`,
-          image: "mcr.microsoft.com/devcontainers/typescript-node:1-20-bullseye",
+          image: "devcontainer/typescript-node:20",
           customizations: {
             vscode: {
               extensions: [

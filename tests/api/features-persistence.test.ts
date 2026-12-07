@@ -77,17 +77,17 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
       institutionCode: "VIT-2026",
       studentUsername: "aarav_fe",
       recruiterName: "Neha HR",
-      recruiterEmail: "neha@acme.io",
-      companyName: "Acme Corp",
+      recruiterEmail: "neha@roleloop.in",
+      companyName: "ShopFast Talent",
       message: "Would love to schedule a React/TS round this Friday.",
     });
 
-    expect(res.request.companyName).toBe("Acme Corp");
+    expect(res.request.companyName).toBe("ShopFast Talent");
     const instRequests = listInterviewRequestsForInstitution("inst-vit");
     expect(instRequests.length).toBe(1);
 
     const studentNotifs = listNotifications("u-fe-1");
-    expect(studentNotifs.some((n) => n.title.includes("Acme Corp"))).toBe(true);
+    expect(studentNotifs.some((n) => n.title.includes("ShopFast Talent"))).toBe(true);
 
     const updatedReq = updateInterviewRequestStatus({
       requestId: res.request.id,

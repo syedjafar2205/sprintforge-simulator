@@ -233,7 +233,6 @@ export function isSafeHttpsUrl(url: string): boolean {
     const host = parsed.hostname.toLowerCase();
     if (
       host === "169.254.169.254" ||
-      host === "metadata.google.internal" ||
       host.endsWith(".internal")
     ) {
       return false;

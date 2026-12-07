@@ -173,16 +173,16 @@ describe("Application security hardening", () => {
   });
 
   it("blocks cross-site state-changing requests (CSRF) while allowing same-origin", () => {
-    const sameOriginPost = new Request("https://roleloop.vercel.app/api/daily", {
+    const sameOriginPost = new Request("https://roleloop.in/api/daily", {
       method: "POST",
       headers: {
-        origin: "https://roleloop.vercel.app",
+        origin: "https://roleloop.in",
         "sec-fetch-site": "same-origin",
       },
     });
     expect(isValidSameOriginRequest(sameOriginPost)).toBe(true);
 
-    const crossOriginPost = new Request("https://roleloop.vercel.app/api/daily", {
+    const crossOriginPost = new Request("https://roleloop.in/api/daily", {
       method: "POST",
       headers: {
         origin: "https://evil-attacker.com",

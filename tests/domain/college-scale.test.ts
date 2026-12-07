@@ -141,13 +141,15 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
       currentProjectNumber: 3,
       reliabilityScore: 94,
       interviewAverageScore: 88,
+      projectName: "ShopFast Commerce: Checkout Integrity",
+      techStack: ["TypeScript", "PostgreSQL"],
       dailyDeliverables: [
         {
           title: "Build Zero-Downtime Webhook Retry Queue",
           roleName: "Backend Engineer",
           projectNumber: 2,
           sprintNumber: 1,
-          prUrl: "https://github.com/acme/repo/pull/42",
+          prUrl: "https://github.com/roleloop-demo/repo/pull/42",
           starSummary: "Implemented exponential backoff worker cutting failed webhooks by 91%.",
         },
       ],
@@ -155,19 +157,18 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
         {
           title: "Add Redis Rate Limiter",
           ciStatus: "passed",
-          prUrl: "https://github.com/acme/repo/pull/19",
+          prUrl: "https://github.com/roleloop-demo/repo/pull/19",
         },
       ],
       verificationHash: "SF-2026-99AB",
     });
 
     expect(bullets.length).toBeGreaterThanOrEqual(3);
-    expect(bullets[0]).toContain("5/14 IT MNC roles");
+    expect(bullets[0]).toContain("ShopFast Commerce");
     expect(bullets[0]).toContain("94%");
-    expect(bullets[1]).toContain("[Backend Engineer]");
-    expect(bullets[1]).toContain("https://github.com/acme/repo/pull/42");
-    expect(bullets.at(-1)).toContain("88% average STAR rubric score");
-    expect(bullets.at(-1)).toContain("SF-2026-99AB");
+    expect(bullets[1]).toContain("Backend Engineer");
+    expect(bullets[1]).toContain("cutting failed webhooks by 91%");
+    expect(bullets.at(-1)).toContain("88% average score");
   });
 
   it("verifies JS, Java, Python & SQL OA judge passes all 40 reference solutions and rejects unmodified starter stubs", async () => {

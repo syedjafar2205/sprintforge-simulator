@@ -425,7 +425,7 @@ export function RecruiterShortlistClient({
               <div className="space-y-1">
                 <Label>Company Name</Label>
                 <Input
-                  placeholder="Acme Tech Pvt Ltd"
+                  placeholder="Enter company or team name"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   required

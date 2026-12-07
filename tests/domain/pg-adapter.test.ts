@@ -65,9 +65,9 @@ describe("Postgres Adapter Hash-Diff & UNNEST Batching", () => {
     }
   });
 
-  it("caps serverless Postgres pool size cleanly while allowing PG_POOL_MAX overrides", () => {
-    expect(getDefaultPgPoolMax({ VERCEL: "1" })).toBe(3);
+  it("caps production Postgres pool size cleanly while allowing PG_POOL_MAX overrides", () => {
+    expect(getDefaultPgPoolMax({ NODE_ENV: "production" })).toBe(3);
     expect(getDefaultPgPoolMax({})).toBe(5);
-    expect(getDefaultPgPoolMax({ VERCEL: "1", PG_POOL_MAX: "9" })).toBe(9);
+    expect(getDefaultPgPoolMax({ NODE_ENV: "production", PG_POOL_MAX: "9" })).toBe(9);
   });
 });

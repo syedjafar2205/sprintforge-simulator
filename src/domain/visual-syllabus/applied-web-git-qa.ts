@@ -149,7 +149,7 @@ const WEB_TRACK: VisualTrack<AppliedVisualLesson> = {
         ]),
         makeLesson("web", "web-03-meta-seo", 1, "SEO Meta & Head Structure", "html", [
           {
-            title: "1. Clear `<title>` and Description Preview Cards for Search & WhatsApp",
+            title: "1. Clear `<title>` and Description Preview Cards for Search & Messaging",
             explanation: "Adding accurate page `<title>`, `<meta name='description'>`, and Open Graph tags makes shared links look crisp in search engines and chat apps.",
             code: `<title>RoleLoop — Real IT Company Sprint Simulator</title>\n<meta name="description" content="Learn software engineering step-by-step." />`,
             packet: "Meta Tags Render Rich Link Card ✓",
@@ -171,7 +171,7 @@ const WEB_TRACK: VisualTrack<AppliedVisualLesson> = {
             explanation: "Blocking pinch-to-zoom locks out users with low vision and fails mobile accessibility audits. Keep `initial-scale=1` without disabling zoom.",
             code: `<!-- GOOD: Never block user zoom! -->\n<meta name="viewport" content="width=device-width, initial-scale=1" />`,
             packet: "Pinch Zoom Allowed for Everyone ✓",
-            telemetry: [tm("Pinch Zoom", "Allowed ✓"), tm("Lighthouse A11y", "100"), tm("Mistake Avoided", "No lock")],
+            telemetry: [tm("Pinch Zoom", "Allowed ✓"), tm("Accessibility", "100"), tm("Mistake Avoided", "No lock")],
             stages: [st("rule", "Allow Zoom", "Accessible", "done"), st("test", "Mobile Audit", "Score 100", "active"), st("ship", "Safe Meta", "Deployed ✓", "done")],
           },
         ]),

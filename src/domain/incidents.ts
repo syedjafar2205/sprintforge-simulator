@@ -113,7 +113,7 @@ const ROLE_INCIDENT_BANK: Record<
     {
       kind: "prod_incident",
       severity: "P0_PROD",
-      sender: "PagerDuty Alert",
+      sender: "On-Call Alert Monitor",
       title: "POST /api/checkout Returning 500 on Empty Coupon",
       message:
         "12% of checkout requests are failing with 500 Internal Server Error when couponCode is null/empty.",
@@ -200,7 +200,7 @@ const ROLE_INCIDENT_BANK: Record<
     {
       kind: "prod_incident",
       severity: "P0_PROD",
-      sender: "Live Telemetry (Datadog/Sentry)",
+      sender: "Live Telemetry (Sentry)",
       title: "5xx Spike (18% Error Rate) After Release v2.4.1",
       message:
         "Checkout latency jumped from 180ms to 4,200ms after deploy. Triage logs, mitigate, and file post-mortem.",
@@ -210,7 +210,7 @@ const ROLE_INCIDENT_BANK: Record<
 };
 
 /**
- * Returns a deterministic real-time company incident, bug, or Slack ping
+ * Returns a deterministic real-time company incident, bug, or squad chat ping
  * for the student's current project, sprint, role, and working day.
  */
 export function getDailyCompanyEvent(

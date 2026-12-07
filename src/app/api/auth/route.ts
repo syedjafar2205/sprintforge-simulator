@@ -444,10 +444,9 @@ export async function POST(request: Request) {
       }
 
       const allowLocalPreview =
-        process.env.VERCEL !== "1" &&
-        (process.env.NODE_ENV !== "production" ||
-          (process.env.ROLELOOP_E2E_LOCAL_MAILBOX === "1" &&
-            isLocalhostRequest(request)));
+        process.env.NODE_ENV !== "production" ||
+        (process.env.ROLELOOP_E2E_LOCAL_MAILBOX === "1" &&
+          isLocalhostRequest(request));
 
       if (!allowLocalPreview) {
         return NextResponse.json(

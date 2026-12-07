@@ -469,7 +469,7 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
         sample: "Gated every merge on strict tsc --noEmit, Vitest security/domain suites, Playwright smoke tests, and clean Next.js production builds.",
       },
       {
-        prompt: "How do you design Vercel + Serverless PostgreSQL connections so 3,000 concurrent students don't exhaust DB connections?",
+        prompt: "How do you design Serverless API + PostgreSQL connections so 3,000 concurrent students don't exhaust DB connections?",
         whyAsked: "Real-world serverless scaling question!",
         conceptDeepDive: "Serverless functions spin up many parallel processes; use a transaction pooler (`-pooler` PgBouncer) + short pool idle timeouts + scoped indexed SQL queries.",
         keywords: ["pool", "pgbouncer", "serverless", "connection", "index", "timeout", "scale"],

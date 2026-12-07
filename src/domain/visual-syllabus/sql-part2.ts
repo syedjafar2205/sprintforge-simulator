@@ -2211,7 +2211,7 @@ SELECT * FROM wallets ORDER BY id;`,
         tag: "WATCH OUT",
         title: "3. Watch Out: ROLLBACK Undoes Partial Changes — Never Call External APIs Mid-Tx!",
         explanation:
-          "If step 2 fails (or CHECK balance >= 0 rejects an overdraft), ROLLBACK restores Asha's ₹1,000. Never send an email or Stripe charge inside an open transaction because you cannot 'unsend' an email on ROLLBACK!",
+          "If step 2 fails (or CHECK balance >= 0 rejects an overdraft), ROLLBACK restores Asha's ₹1,000. Never send an email or charge a payment gateway inside an open transaction because you cannot 'unsend' an email on ROLLBACK!",
         sql: "BEGIN;\nUPDATE wallets SET balance = balance - 2000 WHERE id = 1; -- CHECK fails!\nROLLBACK;",
         runsAs: ["CHECK (balance >= 0) FAILS", "ROLLBACK ALL CHANGES"],
         tables: [

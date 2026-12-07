@@ -512,7 +512,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
         language: "json",
         content: devcontainerFile(
           "Spring Boot Maven",
-          "mcr.microsoft.com/devcontainers/java:1-17-bullseye",
+          "container/java-17-slim",
           ["vscjava.vscode-java-pack"]
         ),
       },
@@ -558,7 +558,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
         language: "json",
         content: devcontainerFile(
           "Django PostgreSQL",
-          "mcr.microsoft.com/devcontainers/python:1-3.12-bullseye",
+          "container/python-3.12-slim",
           ["ms-python.python"]
         ),
       },
@@ -604,7 +604,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
         language: "json",
         content: devcontainerFile(
           "MERN Docker Compose",
-          "mcr.microsoft.com/devcontainers/javascript-node:1-20",
+          "container/javascript-node-20",
           ["dbaeumer.vscode-eslint"]
         ),
       },

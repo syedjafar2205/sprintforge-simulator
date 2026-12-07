@@ -615,7 +615,7 @@ function StrictRoleDailyWorkspaceContent() {
                   }}
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  2. Quality &amp; Process
+                  2. Code Audit &amp; CI Gate
                 </Button>
                 <Button
                   size="sm"

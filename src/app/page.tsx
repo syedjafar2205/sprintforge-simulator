@@ -6,9 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Award,
-  BookOpen,
   Building2,
-  Code2,
   GitBranch,
   GraduationCap,
   KeyRound,
@@ -16,13 +14,14 @@ import {
   Loader2,
   LogOut,
   Plus,
-  ShieldCheck,
-  Sparkles,
   UserCheck,
   Users,
-  Wrench,
   X,
 } from "lucide-react";
+import {
+  LaunchExperience,
+  type OpenAuthModalOptions,
+} from "../components/landing/LaunchExperience";
 import { AppShell } from "../components/roleloop/AppShell";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
@@ -63,7 +62,8 @@ export default function LobbyPage() {
     | "nav"
   >(null);
 
-  // Login screen state: Student vs Institute
+  // Login screen & modal state: Student vs Institute
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
@@ -286,17 +286,21 @@ export default function LobbyPage() {
     if (typeof window !== "undefined") {
       if (window.location.search.includes("login=required")) {
         setLoginRequiredNotice(true);
+        setAuthModalOpen(true);
       }
       if (window.location.search.includes("session=expired")) {
         setSessionExpiredNotice(true);
+        setAuthModalOpen(true);
       }
       if (window.location.search.includes("mode=register")) {
         setPortalMode("student");
         setStudentAuthTab("register");
         setIsIndividualLearner(true);
+        setAuthModalOpen(true);
       }
       if (window.location.search.includes("portal=institute")) {
         setPortalMode("institute");
+        setAuthModalOpen(true);
       }
       try {
         const rawSaved = localStorage.getItem("roleloop_saved_login");
@@ -425,6 +429,8 @@ export default function LobbyPage() {
         localStorage.setItem("roleloop_last_active", String(Date.now()));
         window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
         setCurrentUser(data.user);
+        setAuthModalOpen(false);
+        setShowDemoOptions(false);
         const st = getUserPlanStatus(data.user);
         if (st.planSelectionPending || st.trialExpired) {
           router.push("/pricing?onboarding=1");
@@ -520,6 +526,8 @@ export default function LobbyPage() {
         return;
       }
       await loadGroups();
+      setAuthModalOpen(false);
+      setShowDemoOptions(false);
       setCurrentUser(data.user);
       setAuthBusy(null);
     } catch {
@@ -721,6 +729,8 @@ export default function LobbyPage() {
         return;
       }
       await loadGroups();
+      setAuthModalOpen(false);
+      setShowDemoOptions(false);
       setCurrentUser(data.user);
       setAuthBusy(null);
     } catch {
@@ -733,6 +743,8 @@ export default function LobbyPage() {
     localStorage.removeItem("roleloop_user");
     localStorage.removeItem("roleloop_last_active");
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+    setAuthModalOpen(false);
+    setShowDemoOptions(false);
     setCurrentUser(null);
     void fetch("/api/auth", {
       method: "POST",
@@ -789,6 +801,38 @@ export default function LobbyPage() {
     }
   }
 
+  function handleOpenAuthModal(opts?: OpenAuthModalOptions) {
+    setAuthError(null);
+    setRegisterSuccessNotice(null);
+    setForgotMode("none");
+    if (opts?.portal === "institute") {
+      setPortalMode("institute");
+      setInstTab(opts.instituteTab ?? "login");
+      setShowDemoOptions(false);
+    } else {
+      setPortalMode("student");
+      const nextStudentTab = opts?.studentTab ?? "login";
+      setStudentAuthTab(nextStudentTab);
+      if (nextStudentTab === "register") {
+        setIsIndividualLearner(true);
+      }
+      setShowDemoOptions(Boolean(opts?.openDemo));
+    }
+    setAuthModalOpen(true);
+  }
+
+  useEffect(() => {
+    if (!authModalOpen && !pricingModalOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setAuthModalOpen(false);
+        setPricingModalOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [authModalOpen, pricingModalOpen]);
+
   const websiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
@@ -805,23 +849,19 @@ export default function LobbyPage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
         <header className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]">
-          <div className="max-w-7xl mx-auto w-full h-[56px] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <RoleLoopBrand size={24} />
-              <span className="label text-[11px] hidden sm:inline truncate">
-                Visual Coding Labs · Real Projects · Interview Prep
-              </span>
-            </div>
+          <div className="max-w-7xl mx-auto w-full h-[56px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
+            <RoleLoopBrand size={25} />
             <ThemeToggle />
           </div>
         </header>
         <main className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-2xl w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 shadow-[var(--sh)] space-y-3">
-            <h1 className="display text-3xl text-[#111]">
-              Real Company Workflow. Zero Toy Clones.
+          <div className="max-w-3xl w-full rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-8 text-center space-y-3">
+            <h1 className="display text-3xl sm:text-5xl">
+              Real Company Workflow.
+              <span className="block text-[var(--ink-3)] mt-1">Zero Toy Clones.</span>
             </h1>
-            <p className="text-sm font-medium text-[#2b2a27]">
-              Start from zero and learn software development by working through realistic projects, step-by-step visuals, and team workflows in a simulated workplace.
+            <p className="text-sm font-medium text-[var(--ink-2)] max-w-xl mx-auto">
+              Start from zero and master real software delivery through interactive visual lessons, pull requests, SQL sandboxes, and automated code audits.
             </p>
           </div>
         </main>
@@ -829,113 +869,50 @@ export default function LobbyPage() {
     );
   }
 
-  // First Screen: Student / Institute Portal
+  // First Screen: Full Launch Experience + Clean Auth & Pricing Dialogs
   if (!currentUser) {
     return (
-      <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
+      <>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
-        <header
-          className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]"
-        >
-          <div className="max-w-7xl mx-auto w-full h-[56px] px-3 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Link
-                href="/"
-                className="flex items-center no-underline shrink-0"
-                aria-label="RoleLoop Home"
-              >
-                <RoleLoopBrand size={24} />
-              </Link>
-              <span className="label text-[11px] hidden sm:inline truncate">
-                Visual Coding Labs · Real Projects · Interview Prep
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setPricingModalOpen(true)}
-                className="btn press !h-8 sm:!h-9 text-xs"
-              >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                Pricing
-              </button>
-              <ThemeToggle />
-            </div>
-          </div>
-        </header>
+        <LaunchExperience
+          onOpenAuth={handleOpenAuthModal}
+          onOpenPricing={() => setPricingModalOpen(true)}
+          sessionNotice={
+            sessionExpiredNotice
+              ? "session_expired"
+              : loginRequiredNotice
+                ? "login_required"
+                : null
+          }
+        />
 
-        <main className="flex-1 flex flex-col items-center p-4 lg:p-8 gap-10">
-          <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-            {/* Left Overview Card (Clean, Focused First Impression) */}
-            <Card
-              variant="accent"
-              accentColor="yellow"
-              className="p-6 lg:p-8 flex flex-col justify-between gap-6"
-            >
-              <div className="space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  <Mark color="acid">Learn Visually · Build Real Apps</Mark>
-                </div>
-                <h1 className="display text-3xl sm:text-4xl">
-                  {portalMode === "institute"
-                    ? "Help Your Batch Learn Coding & Prove Real Skills."
-                    : "Real Company Workflow. Zero Toy Clones."}
-                </h1>
-                <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
-                  {portalMode === "institute"
-                    ? "Get 100 to 2,000+ students coding right in their browser with zero setup, clear animated lessons, real coding tests, and a clean Recruiter Shortlist page."
-                    : "Start from zero and learn software development by working through realistic projects, simple visual lessons, and real team workflows in a simulated workplace."}
-                </p>
-
-                <ul className="space-y-2.5 pt-2 text-xs sm:text-sm font-bold text-[var(--ink)]">
-                  {(portalMode === "institute"
-                    ? [
-                        "1. Onboard entire classes quickly into guided 14-role engineering teams",
-                        "2. Built-in Java, Python, SQL & JS consoles — works on any laptop or phone",
-                        "3. One-click Recruiter Shortlist room showing verified projects & coding scores",
-                      ]
-                    : [
-                        "1. Complete Zero-to-Hero Java, Python, SQL & System Design interactive visual lessons",
-                        "2. Live browser coding playground, 120 interview questions & 40 Java/Py/JS/SQL exams",
-                        "3. Practice real team roles & build a verified portfolio link you can share on resumes",
-                      ]
-                  ).map((item) => (
-                    <li key={item} className="flex items-start gap-2">
-                      <span className="inline-block h-2 w-2 mt-1.5 rounded-full bg-[#2645e8] shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+        {authModalOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="RoleLoop Account Access"
+            className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/70 p-3 sm:p-6 overflow-y-auto"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setAuthModalOpen(false);
+            }}
+          >
+            <div className="w-full max-w-lg my-auto">
+            {/* Auth Card: 2 Options (Student | Institute) */}
+            <Card className="p-5 sm:p-7 space-y-5 shadow-[var(--sh-xl)]">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                <RoleLoopBrand size={22} />
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(false)}
+                  aria-label="Close sign in dialog"
+                  className="btn press !h-8 !w-8 !p-0"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-
-              <div className="pt-4 border-t-2 border-[var(--ink)] flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
-                <span className="text-[var(--ink-2)]">Inspect Live Sample Output:</span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/portfolio/priya_strict"
-                    onClick={() => triggerScreenLoad("Opening Verified Student Portfolio...")}
-                    className="inline-flex items-center gap-1 underline hover:text-[#2645e8]"
-                  >
-                    Student Portfolio
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                  <Link
-                    href="/recruiter/VIT-2026"
-                    onClick={() => triggerScreenLoad("Opening Recruiter Shortlist Room...")}
-                    className="inline-flex items-center gap-1 underline hover:text-[#2645e8]"
-                  >
-                    Recruiter Portal
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </Card>
-
-            {/* Right Auth Card: 2 Options (Student | Institute) */}
-            <Card className="p-6 lg:p-8 space-y-5">
               {sessionExpiredNotice && (
                 <Card
                   variant="accent"
@@ -1598,7 +1575,7 @@ export default function LobbyPage() {
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="app-phone">Phone / WhatsApp</Label>
+                          <Label htmlFor="app-phone">Phone Number</Label>
                           <Input
                             id="app-phone"
                             placeholder="+91 98765 43210"
@@ -1756,7 +1733,9 @@ export default function LobbyPage() {
                 <span>Encrypted Session Auth</span>
               </div>
             </Card>
+            </div>
           </div>
+        )}
 
           {pricingModalOpen && (
             <div
@@ -1792,13 +1771,13 @@ export default function LobbyPage() {
                     setPortalMode("student");
                     setStudentAuthTab("register");
                     setIsIndividualLearner(true);
+                    setAuthModalOpen(true);
                   }}
                 />
               </div>
             </div>
           )}
-        </main>
-      </div>
+      </>
     );
   }
 
@@ -1837,7 +1816,7 @@ export default function LobbyPage() {
         </div>
       }
     >
-      <div className="space-y-4 max-w-6xl">
+      <div className="w-full space-y-4">
         {/* Tier 1: Page Heading & Primary Workspace CTA */}
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
@@ -1920,7 +1899,7 @@ export default function LobbyPage() {
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <Label>Quality &amp; Process</Label>
+                <Label>Code Audit &amp; CI Gate</Label>
                 <Mark
                   color={
                     lobbyStats?.qualityReport?.status === "Failed"
@@ -1942,7 +1921,7 @@ export default function LobbyPage() {
               <p className="text-xs text-[var(--ink-2)]">
                 {lobbyStats?.qualityReport?.issues.length
                   ? `${lobbyStats.qualityReport.issues.length} item(s) to fix`
-                  : "Jira, GitHub PRs, SQL & Quality checks."}
+                  : "Jira (Demo), GitHub PRs, SQL & CI checks."}
               </p>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
@@ -1950,7 +1929,7 @@ export default function LobbyPage() {
                 Tools
               </Link>
               <Link href="/workspace?tab=quality" className="font-extrabold underline text-[var(--ink)]">
-                Quality Gate &rarr;
+                Open Audit Gate &rarr;
               </Link>
             </div>
           </div>
@@ -2216,6 +2195,91 @@ export default function LobbyPage() {
             </form>
           )}
         </Card>
+        )}
+
+        {/* Active Sprint & Live Tool Board for Assigned Students (Zero Dead Whitespace) */}
+        {!showSquadSwitcher && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <Card className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Active Project Scope &amp; Pipeline</Label>
+                  <Mark color="blue" className="!text-[10px]">
+                    {lobbyStats?.rolesCoveredCount ?? 1}/14 Roles Covered
+                  </Mark>
+                </div>
+                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
+                  {lobbyStats?.coreLearning ??
+                    "Execute real engineering tickets step by step across Jira, GitHub PRs, SQL Studio, and Code Audit & CI checks."}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
+                    <p className="font-extrabold">1. Plan &amp; Spec</p>
+                    <p className="text-[11px] text-[var(--ink-2)]">Jira &amp; Figma Demo</p>
+                  </div>
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
+                    <p className="font-extrabold">2. Build &amp; PRs</p>
+                    <p className="text-[11px] text-[var(--ink-2)]">Code, SQL &amp; APIs</p>
+                  </div>
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
+                    <p className="font-extrabold">3. Code Audit</p>
+                    <p className="text-[11px] text-[var(--ink-2)]">Security &amp; CI Gate</p>
+                  </div>
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
+                    <p className="font-extrabold">4. Ship Proof</p>
+                    <p className="text-[11px] text-[var(--ink-2)]">Verified Portfolio</p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line-soft)]">
+                <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
+                  100-Project Roadmap
+                </Link>
+                <Link href="/flow" className="btn press !h-8 text-xs">
+                  Inspect Delivery Flow &rarr;
+                </Link>
+              </div>
+            </Card>
+
+            <Card variant="flat" className="lg:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-4 bg-[var(--paper-2)]">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Workplace Live Sync</Label>
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    Sprint {lobbyStats?.sprintNumber ?? 1}/5
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <Link href="/tools?tool=jira" className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline">
+                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">Jira (Demo)</span>
+                    <span className="font-extrabold text-[var(--ink)]">{lobbyStats?.jiraCol ?? "IN PROGRESS"}</span>
+                  </Link>
+                  <Link href="/tools?tool=github" className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline">
+                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">GitHub PRs</span>
+                    <span className="font-extrabold text-[var(--ink)]">{lobbyStats?.prStatus ?? "In Review"}</span>
+                  </Link>
+                  <Link href="/tools?tool=db" className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline">
+                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">SQL Studio</span>
+                    <span className="font-extrabold text-[var(--ink)]">{lobbyStats?.sqlCount ?? 0} Queries</span>
+                  </Link>
+                  <Link href={`/portfolio/${currentUser.githubUsername}`} className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline">
+                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">Verified Progress</span>
+                    <span className="font-extrabold text-[var(--ink)]">
+                      {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 10} Done
+                    </span>
+                  </Link>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1 border-t border-[var(--line-soft)]">
+                <Link href="/tools" className="btn press !h-8 text-xs flex-1 justify-center">
+                  Company Tools Lab
+                </Link>
+                <Link href="/learn" className="btn press !h-8 text-xs flex-1 justify-center">
+                  12 Visual Tracks
+                </Link>
+              </div>
+            </Card>
+          </div>
         )}
 
         {/* Balanced Team Overview Footer Card */}

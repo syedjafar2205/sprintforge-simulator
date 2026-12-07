@@ -119,7 +119,7 @@ describe("RoleLoop design system tokens", () => {
     expect(mwRaw).toContain("/manifest.webmanifest");
     expect(mwRaw).toContain("/opengraph-image");
 
-    // Google Search 48px/96px/192px favicon + aligned www canonical + WebSite schema checks
+    // Search Engine 48px/96px/192px favicon + aligned www canonical + WebSite schema checks
     expect(fs.existsSync(path.join(rootDir, "src/app/favicon.ico"))).toBe(true);
     expect(fs.statSync(path.join(rootDir, "src/app/favicon.ico")).size).toBeGreaterThan(1000);
     expect(fs.existsSync(path.join(rootDir, "public/favicon-48x48.png"))).toBe(true);

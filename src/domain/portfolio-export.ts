@@ -6,6 +6,14 @@ export interface PortfolioBulletInput {
   reliabilityScore: number;
   interviewAverageScore: number | null;
   oaPassedCount?: number;
+  projectName?: string;
+  projectDomain?: string;
+  techStack?: string[];
+  qualityReport?: {
+    status: string;
+    securityGrade: string;
+    coveragePct: number;
+  } | null;
   dailyDeliverables: Array<{
     title: string;
     roleName: string;
@@ -22,9 +30,24 @@ export interface PortfolioBulletInput {
   verificationHash: string;
 }
 
+function cleanDeliverableTitle(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^Day\s+\d+\s*[:·\-–—]?\s*/i, "")
+    .replace(/^(Core\s+Happy\s+Flow|Negative\s+Edge\s+Checks|Full\s+Verification|STAR\s+Summary)\s*[:·\-–—]\s*/i, "")
+    .replace(/\s*[·\-–—]\s*(Core\s+Happy\s+Flow|First\s+Working\s+Form\s*\/\s*Table|Negative\s+Edge\s+Checks|Edge\s+Guard|Full\s+Verification|STAR\s+Summary)$/i, "")
+    .trim();
+}
+
+function formatFullSentence(raw: string): string {
+  const normalized = raw.replace(/\s+/g, " ").trim();
+  if (!normalized) return "";
+  return /[.!?]$/.test(normalized) ? normalized : `${normalized}.`;
+}
+
 /**
- * Deterministically builds clean, recruiter-ready ATS resume bullet points
- * strictly from verified sprint deliverables & metrics ($0, zero AI API).
+ * Builds crisp, realistic ATS software-engineering resume bullets strictly from
+ * verified deliverables, code audits, assessments, and tech stacks ($0, zero AI API).
  */
 export function buildPortfolioResumeBullets(
   input: PortfolioBulletInput
@@ -42,40 +65,70 @@ export function buildPortfolioResumeBullets(
     return [];
   }
 
-  const bullets: string[] = [
-    `Delivered production-style 2-week engineering sprints across ${input.rolesCoveredCount}/14 IT MNC roles (Project ${input.currentProjectNumber}/100) with ${input.reliabilityScore}% on-time delivery reliability.`,
-  ];
-
-  for (const d of realDeliverables.slice(0, 4)) {
-    const cleanTitle = d.title.trim();
-    const starNote = d.starSummary
-      ? ` — ${d.starSummary.replace(/\s+/g, " ").slice(0, 110).trim()}`
+  const projectHeadline = input.projectName
+    ? input.projectName.split(":")[0].trim()
+    : input.projectDomain ?? "full-stack web application";
+  const stackSuffix =
+    input.techStack && input.techStack.length > 0
+      ? ` using ${input.techStack.slice(0, 4).join(", ")}`
       : "";
-    const prNote = d.prUrl ? ` (${d.prUrl})` : "";
+  const auditClause =
+    input.qualityReport && input.qualityReport.coveragePct > 0
+      ? `, passing automated security (${input.qualityReport.securityGrade}) and ${input.qualityReport.coveragePct}% code coverage gates`
+      : "";
+
+  const bullets: string[] = [];
+
+  if (realDeliverables.length > 0 || input.completedSubtasks.length > 0) {
+    const primaryRoles = Array.from(
+      new Set(realDeliverables.map((d) => d.roleName).filter(Boolean))
+    );
+    const roleSummary =
+      primaryRoles.length > 0
+        ? primaryRoles.slice(0, 2).join(" & ")
+        : `${input.rolesCoveredCount}-role cross-functional squad`;
     bullets.push(
-      `[${d.roleName}] Built & verified "${cleanTitle}" in Project ${d.projectNumber} Sprint ${d.sprintNumber}${starNote}${prNote}.`
+      `Engineered production deliverables on ${projectHeadline}${stackSuffix} as ${roleSummary}, maintaining ${input.reliabilityScore}% on-time milestone delivery${auditClause}.`
+    );
+  } else {
+    bullets.push(
+      `Completed verified engineering work on ${projectHeadline}${stackSuffix} across ${input.rolesCoveredCount} lifecycle workflows with ${input.reliabilityScore}% on-time delivery reliability.`
     );
   }
 
-  for (const sub of input.completedSubtasks.slice(0, Math.max(0, 4 - realDeliverables.length))) {
+  for (const d of realDeliverables.slice(0, 4)) {
+    const cleanTitle = cleanDeliverableTitle(d.title);
+    const starSentence = d.starSummary ? formatFullSentence(d.starSummary) : "";
+    if (starSentence && starSentence.length >= 24) {
+      bullets.push(
+        `Delivered "${cleanTitle}" (${d.roleName}): ${starSentence}`
+      );
+    } else {
+      bullets.push(
+        `Implemented and verified "${cleanTitle}" as ${d.roleName}, validating edge-case failures and regression guards.`
+      );
+    }
+  }
+
+  for (const sub of input.completedSubtasks.slice(
+    0,
+    Math.max(0, 4 - realDeliverables.length)
+  )) {
+    const passed = sub.ciStatus.toLowerCase() === "passed";
     bullets.push(
-      `Shipped verified sprint subtask "${sub.title}" with CI verification (${sub.ciStatus})${sub.prUrl ? ` (${sub.prUrl})` : ""}.`
+      `Shipped "${sub.title.trim()}" via peer-reviewed pull request${passed ? " with automated CI checks passing" : ""}.`
     );
   }
 
   if ((input.oaPassedCount ?? 0) > 0) {
     bullets.push(
-      `Cleared ${input.oaPassedCount} browser-executed Python/JS/SQL Online Assessment challenges with 100% hidden test-case verification.`
+      `Solved ${input.oaPassedCount} timed Python, JavaScript, and SQL Online Assessment coding challenges passing 100% hidden unit test suites.`
     );
   }
 
   if (input.interviewAverageScore !== null) {
     bullets.push(
-      `Completed structured engineering mock interviews with ${input.interviewAverageScore}% average STAR rubric score (${input.reliabilityScore}% delivery reliability · Proof ID: ${input.verificationHash}).`
-    );
-  } else {
-    bullets.push(
-      `Verified delivery record across ${input.rolesCoveredCount}/14 engineering roles with ${input.reliabilityScore}% on-time reliability (@${input.githubUsername} · Proof ID: ${input.verificationHash}).`
+      `Achieved ${input.interviewAverageScore}% average score across structured technical and architectural STAR design reviews.`
     );
   }
 

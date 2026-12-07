@@ -1798,7 +1798,7 @@ console.log("2. Interactive Island hydrated on click:", clientWidget);`,
           steps: [
             aStep({
               tag: "CONCEPT",
-              title: "1. Render Static Content on the Server So Pages Load Fast & Google Can Read Them",
+              title: "1. Render Static Content on the Server So Pages Load Fast & Crawlers Index Cleanly",
               explanation:
                 "With Next.js App Router, Server Components build ready-to-read HTML on the server using zero browser JavaScript for headers, product lists, and blog posts.",
               notice:

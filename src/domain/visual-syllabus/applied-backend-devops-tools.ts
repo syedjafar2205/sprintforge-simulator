@@ -940,7 +940,7 @@ if res.rowcount == 0:
               tag: "WATCH OUT",
               title: "3. Watch Out: Never Hold DB Transactions Open Across External HTTP Calls!",
               explanation:
-                "Calling Stripe or GitHub APIs *inside* an active SQL transaction holds row locks and connection pool slots hostage for 2+ seconds—starving the entire API!",
+                "Calling Payment or GitHub APIs *inside* an active SQL transaction holds row locks and connection pool slots hostage for 2+ seconds—starving the entire API!",
               notice:
                 "Call external APIs outside the DB transaction or commit a `PENDING` state first, then update on webhook/completion.",
               code: `# BAD: holding DB lock for 1,800ms external HTTP call!
@@ -1032,15 +1032,15 @@ def request_export(user: User = Depends(get_current_user)):
               tag: "FLOW",
               title: "2. Worker Processes Job Off-Path & Updates Status Endpoint",
               explanation:
-                "A dedicated worker container pops `job_9a3f`, builds the PDF, uploads to S3, and sets `status = 'completed'`. The UI polls `/exports/job_9a3f` or listens via SSE until ready.",
+                "A dedicated worker container pops `job_9a3f`, builds the PDF, uploads to Object Storage, and sets `status = 'completed'`. The UI polls `/exports/job_9a3f` or listens via SSE until ready.",
               notice:
                 "Pass IDs (`user_id`), not stale serialized JSON blobs, inside queue payloads so workers always read fresh DB state.",
               code: `def build_portfolio_pdf(user_id: str, job_id: str):
     data = repo.load_fresh_user_summary(user_id)
-    url = s3.upload_pdf(render_pdf(data), key=f"{job_id}.pdf")
+    url = bucket.upload_pdf(render_pdf(data), key=f"{job_id}.pdf")
     jobs.mark_done(job_id, download_url=url)`,
               activeLines: [2, 3, 4],
-              activePacketLabel: "Worker -> Fresh Read -> S3 Upload",
+              activePacketLabel: "Worker -> Fresh Read -> Bucket Upload",
               telemetry: [
                 tm("Worker Time", "1.4 s", "ok"),
                 tm("API Blocked", "0 ms", "ok"),
@@ -1049,7 +1049,7 @@ def request_export(user: User = Depends(get_current_user)):
               stages: [
                 st("api", "POST /exports", "Returned 202", "done"),
                 st("q", "Job Queue", "Popped by Worker", "done"),
-                st("w", "PDF Worker", "Uploaded to S3 ✓", "done", "1.4s"),
+                st("w", "PDF Worker", "Uploaded ✓", "done", "1.4s"),
               ],
               stateInspect: [
                 kv("jobs['job_9a3f']", "\"completed\"", true),
@@ -1494,18 +1494,18 @@ async def lifespan(app: FastAPI):
               activeLines: [1, 2],
               activePacketLabel: "Reject Oversized or Executable Uploads Early ✓",
               telemetry: [tm("Max Size", "5 MB ✓"), tm(".exe / .svg", "Blocked"), tm("Status", "400 Safe Reject")],
-              stages: [st("chk", "Type + Size Guard", "< 5MB PDF/PNG", "done"), st("url", "Presigned URL", "Direct to Bucket", "active", "S3"), st("ok", "Server RAM Free", "Protected ✓", "done")],
+              stages: [st("chk", "Type + Size Guard", "< 5MB PDF/PNG", "done"), st("url", "Presigned URL", "Direct to Bucket", "active", "Bucket"), st("ok", "Server RAM Free", "Protected ✓", "done")],
               stateInspect: [kv("upload_limit", "5 MB", true), kv("allowed_types", "PNG/JPEG/PDF")],
             }),
             aStep({
               tag: "FLOW",
               title: "2. Issue Short-Lived Presigned Upload URLs Direct to Object Storage",
-              explanation: "Uploading large PDFs through your Node/Python backend stalls API workers. Issue a 60-second signed upload URL so browsers stream straight to S3/R2 buckets cleanly.",
-              code: `// Browser uploads straight to S3 using 60s signed URL\nconst uploadUrl = await signBucketPutUrl(safeUuidKey, 60);`,
+              explanation: "Uploading large PDFs through your Node/Python backend stalls API workers. Issue a 60-second signed upload URL so browsers stream straight to object storage buckets cleanly.",
+              code: `// Browser uploads straight to Object Bucket using 60s signed URL\nconst uploadUrl = await signBucketPutUrl(safeUuidKey, 60);`,
               activeLines: [2],
               activePacketLabel: "Browser -> Signed Bucket URL Bypasses API Memory ✓",
               telemetry: [tm("URL Expiry", "60 sec ✓"), tm("API Memory Load", "0 MB"), tm("File Key", "Random UUID")],
-              stages: [st("req", "Ask Upload Ticket", "Session Verified", "done"), st("put", "Browser PUT S3", "Direct stream", "active"), st("db", "Save Metadata", "Linked Safely ✓", "done")],
+              stages: [st("req", "Ask Upload Ticket", "Session Verified", "done"), st("put", "Browser PUT Bucket", "Direct stream", "active"), st("db", "Save Metadata", "Linked Safely ✓", "done")],
               stateInspect: [kv("presigned_ttl", "60s", true)],
             }),
             aStep({
@@ -2244,16 +2244,16 @@ concurrency:
               tag: "CONCEPT",
               title: "1. Replace Static Cloud Keys With Short-Lived OIDC Federation",
               explanation:
-                "Instead of pasting long-lived `AWS_ACCESS_KEY_ID` secrets into GitHub, enable `id-token: write` so GitHub issues a 15-minute signed OIDC JWT that AWS/GCP trades for a temporary role scoped strictly to your `main` branch!",
+                "Instead of pasting long-lived `CLOUD_ACCESS_KEY_ID` secrets into GitHub, enable `id-token: write` so GitHub issues a 15-minute signed OIDC JWT that your cloud host trades for a temporary role scoped strictly to your `main` branch!",
               notice:
                 "Zero static cloud keys in GitHub means zero keys to leak or manually rotate every 90 days.",
               code: `permissions:
   id-token: write
   contents: read
 steps:
-  - uses: aws-actions/configure-aws-credentials@v4
+  - uses: cloud-actions/configure-oidc-credentials@v4
     with:
-      role-to-assume: arn:aws:iam::123456:role/roleloop-deploy`,
+      role-to-assume: role/roleloop-deploy`,
               activeLines: [2, 5, 7],
               activePacketLabel: "GitHub OIDC JWT -> STS Temp Role (15m TTL)",
               telemetry: [
@@ -2268,7 +2268,7 @@ steps:
               ],
               stateInspect: [
                 kv("static_iam_keys", "0", true),
-                kv("aud_claim", "sts.amazonaws.com"),
+                kv("aud_claim", "sts.cloud-iam.internal"),
               ],
             }),
             aStep({
@@ -2439,7 +2439,7 @@ image: ghcr.io/roleloop/api:sha-9f3a2c1@sha256:4b825dc...`,
               tag: "CONCEPT",
               title: "1. Emit Single-Line JSON Logs to `stdout` With `trace_id`",
               explanation:
-                "Containers log structured single-line JSON to `stdout` (`{ level, msg, trace_id, route, duration_ms }`) instead of rotating files on ephemeral container disks. Collectors ship streams cleanly into Datadog/Loki.",
+                "Containers log structured single-line JSON to `stdout` (`{ level, msg, trace_id, route, duration_ms }`) instead of rotating files on ephemeral container disks. Collectors ship streams cleanly into centralized log storage.",
               notice:
                 "Multi-line text stack traces split across log lines break parsers—serialize exceptions as a single JSON field!",
               code: `{
@@ -2471,7 +2471,7 @@ image: ghcr.io/roleloop/api:sha-9f3a2c1@sha256:4b825dc...`,
               tag: "FLOW",
               title: "2. Propagate `traceparent` Across HTTP & Async Queue Boundaries",
               explanation:
-                "Injecting W3C `traceparent` at Nginx/Next.js and forwarding it into FastAPI headers and SQS job attributes lets you filter one `trace_id` and see the entire distributed story chronologically.",
+                "Injecting W3C `traceparent` at Nginx/Next.js and forwarding it into FastAPI headers and message queue attributes lets you filter one `trace_id` and see the entire distributed story chronologically.",
               notice:
                 "Return `X-Request-Id` in HTTP error responses so users can paste it into bug reports for instant lookup.",
               code: `headers_out = {
@@ -2569,7 +2569,7 @@ image: ghcr.io/roleloop/api:sha-9f3a2c1@sha256:4b825dc...`,
               explanation:
                 "Paging an engineer whenever CPU hits 70% for 5 seconds causes alert fatigue. Configure `for: 3m` on real SLO symptoms (`5xx > 1%` or `p95 > 500ms`) so alerts mean real user pain.",
               notice:
-                "Route critical user-facing SLO alerts to PagerDuty/Slack `#inc-prod`, and low-urgency warnings (disk 75%) to Jira tickets.",
+                "Route critical user-facing SLO alerts to on-call chat `#inc-prod`, and low-urgency warnings (disk 75%) to Jira tickets.",
               code: `alert: HighApi5xxRate
 expr: |
   sum(rate(http_requests_total{status=~"5.."}[5m]))
@@ -2586,7 +2586,7 @@ labels: { severity: page }`,
               stages: [
                 st("eval", "PromQL Eval", "5xx = 2.4%", "error"),
                 st("pend", "Pending 3m", "Confirms Sustained", "active"),
-                st("page", "Alertmanager", "Pages Slack/OnCall", "error", "PAGE"),
+                st("page", "Alertmanager", "Pages OnCall Team", "error", "PAGE"),
               ],
               stateInspect: [
                 kv("error_rate", "2.4% (> 1.0% threshold)", true),
@@ -2941,9 +2941,9 @@ lifecycle:
             }),
             aStep({
               tag: "WATCH OUT",
-              title: "3. Watch Out: Store Remote State Locked (`S3 + State Lock`) — Never Local Only!",
+              title: "3. Watch Out: Store Remote State Locked (`Bucket + State Lock`) — Never Local Only!",
               explanation: "Keeping `.tfstate` only on your laptop lets two engineers corrupt cloud state simultaneously. Store encrypted shared remote state with locking enabled.",
-              code: `terraform {\n  backend "s3" { bucket = "roleloop-tf-state"; encrypt = true }\n}`,
+              code: `terraform {\n  backend "remote_bucket" { bucket = "roleloop-tf-state"; encrypt = true }\n}`,
               activeLines: [2],
               activePacketLabel: "Encrypted Remote State Lock Prevents Team Collisions ✓",
               telemetry: [tm("State Encrypted", "AES256 ✓"), tm("Concurrent Lock", "Enabled"), tm("Secrets in Git", "Never")],
@@ -2986,7 +2986,7 @@ lifecycle:
               tag: "WATCH OUT",
               title: "3. Watch Out: Add Cloud Billing Alerts (`50%`, `80%`, `100%`) Early",
               explanation: "Infinite retry loops or unthrottled AI calls can burn monthly budgets overnight. Put billing alerts + API quotas on Day 1.",
-              code: `# Alert thresholds: 50% Email -> 80% Slack Warning -> 100% Hard Throttle`,
+              code: `# Alert thresholds: 50% Email -> 80% Chat Ops Warning -> 100% Hard Throttle`,
               activeLines: [1],
               activePacketLabel: "Automated Budget Thresholds Prevent Surprise Invoices ✓",
               telemetry: [tm("Alerts Active", "50/80/100% ✓"), tm("Runaway Risk", "Capped"), tm("Unit Economics", "Healthy")],
@@ -4159,7 +4159,7 @@ console.log("Same group?", e1 === e2, "| Key:", e1);`,
               tag: "WATCH OUT",
               title: "1. Dynamic IDs in Error Messages Fragment 1 Bug Into 500 Alerts",
               explanation:
-                "Throwing `new Error('Failed for user ' + userId)` causes Sentry to treat `user_101` and `user_102` as separate issues—flooding Slack with 500 alerts for a single bug!",
+                "Throwing `new Error('Failed for user ' + userId)` causes Sentry to treat `user_101` and `user_102` as separate issues—flooding team alerts with 500 notifications for a single bug!",
               notice:
                 "Keep error messages static templates and attach dynamic IDs (`userId`, `sprintId`) as structured tags or extras instead.",
               code: `// BAD: splits into 1,000 duplicate Sentry issues!
@@ -4172,7 +4172,7 @@ throw new Error("Sprint load failed");`,
               telemetry: [
                 tm("Issue Count", "1 Grouped (Not 500)", "ok"),
                 tm("Event Volume", "500 Combined", "ok"),
-                tm("Slack Noise", "-99%", "ok"),
+                tm("Alert Noise", "-99%", "ok"),
               ],
               stages: [
                 st("err", "500 Crashes", "Different userIds", "done"),

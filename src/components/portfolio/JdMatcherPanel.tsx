@@ -52,7 +52,7 @@ export function JdMatcherPanel({
         <div className="space-y-3 pt-2 border-t border-[var(--line-soft)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[var(--ink-2)]">
-              Paste a campus / LinkedIn / Naukri Job Description below:
+              Paste a campus or software engineering Job Description below:
             </span>
             <Button
               type="button"

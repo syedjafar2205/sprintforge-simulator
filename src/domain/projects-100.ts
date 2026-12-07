@@ -338,7 +338,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   {
     trackId: "docvault",
     name: "SecretSweep Pre-Push: Leak Scanner for API Keys & .env Files",
-    subtitle: "Stop AWS, Stripe & DB passwords before they enter git history",
+    subtitle: "Stop Cloud, Payment & DB passwords before they enter git history",
     domain: "DevSecOps",
     skillFocus: "Entropy + signature rules, safe redaction & clear remediation",
     scenario: "Detect accidentally committed cloud credentials inside developer diffs with helpful one-line env replacement hints.",
@@ -529,7 +529,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "fintrack",
-    name: "LedgerDrift Auditor: Nightly NPCI / Stripe Variance Detector",
+    name: "LedgerDrift Auditor: Nightly Payment Gateway Variance Detector",
     subtitle: "Catch silent paise mismatches across 1M daily payment rows",
     domain: "FinTech Integrity",
     skillFocus: "Hash-partitioned reconciliation, variance classification & P0 alerts",

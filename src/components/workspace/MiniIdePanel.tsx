@@ -1036,7 +1036,7 @@ export function MiniIdePanel({
                     onClick={onOpenQualityTab}
                     className="rounded bg-[#0E639C] hover:bg-[#1177BB] text-white px-2.5 py-1 text-[11px] font-bold"
                   >
-                    Open Full Quality &amp; Process Report &rarr;
+                    Open Full Code Audit &amp; CI Report &rarr;
                   </button>
                 )}
               </div>

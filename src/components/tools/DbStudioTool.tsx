@@ -52,7 +52,7 @@ export function DbStudioTool({
       className="rounded-lg overflow-hidden border border-[#2D333B] bg-[#161B22] text-[#E6EDF3] text-xs shadow-md"
       style={{ colorScheme: "dark" }}
     >
-      {/* Top pgAdmin / Neon Bar */}
+      {/* Top DB Studio Toolbar */}
       <div className="bg-[#0D1117] border-b border-[#30363D] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Database className="h-4 w-4 text-[#3FB950]" />

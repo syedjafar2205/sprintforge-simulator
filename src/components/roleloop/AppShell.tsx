@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
@@ -36,6 +36,7 @@ interface NavItem {
   icon: React.ElementType;
   color: string;
   section: NavSection;
+  badge?: string;
 }
 
 function SidebarNavLinks({
@@ -72,13 +73,9 @@ function SidebarNavLinks({
                   ? pathname === "/"
                   : item.href === "/workspace?tab=roadmap"
                     ? pathname === "/workspace" && tabParam === "roadmap"
-                    : item.href === "/workspace?tab=quality"
-                      ? pathname === "/workspace" && tabParam === "quality"
-                      : item.href === "/workspace"
-                        ? pathname === "/workspace" &&
-                          tabParam !== "roadmap" &&
-                          tabParam !== "quality"
-                        : pathname.startsWith(item.href);
+                    : item.href === "/workspace"
+                      ? pathname === "/workspace" && tabParam !== "roadmap"
+                      : pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.href}
@@ -96,7 +93,14 @@ function SidebarNavLinks({
                   >
                     <Icon className="h-3.5 w-3.5" />
                   </span>
-                  <span className="truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block truncate">{item.label}</span>
+                    {item.badge && (
+                      <span className="block font-mono text-[9.5px] font-bold text-[var(--ink-3)] truncate mt-0.5">
+                        {item.badge}
+                      </span>
+                    )}
+                  </span>
                 </Link>
               );
             })}
@@ -201,6 +205,8 @@ export function AppShell({
       ? portfolioUsername
       : savedUser?.githubUsername ?? portfolioUsername;
 
+  const savedPlanStatus = savedUser ? getUserPlanStatus(savedUser) : null;
+
   const navItems: NavItem[] = [
     { href: "/", label: "Lobby", icon: Layers, color: "yellow", section: "HOME" },
     {
@@ -209,13 +215,6 @@ export function AppShell({
       icon: Kanban,
       color: "blue",
       section: "HOME",
-    },
-    {
-      href: "/workspace?tab=quality",
-      label: "Quality & Process Gate",
-      icon: ShieldCheck,
-      color: "mint",
-      section: "MY WORK & REPORTS",
     },
     {
       href: "/flow",
@@ -265,9 +264,9 @@ export function AppShell({
       icon: Sparkles,
       color: "yellow",
       section: "ACCOUNT & BILLING",
+      badge: savedPlanStatus?.badgeLabel,
     },
   ];
-  const savedPlanStatus = savedUser ? getUserPlanStatus(savedUser) : null;
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
@@ -328,18 +327,6 @@ export function AppShell({
             />
           </Suspense>
         </nav>
-
-        {savedPlanStatus && (
-          <Link
-            href="/pricing"
-            className="block rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-xs hover:border-[var(--ink)] no-underline"
-          >
-            <span className="font-mono text-[9.5px] uppercase text-[var(--ink-3)] font-bold block">
-              Current Plan
-            </span>
-            <span className="font-extrabold text-[var(--ink)]">{savedPlanStatus.badgeLabel}</span>
-          </Link>
-        )}
 
         {/* Contact Us / Help Card */}
         <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1.5">

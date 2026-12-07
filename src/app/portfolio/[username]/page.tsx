@@ -7,6 +7,7 @@ import { PortfolioInteractiveHub } from "../../../components/portfolio/Portfolio
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { Card, Label, Mark } from "../../../components/roleloop/ui";
 import { buildPortfolioResumeBullets } from "../../../domain/portfolio-export";
+import { getDetailedProjectSpec } from "../../../domain/projects-100";
 import { OA_CHALLENGES } from "../../../domain/oa-judge";
 import {
   getPortfolioByUsername,
@@ -25,6 +26,9 @@ export default async function PortfolioPage({
   const resolvedSearch = searchParams ? await searchParams : {};
   const isInstituteView = resolvedSearch.view === "institute";
   const portfolio = getPortfolioByUsername(username);
+  const projectSpec = portfolio
+    ? getDetailedProjectSpec(portfolio.currentProjectNumber)
+    : null;
   const resumeBullets = portfolio
     ? buildPortfolioResumeBullets({
         studentName: portfolio.user.name,
@@ -34,6 +38,16 @@ export default async function PortfolioPage({
         reliabilityScore: portfolio.reliabilityScore,
         interviewAverageScore: portfolio.interviewAverageScore,
         oaPassedCount: portfolio.oaPassedCount,
+        projectName: projectSpec?.name,
+        projectDomain: projectSpec?.domain,
+        techStack: projectSpec?.techStack,
+        qualityReport: portfolio.latestQualityReport
+          ? {
+              status: portfolio.latestQualityReport.status,
+              securityGrade: portfolio.latestQualityReport.securityGrade,
+              coveragePct: portfolio.latestQualityReport.coveragePct,
+            }
+          : null,
         dailyDeliverables: portfolio.dailyDeliverables,
         completedSubtasks: portfolio.completedSubtasks,
         verificationHash: portfolio.verificationHash,
@@ -130,6 +144,9 @@ export default async function PortfolioPage({
           independentSolves={portfolio.interviewBankStats.independentSolves}
           guidedPracticeSolves={portfolio.interviewBankStats.guidedPracticeSolves}
           totalBankQuestions={portfolio.interviewBankStats.totalQuestions}
+          projectTitle={projectSpec?.name}
+          projectDomain={projectSpec?.domain}
+          techStack={projectSpec?.techStack}
           resumeBullets={resumeBullets}
           dailyDeliverables={portfolio.dailyDeliverables}
           completedSubtasks={portfolio.completedSubtasks}

@@ -1,15 +1,26 @@
 // Playwright E2E smoke & authenticated regression test suite
 import { test, expect } from "@playwright/test";
 
-test("RoleLoop landing, Pricing popup, branding icons & recruiter JD ranker render cleanly", async ({ page }) => {
+test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD ranker render cleanly", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("body")).toContainText("RoleLoop");
-  await expect(page.locator("body")).toContainText("Real Company Workflow. Zero Toy Clones.");
+  await expect(page.locator("body")).toContainText("Real Company Workflow.");
+  await expect(page.locator("body")).toContainText("Zero Toy Clones.");
   // Login screen hides direct prices until Pricing header button is clicked
   await expect(page.locator("body")).not.toContainText("Simple Student-Friendly Pricing");
   await expect(page.locator("body")).not.toContainText("Pricing (₹199/mo)");
 
-  await page.getByRole("button", { name: /^Pricing$/i }).click();
+  // Interactive Launch Nav Dropdowns (Platform & Resources) + Showcase Tabs work cleanly
+  await page.getByRole("button", { name: /^Platform$/i }).click();
+  await expect(page.locator("body")).toContainText("14-Role Engineering Simulator");
+  await page.getByRole("button", { name: /^Resources$/i }).click();
+  await expect(page.locator("body")).toContainText("Sample Student Portfolio");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("tab", { name: /2\. Code Audit & CI Gate/i }).click();
+  await expect(page.locator("body")).toContainText("Security Grade: A");
+
+  await page.locator("header").getByRole("button", { name: /^Pricing$/i }).click();
   const pricingDialog = page.getByRole("dialog", { name: /RoleLoop Pricing Plans/i });
   await expect(pricingDialog).toBeVisible();
   await expect(pricingDialog).toContainText("Simple Student-Friendly Pricing");
@@ -17,6 +28,14 @@ test("RoleLoop landing, Pricing popup, branding icons & recruiter JD ranker rend
   await expect(pricingDialog).toContainText("199");
   await page.getByRole("button", { name: /Close pricing popup/i }).click();
   await expect(pricingDialog).toHaveCount(0);
+
+  // Mobile Launch Page (375px) fits with zero horizontal overflow
+  await page.setViewportSize({ width: 375, height: 812 });
+  const landingOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(landingOverflow).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto("/pricing");
   await expect(page.locator("body")).toContainText("5-Day Free Access");
@@ -35,6 +54,8 @@ test("RoleLoop landing, Pricing popup, branding icons & recruiter JD ranker rend
 
   await page.goto("/portfolio/aarav_fe");
   await expect(page.locator("body")).toContainText("Verified Work Portfolio");
+  await expect(page.locator("body")).toContainText("Verified Resume Highlights");
+  await expect(page.locator("body")).toContainText("No shipped proof yet");
   await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
 
   await page.goto("/portfolio/priya_strict");
@@ -130,11 +151,13 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   });
   await expect(page.locator("body")).not.toContainText(/Copy & paste is disabled/i);
 
-  // Desktop topbar has no project clutter & sidebar header toggle + Account & Billing placement works
+  // Desktop topbar has no project clutter & sidebar consolidates Plan & Billing cleanly (no duplicate Current Plan or Quality & Process Gate nav)
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
   await expect(page.locator("aside")).toContainText("ACCOUNT & BILLING");
   await expect(page.locator("aside")).toContainText("Plan & Billing");
+  await expect(page.locator("aside")).not.toContainText("CURRENT PLAN");
+  await expect(page.locator("aside")).not.toContainText("Quality & Process Gate");
   await page.getByRole("button", { name: "Hide menu" }).click();
   await page.getByRole("button", { name: "Show menu" }).click();
 
@@ -148,8 +171,8 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: "Squad Chat" }).click();
   await expect(page.locator("body")).toContainText("Teammate Code & Task Reviews");
 
-  // Quality & Process Gate Tab + Process Tracking (while still on /workspace)
-  await page.getByRole("button", { name: /2\. Quality & Process/i }).click();
+  // Code Audit & CI Gate Tab + Process Tracking (while still on /workspace)
+  await page.getByRole("button", { name: /2\. Code Audit & CI Gate/i }).click();
   await expect(page.locator("body")).toContainText("End-to-End Engineering Lifecycle");
   await expect(page.locator("body")).toContainText("Maintainability");
   await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
@@ -220,9 +243,8 @@ test("Student email OTP verification registration and password-only login work e
   test.setTimeout(90000);
   const testEmail = `riya_e2e_${Date.now()}@testmail.in`;
   await page.goto("/");
-
-  await page.getByRole("button", { name: "Register", exact: true }).click();
-  await page.getByRole("button", { name: /Individual \/ Self-Taught/i }).click();
+  await page.getByRole("button", { name: /Start for free/i }).first().click();
+  await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
   await page.getByLabel("Student Name").fill("Riya Nair");
   await page.getByLabel("Email", { exact: true }).fill(testEmail);
 
@@ -267,6 +289,15 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
   await expect(page.locator("body")).toContainText(/1\/10 done/i);
 
+  // Realistic ATS Verified Resume Highlights render cleanly from submitted deliverable!
+  await page.locator("aside").getByRole("link", { name: /Verified Portfolio/i }).click();
+  await page.waitForURL(/\/portfolio\//);
+  await expect(page.locator("body")).toContainText("Verified Resume Highlights");
+  await expect(page.locator("body")).toContainText("Copy Experience Block");
+  await expect(page.locator("body")).toContainText("Engineered production deliverables");
+  await expect(page.locator("body")).not.toContainText("IT MNC roles");
+  await expect(page.locator("body")).not.toContainText("browser-executed");
+
   // Free Starter (5-Day Free Access) gates Visual Learning Hub & Coding Exams to Pro while keeping Browser IDE free!
   await page.goto("/learn");
   await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
@@ -289,14 +320,15 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Go to My Role Workspace/i }).click();
   await page.waitForURL(/\/workspace/);
 
-  // Sign out, verify password-only student login lands cleanly in Lobby, then sign out again & verify 401/login guard
+  // Sign out, verify password-only student login lands cleanly in Lobby (with zero dead gap!), then sign out again & verify 401/login guard
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page).toHaveURL("/");
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: /^Sign In$/i }).first().click();
   await page.getByLabel("Registered Student Email").fill(testEmail);
   await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
   await page.getByRole("button", { name: /Login as Student/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
+  await expect(page.locator("body")).toContainText("Active Project Scope & Pipeline");
 
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page).toHaveURL("/");

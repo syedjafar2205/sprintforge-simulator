@@ -75,7 +75,7 @@ export const PLACEMENT_DIAGNOSTIC_QUESTIONS: PlacementDiagnosticQuestion[] = [
     id: "diag-git-ci",
     skillArea: "Git, Testing & Production Readiness",
     prompt:
-      "Your GitHub Actions CI passes locally only when `.env` exists on your laptop, then crashes with HTTP 500 after Vercel deploy. Why?",
+      "Your GitHub Actions CI passes locally only when `.env` exists on your laptop, then crashes with HTTP 500 after cloud deploy. Why?",
     options: [
       "Environment secrets were read via hardcoded localhost paths or omitted from deployment platform config + fail-fast boot validation",
       "TypeScript compiler automatically removes all environment variables in production",

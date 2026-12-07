@@ -199,15 +199,15 @@ function applyStatement(
 ):
   | { ok: true; mutated: boolean; result: SqlExecutionResult }
   | { ok: false; error: string; latency: string; columns: string[]; rows: SqlRow[] } {
-  // 1. CREATE INDEX (supports single or multi-column composite indexes & UNIQUE)
+  // 1. CREATE INDEX (supports single or multi-column composite indexes, UNIQUE, CONCURRENTLY & IF NOT EXISTS)
   const createIdx = stmt.match(
-    /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+\w+\s+ON\s+(\w+)\s*\(\s*([^)]+)\s*\)$/i
+    /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?\w+\s+ON\s+(\w+)\s*\(\s*([^)]+)\s*\)$/i
   );
   if (createIdx) {
     const tableName = createIdx[1].toLowerCase();
     const cols = createIdx[2]
       .split(",")
-      .map((c) => c.trim().toLowerCase())
+      .map((c) => c.trim().split(/\s+/)[0]?.toLowerCase())
       .filter(Boolean);
     if (!tables[tableName] || cols.length === 0) {
       return {
@@ -235,12 +235,28 @@ function applyStatement(
     };
   }
 
-  // 2. CREATE TABLE
-  const createTbl = stmt.match(/^CREATE\s+TABLE\s+(\w+)\s*\(([\s\S]+)\)$/i);
+  // 2. CREATE TABLE (supports IF NOT EXISTS & CHECK/PRIMARY constraints cleanly)
+  const createTbl = stmt.match(
+    /^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+)\s*\(([\s\S]+)\)$/i
+  );
   if (createTbl) {
     const tableName = createTbl[1].toLowerCase();
-    const cols = createTbl[2]
-      .split(",")
+    const parts: string[] = [];
+    let cur = "";
+    let depth = 0;
+    for (const ch of createTbl[2]) {
+      if (ch === "(") depth++;
+      else if (ch === ")") depth = Math.max(0, depth - 1);
+      if (ch === "," && depth === 0) {
+        parts.push(cur.trim());
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur.trim()) parts.push(cur.trim());
+    const cols = parts
+      .filter((p) => !/^(?:CONSTRAINT|PRIMARY\s+KEY|FOREIGN\s+KEY|UNIQUE|CHECK)\b/i.test(p))
       .map((c) => c.trim().split(/\s+/)[0]?.toLowerCase())
       .filter(Boolean);
     tables[tableName] = {

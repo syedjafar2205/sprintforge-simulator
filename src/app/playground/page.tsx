@@ -162,7 +162,7 @@ export default function ZeroInstallPlaygroundPage() {
   const [interviewBankAttempts, setInterviewBankAttempts] = useState<
     Record<string, InterviewBankAttempt>
   >({});
-  const [oaLangFilter, setOaLangFilter] = useState<"all" | "js" | "python" | "sql">("all");
+  const [oaLangFilter, setOaLangFilter] = useState<"all" | "js" | "python" | "java" | "sql">("all");
   const [selectedOaId, setSelectedOaId] = useState(OA_CHALLENGES[0].id);
   const [oaCodeById, setOaCodeById] = useState<Record<string, string>>(() =>
     Object.fromEntries(OA_CHALLENGES.map((c) => [c.id, c.starterCode]))
@@ -308,7 +308,7 @@ export default function ZeroInstallPlaygroundPage() {
         } else {
           const script = buildOaJudgeScript(activeChallenge, currentCode);
           const rawRes =
-            activeChallenge.lang === "js"
+            activeChallenge.lang === "js" || activeChallenge.lang === "java"
               ? await runJavaScriptInSandbox(script)
               : await runPythonInPyodide(script);
           outcome = parseOaJudgeOutput(rawRes.output);
@@ -485,7 +485,7 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
           <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
             <Code2 className="h-5 w-5 shrink-0" />
-            Coding Playground, 120 Interview Qs &amp; 30 Exams
+            Coding Playground, 120 Interview Qs &amp; {OA_CHALLENGES.length} Exams
           </h1>
           <p className="text-xs font-medium text-[var(--ink-2)]">
             Run <strong>Java</strong>, <strong>Python</strong>, <strong>JS / TS</strong>, <strong>SQL</strong>, or <strong>UI</strong> right in your browser.
@@ -585,12 +585,13 @@ export default function ZeroInstallPlaygroundPage() {
                 <h2 className="text-sm font-extrabold mt-0.5">{activeChallenge.title}</h2>
               </div>
               <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <div className="sm:col-span-5 grid grid-cols-4 gap-1">
+                <div className="sm:col-span-6 grid grid-cols-5 gap-1">
                   {(
                     [
                       ["all", "All"],
                       ["js", "JS"],
                       ["python", "Py"],
+                      ["java", "Java"],
                       ["sql", "SQL"],
                     ] as const
                   ).map(([k, lbl]) => (
@@ -611,7 +612,7 @@ export default function ZeroInstallPlaygroundPage() {
                           setOaOutcome(null);
                         }
                       }}
-                      className="w-full justify-center px-1.5 text-[11px]"
+                      className="w-full justify-center px-1 text-[11px]"
                     >
                       {lbl}
                     </Button>
@@ -627,7 +628,7 @@ export default function ZeroInstallPlaygroundPage() {
                     setOutput(null);
                     setOaOutcome(null);
                   }}
-                  className="sm:col-span-7 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
+                  className="sm:col-span-6 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
                 >
                   {filteredOaChallenges.map((c) => {
                     const done = oaResults.find(

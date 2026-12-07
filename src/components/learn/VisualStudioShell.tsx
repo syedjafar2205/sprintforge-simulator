@@ -2,12 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Layers,
   Loader2,
   Search,
-  Terminal,
   X,
 } from "lucide-react";
 import {
@@ -79,83 +80,6 @@ function buildJavaConsoleStarter(snippet: string, title?: string): string {
     `  }\n` +
     `}`
   );
-}
-
-function getDefaultSandboxPayload(
-  lesson: AnyVisualLesson | undefined,
-  stepIdx: number,
-  trackId: VisualTrackId
-): { lang: SandboxLang; code: string } {
-  if (!lesson) {
-    return {
-      lang: "sql",
-      code: "SELECT title, category, price_paise FROM products ORDER BY price_paise DESC;",
-    };
-  }
-  if (lesson.kind === "sql") {
-    const step = lesson.steps[stepIdx] ?? lesson.steps[0];
-    return {
-      lang: "sql",
-      code:
-        lesson.sandboxSql ||
-        step?.sql ||
-        "SELECT title, stock FROM products WHERE stock = 0;",
-    };
-  }
-  if (lesson.kind === "algo") {
-    const step = lesson.steps[stepIdx] ?? lesson.steps[0];
-    if (trackId === "java") {
-      return {
-        lang: "java",
-        code: buildJavaConsoleStarter(
-          step?.javaCode || 'System.out.println("Hello Java 17!");',
-          lesson.title
-        ),
-      };
-    }
-    return {
-      lang: "python",
-      code: lesson.pythonRunnable || step?.pythonCode || "print('Hello RoleLoop')",
-    };
-  }
-  if (lesson.kind === "applied") {
-    const step = lesson.steps[stepIdx] ?? lesson.steps[0];
-    if (lesson.runnableSnippet?.trim()) {
-      const lang: SandboxLang =
-        lesson.codeLang === "python" ? "python" : "javascript";
-      return { lang, code: lesson.runnableSnippet };
-    }
-    if (lesson.codeLang === "python") {
-      return {
-        lang: "python",
-        code: step?.code || "print('Applied Tech Python Lab')",
-      };
-    }
-    if (lesson.codeLang === "javascript" || lesson.codeLang === "typescript") {
-      return {
-        lang: "javascript",
-        code: step?.code || "console.log('Applied Tech Lab');",
-      };
-    }
-    return {
-      lang: "javascript",
-      code:
-        `// ${lesson.title} — Interactive Validator\n` +
-        `const stage = ${JSON.stringify(step?.title ?? "Workflow Check")};\n` +
-        `const state = ${JSON.stringify(step?.stateInspect ?? [])};\n` +
-        `console.log("Stage:", stage);\n` +
-        `console.log(state);`,
-    };
-  }
-  return {
-    lang: "javascript",
-    code:
-      "// System Design latency & throughput estimator\n" +
-      "const dau = 1_000_000;\n" +
-      "const reqPerUserPerDay = 10;\n" +
-      "const avgRps = Math.round((dau * reqPerUserPerDay) / 86400);\n" +
-      "console.log({ avgRps, peak3xRps: avgRps * 3 });",
-  };
 }
 
 /**
@@ -599,15 +523,6 @@ export function VisualStudioShell({
     setSandboxOpen(true);
   }
 
-  function handleToggleTopSandbox() {
-    if (sandboxOpen) {
-      setSandboxOpen(false);
-      return;
-    }
-    const payload = getDefaultSandboxPayload(activeLesson, clampedStepIdx, trackId);
-    openSandboxWithPayload(payload.lang, payload.code);
-  }
-
   // Flat lesson navigation for Prev/Next Lesson controls
   const flatLessons = useMemo(() => {
     if (!activeTrack) return [];
@@ -702,15 +617,6 @@ export function VisualStudioShell({
         activeLesson.steps[clampedStepIdx]?.pythonCode
       : undefined;
 
-  const sandboxButtonLabel =
-    trackId === "java"
-      ? "Run Java"
-      : trackId === "python"
-        ? "Run Python"
-        : trackId === "sql"
-          ? "Run SQL"
-          : "Run Code";
-
   return (
     <AppShell
       groupName="Visual Learning Hub"
@@ -718,10 +624,10 @@ export function VisualStudioShell({
       sprintNumber={1}
     >
       <div className="space-y-4 min-w-0">
-        {/* Sticky Clean Studio Navigation Bar (Tracks + Module & Topic Dropdowns + Run Console) */}
+        {/* Sticky Clean Studio Navigation Bar (Balanced 6x2 Track Grid + Clean Module/Topic Selectors) */}
         <div className="sticky top-[56px] z-30 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)]/95 backdrop-blur-sm p-2.5 shadow-[var(--sh-sm)] space-y-2">
-          {/* Desktop/Tablet Full-Width Aligned Track Strip */}
-          <div className="hidden md:flex flex-wrap items-center gap-1.5 w-full">
+          {/* Desktop/Tablet Uniform Aligned Track Grid */}
+          <div className="hidden md:grid md:grid-cols-4 xl:grid-cols-6 gap-1.5 w-full">
             {VISUAL_TRACK_CATALOG.map((meta) => {
               const active = meta.id === trackId;
               const isLoading = loadingTrackId === meta.id;
@@ -731,7 +637,7 @@ export function VisualStudioShell({
                   type="button"
                   onClick={() => handleSelectTrack(meta.id)}
                   title={meta.tagline}
-                  className={`flex-1 min-w-[125px] whitespace-nowrap inline-flex items-center justify-between gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
+                  className={`whitespace-nowrap inline-flex items-center justify-between gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
                     active
                       ? "bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
                       : "bg-[var(--paper)] text-[var(--ink-2)] hover:bg-[var(--paper-2)]"
@@ -775,7 +681,7 @@ export function VisualStudioShell({
             </div>
 
             {/* Module Dropdown */}
-            <div className="sm:col-span-4 md:col-span-4 min-w-0">
+            <div className="sm:col-span-5 md:col-span-4 min-w-0">
               <select
                 aria-label="Select module"
                 value={activeModule ? activeTrack?.modules.indexOf(activeModule) ?? 0 : 0}
@@ -792,7 +698,7 @@ export function VisualStudioShell({
             </div>
 
             {/* Topic Dropdown */}
-            <div className="sm:col-span-4 md:col-span-5 min-w-0">
+            <div className="sm:col-span-7 md:col-span-5 min-w-0">
               <select
                 aria-label="Select topic"
                 value={activeLesson ? activeModule?.lessons.indexOf(activeLesson) ?? 0 : 0}
@@ -812,49 +718,26 @@ export function VisualStudioShell({
               </select>
             </div>
 
-            {/* Aligned Lesson Arrows & Live Run Console */}
-            <div className="sm:col-span-12 md:col-span-3 flex items-center justify-between md:justify-end gap-1.5">
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!prevLessonItem}
-                  onClick={() =>
-                    prevLessonItem &&
-                    handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
-                  }
-                  className="!h-8 !px-2 text-xs"
-                  aria-label="Previous topic"
-                  title={prevLessonItem?.title ?? "Previous topic"}
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!nextLessonItem}
-                  onClick={() =>
-                    nextLessonItem &&
-                    handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
-                  }
-                  className="!h-8 !px-2 text-xs"
-                  aria-label="Next topic"
-                  title={nextLessonItem?.title ?? "Next topic"}
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-
+            {/* Single Clean Course Index & Quick Reference Actions */}
+            <div className="sm:col-span-12 md:col-span-3 flex items-center justify-end gap-1.5">
               <Button
                 type="button"
                 size="sm"
-                variant={sandboxOpen ? "accent" : "primary"}
-                accentColor="mint"
-                onClick={handleToggleTopSandbox}
-                className="!h-8 !px-2.5 text-xs shrink-0"
+                onClick={() => setCourseDrawerOpen(true)}
+                className="!h-8 !px-2.5 text-xs whitespace-nowrap"
               >
-                <Terminal className="h-3.5 w-3.5 shrink-0" />
-                <span>{sandboxButtonLabel}</span>
+                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <span>Topics</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="default"
+                onClick={() => setCheatsheetOpen(true)}
+                className="!h-8 !px-2.5 text-xs whitespace-nowrap"
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span>Cheatsheet</span>
               </Button>
             </div>
           </div>

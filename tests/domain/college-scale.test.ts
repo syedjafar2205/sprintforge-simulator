@@ -170,8 +170,28 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
     expect(bullets.at(-1)).toContain("SF-2026-99AB");
   });
 
-  it("verifies JS, Python & SQL OA judge passes all 30 reference solutions and rejects unmodified starter stubs", async () => {
-    expect(OA_CHALLENGES.length).toBeGreaterThanOrEqual(30);
+  it("verifies JS, Java, Python & SQL OA judge passes all 40 reference solutions and rejects unmodified starter stubs", async () => {
+    expect(OA_CHALLENGES.length).toBeGreaterThanOrEqual(40);
+    expect(OA_CHALLENGES.filter((c) => c.lang === "java").length).toBe(10);
+    for (const challenge of OA_CHALLENGES.filter((c) => c.lang === "java")) {
+      const logs: string[] = [];
+      const refScript = buildOaJudgeScript(challenge, challenge.referenceSolution);
+      vm.runInNewContext(refScript, {
+        console: { log: (...args: unknown[]) => logs.push(args.map(String).join(" ")) },
+      });
+      const outcome = parseOaJudgeOutput(logs.join("\n"));
+      expect(outcome.found, `Java OA missing result: ${challenge.title}`).toBe(true);
+      expect(outcome.allPassed, `Java OA failed: ${challenge.title} -> ${outcome.firstFailure}`).toBe(true);
+      expect(outcome.passed).toBe(challenge.cases.length);
+
+      const stubLogs: string[] = [];
+      const stubScript = buildOaJudgeScript(challenge, challenge.starterCode);
+      vm.runInNewContext(stubScript, {
+        console: { log: (...args: unknown[]) => stubLogs.push(args.map(String).join(" ")) },
+      });
+      const stubOutcome = parseOaJudgeOutput(stubLogs.join("\n"));
+      expect(stubOutcome.allPassed, `Java OA stub unexpectedly passed: ${challenge.title}`).toBe(false);
+    }
     for (const challenge of OA_CHALLENGES.filter((c) => c.lang === "sql")) {
       const refOutcome = judgeSqlOaChallenge(challenge, challenge.referenceSolution);
       expect(refOutcome.allPassed, `SQL OA ref failed: ${challenge.title} -> ${refOutcome.firstFailure}`).toBe(true);

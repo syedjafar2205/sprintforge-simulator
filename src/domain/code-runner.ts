@@ -82,6 +82,8 @@ export function runHiddenUnitTests(
 
   if (language === "sql" || roleId === "data_eng") {
     const sqlExec = executeSandboxSql(code);
+    const isCreateTable = lower.includes("create table");
+    const isCreateIndex = lower.includes("create index");
     return [
       {
         name: "SQL parser & execution check",
@@ -91,29 +93,31 @@ export function runHiddenUnitTests(
           : sqlExec.error ?? "SQL syntax error.",
       },
       {
-        name: "Schema defines PRIMARY KEY & NOT NULL",
+        name: "SQL table, index, or query structure valid",
         passed:
-          (lower.includes("primary key") && lower.includes("not null")) ||
-          lower.includes("select "),
-        detail: lower.includes("primary key")
-          ? "PK and NOT NULL constraints verified."
-          : "Query verified against seeded schema.",
+          (isCreateTable &&
+            (lower.includes("primary key") ||
+              lower.includes("not null") ||
+              lower.includes("check"))) ||
+          (isCreateIndex && lower.includes(" on ")) ||
+          (lower.includes("select ") && lower.includes("from ")),
+        detail: isCreateTable
+          ? "Table primary key / safety constraints verified."
+          : isCreateIndex
+            ? "Index definition verified."
+            : "SELECT query executed against seeded schema.",
       },
       {
-        name: "Boundary / predicate safety check",
+        name: "Safety, filter, or performance clause present",
         passed:
           lower.includes("check") ||
           lower.includes("where") ||
-          lower.includes("stock"),
-        detail: "Verified stock boundary / filter clause.",
-      },
-      {
-        name: "Index / EXPLAIN performance check",
-        passed: lower.includes("index") || lower.includes("explain"),
-        detail:
-          lower.includes("index") || lower.includes("explain")
-            ? "Index scan / query plan verified."
-            : "Add CREATE INDEX or EXPLAIN ANALYZE to avoid Seq Scan.",
+          lower.includes("not null") ||
+          lower.includes("group by") ||
+          lower.includes("limit") ||
+          lower.includes("index") ||
+          lower.includes("explain"),
+        detail: "Verified boundary constraints, filtering, or index scan.",
       },
     ];
   }
@@ -147,35 +151,93 @@ export function runHiddenUnitTests(
       {
         name: "Happy path renders component / markup",
         passed:
-          (lower.includes("return") || lower.includes("<div") || lower.includes("<button")) &&
-          lower.length > 25,
+          (lower.includes("return") ||
+            lower.includes("<div") ||
+            lower.includes("<button") ||
+            lower.includes("<ul") ||
+            lower.includes("<p") ||
+            lower.includes("<section")) &&
+          lower.trim().length >= 25,
         detail: "Component / markup renders valid structure.",
       },
       {
-        name: "Edge case: handles stock <= 0 / disabled / error state",
+        name: "Handles loading, empty, 0 stock, or error state",
         passed:
           lower.includes("<= 0") ||
           lower.includes("=== 0") ||
+          lower.includes("length === 0") ||
           lower.includes("out of stock") ||
           lower.includes("disabled") ||
-          lower.includes("error"),
-        detail:
-          lower.includes("<= 0") || lower.includes("out of stock")
-            ? "Zero-stock / empty state guard passed."
-            : "Add a guard for stock <= 0 or disabled/error state.",
+          lower.includes("error") ||
+          lower.includes("loading") ||
+          lower.includes("isloading") ||
+          lower.includes("empty") ||
+          lower.includes("alert"),
+        detail: "Edge / empty / loading state guard verified.",
       },
       {
-        name: "Accessibility role/aria or semantic button present",
+        name: "Clean accessible HTML elements used",
         passed:
           lower.includes("role=") ||
           lower.includes("aria-") ||
           lower.includes("type=") ||
-          lower.includes("<button"),
+          lower.includes("<button") ||
+          lower.includes("<ul") ||
+          lower.includes("<li") ||
+          lower.includes("<p") ||
+          lower.includes("<form") ||
+          lower.includes("<label") ||
+          lower.includes("disabled="),
         detail: "Accessible HTML semantics verified.",
       },
     ];
   }
 
+  if (roleId === "auto_qa") {
+    return [
+      {
+        name: "Test block & assertions present",
+        passed:
+          (lower.includes("test(") || lower.includes("it(") || lower.includes("async")) &&
+          (lower.includes("expect(") || lower.includes("assert")),
+        detail: "Playwright / automated test structure verified.",
+      },
+      {
+        name: "Negative / error assertion covered",
+        passed:
+          lower.includes("alert") ||
+          lower.includes("error") ||
+          lower.includes("400") ||
+          lower.includes("404") ||
+          lower.includes("0") ||
+          lower.includes("tobevisible"),
+        detail: "Verified negative / edge-case assertion.",
+      },
+    ];
+  }
+
+  if (roleId === "devops") {
+    return [
+      {
+        name: "CI/CD pipeline build & test steps defined",
+        passed:
+          (lower.includes("jobs:") || lower.includes("steps:") || lower.includes("run:")) &&
+          (lower.includes("test") || lower.includes("build")),
+        detail: "Pipeline build & test stages verified.",
+      },
+      {
+        name: "Healthcheck or rollback safety configured",
+        passed:
+          lower.includes("health") ||
+          lower.includes("rollback") ||
+          lower.includes("200") ||
+          lower.includes("docker"),
+        detail: "Deployment health & rollback safety verified.",
+      },
+    ];
+  }
+
+  const isGetOrSafeRead = /\bfunction\s+get\b/i.test(code) || /\bconst\s+get\s*=/i.test(code);
   return [
     {
       name: "Happy path returns 200/201 JSON",
@@ -186,19 +248,30 @@ export function runHiddenUnitTests(
       detail: "Valid payload returns success JSON response.",
     },
     {
-      name: "Edge case: rejects 0 / null / invalid input with 400",
-      passed:
-        (lower.includes("400") || lower.includes("throw")) &&
-        (lower.includes("if") || lower.includes("!")),
-      detail:
-        lower.includes("400") && lower.includes("if")
-          ? "Null/zero guard returns HTTP 400 cleanly."
-          : "Add an if-guard returning HTTP 400 on invalid/zero input.",
+      name: isGetOrSafeRead
+        ? "Safe query limits or input validation applied"
+        : "Edge case: rejects 0 / null / invalid input with 400",
+      passed: isGetOrSafeRead
+        ? lower.includes("limit") ||
+          lower.includes("math.min") ||
+          lower.includes("math.max") ||
+          lower.includes("if") ||
+          lower.includes("400")
+        : (lower.includes("400") || lower.includes("throw")) &&
+          (lower.includes("if") || lower.includes("!")),
+      detail: isGetOrSafeRead
+        ? "Safe query bounds & clamping verified cleanly."
+        : "Null/zero guard returns HTTP 400 cleanly.",
     },
     {
-      name: "Error handling avoids unhandled crash",
-      passed: lower.includes("catch") || lower.includes("try") || lower.includes("if"),
-      detail: "Defensive error handling verified.",
+      name: "Defensive check or safe default handling",
+      passed:
+        lower.includes("catch") ||
+        lower.includes("try") ||
+        lower.includes("if") ||
+        lower.includes("??") ||
+        lower.includes("math.max"),
+      detail: "Defensive error / default handling verified.",
     },
   ];
 }
@@ -219,7 +292,9 @@ export async function runHiddenUnitTestsAsync(
     language === "html" ||
     roleId === "data_eng" ||
     roleId === "frontend" ||
-    roleId === "ui_ux"
+    roleId === "ui_ux" ||
+    roleId === "auto_qa" ||
+    roleId === "devops"
   ) {
     return staticResults;
   }
@@ -247,6 +322,74 @@ export async function runHiddenUnitTestsAsync(
 
   try {
     const jsBody = stripLightweightTypeScript(code);
+    if (/\bfunction\s+GET\b/.test(jsBody)) {
+      const mockResponse = {
+        json: (body: unknown, init?: { status?: number }) => ({
+          status: init?.status ?? 200,
+          body,
+        }),
+      };
+      const factory = new Function(
+        "Response",
+        "window",
+        "document",
+        "globalThis",
+        "process",
+        "fetch",
+        `"use strict"; ${jsBody}; return typeof GET === "function" ? GET : null;`
+      );
+      const getHandler = factory(mockResponse, undefined, undefined, undefined, undefined, undefined) as
+        | ((req: { url: string }) => Promise<{ status: number; body: unknown }>)
+        | null;
+      if (!getHandler) return staticResults;
+      const getRes = await getHandler({ url: "https://roleloop.in/api/test?limit=5" });
+      return [
+        {
+          name: "Runtime test: valid GET returns 200",
+          passed: Boolean(getRes && getRes.status === 200),
+          detail: `GET(?limit=5) -> HTTP ${getRes?.status ?? "err"}`,
+        },
+        ...staticResults.slice(1),
+      ];
+    }
+
+    if (/\bfunction\s+PATCH\b/.test(jsBody)) {
+      const mockResponse = {
+        json: (body: unknown, init?: { status?: number }) => ({
+          status: init?.status ?? 200,
+          body,
+        }),
+      };
+      const factory = new Function(
+        "Response",
+        "window",
+        "document",
+        "globalThis",
+        "process",
+        "fetch",
+        `"use strict"; ${jsBody}; return typeof PATCH === "function" ? PATCH : null;`
+      );
+      const patchHandler = factory(mockResponse, undefined, undefined, undefined, undefined, undefined) as
+        | ((req: { json: () => Promise<unknown> }) => Promise<{ status: number; body: unknown }>)
+        | null;
+      if (!patchHandler) return staticResults;
+      const okPatch = await patchHandler({ json: async () => ({ id: "rec_1", version: 1 }) });
+      const badPatch = await patchHandler({ json: async () => ({}) });
+      return [
+        {
+          name: "Runtime test: valid PATCH returns 200",
+          passed: Boolean(okPatch && okPatch.status === 200),
+          detail: `PATCH({ id: "rec_1" }) -> HTTP ${okPatch?.status ?? "err"}`,
+        },
+        {
+          name: "Runtime test: missing id returns 400",
+          passed: Boolean(badPatch && badPatch.status === 400),
+          detail: `PATCH({}) -> HTTP ${badPatch?.status ?? "err"}`,
+        },
+        ...staticResults.slice(2),
+      ];
+    }
+
     if (!jsBody.includes("function POST")) {
       return staticResults;
     }

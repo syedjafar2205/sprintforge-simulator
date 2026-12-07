@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Eye,
@@ -32,6 +32,7 @@ export function MiniIdePanel({
   disablePaste = false,
   onPasteBlocked,
   compactFileTabs = false,
+  taskKey,
 }: {
   editorId?: string;
   roleId: RoleId;
@@ -42,8 +43,9 @@ export function MiniIdePanel({
   disablePaste?: boolean;
   onPasteBlocked?: () => void;
   compactFileTabs?: boolean;
+  taskKey?: string;
 }) {
-  const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}`;
+  const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}${taskKey ? `_${taskKey}` : ""}`;
 
   const [files, setFiles] = useState<IdeFile[]>(() =>
     getStarterIdeFiles(roleId, projectSlug)
@@ -67,24 +69,30 @@ export function MiniIdePanel({
     `$ git status`,
     `Zero-install ready · Press Run Code (Ctrl+Enter) or Run Unit Tests anytime.`,
   ]);
+  const onActiveCodeChangeRef = useRef(onActiveCodeChange);
+  onActiveCodeChangeRef.current = onActiveCodeChange;
 
   useEffect(() => {
     const starter = getStarterIdeFiles(roleId, projectSlug);
+    let restoredFromDraft = false;
+    let initialFiles = starter;
     try {
       const saved = localStorage.getItem(draftStorageKey);
       if (saved) {
         const parsed = JSON.parse(saved) as IdeFile[];
         if (Array.isArray(parsed) && parsed.length === starter.length) {
-          setFiles(parsed);
+          initialFiles = parsed;
+          restoredFromDraft = true;
           setDraftSavedAt("Restored saved draft");
-        } else {
-          setFiles(starter);
         }
-      } else {
-        setFiles(starter);
       }
     } catch {
-      setFiles(starter);
+      initialFiles = starter;
+    }
+    setFiles(initialFiles);
+    // Automatically sync restored student drafts into submission state so clicking Submit never sends 0 chars
+    if (restoredFromDraft) {
+      onActiveCodeChangeRef.current?.(initialFiles[0]?.content ?? "");
     }
     setActiveFileIdx(0);
     setTestResults(null);
@@ -135,6 +143,7 @@ export function MiniIdePanel({
 
   async function handleRunActiveCode() {
     if (!activeFile) return;
+    onActiveCodeChangeRef.current?.(activeFile.content);
     setRunningCode(true);
     try {
       if (activeFile.language === "html") {
@@ -397,6 +406,7 @@ export function MiniIdePanel({
                 onClick={() => {
                   setActiveFileIdx(idx);
                   setRunOutput(null);
+                  onActiveCodeChangeRef.current?.(f.content);
                 }}
                 className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-mono truncate flex items-center justify-between gap-1 ${
                   idx === activeFileIdx

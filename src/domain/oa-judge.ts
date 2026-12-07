@@ -1,6 +1,7 @@
+import { prepareJavaForSandbox } from "./browser-runner";
 import { executeSandboxSql } from "./sql-sandbox";
 
-export type OaLanguage = "js" | "python" | "sql";
+export type OaLanguage = "js" | "python" | "sql" | "java";
 
 export interface OaTestCase {
   label: string;
@@ -638,6 +639,176 @@ export const OA_CHALLENGES: OaChallenge[] = [
       },
     ],
   },
+  {
+    id: "oa-two-sum-java",
+    title: "31. Two-Sum Order Pairs (Java)",
+    lang: "java",
+    difficulty: "Easy",
+    pattern: "HashMap",
+    prompt:
+      "Write public static int[] solve(int[] nums, int target) in Java returning sorted indices {i, j} (i < j) adding up to target, or new int[]{} if none.",
+    starterCode: `public class Solution {\n  public static int[] solve(int[] nums, int target) {\n    // TODO: return new int[]{i, j} where nums[i] + nums[j] == target\n    return new int[]{};\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int[] solve(int[] nums, int target) {\n    HashMap<Integer, Integer> seen = new HashMap<>();\n    for (int i = 0; i < nums.length; i++) {\n      int need = target - nums[i];\n      if (seen.containsKey(need)) return new int[]{ seen.get(need), i };\n      seen.put(nums[i], i);\n    }\n    return new int[]{};\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[2, 7, 11, 15], 9]", expectedJson: "[0, 1]", hidden: false },
+      { label: "Sample 2", argsJson: "[[3, 2, 4], 6]", expectedJson: "[1, 2]", hidden: false },
+      { label: "Hidden 1 (Negatives)", argsJson: "[[-5, 1, 9, 12], 4]", expectedJson: "[0, 2]", hidden: true },
+      { label: "Hidden 2 (None)", argsJson: "[[1, 2, 3], 10]", expectedJson: "[]", hidden: true },
+    ],
+  },
+  {
+    id: "oa-valid-brackets-java",
+    title: "32. Balanced API Brackets (Java)",
+    lang: "java",
+    difficulty: "Easy",
+    pattern: "Stack",
+    prompt:
+      "Write public static boolean solve(String s) in Java returning true if (), {}, [] brackets match in proper order.",
+    starterCode: `public class Solution {\n  public static boolean solve(String s) {\n    // TODO: check balanced brackets using Stack\n    return false;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static boolean solve(String s) {\n    Stack<String> st = new Stack<>();\n    for (int i = 0; i < s.length(); i++) {\n      String ch = s.substring(i, i + 1);\n      if (ch.equals("(") || ch.equals("{") || ch.equals("[")) {\n        st.push(ch);\n      } else {\n        if (st.isEmpty()) return false;\n        String top = st.pop();\n        if (ch.equals(")") && !top.equals("(")) return false;\n        if (ch.equals("}") && !top.equals("{")) return false;\n        if (ch.equals("]") && !top.equals("[")) return false;\n      }\n    }\n    return st.isEmpty();\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: '["({[]})"]', expectedJson: "true", hidden: false },
+      { label: "Sample 2", argsJson: '["([)]"]', expectedJson: "false", hidden: false },
+      { label: "Hidden 1 (Empty)", argsJson: '[""]', expectedJson: "true", hidden: true },
+      { label: "Hidden 2 (Leading Close)", argsJson: '[")]"]', expectedJson: "false", hidden: true },
+    ],
+  },
+  {
+    id: "oa-max-stock-java",
+    title: "33. Peak Profit Trade (Java)",
+    lang: "java",
+    difficulty: "Easy",
+    pattern: "One Pass",
+    prompt:
+      "Write public static int solve(int[] prices) in Java returning max profit from buying once and selling later (0 if prices only fall).",
+    starterCode: `public class Solution {\n  public static int solve(int[] prices) {\n    // TODO: return best single buy-then-sell profit\n    return -1;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int solve(int[] prices) {\n    int minPrice = Integer.MAX_VALUE;\n    int best = 0;\n    for (int p : prices) {\n      if (p < minPrice) minPrice = p;\n      if (p - minPrice > best) best = p - minPrice;\n    }\n    return best;\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[7, 1, 5, 3, 6, 4]]", expectedJson: "5", hidden: false },
+      { label: "Sample 2", argsJson: "[[7, 6, 4, 3, 1]]", expectedJson: "0", hidden: false },
+      { label: "Hidden 1 (Single)", argsJson: "[[10]]", expectedJson: "0", hidden: true },
+      { label: "Hidden 2 (Gain End)", argsJson: "[[2, 1, 9]]", expectedJson: "8", hidden: true },
+    ],
+  },
+  {
+    id: "oa-contains-dup-java",
+    title: "34. Duplicate Request Guard (Java)",
+    lang: "java",
+    difficulty: "Easy",
+    pattern: "HashSet",
+    prompt:
+      "Write public static boolean solve(int[] ids) in Java returning true if any order ID appears more than once.",
+    starterCode: `public class Solution {\n  public static boolean solve(int[] ids) {\n    // TODO: return true if any duplicate exists\n    return false;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static boolean solve(int[] ids) {\n    HashSet<Integer> seen = new HashSet<>();\n    for (int id : ids) {\n      if (seen.contains(id)) return true;\n      seen.add(id);\n    }\n    return false;\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[101, 202, 101]]", expectedJson: "true", hidden: false },
+      { label: "Sample 2", argsJson: "[[101, 202, 303]]", expectedJson: "false", hidden: false },
+      { label: "Hidden 1 (Empty)", argsJson: "[[]]", expectedJson: "false", hidden: true },
+      { label: "Hidden 2 (Negatives)", argsJson: "[[-1, -1]]", expectedJson: "true", hidden: true },
+    ],
+  },
+  {
+    id: "oa-binary-search-java",
+    title: "35. Binary Search Order ID (Java)",
+    lang: "java",
+    difficulty: "Easy",
+    pattern: "Binary Search",
+    prompt:
+      "Write public static int solve(int[] nums, int target) in sorted ascending array nums returning index of target or -1.",
+    starterCode: `public class Solution {\n  public static int solve(int[] nums, int target) {\n    // TODO: O(log n) binary search\n    return -2;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int solve(int[] nums, int target) {\n    int l = 0;\n    int r = nums.length - 1;\n    while (l <= r) {\n      int m = (l + r) >> 1;\n      if (nums[m] == target) return m;\n      if (nums[m] < target) l = m + 1;\n      else r = m - 1;\n    }\n    return -1;\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[-1, 0, 3, 5, 9, 12], 9]", expectedJson: "4", hidden: false },
+      { label: "Sample 2", argsJson: "[[-1, 0, 3, 5, 9, 12], 2]", expectedJson: "-1", hidden: false },
+      { label: "Hidden 1 (First)", argsJson: "[[5, 10, 15], 5]", expectedJson: "0", hidden: true },
+      { label: "Hidden 2 (Empty)", argsJson: "[[], 7]", expectedJson: "-1", hidden: true },
+    ],
+  },
+  {
+    id: "oa-kadane-java",
+    title: "36. Peak Sprint Revenue Window (Java)",
+    lang: "java",
+    difficulty: "Medium",
+    pattern: "Kadane DP",
+    prompt:
+      "Write public static int solve(int[] nums) in Java returning the maximum sum of any contiguous non-empty subarray.",
+    starterCode: `public class Solution {\n  public static int solve(int[] nums) {\n    // TODO: return max contiguous subarray sum\n    return 0;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int solve(int[] nums) {\n    int best = nums[0];\n    int cur = nums[0];\n    for (int i = 1; i < nums.length; i++) {\n      cur = Math.max(nums[i], cur + nums[i]);\n      best = Math.max(best, cur);\n    }\n    return best;\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[-2, 1, -3, 4, -1, 2, 1, -5, 4]]", expectedJson: "6", hidden: false },
+      { label: "Sample 2", argsJson: "[[5, 4, -1, 7, 8]]", expectedJson: "23", hidden: false },
+      { label: "Hidden 1 (All Neg)", argsJson: "[[-8, -3, -6]]", expectedJson: "-3", hidden: true },
+      { label: "Hidden 2 (Single)", argsJson: "[[42]]", expectedJson: "42", hidden: true },
+    ],
+  },
+  {
+    id: "oa-missing-num-java",
+    title: "37. Missing Ticket ID (Java)",
+    lang: "java",
+    difficulty: "Easy",
+    pattern: "Math XOR/Sum",
+    prompt:
+      "Given n distinct ticket numbers taken from 0..n, return the single missing number in O(n) time.",
+    starterCode: `public class Solution {\n  public static int solve(int[] nums) {\n    // TODO: find missing number in 0..n\n    return -1;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int solve(int[] nums) {\n    int n = nums.length;\n    int expected = (n * (n + 1)) / 2;\n    int sum = 0;\n    for (int x : nums) sum += x;\n    return expected - sum;\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[3, 0, 1]]", expectedJson: "2", hidden: false },
+      { label: "Sample 2", argsJson: "[[0, 1]]", expectedJson: "2", hidden: false },
+      { label: "Hidden 1 (Missing 0)", argsJson: "[[1, 2, 3]]", expectedJson: "0", hidden: true },
+      { label: "Hidden 2 (Single 0)", argsJson: "[[0]]", expectedJson: "1", hidden: true },
+    ],
+  },
+  {
+    id: "oa-palindrome-java",
+    title: "38. Clean Palindrome String (Java)",
+    lang: "java",
+    difficulty: "Easy",
+    pattern: "Two Pointers",
+    prompt:
+      "Write public static boolean solve(String s) in Java returning true if s reads the same forward and backward (case-insensitive).",
+    starterCode: `public class Solution {\n  public static boolean solve(String s) {\n    // TODO: two-pointer palindrome check ignoring case\n    return false;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static boolean solve(String s) {\n    String clean = s.toLowerCase();\n    int l = 0;\n    int r = clean.length() - 1;\n    while (l < r) {\n      if (clean.charAt(l) != clean.charAt(r)) return false;\n      l++;\n      r--;\n    }\n    return true;\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: '["RaceCar"]', expectedJson: "true", hidden: false },
+      { label: "Sample 2", argsJson: '["RoleLoop"]', expectedJson: "false", hidden: false },
+      { label: "Hidden 1 (Empty)", argsJson: '[""]', expectedJson: "true", hidden: true },
+      { label: "Hidden 2 (One Char)", argsJson: '["a"]', expectedJson: "true", hidden: true },
+    ],
+  },
+  {
+    id: "oa-majority-java",
+    title: "39. Majority Error Code (Java)",
+    lang: "java",
+    difficulty: "Easy",
+    pattern: "Voting",
+    prompt:
+      "Write public static int solve(int[] codes) returning the status code appearing strictly more than n/2 times.",
+    starterCode: `public class Solution {\n  public static int solve(int[] codes) {\n    // TODO: Boyer-Moore / HashMap majority element\n    return -1;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int solve(int[] codes) {\n    int candidate = 0;\n    int count = 0;\n    for (int c : codes) {\n      if (count == 0) candidate = c;\n      count += (c == candidate ? 1 : -1);\n    }\n    return candidate;\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[500, 200, 500]]", expectedJson: "500", hidden: false },
+      { label: "Sample 2", argsJson: "[[2, 2, 1, 1, 1, 2, 2]]", expectedJson: "2", hidden: false },
+      { label: "Hidden 1 (Single)", argsJson: "[[404]]", expectedJson: "404", hidden: true },
+      { label: "Hidden 2 (End)", argsJson: "[[1, 9, 9]]", expectedJson: "9", hidden: true },
+    ],
+  },
+  {
+    id: "oa-max-window-java",
+    title: "40. Fixed Window Peak Traffic (Java)",
+    lang: "java",
+    difficulty: "Medium",
+    pattern: "Sliding Window",
+    prompt:
+      "Given per-minute traffic counts nums and window size k, return the maximum sum across any k consecutive minutes (0 if nums.length < k).",
+    starterCode: `public class Solution {\n  public static int solve(int[] nums, int k) {\n    // TODO: fixed sliding window max sum of size k\n    return -1;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int solve(int[] nums, int k) {\n    if (k <= 0 || nums.length < k) return 0;\n    int sum = 0;\n    for (int i = 0; i < k; i++) sum += nums[i];\n    int best = sum;\n    for (int i = k; i < nums.length; i++) {\n      sum += nums[i] - nums[i - k];\n      if (sum > best) best = sum;\n    }\n    return best;\n  }\n}`,
+    cases: [
+      { label: "Sample 1", argsJson: "[[2, 1, 5, 1, 3, 2], 3]", expectedJson: "9", hidden: false },
+      { label: "Sample 2", argsJson: "[[4, 2, 1, 7], 2]", expectedJson: "8", hidden: false },
+      { label: "Hidden 1 (Short)", argsJson: "[[5, 2], 4]", expectedJson: "0", hidden: true },
+      { label: "Hidden 2 (Exact k)", argsJson: "[[3, 4, 5], 3]", expectedJson: "12", hidden: true },
+    ],
+  },
 ];
 
 export function judgeSqlOaChallenge(
@@ -700,6 +871,75 @@ export function buildOaJudgeScript(
       hidden: c.hidden,
     }))
   );
+
+  if (challenge.lang === "java") {
+    const prep = prepareJavaForSandbox(studentCode);
+    if (!prep.ok) {
+      return `console.log("__OA_RESULT__:" + JSON.stringify({ passed: 0, total: ${challenge.cases.length}, allPassed: false, firstFailure: ${JSON.stringify(prep.error)} }));`;
+    }
+    return `
+;(function() {
+  const Arrays = {
+    sort: (arr) => Array.isArray(arr) ? arr.sort((a, b) => a - b) : arr,
+    toString: (arr) => JSON.stringify(arr),
+    fill: (arr, val) => arr.fill(val)
+  };
+  class ArrayList extends Array {
+    add(v) { this.push(v); return true; }
+    get(i) { return this[i]; }
+    set(i, v) { this[i] = v; return v; }
+    size() { return this.length; }
+    isEmpty() { return this.length === 0; }
+  }
+  class Stack extends Array {
+    push(v) { return super.push(v); }
+    pop() { return super.pop(); }
+    peek() { return this[this.length - 1]; }
+    isEmpty() { return this.length === 0; }
+    size() { return this.length; }
+  }
+  class HashMap extends Map {
+    put(k, v) { this.set(k, v); return v; }
+    containsKey(k) { return this.has(k); }
+    getOrDefault(k, d) { return this.has(k) ? this.get(k) : d; }
+  }
+  class HashSet extends Set {
+    contains(v) { return this.has(v); }
+  }
+  const Integer = { parseInt: (s) => parseInt(s, 10), toString: (n) => String(n), MAX_VALUE: 2147483647, MIN_VALUE: -2147483648 };
+  const StringHelper = String;
+  ${prep.js}
+  const __cases = ${casesPayload};
+  let __passed = 0;
+  let __firstFailure = "";
+  for (let i = 0; i < __cases.length; i++) {
+    const c = __cases[i];
+    try {
+      const fn = typeof solve === "function" ? solve : null;
+      if (!fn) throw new Error("Write a static solve(...) method inside class Solution.");
+      const actual = fn(...c.args);
+      const ok = JSON.stringify(actual) === JSON.stringify(c.expected);
+      if (ok) {
+        __passed++;
+      } else if (!__firstFailure) {
+        __firstFailure = c.hidden
+          ? c.label + " failed (hidden test assertion mismatch)"
+          : c.label + " expected " + JSON.stringify(c.expected) + " got " + JSON.stringify(actual);
+      }
+    } catch (err) {
+      if (!__firstFailure) {
+        __firstFailure = c.label + " threw " + (err && err.message ? err.message : String(err));
+      }
+    }
+  }
+  console.log("__OA_RESULT__:" + JSON.stringify({
+    passed: __passed,
+    total: __cases.length,
+    allPassed: __passed === __cases.length,
+    firstFailure: __firstFailure || undefined
+  }));
+})();`;
+  }
 
   if (challenge.lang === "js") {
     return `${studentCode}

@@ -1,5 +1,7 @@
 "use client";
 
+import { BeginnerExplainCard } from "./BeginnerExplainCard";
+
 import React, { useEffect, useId, useRef, useState } from "react";
 import {
   Activity,
@@ -16,6 +18,7 @@ import type {
 } from "../../../domain/visual-syllabus/types";
 import { Button, Mark } from "../../roleloop/ui";
 import {
+  getFriendlyStepTag,
   InteractiveFocusBar,
   StagePlaybackButton,
   StepTimelineBar,
@@ -697,7 +700,7 @@ export function SystemDesignCanvasEngine({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Mark color={tagColor} className="!text-[10px]">
-                  STEP {clamped + 1} / {total} · {cur.tag}
+                  Step {clamped + 1} of {total} · {getFriendlyStepTag(cur.tag)}
                 </Mark>
                 <Mark color="surface" className="!text-[10px]">
                   <Clock className="h-3 w-3" />
@@ -733,6 +736,15 @@ export function SystemDesignCanvasEngine({
                 {cur.explanation}
               </p>
             </div>
+
+            <BeginnerExplainCard
+              searchSource={`${cur.title} ${cur.explanation} ${cur.callout ?? ""} ${cur.whatChanged.join(" ")}`}
+              exampleOutput={
+                cur.whatChanged.length > 0
+                  ? `Step flow update: ${cur.whatChanged.join(" • ")}`
+                  : undefined
+              }
+            />
 
             {cur.callout && (
               <div

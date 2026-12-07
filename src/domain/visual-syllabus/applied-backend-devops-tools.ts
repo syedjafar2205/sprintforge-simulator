@@ -199,11 +199,11 @@ print("Invalid:", validate_story_dto({"title": "Hi", "points": 7, "repo_url": "h
           steps: [
             aStep({
               tag: "CONCEPT",
-              title: "1. Whitelist Input Fields With a Strict DTO / Pydantic Model",
+              title: "1. Only Allow Specific Safe Fields When Reading User Forms",
               explanation:
-                "Never pass raw JSON `request.json()` straight into `db.create(body)`! Define a Pydantic `CreateStoryDTO` (or Spring `@Valid` Record) that accepts ONLY allowed fields and strips unknowns.",
+                "Never save raw JSON straight into your database! Write a checklist schema (a DTO or Pydantic model) that keeps ONLY expected fields like title and points, and drops anything unexpected. For example, if a user tries sending `{\"role\": \"admin\"}`, it gets blocked automatically.",
               notice:
-                "Accepting raw payloads creates Mass Assignment bugs—an attacker could send `{\"role\": \"admin\"}`!",
+                "Blocking extra fields stops hackers from sneaking in hidden fields like `isAdmin: true` or `role: 'admin'`.",
               code: `class CreateStoryDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=4, max_length=120)
@@ -229,11 +229,11 @@ print("Invalid:", validate_story_dto({"title": "Hi", "points": 7, "repo_url": "h
             }),
             aStep({
               tag: "STATE",
-              title: "2. Custom Validators Enforce Business Invariants Before DB Write",
+              title: "2. Clean and Check Every Value Before Saving",
               explanation:
-                "Beyond basic types, DTO validators normalize whitespace (`title.strip()`), reject non-Fibonacci story points like `7`, and restrict `repo_url` hosts to `github.com`.",
+                "Before writing to the database, clean up stray spaces (`title.strip()`), make sure numbers match allowed rules (only 1, 2, 3, 5, or 8 story points), and check URLs. For example, `\"  Hi \"` fails cleanly with HTTP 422 before ever touching SQL.",
               notice:
-                "Keep DTO validation fast and pure—database uniqueness checks belong in the service layer, not inside Pydantic.",
+                "Keep form checks fast and simple in your DTO—check things like duplicate emails inside the service step.",
               code: `@app.post("/stories", status_code=201)
 def create_story(dto: CreateStoryDTO):
     # Handler only runs if DTO is 100% valid
@@ -1633,11 +1633,11 @@ const DEVOPS_TRACK: VisualTrack<AppliedVisualLesson> = {
           steps: [
             aStep({
               tag: "WATCH OUT",
-              title: "1. Copying All Source Before `npm ci` Busts Dependency Cache Every Commit",
+              title: "1. Copying All Files Too Early Forces Slow Re-Installs",
               explanation:
-                "Docker caches each instruction layer top-to-bottom. Putting `COPY . .` BEFORE `npm ci` invalidates the entire dependency install layer whenever you tweak a single CSS color!",
+                "Docker saves each step in order. If you run `COPY . .` BEFORE `npm ci`, changing even one button color throws away your saved `node_modules` folder and forces a slow 90-second reinstall every time!",
               notice:
-                "Rebuilding `node_modules` on every 1-line PR wastes 90 seconds per CI run across your team.",
+                "For example: editing one word in Home.tsx would re-download 500 packages unless you copy package.json first.",
               code: `# BAD ORDER: Any .tsx edit busts npm ci cache!
 FROM node:22-alpine
 WORKDIR /app
@@ -1662,11 +1662,11 @@ RUN npm ci`,
             }),
             aStep({
               tag: "FLOW",
-              title: "2. Copy Manifests (`package*.json`) First for 10x Faster Layer Reuse",
+              title: "2. Copy `package.json` First so Installs Finish in 0 Seconds",
               explanation:
-                "Copy ONLY `package.json` and `package-lock.json`, run `npm ci`, and THEN `COPY . .`! Now 95% of code PRs reuse the cached `node_modules` layer in 0.1 seconds.",
+                "Copy ONLY `package.json` and `package-lock.json` first, run `npm ci`, and THEN copy your source code! Now when you edit React or API code, Docker reuses the saved packages folder in 0.1 seconds.",
               notice:
-                "Use `.dockerignore` (`node_modules`, `.git`, `.next`, `.env`) so huge local folders don't upload into the Docker build context.",
+                "Add `.dockerignore` (`node_modules`, `.git`, `.next`, `.env`) so your laptop does not upload gigabytes on every build.",
               code: `# GOOD ORDER: Cache dependencies independently from source!
 FROM node:22-alpine
 WORKDIR /app

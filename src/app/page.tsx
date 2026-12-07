@@ -850,7 +850,7 @@ export default function LobbyPage() {
                       ]
                     : [
                         "1. Complete Zero-to-Hero Java, Python, SQL & System Design lessons in simple English",
-                        "2. Live browser coding playground, 120 interview questions & 30 practice exams",
+                        "2. Live browser coding playground, 120 interview questions & 40 Java/Py/JS/SQL exams",
                         "3. Practice real team roles & build a verified portfolio link you can share on resumes",
                       ]
                   ).map((item) => (
@@ -1845,7 +1845,7 @@ export default function LobbyPage() {
 
           <Card className="p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <Label>Company Tools Floor</Label>
+              <Label>Company Tools</Label>
               <Wrench className="h-3.5 w-3.5 text-[var(--accent)]" />
             </div>
             <div className="text-[11px] font-mono text-[var(--ink-2)] space-y-0.5">
@@ -1854,10 +1854,10 @@ export default function LobbyPage() {
               <p>Sentry Alerts: <strong>{lobbyStats?.sentryResolved ? "Resolved ✓" : "Watching"}</strong></p>
             </div>
             <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-              <Link href="/tools?tool=jira" className="btn press !h-7 text-[10.5px]">Jira (Demo)</Link>
-              <Link href="/tools?tool=github" className="btn press !h-7 text-[10.5px]">GitHub (Demo)</Link>
-              <Link href="/tools?tool=db" className="btn press !h-7 text-[10.5px]">DB Studio (Demo)</Link>
-              <Link href="/tools?tool=postman" className="btn press !h-7 text-[10.5px]">Postman (Demo)</Link>
+              <Link href="/tools?tool=jira" className="btn press !h-7 text-[10.5px]">Jira Board</Link>
+              <Link href="/tools?tool=github" className="btn press !h-7 text-[10.5px]">GitHub PRs</Link>
+              <Link href="/tools?tool=db" className="btn press !h-7 text-[10.5px]">SQL Database</Link>
+              <Link href="/tools?tool=postman" className="btn press !h-7 text-[10.5px]">API Tester</Link>
             </div>
           </Card>
 

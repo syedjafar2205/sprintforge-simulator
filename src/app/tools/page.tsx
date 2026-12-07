@@ -57,18 +57,18 @@ const TOOL_GUIDES: Record<
   { name: string; whyWeUse: string; howToUse: string[]; demoLabel: string }
 > = {
   jira: {
-    name: "Jira (Demo) · Task Board",
+    name: "Jira Task Board · Shared Work Queue",
     whyWeUse:
       "In real companies, everyone uses Jira as the shared whiteboard—showing what to build, the exact rules to check off, and who is blocked.",
     howToUse: [
       "1. Switch between Active Sprint and Backlog cards, or create a new task.",
       "2. Tick off each checklist rule (Acceptance Criteria) as you finish it.",
-      "3. Drag/move your card from To Do -> In Progress -> In Review -> Done and leave a short note.",
+      "3. Move your card from To Do -> In Progress -> In Review -> Done and leave a short note.",
     ],
-    demoLabel: "Try Demo: Tick Checklist & Move to In Review",
+    demoLabel: "Try Example: Tick Checklist & Move Card",
   },
   github: {
-    name: "GitHub (Demo) · Pull Request & Auto Checks",
+    name: "GitHub Pull Requests · Code Review & Checks",
     whyWeUse:
       "Before new code goes live to real users, teammates inspect changes line-by-line on GitHub and automatic tests verify nothing broke.",
     howToUse: [
@@ -76,10 +76,10 @@ const TOOL_GUIDES: Record<
       "2. Check the automated test logs (Typecheck, Unit Tests, Lint) to make sure everything is green.",
       "3. Click Approve PR cleanly to confirm the code is safe to merge.",
     ],
-    demoLabel: "Try Demo: Read Diff & Approve Code",
+    demoLabel: "Try Example: Read Diff & Approve Code",
   },
   figma: {
-    name: "Figma (Demo) · Design & Screen Inspector",
+    name: "Figma Design Inspector · Screen Layouts",
     whyWeUse:
       "Designers build the blueprint screens first (Phone 360px, Tablet 768px, Desktop 1280px, plus Loading & Error views) so developers match exact spacing and colors.",
     howToUse: [
@@ -87,10 +87,10 @@ const TOOL_GUIDES: Record<
       "2. Click any element on screen to read its spacing, color contrast, and disabled button state.",
       "3. Copy clean Tailwind/CSS styling straight into Frontend code.",
     ],
-    demoLabel: "Try Demo: Check Phone Screen & Error Alert",
+    demoLabel: "Try Example: Check Phone Screen & Error Alert",
   },
   contentful: {
-    name: "Contentful (Demo) · Text & Banner Editor",
+    name: "Contentful Copy Editor · App Headlines & Text",
     whyWeUse:
       "Teams keep headlines, offers, and local translations (English/Hindi) here so Product/BA writers update wording safely without waiting for developers.",
     howToUse: [
@@ -98,10 +98,10 @@ const TOOL_GUIDES: Record<
       "2. Edit the banner title/button text and preview how it looks live on a mobile phone.",
       "3. Click Publish Changes when your copy is clear.",
     ],
-    demoLabel: "Try Demo: Switch Language & Publish",
+    demoLabel: "Try Example: Switch Language & Publish",
   },
   db: {
-    name: "DB Studio (Demo) · PostgreSQL Database",
+    name: "SQL Database Studio · PostgreSQL Tables",
     whyWeUse:
       "All user orders, products, and money records live safely inside database tables—engineers run SQL queries and add Indexes so searches stay fast (<2ms).",
     howToUse: [
@@ -109,10 +109,10 @@ const TOOL_GUIDES: Record<
       "2. Run simple SQL (`SELECT`, `CREATE INDEX`, `EXPLAIN ANALYZE`) cleanly inside your browser.",
       "3. Check returned rows and speed (`latency`) to make sure there are zero slow scans.",
     ],
-    demoLabel: "Try Demo: Run Fast Indexed Query",
+    demoLabel: "Try Example: Run Fast Indexed Query",
   },
   postman: {
-    name: "Postman (Demo) · API Tester",
+    name: "Postman API Tester · Send Test Requests",
     whyWeUse:
       "Developers and QA testers use Postman to test backend URLs directly—checking both normal requests (200 OK) and bad/empty inputs (400 Bad Request).",
     howToUse: [
@@ -120,10 +120,10 @@ const TOOL_GUIDES: Record<
       "2. Edit JSON inputs (for example try `{ qty: 0 }` to test error protection!).",
       "3. Click Send and check whether the server responds with the right status code.",
     ],
-    demoLabel: "Try Demo: Test Bad Input Protection (400)",
+    demoLabel: "Try Example: Test Bad Input Protection (400)",
   },
   sentry: {
-    name: "Sentry (Demo) · Live Bug Monitor",
+    name: "Sentry Bug Monitor · Live Error Alerts",
     whyWeUse:
       "After an app launches, Sentry watches 24/7 for hidden user crashes—showing the exact broken file, line number, and steps the user clicked right before crashing.",
     howToUse: [
@@ -131,7 +131,7 @@ const TOOL_GUIDES: Record<
       "2. Check the user context (phone/desktop, slow Wi-Fi breadcrumbs, release version).",
       "3. Verify the fix stops the error and click Resolve Issue cleanly.",
     ],
-    demoLabel: "Try Demo: Read Crash Line & Resolve Alert",
+    demoLabel: "Try Example: Read Crash Line & Resolve Alert",
   },
 };
 

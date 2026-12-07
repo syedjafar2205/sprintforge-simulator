@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getStarterIdeFiles, runHiddenUnitTestsAsync } from "../../src/domain/code-runner";
 import {
   advanceToNextDemoDay,
   canChooseRoleFreely,
@@ -171,5 +172,82 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
 
     expect(seenTitles.size).toBe(50);
     expect(seenExpected.size).toBe(50);
+  });
+
+  it("passes 100% of generated Expected Results directly on submit across all 14 roles and 5 sprints", async () => {
+    const coveredRoles = new Set<string>();
+    const codeRoleIds = new Set(["frontend", "backend", "data_eng", "auto_qa", "devops"]);
+
+    for (let projectOffset = 0; projectOffset < 14; projectOffset++) {
+      let progress = createInitialStudentProgress(`u-all-${projectOffset}`, projectOffset, "2026-12-01");
+      coveredRoles.add(progress.roleId);
+
+      for (let sprint = 1; sprint <= 5; sprint++) {
+        // Test Day 1, Day 2, and Day 3 of every sprint across all 14 roles (210 distinct task submissions!)
+        const sampleDays = progress.tasks.filter((t) => !t.isWeekend).slice(0, 3);
+        for (const task of sampleDays) {
+          while (
+            getVisibleDailyState(progress, "2026-12-01").currentCalendarDay <
+            task.calendarDay
+          ) {
+            progress = advanceToNextDemoDay(progress, true);
+          }
+
+          if (codeRoleIds.has(task.roleId)) {
+            const starter = getStarterIdeFiles(task.roleId, "shopfast")[0];
+            const testResults = await runHiddenUnitTestsAsync(
+              task.roleId,
+              task.expectedResultExample!,
+              starter.language
+            );
+            const failed = testResults.filter((r) => !r.passed);
+            expect(
+              failed,
+              `Unit test failure on ${task.roleId} S${sprint} D${task.calendarDay}: ${JSON.stringify(failed)}`
+            ).toHaveLength(0);
+          }
+
+          const res = submitStudentDailyWork(
+            progress,
+            task.id,
+            {
+              notes: task.expectedResultExample!,
+              prUrl: "https://github.com/roleloop-templates/shopfast/pull/1",
+            },
+            "passed",
+            "2026-12-01"
+          );
+          expect(
+            res.evaluation.passed,
+            `Expected Result failed on ${task.roleId} S${sprint} D${task.calendarDay}: ${JSON.stringify(res.evaluation)}`
+          ).toBe(true);
+          progress = res.progress;
+        }
+
+        // Complete remaining working days of sprint cleanly to advance to next sprint
+        const remaining = progress.tasks.filter((t) => !t.isWeekend && t.status !== "completed");
+        for (const task of remaining) {
+          while (
+            getVisibleDailyState(progress, "2026-12-01").currentCalendarDay <
+            task.calendarDay
+          ) {
+            progress = advanceToNextDemoDay(progress, true);
+          }
+          const res = submitStudentDailyWork(
+            progress,
+            task.id,
+            {
+              notes: task.expectedResultExample!,
+              prUrl: "https://github.com/roleloop-templates/shopfast/pull/1",
+            },
+            "passed",
+            "2026-12-01"
+          );
+          progress = res.progress;
+        }
+      }
+    }
+
+    expect(coveredRoles.size).toBe(14);
   });
 });

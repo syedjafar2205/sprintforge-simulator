@@ -1173,7 +1173,7 @@ function StrictRoleDailyWorkspaceContent() {
                 <div className="lg:col-span-7 space-y-3 min-w-0">
                   {/* Expected Result Evaluation Feedback (No % Score) */}
                   {evalResult && !evalResult.passed && (
-                    <Card variant="accent" accentColor="coral" className="p-4 space-y-2.5">
+                    <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
                       <Label>Expected Result Not Matching</Label>
                       <ul className="list-disc pl-4 text-xs space-y-1 font-bold">
                         {evalResult.errors.map((err) => (
@@ -1187,18 +1187,9 @@ function StrictRoleDailyWorkspaceContent() {
                           ))}
                         </ul>
                       )}
-                      <div className="pt-1 flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="default"
-                          onClick={() => setExpectedModalOpen(true)}
-                          className="!h-8 text-xs bg-white text-[#111]"
-                        >
-                          <BookOpen className="h-3.5 w-3.5" />
-                          Click to See Expected Result
-                        </Button>
-                      </div>
+                      <p className="text-[11px] font-bold text-[var(--ink)] pt-0.5">
+                        Need help? Click <strong>See Expected Result</strong> right below to view the line-by-line beginner guide.
+                      </p>
                     </Card>
                   )}
 
@@ -1258,10 +1249,10 @@ function StrictRoleDailyWorkspaceContent() {
                           size="sm"
                           variant="default"
                           onClick={() => setExpectedModalOpen(true)}
-                          className="!h-7 !px-2.5 text-[11px]"
+                          className="!h-8 !px-3 text-xs font-extrabold"
                         >
-                          <BookOpen className="h-3 w-3" />
-                          View Expected Result
+                          <BookOpen className="h-3.5 w-3.5" />
+                          See Expected Result
                         </Button>
                       </div>
 
@@ -1270,6 +1261,7 @@ function StrictRoleDailyWorkspaceContent() {
                           editorId="daily-notes"
                           roleId={progress.roleId}
                           projectSlug={projectTrack.id}
+                          taskKey={selectedTask.id}
                           compactFileTabs
                           onActiveCodeChange={(ideCode) => {
                             setNotes(ideCode);

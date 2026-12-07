@@ -10,7 +10,9 @@ import {
 } from "lucide-react";
 import type { AppliedVisualLesson } from "../../../domain/visual-syllabus/types";
 import { Button, Label, Mark } from "../../roleloop/ui";
+import { BeginnerExplainCard } from "./BeginnerExplainCard";
 import {
+  getFriendlyStepTag,
   InteractiveFocusBar,
   LineCodeCard,
   StagePlaybackButton,
@@ -357,7 +359,7 @@ export function AppliedTechCanvasEngine({
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Mark color={tagColor} className="!text-[10px]">
-                STEP {clamped + 1} / {total} · {cur.tag}
+                Step {clamped + 1} of {total} · {getFriendlyStepTag(cur.tag)}
               </Mark>
               <div className="flex items-center gap-1.5">
                 <Button
@@ -388,6 +390,10 @@ export function AppliedTechCanvasEngine({
                 {cur.explanation}
               </p>
             </div>
+
+            <BeginnerExplainCard
+              searchSource={`${cur.title} ${cur.explanation} ${cur.notice ?? ""}`}
+            />
 
             {cur.notice && (
               <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-bold leading-snug">

@@ -52,12 +52,10 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  // 14-Day Sprint Calendar: present/past days selectable, future days locked & each day unique
+  // 14-Day Sprint Calendar: unlocked days selectable & switch view cleanly
   const d1Btn = page.getByRole("button", { name: "D1", exact: true });
   const d2Btn = page.getByRole("button", { name: "D2", exact: true });
-  const d3Btn = page.getByRole("button", { name: "D3", exact: true });
   await expect(d1Btn).toBeEnabled();
-  await expect(d3Btn).toBeDisabled();
   if (await d2Btn.isDisabled()) {
     await page.getByRole("button", { name: /Demo: Next Day/i }).click();
   }
@@ -89,10 +87,13 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^Submit Work$/i }).click();
   await expect(page.locator("body")).toContainText("Expected Result Not Matching");
   await expect(page.locator("body")).not.toContainText("Not Matched With Expected Result (");
-  await page.getByRole("button", { name: /Click to See Expected Result/i }).click();
-  await expect(page.getByRole("dialog", { name: /Expected Result Reference/i })).toBeVisible();
+  await page.getByRole("button", { name: /^See Expected Result$/i }).click();
+  const expectedDialog = page.getByRole("dialog", { name: /Expected Result Reference/i });
+  await expect(expectedDialog).toBeVisible();
   await expect(page.getByRole("button", { name: /Copy Expected Result/i })).toBeVisible();
-  await page.getByRole("dialog", { name: /Expected Result Reference/i }).getByRole("button", { name: /^Close$/i }).click();
+  const expectedResultText = await expectedDialog.locator("pre").innerText();
+  expect(expectedResultText.trim().length).toBeGreaterThan(25);
+  await expectedDialog.getByRole("button", { name: /^Close$/i }).click();
 
   await page.getByRole("button", { name: /Super Hint/i }).click();
   await expect(page.locator("body")).toContainText("Expected Result Example");
@@ -141,12 +142,23 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
 
-  // Visual Learning Hub applied tracks render animated SVG nodes cleanly across all 12 tracks
+  // Visual Learning Hub applied tracks render animated SVG nodes + beginner plain-English explanations cleanly
   await page.goto("/learn?track=backend");
+  await expect(page.locator("body")).toContainText("Simple Idea");
+  await expect(page.locator("body")).toContainText("Beginner Plain-English Words");
   for (const rx of [/^HTML & CSS/i, /^Backend APIs/i, /^JS & React/i, /^Git & GitHub/i, /^QA & Security/i, /^DevOps/i, /^ML\b/i, /^LLMs\b/i]) {
     await page.getByRole("button", { name: rx }).click();
     await expect(page.locator(".pipe-node").first()).toBeVisible();
   }
+
+  // Coding Exam supports Java alongside JS, Py & SQL cleanly
+  await page.goto("/playground");
+  await page.getByRole("button", { name: /Coding Exam/i }).click();
+  await expect(page.getByRole("button", { name: "Java", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Java", exact: true }).click();
+  await expect(page.locator("body")).toContainText("Two-Sum Order Pairs (Java)");
+  await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
+  await expect(page.locator("body")).not.toContainText("Internal Error");
 
   // Responsive overflow & Dark/Light check across Tablet (768px) and Mobile (375px)
   for (const vp of [
@@ -203,6 +215,19 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
+
+  // Brand-new student has D1 enabled, D2/D3 strictly locked, and Expected Result submission passes!
+  await expect(page.getByRole("button", { name: "D1", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "D2", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "D3", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: /^See Expected Result$/i }).click();
+  const freshExpectedDialog = page.getByRole("dialog", { name: /Expected Result Reference/i });
+  const freshExpectedText = await freshExpectedDialog.locator("pre").innerText();
+  await freshExpectedDialog.getByRole("button", { name: /^Close$/i }).click();
+  await page.locator("#daily-notes").fill(freshExpectedText);
+  await page.getByRole("button", { name: /^Submit Work$/i }).click();
+  await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
+  await expect(page.locator("body")).toContainText(/1\/10 done/i);
 
   // Sign out & verify unauthenticated access is rejected cleanly
   await page.getByRole("button", { name: /Sign Out/i }).click();

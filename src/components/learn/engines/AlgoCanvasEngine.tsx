@@ -1,10 +1,10 @@
 "use client";
 
+import { BeginnerExplainCard } from "./BeginnerExplainCard";
+
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Maximize2,
   Minimize2,
@@ -81,8 +81,31 @@ export interface StepTimelineBarProps {
   onStepChange: (idx: number) => void;
 }
 
+export function getFriendlyStepTag(tag: string): string {
+  switch (tag.toUpperCase()) {
+    case "CONCEPT":
+      return "Simple Idea";
+    case "FILL":
+    case "GROW":
+    case "STEP":
+    case "FLOW":
+      return "How It Works";
+    case "QUERY":
+    case "PATTERN":
+    case "STATE":
+    case "TRACE":
+      return "Worked Example";
+    case "NARROW":
+      return "Step-by-Step";
+    case "WATCH OUT":
+      return "Beginner Tip";
+    default:
+      return tag;
+  }
+}
+
 /**
- * Shared bottom step pill bar: `In this lesson · Step N of M` with < / > navigation.
+ * Shared bottom step pill bar: clickable plain-English steps without redundant arrows.
  */
 export function StepTimelineBar({
   steps,
@@ -95,30 +118,8 @@ export function StepTimelineBar({
     <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--sh-sm)] space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-[11px] font-extrabold text-[var(--ink-2)]">
-          In this lesson · Step {clamped + 1} of {total}
+          Lesson Steps · {clamped + 1} of {total}
         </span>
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onStepChange(Math.max(0, clamped - 1))}
-            disabled={clamped === 0}
-            aria-label="Previous step"
-            className="!h-7 !px-2"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
-            disabled={clamped >= total - 1}
-            aria-label="Next step"
-            className="!h-7 !px-2"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -129,7 +130,7 @@ export function StepTimelineBar({
               key={`${idx}-${s.tag}-${s.title}`}
               type="button"
               onClick={() => onStepChange(idx)}
-              className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2 py-1 font-mono text-[10px] font-black transition-all ${
+              className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1 font-mono text-[10.5px] font-black transition-all ${
                 active
                   ? "bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
                   : idx < clamped
@@ -138,7 +139,7 @@ export function StepTimelineBar({
               }`}
               title={s.title}
             >
-              {idx + 1} · {s.tag}
+              {idx + 1}. {getFriendlyStepTag(s.tag)}
             </button>
           );
         })}
@@ -212,16 +213,6 @@ export function InteractiveFocusBar({
   const activeIdx = selectedId ? items.findIndex((i) => i.id === selectedId) : -1;
   const current = activeIdx >= 0 ? items[activeIdx] : null;
 
-  function stepSelection(delta: -1 | 1) {
-    if (items.length === 0) return;
-    if (activeIdx < 0) {
-      onSelectId(delta > 0 ? items[0].id : items[items.length - 1].id);
-      return;
-    }
-    const next = (activeIdx + delta + items.length) % items.length;
-    onSelectId(items[next].id);
-  }
-
   return (
     <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -245,37 +236,17 @@ export function InteractiveFocusBar({
           })}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        {current && (
           <Button
             type="button"
             size="sm"
-            onClick={() => stepSelection(-1)}
-            aria-label="Select previous item"
-            className="!h-6 !px-1.5"
+            onClick={() => onSelectId(null)}
+            aria-label="Clear selected item"
+            className="!h-6 !px-1.5 shrink-0"
           >
-            <ChevronLeft className="h-3 w-3" />
+            <X className="h-3 w-3" />
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => stepSelection(1)}
-            aria-label="Select next item"
-            className="!h-6 !px-1.5"
-          >
-            <ChevronRight className="h-3 w-3" />
-          </Button>
-          {current && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => onSelectId(null)}
-              aria-label="Clear selected item"
-              className="!h-6 !px-1.5"
-            >
-              <X className="h-3 w-3" />
-            </Button>
-          )}
-        </div>
+        )}
       </div>
 
       {current ? (
@@ -935,7 +906,7 @@ export function AlgoCanvasEngine({
         <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Mark color={tagColor} className="!text-[10px]">
-              STEP {clamped + 1} / {total} · {cur.tag}
+              Step {clamped + 1} of {total} · {getFriendlyStepTag(cur.tag)}
             </Mark>
             <div className="flex items-center gap-1.5">
               <Button
@@ -966,6 +937,15 @@ export function AlgoCanvasEngine({
               {cur.explanation}
             </p>
           </div>
+
+          <BeginnerExplainCard
+            searchSource={`${cur.title} ${cur.explanation} ${cur.notice ?? ""} ${displayedCode}`}
+            exampleOutput={
+              cur.readoutValue
+                ? `${cur.readoutLabel}: ${cur.readoutValue}`
+                : undefined
+            }
+          />
 
           {cur.notice && (
             <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-bold leading-snug">

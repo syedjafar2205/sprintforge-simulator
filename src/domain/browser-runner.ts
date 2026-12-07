@@ -145,6 +145,86 @@ export function runJavaScriptInSandbox(code: string): Promise<BrowserRunResult> 
  * Lightweight browser Java 17 transpiler/runner for DSA & interview practice snippets.
  * Executes isolated inside a Web Worker with 2-second infinite-loop protection.
  */
+function rewriteJavaEquals(src: string): string {
+  let out = src;
+  let searchFrom = 0;
+  while (true) {
+    const idx = out.indexOf(".equals(", searchFrom);
+    if (idx === -1) break;
+    let lhsStart = idx - 1;
+    let pDepth = 0;
+    let bDepth = 0;
+    let inBackQuote = false;
+    while (lhsStart >= 0) {
+      const c = out[lhsStart];
+      if (c === '"') {
+        inBackQuote = !inBackQuote;
+        lhsStart--;
+        continue;
+      }
+      if (!inBackQuote) {
+        if (c === ")") pDepth++;
+        else if (c === "(") {
+          if (pDepth === 0) {
+            lhsStart++;
+            break;
+          }
+          pDepth--;
+        } else if (c === "]") bDepth++;
+        else if (c === "[") {
+          if (bDepth === 0) {
+            lhsStart++;
+            break;
+          }
+          bDepth--;
+        } else if (pDepth === 0 && bDepth === 0 && !/[A-Za-z0-9_.$]/.test(c)) {
+          lhsStart++;
+          break;
+        }
+      }
+      lhsStart--;
+    }
+    if (lhsStart < 0) lhsStart = 0;
+
+    const argStart = idx + ".equals(".length;
+    let pos = argStart;
+    let depth = 1;
+    let inQuote = false;
+    let quoteChar = "";
+    while (pos < out.length && depth > 0) {
+      const c = out[pos];
+      if (inQuote) {
+        if (c === "\\" && pos + 1 < out.length) {
+          pos += 2;
+          continue;
+        }
+        if (c === quoteChar) inQuote = false;
+      } else {
+        if (c === '"' || c === "'") {
+          inQuote = true;
+          quoteChar = c;
+        } else if (c === "(") {
+          depth++;
+        } else if (c === ")") {
+          depth--;
+          if (depth === 0) break;
+        }
+      }
+      pos++;
+    }
+    if (depth !== 0) {
+      searchFrom = argStart;
+      continue;
+    }
+    const lhs = out.slice(lhsStart, idx);
+    const rhs = out.slice(argStart, pos);
+    const replacement = `((${lhs}) === (${rhs}))`;
+    out = out.slice(0, lhsStart) + replacement + out.slice(pos + 1);
+    searchFrom = lhsStart + replacement.length;
+  }
+  return out;
+}
+
 export function prepareJavaForSandbox(code: string): { ok: true; js: string } | { ok: false; error: string } {
   if (code.length > MAX_SANDBOX_CODE_CHARS) {
     return { ok: false, error: "Java program exceeds 32 KB sandbox execution limit." };
@@ -240,11 +320,12 @@ export function prepareJavaForSandbox(code: string): { ok: true; js: string } | 
     .replace(/new\s+HashSet(?:<[^>]*>)?\s*\(\s*\)/g, "new HashSet()")
     .replace(/new\s+Stack(?:<[^>]*>)?\s*\(\s*\)/g, "new Stack()")
     .replace(/\.length\(\)/g, ".length")
-    .replace(/\.charAt\(/g, ".at(")
+    .replace(/\.toCharArray\(\)/g, '.split("")')
+    .replace(/\.charAt\(/g, ".charAt(")
     .replace(/Integer\.MAX_VALUE/g, "2147483647")
     .replace(/Integer\.MIN_VALUE/g, "-2147483648");
 
-  return { ok: true, js: body };
+  return { ok: true, js: rewriteJavaEquals(body) };
 }
 
 export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserRunResult> {

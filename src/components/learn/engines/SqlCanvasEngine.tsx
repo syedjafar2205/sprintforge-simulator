@@ -1,5 +1,7 @@
 "use client";
 
+import { BeginnerExplainCard } from "./BeginnerExplainCard";
+
 import React, {
   useCallback,
   useEffect,
@@ -31,6 +33,7 @@ import type {
 } from "../../../domain/visual-syllabus/types";
 import { Button, Label, Mark } from "../../roleloop/ui";
 import {
+  getFriendlyStepTag,
   InteractiveFocusBar,
   LineCodeCard,
   StagePlaybackButton,
@@ -1013,7 +1016,7 @@ export function SqlCanvasEngine({
         <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Mark color={tagColor} className="!text-[10px]">
-              STEP {clamped + 1} / {total} · {cur.tag}
+              Step {clamped + 1} of {total} · {getFriendlyStepTag(cur.tag)}
             </Mark>
             <div className="flex items-center gap-1.5">
               <Button
@@ -1044,6 +1047,17 @@ export function SqlCanvasEngine({
               {cur.explanation}
             </p>
           </div>
+
+          <BeginnerExplainCard
+            searchSource={`${cur.title} ${cur.explanation} ${cur.callout ?? ""} ${cur.sql}`}
+            exampleOutput={
+              cur.resultRows.length > 0
+                ? `Returns ${cur.resultRows.length} row(s): ${cur.resultCols.map((c, idx) => `${c}=${cur.resultRows[0]?.[idx] ?? ""}`).join(", ")}`
+                : cur.errorMsg
+                  ? `Expected Guard Error: ${cur.errorMsg}`
+                  : undefined
+            }
+          />
 
           {cur.callout && (
             <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-bold leading-snug">

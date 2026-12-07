@@ -342,7 +342,7 @@ export interface SavedPlaygroundSnippet {
 
 export interface OaChallengeResult {
   challengeId: string;
-  lang: "js" | "python" | "sql";
+  lang: "js" | "python" | "sql" | "java";
   passed: number;
   total: number;
   passedAt: string;

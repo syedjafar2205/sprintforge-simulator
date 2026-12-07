@@ -190,12 +190,12 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
           steps: [
             step({
               tag: "SETUP",
-              title: "1. Quiet Morning: Low RPS and 28ms p95 Latency",
+              title: "1. Quiet Morning: Fast Responses & No Waiting Line",
               explanation:
-                "At 40 requests/sec, RoleLoop's API handles code runs immediately with zero waiting in the worker queue.",
+                "Think of a coffee shop at 8 AM with 2 baristas and only 1 customer every second. Everyone gets served right away in 28ms with zero queue waiting.",
               calloutTitle: "Good to know",
               callout:
-                "Latency measures how long one request takes; throughput measures how many requests finish per second.",
+                "Latency is how fast ONE request finishes (like 28ms). Throughput is how many total requests finish per second (like 40/sec).",
               whatChanged: [
                 "+ Baseline traffic: 40 RPS across 2 workers",
                 "~ Queue depth stays at 0 requests",
@@ -219,12 +219,12 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
             }),
             step({
               tag: "SCALE",
-              title: "2. Exam Rush: Averages Look Fine, p99 Explodes",
+              title: "2. Busy Rush: Averages Look Okay, Unlucky Users Wait Long",
               explanation:
-                "At 420 RPS during a campus OA deadline, 90% of requests finish in 60ms, but slow sandbox runs block workers so the unlucky 5% wait 640ms.",
+                "During an exam rush (420 requests/sec), most simple pages still finish in 58ms, but heavy code runs pile up in the queue so 1 in 20 users waits 640ms. For example: if your API makes 20 sub-calls, almost every visitor feels that slow wait.",
               calloutTitle: "Key idea",
               callout:
-                "Never tune for mean latency—1 in 20 users sees p95, and power users firing 20 calls/page almost always hit p99.",
+                "Check slow requests (p95 / p99), not just the average—averages hide real user frustration during traffic spikes.",
               whatChanged: [
                 "+ Traffic jumps 40 -> 420 RPS",
                 "~ Average looks calm (58ms), p95 spikes to 640ms",
@@ -248,12 +248,12 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
             }),
             step({
               tag: "WATCH OUT",
-              title: "3. Past 100% Capacity: Little's Law Turns Into Timeouts",
+              title: "3. Overloaded Queue: Requests Back Up Until Timeouts",
               explanation:
-                "When arrivals exceed service capacity (550 RPS > 450 RPS max), the queue grows unbounded until requests exceed the 2,000ms gateway timeout.",
+                "When 550 users click every second but servers only finish 450, the waiting line grows nonstop until browsers give up after 2 seconds (HTTP 504 Timeout).",
               calloutTitle: "Watch out",
               callout:
-                "Keep steady-state CPU under 65% so micro-bursts absorb cleanly without cascading HTTP 504 timeouts.",
+                "Keep normal server usage under 65% so sudden exam or sale bursts are absorbed smoothly without timeouts.",
               whatChanged: [
                 "~ Arrival rate 550 RPS > max drain 450 RPS",
                 "- Unbounded queue triggers 11% HTTP 504 errors",

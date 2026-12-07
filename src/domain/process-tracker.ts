@@ -150,57 +150,68 @@ export function computeProcessStages(params: {
 
   const planDone = hasStartedNotes || hasEditedIde || isDayCompleted;
   const codingDone = hasEditedIde || isDayCompleted;
-  const gatePassed = qualityReport?.status === "Passed" || isDayCompleted;
+  const testsPassed = allTestsPassed || isDayCompleted;
   const gateBlocked = qualityReport?.status === "Failed";
-  const testsDone = allTestsPassed || hasPrOrCommit || isDayCompleted;
+  const gatePassed =
+    isDayCompleted ||
+    (codingDone && testsPassed && qualityReport?.status === "Passed");
+  const testsDone = (allTestsPassed && codingDone) || hasPrOrCommit || isDayCompleted;
 
   return [
     {
       id: "plan",
       label: "Ticket & Spec",
-      description: "Read ticket acceptance criteria and architecture guide",
+      description: "Read task requirements and acceptance rules",
       status: planDone ? "done" : "active",
       detail: planDone ? "Requirements reviewed" : "Read today's brief",
     },
     {
       id: "implement",
-      label: "Local Coding",
-      description: "Write multi-file solution in VS Code IDE (IndexedDB synced)",
+      label: "Write Solution",
+      description: "Implement and save your fix in the workspace editor",
       status: codingDone ? "done" : planDone ? "active" : "pending",
-      detail: codingDone ? "Saved offline + synced" : "Edit solution files",
+      detail: codingDone ? "Code edited & saved" : "Edit solution files",
+    },
+    {
+      id: "test_review",
+      label: "Run Unit Tests",
+      description: "Verify happy path and edge-case checks pass",
+      status: testsDone ? "done" : codingDone && !gateBlocked ? "active" : "pending",
+      detail: allTestsPassed
+        ? "All tests passed"
+        : hasPrOrCommit
+          ? "Ready for review"
+          : codingDone
+            ? "Click Run Unit Tests"
+            : "Write code first",
     },
     {
       id: "quality_gate",
-      label: "Code Quality Gate",
-      description: "Security, reliability, maintainability & duplication scan",
+      label: "Quality Gate",
+      description: "Automated security, bug, duplication & coverage check",
       status: gatePassed
         ? "done"
         : gateBlocked
           ? "blocked"
-          : codingDone
+          : codingDone && testsDone
             ? "active"
             : "pending",
-      detail: qualityReport
-        ? `${qualityReport.status} (${qualityReport.securityGrade}/${qualityReport.reliabilityGrade} · ${qualityReport.coveragePct}%)`
-        : "Run tests or Save to scan",
-    },
-    {
-      id: "test_review",
-      label: "Tests & Peer PR",
-      description: "Verify happy path, 0/empty boundary, and PR commit",
-      status: testsDone ? "done" : gatePassed ? "active" : "pending",
-      detail: allTestsPassed
-        ? "Unit tests passed"
-        : hasPrOrCommit
-          ? "Committed & ready"
-          : "Run unit tests",
+      detail: !codingDone
+        ? "Waiting for code changes"
+        : qualityReport
+          ? `${qualityReport.status} (${qualityReport.coveragePct}% tested)`
+          : "Click Re-Scan Repo",
     },
     {
       id: "deliver",
-      label: "Verified Delivery",
-      description: "Submit daily work & stamp Verified Portfolio proof",
-      status: isDayCompleted ? "done" : testsDone ? "active" : "pending",
-      detail: isDayCompleted ? "Portfolio updated ✓" : "Click Submit Work",
+      label: "Submit Delivery",
+      description: "Submit verified work to update your portfolio",
+      status: isDayCompleted ? "done" : testsDone && gatePassed ? "active" : "pending",
+      detail: isDayCompleted
+        ? "Verified in portfolio ✓"
+        : gatePassed && testsDone
+          ? "Click Submit Work"
+          : "Complete steps 1-4 first",
     },
   ];
 }

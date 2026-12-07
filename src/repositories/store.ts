@@ -2559,7 +2559,7 @@ export interface RecruiterShortlistCandidate {
   reliabilityScore: number;
   independentInterviewSolves?: number;
   guidedInterviewPractice?: number;
-  qualityStatus?: "Passed" | "Failed";
+  qualityStatus?: "Pending Review" | "Passed" | "Failed";
   qualityGrade?: string;
   qualityCoveragePct?: number;
 }

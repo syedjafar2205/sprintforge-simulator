@@ -16,7 +16,6 @@ import {
   HardDrive,
   Play,
   RotateCcw,
-  ShieldCheck,
   Sparkles,
   Terminal,
   XCircle,
@@ -165,30 +164,24 @@ export function MiniIdePanel({
   const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}${taskKey ? `_${taskKey}` : ""}`;
 
   const starterRepoFiles = useMemo(() => {
-    const repo = getProjectWorkspaceFiles({
+    const roleStarter = getStarterIdeFiles(roleId, projectSlug).map((s) => ({
+      path: s.path,
+      language: s.language as IdeFileLanguage,
+      content: s.content,
+      folder: s.path.includes("/") ? s.path.split("/")[0] : "root",
+    }));
+    if (compactFileTabs && (!initialSavedFiles || initialSavedFiles.length === 0)) {
+      return roleStarter;
+    }
+    return getProjectWorkspaceFiles({
       projectNumber,
       sprintNumber,
       roleId,
       projectSlug,
       projectName,
-      savedFiles: initialSavedFiles,
+      savedFiles: initialSavedFiles ?? roleStarter,
     });
-    // Ensure primary role starter files keep exact executable templates first when role has specific files
-    const roleStarter = getStarterIdeFiles(roleId, projectSlug);
-    if (roleStarter.length > 0 && (!initialSavedFiles || initialSavedFiles.length === 0)) {
-      const mergedPaths = new Set(repo.map((r) => r.path));
-      const extras: ProjectRepoFile[] = roleStarter
-        .filter((s) => !mergedPaths.has(s.path))
-        .map((s) => ({
-          path: s.path,
-          language: s.language as IdeFileLanguage,
-          content: s.content,
-          folder: s.path.includes("/") ? s.path.split("/")[0] : "root",
-        }));
-      return [...extras, ...repo];
-    }
-    return repo;
-  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles]);
+  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles, compactFileTabs]);
 
   const [files, setFiles] = useState<ProjectRepoFile[]>(starterRepoFiles);
   const [activeFileIdx, setActiveFileIdx] = useState(() =>
@@ -216,12 +209,10 @@ export function MiniIdePanel({
   } | null>(null);
   const [runningCode, setRunningCode] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<"mobile" | "desktop">("desktop");
-  const [showPreview, setShowPreview] = useState(
-    roleId === "frontend" || roleId === "ui_ux"
-  );
+  const [showPreview, setShowPreview] = useState(false);
   const [bottomTab, setBottomTab] = useState<
-    "terminal" | "problems" | "output" | "quality"
-  >("terminal");
+    "output" | "problems" | "terminal" | "quality"
+  >("output");
   const [offlineStatus, setOfflineStatus] = useState<string>("IndexedDB Ready");
   const [branch, setBranch] = useState("main");
   const [staged, setStaged] = useState(false);
@@ -250,7 +241,7 @@ export function MiniIdePanel({
     setActiveFileIdx(getDefaultActiveFileIndex(starter, roleId));
     setTestResults(null);
     setRunOutput(null);
-    setShowPreview(roleId === "frontend" || roleId === "ui_ux");
+    setShowPreview(false);
     setBranch("main");
     setStaged(false);
     setCommitted(false);
@@ -545,28 +536,18 @@ export function MiniIdePanel({
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <FileCode2 className="h-4 w-4 text-[#3794FF] shrink-0" />
           <span className="font-bold text-white whitespace-nowrap">
-            RoleLoop VS Code Studio
+            {compactFileTabs ? "Code Input & Runner" : "RoleLoop VS Code Studio"}
           </span>
-          <span className="inline-flex items-center gap-1 rounded bg-[#333] px-2 py-0.5 text-[10px] font-mono text-[#4EC9B0]">
-            <GitBranch className="h-3 w-3" />
-            {branch}
-          </span>
+          {!compactFileTabs && (
+            <span className="inline-flex items-center gap-1 rounded bg-[#333] px-2 py-0.5 text-[10px] font-mono text-[#4EC9B0]">
+              <GitBranch className="h-3 w-3" />
+              {branch}
+            </span>
+          )}
           <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-[#9CDCFE]">
             <HardDrive className="h-3 w-3" />
             {offlineStatus}
           </span>
-          <button
-            type="button"
-            onClick={() => (onOpenQualityTab ? onOpenQualityTab() : setBottomTab("quality"))}
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
-              liveQualityReport.status === "Passed"
-                ? "bg-[#1B3A24] text-[#6EE7B7] border border-[#2EA043]"
-                : "bg-[#3C1B1E] text-[#FCA5A5] border border-[#F48771]"
-            }`}
-          >
-            <ShieldCheck className="h-3 w-3" />
-            Quality: {liveQualityReport.status} ({liveQualityReport.securityGrade})
-          </button>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -611,25 +592,29 @@ export function MiniIdePanel({
             <Sparkles className="h-3 w-3" />
             {useMonaco ? "Monaco On" : "VS Code Monaco"}
           </button>
-          <button
-            type="button"
-            onClick={() => void downloadWorkspaceAsZip(`roleloop-${projectSlug}.zip`, files)}
-            className="rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1"
-            title="Download full multi-file project + .devcontainer.json as ZIP"
-          >
-            <Download className="h-3 w-3" />
-            .ZIP
-          </button>
-          <a
-            href={buildGitHubCodespacesUrl(projectSlug)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1 rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold no-underline"
-            title="Open heavy project in GitHub Codespaces (Free student quota)"
-          >
-            <ExternalLink className="h-3 w-3" />
-            Codespaces
-          </a>
+          {!compactFileTabs && (
+            <>
+              <button
+                type="button"
+                onClick={() => void downloadWorkspaceAsZip(`roleloop-${projectSlug}.zip`, files)}
+                className="rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+                title="Download full multi-file project + .devcontainer.json as ZIP"
+              >
+                <Download className="h-3 w-3" />
+                .ZIP
+              </button>
+              <a
+                href={buildGitHubCodespacesUrl(projectSlug)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden sm:inline-flex items-center gap-1 rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold no-underline"
+                title="Open heavy project in GitHub Codespaces (Free student quota)"
+              >
+                <ExternalLink className="h-3 w-3" />
+                Codespaces
+              </a>
+            </>
+          )}
           <button
             type="button"
             onClick={handleResetStarter}
@@ -817,11 +802,11 @@ export function MiniIdePanel({
             )}
           </div>
 
-          {/* Code Editor + Split Simple Browser Preview Grid */}
-          <div className={showPreview && canPreviewUi ? "grid grid-cols-1 lg:grid-cols-12 border-b border-[#333]" : "border-b border-[#333]"}>
-            <div className={showPreview && canPreviewUi ? "lg:col-span-7 min-w-0 lg:border-r border-[#333]" : "min-w-0"}>
+          {/* Full-Width Code Editor + Full-Width Live Preview Below (Zero Cramping) */}
+          <div className="border-b border-[#333] min-w-0">
+            <div className="min-w-0">
               {activeFile?.language === "md" && readmePreviewMode ? (
-                <div className="p-4 bg-[#1E1E1E] min-h-[260px] space-y-1.5 overflow-y-auto max-h-[340px]">
+                <div className="p-4 bg-[#1E1E1E] min-h-[240px] space-y-1.5 overflow-y-auto max-h-[320px]">
                   {renderSimpleMarkdown(activeFile.content)}
                 </div>
               ) : useMonaco ? (
@@ -849,10 +834,10 @@ export function MiniIdePanel({
             </div>
 
             {showPreview && canPreviewUi && (
-              <div className="lg:col-span-5 bg-[#252526] p-2.5 space-y-2 min-w-0">
+              <div className="border-t border-[#333] bg-[#252526] p-2.5 space-y-2 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono">
                   <span className="font-bold text-[#C9BCF5] truncate">
-                    Simple Browser · https://preview.roleloop.local
+                    Live UI Preview · {activeFile?.path}
                   </span>
                   <div className="flex gap-1">
                     <button
@@ -884,7 +869,7 @@ export function MiniIdePanel({
                     title="Live Component Preview"
                     sandbox="allow-scripts"
                     srcDoc={liveSrcDoc}
-                    className="bg-white rounded border border-[#444] h-56"
+                    className="bg-white rounded border border-[#444] h-48"
                     style={{
                       width: previewWidth === "mobile" ? "320px" : "100%",
                       maxWidth: "100%",
@@ -924,17 +909,6 @@ export function MiniIdePanel({
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  onClick={() => setBottomTab("problems")}
-                  className={`font-bold pb-0.5 border-b-2 ${
-                    bottomTab === "problems"
-                      ? "border-[#3794FF] text-white"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
-                  }`}
-                >
-                  Problems ({liveQualityReport.issues.length})
-                </button>
-                <button
-                  type="button"
                   onClick={() => setBottomTab("output")}
                   className={`font-bold pb-0.5 border-b-2 ${
                     bottomTab === "output"
@@ -943,6 +917,17 @@ export function MiniIdePanel({
                   }`}
                 >
                   Output
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBottomTab("problems")}
+                  className={`font-bold pb-0.5 border-b-2 ${
+                    bottomTab === "problems"
+                      ? "border-[#3794FF] text-white"
+                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                  }`}
+                >
+                  Problems ({liveQualityReport.issues.length})
                 </button>
                 <button
                   type="button"

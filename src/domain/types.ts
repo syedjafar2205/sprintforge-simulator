@@ -431,11 +431,15 @@ export type IdeFileLanguage =
   | "sql"
   | "tsx"
   | "ts"
+  | "js"
+  | "css"
   | "python"
   | "html"
   | "json"
   | "md"
-  | "java";
+  | "java"
+  | "xml"
+  | "yaml";
 
 export interface ProjectRepoFile {
   path: string;
@@ -463,7 +467,7 @@ export interface QualityIssue {
 }
 
 export interface QualityGateReport {
-  status: "Passed" | "Failed";
+  status: "Pending Review" | "Passed" | "Failed";
   analyzedAt: string;
   linesOfCode: number;
   securityGrade: QualityGateGrade;

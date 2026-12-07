@@ -352,9 +352,9 @@ ORDER BY created_at;`,
     [
       {
         tag: "CONCEPT",
-        title: "1. Multi-Column Indexes Sort Lexicographically Left-to-Right",
+        title: "1. Multi-Column Indexes Sort Like a Phonebook (Left-to-Right)",
         explanation:
-          "An index on (tenant_id, status, created_at) sorts like a phonebook by (LastName, FirstName): first all tenant 12 rows together, within tenant 12 sorted by status, and within status sorted by created_at.",
+          "An index on (tenant_id, status, created_at) sorts like names in a phonebook (LastName, FirstName): first all tenant 12 rows together, within tenant 12 grouped by status, and within status sorted by date.",
         sql: "CREATE INDEX idx_orders_tenant_status_dt\nON orders(tenant_id, status, created_at);",
         runsAs: ["SORT BY tenant_id", "THEN status", "THEN created_at"],
         tables: [
@@ -562,9 +562,9 @@ SELECT id, kind FROM events WHERE processed = 0 AND user_id = 11;`,
       },
       {
         tag: "WATCH OUT",
-        title: "3. Watch Out: Indexing Low-Cardinality Booleans & Redundant Prefixes",
+        title: "3. Watch Out: Indexing Yes/No Columns (Only 2 Unique Values) & Duplicate Prefixes",
         explanation:
-          "Adding an index on (a) when you ALREADY have a composite index on (a, b) is 100% redundant—and indexing gender/is_active without a WHERE partial filter rarely gets chosen by the planner.",
+          "Adding an index on (a) when you ALREADY have an index on (a, b) wastes space—and indexing a simple Yes/No column without a WHERE filter rarely speeds up queries.",
         sql: "-- Redundant: idx_tenant(tenant_id) when idx_tenant_dt(tenant_id, created_at) already exists!",
         runsAs: ["CHECK OVERLAPPING PREFIXES", "DROP REDUNDANT INDEX"],
         tables: [

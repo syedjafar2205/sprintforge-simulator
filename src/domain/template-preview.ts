@@ -1,0 +1,312 @@
+import { buildUiPreviewSrcdoc } from "./browser-runner";
+import type { ProjectRepoFile, WorkspaceTemplate } from "./types";
+
+const PREVIEW_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;" />`;
+
+/**
+ * Self-contained micro-React runtime (no external CDN needed, works offline under strict CSP).
+ * Supports functional components, Fragment, useState, useEffect, useMemo, style objects,
+ * className, disabled, checked/value, and onClick/onChange event handlers while keeping input focus intact.
+ */
+export const MINI_REACT_SHIM_SOURCE = `
+export const Fragment = Symbol("Fragment");
+let currentHooks = null;
+let hookCursor = 0;
+let rootComponent = null;
+let rootContainer = null;
+let pendingEffects = [];
+
+export function useState(initial) {
+  const hooks = currentHooks;
+  const idx = hookCursor++;
+  if (idx >= hooks.length) {
+    hooks[idx] = typeof initial === "function" ? initial() : initial;
+  }
+  const setState = (next) => {
+    const resolved = typeof next === "function" ? next(hooks[idx]) : next;
+    if (!Object.is(hooks[idx], resolved)) {
+      hooks[idx] = resolved;
+      rerender();
+    }
+  };
+  return [hooks[idx], setState];
+}
+
+export function useMemo(factory, deps) {
+  const hooks = currentHooks;
+  const idx = hookCursor++;
+  const prev = hooks[idx];
+  const changed = !prev || !deps || deps.some((d, i) => !Object.is(d, prev.deps[i]));
+  if (changed) {
+    const value = factory();
+    hooks[idx] = { value, deps: deps ? deps.slice() : null };
+    return value;
+  }
+  return prev.value;
+}
+
+export function useEffect(effect, deps) {
+  const hooks = currentHooks;
+  const idx = hookCursor++;
+  const prev = hooks[idx];
+  const changed = !prev || !deps || deps.some((d, i) => !Object.is(d, prev.deps[i]));
+  if (changed) {
+    hooks[idx] = { deps: deps ? deps.slice() : null, cleanup: prev && prev.cleanup };
+    pendingEffects.push(() => {
+      if (typeof hooks[idx].cleanup === "function") {
+        try { hooks[idx].cleanup(); } catch {}
+      }
+      const c = effect();
+      hooks[idx].cleanup = typeof c === "function" ? c : null;
+    });
+  }
+}
+
+function flatten(arr, out = []) {
+  for (const item of arr) {
+    if (Array.isArray(item)) flatten(item, out);
+    else if (item !== null && item !== undefined && typeof item !== "boolean") out.push(item);
+  }
+  return out;
+}
+
+export function createElement(type, props, ...children) {
+  const merged = Object.assign({}, props || {});
+  const flatChildren = flatten(children);
+  if (flatChildren.length > 0) merged.children = flatChildren;
+  else if (Array.isArray(merged.children)) merged.children = flatten(merged.children);
+  return { type, props: merged };
+}
+
+const compHookStore = new WeakMap();
+function renderVNode(vnode) {
+  if (vnode === null || vnode === undefined || typeof vnode === "boolean") {
+    return document.createTextNode("");
+  }
+  if (typeof vnode === "string" || typeof vnode === "number") {
+    return document.createTextNode(String(vnode));
+  }
+  if (Array.isArray(vnode)) {
+    const frag = document.createDocumentFragment();
+    for (const ch of flatten(vnode)) frag.appendChild(renderVNode(ch));
+    return frag;
+  }
+  if (vnode.type === Fragment) {
+    const frag = document.createDocumentFragment();
+    for (const ch of vnode.props.children || []) frag.appendChild(renderVNode(ch));
+    return frag;
+  }
+  if (typeof vnode.type === "function") {
+    const fn = vnode.type;
+    let hooks = [];
+    if (fn === rootComponent) {
+      if (!compHookStore.has(fn)) compHookStore.set(fn, []);
+      hooks = compHookStore.get(fn);
+    }
+    const prevH = currentHooks;
+    const prevC = hookCursor;
+    currentHooks = hooks;
+    hookCursor = 0;
+    let out;
+    try {
+      out = fn(vnode.props || {});
+    } finally {
+      currentHooks = prevH;
+      hookCursor = prevC;
+    }
+    return renderVNode(out);
+  }
+
+  const el = document.createElement(String(vnode.type));
+  const props = vnode.props || {};
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "children" || k === "key" || v === undefined || v === null) continue;
+    if (k === "className") {
+      el.setAttribute("class", String(v));
+    } else if (k === "style" && typeof v === "object") {
+      for (const [sk, sv] of Object.entries(v)) {
+        if (typeof sv === "number" && !/^(opacity|zIndex|fontWeight|flex|flexGrow|flexShrink|lineHeight|order)$/i.test(sk)) {
+          el.style[sk] = sv + "px";
+        } else if (sv !== undefined && sv !== null) {
+          el.style[sk] = String(sv);
+        }
+      }
+    } else if (k.startsWith("on") && typeof v === "function") {
+      const ev = k.slice(2).toLowerCase();
+      el.addEventListener(ev === "change" && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") ? "input" : ev, v);
+    } else if (k === "value") {
+      el.value = String(v);
+    } else if (k === "checked" || k === "disabled") {
+      el[k] = Boolean(v);
+    } else if (typeof v === "boolean") {
+      if (v) el.setAttribute(k, "");
+    } else {
+      el.setAttribute(k, String(v));
+    }
+  }
+  for (const ch of props.children || []) {
+    el.appendChild(renderVNode(ch));
+  }
+  return el;
+}
+
+function rerender() {
+  if (!rootComponent || !rootContainer) return;
+  const active = document.activeElement;
+  const activeId = active && active.getAttribute ? active.getAttribute("data-rl-key") || active.tagName : null;
+  const selStart = active && "selectionStart" in active ? active.selectionStart : null;
+  pendingEffects = [];
+  const dom = renderVNode(createElement(rootComponent, {}));
+  rootContainer.innerHTML = "";
+  rootContainer.appendChild(dom);
+  if (activeId === "INPUT" || activeId === "TEXTAREA") {
+    const nextInput = rootContainer.querySelector(activeId.toLowerCase());
+    if (nextInput && nextInput.focus) {
+      nextInput.focus();
+      if (selStart !== null && nextInput.setSelectionRange) {
+        try { nextInput.setSelectionRange(selStart, selStart); } catch {}
+      }
+    }
+  }
+  for (const eff of pendingEffects) eff();
+}
+
+export function mountRoot(Component, container) {
+  rootComponent = Component;
+  rootContainer = container;
+  rerender();
+}
+
+export default {
+  Fragment,
+  createElement,
+  useState,
+  useMemo,
+  useEffect,
+  mountRoot,
+};
+`;
+
+/**
+ * Generates an interactive sandboxed srcdoc from an esbuild-bundled IIFE React script.
+ */
+export function buildReactBundleSrcdoc(compiledBundleJs: string, extraCss = ""): string {
+  const safeJs = compiledBundleJs.replace(/<\/script>/gi, "<\\/script>");
+  return `<!doctype html>
+<html lang="en">
+<head>
+${PREVIEW_CSP}
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 14px; background: #f8f5ee; color: #2b2a27; }
+  input, select, textarea { border: 2px solid #2b2a27; border-radius: 6px; padding: 6px 10px; font-size: 13px; background: #fff; color: #111; }
+  button { background: #3554f5; color: #fff; border: 2px solid #2b2a27; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .card { background: #fff; border: 2px solid #2b2a27; border-radius: 8px; padding: 12px; box-shadow: 2px 2px 0 #2b2a27; }
+  .badge-error { display: inline-block; background: #fa9387; color: #111; border: 2px solid #2b2a27; border-radius: 4px; padding: 3px 8px; font-size: 12px; font-weight: 800; }
+  ${extraCss}
+</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    try {
+      ${safeJs}
+    } catch (err) {
+      var r = document.getElementById("root");
+      if (r) {
+        r.innerHTML = '<div style="padding:12px;border:2px solid #b91c1c;background:#fef2f2;color:#991b1b;border-radius:6px;font-family:monospace;font-size:12px"><strong>Render Error:</strong> ' + String(err && err.message ? err.message : err) + '</div>';
+      }
+    }
+  </script>
+</body>
+</html>`;
+}
+
+/**
+ * Resolves the best runnable code file for a template if the user currently
+ * has README.md, package.json, or a seed/config file selected.
+ */
+export function resolveRunnableTemplateFile(
+  template: WorkspaceTemplate,
+  files: ProjectRepoFile[],
+  activeFile?: ProjectRepoFile
+): ProjectRepoFile | undefined {
+  if (!files || files.length === 0) return undefined;
+  const fallbackDefault =
+    files.find((f) => f.path === template.defaultActiveFile) ?? files[0];
+
+  if (!activeFile) return fallbackDefault;
+
+  if (template.engine === "node-rest") {
+    return files.find((f) => f.path === "routes/orders.ts") ?? fallbackDefault;
+  }
+  if (template.engine === "esbuild-react") {
+    return files.find((f) => f.path.endsWith("App.tsx")) ?? fallbackDefault;
+  }
+  if (template.engine === "mingo-mongo") {
+    if (activeFile.path.endsWith("_pipeline.json") || activeFile.path.includes("queries/")) {
+      return activeFile;
+    }
+    return files.find((f) => f.path.endsWith("_pipeline.json")) ?? fallbackDefault;
+  }
+  if (template.engine === "pglite-postgres") {
+    if (activeFile.language === "sql") return activeFile;
+    return files.find((f) => f.language === "sql") ?? fallbackDefault;
+  }
+
+  const nonExecPaths = /\.(md|yml|yaml|xml)$/i.test(activeFile.path) ||
+    activeFile.path.endsWith("package.json") ||
+    activeFile.path.endsWith("devcontainer.json") ||
+    activeFile.path.endsWith("requirements.txt");
+
+  if (!nonExecPaths) {
+    return activeFile;
+  }
+
+  return (
+    files.find(
+      (f) =>
+        !/\.(md|yml|yaml|xml|txt)$/i.test(f.path) &&
+        !f.path.endsWith("package.json") &&
+        !f.path.endsWith("devcontainer.json")
+    ) ?? fallbackDefault
+  );
+}
+
+/**
+ * Combines HTML + project CSS + interactive JS files safely for multi-file HTML preview.
+ */
+export function buildCombinedHtmlSrcdoc(
+  files: ProjectRepoFile[],
+  activeFile?: ProjectRepoFile
+): string {
+  const htmlFile =
+    (activeFile?.language === "html" ? activeFile : undefined) ??
+    files.find((f) => f.language === "html") ??
+    files[0];
+
+  const cssBlocks = files
+    .filter((f) => f.path.endsWith(".css"))
+    .map((f) => f.content)
+    .join("\n");
+
+  const jsBlocks = files
+    .filter(
+      (f) =>
+        f.path.endsWith(".js") &&
+        !/tests?\//i.test(f.path)
+    )
+    .map((f) => f.content)
+    .join("\n");
+
+  const baseHtml = htmlFile?.content ?? "<div>Empty HTML</div>";
+  if (/^<!doctype html|<html[\s>]/i.test(baseHtml.trim())) {
+    return buildUiPreviewSrcdoc(baseHtml);
+  }
+
+  const combined = `${cssBlocks ? `<style>\n${cssBlocks}\n</style>\n` : ""}${baseHtml}${jsBlocks ? `\n<script>\n${jsBlocks}\n</script>` : ""}`;
+  return buildUiPreviewSrcdoc(combined);
+}

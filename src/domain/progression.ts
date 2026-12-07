@@ -125,6 +125,7 @@ export function getProjectTrack(projectNumber: number) {
     ...tier,
     name: spec.name,
     subtitle: spec.subtitle,
+    domain: spec.domain,
     coreLearning: spec.coreLearning,
     techStack: spec.techStack,
     realWorldScenario: spec.realWorldScenario,

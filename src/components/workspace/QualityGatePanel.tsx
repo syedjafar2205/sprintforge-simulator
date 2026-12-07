@@ -74,52 +74,54 @@ export function QualityGatePanel({
   }
 
   const doneStages = stages.filter((s) => s.status === "done").length;
+  const isPassed = report.status === "Passed";
+  const isFailed = report.status === "Failed";
 
   return (
-    <div className="space-y-5">
-      {/* 5-Stage Real Process Tracking Rail */}
-      <Card className="p-4 sm:p-5 space-y-3">
+    <div className="space-y-4">
+      {/* 5-Stage Sequential Progress */}
+      <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <Label>Real SDLC Process Tracker · Project {projectNumber} Sprint {sprintNumber}</Label>
-            <h2 className="headline text-lg sm:text-xl mt-0.5">
+            <Label>Work Progress · Project {projectNumber} · Sprint {sprintNumber}</Label>
+            <h2 className="headline text-lg mt-0.5">
               End-to-End Engineering Lifecycle ({roleName})
             </h2>
           </div>
-          <Mark color={doneStages === stages.length ? "acid" : "yellow"} className="whitespace-nowrap">
-            {doneStages} / {stages.length} Stages Complete
+          <Mark color={doneStages === stages.length ? "acid" : "surface"} className="whitespace-nowrap">
+            {doneStages} / {stages.length} Complete
           </Mark>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
           {stages.map((stage, idx) => {
             const bg =
               stage.status === "done"
-                ? "bg-[var(--acid)] text-[#111]"
+                ? "bg-[var(--acid)]/85 text-[#111]"
                 : stage.status === "blocked"
-                  ? "bg-[var(--coral)] text-[#111]"
+                  ? "bg-[var(--coral)]/85 text-[#111]"
                   : stage.status === "active"
-                    ? "bg-[var(--yellow)] text-[#111]"
+                    ? "bg-[var(--yellow)]/85 text-[#111]"
                     : "bg-[var(--paper-2)] text-[var(--ink-2)]";
             return (
               <div
                 key={stage.id}
-                className={`rounded-[var(--r)] border-2 border-[var(--ink)] p-3 space-y-1 shadow-[var(--sh-sm)] ${bg}`}
+                className={`rounded-[var(--r)] border border-[var(--line-mid)] p-2.5 space-y-1 ${bg}`}
               >
-                <div className="flex items-center justify-between gap-1 text-[10px] font-mono font-black uppercase">
+                <div className="flex items-center justify-between gap-1 text-[10px] font-mono font-bold uppercase">
                   <span>Step 0{idx + 1}</span>
                   <span>
                     {stage.status === "done"
                       ? "Done ✓"
                       : stage.status === "blocked"
-                        ? "Blocked ✕"
+                        ? "Needs Fix"
                         : stage.status === "active"
-                          ? "Active"
-                          : "Pending"}
+                          ? "Next"
+                          : "Locked"}
                   </span>
                 </div>
                 <p className="text-xs font-extrabold leading-snug">{stage.label}</p>
-                <p className="text-[11px] font-semibold opacity-90 leading-snug">
+                <p className="text-[11px] opacity-85 leading-snug">
                   {stage.detail}
                 </p>
               </div>
@@ -128,40 +130,52 @@ export function QualityGatePanel({
         </div>
       </Card>
 
-      {/* SonarQube-Style Code Quality Gate Verdict Header */}
+      {/* Clean Quality Gate Summary */}
       <Card className="p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--line-soft)] pb-4">
-          <div className="flex items-center gap-3.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[var(--line-soft)] pb-3.5">
+          <div className="flex items-center gap-3">
             <div
-              className={`h-14 w-14 rounded-[var(--r)] border-2 border-[var(--ink)] flex items-center justify-center shrink-0 shadow-[var(--sh-sm)] ${
-                report.status === "Passed"
+              className={`h-11 w-11 rounded-[var(--r)] border-2 border-[var(--ink)] flex items-center justify-center shrink-0 ${
+                isPassed
                   ? "bg-[var(--acid)] text-[#111]"
-                  : "bg-[var(--coral)] text-[#111]"
+                  : isFailed
+                    ? "bg-[var(--coral)] text-[#111]"
+                    : "bg-[var(--yellow)] text-[#111]"
               }`}
             >
-              {report.status === "Passed" ? (
-                <ShieldCheck className="h-7 w-7" />
+              {isPassed ? (
+                <ShieldCheck className="h-5 w-5" />
+              ) : isFailed ? (
+                <ShieldAlert className="h-5 w-5" />
               ) : (
-                <ShieldAlert className="h-7 w-7" />
+                <Clock className="h-5 w-5" />
               )}
             </div>
             <div>
-              <Label>Industry-Standard Quality Gate (₹0 Client Scanner)</Label>
+              <Label>Code Quality Gate</Label>
               <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                <h3 className="display text-2xl sm:text-3xl">{report.status}</h3>
+                <h3 className="headline text-2xl">{report.status}</h3>
                 <Mark color="surface" className="whitespace-nowrap">
-                  {report.linesOfCode} Lines of Code
+                  {report.linesOfCode} Lines
                 </Mark>
-                {report.fixedSinceLastRun > 0 && (
-                  <Mark color="mint" className="whitespace-nowrap">
-                    -{report.fixedSinceLastRun} Fixed This Session
-                  </Mark>
-                )}
+                <Mark
+                  color={report.coveragePct >= 60 ? "mint" : "surface"}
+                  className="whitespace-nowrap"
+                >
+                  {report.coveragePct}% Tested
+                </Mark>
               </div>
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                {isPassed
+                  ? "No security risks found and unit tests pass cleanly."
+                  : isFailed
+                    ? "Fix flagged issues or improve failing unit tests before submitting."
+                    : "Edit your starter code and click Run Unit Tests in the editor to complete verification."}
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {onRescan && (
               <Button size="sm" variant="primary" onClick={onRescan}>
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -184,7 +198,7 @@ export function QualityGatePanel({
               { id: "overview", label: "Overview" },
               { id: "issues", label: `Issues (${report.issues.length})` },
               { id: "code", label: `Code Files (${report.fileSummaries.length})` },
-              { id: "activity", label: `Process Activity (${auditLog.length})` },
+              { id: "activity", label: `Activity (${auditLog.length})` },
             ] as const
           ).map((tab) => (
             <Button
@@ -200,9 +214,9 @@ export function QualityGatePanel({
         </div>
 
         {subTab === "overview" && (
-          <div className="space-y-4">
-            {/* 3 Pillar Score Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div className="space-y-3.5">
+            {/* 3 Clean Pillar Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {(
                 [
                   {
@@ -210,21 +224,21 @@ export function QualityGatePanel({
                     title: "Security",
                     count: report.securityIssues,
                     grade: report.securityGrade,
-                    note: "SQL concatenation, eval(), XSS sinks & secrets",
+                    note: "Checks secrets, SQL injection & unsafe HTML",
                   },
                   {
                     key: "reliability" as const,
                     title: "Reliability",
                     count: report.reliabilityBugs,
                     grade: report.reliabilityGrade,
-                    note: "Unhandled JSON/fetch, invalid JSON & infinite loops",
+                    note: "Checks error handling, JSON safety & loops",
                   },
                   {
                     key: "maintainability" as const,
                     title: "Maintainability",
                     count: report.maintainabilitySmells,
                     grade: report.maintainabilityGrade,
-                    note: "Deep nesting, huge functions & repeated blocks",
+                    note: "Checks nesting depth, function size & duplication",
                   },
                 ]
               ).map((pillar) => {
@@ -235,88 +249,62 @@ export function QualityGatePanel({
                     : pillar.grade === "B" || pillar.grade === "C"
                       ? "bg-[var(--yellow)] text-[#111]"
                       : "bg-[var(--coral)] text-[#111]";
+                const hasAny = counts.h + counts.m + counts.l > 0;
                 return (
-                  <Card key={pillar.key} variant="flat" className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
+                  <Card key={pillar.key} variant="flat" className="p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
                       <div>
                         <Label>{pillar.title}</Label>
-                        <p className="text-2xl font-black mt-1">
+                        <p className="text-xl font-black mt-0.5">
                           {pillar.count}{" "}
-                          <span className="text-xs font-bold text-[var(--ink-2)]">
-                            Open issues
+                          <span className="text-xs font-semibold text-[var(--ink-2)]">
+                            open issues
                           </span>
                         </p>
                       </div>
                       <span
-                        className={`h-9 w-9 rounded-full border-2 border-[var(--ink)] font-black text-sm flex items-center justify-center shrink-0 ${gradeBg}`}
+                        className={`h-8 w-8 rounded-full border-2 border-[var(--ink)] font-black text-xs flex items-center justify-center shrink-0 ${gradeBg}`}
                       >
                         {pillar.grade}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 text-center font-mono text-[10px] font-extrabold">
-                      <span className="rounded border border-[var(--ink)] bg-[var(--paper-2)] py-1">
-                        {counts.h} H
-                      </span>
-                      <span className="rounded border border-[var(--ink)] bg-[var(--paper-2)] py-1">
-                        {counts.m} M
-                      </span>
-                      <span className="rounded border border-[var(--ink)] bg-[var(--paper-2)] py-1">
-                        {counts.l} L
-                      </span>
-                    </div>
+                    {hasAny && (
+                      <p className="text-[11px] font-mono font-bold text-[var(--ink)]">
+                        {counts.h} High · {counts.m} Med · {counts.l} Low
+                      </p>
+                    )}
                     <p className="text-[11px] text-[var(--ink-2)]">{pillar.note}</p>
                   </Card>
                 );
               })}
             </div>
 
-            {/* Bottom 4 Metrics (Accepted Issues, Coverage Ring, Duplications, Hotspots) */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <Card variant="flat" className="p-3.5 space-y-1">
-                <Label>Accepted Issues</Label>
-                <p className="text-xl font-black">{report.acceptedIssues}</p>
-                <p className="text-[11px] text-[var(--ink-2)]">Strict engineering standard</p>
-              </Card>
-
-              <Card variant="flat" className="p-3.5 flex items-center justify-between gap-2">
-                <div className="space-y-0.5">
-                  <Label>Coverage</Label>
-                  <p className="text-xl font-black">{report.coveragePct}%</p>
-                  <p className="text-[11px] text-[var(--ink-2)]">
-                    On {report.linesToCover} lines to cover
-                  </p>
-                </div>
-                <div
-                  className="h-11 w-11 rounded-full border-2 border-[var(--ink)] flex items-center justify-center font-mono text-[11px] font-black shrink-0"
-                  style={{
-                    backgroundColor:
-                      report.coveragePct >= 75
-                        ? "var(--acid)"
-                        : report.coveragePct >= 50
-                          ? "var(--yellow)"
-                          : "var(--coral)",
-                    color: "#111",
-                  }}
-                >
-                  {Math.round(report.coveragePct)}%
-                </div>
-              </Card>
-
-              <Card variant="flat" className="p-3.5 space-y-1">
+            {/* Single Clean Verification Row */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
+                <Label>Test Coverage</Label>
+                <p className="text-lg font-black mt-0.5">{report.coveragePct}%</p>
+                <p className="text-[11px] text-[var(--ink-2)]">
+                  {report.coveragePct > 0 ? "Target: 60%+" : "Not tested yet"}
+                </p>
+              </div>
+              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
+                <Label>Lines Scanned</Label>
+                <p className="text-lg font-black mt-0.5">{report.linesOfCode}</p>
+                <p className="text-[11px] text-[var(--ink-2)]">Across {report.fileSummaries.length} files</p>
+              </div>
+              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
                 <Label>Duplications</Label>
-                <p className="text-xl font-black">{report.duplicationPct}%</p>
-                <p className="text-[11px] text-[var(--ink-2)]">
-                  {report.duplicationLines} duplicated lines
-                </p>
-              </Card>
-
-              <Card variant="flat" className="p-3.5 space-y-1">
+                <p className="text-lg font-black mt-0.5">{report.duplicationPct}%</p>
+                <p className="text-[11px] text-[var(--ink-2)]">{report.duplicationLines} repeated lines</p>
+              </div>
+              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
                 <Label>Security Hotspots</Label>
-                <p className="text-xl font-black">{report.securityHotspots}</p>
+                <p className="text-lg font-black mt-0.5">{report.securityHotspots}</p>
                 <p className="text-[11px] text-[var(--ink-2)]">
-                  {report.securityHotspots === 0 ? "All clear (Grade A)" : "Review hotspots tab"}
+                  {report.securityHotspots === 0 ? "None flagged" : "Check Issues tab"}
                 </p>
-              </Card>
+              </div>
             </div>
           </div>
         )}

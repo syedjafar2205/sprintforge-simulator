@@ -133,9 +133,9 @@ print("Min ship capacity in 3 days:", min_capacity([3, 2, 2, 4, 1, 4], 3))`,
         steps: [
           {
             tag: "CONCEPT",
-            title: "Search the Monotonic `[false, false, true, true]` Feasibility Space",
+            title: "Binary Search Over the Answer Range [No, No, Yes, Yes]",
             explanation:
-              "When finding the MINIMUM valid capacity (like shipping packages in 3 days), if capacity `C` works, every larger `C + 1` also works! Binary search the range `[max(w)..sum(w)]` for the first `true`.",
+              "Need the smallest truck size that finishes in 3 days? If size 10 works, then 11, 12, 13 all work too! Use binary search between min and max possible weights to find the very first 'Yes'.",
             readoutLabel: "Candidate range",
             readoutValue: "lo=4, hi=16 -> test mid=10 -> feasible!",
             javaCode: `int lo = maxWeight, hi = totalWeight;
@@ -1047,7 +1047,7 @@ dp[a] = min(dp[a], dp[a - c] + 1)  # dp[6] = dp[3] + 1 = 2`,
             explanation:
               "Greedy also fails on **0/1 Knapsack** (highest value/weight ratio item might leave wasted bag space!) and **Shortest Path with negative weights**. Always try breaking your greedy rule on 3 small numbers.",
             readoutLabel: "3 classic greedy traps",
-            readoutValue: "Coin Change (non-canonical), 0/1 Knapsack, TSP",
+            readoutValue: "Weird Coin Sets [1,3,4], 0/1 Knapsack, Shortest Tour",
             javaCode: `// Before coding greedy, test counterexamples:
 // 1) Coin change [1, 3, 4], target = 6
 // 2) 0/1 Knapsack: cap=50, items (60,10), (100,20), (120,30) -> DP needed!`,
@@ -2234,9 +2234,9 @@ for i in range(1, m + 1):
           },
           {
             tag: "WATCH OUT",
-            title: "Watch Out: Subsequence Allows Gaps, Substring Does NOT!",
+            title: "Watch Out: Subsequence Allows Gaps, Substring Must Stay Connected!",
             explanation:
-              "If the problem asks for Longest Common SUBSTRING (contiguous!), mismatch MUST reset `dp[i][j] = 0` instead of taking `max(top, left)`, and the answer is the global max cell rather than `dp[m][n]`!",
+              "If a question asks for Longest Common SUBSTRING (unbroken side-by-side letters!), any mismatch MUST reset `dp[i][j] = 0`, and your final answer is the highest number anywhere in the grid.",
             readoutLabel: "Subseq vs Substr",
             readoutValue: "Subsequence mismatch: max(up, left) | Substring: reset 0",
             javaCode: `// Longest Common SUBSTRING (contiguous) mismatch resets to 0:

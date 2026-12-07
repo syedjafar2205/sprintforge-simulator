@@ -72,7 +72,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     name: "JavaScript, TypeScript & React",
     pillLabel: "JS & React (20)",
     tagline:
-      "Event Loop, Type narrowing, React reconciliation, Next.js App Router, custom hooks & Context",
+      "Start from zero: how timers work, safe data checks, fast UI screen updates, hooks & page routing",
     color: "lavender",
     moduleCount: 5,
     lessonCount: 20,
@@ -82,7 +82,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     name: "Git, GitHub & Team Workflow",
     pillLabel: "Git & GitHub (12)",
     tagline:
-      "Commits, branching, pull requests, safe conflict resolution, rebase/reset recovery & releases",
+      "Save checkpoints, work on safe branches, merge pull requests, fix conflicts & ship cleanly",
     color: "mint",
     moduleCount: 3,
     lessonCount: 12,
@@ -92,7 +92,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     name: "QA Testing & App Security",
     pillLabel: "QA & Security (12)",
     tagline:
-      "Test pyramid, API assertions, Playwright E2E, XSS/CSRF/SQLi defense & rate-limit security",
+      "Step-by-step automated tests, catching 0/empty bugs early, and blocking common hacker tricks",
     color: "orange",
     moduleCount: 3,
     lessonCount: 12,

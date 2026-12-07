@@ -14,6 +14,10 @@ function mapMonacoLanguage(lang: IdeFileLanguage | string): string {
     case "tsx":
     case "ts":
       return "typescript";
+    case "js":
+      return "javascript";
+    case "css":
+      return "css";
     case "python":
       return "python";
     case "sql":
@@ -26,6 +30,10 @@ function mapMonacoLanguage(lang: IdeFileLanguage | string): string {
       return "markdown";
     case "java":
       return "java";
+    case "xml":
+      return "xml";
+    case "yaml":
+      return "yaml";
     default:
       return "typescript";
   }

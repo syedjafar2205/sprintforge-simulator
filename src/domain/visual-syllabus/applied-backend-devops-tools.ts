@@ -1092,7 +1092,7 @@ def build_portfolio_pdf(self, user_id: str, job_id: str):
           domainKind: "backend",
           id: "be-10-idempotency-keys-retries",
           moduleNumber: 3,
-          title: "Idempotency Keys & Retries",
+          title: "Stop Double Charges on Retry (Idempotency Key)",
           codeLang: "python",
           runnableSnippet: `idempotency_store = {}
 
@@ -1112,9 +1112,9 @@ print("New Click:", charge_cohort("u_42", 999, "key-abc-2"))`,
               tag: "WATCH OUT",
               title: "1. Flaky 4G Networks Cause Double POST Submissions!",
               explanation:
-                "A student taps 'Pay ₹999', the server charges their card, and Wi-Fi drops before the 201 response arrives. The client retries POST—charging ₹999 a second time unless protected by an `Idempotency-Key`!",
+                "A student taps 'Pay ₹999', the server charges their card, and Wi-Fi drops before the receipt arrives. The app tries sending the request again—charging ₹999 twice unless the server tracks a unique payment key (`Idempotency-Key`)!",
               notice:
-                "HTTP GET and PUT are naturally idempotent; POST creates duplicate resources unless explicitly guarded.",
+                "Reading pages (`GET`) is safe to repeat, while creating orders (`POST`) needs a one-time key so retries don't create duplicates.",
               code: `# Without Idempotency-Key:
 # Retry 1 -> INSERT charge #1 (₹999)
 # Retry 2 -> INSERT charge #2 (₹999) <-- DOUBLE CHARGE!`,
@@ -2595,9 +2595,9 @@ labels: { severity: page }`,
             }),
             aStep({
               tag: "WATCH OUT",
-              title: "3. Watch Out: Keep Metric Cardinality Bounded (No `user_id` Labels!)",
+              title: "3. Watch Out: Never Put Unique User IDs Inside Metric Labels (Explodes RAM!)",
               explanation:
-                "Prometheus stores a distinct time series in RAM for every unique label tuple. Adding `user_id` or unnormalized URLs (`/users/1234`) creates millions of series and OOM-crashes your monitoring server!",
+                "Monitoring tools keep a separate counter in memory for every unique label combo. Putting `user_id` or raw URLs (`/users/1234`) creates millions of counters and can crash your dashboard server!",
               notice:
                 "Normalize paths to route templates (`/users/:id`) before recording metrics.",
               code: `# BAD label: route="/users/u_99412"  (infinite cardinality!)

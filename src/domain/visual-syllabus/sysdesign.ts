@@ -1875,7 +1875,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 "If old Leader A wakes up from a GC pause still thinking it's in Term 1, any follower seeing `Term 1 < Term 2` rejects it immediately—stopping split-brain writes!",
               calloutTitle: "Watch out",
               callout:
-                "Fencing tokens (monotonic term IDs) must also be checked by storage layers so stale zombie leaders never overwrite newer data.",
+                "Increasing turn numbers (fencing tokens) must also be checked by storage layers so old disconnected leaders never overwrite newer data.",
               whatChanged: [
                 "~ Zombie Leader A sends stale Term 1 packet",
                 "+ Quorum rejects Term 1 and steps A down to Follower",
@@ -1906,9 +1906,9 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
           duration: "9 min",
           difficulty: "Intermediate",
           goals: [
-            "Trace ACID atomicity and MVCC snapshots preventing dirty reads",
-            "Fix lost updates & double-booking under concurrency using `SELECT FOR UPDATE` or optimistic versions",
-            "Choose between Read Committed, Repeatable Read, and Serializable isolation",
+            "Trace All-or-Nothing saves (ACID) and clean snapshot views so readers never see half-finished edits",
+            "Fix lost updates & double-booking under heavy clicks using `SELECT FOR UPDATE` or version checks",
+            "Choose between Read Committed, Repeatable Read, and Serializable isolation levels safely",
           ],
           packetLegend: [
             { kind: "request", label: "Tx A / B Query" },

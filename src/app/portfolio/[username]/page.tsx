@@ -62,52 +62,39 @@ export default async function PortfolioPage({
   return (
     <PortfolioShell username={username} isInstituteView={isInstituteView}>
       <div className="space-y-5">
-        {/* Crisp Executive Portfolio Header */}
-        <Card variant="accent" accentColor="acid" className="p-4 sm:p-5">
+        {/* Clean Minimal Portfolio Header */}
+        <Card className="p-4 sm:p-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Mark color="surface">
                   <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
-                  Verified Work Portfolio
+                  Verified Work Portfolio · {portfolio.verificationHash}
                 </Mark>
-                <Mark color="yellow">{portfolio.verificationHash}</Mark>
                 {portfolio.user.githubVerified && (
-                  <Mark color="mint">GitHub Verified</Mark>
+                  <Mark color="mint">GitHub Connected</Mark>
                 )}
-                {portfolio.interviewAverageScore !== null && (
-                  <Mark color="lavender">
-                    Interview Avg: {portfolio.interviewAverageScore}%
-                  </Mark>
-                )}
-                {portfolio.oaPassedCount > 0 && (
-                  <Mark color="cyan">
-                    Exams: {portfolio.oaPassedCount}/{OA_CHALLENGES.length}
-                  </Mark>
-                )}
-                {portfolio.latestQualityReport && (
+                {portfolio.latestQualityReport && portfolio.latestQualityReport.status !== "Pending Review" && (
                   <Mark
                     color={
                       portfolio.latestQualityReport.status === "Passed"
                         ? "acid"
-                        : "yellow"
+                        : "coral"
                     }
                   >
-                    Quality Gate: {portfolio.latestQualityReport.status} (Sec{" "}
-                    {portfolio.latestQualityReport.securityGrade} ·{" "}
-                    {portfolio.latestQualityReport.coveragePct}% Tested)
+                    Quality Gate: {portfolio.latestQualityReport.status} ({portfolio.latestQualityReport.coveragePct}% Tested)
                   </Mark>
                 )}
               </div>
-              <h1 className="display text-2xl sm:text-3xl truncate">
+              <h1 className="headline text-2xl sm:text-3xl truncate">
                 {portfolio.user.name}
               </h1>
-              <p className="text-xs sm:text-sm font-bold text-[var(--ink-2)]">
+              <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
                 @{portfolio.user.githubUsername} · {portfolio.user.college}
                 {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class of{" "}
-                {portfolio.user.graduationYear}) · Roles Covered: {portfolio.rolesCoveredCount}/14
+                {portfolio.user.graduationYear})
               </p>
-              <div className="pt-1.5">
+              <div className="pt-1">
                 <PortfolioActions
                   username={portfolio.user.githubUsername}
                   resumeBullets={resumeBullets}
@@ -115,10 +102,16 @@ export default async function PortfolioPage({
               </div>
             </div>
 
-            <div className="card p-3 sm:p-4 text-center min-w-[140px] shrink-0">
-              <Label>Reliability Score</Label>
-              <p className="display text-3xl sm:text-4xl mt-1">
-                {portfolio.reliabilityScore}%
+            <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-4 py-3 text-center min-w-[140px] shrink-0">
+              <Label>
+                {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                  ? "Reliability Score"
+                  : "Current Track"}
+              </Label>
+              <p className="display text-2xl sm:text-3xl mt-1">
+                {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                  ? `${portfolio.reliabilityScore}%`
+                  : `P${portfolio.currentProjectNumber}/100`}
               </p>
             </div>
           </div>

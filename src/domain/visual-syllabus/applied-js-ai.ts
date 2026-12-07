@@ -673,11 +673,11 @@ function render(s: LoadState) {
             }),
             aStep({
               tag: "CONCEPT",
-              title: "3. Custom Type Predicates (`isApiError(x): x is ApiError`) Reuse Guards",
+              title: "3. Save Reusable Check Functions (Type Guards) for Arrays",
               explanation:
-                "Writing reusable type guard predicates (`val is ApiError`) lets `array.filter(isNonNull)` strip `null | undefined` cleanly so the resulting array has type `T[]` instead of `(T | null)[]`.",
+                "Writing a tiny helper like `isNonNull(val)` tells TypeScript that `.filter(isNonNull)` removes all `null` and `undefined` values—turning `(number | null)[]` straight into clean `number[]`.",
               notice:
-                "Modern TypeScript 5.5+ also infers type predicates automatically inside simple `.filter((x) => x !== null)` callbacks!",
+                "Modern TypeScript 5.5+ also figures this out automatically inside simple `.filter((x) => x !== null)` lines!",
               code: `function isNonNull<T>(val: T | null | undefined): val is T {
   return val !== null && val !== undefined;
 }
@@ -921,14 +921,14 @@ const parsed = StorySchema.safeParse(await res.json());`,
     },
     {
       moduleNumber: 3,
-      title: "React State & Reconciliation",
+      title: "How React Updates the Screen Fast",
       lessons: [
         {
           kind: "applied",
           domainKind: "js_react",
           id: "react-09-vdom-diffing-keys",
           moduleNumber: 3,
-          title: "VDOM Diffing & Stable Keys",
+          title: "Smart Screen Updates & List Keys",
           codeLang: "typescript",
           runnableSnippet: `function reconcileByKey(prevList, nextList) {
   const prevByKey = new Map(prevList.map((n, i) => [n.key, { ...n, domIdx: i }]));
@@ -946,9 +946,9 @@ console.log("Reconciled with stable IDs:", reconcileByKey(prev, next));`,
           steps: [
             aStep({
               tag: "CONCEPT",
-              title: "1. React Diffs Previous vs Next Element Trees to Patch Minimal DOM",
+              title: "1. React Compares Old vs New UI Drafts and Changes Only What Moved",
               explanation:
-                "Calling `setState` triggers a lightweight JS Virtual DOM tree comparison (Reconciliation). React updates ONLY changed attributes/text nodes in the real DOM instead of tearing down and rebuilding the whole page.",
+                "When you call `setState`, React compares a fast blueprint in memory against the last one and updates ONLY the changed text or button color on screen instead of redrawing the whole page.",
               notice:
                 "Same element type at the same position (`<button>` -> `<button>`) keeps DOM identity & state; changing type (`<div>` -> `<section>`) unmounts and remounts the whole subtree!",
               code: `// Same component type keeps DOM focus & internal state:
@@ -1857,9 +1857,9 @@ export function AddToCartButton() {
             }),
             aStep({
               tag: "WATCH OUT",
-              title: "3. Watch Out: Never Call window or localStorage Directly During Server Render",
+              title: "3. Watch Out: Never Read window or localStorage Before the Page Loads in Browser",
               explanation:
-                "Even `'use client'` components pre-render once on the server! Checking `localStorage` outside `useEffect` causes a 'ReferenceError: window is not defined' or Hydration Mismatch error.",
+                "Next.js renders components once on the server first where `localStorage` does not exist! Always read browser storage inside `useEffect` so the server HTML matches the browser screen (avoiding a mismatch warning).",
               notice:
                 "Always read `window` / `localStorage` inside `useEffect` after the component mounts in the browser.",
               code: `"use client";
@@ -2252,9 +2252,9 @@ y = np.array([1, 0])  # placement_ready`,
             }),
             aStep({
               tag: "FLOW",
-              title: "2. Vectorized `X @ w + b` Beats Python `for` Loops by 50x–100x",
+              title: "2. Multiply Whole Tables Together (`X @ w + b`) Instead of Slow Python Loops",
               explanation:
-                "Instead of looping over rows and columns in interpreted Python, matrix multiplication `X @ w + b` dispatches contiguous C/BLAS SIMD instructions across all rows simultaneously.",
+                "Instead of writing nested Python loops over thousands of rows, NumPy passes the whole number block straight to super-fast C math instructions—calculating every row in one jump.",
               notice:
                 "Always verify inner dimensions match (`(N, D) @ (D,) -> (N,)`) before feeding batches into models.",
               code: `w = np.array([0.2, 5.0, 0.5])  # shape: (3,)
@@ -2359,7 +2359,7 @@ hrs_clean = np.where(np.isnan(hrs), median_hrs, hrs)`,
               explanation:
                 "If `salary_paise` ranges `0..2,000,000` while `gpa` ranges `0..10`, gradient descent and k-NN get completely dominated by `salary_paise`! Z-score scaling puts every feature on `mean=0, std=1`.",
               notice:
-                "Tree models (XGBoost / Random Forest) are invariant to monotonic scaling—linear/SVM/k-NN/neural models NEED it.",
+                "Decision-tree models (like XGBoost / Random Forest) work fine even with big differences in number size, while linear and neural models need rescaling.",
               code: `scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X_train)  # z = (x - mu) / sigma`,
               activeLines: [1, 2],
@@ -2397,7 +2397,7 @@ X_scaled = scaler.fit_transform(X_train)  # z = (x - mu) / sigma`,
               ],
               stages: [
                 st("ord", "0 < 1 < 2", "Fake Math Trap!", "error"),
-                st("ohe", "[1,0,0] [0,1,0]", "Orthogonal & Safe", "active"),
+                st("ohe", "[1,0,0] [0,1,0]", "Clean & Separate", "active"),
                 st("unk", "Unseen Category", "All-Zero Safe ✓", "done"),
               ],
               stateInspect: [
@@ -5262,9 +5262,9 @@ console.log("Safe tool output:", runSafeTool("checkOrderStatus", { orderId: "ORD
             }),
             aStep({
               tag: "FLOW",
-              title: "2. Keep Tools Small, Idempotent & Ask User Confirmation Before Deletes/Payments",
+              title: "2. Ask Human Permission Before Money Payments or Deletes",
               explanation:
-                "Read-only tools (search tickets, inspect status) can run automatically. Destructive actions (refund money, delete account, send email) should pause and show a clear 'Approve Action?' button first.",
+                "Safe read tools (searching tickets, checking order status) can run automatically. Anything permanent (refunding cash, deleting an account, sending external emails) must show a clear 'Approve Action?' button first.",
               notice:
                 "Read tools = automatic; write/payment/delete tools = human click confirmation.",
               code: `if (toolCall.riskLevel === "destructive") {

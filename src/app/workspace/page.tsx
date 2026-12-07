@@ -840,15 +840,14 @@ function StrictRoleDailyWorkspaceContent() {
         ) : viewTab === "roadmap" ? (
           <div className="space-y-4">
             {/* Dedicated Sticky 100-Project Roadmap Header & Tier Filter (Mobile, Tablet & Desktop) */}
-            <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
-              <Card className="p-2.5 sm:p-4 lg:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 shadow-[var(--sh-sm)]">
+            <div className="sticky top-[48px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1.5 pb-1.5 bg-[var(--paper)]">
+              <Card className="p-2.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 shadow-[var(--sh-sm)]">
                 <div className="min-w-0">
                   <Label className="hidden sm:inline-block">
-                    Progressive Real-World Engineering Curriculum (1 → 100)
+                    Beginner to Production Real-World Curriculum (1 → 100)
                   </Label>
-                  <h1 className="headline sm:display text-base sm:text-2xl lg:text-3xl sm:mt-0.5 leading-tight truncate">
-                    100 Realistic Industry Projects{" "}
-                    <span className="hidden sm:inline">(5 Sprints Each)</span>
+                  <h1 className="headline text-base sm:text-xl lg:text-2xl leading-tight truncate">
+                    100 Real-World Problem-Solving Projects
                   </h1>
                 </div>
                 <div className="grid grid-cols-5 gap-1 sm:gap-1.5 shrink-0">
@@ -859,7 +858,7 @@ function StrictRoleDailyWorkspaceContent() {
                         size="sm"
                         variant={tierFilter === tier ? "primary" : "default"}
                         onClick={() => setTierFilter(tier)}
-                        className="justify-center !h-8 sm:!h-9 !px-1 sm:!px-2.5 text-[10px] sm:text-xs whitespace-nowrap"
+                        className="justify-center !h-8 !px-1 sm:!px-2.5 text-[10px] sm:text-xs whitespace-nowrap"
                       >
                         {tier === "all" ? (
                           <>
@@ -896,14 +895,14 @@ function StrictRoleDailyWorkspaceContent() {
                 <Card
                   key={item.projectNumber}
                   variant={item.status === "active" ? "accent" : "flat"}
-                  accentColor={item.status === "active" ? item.color : undefined}
+                  accentColor={item.status === "active" ? "surface" : undefined}
                   className={`p-4 flex flex-col justify-between gap-3 ${
-                    item.status === "locked" ? "opacity-80" : ""
-                  }`}
+                    item.status === "active" ? "border-2 border-[var(--ink)] bg-[var(--surface)]" : ""
+                  } ${item.status === "locked" ? "opacity-85" : ""}`}
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <Mark color={item.color}>
+                      <Mark color={item.color} className="!text-[10px]">
                         #{item.projectNumber} · {item.difficulty}
                       </Mark>
                       <span className="label text-[10px]">
@@ -912,9 +911,9 @@ function StrictRoleDailyWorkspaceContent() {
                             <Lock className="h-3 w-3" /> Locked
                           </span>
                         ) : item.status === "active" ? (
-                          "Active"
+                          "Active Now"
                         ) : (
-                          "Completed"
+                          "Completed ✓"
                         )}
                       </span>
                     </div>
@@ -927,22 +926,26 @@ function StrictRoleDailyWorkspaceContent() {
                     <p className="text-xs text-[var(--ink-2)] leading-relaxed">
                       {item.featureScope}
                     </p>
-                    {item.coreLearning && (
-                      <p className="text-[11px] font-bold text-[var(--ink)] bg-[var(--yellow)]/30 rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
-                        <strong>Core Learning:</strong> {item.coreLearning}
-                      </p>
-                    )}
-                    {item.keyDeliverable && (
-                      <p className="text-[11px] font-semibold text-[var(--ink)] bg-[var(--paper-2)] rounded-[var(--r-sm)] px-2.5 py-1.5 border border-[var(--line-soft)]">
-                        <strong>What You Need to Ship:</strong> {item.keyDeliverable}
-                      </p>
-                    )}
+                    <p className="text-[11px] text-[var(--ink-2)] leading-snug pt-1 border-t border-[var(--line-soft)]">
+                      {item.coreLearning && (
+                        <>
+                          <strong className="text-[var(--ink)]">Builds:</strong>{" "}
+                          {item.coreLearning.replace(/^(Foundation|Applied Feature|Scale & Security|Production SRE):\s*/i, "")}
+                          {item.keyDeliverable ? " · " : ""}
+                        </>
+                      )}
+                      {item.keyDeliverable && (
+                        <>
+                          <strong className="text-[var(--ink)]">Ship:</strong> {item.keyDeliverable}
+                        </>
+                      )}
+                    </p>
                     {(item.techStack?.length ?? 0) > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {item.techStack!.map((tech) => (
                           <span
                             key={tech}
-                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                            className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-1.5 py-0.5 text-[10px] font-mono font-bold"
                           >
                             {tech}
                           </span>
@@ -950,16 +953,16 @@ function StrictRoleDailyWorkspaceContent() {
                       </div>
                     )}
                     {expandedProjNum === item.projectNumber && (
-                      <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] p-2.5 space-y-1.5 text-[11px]">
+                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1 text-[11px]">
                         <p className="font-extrabold text-[var(--ink)]">
-                          5-Sprint Production Breakdown ({item.assignedRoleName})
+                          5-Sprint Breakdown ({item.assignedRoleName})
                         </p>
                         <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-2)]">
                           <li><strong>Sprint 1:</strong> BRD edge rules, API schema &amp; PostgreSQL indexes</li>
-                          <li><strong>Sprint 2:</strong> Core implementation + HTTP 400 validation guards</li>
-                          <li><strong>Sprint 3:</strong> OWASP security checks, mobile 360px &amp; error UX</li>
-                          <li><strong>Sprint 4:</strong> Manual &amp; Playwright CI E2E regression suite</li>
-                          <li><strong>Sprint 5:</strong> Sentry monitoring, release cutover &amp; STAR interview</li>
+                          <li><strong>Sprint 2:</strong> Core logic + clean validation guards</li>
+                          <li><strong>Sprint 3:</strong> Security checks, mobile layout &amp; error states</li>
+                          <li><strong>Sprint 4:</strong> Unit tests &amp; end-to-end regression suite</li>
+                          <li><strong>Sprint 5:</strong> Monitoring, release checklist &amp; interview prep</li>
                         </ul>
                       </div>
                     )}
@@ -1164,66 +1167,28 @@ function StrictRoleDailyWorkspaceContent() {
                 </div>
               </div>
 
-              {/* Mobile Focus Toggle + Slim 5-Stage SDLC Breadcrumb */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {(() => {
-                  const stages = computeProcessStages({
-                    hasStartedNotes: notes.trim().length > 10,
-                    hasEditedIde: ideSyncCount > 0 || liveAuditLog.length > 0,
-                    qualityReport: liveQualityReport ?? data.latestQualityReport,
-                    allTestsPassed: Boolean(ideTestStatus?.allPassed),
-                    hasPrOrCommit: false,
-                    isDayCompleted: selectedTask.status === "completed",
-                  });
-                  return (
-                    <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
-                      {stages.map((st, idx) => (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => {
-                            setViewTab("quality");
-                            router.replace("/workspace?tab=quality", { scroll: false });
-                          }}
-                          className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-1.5 py-0.5 font-extrabold ${
-                            st.status === "done"
-                              ? "bg-[var(--acid)] text-[#111]"
-                              : st.status === "blocked"
-                                ? "bg-[var(--coral)] text-[#111]"
-                                : st.status === "active"
-                                  ? "bg-[var(--yellow)] text-[#111]"
-                                  : "bg-[var(--paper-2)] text-[var(--ink-2)]"
-                          }`}
-                        >
-                          {idx + 1}. {st.label}
-                        </button>
-                      ))}
-                    </div>
-                  );
-                })()}
-
-                <div className="flex lg:hidden gap-1">
-                  {(
-                    [
-                      { id: "all", label: "All" },
-                      { id: "ticket", label: "Ticket" },
-                      { id: "ide", label: showCodeOrSqlEditor ? "VS Code IDE" : "Work Box" },
-                    ] as const
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setMobilePane(m.id)}
-                      className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-0.5 text-[10px] font-extrabold ${
-                        mobilePane === m.id
-                          ? "bg-[var(--yellow)] text-[#111]"
-                          : "bg-[var(--surface)] text-[var(--ink)]"
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
+              {/* Mobile Focus Toggle ONLY (Process Gate cleanly lives in Tab 2) */}
+              <div className="flex lg:hidden items-center justify-end gap-1">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "ticket", label: "Ticket" },
+                    { id: "ide", label: showCodeOrSqlEditor ? "Code & Output" : "Work Box" },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMobilePane(m.id)}
+                    className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-0.5 text-[10px] font-extrabold ${
+                      mobilePane === m.id
+                        ? "bg-[var(--yellow)] text-[#111]"
+                        : "bg-[var(--surface)] text-[var(--ink)]"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
               </div>
 
               {/* Side-by-Side Split: Ticket Brief + Visual Preview (Left) | VS Code Studio + Submit (Right) */}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Aggregator } from "mingo";
 import { PGlite } from "@electric-sql/pglite";
+import { prepareJavaForSandbox } from "../../src/domain/browser-runner";
 import { getUserPlanStatus } from "../../src/domain/plans";
 import {
   buildGitHubCodespacesUrl,
@@ -9,6 +10,11 @@ import {
   getProjectWorkspaceFiles,
 } from "../../src/domain/process-tracker";
 import { analyzeCodeQuality } from "../../src/domain/quality-gate";
+import {
+  buildCombinedHtmlSrcdoc,
+  buildReactBundleSrcdoc,
+  resolveRunnableTemplateFile,
+} from "../../src/domain/template-preview";
 import { WORKSPACE_TEMPLATES, getWorkspaceTemplateById } from "../../src/domain/templates";
 import type { User } from "../../src/domain/types";
 
@@ -166,11 +172,36 @@ describe("Real SDLC Process Tracker & Project Repo Evolution", () => {
 
     expect(blockedStages).toHaveLength(5);
     expect(blockedStages[0].status).toBe("done");
-    expect(blockedStages[2].status).toBe("blocked");
+    expect(blockedStages.find((s) => s.id === "quality_gate")?.status).toBe("blocked");
 
     const audit = createProcessAuditEntry("deliver", "Submitted", "Student", "Verified");
     expect(audit.stage).toBe("deliver");
     expect(buildGitHubCodespacesUrl("react-vite-ts")).toContain("github.com/codespaces/new");
+  });
+
+  it("marks untouched starter code as Pending Review instead of falsely Passed", () => {
+    const starterFiles = getProjectWorkspaceFiles({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "frontend",
+      projectSlug: "shopfast",
+      projectName: "ShopFast Storefront",
+    });
+
+    const untestedReport = analyzeCodeQuality(starterFiles);
+    expect(untestedReport.status).toBe("Pending Review");
+    expect(untestedReport.coveragePct).toBe(0);
+
+    const initialStages = computeProcessStages({
+      hasStartedNotes: false,
+      hasEditedIde: false,
+      qualityReport: untestedReport,
+      allTestsPassed: false,
+      hasPrOrCommit: false,
+      isDayCompleted: false,
+    });
+    expect(initialStages[0].status).toBe("active");
+    expect(initialStages.slice(1).every((s) => s.status === "pending")).toBe(true);
   });
 });
 
@@ -211,6 +242,40 @@ describe("13 VS Code Templates Hub & Genuine In-Browser Engines", () => {
     expect(lastRows.length).toBe(4);
     expect(lastRows[0]).toMatchObject({ name: "Meera", score: 97 });
   }, 20_000);
+
+  it("ensures every one of all 13 templates has >=3 files, clean quality scan, valid JSON/Java & runnable target resolution", () => {
+    for (const tpl of WORKSPACE_TEMPLATES) {
+      expect(tpl.files.length).toBeGreaterThanOrEqual(3);
+      const q = analyzeCodeQuality(tpl.files);
+      expect(q.securityIssues).toBe(0);
+      expect(q.reliabilityBugs).toBe(0);
+
+      for (const f of tpl.files) {
+        if (f.path.endsWith(".json")) {
+          expect(() => JSON.parse(f.content)).not.toThrow();
+        }
+        if (f.path.endsWith(".java")) {
+          const javaCheck = prepareJavaForSandbox(f.content);
+          expect(javaCheck.ok).toBe(true);
+        }
+      }
+
+      if (tpl.engine !== "pyodide-notebook") {
+        const readme = tpl.files.find((f) => f.path === "README.md");
+        const resolved = resolveRunnableTemplateFile(tpl, tpl.files, readme);
+        expect(resolved).toBeDefined();
+        expect(resolved?.path).not.toBe("README.md");
+      }
+    }
+
+    const htmlTpl = getWorkspaceTemplateById("html-tailwind")!;
+    const htmlDoc = buildCombinedHtmlSrcdoc(htmlTpl.files, htmlTpl.files[1]);
+    expect(htmlDoc).toContain(".checkout-card");
+    expect(htmlDoc).toContain("updateCheckoutTotal");
+
+    const reactDoc = buildReactBundleSrcdoc('console.log("ok")');
+    expect(reactDoc).toContain('<div id="root"></div>');
+  });
 });
 
 describe("Pricing Plan Matrix for Multi-File Studio & Quality Gate", () => {

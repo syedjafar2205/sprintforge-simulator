@@ -273,7 +273,7 @@ export function AppShell({
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="h-[56px] px-3.5 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 shrink-0">
+      <div className="h-[48px] px-3 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 shrink-0">
         <Link href="/" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
           <RoleLoopBrand size={24} />
         </Link>
@@ -384,7 +384,7 @@ export function AppShell({
         )}
         {/* Sticky Responsive Header (Aligned 56px single row on Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-5 lg:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-5 h-[48px] pt-[env(safe-area-inset-top)]"
         >
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <button
@@ -495,7 +495,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto min-w-0">
+        <main className="flex-1 p-3 sm:p-4 lg:p-5 max-w-[1440px] w-full mx-auto min-w-0">
           {children}
         </main>
       </div>

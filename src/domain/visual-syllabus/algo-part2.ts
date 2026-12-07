@@ -273,9 +273,9 @@ for w in words:
           },
           {
             tag: "FILL",
-            title: "Group Anagrams or Two-Sum in Single O(n) Pass",
+            title: "Group Anagrams or Two-Sum in One Fast Pass",
             explanation:
-              "Mapping `complement -> index` turns O(n²) pair search into O(n). Mapping `canonicalSignature -> list` groups anagrams in one scan.",
+              "Remembering 'number seen -> index' turns slow nested loops into one scan. Sorting each word's letters (`'eat' -> 'aet'`) puts matching anagrams into the same group instantly.",
             readoutLabel: "Lookup speedup",
             readoutValue: "O(n²) scan -> O(n) single pass",
             javaCode: `Map<String, List<String>> groups = new HashMap<>();
@@ -769,9 +769,9 @@ print("Find 6:", search(bst, 6), "| Find 7:", search(bst, 7))`,
         steps: [
           {
             tag: "CONCEPT",
-            title: "BST Invariant: Everything Left < Node < Everything Right",
+            title: "Binary Search Tree Rule: Smaller Left < Node < Larger Right",
             explanation:
-              "Every value in the left subtree is strictly smaller than the node, and every value in the right subtree is strictly larger—letting each step cut off half the remaining tree.",
+              "Every number to the left is smaller than the current node, and every number to the right is bigger—so each guess skips half the remaining tree right away.",
             readoutLabel: "Search target=6",
             readoutValue: "At root 8: 6 < 8 -> branch left",
             javaCode: `TreeNode search(TreeNode cur, int target) {
@@ -1546,9 +1546,9 @@ heapq.heappush(pq, (1, "payment-webhook"))`,
           },
           {
             tag: "STEP",
-            title: "Tie-Break Equal Priorities With a Monotonic Counter",
+            title: "Break Equal-Priority Ties Using an Increasing Ticket Number",
             explanation:
-              "When two tasks share priority 1, pushing tuples `(prio, seq, payload)` breaks ties cleanly by arrival order—and stops Python from trying to compare unorderable payload objects!",
+              "When two jobs both have priority 1, pushing `(prio, ticketNumber, job)` runs whoever arrived first—and prevents Python from crashing when comparing objects.",
             readoutLabel: "Tuple key",
             readoutValue: "(prio, seq, obj) prevents comparison crash",
             javaCode: `Comparator<Task> cmp = Comparator.comparingInt(Task::prio)

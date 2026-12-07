@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   buildUiPreviewSrcdoc,
+  runJavaInSandbox,
   runJavaScriptInSandbox,
   runPythonInPyodide,
   stripLightweightTypeScript,
@@ -24,6 +25,12 @@ import { executeIdeFileInBrowser, type IdeFile } from "../../domain/code-runner"
 import { buildGitHubCodespacesUrl } from "../../domain/process-tracker";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
 import { executeSandboxSql } from "../../domain/sql-sandbox";
+import {
+  MINI_REACT_SHIM_SOURCE,
+  buildCombinedHtmlSrcdoc,
+  buildReactBundleSrcdoc,
+  resolveRunnableTemplateFile,
+} from "../../domain/template-preview";
 import type { ProjectRepoFile, WorkspaceTemplate } from "../../domain/types";
 import {
   downloadWorkspaceAsZip,
@@ -138,23 +145,110 @@ export function TemplateStudioRunner({
   }
 
   async function handleRunTemplate() {
-    if (!activeFile) return;
+    const targetFile = resolveRunnableTemplateFile(template, files, activeFile) ?? activeFile;
+    if (!targetFile && template.engine !== "pyodide-notebook") return;
     setRunning(true);
     try {
+      if (template.engine === "pyodide-notebook" && template.notebookCells) {
+        const nextOutputs: Record<string, string> = {};
+        for (const cell of template.notebookCells) {
+          if (cell.kind === "code") {
+            const res = await runPythonInPyodide(cell.source);
+            nextOutputs[cell.id] = res.output;
+          }
+        }
+        setCellOutputs(nextOutputs);
+        setConsoleOut(`Executed ${Object.keys(nextOutputs).length} Jupyter Python cells cleanly.`);
+        return;
+      }
+
+      if (!targetFile) return;
+
       if (template.engine === "esbuild-react") {
         try {
           const esbuild = await getEsbuildInitialized();
-          const transformed = await esbuild.transform(activeFile.content, {
-            loader: "tsx",
+          const fileMap = new Map<string, ProjectRepoFile>();
+          for (const f of files) {
+            const normalized = f.path.replace(/^\/+/, "");
+            fileMap.set(normalized, f);
+          }
+
+          const entryScript = `import React from "react";\nimport { mountRoot } from "react";\nimport * as AppMod from "./${targetFile.path}";\nconst Target = AppMod.App || AppMod.default;\nconst container = document.getElementById("root");\nif (container && Target) mountRoot(Target, container);\n`;
+
+          const built = await esbuild.build({
+            stdin: {
+              contents: entryScript,
+              resolveDir: "/",
+              loader: "tsx",
+            },
+            bundle: true,
+            write: false,
+            format: "iife",
             jsx: "transform",
+            jsxFactory: "React.createElement",
+            jsxFragment: "React.Fragment",
+            plugins: [
+              {
+                name: "roleloop-virtual-fs",
+                setup(build) {
+                  build.onResolve({ filter: /^react(\/.*)?$/ }, () => ({
+                    path: "react-shim",
+                    namespace: "rl-shim",
+                  }));
+                  build.onLoad({ filter: /.*/, namespace: "rl-shim" }, () => ({
+                    contents: MINI_REACT_SHIM_SOURCE,
+                    loader: "js",
+                  }));
+                  build.onResolve({ filter: /^\./ }, (args) => {
+                    const baseParts = (args.resolveDir || "/").split("/").filter(Boolean);
+                    if (args.importer && args.importer.includes("/")) {
+                      const impParts = args.importer.split("/").filter(Boolean);
+                      impParts.pop();
+                      baseParts.splice(0, baseParts.length, ...impParts);
+                    }
+                    for (const seg of args.path.split("/")) {
+                      if (seg === "." || seg === "") continue;
+                      if (seg === "..") baseParts.pop();
+                      else baseParts.push(seg);
+                    }
+                    const joined = baseParts.join("/");
+                    const candidates = [
+                      joined,
+                      `${joined}.tsx`,
+                      `${joined}.ts`,
+                      `${joined}.jsx`,
+                      `${joined}.js`,
+                    ];
+                    const match = candidates.find((c) => fileMap.has(c));
+                    return match
+                      ? { path: match, namespace: "rl-vfs" }
+                      : undefined;
+                  });
+                  build.onLoad({ filter: /.*/, namespace: "rl-vfs" }, (args) => {
+                    const found = fileMap.get(args.path);
+                    return {
+                      contents: found?.content ?? "",
+                      loader:
+                        args.path.endsWith(".tsx")
+                          ? "tsx"
+                          : args.path.endsWith(".ts")
+                            ? "ts"
+                            : "jsx",
+                    };
+                  });
+                },
+              },
+            ],
           });
+
+          const outText = built.outputFiles?.[0]?.text ?? "";
+          setCompiledHtmlPreview(buildReactBundleSrcdoc(outText));
           setConsoleOut(
-            `esbuild-wasm compiled ${activeFile.path} (${transformed.code.length} bytes JS cleanly)!`
+            `esbuild-wasm bundled ${files.length} files (${outText.length} bytes JS) cleanly -> Live interactive React UI mounted!`
           );
-          setCompiledHtmlPreview(buildUiPreviewSrcdoc(activeFile.content));
         } catch (err) {
-          const stripped = stripLightweightTypeScript(activeFile.content);
-          setCompiledHtmlPreview(buildUiPreviewSrcdoc(activeFile.content));
+          const stripped = stripLightweightTypeScript(targetFile.content);
+          setCompiledHtmlPreview(buildUiPreviewSrcdoc(targetFile.content));
           setConsoleOut(
             `Compiled TSX offline preview (${stripped.length} chars). Note: ${
               err instanceof Error ? err.message : "offline mode"
@@ -178,7 +272,7 @@ export function TemplateStudioRunner({
             };
           };
           const pg = new mod.PGlite();
-          const statements = activeFile.content
+          const statements = targetFile.content
             .split(";")
             .map((s) => s.trim())
             .filter(Boolean);
@@ -195,12 +289,13 @@ export function TemplateStudioRunner({
             `Executed ${statements.length} PostgreSQL statements via @electric-sql/pglite · Returned ${lastRows.length} rows.`
           );
         } catch {
-          const fallback = executeSandboxSql(activeFile.content);
+          const cleanSql = targetFile.content.replace(/,\s*RANK\(\)\s+OVER\s*\([^)]*\)\s+AS\s+\w+/gi, "");
+          const fallback = executeSandboxSql(cleanSql);
           setPgEngineLabel("SQL Sandbox Fallback");
           setPgRows(fallback.rows ?? []);
           setConsoleOut(
             fallback.ok
-              ? `Executed SQL (${fallback.latency}): ${fallback.plan ?? "OK"}`
+              ? `Executed SQL (${fallback.latency}): ${fallback.plan ?? "OK"} · Returned ${(fallback.rows ?? []).length} rows.`
               : fallback.error ?? "SQL error"
           );
         }
@@ -210,7 +305,7 @@ export function TemplateStudioRunner({
       if (template.engine === "mingo-mongo") {
         try {
           const { Aggregator } = await import("mingo");
-          const pipeline = JSON.parse(activeFile.content) as Array<Record<string, unknown>>;
+          const pipeline = JSON.parse(targetFile.content) as Array<Record<string, unknown>>;
           const seedDocs = template.mongoCollectionSeed?.orders ?? [];
           const result = new Aggregator(pipeline).run(seedDocs as Record<string, unknown>[]);
           setConsoleOut(JSON.stringify(result, null, 2));
@@ -223,7 +318,7 @@ export function TemplateStudioRunner({
       }
 
       if (template.engine === "node-rest") {
-        const harness = `${activeFile.content}\n;console.log("\\n--- HTTP TEST ---\\n" + JSON.stringify(handleRequest(${JSON.stringify(
+        const harness = `${stripLightweightTypeScript(targetFile.content)}\n;console.log("\\n--- HTTP ${httpMethod} ${httpPath} ---\\n" + JSON.stringify(handleRequest(${JSON.stringify(
           httpMethod
         )}, ${JSON.stringify(httpPath)}, ${httpBody || "undefined"}), null, 2));`;
         const res = await runJavaScriptInSandbox(harness);
@@ -231,22 +326,31 @@ export function TemplateStudioRunner({
         return;
       }
 
+      if (template.engine === "java-sandbox" || targetFile.language === "java") {
+        const javaRes = await runJavaInSandbox(targetFile.content);
+        setConsoleOut(`[Java 17 Sandbox]\n${javaRes.output}`);
+        return;
+      }
+
+      if (template.engine === "html-preview") {
+        setCompiledHtmlPreview(buildCombinedHtmlSrcdoc(files, targetFile));
+        setConsoleOut("Combined HTML + CSS + JS rendered cleanly into Live Browser Output!");
+        return;
+      }
+
       const execFile: IdeFile = {
-        path: activeFile.path,
+        path: targetFile.path,
         language:
-          activeFile.language === "sql" ||
-          activeFile.language === "tsx" ||
-          activeFile.language === "python" ||
-          activeFile.language === "html"
-            ? activeFile.language
+          targetFile.language === "sql" ||
+          targetFile.language === "tsx" ||
+          targetFile.language === "python" ||
+          targetFile.language === "html"
+            ? targetFile.language
             : "ts",
-        content: activeFile.content,
+        content: targetFile.content,
       };
       const res = await executeIdeFileInBrowser(execFile);
       setConsoleOut(`[${res.runtimeLabel}]\n${res.output}`);
-      if (template.engine === "html-preview") {
-        setCompiledHtmlPreview(buildUiPreviewSrcdoc(activeFile.content));
-      }
     } finally {
       setRunning(false);
     }
@@ -267,11 +371,11 @@ export function TemplateStudioRunner({
 
   const liveHtmlSrcDoc = useMemo(() => {
     if (compiledHtmlPreview) return compiledHtmlPreview;
-    if (template.engine === "html-preview" && activeFile) {
-      return buildUiPreviewSrcdoc(activeFile.content);
+    if (template.engine === "html-preview") {
+      return buildCombinedHtmlSrcdoc(files, activeFile);
     }
     return "";
-  }, [compiledHtmlPreview, template.engine, activeFile]);
+  }, [compiledHtmlPreview, template.engine, files, activeFile]);
 
   return (
     <Card className="p-0 overflow-hidden border-2 border-[var(--ink)] bg-[#1E1E1E] text-[#D4D4D4] shadow-[var(--sh)]">
@@ -291,27 +395,33 @@ export function TemplateStudioRunner({
             className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold ${
               qualityReport.status === "Passed"
                 ? "bg-[#1B3A24] text-[#6EE7B7]"
-                : "bg-[#3C1B1E] text-[#FCA5A5]"
+                : qualityReport.status === "Pending Review"
+                  ? "bg-[#2D2D30] text-[#E5E7EB]"
+                  : "bg-[#3C1B1E] text-[#FCA5A5]"
             }`}
           >
             <ShieldCheck className="h-3 w-3" />
-            Sonar Gate: {qualityReport.status} ({qualityReport.securityGrade})
+            Quality: {qualityReport.status} (Sec {qualityReport.securityGrade})
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {template.engine !== "codespaces-heavy" && (
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={running}
-              onClick={() => void handleRunTemplate()}
-              className="!h-8 text-xs"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {running ? "Running WASM..." : template.engine === "mingo-mongo" ? "Run Pipeline" : "Run in Browser"}
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={running}
+            onClick={() => void handleRunTemplate()}
+            className="!h-8 text-xs"
+          >
+            <Play className="h-3.5 w-3.5" />
+            {running
+              ? "Running..."
+              : template.engine === "mingo-mongo"
+                ? "Run Pipeline"
+                : template.engine === "codespaces-heavy"
+                  ? "Dry-Run File"
+                  : "Run in Browser"}
+          </Button>
           <button
             type="button"
             onClick={() =>

@@ -142,11 +142,11 @@ a = [10, 20]     # name a points to list object @0x104`,
           },
           {
             tag: "STEP",
-            title: "Aliasing: Assigning b = a Copies the Pointer, Not Data",
+            title: "Two Variables Sharing One Box (b = a Only Copies the Link)",
             explanation:
-              "When you run b = a, both names point to the exact same heap address in O(1) time. Mutating through b immediately changes what a sees.",
+              "When you run b = a, Python and Java do NOT make a duplicate list. Both names point to the exact same box in memory, so editing b also changes a right away.",
             readoutLabel: "Shared address",
-            readoutValue: "a -> 0x104 <- b (alias)",
+            readoutValue: "a -> 0x104 <- b (same list!)",
             javaCode: `int[] a = new int[]{10, 20};
 int[] b = a;     // copies reference, NOT the array
 b[0] = 99;       // mutates heap @0x104 -> a[0] is now 99`,
@@ -230,17 +230,17 @@ print("Result:", factorial(4))`,
           },
           {
             tag: "STEP",
-            title: "Base Case Triggers Unwinding Back Up the Stack",
+            title: "Stop Condition Rewinds and Finishes Each Waiting Call",
             explanation:
-              "Once fact(1) hits the base case and returns 1, frames pop off one by one: fact(2) returns 2 * 1 = 2, then fact(3) returns 3 * 2 = 6.",
+              "Once fact(1) hits the stop rule and returns 1, waiting calls finish in reverse order: fact(2) gets 2 * 1 = 2, then fact(3) gets 3 * 2 = 6.",
             readoutLabel: "Returned value",
             readoutValue: "fact(1)=1 -> fact(2)=2 -> fact(3)=6",
-            javaCode: `// Unwinding:
+            javaCode: `// Stepping back out of each waiting call:
 // fact(1) returns 1
 // fact(2) computes 2 * 1 -> returns 2
 // fact(3) computes 3 * 2 -> returns 6`,
             javaActiveLines: [2, 3, 4],
-            pythonCode: `# Unwinding:
+            pythonCode: `# Stepping back out of each waiting call:
 # fact(1) returns 1
 # fact(2) computes 2 * 1 -> returns 2
 # fact(3) computes 3 * 2 -> returns 6`,
@@ -411,18 +411,18 @@ print("After insert at idx 1:", nums)`,
         steps: [
           {
             tag: "CONCEPT",
-            title: "Contiguous Memory Gives O(1) Random Access",
+            title: "Side-by-Side Memory Boxes Give Instant Index Lookup (O(1))",
             explanation:
-              "Array slots sit side-by-side in memory. Jumping to index i is simple arithmetic: baseAddress + i × elementSize, taking O(1) regardless of array length.",
+              "Array items sit right next to each other like numbered lockers. Jumping straight to slot i is simple math (start + i * itemSize), so reading nums[3] takes 1 instant step even with 1 million items.",
             readoutLabel: "Lookup cost",
-            readoutValue: "O(1) via base + 3 * stride",
+            readoutValue: "1 instant step via start + 3 * slotSize",
             javaCode: `int[] nums = {12, 25, 38, 44, 57};
 int val = nums[3]; // 44 in O(1) time`,
             javaActiveLines: [1, 2],
             pythonCode: `nums = [12, 25, 38, 44, 57]
 val = nums[3]  # 44 in O(1) time`,
             pythonActiveLines: [1, 2],
-            windowBadge: "Contiguous memory block",
+            windowBadge: "Side-by-side memory slots",
             cells: [
               { idx: 0, val: 12, state: "default" },
               { idx: 1, val: 25, state: "default" },
@@ -433,9 +433,9 @@ val = nums[3]  # 44 in O(1) time`,
           },
           {
             tag: "STEP",
-            title: "Inserting in the Middle Shifts Every Trailing Slot",
+            title: "Inserting in the Middle Shifts Every Item Behind It",
             explanation:
-              "Because elements must stay contiguous, inserting 99 at index 1 forces elements at indices 1..3 to shift right one by one: O(n) work.",
+              "Because items must stay packed side by side with no empty gaps, squeezing 99 into index 1 forces items at positions 1, 2, 3 to scoot one seat right (O(n) work).",
             readoutLabel: "Elements shifted",
             readoutValue: "4 shifts right",
             javaCode: `// Shift elements right from the back to open slot 1
@@ -553,13 +553,13 @@ arr.append(50)  # rare O(n) copy -> amortized O(1)`,
           },
           {
             tag: "WATCH OUT",
-            title: "Watch Out: Growing by +1 Slot Instead of 2× Ruins Complexity",
+            title: "Watch Out: Growing by Only +1 Seat Every Time Makes Adding Very Slow",
             explanation:
-              "If a dynamic array only added 1 extra slot per resize, n appends would copy 1 + 2 + ... + n = O(n²) elements. Exponential growth keeps amortized append O(1).",
-            readoutLabel: "Amortized vs linear resize",
-            readoutValue: "Geometric growth: ~2 copies per append total",
-            javaCode: `// Geometric growth: total copies for n appends < 2n -> O(1) amortized
-// Linear growth (+10 each time): total copies = O(n^2)!`,
+              "If a list only added 1 extra empty seat when full, adding n items would copy everything repeatedly (O(n²) slow work). Doubling space early keeps most adds instant (average O(1) speed).",
+            readoutLabel: "Fast doubling vs slow +1",
+            readoutValue: "Doubling copies items very rarely (~2 steps per add on average)",
+            javaCode: `// Doubling capacity when full -> average add stays fast O(1)
+// Adding +10 seats only each time -> slow O(n^2) total copying!`,
             javaActiveLines: [1, 2],
             pythonCode: `# Append at end: O(1) amortized
 # pop(0) or insert(0, x) on dynamic array: STILL O(n)!`,
@@ -757,19 +757,19 @@ for r, x in enumerate(nums):
           },
           {
             tag: "WATCH OUT",
-            title: "Watch Out: Negative Numbers Break Sliding Window Monotonicity",
+            title: "Watch Out: Negative Numbers Break Simple Sliding Window",
             explanation:
-              "Shrinking from the left assumes removing an element decreases (or never increases) the sum. If the array has negative numbers, use Prefix Sums + HashMap instead.",
-            notice: "Each element enters and leaves the window at most once: total time is O(n), not O(n²).",
+              "Shrinking from the left only works when removing an item always makes the window sum smaller. If the list contains negative numbers (like -5), use a Running Total + Map instead.",
+            notice: "Each element enters and leaves the window at most once: total time stays fast O(n).",
             readoutLabel: "Requirement",
-            readoutValue: "Needs monotonic add/remove property",
+            readoutValue: "Needs all positive numbers (sum drops on shrink)",
             javaCode: `// Works when nums[i] >= 0!
 // If negatives exist (e.g. [4, -5, 8]), use Prefix Sum + HashMap`,
             javaActiveLines: [1, 2],
             pythonCode: `# Works when all nums[i] >= 0!
 # If negatives exist, use prefix sum + dict instead`,
             pythonActiveLines: [1, 2],
-            windowBadge: "Monotonicity breaks on negatives!",
+            windowBadge: "Negative values break shrinking rule!",
             cells: [
               { idx: 0, val: 4, state: "active" },
               { idx: 1, val: -5, pointer: "neg!", state: "active" },
@@ -2389,7 +2389,7 @@ front, back = dq[0], dq[-1]  # O(1)`,
         kind: "algo",
         id: "algo-monotonic-stack",
         moduleNumber: 4,
-        title: "Monotonic Stack",
+        title: "Ordered Stack (Monotonic Stack)",
         visualMode: "stack_queue_heap",
         pythonRunnable: `def next_greater(nums: list[int]) -> list[int]:
     ans = [-1] * len(nums)
@@ -2453,9 +2453,9 @@ st.append(i)`,
           },
           {
             tag: "WATCH OUT",
-            title: "Watch Out: Push Indices, Not Raw Values, When Distances Matter",
+            title: "Watch Out: Store Indexes (Not Just Values) When Distance Matters",
             explanation:
-              "For Daily Temperatures or Largest Rectangle in Histogram, you need `(i - poppedIdx)`. Always store array indices on the monotonic stack so you have both index and value.",
+              "Problems like Daily Temperatures ask 'how many days until warmer?' Storing index positions inside the ordered stack gives you BOTH the temperature nums[i] and the gap (i - prevIdx).",
             readoutLabel: "Stack payload",
             readoutValue: "Store index i -> gives nums[i] AND distance",
             javaCode: `// Store index i, NOT nums[i]!
@@ -2476,7 +2476,7 @@ wait[prev_idx] = i - prev_idx`,
         kind: "algo",
         id: "algo-monotonic-queue",
         moduleNumber: 4,
-        title: "Monotonic Queue",
+        title: "Sliding Max Queue (Monotonic Queue)",
         visualMode: "stack_queue_heap",
         pythonRunnable: `from collections import deque
 

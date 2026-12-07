@@ -529,11 +529,18 @@ export function analyzeCodeQuality(
   ).length;
 
   const hasTestsRun = Boolean(testResults && testResults.length > 0);
-  const passed =
-    securityIssues === 0 &&
-    reliabilityHigh === 0 &&
-    duplicationPct <= 15 &&
-    (!hasTestsRun || coveragePct >= 60);
+  const hasBlockingIssues =
+    securityIssues > 0 ||
+    reliabilityHigh > 0 ||
+    duplicationPct > 15 ||
+    maintainabilitySmells >= 5;
+  const failedTests = hasTestsRun && coveragePct < 60;
+  const status: QualityGateReport["status"] =
+    hasBlockingIssues || failedTests
+      ? "Failed"
+      : hasTestsRun && coveragePct >= 60
+        ? "Passed"
+        : "Pending Review";
 
   const prevCount = options?.previousIssueCount;
   const fixedSinceLastRun =
@@ -560,7 +567,7 @@ export function analyzeCodeQuality(
   });
 
   return {
-    status: passed ? "Passed" : "Failed",
+    status,
     analyzedAt: new Date().toISOString(),
     linesOfCode,
     securityGrade: gradeFromIssues(allIssues, "security"),

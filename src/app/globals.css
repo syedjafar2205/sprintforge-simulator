@@ -50,8 +50,8 @@
   --dur: .15s;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --sidebar-width: 248px;
-  --header-height: 56px;
+  --sidebar-width: 224px;
+  --header-height: 48px;
 }
 
 html[data-theme=dark] {
@@ -87,6 +87,12 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+}
+
+@media (min-width: 1024px) {
+  html {
+    font-size: 13.5px;
+  }
 }
 
 html,

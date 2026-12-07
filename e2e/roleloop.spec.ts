@@ -148,7 +148,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(page.locator("body")).toContainText("End-to-End Engineering Lifecycle");
   await expect(page.locator("body")).toContainText("Maintainability");
   await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
-  await expect(page.locator("body")).toContainText("RoleLoop VS Code Studio");
+  await expect(page.locator("body")).toContainText(/Code Input & Runner|RoleLoop VS Code Studio/i);
 
   // Flow visual blueprint
   await page.goto("/flow");

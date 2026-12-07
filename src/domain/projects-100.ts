@@ -360,7 +360,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     name: "SignBridge Captions: Synchronized Technical Jargon Glossary",
     subtitle: "Explain hard technical terms inline at the exact video second",
     domain: "Inclusive Learning",
-    skillFocus: "WebVTT cue indexing, plain-English popovers & keyboard sync",
+    skillFocus: "WebVTT cue indexing, beginner-friendly popovers & keyboard sync",
     scenario: "Help first-year students understand dense lectures by linking live transcript timestamps to crisp jargon cards.",
     deliverable: "Synced transcript player + clickable term cards.",
     stack: ["React", "Accessibility", "TypeScript"],
@@ -814,7 +814,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     domain: "Financial Inclusion",
     skillFocus: "Weekly stability ratios, seasonal smoothing & explainable reasons",
     scenario: "Help small shopkeepers unlock fair working capital by scoring consistent daily UPI settlement velocity instead of legacy bureaus.",
-    deliverable: "Transparent cashflow scorer + plain-English factor breakdown.",
+    deliverable: "Transparent cashflow scorer + clear factor breakdown.",
     stack: ["FinTech Data", "TypeScript", "Fairness"],
   },
   {

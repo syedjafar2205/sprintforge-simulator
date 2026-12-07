@@ -1,6 +1,7 @@
 "use client";
 
 import React, {
+  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -12,6 +13,7 @@ import React, {
 } from "react";
 import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { RouteHistoryTracker } from "./BackButton";
 import { SessionGuard } from "./SessionGuard";
 
 const MIN_LOADER_DURATION_MS = 160;
@@ -200,6 +202,9 @@ export function ScreenLoaderProvider({
 
   return (
     <ScreenLoaderContext.Provider value={ctxValue}>
+      <Suspense fallback={null}>
+        <RouteHistoryTracker />
+      </Suspense>
       <SessionGuard />
       <div aria-busy={shouldHoldOpen}>{children}</div>
       {showOverlay && (

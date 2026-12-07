@@ -554,8 +554,8 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Slim Single-Row Workspace Context & Mode Bar (Non-Sticky, Zero Overlap) */}
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] space-y-2">
+            {/* Tier 1: Distinct Top Project Header & Navigation Tabs */}
+            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <Mark color="surface">Project {progress.projectNumber}/100</Mark>
@@ -563,6 +563,9 @@ function StrictRoleDailyWorkspaceContent() {
                   <Mark color={roleDef.color}>{roleDef.name}</Mark>
                   <span className="hidden md:inline font-bold text-[var(--ink-2)] truncate">
                     {projectTrack.name}
+                  </span>
+                  <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--ink-3)]">
+                    · Ticket #RL-{progress.projectNumber} · feat/s{progress.sprintNumber}-{progress.roleId}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
@@ -991,8 +994,8 @@ function StrictRoleDailyWorkspaceContent() {
           </div>
         ) : (
         <div className="space-y-3">
-          {/* Ultra-Compact Single-Row 14-Day Sprint Strip + Tools Links */}
-          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          {/* Tier 2: Muted Recessed Day Strip & Tool Shortcuts */}
+          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
               <span className="font-extrabold text-[var(--ink)] mr-1 whitespace-nowrap">
                 {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
@@ -1094,9 +1097,9 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
           )}
 
-          {/* Main Above-the-Fold Split Workspace */}
+          {/* Tier 3: Elevated High-Contrast Split Workspace */}
           {selectedTask ? (
-            <Card className="p-3.5 sm:p-4 space-y-3">
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-3.5 sm:p-4 shadow-[var(--sh)] space-y-3">
               {/* Compact Header Row: Task Title, Status Badge & Action Buttons */}
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
                 <div className="space-y-1 min-w-0">
@@ -1195,7 +1198,7 @@ function StrictRoleDailyWorkspaceContent() {
                     fullIdeMode ? "lg:col-span-12 lg:order-2" : "lg:col-span-5"
                   } ${mobilePane === "ide" ? "hidden lg:block" : "block"} space-y-3 min-w-0`}
                 >
-                  {/* Clean 4-Bullet Plain-English Task Brief */}
+                  {/* Clean 4-Bullet Task Brief */}
                   <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 space-y-2">
                     <Label>What You Need to Do</Label>
                     <p className="text-xs text-[var(--ink-2)] leading-relaxed">
@@ -1391,7 +1394,7 @@ function StrictRoleDailyWorkspaceContent() {
                   )}
                 </div>
               </div>
-            </Card>
+            </div>
           ) : (
             <Card className="p-8 text-center space-y-3">
               <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />

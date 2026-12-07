@@ -549,13 +549,15 @@ function CompanyToolsContent() {
       portfolioUsername={ws?.user.githubUsername ?? "aarav_fe"}
     >
       <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <Label>
-              Role-Aligned Tools · {ws?.roleDef.name ?? "Loading"} · Sprint{" "}
-              {ws?.progress.sprintNumber ?? 1}/5
-            </Label>
-            <h1 className="headline text-2xl mt-0.5">
+        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold text-[var(--ink-2)]">
+              <Mark color="yellow">Company Tools</Mark>
+              <span>
+                {ws?.roleDef.name ?? "Loading"} · Sprint {ws?.progress.sprintNumber ?? 1}/5
+              </span>
+            </div>
+            <h1 className="headline text-xl sm:text-2xl">
               {activeTask?.title ?? `Project ${ws?.progress.projectNumber ?? 1} Tooling`}
             </h1>
           </div>
@@ -589,7 +591,7 @@ function CompanyToolsContent() {
             </Link>
             <BackButton
               fallbackHref="/workspace"
-              label="Back & Submit Task"
+              label="Back"
               variant="primary"
             />
           </div>
@@ -632,9 +634,9 @@ function CompanyToolsContent() {
               </div>
             )}
 
-            {/* Minimal Non-Overlapping Dropdown Tool Selector */}
+            {/* Tier 2: Muted Recessed Tool Selector & Concise Context Bar */}
             <div className="space-y-2">
-              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5">
+              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                   <label className="flex items-center gap-2 min-w-0">
                     <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] shrink-0">
@@ -647,7 +649,7 @@ function CompanyToolsContent() {
                         setActiveTool(e.target.value as ToolTab);
                         setDemoNotice(null);
                       }}
-                      className="h-9 min-w-[200px] sm:min-w-[240px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                      className="h-8 min-w-[200px] sm:min-w-[240px] rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
                     >
                       <optgroup label={`Unlocked for ${ws.roleDef.name}`}>
                         {allowedTools.map((t) => (

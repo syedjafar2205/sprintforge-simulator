@@ -9,7 +9,6 @@ import {
   BookOpen,
   Building2,
   Code2,
-  FolderGit2,
   GitBranch,
   GraduationCap,
   KeyRound,
@@ -18,9 +17,11 @@ import {
   LogOut,
   Plus,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   Users,
   Wrench,
+  X,
 } from "lucide-react";
 import { AppShell } from "../components/roleloop/AppShell";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
@@ -64,6 +65,7 @@ export default function LobbyPage() {
 
   // Login screen state: Student vs Institute
   const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
+  const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
   const [saveStudentLogin, setSaveStudentLogin] = useState(true);
   const [saveInstLogin, setSaveInstLogin] = useState(true);
@@ -852,9 +854,14 @@ export default function LobbyPage() {
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Link href="/pricing" className="btn press !h-8 sm:!h-9 text-xs">
-                Pricing (₹199/mo)
-              </Link>
+              <button
+                type="button"
+                onClick={() => setPricingModalOpen(true)}
+                className="btn press !h-8 sm:!h-9 text-xs"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                Pricing
+              </button>
               <ThemeToggle />
             </div>
           </div>
@@ -891,7 +898,7 @@ export default function LobbyPage() {
                         "3. One-click Recruiter Shortlist room showing verified projects & coding scores",
                       ]
                     : [
-                        "1. Complete Zero-to-Hero Java, Python, SQL & System Design lessons in simple English",
+                        "1. Complete Zero-to-Hero Java, Python, SQL & System Design interactive visual lessons",
                         "2. Live browser coding playground, 120 interview questions & 40 Java/Py/JS/SQL exams",
                         "3. Practice real team roles & build a verified portfolio link you can share on resumes",
                       ]
@@ -1751,17 +1758,45 @@ export default function LobbyPage() {
             </Card>
           </div>
 
-          <div className="w-full max-w-5xl pb-6">
-            <PricingPlansSection
-              compactHeader
-              onStartFreeTrial={() => {
-                setPortalMode("student");
-                setStudentAuthTab("register");
-                setIsIndividualLearner(true);
-                window.scrollTo({ top: 0, behavior: "smooth" });
+          {pricingModalOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="RoleLoop Pricing Plans"
+              className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/70 p-3 sm:p-6 overflow-y-auto"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setPricingModalOpen(false);
               }}
-            />
-          </div>
+            >
+              <div className="w-full max-w-5xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-6 shadow-[var(--sh-xl)] space-y-4 my-auto">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                  <div className="flex items-center gap-2">
+                    <Mark color="yellow">Plans &amp; Billing</Mark>
+                    <span className="text-xs font-bold text-[var(--ink-2)]">
+                      RoleLoop Plans
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPricingModalOpen(false)}
+                    aria-label="Close pricing popup"
+                    className="btn press !h-8 !w-8 !p-0"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <PricingPlansSection
+                  compactHeader
+                  onStartFreeTrial={() => {
+                    setPricingModalOpen(false);
+                    setPortalMode("student");
+                    setStudentAuthTab("register");
+                    setIsIndividualLearner(true);
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </main>
       </div>
     );
@@ -1802,9 +1837,9 @@ export default function LobbyPage() {
         </div>
       }
     >
-      <div className="space-y-6 max-w-5xl">
-        {/* Clean Minimal Header Bar (No Loud Banners) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--line-soft)]">
+      <div className="space-y-4 max-w-6xl">
+        {/* Tier 1: Page Heading & Primary Workspace CTA */}
+        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono font-bold text-[var(--ink-2)]">
@@ -1828,16 +1863,36 @@ export default function LobbyPage() {
               Open My Role Workspace
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
-            <Link href="/templates" className="btn press text-xs">
-              <FolderGit2 className="h-3.5 w-3.5 shrink-0" />
-              Templates
-            </Link>
           </div>
         </div>
 
-        {/* 3 Clean Minimal Telemetry Cards */}
+        {/* Tier 2: Muted Sub-Navigation & Real-Time Tool Strip */}
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
+              <Layers className="h-3.5 w-3.5" />
+              100 Real-World Projects
+            </Link>
+            <Link href={`/portfolio/${currentUser.githubUsername}`} className="btn press !h-8 text-xs">
+              <Award className="h-3.5 w-3.5" />
+              Verified Portfolio
+            </Link>
+            <Link href="/flow" className="btn press !h-8 text-xs">
+              <GitBranch className="h-3.5 w-3.5" />
+              14-Role Pipeline
+            </Link>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 font-bold text-[var(--ink-2)]">
+            <Link href="/tools?tool=jira" className="hover:text-[var(--ink)] underline">Jira</Link>
+            <Link href="/tools?tool=github" className="hover:text-[var(--ink)] underline">GitHub PRs</Link>
+            <Link href="/tools?tool=db" className="hover:text-[var(--ink)] underline">SQL Studio</Link>
+            <Link href="/tools?tool=postman" className="hover:text-[var(--ink)] underline">API Tester</Link>
+          </div>
+        </div>
+
+        {/* Tier 3: High-Contrast Crisp Content Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card variant="flat" className="p-4 flex flex-col justify-between gap-3">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <Label>Today&apos;s Task</Label>
@@ -1860,9 +1915,9 @@ export default function LobbyPage() {
                 Open Task &rarr;
               </Link>
             </div>
-          </Card>
+          </div>
 
-          <Card variant="flat" className="p-4 flex flex-col justify-between gap-3">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <Label>Quality &amp; Process</Label>
@@ -1898,9 +1953,9 @@ export default function LobbyPage() {
                 Quality Gate &rarr;
               </Link>
             </div>
-          </Card>
+          </div>
 
-          <Card variant="flat" className="p-4 flex flex-col justify-between gap-3">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <Label>Visual Learning &amp; Prep</Label>
@@ -1912,7 +1967,7 @@ export default function LobbyPage() {
                 Zero-to-Advanced Guides &amp; Exams
               </p>
               <p className="text-xs text-[var(--ink-2)]">
-                Simple step-by-step explanations, coding playground, and 40 timed exams.
+                414 interactive lessons, browser playground, 120 interview Qs &amp; 40 timed exams.
               </p>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
@@ -1923,26 +1978,6 @@ export default function LobbyPage() {
                 Visual Hub &rarr;
               </Link>
             </div>
-          </Card>
-        </div>
-
-        {/* Clean Single Row Quick Shortcuts */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
-              <Layers className="h-3.5 w-3.5" />
-              100 Real-World Projects
-            </Link>
-            <Link href={`/portfolio/${currentUser.githubUsername}`} className="btn press !h-8 text-xs">
-              <Award className="h-3.5 w-3.5" />
-              Verified Portfolio
-            </Link>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 font-bold text-[var(--ink-2)]">
-            <Link href="/tools?tool=jira" className="hover:text-[var(--ink)] underline">Jira</Link>
-            <Link href="/tools?tool=github" className="hover:text-[var(--ink)] underline">GitHub PRs</Link>
-            <Link href="/tools?tool=db" className="hover:text-[var(--ink)] underline">SQL Studio</Link>
-            <Link href="/tools?tool=postman" className="hover:text-[var(--ink)] underline">API Tester</Link>
           </div>
         </div>
 
@@ -2008,32 +2043,74 @@ export default function LobbyPage() {
           </div>
 
           {startTab === "open" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {openTeams.map((g) => (
-                <Card key={g.id} variant="flat" className="p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Mark color="acid">Open Seats</Mark>
-                    <span className="label text-[10px]">
-                      Phase {g.currentPhase} · Sprint {g.currentSprint}
-                    </span>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+              <div className="lg:col-span-6 space-y-3">
+                {openTeams.map((g) => (
+                  <div
+                    key={g.id}
+                    className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <Mark color="acid">Open Seats</Mark>
+                      <span className="label text-[10px]">
+                        Phase {g.currentPhase} · Sprint {g.currentSprint}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-extrabold">{g.name}</h3>
+                    <p className="text-xs text-[var(--ink-2)]">
+                      Collaborate inside real Jira tickets, GitHub PR reviews, live SQL sandboxes &amp; automated Quality Gates.
+                    </p>
+                    <div className="flex gap-2">
+                      <Link
+                        href={`/groups/${g.id}/roles`}
+                        className="btn btn-primary press flex-1 text-xs"
+                      >
+                        Pick Role &amp; Join
+                      </Link>
+                      <Link
+                        href={`/groups/${g.id}/workspace`}
+                        className="btn press flex-1 text-xs"
+                      >
+                        Preview Board
+                      </Link>
+                    </div>
                   </div>
-                  <h3 className="text-base font-extrabold">{g.name}</h3>
-                  <div className="flex gap-2">
-                    <Link
-                      href={`/groups/${g.id}/roles`}
-                      className="btn btn-primary press flex-1 text-xs"
-                    >
-                      Pick Role &amp; Join
-                    </Link>
-                    <Link
-                      href={`/groups/${g.id}/workspace`}
-                      className="btn press flex-1 text-xs"
-                    >
-                      Preview Board
-                    </Link>
+                ))}
+              </div>
+              <div className="lg:col-span-6 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 flex flex-col justify-between gap-3">
+                <div className="space-y-2">
+                  <Label>Real-Time Workplace Simulation</Label>
+                  <h3 className="text-base font-extrabold">
+                    Your 14-Role Delivery Environment
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
+                      <p className="font-extrabold">1. Plan &amp; Design</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">BA specs, Jira rules &amp; Figma layouts</p>
+                    </div>
+                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
+                      <p className="font-extrabold">2. Build &amp; PRs</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">Code solution, GitHub diffs &amp; API tests</p>
+                    </div>
+                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
+                      <p className="font-extrabold">3. Quality &amp; QA</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">Security scans, edge cases &amp; Playwright</p>
+                    </div>
+                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
+                      <p className="font-extrabold">4. Live Proof</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">Sentry checks &amp; recruiter-ready portfolio</p>
+                    </div>
                   </div>
-                </Card>
-              ))}
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Link href="/flow" className="btn press !h-8 text-xs">
+                    Explore Delivery Flow &rarr;
+                  </Link>
+                  <Link href="/tools" className="btn press !h-8 text-xs">
+                    Open Company Tools
+                  </Link>
+                </div>
+              </div>
             </div>
           )}
 
@@ -2142,8 +2219,8 @@ export default function LobbyPage() {
         )}
 
         {/* Balanced Team Overview Footer Card */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch pt-1">
-          <Card variant="flat" className="md:col-span-8 p-4 flex flex-col justify-between gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+          <div className="md:col-span-8 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--canvas)] p-4 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <Label>How Your Simulated Company Works</Label>
               <h2 className="headline text-lg sm:text-xl">
@@ -2163,9 +2240,9 @@ export default function LobbyPage() {
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-          </Card>
+          </div>
 
-          <Card variant="flat" className="md:col-span-4 p-4 flex flex-col justify-between gap-3 bg-[var(--paper-2)]">
+          <div className="md:col-span-4 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <Label>Plan &amp; Billing</Label>
               <p className="font-extrabold text-sm">
@@ -2178,7 +2255,7 @@ export default function LobbyPage() {
             <Link href="/pricing" className="btn press !h-8 text-xs justify-center">
               Manage Plan &amp; Billing &rarr;
             </Link>
-          </Card>
+          </div>
         </div>
       </div>
     </AppShell>

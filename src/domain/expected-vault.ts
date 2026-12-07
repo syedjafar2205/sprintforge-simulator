@@ -444,7 +444,7 @@ export function buildPlainEnglishTaskGuide(params: {
             : "In Sprint 5, we prepare the app to handle thousands of real users at once without slowing down.";
 
   const plainEnglishSummary =
-    `Plain-English Goal (Sprint ${sprintNumber} · Day ${workingDay}): Today you are working on "${focus}" inside ${trackName}. ` +
+    `Task Goal (Sprint ${sprintNumber} · Day ${workingDay}): Today you are working on "${focus}" inside ${trackName}. ` +
     `Why this matters for real users: ${scenario} ${sprintPhaseNote}`;
 
   let b1 = `Step 1 — Start simple: Focus on "${focus}" so a normal user can ${e.action} smoothly.`;
@@ -454,7 +454,7 @@ export function buildPlainEnglishTaskGuide(params: {
 
   switch (roleId) {
     case "ba":
-      b1 = `Step 1 — Write simple rules: Explain "${focus}" in plain English so anyone knows what should happen when a user tries to ${e.action}.`;
+      b1 = `Step 1 — Write simple rules: Explain "${focus}" clearly so anyone knows what should happen when a user tries to ${e.action}.`;
       b2 = `Step 2 — Cover mistakes: Write down one clear rule showing what happens when someone sends ${e.badValue}.`;
       b3 = `Step 3 — Set clear boundaries: List what goes into Sprint ${sprintNumber} right now and what waits for later so the team stays focused.`;
       break;
@@ -579,7 +579,7 @@ export function buildExpectedResultExample(
     case "auto_qa":
       return `// ${tag}\n// Goal: Automatically click, test failure state, and assert the warning appears on screen.\ntest("${focus} shows clear error on bad input and succeeds cleanly", async ({ page }) => {\n  // Step 1: Click the main action button on screen\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n\n  // Step 2: Check that bad input (${e.badValue}) triggers a visible friendly alert box (never silent failure)\n  await expect(page.getByRole("alert")).toBeVisible();\n});`;
     case "designer":
-      return `Plain-English API Contract (${tag}):\n- Purpose: Handle "${focus}" inside ${trackName}.\n- Address: POST ${e.endpoint}\n- What Browser Sends (Request JSON): { "${e.field}": 2, "note": "valid input" }\n  (Note: userId comes safely from server login cookie, never trusted from client body!)\n- Success Reply: 200 OK / 201 Created -> { ok: true, id: "rec_101" }\n- Error Replies:\n  - 400 Bad Request -> when user sends ${e.badValue}\n  - 409 Conflict -> if user already submitted the exact same duplicate action`;
+      return `API Contract Specification (${tag}):\n- Purpose: Handle "${focus}" inside ${trackName}.\n- Address: POST ${e.endpoint}\n- What Browser Sends (Request JSON): { "${e.field}": 2, "note": "valid input" }\n  (Note: userId comes safely from server login cookie, never trusted from client body!)\n- Success Reply: 200 OK / 201 Created -> { ok: true, id: "rec_101" }\n- Error Replies:\n  - 400 Bad Request -> when user sends ${e.badValue}\n  - 409 Conflict -> if user already submitted the exact same duplicate action`;
     case "ui_ux":
       return `UI/UX Beginner-Friendly Screen Design (${tag}):\n- Layout: Show "${e.uiItem}" inside one clean, bordered card that fits a 360px phone cleanly (no horizontal scroll).\n- Interactive & Edge States (All 3 Must Be Planned):\n  1. Loading State: Show "Saving..." on the button and disable clicks so users cannot accidentally buy/submit twice.\n  2. Empty State: Show a clear message explaining there are no items yet and what button to click next.\n  3. Error State: Show a bright coral alert box in simple words explaining how to fix ${e.badValue}.`;
     case "security":
@@ -589,7 +589,7 @@ export function buildExpectedResultExample(
     case "prod_ops":
       return `Production Support & Stability Checklist (${tag}):\n1. Healthcheck Verification:\n   - Confirm GET /api/health returns 200 OK and ${e.endpoint} loads fast.\n2. Live Error Watch:\n   - Watch logs & metrics for 15 minutes after release to ensure zero 5xx spikes caused by ${e.badValue}.\n3. Fast Incident Recovery:\n   - If alerts trigger, roll back to the previous healthy release alias immediately before investigating root cause.`;
     case "ba":
-      return `Plain-English Business Rules (${tag}):\n- Stakeholder Goal: Help users of ${trackName} smoothly ${e.action} with zero confusion.\n- Rule 1 (Normal Path): When valid data is submitted, save it once into ${e.table} and confirm clearly on screen.\n- Rule 2 (Error Path): When someone enters ${e.badValue}, block the action calmly and display helpful wording.\n- Out of Scope (Sprint ${sprintNumber}): Defer extra analytics/customization so core flow ships reliably.`;
+      return `Business Rules & Validation Spec (${tag}):\n- Stakeholder Goal: Help users of ${trackName} smoothly ${e.action} with zero confusion.\n- Rule 1 (Normal Path): When valid data is submitted, save it once into ${e.table} and confirm clearly on screen.\n- Rule 2 (Error Path): When someone enters ${e.badValue}, block the action calmly and display helpful wording.\n- Out of Scope (Sprint ${sprintNumber}): Defer extra analytics/customization so core flow ships reliably.`;
     case "po":
       return `Clear User Story & Acceptance Criteria (${tag}):\n- User Story: As a customer using ${trackName}, I want "${focus}" to work clearly when I ${e.action} so my data stays accurate.\n- Acceptance Criteria (Testable Checks):\n  1. Given a signed-in user, When they enter valid info and click "${e.uiItem}", Then ${e.endpoint} saves cleanly and shows success confirmation.\n  2. Given bad input (${e.badValue}), When they submit, Then the app stops cleanly with a clear error message and zero lost data.`;
     case "scrum_master":

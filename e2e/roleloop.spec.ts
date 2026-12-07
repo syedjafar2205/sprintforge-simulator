@@ -1,13 +1,22 @@
 // Playwright E2E smoke & authenticated regression test suite
 import { test, expect } from "@playwright/test";
 
-test("RoleLoop landing, branding icons & recruiter JD ranker render cleanly", async ({ page }) => {
+test("RoleLoop landing, Pricing popup, branding icons & recruiter JD ranker render cleanly", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("body")).toContainText("RoleLoop");
   await expect(page.locator("body")).toContainText("Real Company Workflow. Zero Toy Clones.");
-  await expect(page.locator("body")).toContainText("Simple Student-Friendly Pricing");
-  await expect(page.locator("body")).toContainText("₹300");
-  await expect(page.locator("body")).toContainText("199");
+  // Login screen hides direct prices until Pricing header button is clicked
+  await expect(page.locator("body")).not.toContainText("Simple Student-Friendly Pricing");
+  await expect(page.locator("body")).not.toContainText("Pricing (₹199/mo)");
+
+  await page.getByRole("button", { name: /^Pricing$/i }).click();
+  const pricingDialog = page.getByRole("dialog", { name: /RoleLoop Pricing Plans/i });
+  await expect(pricingDialog).toBeVisible();
+  await expect(pricingDialog).toContainText("Simple Student-Friendly Pricing");
+  await expect(pricingDialog).toContainText("₹300");
+  await expect(pricingDialog).toContainText("199");
+  await page.getByRole("button", { name: /Close pricing popup/i }).click();
+  await expect(pricingDialog).toHaveCount(0);
 
   await page.goto("/pricing");
   await expect(page.locator("body")).toContainText("5-Day Free Access");
@@ -156,16 +165,23 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
 
-  // Visual Learning Hub renders clean non-overlapping dropdown selectors, animated SVG nodes & beginner explanations
+  // Visual Learning Hub renders clean 3-tier dropdown selectors, animated SVG nodes & Key Terms cleanly (without literal Plain-English label)
   await page.goto("/learn?track=backend");
-  await expect(page.locator("body")).toContainText("Select Tech to Learn");
+  await expect(page.locator("body")).toContainText("Visual Learning Hub");
   await expect(page.locator("body")).toContainText("Simple Idea");
-  await expect(page.locator("body")).toContainText("Beginner Plain-English Words");
+  await expect(page.locator("body")).toContainText("Key Terms & Concepts");
+  await expect(page.locator("body")).not.toContainText("Plain-English");
   const trackSelect = page.getByLabel("Select tech to learn");
   for (const trackValue of ["web", "backend", "js_react", "git", "qa_security", "devops", "ml", "llm"]) {
     await trackSelect.selectOption(trackValue);
     await expect(page.locator(".pipe-node").first()).toBeVisible();
   }
+
+  // Deterministic site-wide Back navigation always returns to exact previous screen
+  await page.getByRole("link", { name: /Practice Coding/i }).click();
+  await page.waitForURL(/\/playground/);
+  await page.getByRole("button", { name: /^Back$/i }).first().click();
+  await page.waitForURL(/\/learn/);
 
   // Coding Exam supports Java alongside JS, Py & SQL cleanly
   await page.goto("/playground");
@@ -176,25 +192,10 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
-  // VS Code Templates Hub (13 Templates + real Node/Express TS execution + mingo MongoDB execution)
+  // VS Code Templates Hub is removed completely (sidebar omits it and /templates redirects to /workspace)
+  await expect(page.locator("aside")).not.toContainText("VS Code Templates Hub");
   await page.goto("/templates");
-  await expect(page.locator("body")).toContainText("13 Instant Project Templates");
-  await page.getByRole("button", { name: /Launch Node\.js \/ Express REST API/i }).click();
-  await page.getByRole("button", { name: /Run in Browser/i }).click();
-  await expect(page.locator("body")).not.toContainText("Unexpected token");
-  await expect(page.locator("body")).toContainText(/POST happy|orders-api/i);
-  await page.getByRole("button", { name: /tests\/orders\.test\.ts/i }).click();
-  await page.getByRole("button", { name: /Run in Browser/i }).click();
-  await expect(page.locator("body")).not.toContainText("Unexpected token");
-  await expect(page.locator("body")).toContainText(/qty=2 valid:\s*true/i);
-  await page.getByRole("button", { name: /Send GET/i }).click();
-  await expect(page.locator("body")).toContainText("orders-api");
-
-  await page.getByRole("button", { name: /All 13 Templates/i }).click();
-  await page.getByRole("button", { name: /Launch MongoDB NoSQL Sandbox/i }).click();
-  await page.getByRole("button", { name: /Run Pipeline/i }).click();
-  await expect(page.locator("body")).toContainText("Electronics");
-  await expect(page.locator("body")).toContainText("7498");
+  await page.waitForURL(/\/workspace/);
 
   // Responsive overflow & Dark/Light check across Tablet (768px) and Mobile (375px)
   for (const vp of [
@@ -202,7 +203,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
     { width: 375, height: 812 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/workspace", "/workspace?tab=quality", "/templates", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
+    for (const route of ["/workspace", "/workspace?tab=quality", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
       const hasOverflow = await page.evaluate(
@@ -266,9 +267,7 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
   await expect(page.locator("body")).toContainText(/1\/10 done/i);
 
-  // Free Starter (5-Day Free Access) gates Visual Learning Hub, Coding Exams & Multi-File Templates Hub to Pro while keeping Browser IDE free!
-  await page.goto("/templates");
-  await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
+  // Free Starter (5-Day Free Access) gates Visual Learning Hub & Coding Exams to Pro while keeping Browser IDE free!
   await page.goto("/learn");
   await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
   await expect(page.locator("body")).toContainText(/199\/mo/i);

@@ -483,27 +483,26 @@ export default function ZeroInstallPlaygroundPage() {
   return (
     <AppShell groupName="Coding Playground" phaseNumber={1} sprintNumber={1}>
       <div className="space-y-4">
-        <Card variant="accent" accentColor="cyan" className="p-3.5 sm:p-4 space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              <Mark color="surface">Browser Runtime</Mark>
-              <Mark color="acid">Zero Install</Mark>
+        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Mark color="cyan">Browser Runtime</Mark>
+              <Mark color="surface">Zero Install</Mark>
               <Mark color="yellow">Ctrl+Enter to Run</Mark>
             </div>
-            <BackButton fallbackHref="/workspace" label="Back to Workspace" />
+            <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
+              <Code2 className="h-5 w-5 shrink-0" />
+              Coding Playground, 120 Interview Qs &amp; {OA_CHALLENGES.length} Exams
+            </h1>
+            <p className="text-xs font-medium text-[var(--ink-2)]">
+              Run <strong>Java</strong>, <strong>Python</strong>, <strong>JS / TS</strong>, <strong>SQL</strong>, or <strong>UI</strong> right in your browser.
+            </p>
           </div>
-          <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-            <Code2 className="h-5 w-5 shrink-0" />
-            Coding Playground, 120 Interview Qs &amp; {OA_CHALLENGES.length} Exams
-          </h1>
-          <p className="text-xs font-medium text-[var(--ink-2)]">
-            Run <strong>Java</strong>, <strong>Python</strong>, <strong>JS / TS</strong>, <strong>SQL</strong>, or <strong>UI</strong> right in your browser.
-          </p>
-        </Card>
+          <BackButton fallbackHref="/workspace" label="Back" />
+        </div>
 
-        {/* Sticky Runtime & OA Judge Switcher Bar (Pinned under 56px navbar on Mobile, Tablet & Desktop) */}
-        <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
+        {/* Tier 2: Muted Runtime & Exam Switcher */}
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
           {(["java", "python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
             <Button
               key={k}
@@ -554,7 +553,6 @@ export default function ZeroInstallPlaygroundPage() {
               Coding Qs ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120)
             </span>
           </Button>
-          </div>
         </div>
 
         {!proExamsAllowed && (bankMode || oaMode) ? (

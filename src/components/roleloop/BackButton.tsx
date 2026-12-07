@@ -1,8 +1,71 @@
 "use client";
 
-import React from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+
+const NAV_STACK_KEY = "roleloop_nav_stack";
+const NAV_POPPING_KEY = "roleloop_nav_popping";
+const MAX_STACK_LENGTH = 24;
+
+function readStack(): string[] {
+  try {
+    const raw = window.sessionStorage.getItem(NAV_STACK_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === "string" && x.startsWith("/"))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStack(stack: string[]) {
+  try {
+    window.sessionStorage.setItem(
+      NAV_STACK_KEY,
+      JSON.stringify(stack.slice(-MAX_STACK_LENGTH))
+    );
+  } catch {
+    // ignore storage quota failures
+  }
+}
+
+/**
+ * Mounted once inside the root ScreenLoaderProvider so EVERY Next.js route visit
+ * (sidebar, cards, links, tabs, buttons) records the exact ordered screen trail.
+ */
+export function RouteHistoryTracker() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !pathname) return;
+    const qs = searchParams?.toString() ?? "";
+    const fullUrl = qs ? `${pathname}?${qs}` : pathname;
+
+    try {
+      if (window.sessionStorage.getItem(NAV_POPPING_KEY) === "1") {
+        window.sessionStorage.removeItem(NAV_POPPING_KEY);
+        window.sessionStorage.setItem("roleloop_has_navigated", "1");
+        return;
+      }
+      const stack = readStack();
+      const last = stack[stack.length - 1];
+      if (last !== fullUrl) {
+        writeStack([...stack, fullUrl]);
+      }
+      if (stack.length > 0) {
+        window.sessionStorage.setItem("roleloop_has_navigated", "1");
+      }
+    } catch {
+      // ignore storage failures
+    }
+  }, [pathname, searchParams]);
+
+  return null;
+}
 
 export interface BackButtonProps {
   fallbackHref?: string;
@@ -15,9 +78,9 @@ export interface BackButtonProps {
 }
 
 /**
- * Smart back navigation button with explicit ArrowLeft icon (`<-`).
- * Uses browser history only when the previous entry came from the same RoleLoop origin;
- * otherwise navigates cleanly to `fallbackHref` so users never bounce out of the app.
+ * Deterministic Back button wired to RoleLoop's global in-app route stack:
+ * always returns cleanly to the exact previous screen visited inside the app,
+ * falling back to `fallbackHref` only on direct deep-link entry.
  */
 export function BackButton({
   fallbackHref = "/",
@@ -33,14 +96,26 @@ export function BackButton({
   function handleBack() {
     if (!preferFallback && typeof window !== "undefined") {
       try {
-        const hasHistory = window.history.length > 1;
-        const ref = document.referrer;
-        const sameOriginRef =
-          Boolean(ref) && new URL(ref).origin === window.location.origin;
-        const internalNav =
-          window.sessionStorage.getItem("roleloop_has_navigated") === "1";
-        if (hasHistory && (sameOriginRef || internalNav)) {
-          router.back();
+        const currentPathname = window.location.pathname || "/";
+        const currentFull = `${currentPathname}${window.location.search || ""}`;
+        const stack = readStack();
+        const trimmed = [...stack];
+        while (trimmed.length > 0 && trimmed[trimmed.length - 1] === currentFull) {
+          trimmed.pop();
+        }
+        let target = trimmed.pop();
+        while (
+          target &&
+          trimmed.length > 0 &&
+          target.split("?")[0] === currentPathname &&
+          target === currentFull
+        ) {
+          target = trimmed.pop();
+        }
+        if (target && target !== currentFull) {
+          writeStack([...trimmed, target]);
+          window.sessionStorage.setItem(NAV_POPPING_KEY, "1");
+          router.push(target);
           return;
         }
       } catch {

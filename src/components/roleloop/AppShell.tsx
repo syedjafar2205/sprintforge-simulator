@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, FolderGit2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, Wrench, X } from "lucide-react";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
@@ -239,13 +239,6 @@ export function AppShell({
       section: "MY WORK & REPORTS",
     },
     {
-      href: "/templates",
-      label: "VS Code Templates Hub",
-      icon: FolderGit2,
-      color: "acid",
-      section: "LEARN & BUILD LABS",
-    },
-    {
       href: "/learn",
       label: "Visual Learning Hub",
       icon: BookOpen,
@@ -303,17 +296,16 @@ export function AppShell({
       </div>
 
       <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-3">
-        <div className="card-flat p-2.5 space-y-1.5">
-          <Label>Your Team &amp; Track</Label>
-          <p className="text-sm font-extrabold leading-snug">{groupName}</p>
-          <div className="flex flex-wrap gap-1.5">
-            <Mark color="yellow" className="text-[10px]">
-              Project {phaseNumber}/100
-            </Mark>
-            <Mark color="cyan" className="text-[10px]">
-              Sprint {sprintNumber}/5
-            </Mark>
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-1.5">
+            <Label className="!text-[9.5px]">Active Track</Label>
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-black text-[var(--ink-2)] whitespace-nowrap">
+              P{phaseNumber}/100 · S{sprintNumber}/5
+            </span>
           </div>
+          <p className="text-xs font-extrabold leading-snug line-clamp-2 text-[var(--ink)]">
+            {groupName.replace(/^Project\s+\d+\/\d+\s*[·\-]\s*/i, "")}
+          </p>
         </div>
 
         <nav className="space-y-2" aria-label="Main navigation">

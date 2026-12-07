@@ -157,7 +157,7 @@ export const PRODUCT_CATALOG_GUIDES: ProductPlainGuide[] = [
     id: "docvault",
     name: "DocVault Health AI",
     domain: "Secure Document Upload & Summary",
-    simpleSummary: "An encrypted vault where users upload lab reports, get simple plain-English summaries, and control who can view files.",
+    simpleSummary: "An encrypted vault where users upload lab reports, get clear easy summaries, and control who can view files.",
     whoUsesIt: "Patients storing reports securely and clinicians reviewing authorized summaries.",
     howItWorks: [
       "Validate uploaded file types & sizes strictly before saving so dangerous files are blocked",
@@ -238,7 +238,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
     toolHref: "/tools?tool=jira",
     receivesFrom: "Everyday business goal and user problems from the product stakeholders",
     artifactBuilder: (p, d, s) =>
-      `Clear plain-English rule sheet (BRD) for ${p} (${d} · Sprint ${s}): exact pricing rules, user limits, and what happens when someone enters bad data.`,
+      `Clear business rule sheet (BRD) for ${p} (${d} · Sprint ${s}): exact pricing rules, user limits, and what happens when someone enters bad data.`,
     handsOffTo: "Product Owner (Step 2) to turn rules into prioritized work tickets",
     riskIfSkipped: "Developers have to guess how money, discounts, or rules work—causing costly mistakes later.",
     diagramNodes: ["User Need", "Clear Rules Sheet", "Ready Ideas"],

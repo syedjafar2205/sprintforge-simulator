@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   BookOpen,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   Layers,
   Loader2,
+  Play,
   Search,
   X,
 } from "lucide-react";
@@ -672,170 +674,170 @@ export function VisualStudioShell({
       phaseNumber={activeModule?.moduleNumber ?? 1}
       sprintNumber={1}
     >
-      <div className="space-y-4 min-w-0">
-        {/* Clean Non-Overlapping Minimalist Studio Control Bar */}
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 shadow-[var(--sh-sm)] space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
+      <div className="space-y-3.5 min-w-0">
+        {/* Tier 1: Distinct Top Page Heading & Active Lesson Title */}
+        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#111]">
-                Select Tech to Learn
+                Visual Learning Hub · 12 Tracks
               </span>
-              <span className="text-xs font-extrabold text-[var(--ink)]">
-                {TRACK_SHORT_LABELS[trackId]}
-              </span>
-              <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
-                · {activeMeta.lessonCount} visual lessons
-              </span>
+              <Mark color={activeMeta.color} className="!text-[10px]">
+                {activeMeta.name}
+              </Mark>
+              {activeModule && (
+                <Mark color="surface" className="!text-[10px]">
+                  M{activeModule.moduleNumber} · {activeModule.title}
+                </Mark>
+              )}
+              {activeLesson && completedIds.includes(activeLesson.id) && (
+                <Mark color="acid" className="!text-[10px]">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Completed
+                </Mark>
+              )}
               {loadingTrackId && (
                 <span className="font-mono text-[11px] font-bold text-[var(--ink-3)]">
                   Loading track…
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setCourseDrawerOpen(true)}
-                className="!h-8 !px-2.5 text-xs whitespace-nowrap"
-              >
-                <Layers className="h-3.5 w-3.5 shrink-0" />
-                <span>Topics</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="default"
-                onClick={() => setCheatsheetOpen(true)}
-                className="!h-8 !px-2.5 text-xs whitespace-nowrap"
-              >
-                <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                <span>Cheatsheet</span>
-              </Button>
-            </div>
+            <h1 className="headline text-lg sm:text-2xl text-[var(--ink)] break-words">
+              {activeLesson ? activeLesson.title : `${TRACK_SHORT_LABELS[trackId]} Visual Course`}
+            </h1>
           </div>
 
-          {/* Unified Clean Dropdown Row: Tech -> Module -> Lesson */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
-            <div className="md:col-span-3 min-w-0 space-y-1">
-              <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                Tech Track (12)
-              </span>
-              <select
-                aria-label="Select tech to learn"
-                value={trackId}
-                onChange={(e) =>
-                  handleSelectTrack(e.target.value as VisualTrackId)
-                }
-                className="h-9 w-full min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
-              >
-                {VISUAL_TRACK_CATALOG.map((meta) => (
-                  <option key={meta.id} value={meta.id}>
-                    {TRACK_SHORT_LABELS[meta.id]} ({meta.lessonCount} lessons)
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-4 min-w-0 space-y-1">
-              <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                Module
-              </span>
-              <select
-                aria-label="Select module"
-                value={activeModule ? activeTrack?.modules.indexOf(activeModule) ?? 0 : 0}
-                disabled={!activeTrack}
-                onChange={(e) => handleSelectModule(Number(e.target.value))}
-                className="h-9 w-full min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 text-xs font-extrabold text-[var(--ink)] disabled:opacity-60"
-              >
-                {(activeTrack?.modules ?? []).map((mod, mIdx) => (
-                  <option key={mod.moduleNumber} value={mIdx}>
-                    M{mod.moduleNumber} · {mod.title} ({mod.lessons.length})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-5 min-w-0 space-y-1">
-              <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                Lesson
-              </span>
-              <select
-                aria-label="Select topic"
-                value={activeLesson ? activeModule?.lessons.indexOf(activeLesson) ?? 0 : 0}
-                disabled={!activeModule}
-                onChange={(e) => {
-                  const mIdx = activeTrack && activeModule ? activeTrack.modules.indexOf(activeModule) : moduleIdx;
-                  handleSelectLesson(Math.max(0, mIdx), Number(e.target.value));
-                }}
-                className="h-9 w-full min-w-0 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 text-xs font-extrabold text-[var(--ink)] disabled:opacity-60"
-              >
-                {(activeModule?.lessons ?? []).map((les, lIdx) => (
-                  <option key={les.id} value={lIdx}>
-                    {lIdx + 1}. {les.title}
-                    {completedIds.includes(les.id) ? " ✓" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setCourseDrawerOpen(true)}
+              className="!h-8 !px-2.5 text-xs whitespace-nowrap"
+            >
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span>Topics</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              onClick={() => setCheatsheetOpen(true)}
+              className="!h-8 !px-2.5 text-xs whitespace-nowrap"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span>Cheatsheet</span>
+            </Button>
+            <Link
+              href="/playground"
+              className="btn btn-primary press !h-8 !px-2.5 text-xs whitespace-nowrap"
+            >
+              <Play className="h-3.5 w-3.5 shrink-0" />
+              <span>Practice Coding</span>
+            </Link>
           </div>
         </div>
 
-        {/* Active Lesson Breadcrumb & Quick Lesson Navigation */}
+        {/* Tier 2: Muted Sub-Heading Selection & Lesson Stepper Bar */}
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+          <div className="md:col-span-3 min-w-0 space-y-1">
+            <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+              Tech Track ({VISUAL_TRACK_CATALOG.length})
+            </span>
+            <select
+              aria-label="Select tech to learn"
+              value={trackId}
+              onChange={(e) =>
+                handleSelectTrack(e.target.value as VisualTrackId)
+              }
+              className="h-8 w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2 text-xs font-extrabold text-[var(--ink)]"
+            >
+              {VISUAL_TRACK_CATALOG.map((meta) => (
+                <option key={meta.id} value={meta.id}>
+                  {TRACK_SHORT_LABELS[meta.id]} ({meta.lessonCount} lessons)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-3 min-w-0 space-y-1">
+            <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+              Module
+            </span>
+            <select
+              aria-label="Select module"
+              value={activeModule ? activeTrack?.modules.indexOf(activeModule) ?? 0 : 0}
+              disabled={!activeTrack}
+              onChange={(e) => handleSelectModule(Number(e.target.value))}
+              className="h-8 w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-60"
+            >
+              {(activeTrack?.modules ?? []).map((mod, mIdx) => (
+                <option key={mod.moduleNumber} value={mIdx}>
+                  M{mod.moduleNumber} · {mod.title} ({mod.lessons.length})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-4 min-w-0 space-y-1">
+            <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+              Lesson
+            </span>
+            <select
+              aria-label="Select topic"
+              value={activeLesson ? activeModule?.lessons.indexOf(activeLesson) ?? 0 : 0}
+              disabled={!activeModule}
+              onChange={(e) => {
+                const mIdx = activeTrack && activeModule ? activeTrack.modules.indexOf(activeModule) : moduleIdx;
+                handleSelectLesson(Math.max(0, mIdx), Number(e.target.value));
+              }}
+              className="h-8 w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-60"
+            >
+              {(activeModule?.lessons ?? []).map((les, lIdx) => (
+                <option key={les.id} value={lIdx}>
+                  {lIdx + 1}. {les.title}
+                  {completedIds.includes(les.id) ? " ✓" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-2 flex items-center justify-end gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              disabled={!prevLessonItem}
+              onClick={() =>
+                prevLessonItem &&
+                handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
+              }
+              className="!h-8 !px-2 text-xs"
+              title={prevLessonItem?.title}
+              aria-label="Prev Lesson"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Prev</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!nextLessonItem}
+              onClick={() =>
+                nextLessonItem &&
+                handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
+              }
+              className="!h-8 !px-2 text-xs"
+              title={nextLessonItem?.title}
+              aria-label="Next Lesson"
+            >
+              <span className="hidden xl:inline">Next</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Tier 3: Elevated High-Contrast Visual Learning Canvas */}
         {activeTrack && activeModule && activeLesson ? (
           <>
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Mark color={activeMeta.color} className="!text-[10px]">
-                    {activeMeta.name}
-                  </Mark>
-                  <Mark color="surface" className="!text-[10px]">
-                    M{activeModule.moduleNumber} · {activeModule.title}
-                  </Mark>
-                  {completedIds.includes(activeLesson.id) && (
-                    <Mark color="acid" className="!text-[10px]">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Completed
-                    </Mark>
-                  )}
-                </div>
-                <h1 className="headline text-base sm:text-xl text-[var(--ink)] break-words">
-                  {activeLesson.title}
-                </h1>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!prevLessonItem}
-                  onClick={() =>
-                    prevLessonItem &&
-                    handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
-                  }
-                  className="!h-8 text-xs"
-                  title={prevLessonItem?.title}
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Prev Lesson</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!nextLessonItem}
-                  onClick={() =>
-                    nextLessonItem &&
-                    handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
-                  }
-                  className="!h-8 text-xs"
-                  title={nextLessonItem?.title}
-                >
-                  <span className="hidden sm:inline">Next Lesson</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
 
             {/* Active Visual Canvas Engine */}
             {activeLesson.kind === "sql" && (

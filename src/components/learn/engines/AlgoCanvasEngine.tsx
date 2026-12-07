@@ -641,7 +641,7 @@ export function AlgoCanvasEngine({
           className={
             isFullscreen
               ? "fixed inset-0 z-50 flex flex-col bg-[var(--paper)] p-4 sm:p-6 overflow-auto"
-              : "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh)] overflow-hidden"
+              : "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh)] overflow-hidden"
           }
         >
           {/* Stage Top Toolbar */}
@@ -903,7 +903,7 @@ export function AlgoCanvasEngine({
       {/* Right 5 Columns: Narrative + Java/Python Code + State Readout */}
       <div className="lg:col-span-5 min-w-0 space-y-3">
         {/* Step Narrative Card */}
-        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
+        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Mark color={tagColor} className="!text-[10px]">
               Step {clamped + 1} of {total} · {getFriendlyStepTag(cur.tag)}

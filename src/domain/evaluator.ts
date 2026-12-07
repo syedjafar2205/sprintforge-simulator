@@ -400,7 +400,7 @@ export function evaluateDailyTaskItem(params: {
       `Submission is too short (${text.length} chars; write at least ${spec.minLength} characters explaining or coding your answer).`
     );
     suggestions.push(
-      `Write your answer cleanly in plain English or working ${spec.inputMode.replace("_", " ")} steps.`
+      `Write your answer clearly or provide working ${spec.inputMode.replace("_", " ")} steps.`
     );
   }
 

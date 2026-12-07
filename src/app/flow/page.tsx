@@ -185,8 +185,8 @@ export default function SprintDeliveryFlowPage() {
       portfolioUsername={data.user.githubUsername}
     >
       <div className="space-y-4">
-        {/* Clean Minimalist Delivery Header */}
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
+        {/* Tier 1: Distinct Top Page Heading */}
+        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold text-[var(--ink-2)]">
               <span>Project {data.progress.projectNumber}/100 · Sprint {data.progress.sprintNumber}/5</span>
@@ -214,7 +214,7 @@ export default function SprintDeliveryFlowPage() {
               {viewMode === "roles"
                 ? "See what every role owns day-to-day in a real software team."
                 : viewMode === "products"
-                  ? "Plain-English guide to all 10 products built across Projects 1–100."
+                  ? "Step-by-step guide to all 10 products built across Projects 1–100."
                   : activeProductGuide.simpleSummary}
             </p>
           </div>
@@ -229,7 +229,7 @@ export default function SprintDeliveryFlowPage() {
               <option value="roles">14 Roles Guide</option>
               <option value="products">10 Real Products</option>
             </select>
-            <BackButton fallbackHref="/workspace" label="Back to Work" variant="default" />
+            <BackButton fallbackHref="/workspace" label="Back" variant="default" />
           </div>
         </div>
 
@@ -420,8 +420,8 @@ export default function SprintDeliveryFlowPage() {
         })() : (
         <>
 
-        {/* Minimal Non-Overlapping Product & Stage Filter Toolbar */}
-        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
+        {/* Tier 2: Muted Recessed Product & Stage Filter Toolbar */}
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink-2)]">
               <span>Product</span>

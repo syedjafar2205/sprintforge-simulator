@@ -363,7 +363,7 @@ const ROLE_WORK_PLAYBOOK: Record<
 > = {
   ba: {
     toolName: "Jira Board & Contentful",
-    plainActionVerb: "Write clear plain-English business rules & edge-case tables so developers never guess",
+    plainActionVerb: "Write clear business rules & edge-case tables so developers never guess",
     negativeExample: "Rule: If cart quantity <= 0 or coupon expired, reject with clear message 'Coupon invalid' and never apply discount.",
     verifyExample: "Checked BRD in Jira against finance tax table: Expected 18% GST rounded to nearest paise -> Verified.",
     starExample: "Situation: Devs were unsure how coupon rules applied on 0-stock items in ShopFast. Action: Wrote a clear decision table with 3 edge cases in Jira. Result: Zero rework bugs during QA.",

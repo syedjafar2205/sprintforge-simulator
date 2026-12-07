@@ -144,7 +144,7 @@ export function BeginnerExplainCard({
         >
           <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
             <Lightbulb className="h-3 w-3 text-[#b45309] dark:text-[#fbbf24] shrink-0" />
-            Beginner Plain-English Words
+            Key Terms &amp; Concepts
           </p>
           <div className="space-y-1">
             {matchedTerms.map((t) => (

@@ -8,6 +8,7 @@
   --paper-2: #ece6da;
   --surface: #f8f5ee;
   --surface-2: #e4ddd0;
+  --canvas: #ffffff;
   --field: #faf7f1;
   --ink: #2b2a27;
   --ink-rgb: 43 42 39;
@@ -61,6 +62,7 @@ html[data-theme=dark] {
   --paper-2: #151515;
   --surface: #232321;
   --surface-2: #2c2c29;
+  --canvas: #1f1f1e;
   --field: #181817;
   --ink: #f5f2ea;
   --ink-rgb: 245 242 234;

@@ -19,6 +19,8 @@ export interface SuperHintModalProps {
   roleName: string;
   projectName: string;
   taskTitle: string;
+  calendarDay?: number;
+  sprintNumber?: number;
   activeSubItem: DailySubItem | null;
   expectedResultExample?: string;
 }
@@ -115,22 +117,302 @@ function getExpectedSummary(
   }
 }
 
-export function ExpectedOutcomeAnimation({
+interface DailyFlowVisualSpec {
+  scenarioTag: string;
+  layoutMode: "gate-split" | "four-stage" | "speed-compare";
+  step1Title: string;
+  step1Code: string;
+  step1Sub: string;
+  step2Title: string;
+  step2Top: string;
+  step2Bottom: string;
+  step3Title: string;
+  step3Code: string;
+  step3Sub: string;
+  fourSteps?: Array<{ t: string; s: string; c: string }>;
+}
+
+function buildDailyFlowSpec({
   family,
   projectName,
+  taskTitle = "",
+  calendarDay = 1,
+  sprintNumber = 1,
 }: {
   family: HintAnimFamily;
   projectName: string;
+  taskTitle?: string;
+  calendarDay?: number;
+  sprintNumber?: number;
+}): DailyFlowVisualSpec {
+  const actionPart = (taskTitle.split("·")[0] || taskTitle).toLowerCase();
+  const lower = `${actionPart} ${projectName.toLowerCase()}`;
+  const shortTag = `S${sprintNumber} · Day ${calendarDay}`;
+
+  // Detect daily engineering/product topic from the day's primary action first so Day 1 != Day 2!
+  if (/create clean database tables|table|schema|setup script|migration|foreign key/.test(actionPart)) {
+    return {
+      scenarioTag: `${shortTag} · Database Setup`,
+      layoutMode: "gate-split",
+      step1Title: "1. Create Table Schema",
+      step1Code: "CREATE TABLE ... CHECK",
+      step1Sub: `Project S${sprintNumber} D${calendarDay}`,
+      step2Title: "2. Built-In Guard Rules",
+      step2Top: "Bad row (<=0) -> Blocked ✕",
+      step2Bottom: "Valid row (>0) -> Saved ✓",
+      step3Title: "3. Safe DB Ready",
+      step3Code: "Zero Bad Rows",
+      step3Sub: "Clean foundation built!",
+    };
+  }
+
+  if (/api route|server endpoint|route handler|main server/.test(actionPart)) {
+    return {
+      scenarioTag: `${shortTag} · Server API Route`,
+      layoutMode: "speed-compare",
+      step1Title: "1. Client Sends JSON",
+      step1Code: `POST /api/... · D${calendarDay}`,
+      step1Sub: "Browser invokes endpoint",
+      step2Title: "2. Route Handler Check",
+      step2Top: "Missing / <= 0 -> 400",
+      step2Bottom: "Valid body -> Save DB ✓",
+      step3Title: "3. Clean JSON Reply",
+      step3Code: "201 Created / 400",
+      step3Sub: "Zero 500 server crashes!",
+    };
+  }
+
+  if (/index|slow query|explain|search|performance|cache|speed/.test(actionPart)) {
+    return {
+      scenarioTag: `${shortTag} · Fast Query & Index`,
+      layoutMode: "speed-compare",
+      step1Title: "1. Before Index (Slow)",
+      step1Code: "Seq Scan -> 410ms",
+      step1Sub: "Reads every single row",
+      step2Title: "2. Add Index Shortcut",
+      step2Top: "CREATE INDEX ON table",
+      step2Bottom: "Direct lookup -> 1.6ms ✓",
+      step3Title: "3. Instant Screen Load",
+      step3Code: "200 OK · 1.6ms",
+      step3Sub: "250x faster under rush!",
+    };
+  }
+
+  if (/double|duplicate|idempoten|retry|lock|disable/.test(actionPart)) {
+    return {
+      scenarioTag: `${shortTag} · Double-Click Safety`,
+      layoutMode: "four-stage",
+      step1Title: "1. Fast 2x Tap",
+      step1Code: "2 rapid requests",
+      step1Sub: "Button locks",
+      step2Title: "2. Unique Key",
+      step2Top: "Req #1 -> Save DB ✓",
+      step2Bottom: "Req #2 -> 409 Safe Skip",
+      step3Title: "3. Saved Once",
+      step3Code: "1 Record Only",
+      step3Sub: "No duplicate charge!",
+      fourSteps: [
+        { t: "1. Fast 2x Tap", s: "User clicks twice", c: "#7cdbe4" },
+        { t: "2. Lock UI Key", s: "Disable + key sent", c: "#fadd7c" },
+        { t: "3. Dedup Check", s: "1st saves · 2nd skips", c: "#c9f07a" },
+        { t: "4. Zero Double", s: "Exact 1 record ✓", c: "#8be4b6" },
+      ],
+    };
+  }
+
+  if (/auth|cookie|session|security|token|xss|csrf|idor|403/.test(actionPart)) {
+    return {
+      scenarioTag: `${shortTag} · Auth & Security Guard`,
+      layoutMode: "gate-split",
+      step1Title: "1. Check Login Cookie",
+      step1Code: "HTTP-Only Session",
+      step1Sub: "Never trust URL ?id=",
+      step2Title: "2. Owner Permission Gate",
+      step2Top: "Other user -> 403 Blocked",
+      step2Bottom: "Real owner -> Allowed ✓",
+      step3Title: "3. Private Data Safe",
+      step3Code: "200 Own Data Only",
+      step3Sub: "Tampering stopped cleanly!",
+    };
+  }
+
+  if (/connect|form|page data|fetch|list|filter|query|searchparams/.test(actionPart)) {
+    return {
+      scenarioTag: `${shortTag} · Fetch & Filter Flow`,
+      layoutMode: "four-stage",
+      step1Title: "1. Request Filter",
+      step1Code: "GET ?limit=10",
+      step1Sub: "Browser asks server",
+      step2Title: "2. Clamp & Filter",
+      step2Top: "Limit <= 50 enforced",
+      step2Bottom: "Empty list safe ✓",
+      step3Title: "3. Clean List JSON",
+      step3Code: "200 OK · Sorted",
+      step3Sub: "Fast UI update!",
+      fourSteps: [
+        { t: "1. Send Query", s: "?limit=10&filter", c: "#7cdbe4" },
+        { t: "2. Safe Bounds", s: "Max 50 items cap", c: "#fadd7c" },
+        { t: "3. DB Fetch", s: "Only needed cols", c: "#c9f07a" },
+        { t: "4. Render UI", s: "Clean list / empty ✓", c: "#8be4b6" },
+      ],
+    };
+  }
+
+  if (/test|qa|e2e|assert|review|pr|regression|verify/.test(lower) || family === "qa") {
+    return {
+      scenarioTag: `${shortTag} · Automated QA Checks`,
+      layoutMode: "four-stage",
+      step1Title: "1. Happy Test",
+      step1Code: "Valid input -> 200",
+      step1Sub: "Normal user works",
+      step2Title: "2. Bad Input Test",
+      step2Top: "0 / empty -> 400",
+      step2Bottom: "Alert shown cleanly ✓",
+      step3Title: "3. Safe Release",
+      step3Code: "All Checks Green ✓",
+      step3Sub: "Zero silent bugs!",
+      fourSteps: [
+        { t: "1. Happy Path", s: "Valid input -> 200 OK", c: "#c9f07a" },
+        { t: "2. Bad Input", s: "qty=0 -> 400 Alert", c: "#fadd7c" },
+        { t: "3. Double Tap", s: "Only 1 save runs", c: "#7cdbe4" },
+        { t: "4. Mobile 375px", s: "0 overflow · Green ✓", c: "#8be4b6" },
+      ],
+    };
+  }
+
+  if (/mobile|360px|375px|responsive|layout|ui|screen|button|card/.test(lower) || family === "ui") {
+    return {
+      scenarioTag: `${shortTag} · UI State & Mobile Flow`,
+      layoutMode: "gate-split",
+      step1Title: "1. User Taps Action",
+      step1Code: `Phone (360px) · D${calendarDay}`,
+      step1Sub: "Shows 'Saving...' lock",
+      step2Title: "2. Clean UI Feedback",
+      step2Top: "Bad input -> Red Help Box",
+      step2Bottom: "Success -> Updated Card ✓",
+      step3Title: "3. Smooth All Screens",
+      step3Code: "0px Phone Overflow",
+      step3Sub: "Light & Dark mode ready!",
+    };
+  }
+
+  if (/deploy|health|rollback|docker|ci|monitor|sentry|alert/.test(lower) || family === "ops") {
+    return {
+      scenarioTag: `${shortTag} · Safe Release Check`,
+      layoutMode: "four-stage",
+      step1Title: "1. Build Check",
+      step1Code: "lint + build",
+      step1Sub: "Verify clean bundle",
+      step2Title: "2. Health Probe",
+      step2Top: "/api/health -> 200",
+      step2Bottom: "Watch 5xx errors",
+      step3Title: "3. Live & Stable",
+      step3Code: "Rollback Ready ✓",
+      step3Sub: "Zero downtime deploy!",
+      fourSteps: [
+        { t: "1. Code Build", s: "tsc & build green", c: "#c9f07a" },
+        { t: "2. Tests Pass", s: `S${sprintNumber} D${calendarDay} checks OK`, c: "#fadd7c" },
+        { t: "3. Health Check", s: "/api/health -> 200", c: "#7cdbe4" },
+        { t: "4. Live Stable", s: "0 crash · safe deploy", c: "#8be4b6" },
+      ],
+    };
+  }
+
+  if (family === "planning") {
+    return {
+      scenarioTag: `${shortTag} · Team Clarity & Rules`,
+      layoutMode: "four-stage",
+      step1Title: "1. Clear Rules",
+      step1Code: `S${sprintNumber} D${calendarDay} Scope`,
+      step1Sub: "Given / When / Then",
+      step2Title: "2. Build & Check",
+      step2Top: "No guesswork",
+      step2Bottom: "Happy + edge cases ✓",
+      step3Title: "3. Ship Cleanly",
+      step3Code: "Team Aligned ✓",
+      step3Sub: "Dev + QA synchronized!",
+      fourSteps: [
+        { t: "1. Plain Rules", s: `D${calendarDay} clear behavior`, c: "#fadd7c" },
+        { t: "2. Dev Builds", s: "Matches API & UI", c: "#7cdbe4" },
+        { t: "3. QA Verifies", s: "Normal + edge cases", c: "#c9f07a" },
+        { t: "4. Ship Cleanly", s: `Sprint ${sprintNumber} Safe ✓`, c: "#8be4b6" },
+      ],
+    };
+  }
+
+  // Distinct Backend/API fallback parameterized cleanly by Day & Sprint!
+  const dayVariants: Array<Pick<DailyFlowVisualSpec, "step1Title" | "step1Code" | "step2Title" | "step2Top" | "step2Bottom" | "step3Title" | "step3Code" | "step3Sub">> = [
+    {
+      step1Title: "1. Client Sends Input",
+      step1Code: `Route Handler · D${calendarDay}`,
+      step2Title: "2. Safe Server Validation",
+      step2Top: "Empty / 0 -> 400 Error",
+      step2Bottom: "Valid input -> Save DB ✓",
+      step3Title: "3. Clean JSON Reply",
+      step3Code: "200 / 201 JSON ✓",
+      step3Sub: "Zero 500 server crashes!",
+    },
+    {
+      step1Title: "1. Request Arrives",
+      step1Code: `POST /api/... · D${calendarDay}`,
+      step2Title: "2. Check Types & Bounds",
+      step2Top: "Invalid field -> Stop (400)",
+      step2Bottom: "Clean payload -> Process ✓",
+      step3Title: "3. Verified Response",
+      step3Code: "JSON Saved OK ✓",
+      step3Sub: `Sprint ${sprintNumber} rule enforced!`,
+    },
+    {
+      step1Title: "1. Protect Edge Cases",
+      step1Code: `Guard Test · D${calendarDay}`,
+      step2Title: "2. Handle Failures Safely",
+      step2Top: "Negative / blank -> Caught",
+      step2Bottom: "Good request -> Proceeds ✓",
+      step3Title: "3. Reliable Endpoint",
+      step3Code: "Predictable API ✓",
+      step3Sub: "Frontend gets clean message!",
+    },
+  ];
+  const v = dayVariants[(calendarDay + sprintNumber) % dayVariants.length];
+  return {
+    scenarioTag: `${shortTag} · API Handler Flow`,
+    layoutMode: calendarDay % 2 === 0 ? "gate-split" : "speed-compare",
+    step1Sub: `Sprint ${sprintNumber} · Day ${calendarDay}`,
+    ...v,
+  };
+}
+
+export function ExpectedOutcomeAnimation({
+  family,
+  projectName,
+  taskTitle,
+  calendarDay = 1,
+  sprintNumber = 1,
+}: {
+  family: HintAnimFamily;
+  projectName: string;
+  taskTitle?: string;
+  calendarDay?: number;
+  sprintNumber?: number;
+  roleId?: RoleId;
+  taskBullets?: string[];
 }) {
   const uid = useId().replace(/:/g, "");
   const [nonce, setNonce] = useState(0);
+  const flow = buildDailyFlowSpec({
+    family,
+    projectName,
+    taskTitle,
+    calendarDay,
+    sprintNumber,
+  });
 
   return (
     <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2">
         <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink)]">
           <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-          Live Working Preview · How This Works When Built Right
+          Live Preview · {flow.scenarioTag}
         </span>
         <Button
           type="button"
@@ -145,11 +427,11 @@ export function ExpectedOutcomeAnimation({
 
       <div className="p-3 bg-[var(--paper)]">
         <svg
-          key={`${family}-${nonce}`}
+          key={`${family}-${calendarDay}-${sprintNumber}-${flow.layoutMode}-${nonce}`}
           viewBox="0 0 680 210"
           className="w-full h-auto block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)]"
           role="img"
-          aria-label={`Animated expected result demonstration for ${projectName}`}
+          aria-label={`Animated expected result demonstration for ${projectName} ${flow.scenarioTag}`}
         >
           <defs>
             <marker
@@ -165,289 +447,9 @@ export function ExpectedOutcomeAnimation({
             </marker>
           </defs>
 
-          {family === "db" && (
+          {flow.layoutMode === "four-stage" && flow.fourSteps ? (
             <g>
-              {/* Stored PostgreSQL Table */}
-              <rect x="20" y="24" width="200" height="158" rx="6" fill="var(--paper-2)" stroke="var(--ink)" strokeWidth="2" />
-              <rect x="20" y="24" width="200" height="26" rx="4" fill="#1e2430" />
-              <text x="32" y="41" fill="#f8fafc" fontSize="10.5" fontWeight="800" fontFamily="ui-monospace, monospace">
-                1. DB: public.products
-              </text>
-              <rect x="28" y="60" width="184" height="26" rx="3" fill="#eff6ff" stroke="#2563eb" strokeWidth="1.5" />
-              <text x="36" y="77" fill="#0f172a" fontSize="10" fontWeight="700" fontFamily="ui-monospace, monospace">
-                101 · Notebook · stock=18
-              </text>
-              <rect x="28" y="92" width="184" height="26" rx="3" fill="var(--surface)" stroke="var(--line-mid)" strokeWidth="1" opacity="0.55" />
-              <text x="36" y="109" fill="var(--ink-3)" fontSize="10" fontFamily="ui-monospace, monospace">
-                102 · Cable · stock=0 (skip)
-              </text>
-              <rect x="28" y="124" width="184" height="26" rx="3" fill="#eff6ff" stroke="#2563eb" strokeWidth="1.5" />
-              <text x="36" y="141" fill="#0f172a" fontSize="10" fontWeight="700" fontFamily="ui-monospace, monospace">
-                103 · Desk Lamp · stock=7
-              </text>
-
-              {/* Path DB -> Index/Result -> App */}
-              <path
-                id={`db-p1-${uid}-${nonce}`}
-                d="M 220 103 L 285 103"
-                fill="none"
-                stroke="#2563eb"
-                strokeWidth="2.5"
-                markerEnd={`url(#sh-arr-${uid})`}
-              />
-              <path
-                id={`db-p2-${uid}-${nonce}`}
-                d="M 455 103 L 505 103"
-                fill="none"
-                stroke="#12804a"
-                strokeWidth="2.5"
-                markerEnd={`url(#sh-arr-${uid})`}
-              />
-
-              <circle r="5.5" fill="#fadd7c" stroke="var(--ink)" strokeWidth="1.5">
-                <animateMotion dur="1.3s" repeatCount="indefinite">
-                  <mpath href={`#db-p1-${uid}-${nonce}`} />
-                </animateMotion>
-              </circle>
-              <circle r="5.5" fill="#c9f07a" stroke="var(--ink)" strokeWidth="1.5">
-                <animateMotion dur="1.3s" repeatCount="indefinite">
-                  <mpath href={`#db-p2-${uid}-${nonce}`} />
-                </animateMotion>
-              </circle>
-
-              {/* Query Result Box */}
-              <rect x="290" y="38" width="165" height="130" rx="6" fill="var(--paper-2)" stroke="var(--ink)" strokeWidth="2" />
-              <rect x="290" y="38" width="165" height="24" rx="4" fill="#1e2430" />
-              <text x="300" y="54" fill="#f8fafc" fontSize="10" fontWeight="800" fontFamily="ui-monospace, monospace">
-                2. RESULT · Index 1.6ms
-              </text>
-              <text x="302" y="84" fill="var(--ink)" fontSize="10" fontWeight="700" fontFamily="ui-monospace, monospace">
-                WHERE stock &gt; 0
-              </text>
-              <rect x="300" y="96" width="145" height="22" rx="3" fill="#c9f07a" stroke="#111" strokeWidth="1.2" />
-              <text x="308" y="111" fill="#111" fontSize="9.5" fontWeight="800" fontFamily="ui-monospace, monospace">
-                #1: 101 · Notebook
-              </text>
-              <rect x="300" y="124" width="145" height="22" rx="3" fill="#c9f07a" stroke="#111" strokeWidth="1.2" />
-              <text x="308" y="139" fill="#111" fontSize="9.5" fontWeight="800" fontFamily="ui-monospace, monospace">
-                #2: 103 · Desk Lamp
-              </text>
-
-              {/* App Window */}
-              <rect x="510" y="28" width="150" height="150" rx="8" fill="#eff6ff" stroke="#2563eb" strokeWidth="2" />
-              <rect x="510" y="28" width="150" height="24" rx="6" fill="#2563eb" />
-              <text x="522" y="44" fill="#ffffff" fontSize="10" fontWeight="800">
-                3. Live App Screen
-              </text>
-              <rect x="520" y="64" width="130" height="32" rx="5" fill="#ffffff" stroke="#94a3b8" />
-              <text x="530" y="84" fill="#0f172a" fontSize="10" fontWeight="700">
-                Notebook · Buy Now
-              </text>
-              <rect x="520" y="106" width="130" height="32" rx="5" fill="#ffffff" stroke="#94a3b8" />
-              <text x="530" y="126" fill="#0f172a" fontSize="10" fontWeight="700">
-                Desk Lamp · Buy Now
-              </text>
-              <text x="522" y="160" fill="#1e3a8a" fontSize="9" fontWeight="700">
-                Clean rows, fast load!
-              </text>
-            </g>
-          )}
-
-          {family === "api" && (
-            <g>
-              {/* Client */}
-              <rect x="22" y="45" width="142" height="118" rx="7" fill="#eff6ff" stroke="#2563eb" strokeWidth="2" />
-              <text x="93" y="72" textAnchor="middle" fill="#1e3a8a" fontSize="11" fontWeight="900">
-                1. User Sends Form
-              </text>
-              <rect x="34" y="86" width="118" height="26" rx="4" fill="#ffffff" stroke="#2563eb" />
-              <text x="93" y="103" textAnchor="middle" fill="#0f172a" fontSize="9.5" fontWeight="700" fontFamily="ui-monospace, monospace">
-                POST qty=2 / 0
-              </text>
-              <text x="93" y="136" textAnchor="middle" fill="#334155" fontSize="9" fontWeight="700">
-                Valid + Invalid cases
-              </text>
-
-              {/* Validation Gate */}
-              <rect x="234" y="34" width="184" height="140" rx="7" fill="#fadd7c" stroke="var(--ink)" strokeWidth="2" />
-              <text x="326" y="60" textAnchor="middle" fill="#111" fontSize="11.5" fontWeight="900">
-                2. Safe Server Check
-              </text>
-              <rect x="246" y="74" width="160" height="32" rx="4" fill="#fa9387" stroke="#111" strokeWidth="1.5" />
-              <text x="326" y="94" textAnchor="middle" fill="#111" fontSize="9.5" fontWeight="800" fontFamily="ui-monospace, monospace">
-                qty &lt;= 0 → 400 Error
-              </text>
-              <rect x="246" y="116" width="160" height="32" rx="4" fill="#c9f07a" stroke="#111" strokeWidth="1.5" />
-              <text x="326" y="136" textAnchor="middle" fill="#111" fontSize="9.5" fontWeight="800" fontFamily="ui-monospace, monospace">
-                qty &gt; 0 → Save DB ✓
-              </text>
-
-              {/* Response */}
-              <rect x="490" y="45" width="166" height="118" rx="7" fill="#c9f07a" stroke="var(--ink)" strokeWidth="2" />
-              <text x="573" y="72" textAnchor="middle" fill="#111" fontSize="11" fontWeight="900">
-                3. Clean JSON Reply
-              </text>
-              <text x="573" y="102" textAnchor="middle" fill="#111" fontSize="10.5" fontWeight="800" fontFamily="ui-monospace, monospace">
-                201 Created / 400
-              </text>
-              <text x="573" y="128" textAnchor="middle" fill="#1f3509" fontSize="9.5" fontWeight="700">
-                Zero 500 crashes!
-              </text>
-
-              <path id={`api-1-${uid}-${nonce}`} d="M 164 104 L 228 104" stroke="#2563eb" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
-              <path id={`api-2-${uid}-${nonce}`} d="M 418 104 L 484 104" stroke="#12804a" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
-
-              <circle r="6" fill="#2563eb" stroke="#111" strokeWidth="1.5">
-                <animateMotion dur="1.3s" repeatCount="indefinite">
-                  <mpath href={`#api-1-${uid}-${nonce}`} />
-                </animateMotion>
-              </circle>
-              <circle r="6" fill="#10b981" stroke="#111" strokeWidth="1.5">
-                <animateMotion dur="1.3s" repeatCount="indefinite">
-                  <mpath href={`#api-2-${uid}-${nonce}`} />
-                </animateMotion>
-              </circle>
-            </g>
-          )}
-
-          {family === "ui" && (
-            <g>
-              {/* Mobile Screen */}
-              <rect x="34" y="20" width="175" height="170" rx="14" fill="#ffffff" stroke="#0f172a" strokeWidth="3" />
-              <rect x="34" y="20" width="175" height="26" rx="10" fill="#2563eb" />
-              <text x="121" y="37" textAnchor="middle" fill="#fff" fontSize="10" fontWeight="800">
-                1. Phone Screen (360px)
-              </text>
-              <rect x="48" y="60" width="147" height="28" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
-              <text x="58" y="78" fill="#475569" fontSize="9.5" fontFamily="ui-monospace, monospace">
-                Qty: [ 0 ] (invalid!)
-              </text>
-              <rect x="48" y="98" width="147" height="28" rx="5" fill="#2563eb" />
-              <text x="121" y="116" textAnchor="middle" fill="#fff" fontSize="10" fontWeight="800">
-                Saving... (Locked)
-                <animate attributeName="opacity" values="1;0.5;1" dur="1.2s" repeatCount="indefinite" />
-              </text>
-              <rect x="48" y="136" width="147" height="36" rx="5" fill="#fee2e2" stroke="#dc2626" />
-              <text x="121" y="158" textAnchor="middle" fill="#b91c1c" fontSize="9.5" fontWeight="800">
-                &quot;Enter 1 or more items&quot;
-              </text>
-
-              {/* Center Arrow */}
-              <path id={`ui-p-${uid}-${nonce}`} d="M 218 105 L 315 105" stroke="#7c3aed" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
-              <circle r="6" fill="#a855f7" stroke="#111" strokeWidth="1.5">
-                <animateMotion dur="1.2s" repeatCount="indefinite">
-                  <mpath href={`#ui-p-${uid}-${nonce}`} />
-                </animateMotion>
-              </circle>
-
-              {/* Desktop Verified Screen */}
-              <rect x="324" y="26" width="328" height="158" rx="8" fill="#f8fafc" stroke="#1e293b" strokeWidth="2" />
-              <rect x="324" y="26" width="328" height="24" rx="6" fill="#e2e8f0" />
-              <text x="342" y="42" fill="#0f172a" fontSize="10" fontWeight="800">
-                2. Expected App Result (Desktop + Mobile Ready)
-              </text>
-              <rect x="344" y="66" width="288" height="38" rx="6" fill="#c9f07a" stroke="#111" strokeWidth="1.5" />
-              <text x="488" y="89" textAnchor="middle" fill="#111" fontSize="11" fontWeight="900">
-                ✓ Double-Clicks Blocked While Loading
-              </text>
-              <rect x="344" y="116" width="288" height="44" rx="6" fill="#eff6ff" stroke="#2563eb" strokeWidth="1.5" />
-              <text x="488" y="142" textAnchor="middle" fill="#1e3a8a" fontSize="10.5" fontWeight="800">
-                ✓ Friendly Error Text &amp; 0px Cutoff on Phones
-              </text>
-            </g>
-          )}
-
-          {family === "security" && (
-            <g>
-              <rect x="24" y="34" width="175" height="62" rx="6" fill="#fa9387" stroke="#111" strokeWidth="2" />
-              <text x="111" y="60" textAnchor="middle" fill="#111" fontSize="10.5" fontWeight="900">
-                Hacker Tries URL Edit
-              </text>
-              <text x="111" y="78" textAnchor="middle" fill="#4a110a" fontSize="9.5" fontFamily="ui-monospace, monospace">
-                GET ?userId=victim_99
-              </text>
-
-              <rect x="24" y="116" width="175" height="62" rx="6" fill="#c9f07a" stroke="#111" strokeWidth="2" />
-              <text x="111" y="142" textAnchor="middle" fill="#111" fontSize="10.5" fontWeight="900">
-                Real Logged-In Student
-              </text>
-              <text x="111" y="160" textAnchor="middle" fill="#1f3509" fontSize="9.5" fontFamily="ui-monospace, monospace">
-                Signed Cookie Token ✓
-              </text>
-
-              {/* Shield Gate */}
-              <rect x="275" y="28" width="136" height="154" rx="10" fill="#fadd7c" stroke="#111" strokeWidth="2.5" />
-              <text x="343" y="68" textAnchor="middle" fill="#111" fontSize="12" fontWeight="900">
-                SESSION GUARD
-              </text>
-              <text x="343" y="96" textAnchor="middle" fill="#111" fontSize="10" fontWeight="700">
-                Checks real cookie,
-              </text>
-              <text x="343" y="112" textAnchor="middle" fill="#111" fontSize="10" fontWeight="700">
-                escapes SQL &amp; HTML
-              </text>
-              <rect x="295" y="130" width="96" height="30" rx="5" fill="#1e2430" />
-              <text x="343" y="149" textAnchor="middle" fill="#c9f07a" fontSize="10" fontWeight="800" fontFamily="ui-monospace, monospace">
-                SAFE VERIFIED
-              </text>
-
-              <path id={`sec-bad-${uid}-${nonce}`} d="M 199 65 L 272 65" stroke="#dc2626" strokeWidth="2.5" strokeDasharray="4 3" />
-              <circle r="5" fill="#dc2626" stroke="#111" strokeWidth="1.5">
-                <animateMotion dur="1.1s" repeatCount="indefinite">
-                  <mpath href={`#sec-bad-${uid}-${nonce}`} />
-                </animateMotion>
-              </circle>
-
-              <path id={`sec-ok-${uid}-${nonce}`} d="M 199 147 L 270 147" stroke="#12804a" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
-              <path d="M 411 65 L 478 65" stroke="#dc2626" strokeWidth="2" strokeDasharray="4 3" markerEnd={`url(#sh-arr-${uid})`} />
-              <path id={`sec-out-${uid}-${nonce}`} d="M 411 147 L 478 147" stroke="#12804a" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
-              <circle r="5.5" fill="#10b981" stroke="#111" strokeWidth="1.5">
-                <animateMotion dur="1.1s" repeatCount="indefinite">
-                  <mpath href={`#sec-out-${uid}-${nonce}`} />
-                </animateMotion>
-              </circle>
-
-              <rect x="484" y="34" width="170" height="62" rx="6" fill="#fee2e2" stroke="#dc2626" strokeWidth="2" />
-              <text x="569" y="60" textAnchor="middle" fill="#991b1b" fontSize="11" fontWeight="900">
-                403 BLOCKED!
-              </text>
-              <text x="569" y="78" textAnchor="middle" fill="#991b1b" fontSize="9.5">
-                Zero leaked user data
-              </text>
-
-              <rect x="484" y="116" width="170" height="62" rx="6" fill="#c9f07a" stroke="#111" strokeWidth="2" />
-              <text x="569" y="142" textAnchor="middle" fill="#111" fontSize="11" fontWeight="900">
-                200 ALLOWED ✓
-              </text>
-              <text x="569" y="160" textAnchor="middle" fill="#1f3509" fontSize="9.5">
-                Own profile data only
-              </text>
-            </g>
-          )}
-
-          {(family === "qa" || family === "ops" || family === "planning") && (
-            <g>
-              {(family === "qa"
-                ? [
-                    { t: "1. Happy Path", s: "Valid input -> 200 OK", c: "#c9f07a" },
-                    { t: "2. Bad Input", s: "qty=0 -> 400 Caught", c: "#fadd7c" },
-                    { t: "3. Double Tap", s: "Only 1 save runs", c: "#7cdbe4" },
-                    { t: "4. Mobile 375px", s: "0 overflow · Green ✓", c: "#8be4b6" },
-                  ]
-                : family === "ops"
-                  ? [
-                      { t: "1. Code Build", s: "tsc & build green", c: "#c9f07a" },
-                      { t: "2. Tests Pass", s: "All checks verified", c: "#fadd7c" },
-                      { t: "3. Health Check", s: "/api/health -> 200", c: "#7cdbe4" },
-                      { t: "4. Live Stable", s: "0 crash · rollback ready", c: "#8be4b6" },
-                    ]
-                  : [
-                      { t: "1. Plain Rules", s: "Yes/No clarity", c: "#fadd7c" },
-                      { t: "2. Dev Builds", s: "Zero guessing", c: "#7cdbe4" },
-                      { t: "3. QA Verifies", s: "Normal + edge cases", c: "#c9f07a" },
-                      { t: "4. Ship Cleanly", s: "Sprint Done ✓", c: "#8be4b6" },
-                    ]
-              ).map((box, idx) => {
+              {flow.fourSteps.map((box, idx) => {
                 const bx = 22 + idx * 162;
                 const delay = `${idx * 0.45}s`;
                 return (
@@ -462,9 +464,9 @@ export function ExpectedOutcomeAnimation({
                     )}
                     <rect
                       x={bx}
-                      y="52"
+                      y="48"
                       width="142"
-                      height="106"
+                      height="112"
                       rx="8"
                       fill={box.c}
                       stroke="var(--ink)"
@@ -480,7 +482,7 @@ export function ExpectedOutcomeAnimation({
                     </rect>
                     <text
                       x={bx + 71}
-                      y="92"
+                      y="90"
                       textAnchor="middle"
                       fill="#111"
                       fontSize="11.5"
@@ -503,6 +505,123 @@ export function ExpectedOutcomeAnimation({
                 );
               })}
             </g>
+          ) : flow.layoutMode === "speed-compare" ? (
+            <g>
+              {(() => {
+                const isSlowBox = /slow|before/.test(flow.step1Title.toLowerCase());
+                const s1Fill = isSlowBox ? "#fff1f2" : "#eff6ff";
+                const s1Stroke = isSlowBox ? "#dc2626" : "#2563eb";
+                const s1Text = isSlowBox ? "#991b1b" : "#1e3a8a";
+                return (
+                  <>
+                    <rect x="20" y="28" width="170" height="154" rx="7" fill={s1Fill} stroke={s1Stroke} strokeWidth="2" />
+                    <text x="105" y="56" textAnchor="middle" fill={s1Text} fontSize="11" fontWeight="900">
+                      {flow.step1Title}
+                    </text>
+                    <rect x="32" y="74" width="146" height="30" rx="4" fill="#ffffff" stroke={s1Stroke} />
+                    <text x="105" y="93" textAnchor="middle" fill={s1Text} fontSize="9.5" fontWeight="800" fontFamily="ui-monospace, monospace">
+                      {flow.step1Code}
+                    </text>
+                    <text x="105" y="138" textAnchor="middle" fill={s1Text} fontSize="9.5" fontWeight="700">
+                      {flow.step1Sub}
+                    </text>
+                  </>
+                );
+              })()}
+
+              <rect x="244" y="28" width="194" height="154" rx="7" fill="#fadd7c" stroke="var(--ink)" strokeWidth="2" />
+              <text x="341" y="56" textAnchor="middle" fill="#111" fontSize="11" fontWeight="900">
+                {flow.step2Title}
+              </text>
+              <rect x="256" y="72" width="170" height="32" rx="4" fill="#ffffff" stroke="#111" strokeWidth="1.5" />
+              <text x="341" y="92" textAnchor="middle" fill="#111" fontSize="9.5" fontWeight="800" fontFamily="ui-monospace, monospace">
+                {flow.step2Top}
+              </text>
+              <rect x="256" y="114" width="170" height="34" rx="4" fill="#c9f07a" stroke="#111" strokeWidth="1.5" />
+              <text x="341" y="135" textAnchor="middle" fill="#111" fontSize="9.5" fontWeight="800" fontFamily="ui-monospace, monospace">
+                {flow.step2Bottom}
+              </text>
+
+              <rect x="492" y="28" width="166" height="154" rx="7" fill="#c9f07a" stroke="var(--ink)" strokeWidth="2" />
+              <text x="575" y="56" textAnchor="middle" fill="#111" fontSize="11" fontWeight="900">
+                {flow.step3Title}
+              </text>
+              <rect x="506" y="76" width="138" height="30" rx="4" fill="#ffffff" stroke="#111" />
+              <text x="575" y="95" textAnchor="middle" fill="#111" fontSize="10" fontWeight="800" fontFamily="ui-monospace, monospace">
+                {flow.step3Code}
+              </text>
+              <text x="575" y="138" textAnchor="middle" fill="#1f3509" fontSize="9.5" fontWeight="700">
+                {flow.step3Sub}
+              </text>
+
+              <path id={`sp-1-${uid}-${nonce}`} d="M 190 105 L 238 105" stroke="#2563eb" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
+              <path id={`sp-2-${uid}-${nonce}`} d="M 438 105 L 486 105" stroke="#12804a" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
+              <circle r="5.5" fill="#2563eb" stroke="#111" strokeWidth="1.5">
+                <animateMotion dur="1.15s" repeatCount="indefinite">
+                  <mpath href={`#sp-1-${uid}-${nonce}`} />
+                </animateMotion>
+              </circle>
+              <circle r="5.5" fill="#10b981" stroke="#111" strokeWidth="1.5">
+                <animateMotion dur="1.15s" repeatCount="indefinite">
+                  <mpath href={`#sp-2-${uid}-${nonce}`} />
+                </animateMotion>
+              </circle>
+            </g>
+          ) : (
+            <g>
+              {/* Left Stage */}
+              <rect x="20" y="38" width="154" height="132" rx="7" fill="#eff6ff" stroke="#2563eb" strokeWidth="2" />
+              <text x="97" y="66" textAnchor="middle" fill="#1e3a8a" fontSize="11" fontWeight="900">
+                {flow.step1Title}
+              </text>
+              <rect x="30" y="82" width="134" height="28" rx="4" fill="#ffffff" stroke="#2563eb" />
+              <text x="97" y="100" textAnchor="middle" fill="#0f172a" fontSize="9" fontWeight="800" fontFamily="ui-monospace, monospace">
+                {flow.step1Code}
+              </text>
+              <text x="97" y="140" textAnchor="middle" fill="#334155" fontSize="9" fontWeight="700">
+                {flow.step1Sub}
+              </text>
+
+              {/* Center Guard / Logic */}
+              <rect x="234" y="30" width="194" height="148" rx="7" fill="#fadd7c" stroke="var(--ink)" strokeWidth="2" />
+              <text x="331" y="56" textAnchor="middle" fill="#111" fontSize="11" fontWeight="900">
+                {flow.step2Title}
+              </text>
+              <rect x="246" y="70" width="170" height="34" rx="4" fill="#fa9387" stroke="#111" strokeWidth="1.5" />
+              <text x="331" y="91" textAnchor="middle" fill="#111" fontSize="9" fontWeight="800" fontFamily="ui-monospace, monospace">
+                {flow.step2Top}
+              </text>
+              <rect x="246" y="114" width="170" height="34" rx="4" fill="#c9f07a" stroke="#111" strokeWidth="1.5" />
+              <text x="331" y="135" textAnchor="middle" fill="#111" fontSize="9" fontWeight="800" fontFamily="ui-monospace, monospace">
+                {flow.step2Bottom}
+              </text>
+
+              {/* Right Result Stage */}
+              <rect x="488" y="38" width="170" height="132" rx="7" fill="#c9f07a" stroke="var(--ink)" strokeWidth="2" />
+              <text x="573" y="66" textAnchor="middle" fill="#111" fontSize="11" fontWeight="900">
+                {flow.step3Title}
+              </text>
+              <text x="573" y="100" textAnchor="middle" fill="#111" fontSize="10" fontWeight="800" fontFamily="ui-monospace, monospace">
+                {flow.step3Code}
+              </text>
+              <text x="573" y="132" textAnchor="middle" fill="#1f3509" fontSize="9.5" fontWeight="700">
+                {flow.step3Sub}
+              </text>
+
+              <path id={`api-1-${uid}-${nonce}`} d="M 174 104 L 228 104" stroke="#2563eb" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
+              <path id={`api-2-${uid}-${nonce}`} d="M 428 104 L 482 104" stroke="#12804a" strokeWidth="2.5" markerEnd={`url(#sh-arr-${uid})`} />
+
+              <circle r="6" fill="#2563eb" stroke="#111" strokeWidth="1.5">
+                <animateMotion dur="1.3s" repeatCount="indefinite">
+                  <mpath href={`#api-1-${uid}-${nonce}`} />
+                </animateMotion>
+              </circle>
+              <circle r="6" fill="#10b981" stroke="#111" strokeWidth="1.5">
+                <animateMotion dur="1.3s" repeatCount="indefinite">
+                  <mpath href={`#api-2-${uid}-${nonce}`} />
+                </animateMotion>
+              </circle>
+            </g>
           )}
         </svg>
       </div>
@@ -517,6 +636,8 @@ export function SuperHintModal({
   roleName,
   projectName,
   taskTitle,
+  calendarDay,
+  sprintNumber,
   activeSubItem,
   expectedResultExample,
 }: SuperHintModalProps) {
@@ -580,7 +701,14 @@ export function SuperHintModal({
         {/* Scrollable Modal Body */}
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
           {/* 1. Working Animation Showing Expected Behavior */}
-          <ExpectedOutcomeAnimation family={family} projectName={projectName} />
+          <ExpectedOutcomeAnimation
+            family={family}
+            projectName={projectName}
+            taskTitle={taskTitle}
+            calendarDay={calendarDay}
+            sprintNumber={sprintNumber}
+            roleId={roleId}
+          />
 
           {/* 2. Expected Result in Plain English */}
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 space-y-2.5">

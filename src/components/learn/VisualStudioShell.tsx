@@ -624,48 +624,62 @@ export function VisualStudioShell({
       sprintNumber={1}
     >
       <div className="space-y-4 min-w-0">
-        {/* Sticky Clean Studio Navigation Bar (Balanced 6x2 Track Grid + Clean Module/Topic Selectors) */}
-        <div className="sticky top-[56px] z-30 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)]/95 backdrop-blur-sm p-2.5 shadow-[var(--sh-sm)] space-y-2">
-          {/* Desktop/Tablet Uniform Aligned Track Grid */}
-          <div className="hidden md:grid md:grid-cols-4 xl:grid-cols-6 gap-1.5 w-full">
-            {VISUAL_TRACK_CATALOG.map((meta) => {
-              const active = meta.id === trackId;
-              const isLoading = loadingTrackId === meta.id;
-              return (
-                <button
-                  key={meta.id}
-                  type="button"
-                  onClick={() => handleSelectTrack(meta.id)}
-                  title={meta.tagline}
-                  className={`whitespace-nowrap inline-flex items-center justify-between gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
-                    active
-                      ? "bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
-                      : "bg-[var(--paper)] text-[var(--ink-2)] hover:bg-[var(--paper-2)]"
-                  }`}
-                >
-                  <span>
-                    {isLoading ? "Loading…" : TRACK_SHORT_LABELS[meta.id]}
-                  </span>
-                  <span
-                    className={`rounded px-1 font-mono text-[9.5px] font-black ${
+        {/* Sticky Clean Studio Navigation Bar (Clearly Divided: Select Tech -> Select Module & Lesson) */}
+        <div className="sticky top-[56px] z-30 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)]/95 backdrop-blur-sm p-2.5 shadow-[var(--sh-sm)] space-y-2.5">
+          {/* Section 1: Select Tech to Learn */}
+          <div className="rounded-[var(--r-sm)] border border-[var(--ink)]/20 bg-[var(--paper-2)]/70 p-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--line-soft)]">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#111]">
+                  Select Tech to Learn
+                </span>
+                <span className="hidden sm:inline text-[11px] font-semibold text-[var(--ink-2)]">
+                  Pick any language, database, web, DevOps or AI track
+                </span>
+              </div>
+              <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
+                Active: <strong className="text-[var(--ink)]">{TRACK_SHORT_LABELS[trackId]}</strong> ({activeMeta.lessonCount} lessons)
+              </span>
+            </div>
+
+            {/* Desktop/Tablet Uniform Aligned Track Grid */}
+            <div className="hidden md:grid md:grid-cols-4 xl:grid-cols-6 gap-1.5 w-full">
+              {VISUAL_TRACK_CATALOG.map((meta) => {
+                const active = meta.id === trackId;
+                const isLoading = loadingTrackId === meta.id;
+                return (
+                  <button
+                    key={meta.id}
+                    type="button"
+                    onClick={() => handleSelectTrack(meta.id)}
+                    title={meta.tagline}
+                    className={`whitespace-nowrap inline-flex items-center justify-between gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
                       active
-                        ? "bg-[#111]/10 text-[#111]"
-                        : "bg-[var(--surface)] text-[var(--ink-3)]"
+                        ? "bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
+                        : "bg-[var(--paper)] text-[var(--ink-2)] hover:bg-[var(--paper-2)]"
                     }`}
                   >
-                    {meta.lessonCount}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <span>
+                      {isLoading ? "Loading…" : TRACK_SHORT_LABELS[meta.id]}
+                    </span>
+                    <span
+                      className={`rounded px-1 font-mono text-[9.5px] font-black ${
+                        active
+                          ? "bg-[#111]/10 text-[#111]"
+                          : "bg-[var(--surface)] text-[var(--ink-3)]"
+                      }`}
+                    >
+                      {meta.lessonCount}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Sticky Module + Topic Dropdowns & Aligned Run Action */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center pt-0 md:pt-2 md:border-t md:border-[var(--line-soft)]">
             {/* Mobile Track Selector */}
-            <div className="md:hidden sm:col-span-4 min-w-0">
+            <div className="md:hidden min-w-0">
               <select
-                aria-label="Select track"
+                aria-label="Select tech to learn"
                 value={trackId}
                 onChange={(e) =>
                   handleSelectTrack(e.target.value as VisualTrackId)
@@ -674,11 +688,21 @@ export function VisualStudioShell({
               >
                 {VISUAL_TRACK_CATALOG.map((meta) => (
                   <option key={meta.id} value={meta.id}>
-                    {TRACK_SHORT_LABELS[meta.id]} ({meta.lessonCount})
+                    {TRACK_SHORT_LABELS[meta.id]} ({meta.lessonCount} lessons)
                   </option>
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* Section 2: Module + Topic Dropdowns & Course Actions */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between px-0.5">
+              <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                Choose Module &amp; Lesson
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
 
             {/* Module Dropdown */}
             <div className="sm:col-span-5 md:col-span-4 min-w-0">
@@ -740,6 +764,7 @@ export function VisualStudioShell({
                 <span>Cheatsheet</span>
               </Button>
             </div>
+          </div>
           </div>
         </div>
 

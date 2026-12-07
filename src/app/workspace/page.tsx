@@ -1156,6 +1156,11 @@ function StrictRoleDailyWorkspaceContent() {
                     <ExpectedOutcomeAnimation
                       family={getAnimFamily(progress.roleId)}
                       projectName={projectTrack.name}
+                      taskTitle={selectedTask.title}
+                      calendarDay={selectedTask.calendarDay}
+                      sprintNumber={progress.sprintNumber}
+                      roleId={progress.roleId}
+                      taskBullets={taskBullets}
                     />
                   )}
 
@@ -1336,6 +1341,8 @@ function StrictRoleDailyWorkspaceContent() {
         roleName={roleDef.name}
         projectName={projectTrack.name}
         taskTitle={selectedTask?.title ?? `Day ${dailyState.currentCalendarDay} Task`}
+        calendarDay={selectedTask?.calendarDay ?? dailyState.currentCalendarDay}
+        sprintNumber={progress.sprintNumber}
         activeSubItem={primarySubItem}
         expectedResultExample={expectedResultText}
       />

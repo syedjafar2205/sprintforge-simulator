@@ -62,8 +62,10 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(d2Btn).toBeEnabled();
   await d1Btn.click();
   await expect(page.locator("body")).toContainText("Calendar Day 1 / 14");
+  await expect(page.locator("body")).toContainText(/Live Preview · S\d+ · Day 1/i);
   await d2Btn.click();
   await expect(page.locator("body")).toContainText("Calendar Day 2 / 14");
+  await expect(page.locator("body")).toContainText(/Live Preview · S\d+ · Day 2/i);
 
   // Clean workspace task structure: side-by-side preview + 4 bullets next to solution editor
   await expect(page.locator("body")).toContainText("What You Need to Do");
@@ -142,8 +144,9 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
 
-  // Visual Learning Hub applied tracks render animated SVG nodes + beginner plain-English explanations cleanly
+  // Visual Learning Hub applied tracks render "Select Tech to Learn", animated SVG nodes + beginner explanations cleanly
   await page.goto("/learn?track=backend");
+  await expect(page.locator("body")).toContainText("Select Tech to Learn");
   await expect(page.locator("body")).toContainText("Simple Idea");
   await expect(page.locator("body")).toContainText("Beginner Plain-English Words");
   for (const rx of [/^HTML & CSS/i, /^Backend APIs/i, /^JS & React/i, /^Git & GitHub/i, /^QA & Security/i, /^DevOps/i, /^ML\b/i, /^LLMs\b/i]) {

@@ -143,6 +143,18 @@ export function MonacoCodeEditor({
           onMount={(editor, monaco) => {
             editorRef.current = editor;
             monacoRef.current = monaco;
+            try {
+              monaco.languages?.typescript?.typescriptDefaults?.setDiagnosticsOptions({
+                noSemanticValidation: true,
+                noSuggestionDiagnostics: true,
+              });
+              monaco.languages?.typescript?.javascriptDefaults?.setDiagnosticsOptions({
+                noSemanticValidation: true,
+                noSuggestionDiagnostics: true,
+              });
+            } catch {
+              // ignore non-TS language worker init errors
+            }
             setMonacoReady(true);
             if (onRun) {
               editor.addCommand(

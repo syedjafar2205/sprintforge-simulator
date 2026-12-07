@@ -5,6 +5,7 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   flushPendingPgWrites,
   getStudentDailyWorkspace,
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedGet = enforceStudentPlanAccess(session);
+  if (blockedGet) return blockedGet;
   return NextResponse.json({
     scores: listStudentInterviewScores(session.id),
   });
@@ -43,6 +46,8 @@ export async function POST(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedPost = enforceStudentPlanAccess(session);
+  if (blockedPost) return blockedPost;
   try {
     const parsedReq = await parseBoundedJson<{
       taskTitle?: string;

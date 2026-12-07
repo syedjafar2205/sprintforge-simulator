@@ -56,6 +56,9 @@ export interface UserPlanStatus {
   canAccessAllProjects: boolean;
   canUseMultiFileStudio: boolean;
   canUseQualityDashboard: boolean;
+  planSelectionPending: boolean;
+  freeTrialUsed: boolean;
+  eligibleForFreeTrial: boolean;
   trialDaysLeft: number;
   trialExpired: boolean;
   trialEndsAt?: string;
@@ -65,7 +68,14 @@ export interface UserPlanStatus {
 export function getUserPlanStatus(
   user: Pick<
     User,
-    "userType" | "institutionId" | "isSandboxTester" | "isDemoAdvanceEnabled" | "planTier" | "trialEndsAt"
+    | "userType"
+    | "institutionId"
+    | "isSandboxTester"
+    | "isDemoAdvanceEnabled"
+    | "planTier"
+    | "planSelectionPending"
+    | "freeTrialUsed"
+    | "trialEndsAt"
   > | null | undefined,
   now: Date = new Date()
 ): UserPlanStatus {
@@ -78,6 +88,9 @@ export function getUserPlanStatus(
       canAccessAllProjects: false,
       canUseMultiFileStudio: false,
       canUseQualityDashboard: false,
+      planSelectionPending: false,
+      freeTrialUsed: false,
+      eligibleForFreeTrial: true,
       trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
       trialExpired: false,
       badgeLabel: "Free Starter (5 Days)",
@@ -93,6 +106,9 @@ export function getUserPlanStatus(
       canAccessAllProjects: true,
       canUseMultiFileStudio: true,
       canUseQualityDashboard: true,
+      planSelectionPending: false,
+      freeTrialUsed: Boolean(user.freeTrialUsed),
+      eligibleForFreeTrial: false,
       trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
       trialExpired: false,
       badgeLabel: "Demo Full Preview",
@@ -113,6 +129,9 @@ export function getUserPlanStatus(
       canAccessAllProjects: true,
       canUseMultiFileStudio: true,
       canUseQualityDashboard: true,
+      planSelectionPending: false,
+      freeTrialUsed: Boolean(user.freeTrialUsed),
+      eligibleForFreeTrial: false,
       trialDaysLeft: 0,
       trialExpired: false,
       badgeLabel: user.planTier === "pro" ? "Pro · ₹199/mo" : "Campus License",
@@ -120,7 +139,30 @@ export function getUserPlanStatus(
   }
 
   if (user.planTier === "free_trial") {
-    const endMs = user.trialEndsAt ? Date.parse(user.trialEndsAt) : now.getTime() + FREE_STARTER_TRIAL_DAYS * 86_400_000;
+    const planSelectionPending = Boolean(user.planSelectionPending);
+    const hasUsedTrialFlag = Boolean(user.freeTrialUsed || !planSelectionPending);
+    if (planSelectionPending) {
+      return {
+        tier: "free_trial",
+        hasProAccess: false,
+        canUseVisualHub: false,
+        canUseExamsAndQuestions: false,
+        canAccessAllProjects: false,
+        canUseMultiFileStudio: false,
+        canUseQualityDashboard: false,
+        planSelectionPending: true,
+        freeTrialUsed: hasUsedTrialFlag,
+        eligibleForFreeTrial: !hasUsedTrialFlag,
+        trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
+        trialExpired: false,
+        trialEndsAt: user.trialEndsAt,
+        badgeLabel: "Choose Plan to Start",
+      };
+    }
+
+    const endMs = user.trialEndsAt
+      ? Date.parse(user.trialEndsAt)
+      : now.getTime() + FREE_STARTER_TRIAL_DAYS * 86_400_000;
     const diffMs = endMs - now.getTime();
     const trialExpired = diffMs <= 0;
     const trialDaysLeft = trialExpired ? 0 : Math.max(1, Math.ceil(diffMs / 86_400_000));
@@ -132,6 +174,9 @@ export function getUserPlanStatus(
       canAccessAllProjects: false,
       canUseMultiFileStudio: false,
       canUseQualityDashboard: false,
+      planSelectionPending: false,
+      freeTrialUsed: true,
+      eligibleForFreeTrial: false,
       trialDaysLeft,
       trialExpired,
       trialEndsAt: user.trialEndsAt,
@@ -149,6 +194,9 @@ export function getUserPlanStatus(
     canAccessAllProjects: true,
     canUseMultiFileStudio: true,
     canUseQualityDashboard: true,
+    planSelectionPending: false,
+    freeTrialUsed: Boolean(user.freeTrialUsed),
+    eligibleForFreeTrial: false,
     trialDaysLeft: 0,
     trialExpired: false,
     badgeLabel: "Active Access",

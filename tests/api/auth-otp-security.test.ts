@@ -4,8 +4,13 @@ import { GET as getDaily, POST as postDaily } from "../../src/app/api/daily/rout
 import { GET as getGroups, POST as postGroups } from "../../src/app/api/groups/route";
 import { GET as getInstitute, POST as postInstitute } from "../../src/app/api/institute/route";
 import { GET as getAdmin, POST as postAdmin } from "../../src/app/api/admin/route";
+import { GET as getPricing, POST as postPricing } from "../../src/app/api/pricing/route";
 import { GET as getRecruiter, PATCH as patchRecruiter } from "../../src/app/api/recruiter/route";
+import { GET as getSprints, POST as postSprints } from "../../src/app/api/sprints/route";
+import { GET as getToolsState, POST as postToolsState } from "../../src/app/api/tools/state/route";
 import { POST as postSql } from "../../src/app/api/tools/sql/route";
+import { POST as postWorkspaceChat } from "../../src/app/api/workspace/chat/route";
+import { GET as getWorkspaceInterview } from "../../src/app/api/workspace/interview/route";
 import { POST as postWebhook } from "../../src/app/api/webhooks/github/route";
 import { issuePersistedOtp } from "../../src/repositories/auth-state";
 import { signSessionToken } from "../../src/domain/security";
@@ -316,5 +321,109 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
     );
     expect(okRefresh.status).toBe(200);
     expect(okRefresh.headers.get("set-cookie")).toContain("roleloop_session=");
+  });
+
+  it("enforces mandatory post-registration pricing gate, blocks protected student APIs (402), and allows 1-time 5-day free trial only once", async () => {
+    const email = `gate_e2e_${Date.now()}@gmail.com`;
+
+    // Unauthenticated activation attempt fails 401
+    const unauthTrial = await postPricing(
+      jsonReq("http://localhost/api/pricing", { action: "activate_free_trial" })
+    );
+    expect(unauthTrial.status).toBe(401);
+
+    // Register Individual Learner with verified OTP
+    const otpRes = await postAuth(
+      jsonReq("http://localhost/api/auth", { action: "send_register_otp", email })
+    );
+    const otpJson = (await otpRes.json()) as { devPreviewCode: string };
+
+    const regRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "register_student",
+        name: "Kiran Verma",
+        email,
+        otp: otpJson.devPreviewCode,
+        password: "StrongPass99",
+        isIndividualLearner: true,
+      })
+    );
+    expect(regRes.status).toBe(201);
+    const regJson = (await regRes.json()) as {
+      ok: boolean;
+      requirePlanSelection?: boolean;
+    };
+    expect(regJson.requirePlanSelection).toBe(true);
+
+    const regCookieHeader = regRes.headers.get("set-cookie") ?? "";
+    expect(regCookieHeader).toContain("roleloop_session=");
+    const regCookie = regCookieHeader.split(";")[0];
+
+    // Before picking a plan on /pricing, EVERY student API returns 402 PLAN_REQUIRED
+    const gatedResponses = await Promise.all([
+      getDaily(new Request("http://localhost/api/daily", { headers: { cookie: regCookie } })),
+      postDaily(jsonReq("http://localhost/api/daily", { textResponse: "test" }, regCookie)),
+      getToolsState(new Request("http://localhost/api/tools/state", { headers: { cookie: regCookie } })),
+      postToolsState(jsonReq("http://localhost/api/tools/state", { tool: "jira" }, regCookie)),
+      postSql(jsonReq("http://localhost/api/tools/sql", { sql: "SELECT 1" }, regCookie)),
+      postWorkspaceChat(jsonReq("http://localhost/api/workspace/chat", { message: "hi" }, regCookie)),
+      getWorkspaceInterview(
+        new Request("http://localhost/api/workspace/interview", { headers: { cookie: regCookie } })
+      ),
+      getSprints(new Request("http://localhost/api/sprints", { headers: { cookie: regCookie } })),
+      postSprints(jsonReq("http://localhost/api/sprints", { title: "x" }, regCookie)),
+      postGroups(jsonReq("http://localhost/api/groups", { action: "create", name: "Test" }, regCookie)),
+    ]);
+
+    for (const res of gatedResponses) {
+      expect(res.status).toBe(402);
+    }
+
+    // Check pricing GET status before trial activation
+    const pricingBefore = await getPricing(
+      new Request("http://localhost/api/pricing", { headers: { cookie: regCookie } })
+    );
+    expect(pricingBefore.status).toBe(200);
+    const beforeJson = (await pricingBefore.json()) as {
+      planStatus?: {
+        planSelectionPending: boolean;
+        freeTrialUsed: boolean;
+        eligibleForFreeTrial: boolean;
+      };
+    };
+    expect(beforeJson.planStatus?.planSelectionPending).toBe(true);
+    expect(beforeJson.planStatus?.freeTrialUsed).toBe(false);
+    expect(beforeJson.planStatus?.eligibleForFreeTrial).toBe(true);
+
+    // Activate 1-time 5-day Free Trial -> unlocks /api/daily
+    const trialRes = await postPricing(
+      jsonReq("http://localhost/api/pricing", { action: "activate_free_trial" }, regCookie)
+    );
+    expect(trialRes.status).toBe(200);
+
+    const dailyUnlocked = await getDaily(
+      new Request("http://localhost/api/daily", { headers: { cookie: regCookie } })
+    );
+    expect(dailyUnlocked.status).toBe(200);
+
+    // Repeat Free Trial activation MUST be rejected permanently (not eligible for ₹0 again)
+    const repeatTrial = await postPricing(
+      jsonReq("http://localhost/api/pricing", { action: "activate_free_trial" }, regCookie)
+    );
+    expect(repeatTrial.status).toBe(403);
+
+    const pricingAfter = await getPricing(
+      new Request("http://localhost/api/pricing", { headers: { cookie: regCookie } })
+    );
+    const afterJson = (await pricingAfter.json()) as {
+      planStatus?: {
+        planSelectionPending: boolean;
+        freeTrialUsed: boolean;
+        eligibleForFreeTrial: boolean;
+      };
+    };
+    expect(afterJson.planStatus?.planSelectionPending).toBe(false);
+    expect(afterJson.planStatus?.freeTrialUsed).toBe(true);
+    expect(afterJson.planStatus?.eligibleForFreeTrial).toBe(false);
   });
 });

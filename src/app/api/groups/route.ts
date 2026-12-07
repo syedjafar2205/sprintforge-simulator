@@ -8,6 +8,7 @@ import {
   sanitizeText,
 } from "../../../domain/security";
 import type { RoleId, User } from "../../../domain/types";
+import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
   canSessionAccessGroupTarget,
   createGroup,
@@ -120,6 +121,9 @@ export async function POST(request: Request) {
       { status: 429 }
     );
   }
+  await hydrateStoreFromPostgres();
+  const blockedPost = enforceStudentPlanAccess(session);
+  if (blockedPost) return blockedPost;
   try {
     const parsedReq = await parseBoundedJson<{
       action: "create" | "join" | "join_by_invite";

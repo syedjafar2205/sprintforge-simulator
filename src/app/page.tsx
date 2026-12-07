@@ -35,6 +35,7 @@ import {
   Mark,
   ThemeToggle,
 } from "../components/roleloop/ui";
+import { getUserPlanStatus } from "../domain/plans";
 import { ROLE_CATALOG } from "../domain/roles";
 import type { Group, Institution, QualityGateReport, RoleId, User } from "../domain/types";
 
@@ -417,6 +418,18 @@ export default function LobbyPage() {
       setRegisterOtpMessage(null);
       setRegisterDevPreviewOtp(null);
       setRegisterOtpCooldown(0);
+      if (data.user) {
+        localStorage.setItem("roleloop_user", JSON.stringify(data.user));
+        localStorage.setItem("roleloop_last_active", String(Date.now()));
+        window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+        setCurrentUser(data.user);
+        const st = getUserPlanStatus(data.user);
+        if (st.planSelectionPending || st.trialExpired) {
+          router.push("/pricing?onboarding=1");
+          setAuthBusy(null);
+          return;
+        }
+      }
       setRegisterSuccessNotice(
         `Email verified & account registered for ${cleanEmail}! Log in below with your email and password.`
       );
@@ -497,6 +510,12 @@ export default function LobbyPage() {
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
       if (typeof window !== "undefined" && window.location.search.includes("login=")) {
         window.history.replaceState(null, "", "/");
+      }
+      const loginPlan = getUserPlanStatus(data.user);
+      if (loginPlan.planSelectionPending || loginPlan.trialExpired) {
+        router.push("/pricing?onboarding=1");
+        setAuthBusy(null);
+        return;
       }
       await loadGroups();
       setCurrentUser(data.user);
@@ -692,6 +711,12 @@ export default function LobbyPage() {
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
       if (typeof window !== "undefined" && window.location.search.includes("login=")) {
         window.history.replaceState(null, "", "/");
+      }
+      const loginPlan = getUserPlanStatus(data.user);
+      if (loginPlan.planSelectionPending || loginPlan.trialExpired) {
+        router.push("/pricing?onboarding=1");
+        setAuthBusy(null);
+        return;
       }
       await loadGroups();
       setCurrentUser(data.user);
@@ -2116,28 +2141,45 @@ export default function LobbyPage() {
         </Card>
         )}
 
-        {/* Team Workflow & Delivery Map Strip */}
-        <Card variant="flat" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <Label>How Your Simulated Company Works</Label>
-            <h2 className="headline text-xl">
-              Master one real IT role per project — automatic rotation across 14 roles
-            </h2>
-            <p className="text-xs text-[var(--ink-2)]">
-              Work inside Company Tools, test code, explain solutions in plain English, and automatically publish proof to your recruiter portfolio.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <Link href="/flow" className="btn press">
-              <GitBranch className="h-4 w-4" />
-              See All 14 Team Roles
+        {/* Balanced Team Overview Footer Card */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch pt-1">
+          <Card variant="flat" className="md:col-span-8 p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-1">
+              <Label>How Your Simulated Company Works</Label>
+              <h2 className="headline text-lg sm:text-xl">
+                Rotate across 14 real IT jobs — one project &amp; sprint at a time
+              </h2>
+              <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                Practice inside Jira, GitHub PRs, SQL Studio, Figma &amp; Sentry, verify solutions with real tests, and build recruiter proof automatically.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/flow" className="btn press !h-8 text-xs">
+                <GitBranch className="h-3.5 w-3.5" />
+                See All 14 Roles
+              </Link>
+              <Link href="/workspace" className="btn btn-primary press !h-8 text-xs">
+                Open My Role Workspace
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </Card>
+
+          <Card variant="flat" className="md:col-span-4 p-4 flex flex-col justify-between gap-3 bg-[var(--paper-2)]">
+            <div className="space-y-1">
+              <Label>Plan &amp; Billing</Label>
+              <p className="font-extrabold text-sm">
+                {getUserPlanStatus(currentUser).badgeLabel}
+              </p>
+              <p className="text-xs text-[var(--ink-2)]">
+                Manage your trial, upgrade to RoleLoop Pro, or check active limits.
+              </p>
+            </div>
+            <Link href="/pricing" className="btn press !h-8 text-xs justify-center">
+              Manage Plan &amp; Billing &rarr;
             </Link>
-            <Link href="/workspace" className="btn btn-primary press">
-              Open My Role Workspace
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </Card>
+          </Card>
+        </div>
       </div>
     </AppShell>
   );

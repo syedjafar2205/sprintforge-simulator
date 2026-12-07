@@ -407,7 +407,7 @@ export function evaluateDailyTaskItem(params: {
   const nonsenseReason = detectNonsenseSubmission(text);
   if (nonsenseReason) {
     errors.push(nonsenseReason);
-    suggestions.push("Click Super Hint or See Expected Result to understand the goal, then type your own answer.");
+    suggestions.push("Click Super Hint to inspect step-by-step guidance, then write your own solution below.");
   }
 
   if (!nonsenseReason) {

@@ -6,6 +6,7 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
   canSessionAccessGroupTarget,
   closeActiveSprint,
@@ -22,6 +23,8 @@ export async function GET(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  const blockedGet = enforceStudentPlanAccess(session);
+  if (blockedGet) return blockedGet;
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId") ?? "group-alpha";
   const caller =
@@ -66,6 +69,8 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  const blockedPost = enforceStudentPlanAccess(session);
+  if (blockedPost) return blockedPost;
   if (!checkRateLimit(`sprints-post:${session.id}`, 60, 60_000)) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },

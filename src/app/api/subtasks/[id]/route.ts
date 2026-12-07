@@ -8,6 +8,7 @@ import {
   sanitizeText,
 } from "../../../../domain/security";
 import type { ArtifactType, CiStatus } from "../../../../domain/types";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   addMentorFeedback,
   approveSubtaskPeerReview,
@@ -73,6 +74,8 @@ export async function POST(
     if (!scopedOk) {
       await hydrateStoreFromPostgres();
     }
+    const blocked = enforceStudentPlanAccess(session);
+    if (blocked) return blocked;
 
     const actorId = session.id;
     const accessTarget =

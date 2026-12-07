@@ -67,6 +67,10 @@ export default function SprintDeliveryFlowPage() {
           window.location.href = "/?login=required";
           return null;
         }
+        if (r.status === 402) {
+          window.location.href = "/pricing";
+          return null;
+        }
         if (!r.ok) {
           throw new Error(`HTTP ${r.status}`);
         }
@@ -181,74 +185,53 @@ export default function SprintDeliveryFlowPage() {
       portfolioUsername={data.user.githubUsername}
     >
       <div className="space-y-4">
-        {/* Clean Compact Delivery Header */}
-        <Card variant="accent" accentColor="mint" className="p-3.5 sm:p-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <Mark color="surface">
-                Project {data.progress.projectNumber}/100 · Sprint {data.progress.sprintNumber}/5
-              </Mark>
+        {/* Clean Minimalist Delivery Header */}
+        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold text-[var(--ink-2)]">
+              <span>Project {data.progress.projectNumber}/100 · Sprint {data.progress.sprintNumber}/5</span>
+              <span>·</span>
               <Mark color="yellow">
-                Step {studentStep.stepNumber}/14: {studentStep.roleDef.name}
+                Your Seat: Step {studentStep.stepNumber}/14 ({studentStep.roleDef.name})
               </Mark>
               {liveArtifactsCount > 0 && (
-                <Mark color="surface">
+                <Mark color="mint">
                   Live Evidence: {liveArtifactsCount}/14
                 </Mark>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={viewMode === "pipeline" ? "primary" : "default"}
-                onClick={() => setViewMode("pipeline")}
-                className="!h-8 text-xs"
-              >
-                <GitBranch className="h-3.5 w-3.5 shrink-0" />
-                Sprint Pipeline
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={viewMode === "roles" ? "primary" : "default"}
-                onClick={() => setViewMode("roles")}
-                className="!h-8 text-xs"
-              >
-                <Briefcase className="h-3.5 w-3.5 shrink-0" />
-                14 Roles Guide
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={viewMode === "products" ? "primary" : "default"}
-                onClick={() => setViewMode("products")}
-                className="!h-8 text-xs"
-              >
-                <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                10 Products
-              </Button>
-              <BackButton fallbackHref="/workspace" label="Back to Work" variant="default" />
-            </div>
-          </div>
-          <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-            <GitBranch className="h-5 w-5 shrink-0" />
-            <span>
+            <h1 className="headline text-lg sm:text-xl flex items-center gap-2">
+              <GitBranch className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
+              <span>
+                {viewMode === "roles"
+                  ? "All 14 IT Company Roles · What Each Job Does"
+                  : viewMode === "products"
+                    ? "10 Real Company Products · Basic to Advanced Guide"
+                    : `How ${activeProductGuide.name} Ships Through All 14 Roles`}
+              </span>
+            </h1>
+            <p className="text-xs text-[var(--ink-2)] max-w-3xl">
               {viewMode === "roles"
-                ? "All 14 IT Company Roles · What Each Job Does"
+                ? "See what every role owns day-to-day in a real software team."
                 : viewMode === "products"
-                  ? "10 Real Company Products · Basic to Advanced Guide"
-                  : `How ${activeProductGuide.name} Ships Through All 14 Roles`}
-            </span>
-          </h1>
-          <p className="text-xs text-[var(--ink-2)]">
-            {viewMode === "roles"
-              ? "See what every role owns day-to-day in a real software team."
-              : viewMode === "products"
-                ? "Plain-English guide to all 10 products built across Projects 1–100."
-                : `${activeProductGuide.simpleSummary} Users: ${activeProductGuide.whoUsesIt}`}
-          </p>
-        </Card>
+                  ? "Plain-English guide to all 10 products built across Projects 1–100."
+                  : activeProductGuide.simpleSummary}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              aria-label="Delivery flow view"
+              value={viewMode}
+              onChange={(e) => setViewMode(e.target.value as "pipeline" | "roles" | "products")}
+              className="h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+            >
+              <option value="pipeline">Sprint Pipeline (14 Steps)</option>
+              <option value="roles">14 Roles Guide</option>
+              <option value="products">10 Real Products</option>
+            </select>
+            <BackButton fallbackHref="/workspace" label="Back to Work" variant="default" />
+          </div>
+        </div>
 
         {viewMode === "products" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -437,87 +420,84 @@ export default function SprintDeliveryFlowPage() {
         })() : (
         <>
 
-        {/* Sticky Stage Filter, Product Switcher & Walkthrough Controls */}
-        <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
-          <Card variant="flat" className="p-2 sm:p-2.5 bg-[var(--surface)] shadow-[var(--sh-sm)] space-y-2">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-              <Button
-                size="sm"
-                variant={stageFilter === 0 ? "primary" : "default"}
-                onClick={() => setStageFilter(0)}
-                className="justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
+        {/* Minimal Non-Overlapping Product & Stage Filter Toolbar */}
+        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink-2)]">
+              <span>Product</span>
+              <select
+                aria-label="Switch company product to preview"
+                value={activeProductGuide.id}
+                onChange={(e) => setPreviewProductId(e.target.value)}
+                className="h-7 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2 text-[11px] font-extrabold text-[var(--ink)]"
               >
-                All 14 Steps
-              </Button>
-              {SPRINT_FLOW_STAGES.map((st) => (
-                <Button
-                  key={st.stageNumber}
-                  size="sm"
-                  variant={stageFilter === st.stageNumber ? "primary" : "default"}
-                  onClick={() => {
-                    setStageFilter(st.stageNumber);
-                    const firstInStage = steps.find((s) => s.stageNumber === st.stageNumber);
+                {PRODUCT_CATALOG_GUIDES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink-2)]">
+              <span>Stage</span>
+              <select
+                aria-label="Filter delivery stage"
+                value={stageFilter}
+                onChange={(e) => {
+                  const val = Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5;
+                  setStageFilter(val);
+                  if (val > 0) {
+                    const firstInStage = steps.find((s) => s.stageNumber === val);
                     if (firstInStage) setSelectedRoleId(firstInStage.roleId);
-                  }}
-                  className="justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
-                >
-                  {st.shortLabel}
-                </Button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)] text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Switch company product to preview"
-                  value={activeProductGuide.id}
-                  onChange={(e) => setPreviewProductId(e.target.value)}
-                  className="h-7 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2 text-[11px] font-extrabold text-[var(--ink)]"
-                >
-                  {PRODUCT_CATALOG_GUIDES.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <span className="font-mono font-bold text-[11px] text-[var(--ink-2)]">
-                  Step {activeStep.stepNumber}/14: <strong>{activeStep.roleDef.name}</strong>
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setStageFilter(0);
-                    setSelectedRoleId(studentStep.roleId);
-                  }}
-                  className="!h-7 !px-2 text-[11px]"
-                >
-                  My Seat ({studentStep.stepNumber})
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={activeStep.stepNumber <= 1}
-                  onClick={() => stepRelative(-1)}
-                  className="!h-7 !px-2 text-[11px]"
-                  aria-label="Previous role step"
-                >
-                  <ArrowLeft className="h-3 w-3" />
-                  Prev
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={activeStep.stepNumber >= 14}
-                  onClick={() => stepRelative(1)}
-                  className="!h-7 !px-2 text-[11px]"
-                  aria-label="Next role step"
-                >
-                  Next
-                  <ArrowRight className="h-3 w-3" />
-                </Button>
-              </div>
-            </div>
-          </Card>
+                  }
+                }}
+                className="h-7 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2 text-[11px] font-extrabold text-[var(--ink)]"
+              >
+                <option value={0}>All 14 Steps</option>
+                {SPRINT_FLOW_STAGES.map((st) => (
+                  <option key={st.stageNumber} value={st.stageNumber}>
+                    {st.shortLabel}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="font-mono font-bold text-[11px] text-[var(--ink-2)]">
+              Step {activeStep.stepNumber}/14: <strong>{activeStep.roleDef.name}</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              onClick={() => {
+                setStageFilter(0);
+                setSelectedRoleId(studentStep.roleId);
+              }}
+              className="!h-7 !px-2 text-[11px]"
+            >
+              My Seat ({studentStep.stepNumber})
+            </Button>
+            <Button
+              size="sm"
+              disabled={activeStep.stepNumber <= 1}
+              onClick={() => stepRelative(-1)}
+              className="!h-7 !px-2 text-[11px]"
+              aria-label="Previous role step"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              Prev
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={activeStep.stepNumber >= 14}
+              onClick={() => stepRelative(1)}
+              className="!h-7 !px-2 text-[11px]"
+              aria-label="Next role step"
+            >
+              Next
+              <ArrowRight className="h-3 w-3" />
+            </Button>
+          </div>
         </div>
 
         {/* Interactive 5-Stage Visual SDLC Architecture Blueprint */}
@@ -619,7 +599,7 @@ export default function SprintDeliveryFlowPage() {
           </div>
 
           {/* Right Handoff Inspector */}
-          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[160px] space-y-4">
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[76px] space-y-4">
             <Card
               variant="accent"
               accentColor={activeStep.relationToStudent === "current" ? "yellow" : "surface"}

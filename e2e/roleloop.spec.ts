@@ -94,17 +94,11 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   const refreshedTs = await page.evaluate(() => Number(localStorage.getItem("roleloop_last_active") || "0"));
   expect(Date.now() - refreshedTs).toBeLessThan(10_000);
 
-  // Evaluation gate: fail without % score + Expected Result Guide popup with Copy button
+  // Evaluation gate: fail without % score + Super Hint (See Expected Result removed per minimalist workspace design)
+  await expect(page.getByRole("button", { name: /See Expected Result/i })).toHaveCount(0);
   await page.getByRole("button", { name: /^Submit Work$/i }).click();
   await expect(page.locator("body")).toContainText("Expected Result Not Matching");
   await expect(page.locator("body")).not.toContainText("Not Matched With Expected Result (");
-  await page.getByRole("button", { name: /^See Expected Result$/i }).click();
-  const expectedDialog = page.getByRole("dialog", { name: /Expected Result Reference/i });
-  await expect(expectedDialog).toBeVisible();
-  await expect(page.getByRole("button", { name: /Copy Expected Result/i })).toBeVisible();
-  const expectedResultText = await expectedDialog.locator("pre").innerText();
-  expect(expectedResultText.trim().length).toBeGreaterThan(25);
-  await expectedDialog.getByRole("button", { name: /^Close$/i }).click();
 
   await page.getByRole("button", { name: /Super Hint/i }).click();
   await expect(page.locator("body")).toContainText("Expected Result Example");
@@ -127,9 +121,11 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   });
   await expect(page.locator("body")).not.toContainText(/Copy & paste is disabled/i);
 
-  // Desktop topbar has no project clutter & sidebar header toggle works
+  // Desktop topbar has no project clutter & sidebar header toggle + Account & Billing placement works
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
+  await expect(page.locator("aside")).toContainText("ACCOUNT & BILLING");
+  await expect(page.locator("aside")).toContainText("Plan & Billing");
   await page.getByRole("button", { name: "Hide menu" }).click();
   await page.getByRole("button", { name: "Show menu" }).click();
 
@@ -160,13 +156,14 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
 
-  // Visual Learning Hub applied tracks render "Select Tech to Learn", animated SVG nodes + beginner explanations cleanly
+  // Visual Learning Hub renders clean non-overlapping dropdown selectors, animated SVG nodes & beginner explanations
   await page.goto("/learn?track=backend");
   await expect(page.locator("body")).toContainText("Select Tech to Learn");
   await expect(page.locator("body")).toContainText("Simple Idea");
   await expect(page.locator("body")).toContainText("Beginner Plain-English Words");
-  for (const rx of [/^HTML & CSS/i, /^Backend APIs/i, /^JS & React/i, /^Git & GitHub/i, /^QA & Security/i, /^DevOps/i, /^ML\b/i, /^LLMs\b/i]) {
-    await page.getByRole("button", { name: rx }).click();
+  const trackSelect = page.getByLabel("Select tech to learn");
+  for (const trackValue of ["web", "backend", "js_react", "git", "qa_security", "devops", "ml", "llm"]) {
+    await trackSelect.selectOption(trackValue);
     await expect(page.locator(".pipe-node").first()).toBeVisible();
   }
 
@@ -179,9 +176,21 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
-  // VS Code Templates Hub (13 Templates + real mingo MongoDB WASM/JS pipeline execution)
+  // VS Code Templates Hub (13 Templates + real Node/Express TS execution + mingo MongoDB execution)
   await page.goto("/templates");
   await expect(page.locator("body")).toContainText("13 Instant Project Templates");
+  await page.getByRole("button", { name: /Launch Node\.js \/ Express REST API/i }).click();
+  await page.getByRole("button", { name: /Run in Browser/i }).click();
+  await expect(page.locator("body")).not.toContainText("Unexpected token");
+  await expect(page.locator("body")).toContainText(/POST happy|orders-api/i);
+  await page.getByRole("button", { name: /tests\/orders\.test\.ts/i }).click();
+  await page.getByRole("button", { name: /Run in Browser/i }).click();
+  await expect(page.locator("body")).not.toContainText("Unexpected token");
+  await expect(page.locator("body")).toContainText(/qty=2 valid:\s*true/i);
+  await page.getByRole("button", { name: /Send GET/i }).click();
+  await expect(page.locator("body")).toContainText("orders-api");
+
+  await page.getByRole("button", { name: /All 13 Templates/i }).click();
   await page.getByRole("button", { name: /Launch MongoDB NoSQL Sandbox/i }).click();
   await page.getByRole("button", { name: /Run Pipeline/i }).click();
   await expect(page.locator("body")).toContainText("Electronics");
@@ -231,28 +240,27 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
   await page.getByRole("button", { name: /Verify & Register Account/i }).click();
 
-  // Switches to Student Login where only email + password is required
-  await expect(page.locator("body")).toContainText(/Email verified & account registered/i);
-  await expect(page.getByLabel("Verification Code")).toHaveCount(0);
-  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
-  await page.getByRole("button", { name: /Login as Student/i }).click();
+  // Immediately routes newly registered Individual Learner to mandatory Pricing screen (402 guard active prior to choice)
+  await page.waitForURL(/\/pricing/);
+  const blockedDailyBeforePlan = await page.request.get("/api/daily");
+  expect(blockedDailyBeforePlan.status()).toBe(402);
 
-  // Student Login lands in Lobby (/), then opens My Role Workspace
-  await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
-  await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
+  // Choose 1-time 5-day Free Trial -> unlocks Lobby/Workspace
+  await page.getByRole("button", { name: /Activate 5-Day Free Trial/i }).click();
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
   await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
   await expect(page.locator("aside")).toContainText("LEARN & BUILD LABS");
+  await expect(page.locator("aside")).toContainText("ACCOUNT & BILLING");
+  await expect(page.getByRole("button", { name: /See Expected Result/i })).toHaveCount(0);
 
-  // Brand-new student has D1 enabled, D2/D3 strictly locked, and Expected Result submission passes!
+  // Brand-new student has D1 enabled, D2/D3 strictly locked, and Super Hint example submission passes!
   await expect(page.getByRole("button", { name: "D1", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "D2", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "D3", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: /^See Expected Result$/i }).click();
-  const freshExpectedDialog = page.getByRole("dialog", { name: /Expected Result Reference/i });
-  const freshExpectedText = await freshExpectedDialog.locator("pre").innerText();
-  await freshExpectedDialog.getByRole("button", { name: /^Close$/i }).click();
+  await page.getByRole("button", { name: /Super Hint/i }).click();
+  const freshExpectedText = await page.locator('[role="dialog"] pre').innerText();
+  await page.getByRole("button", { name: /Close Super Hint/i }).click();
   await page.locator("#daily-notes").fill(freshExpectedText);
   await page.getByRole("button", { name: /^Submit Work$/i }).click();
   await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
@@ -271,17 +279,26 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Use Free Browser IDE Consoles/i }).click();
   await expect(page.locator("body")).toContainText(/Run (Python 3\.12|JavaScript \/ TypeScript|Java 17)/i);
 
+  // Once Free Trial is claimed once, ₹0 Free Trial option is permanently blocked on /pricing
   await page.goto("/pricing");
-  await expect(page.locator("body")).toContainText(/Free Trial/i);
+  await expect(page.locator("body")).toContainText("Free Trial Already Used");
   await page.getByRole("button", { name: /Unlock Everything for ₹199\/mo/i }).click();
   await page.getByLabel(/UPI Transaction Ref/i).fill("UPI_E2E_199_TEST");
   await page.getByRole("button", { name: /Submit ₹199\/mo Activation Request/i }).click();
   await expect(page.locator("body")).toContainText("Pro Activation Request Submitted!");
   await page.getByRole("button", { name: /^Done$/i }).click();
-  await page.getByRole("link", { name: /Open Workspace/i }).click();
+  await page.getByRole("button", { name: /Go to My Role Workspace/i }).click();
   await page.waitForURL(/\/workspace/);
 
-  // Sign out & verify unauthenticated access is rejected cleanly
+  // Sign out, verify password-only student login lands cleanly in Lobby, then sign out again & verify 401/login guard
+  await page.getByRole("button", { name: /Sign Out/i }).click();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByLabel("Registered Student Email").fill(testEmail);
+  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByRole("button", { name: /Login as Student/i }).click();
+  await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
+
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page).toHaveURL("/");
   await page.goto("/workspace");

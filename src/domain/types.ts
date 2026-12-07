@@ -92,6 +92,8 @@ export interface User {
   academicStage?: "foundation" | "placement";
   preferredTechStack?: string;
   planTier?: "free_trial" | "pro";
+  planSelectionPending?: boolean;
+  freeTrialUsed?: boolean;
   trialStartedAt?: string;
   trialEndsAt?: string;
   proActivatedAt?: string;

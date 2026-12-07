@@ -17,22 +17,152 @@ export interface BrowserRunResult {
 }
 
 /**
- * Strips common lightweight TypeScript annotations so JS/TS snippets execute
- * directly inside browser Web Workers with zero transpiler install.
+ * Strips common TypeScript syntax (interfaces, type aliases, variable/param/return
+ * annotations, generic call args & `as Type` assertions) cleanly so browser Web Workers
+ * execute `.ts` / `.tsx` snippets without SyntaxErrors.
+ */
+/**
+ * Strips a single parameter's TypeScript `: Type` annotation (or `?: Type`)
+ * while preserving any `= defaultValue` initializer.
+ */
+function stripParamTypeAnnotation(rawParam: string): string {
+  // Handle destructured parameter annotation e.g. `{ a, b }: Props = {}`
+  let angleDepth = 0;
+  let braceDepth = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let quote: string | null = null;
+  let topColonIdx = -1;
+  let topEqIdx = -1;
+
+  for (let k = 0; k < rawParam.length; k++) {
+    const ch = rawParam[k];
+    if (quote) {
+      if (ch === "\\" && k + 1 < rawParam.length) { k++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
+    if (ch === "{") braceDepth++;
+    else if (ch === "}") braceDepth = Math.max(0, braceDepth - 1);
+    else if (ch === "(") parenDepth++;
+    else if (ch === ")") parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === "[") bracketDepth++;
+    else if (ch === "]") bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (ch === "<") angleDepth++;
+    else if (ch === ">" && rawParam[k - 1] !== "=") angleDepth = Math.max(0, angleDepth - 1);
+    else if (braceDepth === 0 && parenDepth === 0 && bracketDepth === 0 && angleDepth === 0) {
+      if (ch === ":" && topColonIdx === -1) topColonIdx = k;
+      else if (ch === "=" && rawParam[k + 1] !== ">" && topEqIdx === -1) { topEqIdx = k; break; }
+    }
+  }
+
+  if (topColonIdx === -1) return rawParam.replace(/\?\s*(=|$)/, "$1");
+  const lhs = rawParam.slice(0, topColonIdx).replace(/\?\s*$/, "");
+  const rhs = topEqIdx !== -1 ? " " + rawParam.slice(topEqIdx).trimStart() : "";
+  return `${lhs}${rhs}`;
+}
+
+function splitTopLevelParams(paramList: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let braceDepth = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let angleDepth = 0;
+  let quote: string | null = null;
+
+  for (let k = 0; k < paramList.length; k++) {
+    const ch = paramList[k];
+    if (quote) {
+      if (ch === "\\" && k + 1 < paramList.length) { k++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
+    if (ch === "{") braceDepth++;
+    else if (ch === "}") braceDepth = Math.max(0, braceDepth - 1);
+    else if (ch === "(") parenDepth++;
+    else if (ch === ")") parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === "[") bracketDepth++;
+    else if (ch === "]") bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (ch === "<") angleDepth++;
+    else if (ch === ">" && paramList[k - 1] !== "=") angleDepth = Math.max(0, angleDepth - 1);
+    else if (ch === "," && braceDepth === 0 && parenDepth === 0 && bracketDepth === 0 && angleDepth === 0) {
+      parts.push(paramList.slice(start, k));
+      start = k + 1;
+    }
+  }
+  parts.push(paramList.slice(start));
+  return parts;
+}
+
+/**
+ * Strips common TypeScript syntax (interfaces, type aliases, variable/param/return
+ * annotations, generic call args & `as Type` assertions) cleanly without touching
+ * JS object literals like `{ ok: true }` so Web Workers execute `.ts` files error-free.
  */
 export function stripLightweightTypeScript(code: string): string {
-  return code
+  // 1. Remove block `interface Foo { ... }` and `export interface Foo { ... }`
+  let out = "";
+  let i = 0;
+  while (i < code.length) {
+    const slice = code.slice(i);
+    const ifMatch = slice.match(/^(?:^|\n)[ \t]*(?:export[ \t]+)?interface[ \t]+\w+(?:<[^>{]+>)?(?:[ \t]+extends[ \t]+[^>{]+)?[ \t]*\{/);
+    if (ifMatch && (i === 0 || code[i - 1] === "\n" || slice.startsWith("\n"))) {
+      let j = i + ifMatch[0].length;
+      let depth = 1;
+      let quote: string | null = null;
+      while (j < code.length && depth > 0) {
+        const ch = code[j];
+        if (quote) {
+          if (ch === "\\" && j + 1 < code.length) { j += 2; continue; }
+          if (ch === quote) quote = null;
+        } else {
+          if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+          else if (ch === "{") depth++;
+          else if (ch === "}") depth--;
+        }
+        j++;
+      }
+      if (ifMatch[0].startsWith("\n")) out += "\n";
+      i = j;
+      continue;
+    }
+    out += code[i];
+    i++;
+  }
+
+  let cleaned = out
     .replace(/^\s*import\s+.*?;?\s*$/gm, "")
-    .replace(/^\s*export\s+(interface|type)\s+[\s\S]*?(?:\n\}|;)\s*$/gm, "")
-    .replace(/^\s*(interface|type)\s+\w+[\s\S]*?(?:\n\}|;)\s*$/gm, "")
+    .replace(/^\s*(?:export\s+)?type\s+\w+(?:<[^>]+>)?\s*=[\s\S]*?;\s*$/gm, "")
     .replace(/\bexport\s+(async\s+)?function\b/g, "$1function")
-    .replace(/\bexport\s+(const|let|class)\b/g, "$1")
-    .replace(
-      /(\w+)\s*:\s*(Request|Response|string|number|boolean|unknown|any|void|never|Record<[^>{]+>|Array<[^>{]+>|\{[^}]*\})(\[\])?/g,
-      "$1"
-    )
-    .replace(/\)\s*:\s*(Promise<[^>{]+>|Response|string|number|boolean|unknown|any|void|Record<[^>{]+>|\{[^}]*\})(\s*\{)/g, ")$2")
-    .replace(/\s+as\s+(const|string|number|boolean|unknown|any|Record<[^>{]+>)/g, "");
+    .replace(/\bexport\s+(const|let|var|class)\b/g, "$1")
+    // Strip generics in constructor/hook calls e.g. `new Map<number, number>()` or `useState<TodoItem[]>(...)`
+    .replace(/(\b(?:useState|useMemo|useRef|new\s+Map|new\s+Set|new\s+Array))<[^>\n]+>(?=\()/g, "$1")
+    // Strip declaration variable type annotations ONLY (`const x: Type = ...`, never object literals)
+    .replace(/\b(const|let|var)[ \t]+([A-Za-z_$][\w$]*)[ \t]*:[ \t]*[^=;\n]+(?=[ \t]*=)/g, "$1 $2")
+    // Strip non-null assertions after calls/tokens e.g. `seen.get(need)!`
+    .replace(/([)\]\w$])!(?=[.,;\)\]\[]|\s*[+\-*/%,;)\]}])/g, "$1")
+    .replace(/\s+as\s+(?:const|string|number|boolean|unknown|any|Record<[^>{]+>|[A-Z]\w*(?:\[\])?)/g, "");
+
+  // Strip TS parameter types + return types safely ONLY inside function/arrow parameter signatures
+  cleaned = cleaned.replace(
+    /((?:\basync\s+)?\bfunction(?:\s+[A-Za-z_$][\w$]*)?\s*|(?:\basync\s+)?)\(([^()\n]*)\)(\s*:\s*(?:Promise<[^>{]+>|Record<[^>{]+>|Array<[^>{]+>|\[[^\]]+\](?:\s*\|\s*\[[^\]]*\])*|[^=>{}\n]+?))?(\s*(?:\{|=>))/g,
+    (full, prefix: string, params: string, _retType: string, tail: string) => {
+      // If no explicit `function` keyword AND tail is `{` (not `=>`), wait — exclude `if (...) {`, `for (...) {`, `while (...) {`, `catch (...) {`
+      if (!prefix.includes("function") && tail.trim() === "{") {
+        return full;
+      }
+      // Exclude `return (expr) =>`? Handled because `return` is not inside prefix unless followed by space, and `(params) =>` IS a function!
+      const strippedParams = params.trim()
+        ? splitTopLevelParams(params).map(stripParamTypeAnnotation).join(",")
+        : params;
+      return `${prefix}(${strippedParams})${tail}`;
+    }
+  );
+
+  return cleaned;
 }
 
 /**

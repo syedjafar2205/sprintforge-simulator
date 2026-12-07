@@ -5,6 +5,7 @@ import {
   readVerifiedSessionFromRequest,
 } from "../../../../domain/security";
 import { executeSandboxSql } from "../../../../domain/sql-sandbox";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   appendStudentSqlStatements,
   flushPendingPgWrites,
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
     if (!scopedOk) {
       await hydrateStoreFromPostgres();
     }
+    const blockedSql = enforceStudentPlanAccess(session);
+    if (blockedSql) return blockedSql;
   } else {
     await hydrateStoreFromPostgres();
   }

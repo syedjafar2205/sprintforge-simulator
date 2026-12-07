@@ -923,6 +923,11 @@ export function submitStudentDailyTask(
   const studentUser = state.users.find((u) => u.id === userId);
   if (studentUser) {
     const plan = getUserPlanStatus(studentUser);
+    if (plan.planSelectionPending) {
+      throw new Error(
+        "Please select your 1-time 5-day Free Starter or upgrade to RoleLoop Pro at /pricing first."
+      );
+    }
     if (plan.trialExpired) {
       throw new Error(
         "Your 5-day Free Starter trial has ended. Upgrade to RoleLoop Pro (₹199/mo) at /pricing to unlock all 100 projects, 414 Visual Lessons & 40 Exams."
@@ -1109,6 +1114,7 @@ export function registerStudent(input: {
   githubUsername?: string;
   password?: string;
   emailVerified?: boolean;
+  requirePlanSelection?: boolean;
 }): {
   user: User;
   institution: Institution;
@@ -1140,9 +1146,11 @@ export function registerStudent(input: {
       institution.code === "OPEN-COHORT" ||
       institution.id === "inst-open-cohort"
   );
-  const trialEndsIso = isFreeTrialSignup
-    ? new Date(Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000).toISOString()
-    : undefined;
+  const needsSelection = Boolean(isFreeTrialSignup && input.requirePlanSelection);
+  const trialEndsIso =
+    isFreeTrialSignup && !needsSelection
+      ? new Date(Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000).toISOString()
+      : undefined;
   const user: User = {
     id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
     name: cleanName,
@@ -1158,7 +1166,9 @@ export function registerStudent(input: {
     emailVerified: Boolean(input.emailVerified),
     emailVerifiedAt: input.emailVerified ? nowIso : undefined,
     planTier: isFreeTrialSignup ? "free_trial" : "pro",
-    trialStartedAt: isFreeTrialSignup ? nowIso : undefined,
+    planSelectionPending: needsSelection,
+    freeTrialUsed: isFreeTrialSignup ? !needsSelection : false,
+    trialStartedAt: isFreeTrialSignup && !needsSelection ? nowIso : undefined,
     trialEndsAt: trialEndsIso,
   };
   state.users.push(user);
@@ -2327,6 +2337,68 @@ export function getStudentPlanContext(userId?: string) {
   };
 }
 
+export function getStudentAccessGateError(
+  userId: string
+): { status: 402; error: string; code: "PLAN_REQUIRED" | "TRIAL_EXPIRED" } | null {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) return null;
+  const plan = getUserPlanStatus(user);
+  if (plan.planSelectionPending) {
+    return {
+      status: 402,
+      code: "PLAN_REQUIRED",
+      error: "Choose Free Starter (5 days, 1-time) or RoleLoop Pro at /pricing to continue.",
+    };
+  }
+  if (plan.trialExpired) {
+    return {
+      status: 402,
+      code: "TRIAL_EXPIRED",
+      error:
+        "Your 5-day Free Trial has ended. You are no longer eligible for ₹0 trial—upgrade to RoleLoop Pro (₹199/mo).",
+    };
+  }
+  return null;
+}
+
+export function activateStudentFreeTrial(userId: string): User {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId && u.userType === "student");
+  if (!user) {
+    throw new Error("Authenticated student account required to start Free Trial.");
+  }
+  const plan = getUserPlanStatus(user);
+  if (plan.hasProAccess && plan.tier === "pro") {
+    throw new Error("Your account already has active Pro or Campus access.");
+  }
+  if (plan.freeTrialUsed || plan.trialExpired || !plan.eligibleForFreeTrial) {
+    throw new Error(
+      "You have already used your one-time 5-day Free Trial and are not eligible for ₹0 again. Purchase RoleLoop Pro (₹199/mo)."
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+  user.planTier = "free_trial";
+  user.planSelectionPending = false;
+  user.freeTrialUsed = true;
+  user.trialStartedAt = nowIso;
+  user.trialEndsAt = new Date(
+    Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000
+  ).toISOString();
+
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
+  pushNotification(
+    user.id,
+    "5-Day Free Trial Activated",
+    "You have 5 days of Project 1 Starter access. Upgrade to RoleLoop Pro (₹199/mo) anytime for all 100 projects, 414 visual lessons & 40 coding exams."
+  );
+  persistState(state);
+  return user;
+}
+
 export function submitProUpgradeRequest(input: {
   userId?: string;
   name: string;
@@ -2391,6 +2463,7 @@ export function reviewProUpgradeRequest(
       state.users.find((u) => u.email.toLowerCase() === reqItem.email.toLowerCase());
     if (user) {
       user.planTier = "pro";
+      user.planSelectionPending = false;
       user.proActivatedAt = reqItem.reviewedAt;
       if (process.env.DATABASE_URL && !IS_TEST) {
         trackPgWrite(upsertNormalizedUser(user));

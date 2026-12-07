@@ -105,6 +105,10 @@ function TemplatesHubContent() {
     fetch("/api/daily")
       .then(async (res) => {
         if (!active) return;
+        if (res.status === 402) {
+          window.location.href = "/pricing";
+          return;
+        }
         if (res.ok) {
           const json = (await res.json()) as {
             user?: User;

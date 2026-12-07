@@ -317,7 +317,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "db/track_averages.sql",
         language: "sql",
-        content: `CREATE TABLE IF NOT EXISTS products (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  category TEXT NOT NULL,\n  stock INT NOT NULL,\n  price_paise INT NOT NULL\n);\n\nSELECT category, COUNT(*) AS item_count, AVG(price_paise) AS avg_price_paise\nFROM products\nGROUP BY category\nORDER BY item_count DESC;`,
+        content: `CREATE TABLE IF NOT EXISTS products (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  category TEXT NOT NULL,\n  stock INT NOT NULL,\n  price_paise INT NOT NULL\n);\n\nINSERT INTO products (id, title, category, stock, price_paise) VALUES\n  ('p1', 'Mechanical Keyboard', 'Peripherals', 12, 249900),\n  ('p2', 'USB-C Hub', 'Accessories', 4, 129900),\n  ('p3', 'IPS Monitor', 'Displays', 8, 1899900),\n  ('p4', 'Wireless Mouse', 'Peripherals', 19, 89900)\nON CONFLICT (id) DO NOTHING;\n\nSELECT category, COUNT(*) AS item_count, ROUND(AVG(price_paise)) AS avg_price_paise\nFROM products\nGROUP BY category\nORDER BY item_count DESC;`,
       },
       {
         path: "README.md",
@@ -592,7 +592,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "client/OrderBoard.tsx",
         language: "tsx",
-        content: `export function OrderBoard({ count }: { count: number }) {\n  return <button type="button">{count === 0 ? "No Orders" : count + " Active Orders"}</button>;\n}\n`,
+        content: `export function OrderBoard({ count }: { count: number }) {\n  return count === 0 ? "No Orders" : count + " Active Orders";\n}\n\nconsole.log("OrderBoard sample render ->", OrderBoard({ count: 3 }));\nconsole.log("Empty state ->", OrderBoard({ count: 0 }));\n`,
       },
       {
         path: "docker-compose.yml",

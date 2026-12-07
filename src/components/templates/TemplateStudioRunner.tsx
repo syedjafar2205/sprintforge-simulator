@@ -77,6 +77,7 @@ export function TemplateStudioRunner({
   });
   const [offlineNote, setOfflineNote] = useState("IndexedDB Ready");
   const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState(false);
   const [consoleOut, setConsoleOut] = useState<string>(
     `Template "${template.title}" ready (${template.specLabel}). Click Run to execute directly in-browser.`
   );
@@ -106,6 +107,7 @@ export function TemplateStudioRunner({
     const idx = template.files.findIndex((f) => f.path === template.defaultActiveFile);
     setActiveFileIdx(idx >= 0 ? idx : 0);
     setConsoleOut(`Loaded ${template.title}. Ready in <1s (${template.specLabel}).`);
+    setRunError(false);
     setPgRows(null);
     setCompiledHtmlPreview("");
     setCellOutputs({});
@@ -144,21 +146,44 @@ export function TemplateStudioRunner({
     });
   }
 
-  async function handleRunTemplate() {
-    const targetFile = resolveRunnableTemplateFile(template, files, activeFile) ?? activeFile;
+  async function transpileTsIfPossible(source: string): Promise<string> {
+    try {
+      const esbuild = await getEsbuildInitialized();
+      const res = await esbuild.transform(source, { loader: "ts" });
+      return res.code;
+    } catch {
+      return stripLightweightTypeScript(source);
+    }
+  }
+
+  async function handleRunTemplate(forceHttpRoute = false) {
+    const targetFile = forceHttpRoute
+      ? files.find((f) => f.path === "routes/orders.ts") ??
+        resolveRunnableTemplateFile(template, files, activeFile)
+      : template.engine === "node-rest" &&
+          activeFile &&
+          !activeFile.path.endsWith(".md") &&
+          !activeFile.path.endsWith(".json")
+        ? activeFile
+        : resolveRunnableTemplateFile(template, files, activeFile) ?? activeFile;
+
     if (!targetFile && template.engine !== "pyodide-notebook") return;
     setRunning(true);
+    setRunError(false);
     try {
       if (template.engine === "pyodide-notebook" && template.notebookCells) {
         const nextOutputs: Record<string, string> = {};
+        let anyErr = false;
         for (const cell of template.notebookCells) {
           if (cell.kind === "code") {
             const res = await runPythonInPyodide(cell.source);
             nextOutputs[cell.id] = res.output;
+            if (!res.ok) anyErr = true;
           }
         }
         setCellOutputs(nextOutputs);
-        setConsoleOut(`Executed ${Object.keys(nextOutputs).length} Jupyter Python cells cleanly.`);
+        setRunError(anyErr);
+        setConsoleOut(`Executed ${Object.keys(nextOutputs).length} Jupyter Python cells.`);
         return;
       }
 
@@ -173,7 +198,8 @@ export function TemplateStudioRunner({
             fileMap.set(normalized, f);
           }
 
-          const entryScript = `import React from "react";\nimport { mountRoot } from "react";\nimport * as AppMod from "./${targetFile.path}";\nconst Target = AppMod.App || AppMod.default;\nconst container = document.getElementById("root");\nif (container && Target) mountRoot(Target, container);\n`;
+          const appTarget = files.find((f) => f.path.endsWith("App.tsx")) ?? targetFile;
+          const entryScript = `import React from "react";\nimport { mountRoot } from "react";\nimport * as AppMod from "./${appTarget.path}";\nconst Target = AppMod.App || AppMod.default;\nconst container = document.getElementById("root");\nif (container && Target) mountRoot(Target, container);\n`;
 
           const built = await esbuild.build({
             stdin: {
@@ -293,6 +319,7 @@ export function TemplateStudioRunner({
           const fallback = executeSandboxSql(cleanSql);
           setPgEngineLabel("SQL Sandbox Fallback");
           setPgRows(fallback.rows ?? []);
+          setRunError(!fallback.ok);
           setConsoleOut(
             fallback.ok
               ? `Executed SQL (${fallback.latency}): ${fallback.plan ?? "OK"} · Returned ${(fallback.rows ?? []).length} rows.`
@@ -310,6 +337,7 @@ export function TemplateStudioRunner({
           const result = new Aggregator(pipeline).run(seedDocs as Record<string, unknown>[]);
           setConsoleOut(JSON.stringify(result, null, 2));
         } catch (err) {
+          setRunError(true);
           setConsoleOut(
             `MongoDB Pipeline Error: ${err instanceof Error ? err.message : "Invalid JSON pipeline"}`
           );
@@ -318,16 +346,29 @@ export function TemplateStudioRunner({
       }
 
       if (template.engine === "node-rest") {
-        const harness = `${stripLightweightTypeScript(targetFile.content)}\n;console.log("\\n--- HTTP ${httpMethod} ${httpPath} ---\\n" + JSON.stringify(handleRequest(${JSON.stringify(
-          httpMethod
-        )}, ${JSON.stringify(httpPath)}, ${httpBody || "undefined"}), null, 2));`;
-        const res = await runJavaScriptInSandbox(harness);
-        setConsoleOut(res.output);
+        const routeFile = files.find((f) => f.path === "routes/orders.ts");
+        const shouldSimulateHttp = forceHttpRoute || targetFile.path === routeFile?.path;
+        if (shouldSimulateHttp && routeFile) {
+          const compiledRoute = await transpileTsIfPossible(routeFile.content);
+          const cleanRoute = compiledRoute.replace(/^\s*export\s+/gm, "");
+          const harness = `${cleanRoute}\n;console.log("\\n--- HTTP ${httpMethod} ${httpPath} ---\\n" + JSON.stringify(handleRequest(${JSON.stringify(
+            httpMethod
+          )}, ${JSON.stringify(httpPath)}, ${httpBody || "undefined"}), null, 2));`;
+          const res = await runJavaScriptInSandbox(harness);
+          setRunError(!res.ok);
+          setConsoleOut(res.output);
+        } else {
+          const compiledActive = await transpileTsIfPossible(targetFile.content);
+          const res = await runJavaScriptInSandbox(compiledActive.replace(/^\s*export\s+/gm, ""));
+          setRunError(!res.ok);
+          setConsoleOut(res.output);
+        }
         return;
       }
 
       if (template.engine === "java-sandbox" || targetFile.language === "java") {
         const javaRes = await runJavaInSandbox(targetFile.content);
+        setRunError(!javaRes.ok);
         setConsoleOut(`[Java 17 Sandbox]\n${javaRes.output}`);
         return;
       }
@@ -338,11 +379,18 @@ export function TemplateStudioRunner({
         return;
       }
 
+      if (targetFile.language === "ts" || targetFile.language === "tsx" || targetFile.language === "js") {
+        const compiled = await transpileTsIfPossible(targetFile.content);
+        const res = await runJavaScriptInSandbox(compiled.replace(/^\s*export\s+/gm, ""));
+        setRunError(!res.ok);
+        setConsoleOut(`[JS/TS Sandbox · ${res.durationMs ?? 1}ms]\n${res.output}`);
+        return;
+      }
+
       const execFile: IdeFile = {
         path: targetFile.path,
         language:
           targetFile.language === "sql" ||
-          targetFile.language === "tsx" ||
           targetFile.language === "python" ||
           targetFile.language === "html"
             ? targetFile.language
@@ -350,6 +398,7 @@ export function TemplateStudioRunner({
         content: targetFile.content,
       };
       const res = await executeIdeFileInBrowser(execFile);
+      setRunError(!res.ok);
       setConsoleOut(`[${res.runtimeLabel}]\n${res.output}`);
     } finally {
       setRunning(false);
@@ -525,6 +574,25 @@ export function TemplateStudioRunner({
                 <p className="text-[10px] font-mono uppercase text-[#9CDCFE] font-bold">
                   HTTP Request Tester
                 </p>
+                {template.sampleRequests && template.sampleRequests.length > 0 && (
+                  <select
+                    aria-label="Choose preset API request"
+                    onChange={(e) => {
+                      const picked = template.sampleRequests?.[Number(e.target.value)];
+                      if (!picked) return;
+                      setHttpMethod(picked.method);
+                      setHttpPath(picked.path);
+                      setHttpBody(picked.body ?? "");
+                    }}
+                    className="w-full rounded border border-[#444] bg-[#1E1E1E] px-2 py-1 text-[11px] font-mono text-white"
+                  >
+                    {template.sampleRequests.map((sr, i) => (
+                      <option key={`${sr.method}-${sr.path}-${i}`} value={i}>
+                        {sr.method} {sr.path}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <div className="flex gap-1">
                   {(["GET", "POST", "PATCH", "DELETE"] as const).map((m) => (
                     <button
@@ -555,7 +623,7 @@ export function TemplateStudioRunner({
                 )}
                 <button
                   type="button"
-                  onClick={() => void handleRunTemplate()}
+                  onClick={() => void handleRunTemplate(true)}
                   className="w-full rounded bg-[#2EA043] hover:bg-[#3FB950] text-white py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1"
                 >
                   <Send className="h-3 w-3" />
@@ -563,6 +631,33 @@ export function TemplateStudioRunner({
                 </button>
               </div>
             )}
+
+            {template.engine === "pglite-postgres" &&
+              template.sqlStarterQueries &&
+              template.sqlStarterQueries.length > 0 && (
+                <div className="pt-3 border-t border-[#333] space-y-1.5">
+                  <p className="text-[10px] font-mono uppercase text-[#9CDCFE] font-bold">
+                    Quick SQL Snippets
+                  </p>
+                  <select
+                    aria-label="Insert starter SQL snippet"
+                    defaultValue=""
+                    onChange={(e) => {
+                      const q = template.sqlStarterQueries?.[Number(e.target.value)];
+                      if (!q) return;
+                      handleCodeChange(`${activeFile?.content ?? ""}\n\n${q}`);
+                    }}
+                    className="w-full rounded border border-[#444] bg-[#1E1E1E] px-2 py-1 text-[11px] font-mono text-white"
+                  >
+                    <option value="">+ Append SQL snippet...</option>
+                    {template.sqlStarterQueries.map((q, idx) => (
+                      <option key={q} value={idx}>
+                        {q.slice(0, 40)}...
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
           </div>
 
           {/* Code Editor + Output */}
@@ -587,7 +682,7 @@ export function TemplateStudioRunner({
                   title="Template Live Preview"
                   sandbox="allow-scripts"
                   srcDoc={liveHtmlSrcDoc}
-                  className="w-full h-44 bg-white rounded border border-[#444]"
+                  className="w-full h-64 bg-white rounded border border-[#444]"
                 />
               </div>
             )}
@@ -632,7 +727,11 @@ export function TemplateStudioRunner({
                   <CheckCircle2 className="h-3 w-3" /> Quality Gate {qualityReport.status}
                 </span>
               </div>
-              <pre className="whitespace-pre-wrap text-[11px] text-[#6EE7B7] max-h-44 overflow-y-auto">
+              <pre
+                className={`whitespace-pre-wrap text-[11px] max-h-48 overflow-y-auto ${
+                  runError ? "text-[#FCA5A5]" : "text-[#6EE7B7]"
+                }`}
+              >
                 {consoleOut}
               </pre>
             </div>

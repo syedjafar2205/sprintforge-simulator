@@ -5,6 +5,7 @@ import {
   sanitizeText,
 } from "../../../../domain/security";
 import type { StudentToolWorkspace } from "../../../../domain/types";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   flushPendingPgWrites,
   getStudentDailyWorkspace,
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedGet = enforceStudentPlanAccess(session);
+  if (blockedGet) return blockedGet;
   return NextResponse.json({ workspace: getStudentToolWorkspace(session.id) });
 }
 
@@ -31,6 +34,12 @@ export async function POST(request: Request) {
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  const scopedGateOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!scopedGateOk) {
+    await hydrateStoreFromPostgres();
+  }
+  const blockedPost = enforceStudentPlanAccess(session);
+  if (blockedPost) return blockedPost;
   try {
     const parsedReq = await parseBoundedJson<{
       action?: "save_state" | "simulate_api";

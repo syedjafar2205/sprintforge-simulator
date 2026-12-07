@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { AppShell } from "../../components/roleloop/AppShell";
 import { BackButton } from "../../components/roleloop/BackButton";
 import { PricingPlansSection } from "../../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
@@ -38,48 +39,50 @@ export default function PricingPage() {
       .finally(() => setLoaded(true));
   }, []);
 
-  return (
-    <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
-      <header className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]">
-        <div className="max-w-7xl mx-auto w-full h-[56px] px-3 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
-            <Link
-              href="/"
-              className="flex items-center no-underline shrink-0"
-              aria-label="RoleLoop Home"
-            >
-              <RoleLoopBrand size={24} />
-            </Link>
-            <Mark color="yellow" className="hidden sm:inline-flex !text-[10.5px]">
-              Plans &amp; Billing
-            </Mark>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {pricingCtx?.authenticated ? (
-              <Link href="/workspace" className="btn btn-primary press !h-8 sm:!h-9 text-xs">
-                Open Workspace
-              </Link>
-            ) : (
-              <Link href="/" className="btn btn-primary press !h-8 sm:!h-9 text-xs">
-                Sign In / Try Demo
-              </Link>
-            )}
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+  const planLocked = Boolean(
+    pricingCtx?.authenticated &&
+      (pricingCtx.planStatus.planSelectionPending ||
+        pricingCtx.planStatus.trialExpired)
+  );
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-        {pricingCtx?.authenticated && (
-          <Card variant="accent" accentColor="mint" className="p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <Label>Your Current Account Plan</Label>
-              <p className="headline text-base sm:text-lg">
-                {pricingCtx.planStatus.badgeLabel}
-                {user?.name ? ` · ${user.name}` : ""}
+  const pageBody = (
+    <div className="max-w-6xl w-full mx-auto space-y-6">
+      {pricingCtx?.authenticated && (
+        <Card
+          variant="accent"
+          accentColor={
+            pricingCtx.planStatus.trialExpired
+              ? "coral"
+              : pricingCtx.planStatus.planSelectionPending
+                ? "yellow"
+                : "mint"
+          }
+          className="p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="space-y-0.5">
+            <Label>
+              {pricingCtx.planStatus.trialExpired
+                ? "5-Day Free Trial Ended · Payment Required"
+                : pricingCtx.planStatus.planSelectionPending
+                  ? "Step 2 of 2 · Choose Your Plan"
+                  : "Account & Billing"}
+            </Label>
+            <p className="headline text-base sm:text-lg">
+              {pricingCtx.planStatus.badgeLabel}
+              {user?.name ? ` · ${user.name}` : ""}
+            </p>
+            {pricingCtx.planStatus.trialExpired && (
+              <p className="text-xs font-semibold text-[var(--ink)]">
+                Your 5-day free trial is over. You are not eligible for ₹0 again—choose RoleLoop Pro (₹199/mo) to restore access.
               </p>
-            </div>
+            )}
+            {pricingCtx.planStatus.planSelectionPending && (
+              <p className="text-xs font-semibold text-[var(--ink)]">
+                Activate your 1-time 5-day Free Trial or upgrade to Pro (₹199/mo) below to unlock your Workspace.
+              </p>
+            )}
+          </div>
+          {!planLocked && (
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -91,42 +94,87 @@ export default function PricingPage() {
                 Go to My Role Workspace
               </Button>
             </div>
-          </Card>
-        )}
+          )}
+        </Card>
+      )}
 
-        <PricingPlansSection
-          currentUser={user}
-          planStatus={pricingCtx?.planStatus ?? null}
-          latestRequest={pricingCtx?.latestRequest ?? null}
-        />
+      <PricingPlansSection
+        currentUser={user}
+        planStatus={pricingCtx?.planStatus ?? null}
+        latestRequest={pricingCtx?.latestRequest ?? null}
+      />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-          <Card className="p-4 space-y-1.5">
-            <Label>How Does Free Starter Work?</Label>
-            <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-              Every new student gets <strong>5 free days</strong> inside{" "}
-              <strong>Project 1</strong> with the full in-browser IDE (`Java, Python, JS/TS, SQL, HTML`) with no card required.
-            </p>
-          </Card>
-          <Card className="p-4 space-y-1.5">
-            <Label>What Unlocks With ₹199/mo Pro?</Label>
-            <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-              Instant access to all <strong>100 projects</strong>, <strong>14 IT roles</strong>, all{" "}
-              <strong>414 visual lessons</strong>, <strong>120 interview Qs</strong>,{" "}
-              <strong>40 exams</strong>, tools lab, and your verified public portfolio.
-            </p>
-          </Card>
-          <Card className="p-4 space-y-1.5">
-            <Label>Hiring for a College / Placement Batch?</Label>
-            <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-              Placement cells can onboard 100–2,000+ students with verified Recruiter Shortlist access via the{" "}
-              <Link href="/?portal=institute" className="font-bold underline text-[var(--accent)]">
-                Institute Portal
-              </Link>
-              .
-            </p>
-          </Card>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+        <Card className="p-4 space-y-1.5">
+          <Label>How Does Free Starter Work?</Label>
+          <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+            Every new student gets <strong>1 one-time 5-day Free Trial</strong> inside{" "}
+            <strong>Project 1</strong> (`Java, Python, JS/TS, SQL, HTML`) with no card required. After 5 days, Pro is required.
+          </p>
+        </Card>
+        <Card className="p-4 space-y-1.5">
+          <Label>What Unlocks With ₹199/mo Pro?</Label>
+          <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+            Instant access to all <strong>100 projects</strong>, <strong>14 IT roles</strong>, all{" "}
+            <strong>414 visual lessons</strong>, <strong>120 interview Qs</strong>,{" "}
+            <strong>40 exams</strong>, tools lab, and your verified public portfolio.
+          </p>
+        </Card>
+        <Card className="p-4 space-y-1.5">
+          <Label>Hiring for a College / Placement Batch?</Label>
+          <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+            Placement cells can onboard 100–2,000+ students with verified Recruiter Shortlist access via the{" "}
+            <Link href="/?portal=institute" className="font-bold underline text-[var(--accent)]">
+              Institute Portal
+            </Link>
+            .
+          </p>
+        </Card>
+      </div>
+    </div>
+  );
+
+  if (pricingCtx?.authenticated || user) {
+    return (
+      <AppShell
+        groupName="Account & Billing"
+        activeRoleLabel={pricingCtx?.planStatus.badgeLabel ?? "Plans & Billing"}
+        activeRoleColor="yellow"
+        portfolioUsername={user?.githubUsername}
+      >
+        {pageBody}
+      </AppShell>
+    );
+  }
+
+  return (
+    <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
+      <header className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]">
+        <div className="max-w-7xl mx-auto w-full h-[48px] px-3 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
+            <Link
+              href="/"
+              className="flex items-center no-underline shrink-0"
+              aria-label="RoleLoop Home"
+            >
+              <RoleLoopBrand size={22} />
+            </Link>
+            <Mark color="yellow" className="hidden sm:inline-flex !text-[10.5px]">
+              Plans &amp; Billing
+            </Mark>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link href="/" className="btn btn-primary press !h-8 text-xs">
+              Sign In / Register
+            </Link>
+            <ThemeToggle />
+          </div>
         </div>
+      </header>
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        {pageBody}
       </main>
     </div>
   );

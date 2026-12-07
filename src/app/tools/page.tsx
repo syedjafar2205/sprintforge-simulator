@@ -272,6 +272,10 @@ function CompanyToolsContent() {
           window.location.href = "/?login=required";
           return null;
         }
+        if (r.status === 402) {
+          window.location.href = "/pricing";
+          return null;
+        }
         if (!r.ok) {
           throw new Error(`HTTP ${r.status}`);
         }
@@ -628,44 +632,64 @@ function CompanyToolsContent() {
               </div>
             )}
 
-            {/* Tool Switcher */}
-            <div
-              className={
-                isFullscreen
-                  ? "space-y-1.5"
-                  : "sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1 pb-1.5 bg-[var(--paper)] space-y-1.5"
-              }
-            >
-              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
-                {allowedTools.map((t) => {
-                  const Icon = toolMeta[t].icon;
-                  const active = activeTool === t;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => {
-                        setActiveTool(t);
+            {/* Minimal Non-Overlapping Dropdown Tool Selector */}
+            <div className="space-y-2">
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <label className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] shrink-0">
+                      Company Tool
+                    </span>
+                    <select
+                      aria-label="Select company tool"
+                      value={activeTool}
+                      onChange={(e) => {
+                        setActiveTool(e.target.value as ToolTab);
                         setDemoNotice(null);
                       }}
-                      className={`btn press w-full justify-center !h-8 sm:!h-9 !px-1.5 sm:!px-2.5 !py-1 text-[11px] sm:text-xs ${active ? "btn-primary" : ""}`}
+                      className="h-9 min-w-[200px] sm:min-w-[240px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
                     >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{toolMeta[t].label}</span>
-                    </button>
-                  );
-                })}
-                {lockedTools.map((t) => (
-                  <span
-                    key={t}
-                    title={`Unlocks in ${TOOL_OWNER_HINT[t]} role`}
-                    className="inline-flex items-center justify-center gap-1 rounded-[var(--r)] border-2 border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] h-8 sm:h-9 px-1.5 sm:px-2 text-[11px] sm:text-xs font-bold text-[var(--ink-3)] opacity-75 cursor-not-allowed min-w-0"
-                  >
-                    <Lock className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{toolMeta[t].label}</span>
-                  </span>
-                ))}
+                      <optgroup label={`Unlocked for ${ws.roleDef.name}`}>
+                        {allowedTools.map((t) => (
+                          <option key={t} value={t}>
+                            {toolMeta[t].label}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {lockedTools.length > 0 && (
+                        <optgroup label="Locked (Unlock on Role Rotation)">
+                          {lockedTools.map((t) => (
+                            <option key={t} value={t} disabled>
+                              Locked · {toolMeta[t].label} ({TOOL_OWNER_HINT[t]})
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                  </label>
+                  {lockedTools.length > 0 && (
+                    <span
+                      title={lockedTools.map((t) => `${toolMeta[t].label}: ${TOOL_OWNER_HINT[t]}`).join(", ")}
+                      className="hidden md:inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[var(--ink-3)]"
+                    >
+                      <Lock className="h-3 w-3 shrink-0" />
+                      {lockedTools.length} role-locked
+                    </span>
+                  )}
+                </div>
+
+                <Button
+                  size="sm"
+                  variant="accent"
+                  accentColor="yellow"
+                  onClick={handleRunToolDemo}
+                  className="!h-8 shrink-0 text-xs"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {guide.demoLabel}
+                </Button>
               </div>
+
               {restrictedNotice && (
                 <Card variant="accent" accentColor="coral" className="p-3 text-xs font-bold">
                   {restrictedNotice}
@@ -675,32 +699,24 @@ function CompanyToolsContent() {
           </div>
 
           {/* Independent Scrollable Viewport (Zero Header Overlap in Normal & Full Screen) */}
-          <div className={isFullscreen ? "flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-4" : "space-y-5"}>
-            {/* Detailed Tool Guide */}
-            <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
-              <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-                <div className="space-y-1.5">
-                  <Label className="flex items-center gap-1.5">
-                    <Info className="h-3.5 w-3.5" />
-                    {guide.name} — Why &amp; How We Use It
-                  </Label>
-                  <p className="text-xs font-semibold text-[var(--ink)]">{guide.whyWeUse}</p>
-                  <ul className="text-xs text-[var(--ink-2)] space-y-0.5 pt-1">
+          <div className={isFullscreen ? "flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-4" : "space-y-4"}>
+            {/* Compact Concise Tool Purpose Strip + Collapsible How-To */}
+            <Card variant="flat" className="px-3.5 py-2.5 bg-[var(--paper-2)] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[var(--ink)]">
+                  <strong className="font-extrabold">{guide.name}:</strong> {guide.whyWeUse}
+                </p>
+                <details className="group text-xs">
+                  <summary className="cursor-pointer select-none inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)]/30 bg-[var(--surface)] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--ink)]">
+                    <Info className="h-3 w-3" />
+                    How to Use ({guide.howToUse.length})
+                  </summary>
+                  <ul className="mt-2 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 text-xs text-[var(--ink-2)] space-y-1">
                     {guide.howToUse.map((step) => (
                       <li key={step}>{step}</li>
                     ))}
                   </ul>
-                </div>
-                <Button
-                  size="sm"
-                  variant="accent"
-                  accentColor="yellow"
-                  onClick={handleRunToolDemo}
-                  className="shrink-0"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  {guide.demoLabel}
-                </Button>
+                </details>
               </div>
               {demoNotice && (
                 <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] px-3 py-1.5 text-xs font-extrabold">

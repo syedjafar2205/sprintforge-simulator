@@ -35,6 +35,8 @@ export function PricingPlansSection({
   const [upiReference, setUpiReference] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [trialBusy, setTrialBusy] = useState(false);
+  const [trialErr, setTrialErr] = useState<string | null>(null);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
   const [submittedReq, setSubmittedReq] = useState<ProUpgradeRequest | null>(
     initialRequest
@@ -44,6 +46,10 @@ export function PricingPlansSection({
   const proPlan = PRICING_PLANS.pro;
   const isProAlready =
     planStatus?.hasProAccess && planStatus.tier === "pro";
+  const freeTrialBlocked = Boolean(
+    currentUser && planStatus && !planStatus.eligibleForFreeTrial
+  );
+  const trialEnded = Boolean(planStatus?.trialExpired);
 
   function handleOpenUpgradeModal() {
     if (currentUser?.name && !name) setName(currentUser.name);
@@ -52,16 +58,54 @@ export function PricingPlansSection({
     setModalOpen(true);
   }
 
-  function handleFreeCta() {
-    if (currentUser) {
+  async function handleFreeCta() {
+    setTrialErr(null);
+    if (!currentUser) {
+      if (onStartFreeTrial) {
+        onStartFreeTrial();
+        return;
+      }
+      router.push("/?mode=register");
+      return;
+    }
+
+    if (planStatus?.eligibleForFreeTrial) {
+      setTrialBusy(true);
+      try {
+        const res = await fetch("/api/pricing", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "activate_free_trial" }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          user?: User;
+          error?: string;
+        };
+        if (!res.ok || !data.ok) {
+          setTrialErr(
+            data.error ??
+              "Not eligible for 5-day free trial again. Upgrade to RoleLoop Pro."
+          );
+          return;
+        }
+        if (data.user) {
+          localStorage.setItem("roleloop_user", JSON.stringify(data.user));
+          localStorage.setItem("roleloop_last_active", String(Date.now()));
+          window.dispatchEvent(new Event("roleloop:auth-changed"));
+        }
+        window.location.href = "/workspace";
+      } catch {
+        setTrialErr("Network error activating free trial. Please retry.");
+      } finally {
+        setTrialBusy(false);
+      }
+      return;
+    }
+
+    if (!trialEnded && !planStatus?.planSelectionPending) {
       router.push("/workspace");
-      return;
     }
-    if (onStartFreeTrial) {
-      onStartFreeTrial();
-      return;
-    }
-    router.push("/?mode=register");
   }
 
   async function handleSubmitProUpgrade(e: React.FormEvent) {
@@ -185,17 +229,36 @@ export function PricingPlansSection({
             ))}
           </ul>
 
-          <div className="px-5 pb-5 pt-1">
+          <div className="px-5 pb-5 pt-1 space-y-2">
+            {trialErr && (
+              <p className="text-xs font-bold text-[var(--danger)]">{trialErr}</p>
+            )}
             <Button
               type="button"
               size="lg"
               variant="default"
-              onClick={handleFreeCta}
+              disabled={
+                trialBusy ||
+                isProAlready ||
+                Boolean(
+                  currentUser &&
+                    planStatus &&
+                    !planStatus.eligibleForFreeTrial &&
+                    (trialEnded || planStatus.freeTrialUsed)
+                )
+              }
+              onClick={() => void handleFreeCta()}
               className="w-full"
             >
-              {currentUser
-                ? "Continue Project 1 Free Trial"
-                : freePlan.ctaLabel}
+              {trialBusy
+                ? "Activating 5-Day Trial..."
+                : isProAlready
+                  ? "Included in Pro"
+                  : currentUser && planStatus?.eligibleForFreeTrial
+                    ? "Activate 5-Day Free Trial (₹0)"
+                    : freeTrialBlocked
+                      ? "Free Trial Already Used (₹0 Unavailable)"
+                      : freePlan.ctaLabel}
             </Button>
           </div>
         </Card>

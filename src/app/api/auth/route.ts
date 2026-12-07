@@ -541,6 +541,7 @@ export async function POST(request: Request) {
         githubUsername: body.githubUsername,
         password: body.password,
         emailVerified: true,
+        requirePlanSelection: Boolean(body.isIndividualLearner),
       });
       await clearPersistedFailedLogins(cleanEmail);
       await flushPendingPgWrites();
@@ -554,7 +555,7 @@ export async function POST(request: Request) {
           result.user.githubUsername
         ),
       });
-      return NextResponse.json(
+      const res = NextResponse.json(
         {
           ok: true,
           registered: true,
@@ -563,11 +564,18 @@ export async function POST(request: Request) {
           institution: stripInstPassword(result.institution),
           assignedGroup: result.assignedGroup,
           assignedRole: result.assignedRole,
+          requirePlanSelection: Boolean(result.user.planSelectionPending),
           message:
-            "Email verified and registration complete! Sign in with your email and password.",
+            "Email verified and registration complete! Choose your plan to unlock your workspace.",
         },
         { status: 201 }
       );
+      res.cookies.set(
+        "roleloop_session",
+        signSessionToken({ id: result.user.id, type: "student" }),
+        getCookieOptions(request)
+      );
+      return res;
     }
 
     if (body.action === "login_student") {

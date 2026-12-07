@@ -190,6 +190,10 @@ export default function ZeroInstallPlaygroundPage() {
     }
     void Promise.all([
       fetch("/api/daily").then(async (r) => {
+        if (r.status === 402) {
+          window.location.href = "/pricing";
+          return null;
+        }
         if (r.status === 401 || r.status === 403) {
           window.location.href = "/?login=required";
           return null;

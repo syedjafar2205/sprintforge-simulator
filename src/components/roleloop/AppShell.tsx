@@ -24,7 +24,11 @@ export interface AppShellProps {
   children: React.ReactNode;
 }
 
-type NavSection = "HOME" | "MY WORK & REPORTS" | "LEARN & BUILD LABS";
+type NavSection =
+  | "HOME"
+  | "MY WORK & REPORTS"
+  | "LEARN & BUILD LABS"
+  | "ACCOUNT & BILLING";
 
 interface NavItem {
   href: string;
@@ -48,6 +52,7 @@ function SidebarNavLinks({
     "HOME",
     "MY WORK & REPORTS",
     "LEARN & BUILD LABS",
+    "ACCOUNT & BILLING",
   ];
 
   return (
@@ -263,10 +268,10 @@ export function AppShell({
     },
     {
       href: "/pricing",
-      label: "Plans & Pricing",
+      label: "Plan & Billing",
       icon: Sparkles,
       color: "yellow",
-      section: "LEARN & BUILD LABS",
+      section: "ACCOUNT & BILLING",
     },
   ];
   const savedPlanStatus = savedUser ? getUserPlanStatus(savedUser) : null;
@@ -331,6 +336,18 @@ export function AppShell({
             />
           </Suspense>
         </nav>
+
+        {savedPlanStatus && (
+          <Link
+            href="/pricing"
+            className="block rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-xs hover:border-[var(--ink)] no-underline"
+          >
+            <span className="font-mono text-[9.5px] uppercase text-[var(--ink-3)] font-bold block">
+              Current Plan
+            </span>
+            <span className="font-extrabold text-[var(--ink)]">{savedPlanStatus.badgeLabel}</span>
+          </Link>
+        )}
 
         {/* Contact Us / Help Card */}
         <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1.5">

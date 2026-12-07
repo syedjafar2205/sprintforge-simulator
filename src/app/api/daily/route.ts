@@ -17,6 +17,7 @@ import {
   sanitizeSubmissionPayload,
   sanitizeText,
 } from "../../../domain/security";
+import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
   advanceStudentDemoDay,
   fastTrackStudentPlacement,
@@ -48,6 +49,8 @@ export async function GET(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedGet = enforceStudentPlanAccess(session);
+  if (blockedGet) return blockedGet;
   const userId = session.id;
   try {
     return NextResponse.json(getStudentDailyWorkspace(userId));
@@ -78,6 +81,8 @@ export async function POST(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedPost = enforceStudentPlanAccess(session);
+  if (blockedPost) return blockedPost;
   try {
     const parsedReq = await parseBoundedJson<{
       action:

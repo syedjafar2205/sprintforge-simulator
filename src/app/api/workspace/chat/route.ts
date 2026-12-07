@@ -5,6 +5,7 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   flushPendingPgWrites,
   getGroupWorkspace,
@@ -26,6 +27,8 @@ export async function GET(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedGet = enforceStudentPlanAccess(session);
+  if (blockedGet) return blockedGet;
   const url = new URL(request.url);
   const channelKey = sanitizeText(url.searchParams.get("channel") ?? "default", 80);
   const ws = getStudentDailyWorkspace(session.id);
@@ -78,6 +81,8 @@ export async function POST(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedPost = enforceStudentPlanAccess(session);
+  if (blockedPost) return blockedPost;
   try {
     const parsedReq = await parseBoundedJson<{
       channelKey?: string;

@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpen,
-  Check,
   CheckCircle2,
-  Copy,
   FastForward,
   Lock,
   Maximize2,
@@ -15,7 +13,6 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  X,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { ScreenLoaderCard, useScreenReady } from "../../components/roleloop/ScreenLoader";
@@ -182,7 +179,6 @@ function StrictRoleDailyWorkspaceContent() {
     suggestions: string[];
   } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
-  const [copiedExpected, setCopiedExpected] = useState(false);
   const [showInlinePreview, setShowInlinePreview] = useState(true);
   const [fullIdeMode, setFullIdeMode] = useState(false);
   const [mobilePane, setMobilePane] = useState<"all" | "ticket" | "ide" | "quality">("all");
@@ -203,7 +199,6 @@ function StrictRoleDailyWorkspaceContent() {
   const [showFastTrack, setShowFastTrack] = useState(false);
   const [showRolePicker, setShowRolePicker] = useState(false);
   const [superHintOpen, setSuperHintOpen] = useState(false);
-  const [expectedModalOpen, setExpectedModalOpen] = useState(false);
 
   useEffect(() => {
     const t = searchParams.get("tab");
@@ -222,14 +217,16 @@ function StrictRoleDailyWorkspaceContent() {
 
   const selectTaskAndDefaultSubItem = useCallback((task: DailyTask | null) => {
     setSelectedTask(task);
-    setCopiedExpected(false);
-    setExpectedModalOpen(false);
   }, []);
 
   const loadWorkspace = useCallback(async () => {
     setLoadError(null);
     try {
       const res = await fetch("/api/daily");
+      if (res.status === 402) {
+        router.replace("/pricing");
+        return;
+      }
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem("roleloop_user");
         router.replace("/?login=required");
@@ -1246,7 +1243,7 @@ function StrictRoleDailyWorkspaceContent() {
                         </ul>
                       )}
                       <p className="text-[11px] font-bold text-[var(--ink)] pt-0.5">
-                        Need help? Click <strong>See Expected Result</strong> right below to view the line-by-line beginner guide.
+                        Need help? Click <strong>Super Hint</strong> above for step-by-step hints.
                       </p>
                     </Card>
                   )}
@@ -1302,16 +1299,6 @@ function StrictRoleDailyWorkspaceContent() {
                     <form noValidate onSubmit={handleSubmitTask} className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Label htmlFor="daily-notes">{editorLabel}</Label>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="default"
-                          onClick={() => setExpectedModalOpen(true)}
-                          className="!h-8 !px-3 text-xs font-extrabold"
-                        >
-                          <BookOpen className="h-3.5 w-3.5" />
-                          See Expected Result
-                        </Button>
                       </div>
 
                       {showCodeOrSqlEditor ? (
@@ -1439,90 +1426,6 @@ function StrictRoleDailyWorkspaceContent() {
         activeSubItem={primarySubItem}
         expectedResultExample={expectedResultText}
       />
-
-      {expectedModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-5 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Expected Result Reference"
-          onClick={() => setExpectedModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-2xl rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--sh)] overflow-hidden my-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
-              <div className="flex items-center gap-2 min-w-0">
-                <BookOpen className="h-4 w-4 shrink-0" />
-                <span className="headline text-base sm:text-lg truncate">
-                  Expected Result Guide
-                </span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="default"
-                  onClick={() => {
-                    const txt =
-                      expectedResultText ||
-                      primarySubItem?.exampleFormat ||
-                      "Explain what the user does, the validation or rule applied, and the verified output clearly.";
-                    void navigator.clipboard?.writeText(txt);
-                    setCopiedExpected(true);
-                    setTimeout(() => setCopiedExpected(false), 1800);
-                  }}
-                  className="!h-8 text-xs bg-white text-[#111]"
-                >
-                  {copiedExpected ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-[var(--success)]" />
-                      Copied ✓
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Expected Result
-                    </>
-                  )}
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => setExpectedModalOpen(false)}
-                  className="btn press !h-8 !w-8 !p-0 bg-white text-[#111]"
-                  aria-label="Close Expected Result"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-5 space-y-3">
-              <p className="text-xs font-bold text-[var(--ink-2)]">
-                Here is the expected result for this specific task. You can copy, study, or customize it in your own words or code below!
-              </p>
-              <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 text-xs font-mono whitespace-pre-wrap text-[var(--ink)] leading-relaxed">
-                {expectedResultText ||
-                  primarySubItem?.exampleFormat ||
-                  "Explain what the user does, the validation or rule applied, and the verified output clearly."}
-              </pre>
-            </div>
-
-            <div className="px-4 sm:px-5 py-3 border-t-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                onClick={() => setExpectedModalOpen(false)}
-                className="!h-9"
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </AppShell>
   );
 }

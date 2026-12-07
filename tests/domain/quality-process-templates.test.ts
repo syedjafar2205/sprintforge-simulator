@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Aggregator } from "mingo";
 import { PGlite } from "@electric-sql/pglite";
-import { prepareJavaForSandbox } from "../../src/domain/browser-runner";
+import { prepareJavaForSandbox, stripLightweightTypeScript } from "../../src/domain/browser-runner";
 import { getUserPlanStatus } from "../../src/domain/plans";
 import {
   buildGitHubCodespacesUrl,
@@ -241,7 +241,37 @@ describe("13 VS Code Templates Hub & Genuine In-Browser Engines", () => {
 
     expect(lastRows.length).toBe(4);
     expect(lastRows[0]).toMatchObject({ name: "Meera", score: 97 });
+
+    const trackAvgFile = pgTpl.files.find((f) => f.path === "db/track_averages.sql");
+    expect(trackAvgFile).toBeDefined();
+    const avgStatements = trackAvgFile!.content
+      .split(";")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    let avgRows: Array<Record<string, unknown>> = [];
+    for (const stmt of avgStatements) {
+      const res = await pg.query<Record<string, unknown>>(stmt);
+      if (res.rows.length > 0) avgRows = res.rows;
+    }
+    expect(avgRows.length).toBeGreaterThanOrEqual(2);
   }, 20_000);
+
+  it("compiles TypeScript starter files cleanly without Unexpected token syntax errors and preserves object literals", () => {
+    for (const id of ["node-express-rest", "js-ts-dsa"]) {
+      const tpl = getWorkspaceTemplateById(id)!;
+      expect(tpl).toBeDefined();
+      for (const file of tpl.files.filter((f) => f.path.endsWith(".ts"))) {
+        const js = stripLightweightTypeScript(file.content);
+        expect(() => new Function("require", "exports", "module", js)).not.toThrow();
+      }
+    }
+
+    const objPreserved = stripLightweightTypeScript(
+      `export async function POST(req: Request) { return Response.json({ ok: true, id: body?.id }, { status: 200 }); }`
+    );
+    expect(objPreserved).toContain("ok: true");
+    expect(objPreserved).not.toContain("req: Request");
+  });
 
   it("ensures every one of all 13 templates has >=3 files, clean quality scan, valid JSON/Java & runnable target resolution", () => {
     for (const tpl of WORKSPACE_TEMPLATES) {
@@ -303,5 +333,50 @@ describe("Pricing Plan Matrix for Multi-File Studio & Quality Gate", () => {
     const proPlan = getUserPlanStatus({ ...baseUser, planTier: "pro" });
     expect(proPlan.canUseMultiFileStudio).toBe(true);
     expect(proPlan.canUseQualityDashboard).toBe(true);
+  });
+
+  it("blocks workspace until post-registration plan choice and revokes ₹0 eligibility after use or 5-day expiry", () => {
+    const baseUser: Pick<
+      User,
+      | "userType"
+      | "institutionId"
+      | "isSandboxTester"
+      | "isDemoAdvanceEnabled"
+      | "planTier"
+      | "trialEndsAt"
+      | "planSelectionPending"
+      | "freeTrialUsed"
+    > = {
+      userType: "student",
+      institutionId: "inst-open-cohort",
+      isSandboxTester: false,
+      isDemoAdvanceEnabled: false,
+      planTier: "free_trial",
+      trialEndsAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+      planSelectionPending: true,
+      freeTrialUsed: false,
+    };
+
+    const pending = getUserPlanStatus(baseUser);
+    expect(pending.planSelectionPending).toBe(true);
+    expect(pending.eligibleForFreeTrial).toBe(true);
+
+    const activeFirstTrial = getUserPlanStatus({
+      ...baseUser,
+      planSelectionPending: false,
+      freeTrialUsed: true,
+    });
+    expect(activeFirstTrial.trialExpired).toBe(false);
+    expect(activeFirstTrial.eligibleForFreeTrial).toBe(false);
+
+    const expiredTrial = getUserPlanStatus({
+      ...baseUser,
+      planSelectionPending: false,
+      freeTrialUsed: true,
+      trialEndsAt: new Date(Date.now() - 86_400_000).toISOString(),
+    });
+    expect(expiredTrial.trialExpired).toBe(true);
+    expect(expiredTrial.eligibleForFreeTrial).toBe(false);
+    expect(expiredTrial.trialDaysLeft).toBe(0);
   });
 });

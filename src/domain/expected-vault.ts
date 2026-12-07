@@ -450,7 +450,7 @@ export function buildPlainEnglishTaskGuide(params: {
   let b1 = `Step 1 — Start simple: Focus on "${focus}" so a normal user can ${e.action} smoothly.`;
   let b2 = `Step 2 — Add safety checks: If someone enters ${e.badValue}, block it calmly with a clear message instead of crashing.`;
   let b3 = `Step 3 — Test it yourself: Open ${friendlyToolLabel} to see how ${e.endpoint} and ${e.table} respond.`;
-  const b4 = `Step 4 — Submit your answer: Click "See Expected Result" anytime to study the line-by-line guide, then write or paste your own code/answer below.`;
+  const b4 = `Step 4 — Submit your answer: Click "Super Hint" anytime for step-by-step guidance, then write and submit your own solution below.`;
 
   switch (roleId) {
     case "ba":

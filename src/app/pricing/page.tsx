@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { BackButton } from "../../components/roleloop/BackButton";
 import { PricingPlansSection } from "../../components/roleloop/PricingPlansSection";
@@ -18,6 +19,7 @@ interface PricingApiPayload {
 }
 
 export default function PricingPage() {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [pricingCtx, setPricingCtx] = useState<PricingApiPayload | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -31,13 +33,39 @@ export default function PricingPage() {
     } catch {
       // ignore storage errors
     }
-    void fetch("/api/pricing")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: PricingApiPayload | null) => {
-        if (d) setPricingCtx(d);
-      })
-      .finally(() => setLoaded(true));
-  }, []);
+    let cancelled = false;
+    void Promise.all([
+      fetch("/api/pricing").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/auth").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(
+        ([d, authData]: [
+          PricingApiPayload | null,
+          { authenticated?: boolean; type?: string; user?: User } | null,
+        ]) => {
+          if (cancelled) return;
+          if (authData?.authenticated && authData.type === "student" && authData.user) {
+            setUser(authData.user);
+            try {
+              localStorage.setItem("roleloop_user", JSON.stringify(authData.user));
+            } catch {
+              // ignore storage errors
+            }
+            if (authData.user.profileCompleted === false) {
+              router.replace("/onboarding");
+              return;
+            }
+          }
+          if (d) setPricingCtx(d);
+        }
+      )
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   const planLocked = Boolean(
     pricingCtx?.authenticated &&

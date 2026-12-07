@@ -22,6 +22,8 @@ import {
   LaunchExperience,
   type OpenAuthModalOptions,
 } from "../components/landing/LaunchExperience";
+import { ResetPasswordCard } from "../components/auth/ResetPasswordCard";
+import { StudentAuthCard } from "../components/auth/StudentAuthCard";
 import { AppShell } from "../components/roleloop/AppShell";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
@@ -46,19 +48,16 @@ export default function LobbyPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [githubOAuthEnabled, setGithubOAuthEnabled] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
 
   useScreenReady(authChecked, "Securing your RoleLoop session...");
   const { triggerScreenLoad } = useScreenTransition();
   const [authBusy, setAuthBusy] = useState<
     | null
-    | "send_register_otp"
-    | "student_register"
-    | "student_login"
     | "institute_login"
     | "institute_apply"
     | "demo_real"
     | "demo_sandbox"
-    | "forgot"
     | "nav"
   >(null);
 
@@ -67,7 +66,6 @@ export default function LobbyPage() {
   const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
-  const [saveStudentLogin, setSaveStudentLogin] = useState(true);
   const [saveInstLogin, setSaveInstLogin] = useState(true);
   const [savedLoginInfo, setSavedLoginInfo] = useState<{
     studentEmail?: string;
@@ -75,21 +73,8 @@ export default function LobbyPage() {
     instEmail?: string;
   }>({});
 
-  // Student Register / Login fields
-  const [studentName, setStudentName] = useState("");
+  // Student email / Demo preview fields
   const [studentEmail, setStudentEmail] = useState("");
-  const [studentOtp, setStudentOtp] = useState("");
-  const [studentPassword, setStudentPassword] = useState("");
-  const [registerOtpEmail, setRegisterOtpEmail] = useState<string | null>(null);
-  const [registerOtpMessage, setRegisterOtpMessage] = useState<string | null>(null);
-  const [registerDevPreviewOtp, setRegisterDevPreviewOtp] = useState<string | null>(null);
-  const [registerOtpCooldown, setRegisterOtpCooldown] = useState(0);
-  const [registerSuccessNotice, setRegisterSuccessNotice] = useState<string | null>(null);
-  const [studentGithub, setStudentGithub] = useState("");
-  const [studentInstCode, setStudentInstCode] = useState("");
-  const [isIndividualLearner, setIsIndividualLearner] = useState(false);
-  const [studentDept, setStudentDept] = useState("CSE");
-  const [studentGradYear, setStudentGradYear] = useState("2027");
   const [showDemoOptions, setShowDemoOptions] = useState(false);
   const [demoPassword, setDemoPassword] = useState("");
 
@@ -107,10 +92,6 @@ export default function LobbyPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [forgotMode, setForgotMode] = useState<"none" | "student" | "institute">("none");
   const [forgotEmail, setForgotEmail] = useState("");
-  const [forgotOtp, setForgotOtp] = useState("");
-  const [forgotNewPass, setForgotNewPass] = useState("");
-  const [forgotStage, setForgotStage] = useState<"request" | "otp">("request");
-  const [forgotMsg, setForgotMsg] = useState<string | null>(null);
   const [loginRequiredNotice, setLoginRequiredNotice] = useState(false);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
 
@@ -161,10 +142,12 @@ export default function LobbyPage() {
         authenticated: boolean;
         type?: "student" | "institute" | "superadmin";
         githubOAuthEnabled?: boolean;
+        googleOAuthEnabled?: boolean;
         user?: User;
         institution?: Institution;
       };
       setGithubOAuthEnabled(Boolean(authJson.githubOAuthEnabled));
+      setGoogleOAuthEnabled(Boolean(authJson.googleOAuthEnabled));
 
       if (!authJson.authenticated) {
         localStorage.removeItem("roleloop_user");
@@ -184,8 +167,12 @@ export default function LobbyPage() {
       }
 
       if (authJson.type === "student" && authJson.user) {
-        setCurrentUser(authJson.user);
         localStorage.setItem("roleloop_user", JSON.stringify(authJson.user));
+        if (authJson.user.profileCompleted === false) {
+          router.replace("/onboarding");
+          return;
+        }
+        setCurrentUser(authJson.user);
 
         const [grpRes, dailyRes, toolsRes] = await Promise.all([
           fetch("/api/groups"),
@@ -284,23 +271,40 @@ export default function LobbyPage() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      if (window.location.search.includes("login=required")) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("login") === "required") {
         setLoginRequiredNotice(true);
         setAuthModalOpen(true);
       }
-      if (window.location.search.includes("session=expired")) {
+      if (params.get("session") === "expired") {
         setSessionExpiredNotice(true);
         setAuthModalOpen(true);
       }
-      if (window.location.search.includes("mode=register")) {
+      if (params.get("mode") === "register") {
         setPortalMode("student");
         setStudentAuthTab("register");
-        setIsIndividualLearner(true);
         setAuthModalOpen(true);
       }
-      if (window.location.search.includes("portal=institute")) {
+      if (params.get("portal") === "institute") {
         setPortalMode("institute");
         setAuthModalOpen(true);
+      }
+      const googleErr = params.get("google_oauth");
+      const githubErr = params.get("github_oauth");
+      if (googleErr || githubErr) {
+        const provider = googleErr ? "Google" : "GitHub";
+        const code = googleErr ?? githubErr;
+        setPortalMode("student");
+        setAuthModalOpen(true);
+        setAuthError(
+          code === "unconfigured"
+            ? `${provider} OAuth is not configured on this server yet. You can continue with Email below.`
+            : code === "unverified_email"
+              ? `${provider} returned an unverified email address. Please verify it with ${provider} or sign up with email below.`
+              : code === "invalid_state"
+                ? `${provider} sign-in session expired. Please try again.`
+                : `${provider} sign-in could not be completed (${code}). Please try again.`
+        );
       }
       try {
         const rawSaved = localStorage.getItem("roleloop_saved_login");
@@ -322,131 +326,30 @@ export default function LobbyPage() {
     void loadGroups();
   }, []);
 
-  useEffect(() => {
-    if (registerOtpCooldown <= 0) return;
-    const t = setTimeout(() => setRegisterOtpCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [registerOtpCooldown]);
-
-  async function handleSendRegisterOtp() {
-    if (authBusy) return;
-    const cleanEmail = studentEmail.trim();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
-      setAuthError("Please enter a valid email address before clicking Verify.");
+  async function handleStudentAuthComplete(
+    user: User,
+    redirectTo?: string,
+    rememberEmail?: string
+  ) {
+    if (rememberEmail) {
+      updateSavedLogin({ studentEmail: rememberEmail });
+    } else if (rememberEmail === "") {
+      clearSavedLogin("student");
+    }
+    localStorage.setItem("roleloop_user", JSON.stringify(user));
+    localStorage.setItem("roleloop_last_active", String(Date.now()));
+    window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+    if (typeof window !== "undefined" && window.location.search.includes("login=")) {
+      window.history.replaceState(null, "", "/");
+    }
+    if (redirectTo) {
+      router.push(redirectTo);
       return;
     }
-    setAuthError(null);
-    setRegisterOtpMessage(null);
-    setRegisterDevPreviewOtp(null);
-    setAuthBusy("send_register_otp");
-    try {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "send_register_otp",
-          email: cleanEmail,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        message?: string;
-        devPreviewCode?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok) {
-        setAuthError(data.error ?? "Could not send verification code.");
-        return;
-      }
-      setRegisterOtpEmail(cleanEmail.toLowerCase());
-      setRegisterOtpMessage(
-        data.message ??
-          "Verification code sent! Enter the 6-digit code and your password below."
-      );
-      setRegisterDevPreviewOtp(data.devPreviewCode ?? null);
-      setRegisterOtpCooldown(30);
-    } catch {
-      setAuthError("Network error while sending verification code. Please try again.");
-    } finally {
-      setAuthBusy(null);
-    }
-  }
-
-  async function handleStudentRegister(e: React.FormEvent) {
-    e.preventDefault();
-    if (authBusy) return;
-    setAuthError(null);
-    const cleanEmail = studentEmail.trim();
-    const cleanOtp = studentOtp.trim();
-    if (!/^\d{6}$/.test(cleanOtp)) {
-      setAuthError(
-        "Click Verify next to your email and enter the 6-digit verification code first."
-      );
-      return;
-    }
-    setAuthBusy("student_register");
-    try {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "register_student",
-          name: studentName,
-          email: cleanEmail,
-          otp: cleanOtp,
-          password: studentPassword,
-          githubUsername: studentGithub,
-          institutionCode: isIndividualLearner ? "OPEN-COHORT" : studentInstCode,
-          isIndividualLearner,
-          department: studentDept,
-          graduationYear: Number(studentGradYear) || 2027,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        registered?: boolean;
-        user?: User;
-        assignedGroup?: Group;
-        assignedRole?: RoleId;
-        error?: string;
-      };
-      if (!res.ok || !data.registered) {
-        setAuthError(data.error ?? "Registration failed");
-        setAuthBusy(null);
-        return;
-      }
-      if (saveStudentLogin) {
-        updateSavedLogin({ studentEmail: cleanEmail });
-      }
-      setStudentOtp("");
-      setStudentPassword("");
-      setRegisterOtpEmail(null);
-      setRegisterOtpMessage(null);
-      setRegisterDevPreviewOtp(null);
-      setRegisterOtpCooldown(0);
-      if (data.user) {
-        localStorage.setItem("roleloop_user", JSON.stringify(data.user));
-        localStorage.setItem("roleloop_last_active", String(Date.now()));
-        window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
-        setCurrentUser(data.user);
-        setAuthModalOpen(false);
-        setShowDemoOptions(false);
-        const st = getUserPlanStatus(data.user);
-        if (st.planSelectionPending || st.trialExpired) {
-          router.push("/pricing?onboarding=1");
-          setAuthBusy(null);
-          return;
-        }
-      }
-      setRegisterSuccessNotice(
-        `Email verified & account registered for ${cleanEmail}! Log in below with your email and password.`
-      );
-      setStudentAuthTab("login");
-      setAuthBusy(null);
-    } catch {
-      setAuthError("Network error while creating account. Please try again.");
-      setAuthBusy(null);
-    }
+    await loadGroups();
+    setAuthModalOpen(false);
+    setShowDemoOptions(false);
+    setCurrentUser(user);
   }
 
   function updateSavedLogin(patch: {
@@ -484,55 +387,6 @@ export default function LobbyPage() {
       setSavedLoginInfo(prev);
     } catch {
       // Non-fatal
-    }
-  }
-
-  async function handleStudentLogin(e: React.FormEvent) {
-    e.preventDefault();
-    if (authBusy) return;
-    setAuthError(null);
-    setAuthBusy("student_login");
-    try {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "login_student",
-          email: studentEmail,
-          password: studentPassword,
-        }),
-      });
-      const data = (await res.json()) as { user?: User; error?: string };
-      if (!res.ok || !data.user) {
-        setAuthError(data.error ?? "Login failed");
-        setAuthBusy(null);
-        return;
-      }
-      if (saveStudentLogin) {
-        updateSavedLogin({ studentEmail: studentEmail.trim() });
-      } else {
-        clearSavedLogin("student");
-      }
-      localStorage.setItem("roleloop_user", JSON.stringify(data.user));
-      localStorage.setItem("roleloop_last_active", String(Date.now()));
-      window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
-      if (typeof window !== "undefined" && window.location.search.includes("login=")) {
-        window.history.replaceState(null, "", "/");
-      }
-      const loginPlan = getUserPlanStatus(data.user);
-      if (loginPlan.planSelectionPending || loginPlan.trialExpired) {
-        router.push("/pricing?onboarding=1");
-        setAuthBusy(null);
-        return;
-      }
-      await loadGroups();
-      setAuthModalOpen(false);
-      setShowDemoOptions(false);
-      setCurrentUser(data.user);
-      setAuthBusy(null);
-    } catch {
-      setAuthError("Network error while signing in. Please try again.");
-      setAuthBusy(null);
     }
   }
 
@@ -619,78 +473,6 @@ export default function LobbyPage() {
       setInstPassword("");
     } catch {
       setAuthError("Network error while submitting application.");
-    } finally {
-      setAuthBusy(null);
-    }
-  }
-
-  async function handleForgotRequest(e: React.FormEvent) {
-    e.preventDefault();
-    if (authBusy) return;
-    setAuthError(null);
-    setForgotMsg(null);
-    setAuthBusy("forgot");
-    try {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "forgot_password_request",
-          email: forgotEmail,
-          accountType: forgotMode === "institute" ? "institute" : "student",
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        mode?: "email_otp" | "admin_queue";
-        message?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok) {
-        setAuthError(data.error ?? "Could not process reset request");
-        return;
-      }
-      setForgotMsg(data.message ?? "Reset request submitted.");
-      if (data.mode === "email_otp") {
-        setForgotStage("otp");
-      }
-    } finally {
-      setAuthBusy(null);
-    }
-  }
-
-  async function handleForgotConfirm(e: React.FormEvent) {
-    e.preventDefault();
-    if (authBusy) return;
-    setAuthError(null);
-    setForgotMsg(null);
-    setAuthBusy("forgot");
-    try {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "forgot_password_confirm",
-          email: forgotEmail,
-          otp: forgotOtp,
-          newPassword: forgotNewPass,
-          accountType: forgotMode === "institute" ? "institute" : "student",
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        message?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok) {
-        setAuthError(data.error ?? "Invalid code or password");
-        return;
-      }
-      setForgotMsg(data.message ?? "Password updated!");
-      setForgotMode("none");
-      setForgotStage("request");
-      setForgotOtp("");
-      setForgotNewPass("");
     } finally {
       setAuthBusy(null);
     }
@@ -803,7 +585,6 @@ export default function LobbyPage() {
 
   function handleOpenAuthModal(opts?: OpenAuthModalOptions) {
     setAuthError(null);
-    setRegisterSuccessNotice(null);
     setForgotMode("none");
     if (opts?.portal === "institute") {
       setPortalMode("institute");
@@ -813,9 +594,6 @@ export default function LobbyPage() {
       setPortalMode("student");
       const nextStudentTab = opts?.studentTab ?? "login";
       setStudentAuthTab(nextStudentTab);
-      if (nextStudentTab === "register") {
-        setIsIndividualLearner(true);
-      }
       setShowDemoOptions(Boolean(opts?.openDemo));
     }
     setAuthModalOpen(true);
@@ -931,466 +709,134 @@ export default function LobbyPage() {
                   Authentication Required — Please sign in to access RoleLoop.
                 </Card>
               )}
-              {/* 2-Option Selector: Student vs Institute */}
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant={portalMode === "student" ? "primary" : "default"}
-                  onClick={() => {
-                    setPortalMode("student");
+              {forgotMode !== "none" ? (
+                <ResetPasswordCard
+                  initialEmail={forgotEmail}
+                  accountType={forgotMode}
+                  showBrandHeader={false}
+                  onReturnToLogin={() => {
+                    setForgotMode("none");
                     setAuthError(null);
                   }}
-                >
-                  <GraduationCap className="h-4 w-4" />
-                  Student
-                </Button>
-                <Button
-                  variant={portalMode === "institute" ? "primary" : "default"}
-                  onClick={() => {
-                    setPortalMode("institute");
-                    setAuthError(null);
-                  }}
-                >
-                  <Building2 className="h-4 w-4" />
-                  Institute
-                </Button>
-              </div>
-
-              {portalMode === "student" ? (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between border-b border-[var(--line-soft)] pb-3">
-                    <h2 className="headline text-xl">
-                      {studentAuthTab === "register"
-                        ? "Student Registration"
-                        : "Student Login"}
-                    </h2>
-                    <div className="flex gap-1.5">
-                      <Button
-                        size="sm"
-                        variant={
-                          studentAuthTab === "register" ? "primary" : "default"
-                        }
-                        onClick={() => {
-                          setStudentAuthTab("register");
-                          setAuthError(null);
-                          setRegisterSuccessNotice(null);
-                        }}
-                      >
-                        Register
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={
-                          studentAuthTab === "login" ? "primary" : "default"
-                        }
-                        onClick={() => {
-                          setStudentAuthTab("login");
-                          setAuthError(null);
-                        }}
-                      >
-                        Login
-                      </Button>
-                    </div>
-                  </div>
-
-                  {studentAuthTab === "register" ? (
-                    <form onSubmit={handleStudentRegister} className="space-y-3">
-                      <div className="grid grid-cols-2 gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={!isIndividualLearner ? "accent" : "default"}
-                          accentColor="yellow"
-                          onClick={() => setIsIndividualLearner(false)}
-                        >
-                          College Student (Code)
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={isIndividualLearner ? "accent" : "default"}
-                          accentColor="mint"
-                          onClick={() => setIsIndividualLearner(true)}
-                        >
-                          Individual / Self-Taught
-                        </Button>
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="st-name">Student Name</Label>
-                        <Input
-                          id="st-name"
-                          placeholder="e.g., Priya Sharma"
-                          value={studentName}
-                          onChange={(e) => setStudentName(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="st-email">Email</Label>
-                        <div className="flex gap-2">
-                          <Input
-                            id="st-email"
-                            type="email"
-                            placeholder="priya@vit.ac.in"
-                            value={studentEmail}
-                            onChange={(e) => {
-                              const nextVal = e.target.value;
-                              setStudentEmail(nextVal);
-                              if (
-                                registerOtpEmail &&
-                                nextVal.trim().toLowerCase() !== registerOtpEmail
-                              ) {
-                                setRegisterOtpEmail(null);
-                                setRegisterOtpMessage(null);
-                                setRegisterDevPreviewOtp(null);
-                                setStudentOtp("");
-                              }
-                            }}
-                            className="flex-1"
-                            required
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={
-                              registerOtpEmail ===
-                              studentEmail.trim().toLowerCase()
-                                ? "accent"
-                                : "primary"
-                            }
-                            accentColor="mint"
-                            disabled={
-                              Boolean(authBusy) || registerOtpCooldown > 0
-                            }
-                            onClick={() => void handleSendRegisterOtp()}
-                            className="shrink-0"
-                          >
-                            {authBusy === "send_register_otp"
-                              ? "Sending..."
-                              : registerOtpCooldown > 0
-                                ? `Resend (${registerOtpCooldown}s)`
-                                : registerOtpEmail ===
-                                    studentEmail.trim().toLowerCase()
-                                  ? "Resend Code"
-                                  : "Verify"}
-                          </Button>
-                        </div>
-                        {registerOtpMessage && (
-                          <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--mint)] text-[#111] px-2.5 py-2 text-[11px] font-bold space-y-1">
-                            <p>{registerOtpMessage}</p>
-                            {registerDevPreviewOtp && (
-                              <p className="font-mono text-xs">
-                                Verification Code:{" "}
-                                <span className="underline select-all">
-                                  {registerDevPreviewOtp}
-                                </span>
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div className="space-y-1">
-                          <Label htmlFor="st-otp">Verification Code</Label>
-                          <Input
-                            id="st-otp"
-                            inputMode="numeric"
-                            pattern="\d{6}"
-                            maxLength={6}
-                            placeholder="6-digit email code"
-                            value={studentOtp}
-                            onChange={(e) =>
-                              setStudentOtp(
-                                e.target.value.replace(/\D/g, "").slice(0, 6)
-                              )
-                            }
-                            required
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="st-pass">Password</Label>
-                          <Input
-                            id="st-pass"
-                            type="password"
-                            minLength={8}
-                            placeholder="Min 8 chars (letter + digit)"
-                            value={studentPassword}
-                            onChange={(e) => setStudentPassword(e.target.value)}
-                            required
-                          />
-                        </div>
-                      </div>
-                      {!isIndividualLearner && (
-                        <div className="space-y-1">
-                          <Label htmlFor="st-code">Institution Code</Label>
-                          <Input
-                            id="st-code"
-                            placeholder="Code given by your college (e.g. VIT-2026)"
-                            value={studentInstCode}
-                            onChange={(e) => setStudentInstCode(e.target.value)}
-                            required={!isIndividualLearner}
-                          />
-                        </div>
-                      )}
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div className="space-y-1">
-                          <Label htmlFor="st-dept">Department / Track</Label>
-                          <select
-                            id="st-dept"
-                            value={studentDept}
-                            onChange={(e) => setStudentDept(e.target.value)}
-                            className="w-full h-10 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-xs font-bold"
-                          >
-                            {["CSE", "IT", "AIML", "ECE", "BCA / MCA", "Self-Taught"].map(
-                              (d) => (
-                                <option key={d} value={d}>
-                                  {d}
-                                </option>
-                              )
-                            )}
-                          </select>
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="st-year">Graduation Year</Label>
-                          <select
-                            id="st-year"
-                            value={studentGradYear}
-                            onChange={(e) => setStudentGradYear(e.target.value)}
-                            className="w-full h-10 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] px-3 text-xs font-bold"
-                          >
-                            {["2025", "2026", "2027", "2028", "2029"].map((y) => (
-                              <option key={y} value={y}>
-                                {y}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                      <p className="text-[11px] font-semibold text-[var(--ink-2)] rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5">
-                        {Number(studentGradYear) <= 2027
-                          ? "3rd/4th Year Placement Mode: Unlocks optional 5-Q Diagnostic Skip to Intermediate (Project 11) or Advanced (Project 41) inside Workspace."
-                          : "1st/2nd Year Foundation Mode: Calm, clutter-free guided progression starting at Project 1 (Easy)."}
-                      </p>
-                      <div className="space-y-1">
-                        <Label htmlFor="st-gh">GitHub Username (Optional)</Label>
-                        <Input
-                          id="st-gh"
-                          placeholder="priya_dev"
-                          value={studentGithub}
-                          onChange={(e) => setStudentGithub(e.target.value)}
-                        />
-                      </div>
-                      {authError && (
-                        <p className="text-xs font-bold text-[var(--danger)]">
-                          {authError}
-                        </p>
-                      )}
-                      <Button
-                        type="submit"
-                        variant="accent"
-                        accentColor="blue"
-                        size="lg"
-                        disabled={Boolean(authBusy)}
-                        className="w-full"
-                      >
-                        {authBusy === "student_register" ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Verifying &amp; Creating Account...
-                          </>
-                        ) : (
-                          <>
-                            Verify &amp; Register Account
-                            <ArrowRight className="h-4 w-4" />
-                          </>
-                        )}
-                      </Button>
-                      <p className="text-[11px] font-bold text-[var(--ink-3)] text-center pt-1">
-                        Don&apos;t use AI to copy answers—if you cheat here,
-                        you&apos;re cheating yourself in real interviews.
-                      </p>
-                    </form>
-                  ) : (
-                    <form onSubmit={handleStudentLogin} className="space-y-3">
-                      {registerSuccessNotice && (
-                        <Card
-                          variant="accent"
-                          accentColor="mint"
-                          className="p-2.5 text-xs font-extrabold text-[#111]"
-                        >
-                          {registerSuccessNotice}
-                        </Card>
-                      )}
-                      {savedLoginInfo.studentEmail && (
-                        <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                          <span className="font-bold truncate">
-                            Saved Login: {savedLoginInfo.studentEmail}
-                          </span>
-                          <div className="flex gap-2 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => setStudentEmail(savedLoginInfo.studentEmail ?? "")}
-                              className="font-extrabold text-[var(--accent)] underline"
-                            >
-                              Use
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => clearSavedLogin("student")}
-                              className="font-bold text-[var(--ink-3)] underline"
-                            >
-                              Forget
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                      <div className="space-y-1">
-                        <Label htmlFor="login-email">Registered Student Email</Label>
-                        <Input
-                          id="login-email"
-                          type="email"
-                          placeholder="aarav@student.edu"
-                          value={studentEmail}
-                          onChange={(e) => setStudentEmail(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <Label htmlFor="login-pass">Password</Label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setForgotMode(forgotMode === "student" ? "none" : "student");
-                              setForgotEmail(studentEmail);
-                              setForgotStage("request");
-                              setForgotMsg(null);
-                              setAuthError(null);
-                            }}
-                            className="text-[11px] font-bold text-[var(--accent)] underline"
-                          >
-                            Forgot password?
-                          </button>
-                        </div>
-                        <Input
-                          id="login-pass"
-                          type="password"
-                          placeholder="Enter password"
-                          value={studentPassword}
-                          onChange={(e) => setStudentPassword(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <label className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-2)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={saveStudentLogin}
-                          onChange={(e) => setSaveStudentLogin(e.target.checked)}
-                        />
-                        Saved Login (remember email/username only)
-                      </label>
-                      {authError && (
-                        <p className="text-xs font-bold text-[var(--danger)]">
-                          {authError}
-                        </p>
-                      )}
-                      <Button
-                        type="submit"
-                        variant="accent"
-                        accentColor="blue"
-                        size="lg"
-                        disabled={Boolean(authBusy)}
-                        className="w-full"
-                      >
-                        {authBusy === "student_login" ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Signing In Securely...
-                          </>
-                        ) : (
-                          <>
-                            Login as Student
-                            <ArrowRight className="h-4 w-4" />
-                          </>
-                        )}
-                      </Button>
-                    </form>
-                  )}
-
-                  {githubOAuthEnabled && (
-                    <div className="pt-2">
-                      <a
-                        href="/api/auth/github"
-                        onClick={() => triggerScreenLoad("Connecting to GitHub OAuth...")}
-                        className="btn press w-full justify-center text-xs bg-[var(--surface)]"
-                      >
-                        <KeyRound className="h-3.5 w-3.5" />
-                        Continue with GitHub (OAuth)
-                      </a>
-                    </div>
-                  )}
-
-                  <div className="pt-3 border-t border-[var(--line-soft)] space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowDemoOptions((v) => !v)}
-                      className="text-xs font-bold text-[var(--ink-2)] underline"
-                    >
-                      {showDemoOptions
-                        ? "Hide Product Demo Preview"
-                        : "Evaluator / College Preview? Try Interactive Demo →"}
-                    </button>
-                    {showDemoOptions && (
-                      <div className="space-y-2 pt-1">
-                        <div className="space-y-1">
-                          <Label htmlFor="demo-access-password">Demo Password</Label>
-                          <Input
-                            id="demo-access-password"
-                            type="password"
-                            placeholder="Enter demo password"
-                            value={demoPassword}
-                            onChange={(e) => setDemoPassword(e.target.value)}
-                          />
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="accent"
-                          accentColor="acid"
-                          disabled={Boolean(authBusy)}
-                          onClick={() => void handleDemoStudent("u-real-demo")}
-                          className="w-full"
-                        >
-                          {authBusy === "demo_real" ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              Starting Demo 1...
-                            </>
-                          ) : (
-                            "Demo 1: Real Student (Strict 14-Role Rotation)"
-                          )}
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={Boolean(authBusy)}
-                          onClick={() => void handleDemoStudent("u-fe-1")}
-                          className="w-full"
-                        >
-                          {authBusy === "demo_sandbox" ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              Starting Demo 2...
-                            </>
-                          ) : (
-                            "Demo 2: Full Sandbox Tester (All Roles + Next Day)"
-                          )}
-                        </Button>
-                        <p className="text-[10px] font-medium text-[var(--ink-3)]">
-                          Demo Student previews only—all registered Students &amp; Institutions require verified password + encrypted session auth.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                />
               ) : (
+                <>
+                  {/* 2-Option Selector: Student vs Institute */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant={portalMode === "student" ? "primary" : "default"}
+                      onClick={() => {
+                        setPortalMode("student");
+                        setAuthError(null);
+                      }}
+                    >
+                      <GraduationCap className="h-4 w-4" />
+                      Student
+                    </Button>
+                    <Button
+                      variant={portalMode === "institute" ? "primary" : "default"}
+                      onClick={() => {
+                        setPortalMode("institute");
+                        setAuthError(null);
+                      }}
+                    >
+                      <Building2 className="h-4 w-4" />
+                      Institute
+                    </Button>
+                  </div>
+
+                  {portalMode === "student" ? (
+                    <div className="space-y-4">
+                      <StudentAuthCard
+                        mode={studentAuthTab}
+                        onModeChange={(m) => {
+                          setStudentAuthTab(m);
+                          setAuthError(null);
+                        }}
+                        googleOAuthEnabled={googleOAuthEnabled}
+                        githubOAuthEnabled={githubOAuthEnabled}
+                        initialEmail={studentEmail}
+                        savedStudentEmail={savedLoginInfo.studentEmail}
+                        externalError={authError}
+                        onUseSavedEmail={(em) => setStudentEmail(em)}
+                        onForgetSavedEmail={() => clearSavedLogin("student")}
+                        onBeforeOAuthRedirect={(label) => triggerScreenLoad(label)}
+                        onForgotPassword={(em) => {
+                          setForgotMode("student");
+                          setForgotEmail(em);
+                          setAuthError(null);
+                        }}
+                        onAuthComplete={(user, redirectTo, rememberEmail) =>
+                          void handleStudentAuthComplete(
+                            user,
+                            redirectTo,
+                            rememberEmail
+                          )
+                        }
+                      />
+
+                      <div className="pt-3 border-t border-[var(--line-soft)] space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowDemoOptions((v) => !v)}
+                          className="text-xs font-bold text-[var(--ink-2)] underline"
+                        >
+                          {showDemoOptions
+                            ? "Hide Product Demo Preview"
+                            : "Evaluator / College Preview? Try Interactive Demo →"}
+                        </button>
+                        {showDemoOptions && (
+                          <div className="space-y-2 pt-1">
+                            <div className="space-y-1">
+                              <Label htmlFor="demo-access-password">Demo Password</Label>
+                              <Input
+                                id="demo-access-password"
+                                type="password"
+                                placeholder="Enter demo password"
+                                value={demoPassword}
+                                onChange={(e) => setDemoPassword(e.target.value)}
+                              />
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="accent"
+                              accentColor="acid"
+                              disabled={Boolean(authBusy)}
+                              onClick={() => void handleDemoStudent("u-real-demo")}
+                              className="w-full"
+                            >
+                              {authBusy === "demo_real" ? (
+                                <>
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  Starting Demo 1...
+                                </>
+                              ) : (
+                                "Demo 1: Real Student (Strict 14-Role Rotation)"
+                              )}
+                            </Button>
+                            <Button
+                              size="sm"
+                              disabled={Boolean(authBusy)}
+                              onClick={() => void handleDemoStudent("u-fe-1")}
+                              className="w-full"
+                            >
+                              {authBusy === "demo_sandbox" ? (
+                                <>
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  Starting Demo 2...
+                                </>
+                              ) : (
+                                "Demo 2: Full Sandbox Tester (All Roles + Next Day)"
+                              )}
+                            </Button>
+                            <p className="text-[10px] font-medium text-[var(--ink-3)]">
+                              Demo Student previews only—all registered Students &amp; Institutions require verified password + encrypted session auth.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
                 <div className="space-y-4">
                   <div className="flex gap-2 border-b border-[var(--line-soft)] pb-3">
                     <Button
@@ -1474,10 +920,8 @@ export default function LobbyPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              setForgotMode(forgotMode === "institute" ? "none" : "institute");
+                              setForgotMode("institute");
                               setForgotEmail(instEmail);
-                              setForgotStage("request");
-                              setForgotMsg(null);
                               setAuthError(null);
                             }}
                             className="text-[11px] font-bold text-[var(--accent)] underline"
@@ -1644,75 +1088,7 @@ export default function LobbyPage() {
                   )}
                 </div>
               )}
-              {forgotMode !== "none" && (
-                <Card variant="flat" className="p-4 bg-[var(--paper-2)] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Label>
-                      Reset {forgotMode === "institute" ? "Institute" : "Student"} Password
-                    </Label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setForgotMode("none");
-                        setForgotMsg(null);
-                      }}
-                      className="text-[11px] font-bold underline"
-                    >
-                      Close
-                    </button>
-                  </div>
-                  {forgotStage === "request" ? (
-                    <form onSubmit={handleForgotRequest} className="space-y-2.5">
-                      <Input
-                        type="email"
-                        placeholder="Enter your registered email"
-                        value={forgotEmail}
-                        onChange={(e) => setForgotEmail(e.target.value)}
-                        required
-                      />
-                      <Button type="submit" size="sm" variant="primary" disabled={Boolean(authBusy)} className="w-full">
-                        {authBusy === "forgot" ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Sending Password Reset...
-                          </>
-                        ) : (
-                          "Send Password Reset"
-                        )}
-                      </Button>
-                    </form>
-                  ) : (
-                    <form onSubmit={handleForgotConfirm} className="space-y-2.5">
-                      <Input
-                        placeholder="6-digit reset code from email"
-                        value={forgotOtp}
-                        onChange={(e) => setForgotOtp(e.target.value)}
-                        required
-                      />
-                      <Input
-                        type="password"
-                        minLength={8}
-                        placeholder="New password (8+ chars, letter + number)"
-                        value={forgotNewPass}
-                        onChange={(e) => setForgotNewPass(e.target.value)}
-                        required
-                      />
-                      <Button type="submit" size="sm" variant="primary" disabled={Boolean(authBusy)} className="w-full">
-                        {authBusy === "forgot" ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Updating Password...
-                          </>
-                        ) : (
-                          "Verify Code & Update Password"
-                        )}
-                      </Button>
-                    </form>
-                  )}
-                  {forgotMsg && (
-                    <p className="text-xs font-bold text-[var(--ink)]">{forgotMsg}</p>
-                  )}
-                </Card>
+                </>
               )}
 
               <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-3)]">
@@ -1770,7 +1146,6 @@ export default function LobbyPage() {
                     setPricingModalOpen(false);
                     setPortalMode("student");
                     setStudentAuthTab("register");
-                    setIsIndividualLearner(true);
                     setAuthModalOpen(true);
                   }}
                 />

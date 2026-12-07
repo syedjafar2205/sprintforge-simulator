@@ -149,4 +149,35 @@ describe("RoleLoop design system tokens", () => {
     expect(pageRaw).toContain('name: "RoleLoop"');
     expect(pageRaw).toContain("support@roleloop.in");
   });
+
+  it("allows unauthenticated /reset-password publicly while keeping /onboarding protected", async () => {
+    const { NextRequest } = await import("next/server");
+    const { middleware } = await import("@/middleware");
+    const { signSessionToken } = await import("@/domain/security");
+
+    const resetRes = await middleware(
+      new NextRequest("https://www.roleloop.in/reset-password")
+    );
+    expect(resetRes.status).toBe(200);
+
+    const onboardingUnauthRes = await middleware(
+      new NextRequest("https://www.roleloop.in/onboarding")
+    );
+    expect(onboardingUnauthRes.status).toBe(307);
+    expect(onboardingUnauthRes.headers.get("location")).toContain("login=required");
+
+    const token = signSessionToken({ id: "u-fe-1", type: "student" });
+    const onboardingAuthRes = await middleware(
+      new NextRequest("https://www.roleloop.in/onboarding", {
+        headers: { cookie: `roleloop_session=${token}` },
+      })
+    );
+    expect(onboardingAuthRes.status).toBe(200);
+
+    const sessionGuardRaw = fs.readFileSync(
+      path.join(rootDir, "src/components/roleloop/SessionGuard.tsx"),
+      "utf8"
+    );
+    expect(sessionGuardRaw).toContain('pathname === "/reset-password"');
+  });
 });

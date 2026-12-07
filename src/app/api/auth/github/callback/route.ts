@@ -1,136 +1,132 @@
-import { NextResponse } from "next/server";
 import {
-  DEFAULT_SESSION_TTL_MS,
-  decryptAtRest,
-  isHttpsRequest,
-  sanitizeText,
-  signSessionToken,
-  timingSafeSecretEquals,
-} from "../../../../../domain/security";
+  buildOAuthErrorRedirect,
+  buildOAuthSuccessRedirect,
+  verifyOAuthStateCookie,
+} from "@/domain/oauth";
 import {
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
-  hydrateStoreFromPostgres,
-  upsertGithubOAuthStudent,
-} from "../../../../../repositories/store";
+  hydrateUserByEmailFromPostgres,
+  upsertOAuthStudent,
+} from "@/repositories/store";
+
+interface GithubTokenResponse {
+  access_token?: string;
+  error?: string;
+}
+
+interface GithubUserResponse {
+  id: number;
+  login: string;
+  name?: string | null;
+  email?: string | null;
+}
+
+interface GithubEmailEntry {
+  email: string;
+  primary: boolean;
+  verified: boolean;
+}
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const url = new URL(request.url);
-  const origin = url.origin;
   const code = url.searchParams.get("code");
-  const stateParam = url.searchParams.get("state");
+  const state = url.searchParams.get("state");
+  const oauthError = url.searchParams.get("error");
 
-  const clientId = process.env.GITHUB_CLIENT_ID;
-  const clientSecret = process.env.GITHUB_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret || !code || !stateParam) {
-    return NextResponse.redirect(`${origin}/?github_oauth=failed`);
+  if (oauthError) {
+    return buildOAuthErrorRedirect(request, "github", oauthError);
+  }
+  if (!code) {
+    return buildOAuthErrorRedirect(request, "github", "missing_code");
+  }
+  if (!verifyOAuthStateCookie(request, "github", state)) {
+    return buildOAuthErrorRedirect(request, "github", "invalid_state");
   }
 
-  // Verify encrypted CSRF state cookie
-  const cookieHeader = request.headers.get("cookie") ?? "";
-  const cookieMatch = cookieHeader
-    .split(";")
-    .map((c) => c.trim())
-    .find((c) => c.startsWith("roleloop_gh_oauth="));
-  if (!cookieMatch) {
-    return NextResponse.redirect(`${origin}/?github_oauth=invalid_state`);
-  }
-
-  try {
-    const rawCookie = cookieMatch.slice("roleloop_gh_oauth=".length);
-    const decoded = decryptAtRest<{ nonce: string; exp: number }>(
-      JSON.parse(Buffer.from(rawCookie, "base64url").toString("utf8"))
-    );
-    if (
-      !decoded.nonce ||
-      Date.now() > decoded.exp ||
-      !timingSafeSecretEquals(stateParam, decoded.nonce)
-    ) {
-      return NextResponse.redirect(`${origin}/?github_oauth=invalid_state`);
-    }
-  } catch {
-    return NextResponse.redirect(`${origin}/?github_oauth=invalid_state`);
+  const clientId = process.env.GITHUB_CLIENT_ID?.trim();
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) {
+    return buildOAuthErrorRedirect(request, "github", "unconfigured");
   }
 
   try {
     const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
       headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
+        accept: "application/json",
+        "content-type": "application/json",
       },
       body: JSON.stringify({
         client_id: clientId,
         client_secret: clientSecret,
         code,
-        redirect_uri: `${origin}/api/auth/github/callback`,
+        redirect_uri: `${url.origin}/api/auth/github/callback`,
       }),
     });
-    const tokenData = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenRes.ok) {
+      return buildOAuthErrorRedirect(request, "github", "token_exchange_failed");
+    }
+    const tokenData = (await tokenRes.json()) as GithubTokenResponse;
     if (!tokenData.access_token) {
-      return NextResponse.redirect(`${origin}/?github_oauth=token_error`);
+      return buildOAuthErrorRedirect(request, "github", "missing_token");
     }
 
     const ghHeaders = {
-      Authorization: `Bearer ${tokenData.access_token}`,
-      Accept: "application/vnd.github+json",
-      "User-Agent": "RoleLoop-OAuth/1.0",
+      authorization: `Bearer ${tokenData.access_token}`,
+      accept: "application/vnd.github+json",
+      "user-agent": "RoleLoop-OAuth",
     };
 
-    const userRes = await fetch("https://api.github.com/user", { headers: ghHeaders });
-    const ghUser = (await userRes.json()) as {
-      id?: number;
-      login?: string;
-      name?: string;
-      email?: string | null;
-    };
-    if (!ghUser.id || !ghUser.login) {
-      return NextResponse.redirect(`${origin}/?github_oauth=profile_error`);
+    const userRes = await fetch("https://api.github.com/user", {
+      headers: ghHeaders,
+    });
+    if (!userRes.ok) {
+      return buildOAuthErrorRedirect(request, "github", "userinfo_failed");
+    }
+    const ghUser = (await userRes.json()) as GithubUserResponse;
+    if (!ghUser?.id || !ghUser?.login) {
+      return buildOAuthErrorRedirect(request, "github", "invalid_profile");
     }
 
-    let verifiedEmail = "";
+    let chosenEmail = "";
+    let emailVerified = false;
     const emailsRes = await fetch("https://api.github.com/user/emails", {
       headers: ghHeaders,
     });
     if (emailsRes.ok) {
-      const emails = (await emailsRes.json()) as Array<{
-        email: string;
-        primary: boolean;
-        verified: boolean;
-      }>;
-      const primaryVerified =
-        emails.find((e) => e.primary && e.verified) ??
-        emails.find((e) => e.verified);
-      if (primaryVerified?.email) {
-        verifiedEmail = primaryVerified.email;
+      const emails = (await emailsRes.json()) as GithubEmailEntry[];
+      const verifiedPrimary = emails.find((e) => e.primary && e.verified);
+      const anyVerified = emails.find((e) => e.verified);
+      const chosen = verifiedPrimary ?? anyVerified ?? emails[0];
+      if (chosen?.email) {
+        chosenEmail = chosen.email.trim().toLowerCase();
+        emailVerified = Boolean(chosen.verified);
       }
     }
 
-    const emailVerifiedByGithub = Boolean(verifiedEmail);
-    const user = upsertGithubOAuthStudent({
-      githubOAuthId: String(ghUser.id),
-      githubUsername: sanitizeText(ghUser.login, 40),
-      name: sanitizeText(ghUser.name || ghUser.login, 80),
-      email:
-        verifiedEmail || `${ghUser.id}+${ghUser.login}@users.noreply.github.com`,
-      emailVerifiedByGithub,
+    if (!chosenEmail) {
+      chosenEmail = (ghUser.email || `${ghUser.login}@users.noreply.github.com`)
+        .trim()
+        .toLowerCase();
+      emailVerified = false;
+    }
+
+    await ensurePostgresSeededOnce();
+    await hydrateUserByEmailFromPostgres(chosenEmail);
+
+    const student = upsertOAuthStudent({
+      provider: "github",
+      oauthId: String(ghUser.id),
+      email: chosenEmail,
+      name: ghUser.name || ghUser.login,
+      githubUsername: ghUser.login,
+      emailVerified,
     });
     await flushPendingPgWrites();
 
-    const res = NextResponse.redirect(`${origin}/workspace`);
-    res.cookies.delete("roleloop_gh_oauth");
-    res.cookies.set("roleloop_session", signSessionToken({ id: user.id, type: "student" }), {
-      httpOnly: true,
-      secure: isHttpsRequest(request),
-      sameSite: "lax",
-      path: "/",
-      maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
-    });
-    return res;
+    return buildOAuthSuccessRedirect(request, student, "github");
   } catch {
-    const res = NextResponse.redirect(`${origin}/?github_oauth=error`);
-    res.cookies.delete("roleloop_gh_oauth");
-    return res;
+    return buildOAuthErrorRedirect(request, "github", "oauth_failed");
   }
 }

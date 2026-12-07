@@ -12,6 +12,7 @@ const LAST_ACTIVE_KEY = "roleloop_last_active";
 function isPublicUnauthenticatedPath(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname === "/reset-password" ||
     pathname === "/privacy" ||
     pathname === "/terms" ||
     pathname.startsWith("/portfolio/") ||

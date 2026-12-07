@@ -1162,143 +1162,71 @@ export function isRegisteredEmail(email: string): boolean {
   );
 }
 
-export function validateStudentRegistrationEligibility(input: {
-  email: string;
-  institutionCode?: string;
-  isIndividualLearner?: boolean;
-}): { institution: Institution } {
-  const state = getState();
-  const cleanEmail = input.email.trim().toLowerCase();
-  if (!isValidEmailAddress(cleanEmail)) {
-    throw new Error("Please enter a valid email address.");
-  }
-
-  let institution: Institution | undefined;
-  if (
-    input.isIndividualLearner ||
-    input.institutionCode?.trim().toUpperCase() === "OPEN-COHORT"
-  ) {
-    institution = state.institutions.find((i) => i.code === "OPEN-COHORT");
-    if (!institution) {
-      institution = {
-        id: "inst-open-cohort",
-        name: "Independent / Open Cohort",
-        code: "OPEN-COHORT",
-        adminEmail: "cohort@roleloop.local",
-        city: "Global",
-        seatLimit: 100_000,
-        planName: "Individual Learner Cohort",
-      };
-      state.institutions.push(institution);
-    }
-  } else {
-    const rawCode = input.institutionCode?.trim() ?? "";
-    institution = state.institutions.find(
-      (inst) => inst.code.toUpperCase() === rawCode.toUpperCase()
-    );
-    if (!institution) {
-      throw new Error(
-        `Invalid institution code "${rawCode}". Ask your college for your code, or switch to Individual / Self-Taught Learner.`
-      );
+export function ensureOpenCohortInstitution(
+  state: StoreState = getState()
+): Institution {
+  let openInst = state.institutions.find((i) => i.code === "OPEN-COHORT");
+  if (!openInst) {
+    openInst = {
+      id: "inst-open-cohort",
+      name: "Independent / Open Cohort",
+      code: "OPEN-COHORT",
+      adminEmail: "cohort@roleloop.local",
+      city: "Global",
+      seatLimit: 100_000,
+      planName: "Individual Learner Cohort",
+    };
+    state.institutions.push(openInst);
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      trackPgWrite(upsertNormalizedInstitution(openInst));
     }
   }
-
-  const maxSeats = institution.seatLimit ?? 500;
-  const usedSeats = state.users.filter(
-    (u) =>
-      u.userType === "student" &&
-      (u.institutionId === institution!.id || u.college === institution!.name)
-  ).length;
-  if (usedSeats >= maxSeats) {
-    throw new Error(
-      `Seat limit (${maxSeats}) reached for ${institution.name}. Ask your placement cell to upgrade seats.`
-    );
-  }
-
-  const existing = state.users.find(
-    (u) => u.email.toLowerCase() === cleanEmail
-  );
-  if (existing) {
-    throw new Error("An account with this email already exists. Please sign in.");
-  }
-
-  return { institution };
+  return openInst;
 }
 
-export function registerStudent(input: {
-  name: string;
-  email: string;
-  institutionCode?: string;
-  isIndividualLearner?: boolean;
-  department?: string;
-  graduationYear?: number;
-  githubUsername?: string;
-  password?: string;
-  emailVerified?: boolean;
-  requirePlanSelection?: boolean;
-}): {
-  user: User;
-  institution: Institution;
-  assignedGroup: Group;
-  assignedRole: RoleId;
-} {
-  const state = getState();
-  const { institution } = validateStudentRegistrationEligibility({
-    email: input.email,
-    institutionCode: input.institutionCode,
-    isIndividualLearner: input.isIndividualLearner,
-  });
-
-  const cleanEmail = input.email.trim().toLowerCase();
-  const cleanName = sanitizeText(input.name, 80);
-  if (!cleanName) {
-    throw new Error("Student name is required.");
-  }
-
-  const cleanGh =
-    sanitizeText(input.githubUsername?.trim().replace(/^@/, "") ?? "", 40).replace(
-      /[^a-zA-Z0-9_-]/g,
-      "_"
-    ) || cleanEmail.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_");
-
-  const nowIso = new Date().toISOString();
-  const isFreeTrialSignup = Boolean(
-    input.isIndividualLearner ||
-      institution.code === "OPEN-COHORT" ||
-      institution.id === "inst-open-cohort"
+function sanitizeGithubHandle(raw: string | undefined, fallback: string): string {
+  const cleaned = sanitizeText((raw ?? "").trim().replace(/^@/, ""), 40).replace(
+    /[^a-zA-Z0-9_-]/g,
+    "_"
   );
-  const needsSelection = Boolean(isFreeTrialSignup && input.requirePlanSelection);
-  const trialEndsIso =
-    isFreeTrialSignup && !needsSelection
-      ? new Date(Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000).toISOString()
-      : undefined;
-  const user: User = {
-    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    name: cleanName,
-    email: cleanEmail,
-    userType: "student",
-    githubUsername: cleanGh,
-    college: institution.name,
-    institutionId: institution.id,
-    department: sanitizeText(input.department?.trim() || "CSE", 40) || "CSE",
-    graduationYear: Number(input.graduationYear) || 2027,
-    academicStage: inferAcademicStage(Number(input.graduationYear) || 2027),
-    passwordHash: input.password ? hashPassword(input.password) : undefined,
-    emailVerified: Boolean(input.emailVerified),
-    emailVerifiedAt: input.emailVerified ? nowIso : undefined,
-    planTier: isFreeTrialSignup ? "free_trial" : "pro",
-    planSelectionPending: needsSelection,
-    freeTrialUsed: isFreeTrialSignup ? !needsSelection : false,
-    trialStartedAt: isFreeTrialSignup && !needsSelection ? nowIso : undefined,
-    trialEndsAt: trialEndsIso,
-  };
-  state.users.push(user);
-  if (process.env.DATABASE_URL && !IS_TEST) {
-    trackPgWrite(upsertNormalizedUser(user));
-  }
+  return (
+    cleaned ||
+    sanitizeText(fallback, 40).replace(/[^a-zA-Z0-9_-]/g, "_") ||
+    "student"
+  );
+}
 
+function resolveUniqueGithubUsername(
+  users: User[],
+  preferred: string | undefined,
+  fallback: string,
+  excludeUserId?: string
+): string {
+  const base = sanitizeGithubHandle(preferred, fallback).slice(0, 34);
+  const taken = new Set(
+    users
+      .filter((u) => u.id !== excludeUserId)
+      .map((u) => u.githubUsername.toLowerCase())
+  );
+  if (!taken.has(base.toLowerCase())) {
+    return base;
+  }
+  let suffix = 2;
+  while (taken.has(`${base}_${suffix}`.toLowerCase())) {
+    suffix += 1;
+  }
+  return `${base}_${suffix}`;
+}
+
+function assignStudentToInstitutionGroup(
+  state: StoreState,
+  user: User,
+  institution: Institution
+): { assignedGroup: Group; assignedRole: RoleId } {
   // Auto-Squad Partitioning (14 members max per squad, unique project per team)
-  const instGroups = state.groups.filter((g) => g.institutionId === institution.id);
+  const instGroups = state.groups.filter(
+    (g) => g.institutionId === institution.id
+  );
   let targetGroup = instGroups.find((g) => {
     const seatsTaken = state.memberships.filter(
       (m) => m.groupId === g.id && m.phaseNumber === g.currentPhase
@@ -1338,12 +1266,175 @@ export function registerStudent(input: {
     `Assigned to ${targetGroup.name}`,
     `Your Phase 1 role is ${ROLE_CATALOG[assignedRole].name}.`
   );
+  return { assignedGroup: targetGroup, assignedRole };
+}
+
+export function validateStudentRegistrationEligibility(input: {
+  email: string;
+  institutionCode?: string;
+  isIndividualLearner?: boolean;
+}): { institution: Institution } {
+  const state = getState();
+  const cleanEmail = input.email.trim().toLowerCase();
+  if (!isValidEmailAddress(cleanEmail)) {
+    throw new Error("Please enter a valid email address.");
+  }
+
+  let institution: Institution | undefined;
+  if (
+    input.isIndividualLearner ||
+    input.institutionCode?.trim().toUpperCase() === "OPEN-COHORT"
+  ) {
+    institution = ensureOpenCohortInstitution(state);
+  } else {
+    const rawCode = input.institutionCode?.trim() ?? "";
+    institution = state.institutions.find(
+      (inst) => inst.code.toUpperCase() === rawCode.toUpperCase()
+    );
+    if (!institution) {
+      throw new Error(
+        `Invalid institution code "${rawCode}". Ask your college for your code, or switch to Individual / Self-Taught Learner.`
+      );
+    }
+  }
+
+  const maxSeats = institution.seatLimit ?? 500;
+  const usedSeats = state.users.filter(
+    (u) =>
+      u.userType === "student" &&
+      (u.institutionId === institution!.id || u.college === institution!.name)
+  ).length;
+  if (usedSeats >= maxSeats) {
+    throw new Error(
+      `Seat limit (${maxSeats}) reached for ${institution.name}. Ask your placement cell to upgrade seats.`
+    );
+  }
+
+  const existing = state.users.find(
+    (u) => u.email.toLowerCase() === cleanEmail
+  );
+  if (existing) {
+    throw new Error("An account with this email already exists. Please sign in.");
+  }
+
+  return { institution };
+}
+
+export interface RegisterStudentInput {
+  name?: string;
+  email: string;
+  institutionCode?: string;
+  isIndividualLearner?: boolean;
+  department?: string;
+  graduationYear?: number;
+  githubUsername?: string;
+  password?: string;
+  emailVerified?: boolean;
+  requirePlanSelection?: boolean;
+  requireOnboarding?: boolean;
+}
+
+export function registerStudent(
+  input: RegisterStudentInput & { requireOnboarding?: false | undefined }
+): {
+  user: User;
+  institution: Institution;
+  assignedGroup: Group;
+  assignedRole: RoleId;
+};
+export function registerStudent(input: RegisterStudentInput): {
+  user: User;
+  institution: Institution;
+  assignedGroup: Group | null;
+  assignedRole: RoleId | null;
+};
+export function registerStudent(input: RegisterStudentInput): {
+  user: User;
+  institution: Institution;
+  assignedGroup: Group | null;
+  assignedRole: RoleId | null;
+} {
+  const state = getState();
+  const { institution } = validateStudentRegistrationEligibility({
+    email: input.email,
+    institutionCode: input.institutionCode,
+    isIndividualLearner: input.isIndividualLearner,
+  });
+
+  const cleanEmail = input.email.trim().toLowerCase();
+  const emailLocal = cleanEmail.split("@")[0] || "student";
+  const providedName = sanitizeText(input.name ?? "", 80);
+  if (!providedName && !input.requireOnboarding) {
+    throw new Error("Student name is required.");
+  }
+  const cleanName = providedName || sanitizeText(emailLocal, 80) || "Student";
+
+  const cleanGh = resolveUniqueGithubUsername(
+    state.users,
+    input.githubUsername,
+    emailLocal
+  );
+
+  const nowIso = new Date().toISOString();
+  const isFreeTrialSignup = Boolean(
+    input.isIndividualLearner ||
+      institution.code === "OPEN-COHORT" ||
+      institution.id === "inst-open-cohort"
+  );
+  const needsSelection = Boolean(isFreeTrialSignup && input.requirePlanSelection);
+  const trialEndsIso =
+    isFreeTrialSignup && !needsSelection
+      ? new Date(Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000).toISOString()
+      : undefined;
+  const user: User = {
+    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    name: cleanName,
+    email: cleanEmail,
+    userType: "student",
+    githubUsername: cleanGh,
+    college: institution.name,
+    institutionId: institution.id,
+    department: sanitizeText(input.department?.trim() || "CSE", 40) || "CSE",
+    graduationYear: Number(input.graduationYear) || 2027,
+    academicStage: inferAcademicStage(Number(input.graduationYear) || 2027),
+    passwordHash: input.password ? hashPassword(input.password) : undefined,
+    emailVerified: Boolean(input.emailVerified),
+    emailVerifiedAt: input.emailVerified ? nowIso : undefined,
+    profileCompleted: !input.requireOnboarding,
+    planTier: isFreeTrialSignup ? "free_trial" : "pro",
+    planSelectionPending: needsSelection,
+    freeTrialUsed: isFreeTrialSignup ? !needsSelection : false,
+    trialStartedAt: isFreeTrialSignup && !needsSelection ? nowIso : undefined,
+    trialEndsAt: trialEndsIso,
+  };
+  state.users.push(user);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
+
+  if (input.requireOnboarding) {
+    getOrCreateStudentProgress(user.id);
+    persistSingleStudentProgress(user.id);
+    persistState(state);
+    return {
+      user,
+      institution,
+      assignedGroup: null,
+      assignedRole: null,
+    };
+  }
+
+  const { assignedGroup, assignedRole } = assignStudentToInstitutionGroup(
+    state,
+    user,
+    institution
+  );
   persistState(state);
 
   return {
     user,
     institution,
-    assignedGroup: targetGroup,
+    assignedGroup,
     assignedRole,
   };
 }
@@ -3138,26 +3229,39 @@ export function listInterviewRequestsForInstitution(institutionId: string): Inte
   );
 }
 
-export function upsertGithubOAuthStudent(input: {
-  githubOAuthId: string;
-  githubUsername: string;
-  name: string;
+export function upsertOAuthStudent(input: {
+  provider: "google" | "github";
+  oauthId: string;
   email: string;
-  emailVerifiedByGithub?: boolean;
+  name: string;
+  githubUsername?: string;
+  emailVerified?: boolean;
 }): User {
   const state = getState();
   const cleanEmail = input.email.trim().toLowerCase();
   const existing = state.users.find(
     (u) =>
       u.userType === "student" &&
-      ((u.githubOAuthId && u.githubOAuthId === input.githubOAuthId) ||
-        (input.emailVerifiedByGithub && u.email.toLowerCase() === cleanEmail))
+      ((input.provider === "google" && u.googleOAuthId === input.oauthId) ||
+        (input.provider === "github" && u.githubOAuthId === input.oauthId) ||
+        (input.emailVerified && u.email.toLowerCase() === cleanEmail))
   );
   if (existing) {
-    existing.githubOAuthId = input.githubOAuthId;
-    existing.githubUsername = sanitizeText(input.githubUsername, 40) || existing.githubUsername;
-    existing.githubVerified = true;
-    if (input.emailVerifiedByGithub) {
+    if (input.provider === "github") {
+      existing.githubOAuthId = input.oauthId;
+      if (input.githubUsername) {
+        existing.githubUsername = resolveUniqueGithubUsername(
+          state.users,
+          input.githubUsername,
+          existing.githubUsername,
+          existing.id
+        );
+      }
+      existing.githubVerified = true;
+    } else {
+      existing.googleOAuthId = input.oauthId;
+    }
+    if (input.emailVerified) {
       existing.emailVerified = true;
       existing.emailVerifiedAt = existing.emailVerifiedAt ?? new Date().toISOString();
     }
@@ -3168,34 +3272,38 @@ export function upsertGithubOAuthStudent(input: {
     return existing;
   }
 
-  let openInst = state.institutions.find((i) => i.code === "OPEN-COHORT");
-  if (!openInst) {
-    openInst = {
-      id: "inst-open-cohort",
-      name: "RoleLoop Open Cohort",
-      code: "OPEN-COHORT",
-      adminEmail: "open@roleloop.local",
-      city: "Global / Remote",
-      seatLimit: 10000,
-      planName: "Individual Self-Taught Track",
-    };
-    state.institutions.push(openInst);
-  }
+  const openInst = ensureOpenCohortInstitution(state);
+  const emailLocal = cleanEmail.split("@")[0] || "student";
+  const resolvedGh = resolveUniqueGithubUsername(
+    state.users,
+    input.githubUsername || emailLocal,
+    emailLocal
+  );
+  const defaultGradYear = new Date().getFullYear() + 1;
+  const idPrefix = input.provider === "google" ? "u-go" : "u-gh";
 
   const user: User = {
-    id: `u-gh-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    name: sanitizeText(input.name || input.githubUsername, 80),
+    id: `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    name:
+      sanitizeText(input.name || input.githubUsername || emailLocal, 80) ||
+      "Student",
     email: cleanEmail,
     userType: "student",
-    githubUsername: sanitizeText(input.githubUsername, 40) || `gh_${input.githubOAuthId}`,
-    githubOAuthId: input.githubOAuthId,
-    githubVerified: true,
-    emailVerified: Boolean(input.emailVerifiedByGithub),
-    emailVerifiedAt: input.emailVerifiedByGithub ? new Date().toISOString() : undefined,
+    githubUsername: resolvedGh,
+    googleOAuthId: input.provider === "google" ? input.oauthId : undefined,
+    githubOAuthId: input.provider === "github" ? input.oauthId : undefined,
+    githubVerified: input.provider === "github",
+    emailVerified: Boolean(input.emailVerified),
+    emailVerifiedAt: input.emailVerified ? new Date().toISOString() : undefined,
+    profileCompleted: false,
     college: openInst.name,
     institutionId: openInst.id,
-    department: "Self-Taught",
-    graduationYear: new Date().getFullYear(),
+    department: "CSE",
+    graduationYear: defaultGradYear,
+    academicStage: inferAcademicStage(defaultGradYear),
+    planTier: "free_trial",
+    planSelectionPending: true,
+    freeTrialUsed: false,
     isDemoAdvanceEnabled: false,
   };
   state.users.push(user);
@@ -3203,13 +3311,175 @@ export function upsertGithubOAuthStudent(input: {
     trackPgWrite(upsertNormalizedUser(user));
   }
   getOrCreateStudentProgress(user.id);
+  persistSingleStudentProgress(user.id);
   pushNotification(
     user.id,
-    "GitHub Verified & Welcome to RoleLoop!",
-    `Signed in as @${user.githubUsername}. Your Project 1 tasks are ready.`
+    input.provider === "google"
+      ? "Google Account Linked — Complete Setup!"
+      : "GitHub Verified & Welcome to RoleLoop!",
+    input.provider === "google"
+      ? `Signed in with ${cleanEmail}. Complete your 10-second onboarding profile to unlock your squad.`
+      : `Signed in as @${user.githubUsername}. Complete your 10-second onboarding profile to unlock your squad.`
   );
   persistState(state);
   return user;
+}
+
+export function upsertGithubOAuthStudent(input: {
+  githubOAuthId: string;
+  githubUsername: string;
+  name: string;
+  email: string;
+  emailVerifiedByGithub?: boolean;
+}): User {
+  return upsertOAuthStudent({
+    provider: "github",
+    oauthId: input.githubOAuthId,
+    githubUsername: input.githubUsername,
+    name: input.name,
+    email: input.email,
+    emailVerified: input.emailVerifiedByGithub,
+  });
+}
+
+export function completeStudentOnboarding(
+  userId: string,
+  input: {
+    name: string;
+    joiningMode: "campus" | "solo";
+    institutionCode?: string;
+    college?: string;
+    department?: string;
+    graduationYear: number;
+    githubUsername?: string;
+  }
+): { user: User; redirectTo: string } {
+  const state = getState();
+  const user = state.users.find(
+    (u) => u.id === userId && u.userType === "student"
+  );
+  if (!user) {
+    throw new Error("Student account not found.");
+  }
+
+  const cleanName = sanitizeText(input.name ?? "", 80);
+  if (!cleanName) {
+    throw new Error("Full name is required.");
+  }
+
+  const gradYear = Number(input.graduationYear);
+  if (!Number.isFinite(gradYear) || gradYear < 2020 || gradYear > 2035) {
+    throw new Error("Please select a valid graduation year.");
+  }
+
+  const requestedGhRaw = (input.githubUsername ?? "").trim().replace(/^@/, "");
+  const requestedGh = sanitizeText(requestedGhRaw, 40).replace(
+    /[^a-zA-Z0-9_-]/g,
+    "_"
+  );
+  if (requestedGh) {
+    const takenByOther = state.users.some(
+      (u) =>
+        u.id !== user.id &&
+        u.githubUsername.toLowerCase() === requestedGh.toLowerCase()
+    );
+    if (takenByOther) {
+      throw new Error(
+        "That portfolio/GitHub handle is already taken. Please choose another one."
+      );
+    }
+    user.githubUsername = requestedGh;
+  } else if (!user.githubUsername) {
+    const emailLocal = user.email.split("@")[0] || "student";
+    user.githubUsername = resolveUniqueGithubUsername(
+      state.users,
+      emailLocal,
+      emailLocal,
+      user.id
+    );
+  }
+
+  user.name = cleanName;
+  user.department = sanitizeText(input.department?.trim() || "CSE", 40) || "CSE";
+  user.graduationYear = gradYear;
+  user.academicStage = inferAcademicStage(gradYear);
+
+  if (input.joiningMode === "campus") {
+    const rawCode = input.institutionCode?.trim() ?? "";
+    const institution = state.institutions.find(
+      (inst) =>
+        inst.code.toUpperCase() === rawCode.toUpperCase() &&
+        inst.code !== "OPEN-COHORT"
+    );
+    if (!institution) {
+      throw new Error(
+        `Invalid campus code "${rawCode}". Check with your placement cell or switch to Individual / Solo.`
+      );
+    }
+
+    const maxSeats = institution.seatLimit ?? 500;
+    const usedSeats = state.users.filter(
+      (u) =>
+        u.id !== user.id &&
+        u.userType === "student" &&
+        (u.institutionId === institution.id || u.college === institution.name)
+    ).length;
+    if (usedSeats >= maxSeats) {
+      throw new Error(
+        `Seat limit (${maxSeats}) reached for ${institution.name}. Ask your placement cell to upgrade seats.`
+      );
+    }
+
+    user.institutionId = institution.id;
+    user.college = institution.name;
+    user.planTier = "pro";
+    user.planSelectionPending = false;
+    user.profileCompleted = true;
+
+    const alreadyInInstGroup = state.memberships.some((m) => {
+      if (m.userId !== user.id) return false;
+      const g = state.groups.find((grp) => grp.id === m.groupId);
+      return g?.institutionId === institution.id;
+    });
+    if (!alreadyInInstGroup) {
+      assignStudentToInstitutionGroup(state, user, institution);
+    }
+
+    getOrCreateStudentProgress(user.id);
+    persistSingleUser(user);
+    persistSingleStudentProgress(user.id);
+    persistState(state);
+    return { user, redirectTo: "/workspace" };
+  }
+
+  const openInst = ensureOpenCohortInstitution(state);
+  user.institutionId = openInst.id;
+  user.college =
+    sanitizeText(input.college?.trim() || "", 120) || openInst.name;
+  user.profileCompleted = true;
+
+  if (user.planTier !== "pro" && !user.trialStartedAt) {
+    user.planTier = "free_trial";
+    user.planSelectionPending = true;
+  }
+
+  const hasAnyGroup = state.memberships.some((m) => m.userId === user.id);
+  if (!hasAnyGroup) {
+    assignStudentToInstitutionGroup(state, user, openInst);
+  }
+
+  getOrCreateStudentProgress(user.id);
+  persistSingleUser(user);
+  persistSingleStudentProgress(user.id);
+  persistState(state);
+
+  const plan = getUserPlanStatus(user);
+  const redirectTo =
+    plan.planSelectionPending || plan.trialExpired
+      ? "/pricing?onboarding=1"
+      : "/workspace";
+
+  return { user, redirectTo };
 }
 
 /**

@@ -245,25 +245,32 @@ test("Student email OTP verification registration and password-only login work e
   await page.goto("/");
   await page.getByRole("button", { name: /Start for free/i }).first().click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
-  await page.getByLabel("Student Name").fill("Riya Nair");
+  await expect(page.getByRole("button", { name: /Continue with Google/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue with GitHub/i })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(testEmail);
+  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
 
-  // Trigger email verification OTP
+  // Trigger email verification OTP from Step 1 Continue
   const otpResponsePromise = page.waitForResponse(
     (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
   );
-  await page.getByRole("button", { name: /^Verify$/i }).click();
+  await page.getByRole("button", { name: /^Continue$/i }).click();
   const otpRes = await otpResponsePromise;
   expect(otpRes.status()).toBe(200);
   const otpJson = (await otpRes.json()) as { devPreviewCode?: string };
   expect(otpJson.devPreviewCode).toMatch(/^\d{6}$/);
 
-  // Enter BOTH verification code and password during registration
-  await page.getByLabel("Verification Code").fill(otpJson.devPreviewCode!);
-  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
-  await page.getByRole("button", { name: /Verify & Register Account/i }).click();
+  // Enter 6-digit verification code on Step 2 -> routes to 10-second /onboarding
+  await page.getByLabel("6-digit verification code").fill(otpJson.devPreviewCode!);
+  await page.getByRole("button", { name: /Verify & Continue/i }).click();
+  await page.waitForURL(/\/onboarding/);
 
-  // Immediately routes newly registered Individual Learner to mandatory Pricing screen (402 guard active prior to choice)
+  // Complete 10-second Individual / Solo onboarding -> routes to /pricing (402 guard active prior to choice)
+  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
+  await page.getByLabel("Full Name").fill("Riya Nair");
+  await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
+  await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
+
   await page.waitForURL(/\/pricing/);
   const blockedDailyBeforePlan = await page.request.get("/api/daily");
   expect(blockedDailyBeforePlan.status()).toBe(402);
@@ -324,9 +331,9 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page).toHaveURL("/");
   await page.getByRole("button", { name: /^Sign In$/i }).first().click();
-  await page.getByLabel("Registered Student Email").fill(testEmail);
+  await page.getByLabel("Email", { exact: true }).fill(testEmail);
   await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
-  await page.getByRole("button", { name: /Login as Student/i }).click();
+  await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
   await expect(page.locator("body")).toContainText("Active Project Scope & Pipeline");
 

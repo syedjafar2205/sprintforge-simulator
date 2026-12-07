@@ -224,6 +224,20 @@ function StrictRoleDailyWorkspaceContent() {
     try {
       const res = await fetch("/api/daily");
       if (res.status === 402) {
+        try {
+          const authRes = await fetch("/api/auth");
+          if (authRes.ok) {
+            const authJson = (await authRes.json()) as {
+              user?: { profileCompleted?: boolean };
+            };
+            if (authJson.user?.profileCompleted === false) {
+              router.replace("/onboarding");
+              return;
+            }
+          }
+        } catch {
+          // ignore network fallback and continue to /pricing
+        }
         router.replace("/pricing");
         return;
       }
@@ -237,6 +251,10 @@ function StrictRoleDailyWorkspaceContent() {
         return;
       }
       const json = (await res.json()) as DailyWorkspacePayload;
+      if (json.user?.profileCompleted === false) {
+        router.replace("/onboarding");
+        return;
+      }
       setData(json);
       const firstActionable =
         json.dailyState.missedTasks[0] ??

@@ -80,6 +80,8 @@ export interface User {
   githubUsername: string;
   githubOAuthId?: string;
   githubVerified?: boolean;
+  googleOAuthId?: string;
+  profileCompleted?: boolean;
   college: string;
   institutionId?: string;
   department?: string;

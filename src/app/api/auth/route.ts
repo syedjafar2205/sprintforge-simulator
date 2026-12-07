@@ -26,10 +26,13 @@ import {
   verifyAndConsumePersistedOtp,
 } from "../../../repositories/auth-state";
 import {
+  completeStudentOnboarding,
+  ensurePostgresSeededOnce,
   flagPasswordResetRequest,
   flushPendingPgWrites,
   hydrateInstitutionOnlyFromPostgres,
   hydrateStoreFromPostgres,
+  hydrateStudentWorkspaceFromPostgres,
   hydrateUserByEmailFromPostgres,
   hydrateUserByIdFromPostgres,
   isRegisteredEmail,
@@ -81,9 +84,16 @@ export async function GET(request: Request) {
   const githubOAuthEnabled = Boolean(
     process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
   );
+  const googleOAuthEnabled = Boolean(
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+  );
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
-    return NextResponse.json({ authenticated: false, githubOAuthEnabled });
+    return NextResponse.json({
+      authenticated: false,
+      githubOAuthEnabled,
+      googleOAuthEnabled,
+    });
   }
 
   if (session.type === "student") {
@@ -93,7 +103,11 @@ export async function GET(request: Request) {
       user = listUsers().find((u) => u.id === session.id) ?? null;
     }
     if (!user) {
-      const res = NextResponse.json({ authenticated: false, githubOAuthEnabled });
+      const res = NextResponse.json({
+        authenticated: false,
+        githubOAuthEnabled,
+        googleOAuthEnabled,
+      });
       res.cookies.delete("roleloop_session");
       return res;
     }
@@ -101,6 +115,7 @@ export async function GET(request: Request) {
       authenticated: true,
       type: "student",
       githubOAuthEnabled,
+      googleOAuthEnabled,
       user: stripPassword(user),
     });
   }
@@ -112,7 +127,11 @@ export async function GET(request: Request) {
       institution = listInstitutions().find((i) => i.id === session.id) ?? null;
     }
     if (!institution) {
-      const res = NextResponse.json({ authenticated: false, githubOAuthEnabled });
+      const res = NextResponse.json({
+        authenticated: false,
+        githubOAuthEnabled,
+        googleOAuthEnabled,
+      });
       res.cookies.delete("roleloop_session");
       return res;
     }
@@ -120,6 +139,7 @@ export async function GET(request: Request) {
       authenticated: true,
       type: "institute",
       githubOAuthEnabled,
+      googleOAuthEnabled,
       institution: stripInstPassword(institution),
     });
   }
@@ -128,6 +148,7 @@ export async function GET(request: Request) {
     authenticated: true,
     type: "superadmin",
     githubOAuthEnabled,
+    googleOAuthEnabled,
   });
 }
 
@@ -141,6 +162,7 @@ export async function POST(request: Request) {
       action:
         | "send_register_otp"
         | "register_student"
+        | "complete_onboarding"
         | "login_student"
         | "login_institute"
         | "apply_institute"
@@ -159,6 +181,9 @@ export async function POST(request: Request) {
       githubUsername?: string;
       institutionCode?: string;
       isIndividualLearner?: boolean;
+      requireOnboarding?: boolean;
+      joiningMode?: "campus" | "solo";
+      college?: string;
       department?: string;
       graduationYear?: number;
       adminEmail?: string;
@@ -467,11 +492,13 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "register_student") {
+      const requireOnboarding = Boolean(body.requireOnboarding);
+      const isIndividual = requireOnboarding ? true : Boolean(body.isIndividualLearner);
       if (
-        !body.name?.trim() ||
         !body.email ||
         !isValidEmailAddress(body.email) ||
-        (!body.isIndividualLearner && !body.institutionCode?.trim())
+        (!requireOnboarding &&
+          (!body.name?.trim() || (!isIndividual && !body.institutionCode?.trim())))
       ) {
         return NextResponse.json(
           {
@@ -504,15 +531,15 @@ export async function POST(request: Request) {
       const foundExisting = await hydrateUserByEmailFromPostgres(cleanEmail);
       if (!foundExisting) {
         await hydrateStoreFromPostgres();
-      } else if (!body.isIndividualLearner && body.institutionCode) {
+      } else if (!isIndividual && body.institutionCode) {
         await hydrateInstitutionOnlyFromPostgres(body.institutionCode);
       }
 
       // Check registration eligibility & duplicate email BEFORE consuming the OTP
       validateStudentRegistrationEligibility({
         email: cleanEmail,
-        institutionCode: body.institutionCode,
-        isIndividualLearner: Boolean(body.isIndividualLearner),
+        institutionCode: requireOnboarding ? undefined : body.institutionCode,
+        isIndividualLearner: isIndividual,
       });
 
       const validOtp = await verifyAndConsumePersistedOtp(
@@ -533,14 +560,15 @@ export async function POST(request: Request) {
       const result = registerStudent({
         name: body.name,
         email: cleanEmail,
-        institutionCode: body.institutionCode,
-        isIndividualLearner: Boolean(body.isIndividualLearner),
+        institutionCode: requireOnboarding ? undefined : body.institutionCode,
+        isIndividualLearner: isIndividual,
         department: body.department,
         graduationYear: body.graduationYear,
         githubUsername: body.githubUsername,
         password: body.password,
         emailVerified: true,
-        requirePlanSelection: Boolean(body.isIndividualLearner),
+        requirePlanSelection: requireOnboarding ? true : isIndividual,
+        requireOnboarding,
       });
       await clearPersistedFailedLogins(cleanEmail);
       await flushPendingPgWrites();
@@ -564,6 +592,13 @@ export async function POST(request: Request) {
           assignedGroup: result.assignedGroup,
           assignedRole: result.assignedRole,
           requirePlanSelection: Boolean(result.user.planSelectionPending),
+          requireOnboarding: result.user.profileCompleted === false,
+          redirectTo:
+            result.user.profileCompleted === false
+              ? "/onboarding"
+              : result.user.planSelectionPending
+                ? "/pricing?onboarding=1"
+                : "/workspace",
           message:
             "Email verified and registration complete! Choose your plan to unlock your workspace.",
         },
@@ -572,6 +607,57 @@ export async function POST(request: Request) {
       res.cookies.set(
         "roleloop_session",
         signSessionToken({ id: result.user.id, type: "student" }),
+        getCookieOptions(request)
+      );
+      return res;
+    }
+
+    if (body.action === "complete_onboarding") {
+      const session = readVerifiedSessionFromRequest(request);
+      if (!session || session.type !== "student") {
+        return NextResponse.json(
+          { error: "Please sign in as a student to complete onboarding." },
+          { status: 401 }
+        );
+      }
+      if (
+        !body.name?.trim() ||
+        (body.joiningMode !== "campus" && body.joiningMode !== "solo")
+      ) {
+        return NextResponse.json(
+          { error: "Full name and joining mode (campus or solo) are required." },
+          { status: 400 }
+        );
+      }
+
+      await ensurePostgresSeededOnce();
+      const hydratedStudent = await hydrateStudentWorkspaceFromPostgres(session.id);
+      if (!hydratedStudent) {
+        await hydrateStoreFromPostgres();
+      }
+      if (body.joiningMode === "campus" && body.institutionCode?.trim()) {
+        await hydrateInstitutionOnlyFromPostgres(body.institutionCode.trim());
+      }
+
+      const onboardingResult = completeStudentOnboarding(session.id, {
+        name: body.name,
+        joiningMode: body.joiningMode,
+        institutionCode: body.institutionCode,
+        college: body.college,
+        department: body.department,
+        graduationYear: Number(body.graduationYear) || 2027,
+        githubUsername: body.githubUsername,
+      });
+      await flushPendingPgWrites();
+
+      const res = NextResponse.json({
+        ok: true,
+        user: stripPassword(onboardingResult.user),
+        redirectTo: onboardingResult.redirectTo,
+      });
+      res.cookies.set(
+        "roleloop_session",
+        signSessionToken({ id: onboardingResult.user.id, type: "student" }),
         getCookieOptions(request)
       );
       return res;

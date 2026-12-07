@@ -1,0 +1,159 @@
+import { NextResponse } from "next/server";
+import { getUserPlanStatus } from "@/domain/plans";
+import {
+  DEFAULT_SESSION_TTL_MS,
+  decryptAtRest,
+  encryptAtRest,
+  isHttpsRequest,
+  signSessionToken,
+  timingSafeSecretEquals,
+} from "@/domain/security";
+import type { User } from "@/domain/types";
+
+export type OAuthProvider = "google" | "github";
+
+interface OAuthStatePayload {
+  state: string;
+  provider: OAuthProvider;
+  createdAt: number;
+}
+
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+
+export function getOAuthStateCookieName(provider: OAuthProvider): string {
+  return provider === "google"
+    ? "roleloop_google_oauth"
+    : "roleloop_github_oauth";
+}
+
+function readCookieFromRequest(request: Request, cookieName: string): string | null {
+  const rawCookie = request.headers.get("cookie") ?? "";
+  for (const part of rawCookie.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const name = part.slice(0, idx).trim();
+    if (name === cookieName) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
+}
+
+export function createOAuthStateRedirect(
+  request: Request,
+  authorizeUrl: URL,
+  provider: OAuthProvider,
+  state: string
+): NextResponse {
+  const cookieName = getOAuthStateCookieName(provider);
+  const envelope = encryptAtRest({
+    state,
+    provider,
+    createdAt: Date.now(),
+  } satisfies OAuthStatePayload);
+  const encoded = Buffer.from(JSON.stringify(envelope), "utf8").toString(
+    "base64url"
+  );
+
+  const response = NextResponse.redirect(authorizeUrl.toString());
+  response.cookies.set(cookieName, encoded, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttpsRequest(request),
+    path: "/",
+    maxAge: OAUTH_STATE_TTL_MS / 1000,
+  });
+  return response;
+}
+
+export function verifyOAuthStateCookie(
+  request: Request,
+  provider: OAuthProvider,
+  incomingState: string | null
+): boolean {
+  if (!incomingState) return false;
+  const cookieName = getOAuthStateCookieName(provider);
+  const raw = readCookieFromRequest(request, cookieName);
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(raw, "base64url").toString("utf8")
+    ) as unknown;
+    const payload = decryptAtRest<OAuthStatePayload>(parsed);
+    if (
+      !payload ||
+      payload.provider !== provider ||
+      typeof payload.state !== "string" ||
+      typeof payload.createdAt !== "number"
+    ) {
+      return false;
+    }
+    if (Date.now() - payload.createdAt > OAUTH_STATE_TTL_MS) {
+      return false;
+    }
+    return timingSafeSecretEquals(incomingState, payload.state);
+  } catch {
+    return false;
+  }
+}
+
+export function resolvePostOAuthRedirectPath(user: User): string {
+  if (user.profileCompleted === false) {
+    return "/onboarding";
+  }
+  const plan = getUserPlanStatus(user);
+  if (plan.planSelectionPending || plan.trialExpired) {
+    return "/pricing?onboarding=1";
+  }
+  return "/workspace";
+}
+
+export function buildOAuthErrorRedirect(
+  request: Request,
+  provider: OAuthProvider,
+  errorCode: string
+): NextResponse {
+  const origin = new URL(request.url).origin;
+  const target = new URL(`/?${provider}_oauth=${encodeURIComponent(errorCode)}`, origin);
+  const response = NextResponse.redirect(target.toString());
+  response.cookies.set(getOAuthStateCookieName(provider), "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttpsRequest(request),
+    path: "/",
+    maxAge: 0,
+  });
+  return response;
+}
+
+export function buildOAuthSuccessRedirect(
+  request: Request,
+  user: User,
+  provider: OAuthProvider
+): NextResponse {
+  const origin = new URL(request.url).origin;
+  const redirectPath = resolvePostOAuthRedirectPath(user);
+  const target = new URL(redirectPath, origin);
+  const token = signSessionToken(
+    { id: user.id, type: "student" },
+    DEFAULT_SESSION_TTL_MS
+  );
+  const secure = isHttpsRequest(request);
+
+  const response = NextResponse.redirect(target.toString());
+  response.cookies.set("roleloop_session", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
+  });
+  response.cookies.set(getOAuthStateCookieName(provider), "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge: 0,
+  });
+  return response;
+}

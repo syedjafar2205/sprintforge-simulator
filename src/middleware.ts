@@ -59,6 +59,7 @@ function isPublicPage(pathname: string): boolean {
   return (
     pathname === "/" ||
     pathname === "/pricing" ||
+    pathname === "/reset-password" ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/admin" ||
@@ -173,6 +174,7 @@ export async function middleware(request: NextRequest) {
     }
     if (
       (pathname.startsWith("/workspace") ||
+        pathname.startsWith("/onboarding") ||
         pathname.startsWith("/flow") ||
         pathname.startsWith("/tools") ||
         pathname.startsWith("/learn") ||

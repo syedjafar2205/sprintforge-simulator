@@ -17,6 +17,8 @@ import {
   TOTAL_VISUAL_LESSONS,
   VISUAL_TRACK_CATALOG,
 } from "../../domain/visual-syllabus/catalog";
+import type { User } from "../../domain/types";
+import { getUserPlanStatus } from "../../domain/plans";
 import type {
   AlgoLang,
   AnyVisualLesson,
@@ -123,6 +125,7 @@ export function VisualStudioShell({
   const [sandboxDefaultCode, setSandboxDefaultCode] = useState("");
 
   const [userScope, setUserScope] = useState("anon");
+  const [planAllowed, setPlanAllowed] = useState(true);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [learnReady, setLearnReady] = useState(false);
 
@@ -164,12 +167,15 @@ export function VisualStudioShell({
     ])
       .then(
         ([dailyData, toolState]: [
-          { user?: { id?: string } } | null,
+          { user?: User } | null,
           { workspace?: { masteredTopicIds?: string[] } } | null,
         ]) => {
           if (!active) return;
           const uid = dailyData?.user?.id || "anon";
           setUserScope(uid);
+          if (dailyData?.user) {
+            setPlanAllowed(getUserPlanStatus(dailyData.user).canUseVisualHub);
+          }
 
           let localIds: string[] = [];
           try {
@@ -616,6 +622,45 @@ export function VisualStudioShell({
       ? activeLesson.pythonRunnable ||
         activeLesson.steps[clampedStepIdx]?.pythonCode
       : undefined;
+
+  if (!planAllowed) {
+    return (
+      <AppShell
+        groupName="Visual Learning Hub"
+        phaseNumber={1}
+        sprintNumber={1}
+      >
+        <div className="max-w-2xl mx-auto py-8">
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark color="yellow">RoleLoop Pro Feature</Mark>
+              <Mark color="coral">
+                <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
+              </Mark>
+            </div>
+            <h1 className="headline text-2xl sm:text-3xl text-[var(--ink)]">
+              Unlock All 414 Visual Learning Lessons Across 12 Tech Tracks
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
+              Your 5-Day Free Starter account includes Project 1 Sprint Simulator
+              plus the Browser IDE (`Java, Python, JS/TS, SQL, HTML`). Upgrade to
+              RoleLoop Pro for <strong>₹199/mo</strong> to unlock all interactive
+              visual lessons, 120 interview questions, 40 coding exams &amp; 100
+              projects.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <a href="/pricing" className="btn btn-primary press">
+                Unlock Everything for ₹199/mo →
+              </a>
+              <a href="/workspace" className="btn press">
+                Back to Project 1 Workspace
+              </a>
+            </div>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell

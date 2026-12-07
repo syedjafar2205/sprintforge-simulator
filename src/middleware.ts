@@ -58,6 +58,7 @@ function applySecurityHeaders(
 function isPublicPage(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname === "/pricing" ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/admin" ||
@@ -77,6 +78,7 @@ function isPublicPage(pathname: string): boolean {
 function isPublicApi(pathname: string, method: string): boolean {
   return (
     pathname.startsWith("/api/auth") ||
+    pathname === "/api/pricing" ||
     (pathname === "/api/health" && method === "GET") ||
     pathname === "/api/webhooks/github" ||
     (pathname === "/api/recruiter" && method === "POST")

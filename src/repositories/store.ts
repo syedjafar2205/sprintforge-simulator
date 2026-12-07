@@ -79,6 +79,11 @@ import {
 } from "../domain/progression";
 import { INTERVIEW_BANK_60, getInterviewBankStats } from "../domain/interview-bank-60";
 import { inferAcademicStage } from "../domain/placement-diagnostic";
+import {
+  FREE_STARTER_TRIAL_DAYS,
+  PRICING_PLANS,
+  getUserPlanStatus,
+} from "../domain/plans";
 import type {
   AppNotification,
   CiStatus,
@@ -89,6 +94,7 @@ import type {
   InterviewRequest,
   InterviewScoreRecord,
   MentorFeedback,
+  ProUpgradeRequest,
   RoleId,
   Sprint,
   SprintDemo,
@@ -129,6 +135,7 @@ interface StoreState {
   toolWorkspaces?: Record<string, StudentToolWorkspace>;
   interviewScores?: InterviewScoreRecord[];
   interviewRequests?: InterviewRequest[];
+  proUpgradeRequests?: ProUpgradeRequest[];
 }
 
 function createSeedState(): StoreState {
@@ -903,6 +910,15 @@ export function submitStudentDailyTask(
   subItemId?: string
 ) {
   const state = getState();
+  const studentUser = state.users.find((u) => u.id === userId);
+  if (studentUser) {
+    const plan = getUserPlanStatus(studentUser);
+    if (plan.trialExpired) {
+      throw new Error(
+        "Your 5-day Free Starter trial has ended. Upgrade to RoleLoop Pro (₹199/mo) at /pricing to unlock all 100 projects, 414 Visual Lessons & 40 Exams."
+      );
+    }
+  }
   const progress = getOrCreateStudentProgress(userId);
   const result = submitStudentDailyWork(
     progress,
@@ -1109,6 +1125,14 @@ export function registerStudent(input: {
     ) || cleanEmail.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_");
 
   const nowIso = new Date().toISOString();
+  const isFreeTrialSignup = Boolean(
+    input.isIndividualLearner ||
+      institution.code === "OPEN-COHORT" ||
+      institution.id === "inst-open-cohort"
+  );
+  const trialEndsIso = isFreeTrialSignup
+    ? new Date(Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000).toISOString()
+    : undefined;
   const user: User = {
     id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
     name: cleanName,
@@ -1123,6 +1147,9 @@ export function registerStudent(input: {
     passwordHash: input.password ? hashPassword(input.password) : undefined,
     emailVerified: Boolean(input.emailVerified),
     emailVerifiedAt: input.emailVerified ? nowIso : undefined,
+    planTier: isFreeTrialSignup ? "free_trial" : "pro",
+    trialStartedAt: isFreeTrialSignup ? nowIso : undefined,
+    trialEndsAt: trialEndsIso,
   };
   state.users.push(user);
   if (process.env.DATABASE_URL && !IS_TEST) {
@@ -2252,14 +2279,121 @@ export function getSuperAdminOverview() {
     createdAt: app.createdAt,
   }));
 
+  const proRequests = [...(state.proUpgradeRequests ?? [])].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+
   return {
     totalInstitutions: institutions.length,
     totalStudents: state.users.filter((u) => u.userType === "student").length,
     totalSquads: state.groups.length,
     pendingApplicationsCount: applications.filter((a) => a.status === "pending").length,
+    pendingProRequestsCount: proRequests.filter((r) => r.status === "pending").length,
     applications,
+    proRequests,
     institutions,
   };
+}
+
+export function getStudentPlanContext(userId?: string) {
+  const state = getState();
+  const user = userId ? state.users.find((u) => u.id === userId) ?? null : null;
+  const planStatus = getUserPlanStatus(user);
+  const latestRequest = user
+    ? [...(state.proUpgradeRequests ?? [])]
+        .reverse()
+        .find(
+          (r) =>
+            r.userId === user.id ||
+            r.email.toLowerCase() === user.email.toLowerCase()
+        ) ?? null
+    : null;
+  return {
+    authenticated: Boolean(user),
+    planStatus,
+    latestRequest,
+    plans: PRICING_PLANS,
+  };
+}
+
+export function submitProUpgradeRequest(input: {
+  userId?: string;
+  name: string;
+  email: string;
+  upiReference: string;
+  note?: string;
+}): ProUpgradeRequest {
+  const state = getState();
+  const cleanName = sanitizeText(input.name, 80);
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanRef = sanitizeText(input.upiReference, 80);
+  if (!cleanName) throw new Error("Your full name is required.");
+  if (!isValidEmailAddress(cleanEmail)) {
+    throw new Error("A valid email address is required.");
+  }
+  if (cleanRef.length < 3) {
+    throw new Error("Please enter your UPI transaction ID or activation note.");
+  }
+  const matchedUser =
+    (input.userId ? state.users.find((u) => u.id === input.userId) : undefined) ??
+    state.users.find((u) => u.email.toLowerCase() === cleanEmail);
+
+  const reqItem: ProUpgradeRequest = {
+    id: `pro-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    userId: matchedUser?.id ?? input.userId,
+    name: cleanName,
+    email: cleanEmail,
+    planCode: "pro_monthly",
+    amountInr: PRICING_PLANS.pro.priceInr,
+    upiReference: cleanRef,
+    note: input.note ? sanitizeText(input.note, 240) : undefined,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+
+  if (!state.proUpgradeRequests) state.proUpgradeRequests = [];
+  state.proUpgradeRequests.push(reqItem);
+  if (matchedUser) {
+    pushNotification(
+      matchedUser.id,
+      "RoleLoop Pro Upgrade Requested (₹199/mo)",
+      `We received your Pro activation request (${cleanRef}). Your account unlocks full Pro access right after verification.`
+    );
+  }
+  persistState(state);
+  return reqItem;
+}
+
+export function reviewProUpgradeRequest(
+  requestId: string,
+  decision: "approved" | "rejected"
+): ProUpgradeRequest {
+  const state = getState();
+  const reqItem = (state.proUpgradeRequests ?? []).find((r) => r.id === requestId);
+  if (!reqItem) throw new Error("Pro upgrade request not found.");
+  reqItem.status = decision;
+  reqItem.reviewedAt = new Date().toISOString();
+
+  if (decision === "approved") {
+    const user =
+      (reqItem.userId ? state.users.find((u) => u.id === reqItem.userId) : undefined) ??
+      state.users.find((u) => u.email.toLowerCase() === reqItem.email.toLowerCase());
+    if (user) {
+      user.planTier = "pro";
+      user.proActivatedAt = reqItem.reviewedAt;
+      if (process.env.DATABASE_URL && !IS_TEST) {
+        trackPgWrite(upsertNormalizedUser(user));
+      }
+      pushNotification(
+        user.id,
+        "RoleLoop Pro Activated (₹199/mo) ✓",
+        "All 100 Projects, 14 Roles, 414 Visual Lessons, 120 Interview Qs & 40 Coding Exams are now unlocked!"
+      );
+    }
+  }
+
+  persistState(state);
+  return reqItem;
 }
 
 export function createCommercialInstitution(input: {

@@ -21,6 +21,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { AppShell } from "../components/roleloop/AppShell";
+import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
 import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../components/roleloop/SessionGuard";
@@ -280,6 +281,14 @@ export default function LobbyPage() {
       }
       if (window.location.search.includes("session=expired")) {
         setSessionExpiredNotice(true);
+      }
+      if (window.location.search.includes("mode=register")) {
+        setPortalMode("student");
+        setStudentAuthTab("register");
+        setIsIndividualLearner(true);
+      }
+      if (window.location.search.includes("portal=institute")) {
+        setPortalMode("institute");
       }
       try {
         const rawSaved = localStorage.getItem("roleloop_saved_login");
@@ -812,13 +821,16 @@ export default function LobbyPage() {
                 Visual Coding Labs · Real Projects · Interview Prep
               </span>
             </div>
-            <div className="shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <Link href="/pricing" className="btn press !h-8 sm:!h-9 text-xs">
+                Pricing (₹199/mo)
+              </Link>
               <ThemeToggle />
             </div>
           </div>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-4 lg:p-8">
+        <main className="flex-1 flex flex-col items-center p-4 lg:p-8 gap-10">
           <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             {/* Left Overview Card (Clean, Focused First Impression) */}
             <Card
@@ -1707,6 +1719,18 @@ export default function LobbyPage() {
                 <span>Encrypted Session Auth</span>
               </div>
             </Card>
+          </div>
+
+          <div className="w-full max-w-5xl pb-6">
+            <PricingPlansSection
+              compactHeader
+              onStartFreeTrial={() => {
+                setPortalMode("student");
+                setStudentAuthTab("register");
+                setIsIndividualLearner(true);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
           </div>
         </main>
       </div>

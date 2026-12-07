@@ -5,6 +5,13 @@ test("RoleLoop landing, branding icons & recruiter JD ranker render cleanly", as
   await page.goto("/");
   await expect(page.locator("body")).toContainText("RoleLoop");
   await expect(page.locator("body")).toContainText("Real Company Workflow. Zero Toy Clones.");
+  await expect(page.locator("body")).toContainText("Simple Student-Friendly Pricing");
+  await expect(page.locator("body")).toContainText("₹300");
+  await expect(page.locator("body")).toContainText("199");
+
+  await page.goto("/pricing");
+  await expect(page.locator("body")).toContainText("5-Day Free Access");
+  await expect(page.locator("body")).toContainText("Unlock Everything for ₹199/mo");
 
   const iconRes = await page.request.get("/icon.svg");
   expect(iconRes.status()).toBe(200);
@@ -231,6 +238,27 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^Submit Work$/i }).click();
   await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
   await expect(page.locator("body")).toContainText(/1\/10 done/i);
+
+  // Free Starter (5-Day Free Access) gates Visual Learning Hub & Coding Exams to Pro while keeping Browser IDE free!
+  await page.goto("/learn");
+  await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
+  await expect(page.locator("body")).toContainText(/199\/mo/i);
+
+  await page.goto("/playground");
+  await page.getByRole("button", { name: /Coding Exam/i }).click();
+  await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
+  await page.getByRole("button", { name: /Use Free Browser IDE Consoles/i }).click();
+  await expect(page.locator("body")).toContainText(/Run (Python 3\.12|JavaScript \/ TypeScript|Java 17)/i);
+
+  await page.goto("/pricing");
+  await expect(page.locator("body")).toContainText(/Free Trial/i);
+  await page.getByRole("button", { name: /Unlock Everything for ₹199\/mo/i }).click();
+  await page.getByLabel(/UPI Transaction Ref/i).fill("UPI_E2E_199_TEST");
+  await page.getByRole("button", { name: /Submit ₹199\/mo Activation Request/i }).click();
+  await expect(page.locator("body")).toContainText("Pro Activation Request Submitted!");
+  await page.getByRole("button", { name: /^Done$/i }).click();
+  await page.getByRole("link", { name: /Open Workspace/i }).click();
+  await page.waitForURL(/\/workspace/);
 
   // Sign out & verify unauthenticated access is rejected cleanly
   await page.getByRole("button", { name: /Sign Out/i }).click();

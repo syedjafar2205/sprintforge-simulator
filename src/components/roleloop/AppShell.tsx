@@ -3,7 +3,8 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
+import { getUserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
 import { RoleLoopBrand } from "./RoleLoopLogo";
@@ -209,7 +210,14 @@ export function AppShell({
       icon: Award,
       color: "acid",
     },
+    {
+      href: "/pricing",
+      label: "Plans & Pricing",
+      icon: Sparkles,
+      color: "yellow",
+    },
   ];
+  const savedPlanStatus = savedUser ? getUserPlanStatus(savedUser) : null;
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
@@ -379,6 +387,15 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+            {savedPlanStatus && savedPlanStatus.tier === "free_trial" && (
+              <Link
+                href="/pricing"
+                className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-[10.5px] font-black text-[#111] no-underline hover:opacity-90"
+              >
+                <Sparkles className="h-3 w-3 shrink-0" />
+                <span>{savedPlanStatus.badgeLabel} · Upgrade</span>
+              </Link>
+            )}
             {headerRight}
             <button
               type="button"

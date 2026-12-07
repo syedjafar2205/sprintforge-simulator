@@ -33,7 +33,8 @@ import {
   parseOaJudgeOutput,
   type OaJudgeOutcome,
 } from "../../domain/oa-judge";
-import type { InterviewBankAttempt, OaChallengeResult } from "../../domain/types";
+import type { InterviewBankAttempt, OaChallengeResult, User } from "../../domain/types";
+import { getUserPlanStatus } from "../../domain/plans";
 
 type PlaygroundLang = "java" | "python" | "js" | "sql" | "html";
 
@@ -172,6 +173,7 @@ export default function ZeroInstallPlaygroundPage() {
   const [runCount, setRunCount] = useState(0);
   const [pastedChars, setPastedChars] = useState(0);
   const [userIdScope, setUserIdScope] = useState("anon");
+  const [proExamsAllowed, setProExamsAllowed] = useState(true);
   const [ready, setReady] = useState(false);
 
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
@@ -192,15 +194,18 @@ export default function ZeroInstallPlaygroundPage() {
           window.location.href = "/?login=required";
           return null;
         }
-        return r.ok ? ((await r.json()) as { user?: { id?: string } }) : null;
+        return r.ok ? ((await r.json()) as { user?: User }) : null;
       }),
       fetch("/api/tools/state")
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ])
-      .then(([dailyData, t]: [{ user?: { id?: string } } | null, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[]; interviewBankAttempts?: Record<string, InterviewBankAttempt> } } | null]) => {
+      .then(([dailyData, t]: [{ user?: User } | null, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[]; interviewBankAttempts?: Record<string, InterviewBankAttempt> } } | null]) => {
         const uid = dailyData?.user?.id || "anon";
         setUserIdScope(uid);
+        if (dailyData?.user) {
+          setProExamsAllowed(getUserPlanStatus(dailyData.user).canUseExamsAndQuestions);
+        }
 
         try {
           const nextDrafts = { ...codeByLang };
@@ -548,7 +553,39 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         </div>
 
-        {bankMode ? (
+        {!proExamsAllowed && (bankMode || oaMode) ? (
+          <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark color="yellow">RoleLoop Pro Feature</Mark>
+              <Mark color="coral">
+                <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
+              </Mark>
+            </div>
+            <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
+              Unlock 120 Interview Coding Questions &amp; 40 Auto-Graded Exams
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
+              All 5 Browser IDE consoles (Java 17, Python 3.12, JS/TS, SQL &amp; HTML/CSS) stay
+              free on your 5-Day Starter plan. Upgrade to RoleLoop Pro for{" "}
+              <strong>₹199/mo</strong> to unlock auto-graded coding exams, 120 interview problems,
+              414 Visual Lessons, and all 100 projects.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link href="/pricing" className="btn btn-primary press">
+                Unlock Everything for ₹199/mo →
+              </Link>
+              <Button
+                type="button"
+                onClick={() => {
+                  setBankMode(false);
+                  setOaMode(false);
+                }}
+              >
+                Use Free Browser IDE Consoles
+              </Button>
+            </div>
+          </Card>
+        ) : bankMode ? (
           <InterviewBankPanel
             attempts={interviewBankAttempts}
             onUpdateAttempts={(next) => {

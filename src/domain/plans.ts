@@ -1,0 +1,144 @@
+import type { User } from "./types";
+
+export const FREE_STARTER_TRIAL_DAYS = 5;
+
+export const PRICING_PLANS = {
+  freeTrial: {
+    id: "free_starter" as const,
+    name: "Free Starter",
+    pill: "5-Day Free Access",
+    originalPriceInr: 0,
+    priceInr: 0,
+    periodLabel: "/ 5 days",
+    subHeading: "5 Days Free Trial",
+    billingNote: "No card required · Interactive Demo + First 5 Days of Project 1",
+    ctaLabel: "Start 5-Day Free Trial",
+    features: [
+      { text: "Project 1 Sprint Simulator (5 Days Access)", included: true },
+      { text: "Browser IDE (Java, Python, JS/TS, SQL, HTML)", included: true },
+      { text: "All 414 Visual Lessons Across 12 Tech Tracks", included: false },
+      { text: "120 Interview Coding Questions & 40 Auto-Graded Exams", included: false },
+      { text: "All 100 Real-World Projects & 500 Sprints", included: false },
+      { text: "Full 14-Role Company Rotation", included: false },
+      { text: "Interactive Company Tools Lab (Jira, GitHub, Figma, SQL, Sentry)", included: false },
+      { text: "Verified Work Portfolio & Recruiter JD Match", included: false },
+    ],
+  },
+  pro: {
+    id: "pro_monthly" as const,
+    name: "RoleLoop Pro",
+    pill: "Early Launch · 34% OFF",
+    originalPriceInr: 300,
+    priceInr: 199,
+    savingsInr: 101,
+    periodLabel: "/mo",
+    offerTag: "LAUNCH OFFER · SAVE ₹101/MO",
+    billingNote: "Billed monthly · Cancel anytime · Instant full access",
+    ctaLabel: "Unlock Everything for ₹199/mo ->",
+    features: [
+      { text: "All 100 Real-World Company Projects (Easy -> Production)", included: true },
+      { text: "Complete 14-Role Company Rotation (BA, UI/UX, Dev, QA, DevOps, Security)", included: true },
+      { text: "414 Visual Learning Lessons Across All 12 Tech Tracks", included: true },
+      { text: "120 Interview Coding Questions & 40 Auto-Graded Exams (Java/Py/JS/SQL)", included: true },
+      { text: "Interactive Tools Lab (Jira, GitHub, Figma, Contentful, SQL, Postman, Sentry)", included: true },
+      { text: "Daily Animated Previews, Super Hints & Line-by-Line Expected Results", included: true },
+      { text: "Role-Specific Mock Interviews & Squad Standup Reviews", included: true },
+      { text: "Verified Public Portfolio Link + ATS Recruiter JD Score", included: true },
+    ],
+  },
+} as const;
+
+export interface UserPlanStatus {
+  tier: "free_trial" | "pro" | "demo";
+  hasProAccess: boolean;
+  canUseVisualHub: boolean;
+  canUseExamsAndQuestions: boolean;
+  canAccessAllProjects: boolean;
+  trialDaysLeft: number;
+  trialExpired: boolean;
+  trialEndsAt?: string;
+  badgeLabel: string;
+}
+
+export function getUserPlanStatus(
+  user: Pick<
+    User,
+    "userType" | "institutionId" | "isSandboxTester" | "isDemoAdvanceEnabled" | "planTier" | "trialEndsAt"
+  > | null | undefined,
+  now: Date = new Date()
+): UserPlanStatus {
+  if (!user) {
+    return {
+      tier: "free_trial",
+      hasProAccess: false,
+      canUseVisualHub: false,
+      canUseExamsAndQuestions: false,
+      canAccessAllProjects: false,
+      trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
+      trialExpired: false,
+      badgeLabel: "Free Starter (5 Days)",
+    };
+  }
+
+  if (user.isSandboxTester || user.isDemoAdvanceEnabled) {
+    return {
+      tier: "demo",
+      hasProAccess: true,
+      canUseVisualHub: true,
+      canUseExamsAndQuestions: true,
+      canAccessAllProjects: true,
+      trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
+      trialExpired: false,
+      badgeLabel: "Demo Full Preview",
+    };
+  }
+
+  const isCampusMember = Boolean(
+    user.institutionId &&
+      user.institutionId !== "inst-open-cohort" &&
+      user.institutionId !== "inst-ind"
+  );
+  if (user.planTier === "pro" || user.userType !== "student" || isCampusMember) {
+    return {
+      tier: "pro",
+      hasProAccess: true,
+      canUseVisualHub: true,
+      canUseExamsAndQuestions: true,
+      canAccessAllProjects: true,
+      trialDaysLeft: 0,
+      trialExpired: false,
+      badgeLabel: user.planTier === "pro" ? "Pro · ₹199/mo" : "Campus License",
+    };
+  }
+
+  if (user.planTier === "free_trial") {
+    const endMs = user.trialEndsAt ? Date.parse(user.trialEndsAt) : now.getTime() + FREE_STARTER_TRIAL_DAYS * 86_400_000;
+    const diffMs = endMs - now.getTime();
+    const trialExpired = diffMs <= 0;
+    const trialDaysLeft = trialExpired ? 0 : Math.max(1, Math.ceil(diffMs / 86_400_000));
+    return {
+      tier: "free_trial",
+      hasProAccess: false,
+      canUseVisualHub: false,
+      canUseExamsAndQuestions: false,
+      canAccessAllProjects: false,
+      trialDaysLeft,
+      trialExpired,
+      trialEndsAt: user.trialEndsAt,
+      badgeLabel: trialExpired
+        ? "Trial Ended · Upgrade ₹199"
+        : `Free Trial · ${trialDaysLeft}d Left`,
+    };
+  }
+
+  return {
+    tier: "pro",
+    hasProAccess: true,
+    canUseVisualHub: true,
+    canUseExamsAndQuestions: true,
+    canAccessAllProjects: true,
+    trialDaysLeft: 0,
+    trialExpired: false,
+    badgeLabel: "Active Access",
+  };
+}

@@ -91,6 +91,24 @@ export interface User {
   isSandboxTester?: boolean;
   academicStage?: "foundation" | "placement";
   preferredTechStack?: string;
+  planTier?: "free_trial" | "pro";
+  trialStartedAt?: string;
+  trialEndsAt?: string;
+  proActivatedAt?: string;
+}
+
+export interface ProUpgradeRequest {
+  id: string;
+  userId?: string;
+  name: string;
+  email: string;
+  planCode: "pro_monthly";
+  amountInr: number;
+  upiReference: string;
+  note?: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+  reviewedAt?: string;
 }
 
 export interface AppNotification {

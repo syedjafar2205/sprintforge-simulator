@@ -3,12 +3,14 @@ import fs from "fs";
 import path from "path";
 import {
   flushPgWrites,
+  hasAnySeededPostgresState,
   loadScopedGroupBundleFromPostgres,
   loadScopedGroupMessagesFromPostgres,
   loadScopedGroupsSummaryFromPostgres,
   loadScopedInstitutionFromPostgres,
   loadScopedInstitutionOnlyFromPostgres,
   loadScopedNotificationsFromPostgres,
+  loadScopedPortfolioByUsernameFromPostgres,
   loadScopedStandupsFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedSubtaskContextFromPostgres,
@@ -19,6 +21,7 @@ import {
   saveStudentProgressRow,
   upsertNormalizedArtifact,
   upsertNormalizedGroup,
+  upsertNormalizedInstitution,
   upsertNormalizedInterviewRequest,
   upsertNormalizedInterviewScore,
   upsertNormalizedMembership,
@@ -61,6 +64,8 @@ import { getDailyCompanyEvent } from "../domain/incidents";
 import {
   detectBatchDuplicateSubmissions,
   detectSoloPasteRisk,
+  type DuplicateSubmissionAlert,
+  type PasteRiskAlert,
   type PasteTelemetrySample,
   type SubmissionSample,
 } from "../domain/plagiarism";
@@ -358,9 +363,68 @@ const globalForStore = globalThis as unknown as {
   __sprintSimStore?: StoreState;
   __roleloopPgHydrationPromise?: Promise<void>;
   __roleloopPendingWrites?: Set<Promise<void>>;
+  __roleloopPgWriteRecorderForTests?: ((table: string, id: string) => void) | null;
+  __roleloopIntegrityCache?: Map<
+    string,
+    {
+      duplicateAlerts: DuplicateSubmissionAlert[];
+      pasteRiskAlerts: PasteRiskAlert[];
+      cachedAt: number;
+    }
+  >;
+  __roleloopIntegrityScanCounts?: Map<string, number>;
 };
+const INTEGRITY_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export function getIntegrityScanRunCountForTests(institutionId: string): number {
+  return globalForStore.__roleloopIntegrityScanCounts?.get(institutionId) ?? 0;
+}
+
+export function invalidateInstitutionIntegrityCache(institutionId?: string): void {
+  if (!globalForStore.__roleloopIntegrityCache) return;
+  if (institutionId) {
+    globalForStore.__roleloopIntegrityCache.delete(institutionId);
+  } else {
+    globalForStore.__roleloopIntegrityCache.clear();
+  }
+}
 const DB_FILE = path.join(process.cwd(), ".data", "roleloop-db.json");
 const IS_TEST = Boolean(process.env.VITEST);
+
+export function shouldWriteLocalDbFile(databaseUrl = process.env.DATABASE_URL): boolean {
+  return !Boolean(databaseUrl && databaseUrl.trim());
+}
+
+export function setPgWriteRecorderForTests(
+  recorder: ((table: string, id: string) => void) | null
+): void {
+  globalForStore.__roleloopPgWriteRecorderForTests = recorder;
+}
+
+function recordScopedPgWrite(table: string, id: string): void {
+  globalForStore.__roleloopPgWriteRecorderForTests?.(table, id);
+}
+
+function persistSingleInstitution(inst: Institution): void {
+  recordScopedPgWrite("sf_institutions", inst.id);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedInstitution(inst));
+  }
+}
+
+function persistSingleUser(user: User): void {
+  recordScopedPgWrite("sf_users", user.id);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
+}
+
+function persistSingleNotification(notif: AppNotification): void {
+  recordScopedPgWrite("sf_notifications", notif.id);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedNotification(notif));
+  }
+}
 
 function trackPgWrite(p: Promise<void>): void {
   if (!globalForStore.__roleloopPendingWrites) {
@@ -386,6 +450,9 @@ function persistState(state: StoreState): void {
   if (process.env.DATABASE_URL && pgHydrated) {
     trackPgWrite(saveStateToPostgres(state));
   }
+  if (!shouldWriteLocalDbFile(process.env.DATABASE_URL)) {
+    return;
+  }
   try {
     fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
     const tmpFile = `${DB_FILE}.${process.pid}.tmp`;
@@ -409,6 +476,7 @@ export async function hydrateStoreFromPostgres(): Promise<void> {
     const res = await loadStateFromPostgresResult();
     if (res.status === "ok") {
       globalForStore.__sprintSimStore = res.state;
+      invalidateInstitutionIntegrityCache();
       pgHydrated = true;
     } else if (res.status === "empty") {
       const seed = getState();
@@ -584,6 +652,42 @@ export async function hydrateSquadChannelFromPostgres(channelKey: string): Promi
   state.squadMessages = [...otherChannels, ...rows];
 }
 
+export async function ensurePostgresSeededOnce(): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL || pgHydrated) return false;
+  const seeded = await hasAnySeededPostgresState();
+  if (seeded) return false;
+  await hydrateStoreFromPostgres();
+  return pgHydrated;
+}
+
+export async function hydratePortfolioByUsernameFromPostgres(
+  githubUsername: string
+): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const snap = await loadScopedPortfolioByUsernameFromPostgres(githubUsername);
+  if (!snap) {
+    return await ensurePostgresSeededOnce();
+  }
+  const state = getState();
+  state.users = mergeById(state.users, [snap.user]);
+  if (snap.progress) state.studentProgress[snap.user.id] = snap.progress;
+  if (snap.toolWorkspace) {
+    if (!state.toolWorkspaces) state.toolWorkspaces = {};
+    state.toolWorkspaces[snap.user.id] = snap.toolWorkspace;
+  }
+  if (snap.interviewScores.length > 0) {
+    state.interviewScores = mergeById(state.interviewScores ?? [], snap.interviewScores);
+  }
+  state.memberships = mergeById(state.memberships, snap.memberships);
+  state.groups = mergeById(state.groups, snap.groups);
+  state.subtasks = mergeById(state.subtasks, snap.subtasks);
+  state.artifacts = mergeById(state.artifacts, snap.artifacts);
+  if (snap.feedbacks.length > 0) {
+    state.feedbacks = mergeById(state.feedbacks, snap.feedbacks);
+  }
+  return true;
+}
+
 /**
  * Institution-scoped Postgres refresh for large multi-college deployments (5,000+ students).
  */
@@ -592,31 +696,42 @@ export async function hydrateInstitutionFromPostgres(
 ): Promise<boolean> {
   if (IS_TEST || !process.env.DATABASE_URL) return false;
   const snap = await loadScopedInstitutionFromPostgres(institutionIdOrCode);
-  if (!snap) return false;
+  if (!snap) {
+    return await ensurePostgresSeededOnce();
+  }
   const state = getState();
 
-  const instIdx = state.institutions.findIndex((i) => i.id === snap.institution.id);
-  if (instIdx >= 0) state.institutions[instIdx] = snap.institution;
-  else state.institutions.push(snap.institution);
-
-  const userMap = new Map(state.users.map((u) => [u.id, u]));
-  for (const u of snap.users) userMap.set(u.id, u);
-  state.users = Array.from(userMap.values());
-
-  const grpMap = new Map(state.groups.map((g) => [g.id, g]));
-  for (const g of snap.groups) grpMap.set(g.id, g);
-  state.groups = Array.from(grpMap.values());
+  state.institutions = mergeById(state.institutions, [snap.institution]);
+  state.users = mergeById(state.users, snap.users);
+  state.groups = mergeById(state.groups, snap.groups);
+  state.memberships = mergeById(state.memberships, snap.memberships);
+  state.sprints = mergeById(state.sprints, snap.sprints);
+  state.stories = mergeById(state.stories, snap.stories);
+  state.subtasks = mergeById(state.subtasks, snap.subtasks);
 
   for (const [uid, prog] of Object.entries(snap.studentProgress)) {
     state.studentProgress[uid] = prog;
   }
 
-  if (snap.interviewRequests.length > 0) {
-    const reqMap = new Map((state.interviewRequests ?? []).map((r) => [r.id, r]));
-    for (const r of snap.interviewRequests) reqMap.set(r.id, r);
-    state.interviewRequests = Array.from(reqMap.values());
+  if (Object.keys(snap.toolWorkspaces).length > 0) {
+    if (!state.toolWorkspaces) state.toolWorkspaces = {};
+    for (const [uid, ws] of Object.entries(snap.toolWorkspaces)) {
+      state.toolWorkspaces[uid] = ws;
+    }
   }
 
+  if (snap.notifications.length > 0) {
+    state.notifications = mergeById(state.notifications ?? [], snap.notifications);
+  }
+
+  if (snap.interviewRequests.length > 0) {
+    state.interviewRequests = mergeById(
+      state.interviewRequests ?? [],
+      snap.interviewRequests
+    );
+  }
+
+  invalidateInstitutionIntegrityCache(snap.institution.id);
   return true;
 }
 
@@ -638,6 +753,8 @@ function getState(): StoreState {
 
 export function resetStoreForTests(): void {
   globalForStore.__sprintSimStore = createSeedState();
+  globalForStore.__roleloopIntegrityCache?.clear();
+  globalForStore.__roleloopIntegrityScanCounts?.clear();
 }
 
 export function pushNotification(
@@ -944,6 +1061,11 @@ export function submitStudentDailyTask(
     subItemId
   );
   state.studentProgress[userId] = result.progress;
+  persistSingleStudentProgress(userId);
+  const instId =
+    studentUser?.institutionId ??
+    state.institutions.find((i) => i.name === studentUser?.college)?.id;
+  invalidateInstitutionIntegrityCache(instId);
   if (result.advancedTo) {
     pushNotification(
       userId,
@@ -951,9 +1073,7 @@ export function submitStudentDailyTask(
       `Your active role is now ${ROLE_CATALOG[result.advancedTo.roleId].name}.`
     );
     persistState(state);
-  } else if (process.env.DATABASE_URL) {
-    persistSingleStudentProgress(userId);
-  } else {
+  } else if (!process.env.DATABASE_URL) {
     persistState(state);
   }
   return {
@@ -997,6 +1117,7 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
     state.studentProgress[userId] = chooseSpecializationRole(progress, roleId);
   }
 
+  persistSingleStudentProgress(userId);
   persistState(state);
   return getStudentDailyWorkspace(userId);
 }
@@ -1323,6 +1444,7 @@ export function toggleInstituteExamHoliday(
     reason: reason.trim() || "University Semester Exams",
     pausedAt: paused ? new Date().toISOString() : undefined,
   };
+  persistSingleInstitution(institution);
   persistState(state);
   return institution;
 }
@@ -1375,12 +1497,20 @@ export function getInstituteDashboard(
   );
 
   const examPaused = Boolean(institution.examHoliday?.paused);
+  if (!globalForStore.__roleloopIntegrityCache) {
+    globalForStore.__roleloopIntegrityCache = new Map();
+  }
+  const cachedIntegrity = globalForStore.__roleloopIntegrityCache.get(institutionId);
+  const hasFreshIntegrityCache = Boolean(
+    cachedIntegrity &&
+      Date.now() - cachedIntegrity.cachedAt < INTEGRITY_CACHE_TTL_MS
+  );
   const duplicateSamples: SubmissionSample[] = [];
   const pasteSamples: PasteTelemetrySample[] = [];
 
   const enrichedStudents: InstituteStudentRow[] = allStudents.map((u) => {
     const prog = state.studentProgress[u.id];
-    if (prog) {
+    if (prog && !hasFreshIntegrityCache) {
       for (const task of prog.tasks) {
         const notes =
           typeof task.submittedPayload?.notes === "string"
@@ -1480,8 +1610,27 @@ export function getInstituteDashboard(
   const start = (page - 1) * limit;
   const pagedRows = filtered.slice(start, start + limit);
 
-  const duplicateAlerts = detectBatchDuplicateSubmissions(duplicateSamples);
-  const pasteRiskAlerts = detectSoloPasteRisk(pasteSamples);
+  let duplicateAlerts: DuplicateSubmissionAlert[];
+  let pasteRiskAlerts: PasteRiskAlert[];
+  if (hasFreshIntegrityCache && cachedIntegrity) {
+    duplicateAlerts = cachedIntegrity.duplicateAlerts;
+    pasteRiskAlerts = cachedIntegrity.pasteRiskAlerts;
+  } else {
+    duplicateAlerts = detectBatchDuplicateSubmissions(duplicateSamples);
+    pasteRiskAlerts = detectSoloPasteRisk(pasteSamples);
+    globalForStore.__roleloopIntegrityCache.set(institutionId, {
+      duplicateAlerts,
+      pasteRiskAlerts,
+      cachedAt: Date.now(),
+    });
+    if (!globalForStore.__roleloopIntegrityScanCounts) {
+      globalForStore.__roleloopIntegrityScanCounts = new Map();
+    }
+    globalForStore.__roleloopIntegrityScanCounts.set(
+      institutionId,
+      (globalForStore.__roleloopIntegrityScanCounts.get(institutionId) ?? 0) + 1
+    );
+  }
 
   return {
     institution,
@@ -1565,6 +1714,7 @@ export function bulkRegisterStudentsFromCsv(
     }
   }
 
+  invalidateInstitutionIntegrityCache(institutionId);
   const totalSquads = state.groups.filter(
     (g) => g.institutionId === institutionId
   ).length;
@@ -1577,8 +1727,11 @@ export function addInstituteMentorNote(
   note: string
 ): void {
   const state = getState();
+  const inst = state.institutions.find((i) => i.id === institutionId);
   const student = state.users.find(
-    (u) => u.id === studentId && u.institutionId === institutionId
+    (u) =>
+      u.id === studentId &&
+      (u.institutionId === institutionId || (inst && u.college === inst.name))
   );
   if (!student) {
     throw new Error("Student not found in this institution");
@@ -1586,14 +1739,16 @@ export function addInstituteMentorNote(
   const cleanNote = note.trim();
   if (!cleanNote) throw new Error("Feedback note cannot be empty");
 
-  state.notifications.unshift({
+  const notif: AppNotification = {
     id: `notif-fac-${Date.now()}`,
     userId: student.id,
     title: "Faculty Feedback / Placement Note",
     message: cleanNote,
     read: false,
     createdAt: new Date().toISOString(),
-  });
+  };
+  state.notifications.unshift(notif);
+  persistSingleNotification(notif);
   persistState(state);
 }
 
@@ -2198,6 +2353,7 @@ export function resetStudentPasswordByInstitute(
   }
   student.passwordHash = hashPassword(newPassword);
   clearFailedLogins(student.email);
+  persistSingleUser(student);
   persistState(state);
 }
 
@@ -2212,6 +2368,7 @@ export function resetInstitutePasswordByAdmin(
   }
   inst.adminPasswordHash = hashPassword(newPassword);
   clearFailedLogins(`inst:${inst.adminEmail}`);
+  persistSingleInstitution(inst);
   persistState(state);
 }
 
@@ -2229,6 +2386,7 @@ export function resetPasswordByVerifiedEmail(
     if (!student) return false;
     student.passwordHash = hashPassword(newPassword);
     clearFailedLogins(student.email);
+    persistSingleUser(student);
     persistState(state);
     return true;
   }
@@ -2238,6 +2396,7 @@ export function resetPasswordByVerifiedEmail(
   if (!inst) return false;
   inst.adminPasswordHash = hashPassword(newPassword);
   clearFailedLogins(`inst:${inst.adminEmail}`);
+  persistSingleInstitution(inst);
   persistState(state);
   return true;
 }
@@ -2253,14 +2412,16 @@ export function flagPasswordResetRequest(
       (u) => u.userType === "student" && u.email.toLowerCase() === cleanEmail
     );
     if (student) {
-      state.notifications.unshift({
+      const notif: AppNotification = {
         id: `notif-rst-${Date.now()}`,
         userId: student.id,
         title: "Faculty Feedback · Password Reset Requested",
         message: "Student requested a password reset on the login screen.",
         read: false,
         createdAt: new Date().toISOString(),
-      });
+      };
+      state.notifications.unshift(notif);
+      persistSingleNotification(notif);
       persistState(state);
     }
   }
@@ -2717,6 +2878,9 @@ export function getRecruiterShortlistByCode(code: string): {
 export function persistSingleStudentProgress(userId: string): void {
   const state = getState();
   const prog = state.studentProgress[userId];
+  if (prog) {
+    recordScopedPgWrite("sf_student_progress", userId);
+  }
   if (prog && process.env.DATABASE_URL && !IS_TEST) {
     trackPgWrite(saveStudentProgressRow(userId, prog));
   }
@@ -2998,6 +3162,8 @@ export function upsertGithubOAuthStudent(input: {
       existing.emailVerifiedAt = existing.emailVerifiedAt ?? new Date().toISOString();
     }
     getOrCreateStudentProgress(existing.id);
+    persistSingleUser(existing);
+    persistSingleStudentProgress(existing.id);
     persistState(state);
     return existing;
   }

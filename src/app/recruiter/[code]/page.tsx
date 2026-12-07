@@ -4,7 +4,7 @@ import { Card, Label } from "../../../components/roleloop/ui";
 import { RecruiterShortlistClient } from "../../../components/recruiter/RecruiterShortlistClient";
 import {
   getRecruiterShortlistByCode,
-  hydrateStoreFromPostgres,
+  hydrateInstitutionFromPostgres,
 } from "../../../repositories/store";
 
 export default async function RecruiterShortlistPage({
@@ -12,8 +12,8 @@ export default async function RecruiterShortlistPage({
 }: {
   params: Promise<{ code: string }>;
 }) {
-  await hydrateStoreFromPostgres();
   const { code } = await params;
+  await hydrateInstitutionFromPostgres(code);
   const shortlist = getRecruiterShortlistByCode(code);
 
   if (!shortlist) {

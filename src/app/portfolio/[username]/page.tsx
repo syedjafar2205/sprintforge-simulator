@@ -10,7 +10,7 @@ import { buildPortfolioResumeBullets } from "../../../domain/portfolio-export";
 import { OA_CHALLENGES } from "../../../domain/oa-judge";
 import {
   getPortfolioByUsername,
-  hydrateStoreFromPostgres,
+  hydratePortfolioByUsernameFromPostgres,
 } from "../../../repositories/store";
 
 export default async function PortfolioPage({
@@ -20,8 +20,8 @@ export default async function PortfolioPage({
   params: Promise<{ username: string }>;
   searchParams?: Promise<{ view?: string }>;
 }) {
-  await hydrateStoreFromPostgres();
   const { username } = await params;
+  await hydratePortfolioByUsernameFromPostgres(username);
   const resolvedSearch = searchParams ? await searchParams : {};
   const isInstituteView = resolvedSearch.view === "institute";
   const portfolio = getPortfolioByUsername(username);

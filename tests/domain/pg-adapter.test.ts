@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   checkPostgresHealth,
   chunkArray,
+  getDefaultPgPoolMax,
   hashPersistedPayload,
   loadScopedGroupMessagesFromPostgres,
   loadScopedInstitutionFromPostgres,
+  loadScopedPortfolioByUsernameFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedUserByEmailFromPostgres,
   selectDirtyEntries,
@@ -52,6 +54,7 @@ describe("Postgres Adapter Hash-Diff & UNNEST Batching", () => {
       expect(await loadScopedStudentFromPostgres("u-fe-1")).toBeNull();
       expect(await loadScopedUserByEmailFromPostgres("fe@demo.edu")).toBeNull();
       expect(await loadScopedInstitutionFromPostgres("inst-vit")).toBeNull();
+      expect(await loadScopedPortfolioByUsernameFromPostgres("aarav_fe")).toBeNull();
       expect(await loadScopedGroupMessagesFromPostgres("g-demo")).toEqual([]);
       expect(await checkPostgresHealth()).toEqual({
         configured: false,
@@ -60,5 +63,11 @@ describe("Postgres Adapter Hash-Diff & UNNEST Batching", () => {
     } finally {
       if (prevUrl) process.env.DATABASE_URL = prevUrl;
     }
+  });
+
+  it("caps serverless Postgres pool size cleanly while allowing PG_POOL_MAX overrides", () => {
+    expect(getDefaultPgPoolMax({ VERCEL: "1" })).toBe(3);
+    expect(getDefaultPgPoolMax({})).toBe(5);
+    expect(getDefaultPgPoolMax({ VERCEL: "1", PG_POOL_MAX: "9" })).toBe(9);
   });
 });

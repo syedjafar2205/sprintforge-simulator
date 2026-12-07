@@ -3,6 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { MessageSquarePlus, RefreshCw, Users } from "lucide-react";
 import { Button, Card, Input, Label, Mark } from "../roleloop/ui";
+import {
+  startVisibilityAwarePoll,
+  WORKSPACE_POLL_INTERVAL_MS,
+} from "../../lib/visibility-polling";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId, Standup, User } from "../../domain/types";
 
@@ -53,10 +57,7 @@ export function StandupPanel({
   }
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      void refreshStandups();
-    }, 6000);
-    return () => clearInterval(timer);
+    return startVisibilityAwarePoll(refreshStandups, WORKSPACE_POLL_INTERVAL_MS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId]);
 

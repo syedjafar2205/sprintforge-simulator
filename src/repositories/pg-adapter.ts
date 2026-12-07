@@ -95,6 +95,19 @@ export function clearPgHashCacheForTests(): void {
   globalForPg.__roleloopPgHashes?.clear();
 }
 
+export function getDefaultPgPoolMax(
+  env: Record<string, string | undefined> = process.env
+): number {
+  const raw = env.PG_POOL_MAX;
+  if (raw !== undefined && raw.trim() !== "") {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      return Math.floor(parsed);
+    }
+  }
+  return env.VERCEL ? 3 : 5;
+}
+
 function getPool(): Pool | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
@@ -108,7 +121,7 @@ function getPool(): Pool | null {
     globalForPg.__roleloopPgPool = new Pool({
       connectionString: url,
       ssl,
-      max: Number(process.env.PG_POOL_MAX ?? 15),
+      max: getDefaultPgPoolMax(),
       idleTimeoutMillis: 15_000,
       connectionTimeoutMillis: 5_000,
     });
@@ -128,6 +141,9 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE TABLE IF NOT EXISTS sf_users (
           id TEXT PRIMARY KEY,
           email TEXT,
+          github_username TEXT,
+          institution_id TEXT,
+          college_name TEXT,
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
@@ -209,16 +225,26 @@ async function ensureTables(pool: Pool): Promise<void> {
           id TEXT PRIMARY KEY,
           sprint_id TEXT NOT NULL,
           story_id TEXT NOT NULL,
+          assignee_id TEXT,
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         CREATE TABLE IF NOT EXISTS sf_artifacts (
           id TEXT PRIMARY KEY,
           subtask_id TEXT NOT NULL,
+          submitted_by TEXT,
           data JSONB NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS github_username TEXT;
+        ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS institution_id TEXT;
+        ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS college_name TEXT;
+        ALTER TABLE sf_subtasks ADD COLUMN IF NOT EXISTS assignee_id TEXT;
+        ALTER TABLE sf_artifacts ADD COLUMN IF NOT EXISTS submitted_by TEXT;
         CREATE INDEX IF NOT EXISTS idx_sf_users_email ON sf_users(email);
+        CREATE INDEX IF NOT EXISTS idx_sf_users_github ON sf_users(github_username);
+        CREATE INDEX IF NOT EXISTS idx_sf_users_inst ON sf_users(institution_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_users_college ON sf_users(college_name);
         CREATE INDEX IF NOT EXISTS idx_sf_squad_messages_channel ON sf_squad_messages(channel_key, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_interview_requests_inst ON sf_interview_requests(institution_code, created_at);
         CREATE INDEX IF NOT EXISTS idx_sf_interview_scores_user ON sf_interview_scores(user_id, created_at);
@@ -230,15 +256,105 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_sf_stories_sprint ON sf_stories(sprint_id);
         CREATE INDEX IF NOT EXISTS idx_sf_subtasks_sprint ON sf_subtasks(sprint_id);
         CREATE INDEX IF NOT EXISTS idx_sf_subtasks_story ON sf_subtasks(story_id);
-        CREATE INDEX IF NOT EXISTS idx_sf_artifacts_subtask ON sf_artifacts(subtask_id);`
+        CREATE INDEX IF NOT EXISTS idx_sf_subtasks_assignee ON sf_subtasks(assignee_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_artifacts_subtask ON sf_artifacts(subtask_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_artifacts_submitted_by ON sf_artifacts(submitted_by);`
       )
-      .then(() => undefined)
+      .then(() => backfillScopedLookupColumns(pool))
       .catch((err) => {
         globalForPg.__roleloopPgInit = undefined;
         throw err;
       });
   }
   await globalForPg.__roleloopPgInit;
+}
+
+function normalizeLookupText(val: string | undefined): string {
+  return (val ?? "").trim().toLowerCase();
+}
+
+function resolveUserLookupCols(user: User, instByName?: ReadonlyMap<string, string>) {
+  const githubUsername = normalizeLookupText(user.githubUsername);
+  const collegeName = normalizeLookupText(user.college);
+  const resolvedInstId =
+    user.institutionId ??
+    (user.userType === "mentor"
+      ? "__mentor__"
+      : instByName?.get(collegeName) ?? "");
+  return {
+    githubUsername,
+    institutionId: resolvedInstId,
+    collegeName,
+  };
+}
+
+async function backfillScopedLookupColumns(pool: Pool): Promise<void> {
+  const [usersRes, subtasksRes, artifactsRes] = await Promise.all([
+    pool.query<{ id: string; data: unknown }>(
+      `SELECT id, data FROM sf_users
+       WHERE github_username IS NULL OR institution_id IS NULL OR college_name IS NULL
+       LIMIT 5000`
+    ),
+    pool.query<{ id: string; data: unknown }>(
+      `SELECT id, data FROM sf_subtasks WHERE assignee_id IS NULL LIMIT 5000`
+    ),
+    pool.query<{ id: string; data: unknown }>(
+      `SELECT id, data FROM sf_artifacts WHERE submitted_by IS NULL LIMIT 5000`
+    ),
+  ]);
+
+  if (usersRes.rows.length > 0) {
+    const instRes = await pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`);
+    const instByName = new Map<string, string>();
+    for (const row of instRes.rows) {
+      const inst = decryptAtRest<Institution>(row.data);
+      instByName.set(normalizeLookupText(inst.name), inst.id);
+    }
+    const decodedUsers = usersRes.rows.map((r) => decryptAtRest<User>(r.data));
+    for (const batch of chunkArray(decodedUsers)) {
+      const cols = batch.map((u) => resolveUserLookupCols(u, instByName));
+      await pool.query(
+        `UPDATE sf_users AS u
+         SET github_username = v.gh,
+             institution_id = v.iid,
+             college_name = v.col
+         FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS v(id, gh, iid, col)
+         WHERE u.id = v.id`,
+        [
+          batch.map((u) => u.id),
+          cols.map((c) => c.githubUsername),
+          cols.map((c) => c.institutionId),
+          cols.map((c) => c.collegeName),
+        ]
+      );
+    }
+  }
+
+  if (subtasksRes.rows.length > 0) {
+    const decodedSubtasks = subtasksRes.rows.map((r) => decryptAtRest<Subtask>(r.data));
+    for (const batch of chunkArray(decodedSubtasks)) {
+      await pool.query(
+        `UPDATE sf_subtasks AS s
+         SET assignee_id = v.aid
+         FROM UNNEST($1::text[], $2::text[]) AS v(id, aid)
+         WHERE s.id = v.id`,
+        [batch.map((s) => s.id), batch.map((s) => s.assigneeId ?? "")]
+      );
+    }
+  }
+
+  if (artifactsRes.rows.length > 0) {
+    const decodedArtifacts = artifactsRes.rows.map((r) => decryptAtRest<SubtaskArtifact>(r.data));
+    for (const batch of chunkArray(decodedArtifacts)) {
+      await pool.query(
+        `UPDATE sf_artifacts AS a
+         SET submitted_by = v.uid
+         FROM UNNEST($1::text[], $2::text[]) AS v(id, uid)
+         WHERE a.id = v.id`,
+        [batch.map((a) => a.id), batch.map((a) => a.submittedBy ?? "")]
+      );
+    }
+  }
 }
 
 function hashEmailLookup(email: string): string {
@@ -432,16 +548,47 @@ export async function upsertNormalizedMembership(mem: GroupMembership): Promise<
   }
 }
 
-export async function upsertNormalizedUser(user: User): Promise<void> {
+export async function upsertNormalizedInstitution(inst: Institution): Promise<void> {
   const pool = getPool();
   if (!pool) return;
   try {
     await ensureTables(pool);
     await pool.query(
-      `INSERT INTO sf_users (id, email, data, updated_at)
-       VALUES ($1, $2, $3::jsonb, NOW())
-       ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, data = EXCLUDED.data, updated_at = NOW()`,
-      [user.id, hashEmailLookup(user.email), JSON.stringify(encryptAtRest(user))]
+      `INSERT INTO sf_institutions (id, data, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [inst.id, JSON.stringify(encryptAtRest(inst))]
+    );
+    getHashCache().set(`inst:${inst.id}`, hashPersistedPayload(inst));
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function upsertNormalizedUser(user: User): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    const cols = resolveUserLookupCols(user);
+    await pool.query(
+      `INSERT INTO sf_users (id, email, github_username, institution_id, college_name, data, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         email = EXCLUDED.email,
+         github_username = EXCLUDED.github_username,
+         institution_id = EXCLUDED.institution_id,
+         college_name = EXCLUDED.college_name,
+         data = EXCLUDED.data,
+         updated_at = NOW()`,
+      [
+        user.id,
+        hashEmailLookup(user.email),
+        cols.githubUsername,
+        cols.institutionId,
+        cols.collegeName,
+        JSON.stringify(encryptAtRest(user)),
+      ]
     );
     getHashCache().set(`user:${user.id}`, hashPersistedPayload(user));
   } catch {
@@ -506,14 +653,15 @@ export async function upsertNormalizedSubtask(sub: Subtask, sprintId = ""): Prom
   try {
     await ensureTables(pool);
     await pool.query(
-      `INSERT INTO sf_subtasks (id, sprint_id, story_id, data, updated_at)
-       VALUES ($1, $2, $3, $4::jsonb, NOW())
+      `INSERT INTO sf_subtasks (id, sprint_id, story_id, assignee_id, data, updated_at)
+       VALUES ($1, $2, $3, $4, $5::jsonb, NOW())
        ON CONFLICT (id) DO UPDATE SET
          sprint_id = CASE WHEN EXCLUDED.sprint_id <> '' THEN EXCLUDED.sprint_id ELSE sf_subtasks.sprint_id END,
          story_id = EXCLUDED.story_id,
+         assignee_id = EXCLUDED.assignee_id,
          data = EXCLUDED.data,
          updated_at = NOW()`,
-      [sub.id, sprintId, sub.storyId, JSON.stringify(encryptAtRest(sub))]
+      [sub.id, sprintId, sub.storyId, sub.assigneeId ?? "", JSON.stringify(encryptAtRest(sub))]
     );
     getHashCache().set(`sub:${sub.id}`, hashPersistedPayload(sub));
   } catch {
@@ -527,10 +675,10 @@ export async function upsertNormalizedArtifact(art: SubtaskArtifact): Promise<vo
   try {
     await ensureTables(pool);
     await pool.query(
-      `INSERT INTO sf_artifacts (id, subtask_id, data, created_at)
-       VALUES ($1, $2, $3::jsonb, $4::timestamptz)
-       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
-      [art.id, art.subtaskId, JSON.stringify(encryptAtRest(art)), art.createdAt]
+      `INSERT INTO sf_artifacts (id, subtask_id, submitted_by, data, created_at)
+       VALUES ($1, $2, $3, $4::jsonb, $5::timestamptz)
+       ON CONFLICT (id) DO UPDATE SET submitted_by = EXCLUDED.submitted_by, data = EXCLUDED.data`,
+      [art.id, art.subtaskId, art.submittedBy ?? "", JSON.stringify(encryptAtRest(art)), art.createdAt]
     );
     getHashCache().set(`art:${art.id}`, hashPersistedPayload(art));
   } catch {
@@ -763,20 +911,35 @@ async function runBatchKeyValueUpsert(
 async function runBatchUsersUpsert(
   pool: Pool,
   dirty: Array<{ cacheKey: string; hash: string; item: User }>,
-  hashes: Map<string, string>
+  hashes: Map<string, string>,
+  instByName?: ReadonlyMap<string, string>
 ): Promise<void> {
   if (dirty.length === 0) return;
   for (const batch of chunkArray(dirty)) {
     const ids = batch.map((b) => b.item.id);
     const emails = batch.map((b) => hashEmailLookup(b.item.email));
+    const cols = batch.map((b) => resolveUserLookupCols(b.item, instByName));
     const payloads = batch.map((b) => JSON.stringify(encryptAtRest(b.item)));
     await pool.query(
-      `INSERT INTO sf_users (id, email, data, updated_at)
-       SELECT i, e, d::jsonb, NOW()
-       FROM UNNEST($1::text[], $2::text[], $3::text[]) AS t(i, e, d)
+      `INSERT INTO sf_users (id, email, github_username, institution_id, college_name, data, updated_at)
+       SELECT i, e, gh, iid, col, d::jsonb, NOW()
+       FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
+         AS t(i, e, gh, iid, col, d)
        ON CONFLICT (id) DO UPDATE
-         SET email = EXCLUDED.email, data = EXCLUDED.data, updated_at = NOW()`,
-      [ids, emails, payloads]
+         SET email = EXCLUDED.email,
+             github_username = EXCLUDED.github_username,
+             institution_id = EXCLUDED.institution_id,
+             college_name = EXCLUDED.college_name,
+             data = EXCLUDED.data,
+             updated_at = NOW()`,
+      [
+        ids,
+        emails,
+        cols.map((c) => c.githubUsername),
+        cols.map((c) => c.institutionId),
+        cols.map((c) => c.collegeName),
+        payloads,
+      ]
     );
     for (const row of batch) {
       hashes.set(row.cacheKey, row.hash);
@@ -863,9 +1026,13 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
       hashes
     );
 
+    const instByName = new Map(
+      state.institutions.map((inst) => [normalizeLookupText(inst.name), inst.id])
+    );
+
     await Promise.all([
       runBatchKeyValueUpsert(pool, "sf_institutions", "id", dirtyInsts, hashes),
-      runBatchUsersUpsert(pool, dirtyUsers, hashes),
+      runBatchUsersUpsert(pool, dirtyUsers, hashes, instByName),
       runBatchKeyValueUpsert(pool, "sf_groups", "id", dirtyGroups, hashes),
       runBatchKeyValueUpsert(
         pool,
@@ -927,18 +1094,20 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
       (async () => {
         for (const batch of chunkArray(dirtySubtasks)) {
           await pool.query(
-            `INSERT INTO sf_subtasks (id, sprint_id, story_id, data, updated_at)
-             SELECT i, spid, stid, d::jsonb, NOW()
-             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS t(i, spid, stid, d)
+            `INSERT INTO sf_subtasks (id, sprint_id, story_id, assignee_id, data, updated_at)
+             SELECT i, spid, stid, aid, d::jsonb, NOW()
+             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS t(i, spid, stid, aid, d)
              ON CONFLICT (id) DO UPDATE SET
                sprint_id = CASE WHEN EXCLUDED.sprint_id <> '' THEN EXCLUDED.sprint_id ELSE sf_subtasks.sprint_id END,
                story_id = EXCLUDED.story_id,
+               assignee_id = EXCLUDED.assignee_id,
                data = EXCLUDED.data,
                updated_at = NOW()`,
             [
               batch.map((b) => b.item.id),
               batch.map((b) => storySprintMap.get(b.item.storyId) ?? ""),
               batch.map((b) => b.item.storyId),
+              batch.map((b) => b.item.assigneeId ?? ""),
               batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
             ]
           );
@@ -948,13 +1117,14 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
       (async () => {
         for (const batch of chunkArray(dirtyArtifacts)) {
           await pool.query(
-            `INSERT INTO sf_artifacts (id, subtask_id, data, created_at)
-             SELECT i, subid, d::jsonb, ts::timestamptz
-             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS t(i, subid, d, ts)
-             ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+            `INSERT INTO sf_artifacts (id, subtask_id, submitted_by, data, created_at)
+             SELECT i, subid, uid, d::jsonb, ts::timestamptz
+             FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS t(i, subid, uid, d, ts)
+             ON CONFLICT (id) DO UPDATE SET submitted_by = EXCLUDED.submitted_by, data = EXCLUDED.data`,
             [
               batch.map((b) => b.item.id),
               batch.map((b) => b.item.subtaskId),
+              batch.map((b) => b.item.submittedBy ?? ""),
               batch.map((b) => JSON.stringify(encryptAtRest(b.item))),
               batch.map((b) => b.item.createdAt),
             ]
@@ -1244,14 +1414,146 @@ export interface ScopedInstitutionSnapshot {
   institution: Institution;
   groups: Group[];
   users: User[];
+  memberships: GroupMembership[];
+  sprints: Sprint[];
+  stories: Story[];
+  subtasks: Subtask[];
   studentProgress: Record<string, StudentProgress>;
+  toolWorkspaces: Record<string, StudentToolWorkspace>;
+  notifications: AppNotification[];
   interviewRequests: InterviewRequest[];
+}
+
+export interface ScopedPortfolioSnapshot {
+  user: User;
+  progress: StudentProgress | null;
+  toolWorkspace: StudentToolWorkspace | null;
+  interviewScores: InterviewScoreRecord[];
+  memberships: GroupMembership[];
+  groups: Group[];
+  subtasks: Subtask[];
+  artifacts: SubtaskArtifact[];
+  feedbacks: MentorFeedback[];
+}
+
+export async function hasAnySeededPostgresState(): Promise<boolean> {
+  const pool = getPool();
+  if (!pool) return false;
+  try {
+    await ensureTables(pool);
+    const res = await pool.query<{ exists: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM sf_institutions LIMIT 1) AS exists`
+    );
+    return Boolean(res.rows[0]?.exists);
+  } catch {
+    return false;
+  }
+}
+
+export async function loadScopedPortfolioByUsernameFromPostgres(
+  githubUsername: string
+): Promise<ScopedPortfolioSnapshot | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  const lookup = normalizeLookupText(githubUsername);
+  if (!lookup) return null;
+  try {
+    await ensureTables(pool);
+    const userRes = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_users WHERE github_username = $1 LIMIT 1`,
+      [lookup]
+    );
+    if (userRes.rows.length === 0) return null;
+
+    const hashes = getHashCache();
+    const user = decryptAtRest<User>(userRes.rows[0].data);
+    hashes.set(`user:${user.id}`, hashPersistedPayload(user));
+
+    const [progRes, toolRes, scoreRes, memRes, subRes, artRes, fbRes] =
+      await Promise.all([
+        pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_student_progress WHERE user_id = $1 LIMIT 1`,
+          [user.id]
+        ),
+        pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_tool_workspaces WHERE user_id = $1 LIMIT 1`,
+          [user.id]
+        ),
+        pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_interview_scores WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
+          [user.id]
+        ),
+        pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_memberships WHERE user_id = $1 LIMIT 50`,
+          [user.id]
+        ),
+        pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_subtasks WHERE assignee_id = $1`,
+          [user.id]
+        ),
+        pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_artifacts WHERE submitted_by = $1 ORDER BY created_at ASC`,
+          [user.id]
+        ),
+        pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_collections WHERE key = 'feedbacks' LIMIT 1`
+        ),
+      ]);
+
+    const progress =
+      progRes.rows.length > 0 ? decryptAtRest<StudentProgress>(progRes.rows[0].data) : null;
+    if (progress) hashes.set(`prog:${user.id}`, hashPersistedPayload(progress));
+
+    const toolWorkspace =
+      toolRes.rows.length > 0
+        ? decryptAtRest<StudentToolWorkspace>(toolRes.rows[0].data)
+        : null;
+    const interviewScores = scoreRes.rows.map((r) =>
+      decryptAtRest<InterviewScoreRecord>(r.data)
+    );
+    const memberships = memRes.rows.map((r) => decryptAtRest<GroupMembership>(r.data));
+    const subtasks = subRes.rows.map((r) => decryptAtRest<Subtask>(r.data));
+    const artifacts = artRes.rows.map((r) => decryptAtRest<SubtaskArtifact>(r.data));
+    for (const m of memberships) hashes.set(`mem:${m.id}`, hashPersistedPayload(m));
+    for (const s of subtasks) hashes.set(`sub:${s.id}`, hashPersistedPayload(s));
+    for (const a of artifacts) hashes.set(`art:${a.id}`, hashPersistedPayload(a));
+
+    const groupIds = Array.from(new Set(memberships.map((m) => m.groupId)));
+    const groupsRes =
+      groupIds.length > 0
+        ? await pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_groups WHERE id = ANY($1::text[])`,
+            [groupIds]
+          )
+        : { rows: [] as Array<{ data: unknown }> };
+    const groups = groupsRes.rows.map((r) => decryptAtRest<Group>(r.data));
+    for (const g of groups) hashes.set(`group:${g.id}`, hashPersistedPayload(g));
+
+    const allFeedbacks =
+      fbRes.rows.length > 0 ? decryptAtRest<MentorFeedback[]>(fbRes.rows[0].data) : [];
+    const subIdSet = new Set(subtasks.map((s) => s.id));
+    const feedbacks = allFeedbacks.filter((f) => subIdSet.has(f.subtaskId));
+
+    return {
+      user,
+      progress,
+      toolWorkspace,
+      interviewScores,
+      memberships,
+      groups,
+      subtasks,
+      artifacts,
+      feedbacks,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Loads one college's institution metadata, squads, matching students,
- * strictly their sf_student_progress rows (via ANY($1)), and indexed interview requests
- * without loading other colleges' progress, tool workspaces, or chat logs.
+ * strictly their sf_student_progress, tool workspaces, and notifications (via ANY($1)),
+ * plus active sprint rows without loading other colleges' students or chat logs.
  */
 export async function loadScopedInstitutionFromPostgres(
   institutionIdOrCode: string
@@ -1260,15 +1562,16 @@ export async function loadScopedInstitutionFromPostgres(
   if (!pool) return null;
   try {
     await ensureTables(pool);
-    const [instRes, groupsRes, usersRes] = await Promise.all([
+    const [instRes, groupsRes] = await Promise.all([
       pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`),
       pool.query<{ data: unknown }>(`SELECT data FROM sf_groups`),
-      pool.query<{ data: unknown }>(`SELECT data FROM sf_users`),
     ]);
 
     const institutions = instRes.rows.map((r) => decryptAtRest<Institution>(r.data));
+    const normalizedNeedle = institutionIdOrCode.trim().toUpperCase();
     const institution = institutions.find(
-      (i) => i.id === institutionIdOrCode || i.code === institutionIdOrCode
+      (i) =>
+        i.id === institutionIdOrCode || i.code.toUpperCase() === normalizedNeedle
     );
     if (!institution) return null;
 
@@ -1282,6 +1585,32 @@ export async function loadScopedInstitutionFromPostgres(
       hashes.set(`group:${g.id}`, hashPersistedPayload(g));
     }
 
+    const groupIds = groups.map((g) => g.id);
+    const collegeKey = normalizeLookupText(institution.name);
+    const [usersRes, memRes, spRes, reqRes] = await Promise.all([
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_users
+         WHERE institution_id = $1 OR college_name = $2 OR institution_id = '__mentor__'`,
+        [institution.id, collegeKey]
+      ),
+      groupIds.length > 0
+        ? pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_memberships WHERE group_id = ANY($1::text[])`,
+            [groupIds]
+          )
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
+      groupIds.length > 0
+        ? pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_sprints WHERE group_id = ANY($1::text[])`,
+            [groupIds]
+          )
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_interview_requests WHERE institution_code = $1 ORDER BY created_at DESC LIMIT 100`,
+        [institution.code]
+      ),
+    ]);
+
     const users = usersRes.rows
       .map((r) => decryptAtRest<User>(r.data))
       .filter(
@@ -1294,18 +1623,47 @@ export async function loadScopedInstitutionFromPostgres(
       hashes.set(`user:${u.id}`, hashPersistedPayload(u));
     }
 
+    const memberships = memRes.rows.map((r) => decryptAtRest<GroupMembership>(r.data));
+    const sprints = spRes.rows.map((r) => decryptAtRest<Sprint>(r.data));
+    for (const m of memberships) hashes.set(`mem:${m.id}`, hashPersistedPayload(m));
+    for (const sp of sprints) hashes.set(`sp:${sp.id}`, hashPersistedPayload(sp));
+
+    const activeSprintIds = sprints
+      .filter((sp) => sp.status === "active")
+      .map((sp) => sp.id);
     const studentIds = users.filter((u) => u.userType === "student").map((u) => u.id);
-    const [progRes, reqRes] = await Promise.all([
+
+    const [progRes, toolRes, notifRes, storyRes, subRes] = await Promise.all([
       studentIds.length > 0
         ? pool.query<{ user_id: string; data: unknown }>(
             `SELECT user_id, data FROM sf_student_progress WHERE user_id = ANY($1::text[])`,
             [studentIds]
           )
         : Promise.resolve({ rows: [] as Array<{ user_id: string; data: unknown }> }),
-      pool.query<{ data: unknown }>(
-        `SELECT data FROM sf_interview_requests WHERE institution_code = $1 ORDER BY created_at DESC LIMIT 100`,
-        [institution.code]
-      ),
+      studentIds.length > 0
+        ? pool.query<{ user_id: string; data: unknown }>(
+            `SELECT user_id, data FROM sf_tool_workspaces WHERE user_id = ANY($1::text[])`,
+            [studentIds]
+          )
+        : Promise.resolve({ rows: [] as Array<{ user_id: string; data: unknown }> }),
+      studentIds.length > 0
+        ? pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_notifications WHERE user_id = ANY($1::text[]) ORDER BY created_at DESC LIMIT 3000`,
+            [studentIds]
+          )
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
+      activeSprintIds.length > 0
+        ? pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_stories WHERE sprint_id = ANY($1::text[])`,
+            [activeSprintIds]
+          )
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
+      activeSprintIds.length > 0
+        ? pool.query<{ data: unknown }>(
+            `SELECT data FROM sf_subtasks WHERE sprint_id = ANY($1::text[])`,
+            [activeSprintIds]
+          )
+        : Promise.resolve({ rows: [] as Array<{ data: unknown }> }),
     ]);
 
     const studentProgress: Record<string, StudentProgress> = {};
@@ -1315,6 +1673,18 @@ export async function loadScopedInstitutionFromPostgres(
       hashes.set(`prog:${row.user_id}`, hashPersistedPayload(prog));
     }
 
+    const toolWorkspaces: Record<string, StudentToolWorkspace> = {};
+    for (const row of toolRes.rows) {
+      toolWorkspaces[row.user_id] = decryptAtRest<StudentToolWorkspace>(row.data);
+    }
+
+    const notifications = notifRes.rows.map((r) => decryptAtRest<AppNotification>(r.data));
+    const stories = storyRes.rows.map((r) => decryptAtRest<Story>(r.data));
+    const subtasks = subRes.rows.map((r) => decryptAtRest<Subtask>(r.data));
+    for (const n of notifications) hashes.set(`notif:${n.id}`, hashPersistedPayload(n));
+    for (const st of stories) hashes.set(`st:${st.id}`, hashPersistedPayload(st));
+    for (const sb of subtasks) hashes.set(`sub:${sb.id}`, hashPersistedPayload(sb));
+
     const interviewRequests = reqRes.rows.map((r) =>
       decryptAtRest<InterviewRequest>(r.data)
     );
@@ -1323,7 +1693,13 @@ export async function loadScopedInstitutionFromPostgres(
       institution,
       groups,
       users,
+      memberships,
+      sprints,
+      stories,
+      subtasks,
       studentProgress,
+      toolWorkspaces,
+      notifications,
       interviewRequests,
     };
   } catch {

@@ -11,13 +11,12 @@ import {
   bulkRegisterStudentsFromCsv,
   flushPendingPgWrites,
   getInstituteDashboard,
-  hydrateStoreFromPostgres,
+  hydrateInstitutionFromPostgres,
   resetStudentPasswordByInstitute,
   toggleInstituteExamHoliday,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json(
@@ -36,6 +35,7 @@ export async function GET(request: Request) {
     session.type === "institute"
       ? session.id
       : searchParams.get("institutionId") ?? "inst-vit";
+  await hydrateInstitutionFromPostgres(institutionId);
   const search = searchParams.get("search") ?? undefined;
   const roleFilter = searchParams.get("roleFilter") ?? undefined;
   const statusFilter =
@@ -67,7 +67,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json(
@@ -104,6 +103,7 @@ export async function POST(request: Request) {
       session.type === "institute"
         ? session.id
         : body.institutionId ?? "inst-vit";
+    await hydrateInstitutionFromPostgres(institutionId);
 
     if (body.action === "reset_student_password") {
       if (!body.studentId || !body.newPassword || !isStrongPassword(body.newPassword)) {

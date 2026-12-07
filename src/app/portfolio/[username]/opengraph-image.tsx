@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import {
   getPortfolioByUsername,
-  hydrateStoreFromPostgres,
+  hydratePortfolioByUsernameFromPostgres,
 } from "../../../repositories/store";
 
 export const alt = "RoleLoop Verified Engineering Portfolio";
@@ -13,8 +13,8 @@ export default async function Image({
 }: {
   params: Promise<{ username: string }>;
 }) {
-  await hydrateStoreFromPostgres();
   const { username } = await params;
+  await hydratePortfolioByUsernameFromPostgres(username);
   const portfolio = getPortfolioByUsername(username);
   const displayName = portfolio?.user.name ?? `@${username}`;
   const college = portfolio?.user.college ?? "RoleLoop Engineering Cohort";

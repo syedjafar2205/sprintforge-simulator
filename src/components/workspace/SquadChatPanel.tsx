@@ -3,6 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { MessageSquare, Send, Users } from "lucide-react";
 import { Button, Card, Input, Label, Mark } from "../roleloop/ui";
+import {
+  startVisibilityAwarePoll,
+  WORKSPACE_POLL_INTERVAL_MS,
+} from "../../lib/visibility-polling";
 import type { SquadMessage } from "../../domain/types";
 
 interface ChatMessage {
@@ -114,12 +118,10 @@ export function SquadChatPanel({
       await syncChat();
     }
     void pollTick();
-    const poll = setInterval(() => {
-      void pollTick();
-    }, 5000);
+    const stopPoll = startVisibilityAwarePoll(pollTick, WORKSPACE_POLL_INTERVAL_MS);
     return () => {
       cancelled = true;
-      clearInterval(poll);
+      stopPoll();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelKey]);

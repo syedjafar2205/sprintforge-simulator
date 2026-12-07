@@ -14,7 +14,6 @@ export default function AppleIcon() {
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: "#fadd7c",
-          borderRadius: 36,
         }}
       >
         <svg
@@ -23,33 +22,16 @@ export default function AppleIcon() {
           width="180"
           height="180"
         >
-          <rect
-            x="14"
-            y="14"
-            width="228"
-            height="228"
-            rx="48"
-            fill="#fadd7c"
-            stroke="#2b2a27"
-            strokeWidth="18"
+          <rect width="256" height="256" fill="#fadd7c" />
+          <path
+            d="M 80.9 114.49 A 14 14 0 0 1 53.98 106.78 A 77 77 0 0 1 182.45 73.55 L 189.52 66.48 L 201.94 112.85 L 155.58 100.42 L 162.65 93.35 A 49 49 0 0 0 80.9 114.49 Z"
+            fill="#2b2a27"
           />
           <path
-            d="M 68 122 A 62 62 0 0 1 174 82"
-            fill="none"
-            stroke="#2b2a27"
-            strokeWidth="26"
-            strokeLinecap="round"
+            d="M 175.1 141.51 A 14 14 0 0 1 202.02 149.22 A 77 77 0 0 1 73.55 182.45 L 66.48 189.52 L 54.06 143.15 L 100.42 155.58 L 93.35 162.65 A 49 49 0 0 0 175.1 141.51 Z"
+            fill="#3554f5"
           />
-          <path d="M 192 64 L 192 114 L 146 98 Z" fill="#2b2a27" />
-          <path
-            d="M 188 134 A 62 62 0 0 1 82 174"
-            fill="none"
-            stroke="#3554f5"
-            strokeWidth="26"
-            strokeLinecap="round"
-          />
-          <path d="M 64 192 L 64 142 L 110 158 Z" fill="#3554f5" />
-          <circle cx="128" cy="128" r="16" fill="#2b2a27" />
+          <circle cx="128" cy="128" r="17" fill="#2b2a27" />
         </svg>
       </div>
     ),

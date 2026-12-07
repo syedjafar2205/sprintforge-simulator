@@ -108,16 +108,31 @@ export function timingSafeSecretEquals(input: string, expected: string): boolean
  * Signs & ENCRYPTS the session token using AES-256-GCM (`v1.iv.ctTag`)
  * so cookie contents are unreadable and tamper-proof end-to-end.
  */
+export type SessionPlanState = "pending" | "free" | "pro";
+
+export interface VerifiedSessionPayload {
+  id: string;
+  type: SessionPrincipalType;
+  planState?: SessionPlanState;
+  trialEndsMs?: number;
+}
+
 export function signSessionToken(
   payload: {
     id: string;
     type: SessionPrincipalType;
+    planState?: SessionPlanState;
+    trialEndsMs?: number;
   },
   ttlMs = DEFAULT_SESSION_TTL_MS
 ): string {
   const fullPayload = {
     id: payload.id,
     type: payload.type,
+    ...(payload.planState ? { planState: payload.planState } : {}),
+    ...(typeof payload.trialEndsMs === "number" && Number.isFinite(payload.trialEndsMs)
+      ? { trialEndsMs: payload.trialEndsMs }
+      : {}),
     exp: Date.now() + ttlMs,
     jti: crypto.randomBytes(8).toString("hex"),
   };
@@ -139,7 +154,7 @@ export function signSessionToken(
  */
 export function verifySessionToken(
   token: string
-): { id: string; type: SessionPrincipalType } | null {
+): VerifiedSessionPayload | null {
   const parts = token.split(".");
 
   if (parts.length === 3 && parts[0] === "v1") {
@@ -160,13 +175,20 @@ export function verifySessionToken(
       const parsed = JSON.parse(plain) as {
         id?: string;
         type?: SessionPrincipalType;
+        planState?: SessionPlanState;
+        trialEndsMs?: number;
         exp?: number;
       };
       if (!parsed.id || !parsed.type) return null;
       if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
         return null;
       }
-      return { id: parsed.id, type: parsed.type };
+      return {
+        id: parsed.id,
+        type: parsed.type,
+        planState: parsed.planState,
+        trialEndsMs: parsed.trialEndsMs,
+      };
     } catch {
       return null;
     }
@@ -187,13 +209,20 @@ export function verifySessionToken(
     const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as {
       id?: string;
       type?: SessionPrincipalType;
+      planState?: SessionPlanState;
+      trialEndsMs?: number;
       exp?: number;
     };
     if (!parsed.id || !parsed.type) return null;
     if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
       return null;
     }
-    return { id: parsed.id, type: parsed.type };
+    return {
+      id: parsed.id,
+      type: parsed.type,
+      planState: parsed.planState,
+      trialEndsMs: parsed.trialEndsMs,
+    };
   } catch {
     return null;
   }
@@ -201,7 +230,7 @@ export function verifySessionToken(
 
 export function readVerifiedSessionFromRequest(
   request: Request
-): { id: string; type: SessionPrincipalType } | null {
+): VerifiedSessionPayload | null {
   const cookieHeader = request.headers.get("cookie") ?? "";
   const match = cookieHeader
     .split(";")

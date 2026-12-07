@@ -52,6 +52,7 @@ export interface UserPlanStatus {
   tier: "free_trial" | "pro" | "demo";
   hasProAccess: boolean;
   canUseVisualHub: boolean;
+  canUseCompanyTools: boolean;
   canUseExamsAndQuestions: boolean;
   canAccessAllProjects: boolean;
   canUseMultiFileStudio: boolean;
@@ -63,6 +64,11 @@ export interface UserPlanStatus {
   trialExpired: boolean;
   trialEndsAt?: string;
   badgeLabel: string;
+}
+
+export interface StudentSessionPlanClaim {
+  planState: "pending" | "free" | "pro";
+  trialEndsMs?: number;
 }
 
 export function getUserPlanStatus(
@@ -84,6 +90,7 @@ export function getUserPlanStatus(
       tier: "free_trial",
       hasProAccess: false,
       canUseVisualHub: false,
+      canUseCompanyTools: false,
       canUseExamsAndQuestions: false,
       canAccessAllProjects: false,
       canUseMultiFileStudio: false,
@@ -102,6 +109,7 @@ export function getUserPlanStatus(
       tier: "demo",
       hasProAccess: true,
       canUseVisualHub: true,
+      canUseCompanyTools: true,
       canUseExamsAndQuestions: true,
       canAccessAllProjects: true,
       canUseMultiFileStudio: true,
@@ -125,6 +133,7 @@ export function getUserPlanStatus(
       tier: "pro",
       hasProAccess: true,
       canUseVisualHub: true,
+      canUseCompanyTools: true,
       canUseExamsAndQuestions: true,
       canAccessAllProjects: true,
       canUseMultiFileStudio: true,
@@ -146,6 +155,7 @@ export function getUserPlanStatus(
         tier: "free_trial",
         hasProAccess: false,
         canUseVisualHub: false,
+        canUseCompanyTools: false,
         canUseExamsAndQuestions: false,
         canAccessAllProjects: false,
         canUseMultiFileStudio: false,
@@ -170,6 +180,7 @@ export function getUserPlanStatus(
       tier: "free_trial",
       hasProAccess: false,
       canUseVisualHub: false,
+      canUseCompanyTools: false,
       canUseExamsAndQuestions: false,
       canAccessAllProjects: false,
       canUseMultiFileStudio: false,
@@ -190,6 +201,7 @@ export function getUserPlanStatus(
     tier: "pro",
     hasProAccess: true,
     canUseVisualHub: true,
+    canUseCompanyTools: true,
     canUseExamsAndQuestions: true,
     canAccessAllProjects: true,
     canUseMultiFileStudio: true,
@@ -200,5 +212,33 @@ export function getUserPlanStatus(
     trialDaysLeft: 0,
     trialExpired: false,
     badgeLabel: "Active Access",
+  };
+}
+
+export function getStudentSessionPlanClaim(
+  user: Pick<
+    User,
+    | "userType"
+    | "institutionId"
+    | "isSandboxTester"
+    | "isDemoAdvanceEnabled"
+    | "planTier"
+    | "planSelectionPending"
+    | "freeTrialUsed"
+    | "trialEndsAt"
+  > | null | undefined,
+  now: Date = new Date()
+): StudentSessionPlanClaim {
+  const plan = getUserPlanStatus(user, now);
+  if (plan.planSelectionPending || plan.trialExpired) {
+    return { planState: "pending" };
+  }
+  if (plan.hasProAccess) {
+    return { planState: "pro" };
+  }
+  const endMs = user?.trialEndsAt ? Date.parse(user.trialEndsAt) : undefined;
+  return {
+    planState: "free",
+    ...(typeof endMs === "number" && Number.isFinite(endMs) ? { trialEndsMs: endMs } : {}),
   };
 }

@@ -99,20 +99,20 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
 
   it("shares multiplayer squad chat channels across squad members", () => {
     const gFe = getPrimaryGroupIdForStudent("u-fe-1");
-    const gBe = getPrimaryGroupIdForStudent("u-be-1");
+    const gBe = getPrimaryGroupIdForStudent("u-real-demo");
     expect(gFe).toBe(gBe);
 
     const channel = `squad:${gFe}:shopfast-s1`;
     postSquadMessage({
       channelKey: channel,
-      userId: "u-be-1",
-      senderName: "Rohan (@rohan_be)",
+      userId: "u-real-demo",
+      senderName: "Priya (@priya_strict)",
       roleBadge: "BE",
       text: "Checkout API PR is ready for QA review!",
     });
 
     const visibleToTeam = listSquadMessages(channel);
-    expect(visibleToTeam.some((m) => m.senderName.includes("Rohan"))).toBe(true);
+    expect(visibleToTeam.some((m) => m.senderName.includes("Priya"))).toBe(true);
   });
 
   it("creates verified student account on GitHub OAuth login", () => {

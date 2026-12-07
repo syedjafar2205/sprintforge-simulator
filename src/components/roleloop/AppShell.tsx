@@ -229,6 +229,10 @@ export function AppShell({
       icon: Map,
       color: "orange",
       section: "MY WORK & REPORTS",
+      badge:
+        savedPlanStatus && !savedPlanStatus.canAccessAllProjects
+          ? "Project 1 Only (Trial)"
+          : undefined,
     },
     {
       href: `/portfolio/${effectivePortfolioUsername}`,
@@ -236,6 +240,10 @@ export function AppShell({
       icon: Award,
       color: "acid",
       section: "MY WORK & REPORTS",
+      badge:
+        savedPlanStatus && !savedPlanStatus.hasProAccess
+          ? "Pro Only"
+          : undefined,
     },
     {
       href: "/learn",
@@ -243,6 +251,10 @@ export function AppShell({
       icon: BookOpen,
       color: "pink",
       section: "LEARN & BUILD LABS",
+      badge:
+        savedPlanStatus && !savedPlanStatus.canUseVisualHub
+          ? "Pro Only"
+          : undefined,
     },
     {
       href: "/playground",
@@ -257,6 +269,10 @@ export function AppShell({
       icon: Wrench,
       color: "blue",
       section: "LEARN & BUILD LABS",
+      badge:
+        savedPlanStatus && !savedPlanStatus.canUseCompanyTools
+          ? "Pro Only"
+          : undefined,
     },
     {
       href: "/pricing",

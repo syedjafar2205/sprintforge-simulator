@@ -1,135 +1,199 @@
 import { NextResponse } from "next/server";
 import {
-  CAMPUS_NAT_AUTH_IP_LIMIT,
+  createRazorpayOrder,
+  getRazorpayPublicKeyId,
+  isRazorpayConfigured,
+  verifyRazorpayPaymentSignature,
+} from "../../../domain/payment-gateway";
+import {
+  PRICING_PLANS,
+  getStudentSessionPlanClaim,
+  getUserPlanStatus,
+} from "../../../domain/plans";
+import {
+  DEFAULT_SESSION_TTL_MS,
   checkRateLimit,
+  isHttpsRequest,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
+  signSessionToken,
 } from "../../../domain/security";
 import type { User } from "../../../domain/types";
 import {
   activateStudentFreeTrial,
+  activateStudentProSubscription,
   flushPendingPgWrites,
   getStudentPlanContext,
   hydrateStoreFromPostgres,
   hydrateUserByIdFromPostgres,
   listUsers,
-  submitProUpgradeRequest,
 } from "../../../repositories/store";
 
-function stripSafeUser(user: User): Omit<User, "passwordHash"> {
-  const copy = { ...user };
-  delete copy.passwordHash;
-  return copy;
+function stripPassword(user: User): Omit<User, "passwordHash"> {
+  const safe = { ...user };
+  delete safe.passwordHash;
+  return safe;
+}
+
+function getCookieOptions(request: Request) {
+  return {
+    httpOnly: true,
+    secure: isHttpsRequest(request),
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
+  };
 }
 
 export async function GET(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
+  let studentId: string | undefined;
   if (session?.type === "student") {
     const user = await hydrateUserByIdFromPostgres(session.id);
     if (!user) {
       await hydrateStoreFromPostgres();
     }
-    return NextResponse.json(getStudentPlanContext(session.id));
+    studentId = session.id;
   }
-  return NextResponse.json(getStudentPlanContext(undefined));
+  return NextResponse.json({
+    ...getStudentPlanContext(studentId),
+    razorpayConfigured: isRazorpayConfigured(),
+    razorpayKeyId: getRazorpayPublicKeyId(),
+  });
 }
 
 export async function POST(request: Request) {
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     "local-client";
-  if (!checkRateLimit(`pricing:${ip}`, CAMPUS_NAT_AUTH_IP_LIMIT, 60_000)) {
+  if (!checkRateLimit(`pricing:${ip}`, 40, 60_000)) {
     return NextResponse.json(
-      { error: "Too many upgrade requests. Please try again in a minute." },
+      { error: "Too many pricing requests. Please wait a minute." },
       { status: 429 }
     );
   }
 
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || session.type !== "student") {
+    return NextResponse.json(
+      { error: "Sign in or register as a student first to select or pay for a plan." },
+      { status: 401 }
+    );
+  }
+
+  const parsed = await parseBoundedJson<{
+    action?: "activate_free_trial" | "create_razorpay_order" | "verify_razorpay_payment";
+    razorpay_order_id?: string;
+    razorpay_payment_id?: string;
+    razorpay_signature?: string;
+  }>(request, 16_384);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+  }
+  const body = parsed.data;
+
+  const userFromPg = await hydrateUserByIdFromPostgres(session.id);
+  if (!userFromPg) {
+    await hydrateStoreFromPostgres();
+  }
+  const student = listUsers().find(
+    (u) => u.id === session.id && u.userType === "student"
+  );
+  if (!student) {
+    return NextResponse.json({ error: "Student account not found." }, { status: 404 });
+  }
+
   try {
-    const session = readVerifiedSessionFromRequest(request);
-    if (session?.type === "student") {
-      const hydrated = await hydrateUserByIdFromPostgres(session.id);
-      if (!hydrated) await hydrateStoreFromPostgres();
-    } else {
-      await hydrateStoreFromPostgres();
-    }
-
-    const parsedReq = await parseBoundedJson<{
-      action?: "activate_free_trial" | "request_pro";
-      name?: string;
-      email?: string;
-      upiReference?: string;
-      note?: string;
-    }>(request, 16_384);
-    if (!parsedReq.ok) {
-      return NextResponse.json(
-        { error: parsedReq.error },
-        { status: parsedReq.status }
+    if (body.action === "activate_free_trial") {
+      const updatedUser = activateStudentFreeTrial(session.id);
+      await flushPendingPgWrites();
+      const planClaim = getStudentSessionPlanClaim(updatedUser);
+      const res = NextResponse.json({
+        ok: true,
+        user: stripPassword(updatedUser),
+        planStatus: getUserPlanStatus(updatedUser),
+        redirectTo: "/workspace",
+      });
+      res.cookies.set(
+        "roleloop_session",
+        signSessionToken({ id: updatedUser.id, type: "student", ...planClaim }),
+        getCookieOptions(request)
       );
+      return res;
     }
 
-    if (parsedReq.data.action === "activate_free_trial") {
-      if (!session || session.type !== "student") {
-        return NextResponse.json(
-          { error: "Please sign in as a student to start your 5-day free trial." },
-          { status: 401 }
-        );
-      }
-      try {
-        const updatedUser = activateStudentFreeTrial(session.id);
-        await flushPendingPgWrites();
-        return NextResponse.json({
-          ok: true,
-          user: stripSafeUser(updatedUser),
-          ...getStudentPlanContext(updatedUser.id),
-        });
-      } catch (err) {
+    if (body.action === "create_razorpay_order") {
+      if (!isRazorpayConfigured()) {
         return NextResponse.json(
           {
             error:
-              err instanceof Error
-                ? err.message
-                : "Not eligible for 5-day free trial.",
+              "Live payment checkout awaits gateway keys in deployment settings (RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET).",
+            code: "GATEWAY_NOT_CONFIGURED",
           },
-          { status: 403 }
+          { status: 503 }
         );
       }
+      const amountPaise = PRICING_PLANS.pro.priceInr * 100;
+      const order = await createRazorpayOrder({
+        amountPaise,
+        currency: "INR",
+        receipt: `rl_${student.id.slice(-14)}_${Date.now().toString(36)}`,
+        notes: {
+          userId: student.id,
+          email: student.email,
+          plan: "pro_monthly",
+        },
+      });
+      return NextResponse.json({
+        ok: true,
+        orderId: order.id,
+        amountPaise: order.amount,
+        currency: order.currency,
+        keyId: getRazorpayPublicKeyId(),
+        prefill: {
+          name: student.name,
+          email: student.email,
+        },
+      });
     }
 
-    const sessionUser =
-      session?.type === "student"
-        ? listUsers().find((u) => u.id === session.id)
-        : undefined;
-    const enforcedEmail = sessionUser?.email ?? (parsedReq.data.email ?? "");
-    const enforcedName = sessionUser?.name || (parsedReq.data.name ?? "");
+    if (body.action === "verify_razorpay_payment") {
+      const orderId = String(body.razorpay_order_id ?? "");
+      const paymentId = String(body.razorpay_payment_id ?? "");
+      const signature = String(body.razorpay_signature ?? "");
+      if (!verifyRazorpayPaymentSignature({ orderId, paymentId, signature })) {
+        return NextResponse.json(
+          { error: "Payment signature verification failed. Please retry checkout." },
+          { status: 400 }
+        );
+      }
 
-    const reqItem = submitProUpgradeRequest({
-      userId: session?.type === "student" ? session.id : undefined,
-      name: enforcedName,
-      email: enforcedEmail,
-      upiReference: parsedReq.data.upiReference ?? "",
-      note: parsedReq.data.note,
-    });
-    await flushPendingPgWrites();
-
-    return NextResponse.json(
-      {
+      const upgraded = activateStudentProSubscription({
+        userId: student.id,
+        email: student.email,
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+      });
+      await flushPendingPgWrites();
+      const planClaim = getStudentSessionPlanClaim(upgraded);
+      const res = NextResponse.json({
         ok: true,
-        request: reqItem,
-        message:
-          "Pro activation request received (₹199/mo). We verify & unlock full RoleLoop Pro access shortly.",
-      },
-      { status: 201 }
-    );
+        user: stripPassword(upgraded),
+        planStatus: getUserPlanStatus(upgraded),
+        redirectTo: "/workspace",
+      });
+      res.cookies.set(
+        "roleloop_session",
+        signSessionToken({ id: upgraded.id, type: "student", ...planClaim }),
+        getCookieOptions(request)
+      );
+      return res;
+    }
+
+    return NextResponse.json({ error: "Invalid pricing action" }, { status: 400 });
   } catch (err) {
-    return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Could not submit Pro upgrade request",
-      },
-      { status: 400 }
-    );
+    const msg = err instanceof Error ? err.message : "Pricing request failed";
+    const status = /not eligible|already used|already has/i.test(msg) ? 403 : 400;
+    return NextResponse.json({ error: msg }, { status });
   }
 }

@@ -139,7 +139,7 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
   it("exposes squad-scoped live artifacts safely and persists new workspace IDs", () => {
     const daily = getStudentDailyWorkspace("u-fe-1");
     expect(daily.squadFlowArtifacts?.groupName).toContain("VIT Squad");
-    expect(daily.squadFlowArtifacts?.artifactsByRole?.po?.teammateName).toBeTruthy();
+    expect(daily.squadFlowArtifacts?.artifactsByRole?.backend?.teammateName).toBeTruthy();
 
     saveStudentToolWorkspace("u-fe-1", {
       bugFixSolvedIds: ["pr-bug-checkout-money"],

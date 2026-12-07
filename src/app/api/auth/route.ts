@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import {
   buildVerificationCodeEmailHtml,
   buildWelcomeEmailHtml,
+  detectCommonEmailDomainTypo,
+  isEmailDeliveryConfigured,
   sendRoleLoopEmail,
 } from "../../../domain/email";
 import {
@@ -17,6 +19,7 @@ import {
   signSessionToken,
   timingSafeSecretEquals,
 } from "../../../domain/security";
+import { getStudentSessionPlanClaim } from "../../../domain/plans";
 import type { Institution, User } from "../../../domain/types";
 import {
   clearPersistedFailedLogins,
@@ -213,10 +216,25 @@ export async function POST(request: Request) {
         res.cookies.delete("roleloop_session");
         return res;
       }
+      let studentPlanClaim: ReturnType<typeof getStudentSessionPlanClaim> | undefined;
+      if (session.type === "student") {
+        let user = await hydrateUserByIdFromPostgres(session.id);
+        if (!user) {
+          await hydrateStoreFromPostgres();
+          user = listUsers().find((u) => u.id === session.id) ?? null;
+        }
+        if (user) {
+          studentPlanClaim = getStudentSessionPlanClaim(user);
+        }
+      }
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({ id: session.id, type: session.type }),
+        signSessionToken({
+          id: session.id,
+          type: session.type,
+          ...(studentPlanClaim ?? {}),
+        }),
         getCookieOptions(request)
       );
       return res;
@@ -277,7 +295,11 @@ export async function POST(request: Request) {
       const res = NextResponse.json({ user: stripPassword(demo) });
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({ id: demo.id, type: "student" }),
+        signSessionToken({
+          id: demo.id,
+          type: "student",
+          ...getStudentSessionPlanClaim(demo),
+        }),
         getCookieOptions(request)
       );
       return res;
@@ -328,9 +350,8 @@ export async function POST(request: Request) {
         );
       }
       const accType = body.accountType === "institute" ? "institute" : "student";
-      const resendKey = process.env.RESEND_API_KEY;
 
-      if (resendKey) {
+      if (isEmailDeliveryConfigured()) {
         const otp = await issuePersistedOtp(cleanEmail, "password_reset");
         const sent = await sendRoleLoopEmail({
           to: cleanEmail,
@@ -413,6 +434,15 @@ export async function POST(request: Request) {
         );
       }
       const cleanEmail = body.email.trim().toLowerCase();
+      const suggestedDomain = detectCommonEmailDomainTypo(cleanEmail);
+      if (suggestedDomain) {
+        return NextResponse.json(
+          {
+            error: `Did you mean @${suggestedDomain}? Please fix the typo in "${cleanEmail}" before requesting a verification code.`,
+          },
+          { status: 400 }
+        );
+      }
       if (!checkRateLimit(`reg-otp-ip:${ip}`, 300, 10 * 60_000)) {
         return NextResponse.json(
           { error: "Too many verification requests from this network. Try again shortly." },
@@ -440,9 +470,8 @@ export async function POST(request: Request) {
       }
 
       const otp = await issuePersistedOtp(cleanEmail, "register_verify", 10 * 60_000);
-      const resendKey = process.env.RESEND_API_KEY;
 
-      if (resendKey) {
+      if (isEmailDeliveryConfigured()) {
         const sent = await sendRoleLoopEmail({
           to: cleanEmail,
           subject: "RoleLoop Student Email Verification Code",
@@ -606,7 +635,11 @@ export async function POST(request: Request) {
       );
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({ id: result.user.id, type: "student" }),
+        signSessionToken({
+          id: result.user.id,
+          type: "student",
+          ...getStudentSessionPlanClaim(result.user),
+        }),
         getCookieOptions(request)
       );
       return res;
@@ -657,7 +690,11 @@ export async function POST(request: Request) {
       });
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({ id: onboardingResult.user.id, type: "student" }),
+        signSessionToken({
+          id: onboardingResult.user.id,
+          type: "student",
+          ...getStudentSessionPlanClaim(onboardingResult.user),
+        }),
         getCookieOptions(request)
       );
       return res;
@@ -686,7 +723,11 @@ export async function POST(request: Request) {
         const res = NextResponse.json({ user: stripPassword(user) });
         res.cookies.set(
           "roleloop_session",
-          signSessionToken({ id: user.id, type: "student" }),
+          signSessionToken({
+            id: user.id,
+            type: "student",
+            ...getStudentSessionPlanClaim(user),
+          }),
           getCookieOptions(request)
         );
         return res;

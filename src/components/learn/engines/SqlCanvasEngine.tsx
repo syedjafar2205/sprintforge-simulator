@@ -1252,7 +1252,7 @@ function BTreeDiagramView({ btree }: { btree: SqlBTreeView }) {
       </div>
 
       <svg
-        viewBox="0 0 640 215"
+        viewBox="0 0 640 230"
         className="w-full h-auto block rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)]"
         role="img"
         aria-label={`B-tree diagram for ${btree.indexName}`}
@@ -1297,37 +1297,46 @@ function BTreeDiagramView({ btree }: { btree: SqlBTreeView }) {
         })}
 
         {/* Root Node */}
-        <g transform="translate(230, 12)">
-          <rect
-            width="180"
-            height="32"
-            rx="5"
-            fill="#fadd7c"
-            stroke="var(--ink)"
-            strokeWidth="2"
-          />
-          <text
-            x="90"
-            y="20"
-            textAnchor="middle"
-            fill="#111111"
-            fontSize="11"
-            fontWeight="900"
-            fontFamily="ui-monospace, monospace"
-          >
-            ROOT: {btree.root}
-          </text>
-        </g>
+        {(() => {
+          const rootText = `ROOT: ${btree.root}`;
+          const rootW = Math.max(190, Math.min(460, rootText.length * 7.2 + 28));
+          return (
+            <g transform={`translate(${320 - rootW / 2}, 12)`}>
+              <rect
+                width={rootW}
+                height="32"
+                rx="5"
+                fill="#fadd7c"
+                stroke="var(--ink)"
+                strokeWidth="2"
+              />
+              <text
+                x={rootW / 2}
+                y="20"
+                textAnchor="middle"
+                fill="#111111"
+                fontSize="11"
+                fontWeight="900"
+                fontFamily="ui-monospace, monospace"
+              >
+                {rootText}
+              </text>
+            </g>
+          );
+        })()}
 
         {/* Internal Nodes */}
         {btree.internals.map((node, idx) => {
-          const w = Math.min(165, Math.floor(560 / internalCount) - 10);
+          const w = Math.min(182, Math.floor(580 / internalCount) - 8);
           const cx = ((idx + 0.5) / internalCount) * 580 + 30;
+          const maxChars = Math.max(10, Math.floor((w - 10) / 6.3));
+          const twoLines = node.label.length > maxChars;
+          const splitAt = twoLines ? Math.ceil(node.label.length / 2) : 0;
           return (
-            <g key={`int-${idx}`} transform={`translate(${cx - w / 2}, 92)`}>
+            <g key={`int-${idx}`} transform={`translate(${cx - w / 2}, 90)`}>
               <rect
                 width={w}
-                height="34"
+                height={twoLines ? "38" : "34"}
                 rx="5"
                 fill={node.active ? "#fadd7c" : "var(--surface)"}
                 stroke="var(--ink)"
@@ -1335,14 +1344,21 @@ function BTreeDiagramView({ btree }: { btree: SqlBTreeView }) {
               />
               <text
                 x={w / 2}
-                y="21"
+                y={twoLines ? "15" : "21"}
                 textAnchor="middle"
                 fill={node.active ? "#111111" : "var(--ink)"}
-                fontSize="10.5"
+                fontSize={twoLines ? "9.5" : "10.5"}
                 fontWeight="800"
                 fontFamily="ui-monospace, monospace"
               >
-                {node.label}
+                {twoLines ? (
+                  <>
+                    <tspan x={w / 2} dy="0">{node.label.slice(0, splitAt).trim()}</tspan>
+                    <tspan x={w / 2} dy="11">{node.label.slice(splitAt).trim()}</tspan>
+                  </>
+                ) : (
+                  node.label
+                )}
               </text>
             </g>
           );
@@ -1350,13 +1366,16 @@ function BTreeDiagramView({ btree }: { btree: SqlBTreeView }) {
 
         {/* Leaf Nodes */}
         {btree.leaves.map((leaf, idx) => {
-          const w = Math.min(138, Math.floor(590 / leafCount) - 8);
+          const w = Math.min(156, Math.floor(600 / leafCount) - 6);
           const cx = ((idx + 0.5) / leafCount) * 600 + 20;
+          const maxChars = Math.max(10, Math.floor((w - 10) / 6.1));
+          const twoLines = leaf.label.length > maxChars;
+          const splitAt = twoLines ? Math.ceil(leaf.label.length / 2) : 0;
           return (
             <g key={`leaf-${idx}`} transform={`translate(${cx - w / 2}, 164)`}>
               <rect
                 width={w}
-                height="36"
+                height={twoLines ? "42" : "36"}
                 rx="5"
                 fill={leaf.active ? "#c9f07a" : "var(--surface)"}
                 stroke="var(--ink)"
@@ -1364,14 +1383,21 @@ function BTreeDiagramView({ btree }: { btree: SqlBTreeView }) {
               />
               <text
                 x={w / 2}
-                y="22"
+                y={twoLines ? "16" : "22"}
                 textAnchor="middle"
                 fill={leaf.active ? "#111111" : "var(--ink)"}
-                fontSize="10"
+                fontSize={twoLines ? "9" : "10"}
                 fontWeight="800"
                 fontFamily="ui-monospace, monospace"
               >
-                {leaf.label}
+                {twoLines ? (
+                  <>
+                    <tspan x={w / 2} dy="0">{leaf.label.slice(0, splitAt).trim()}</tspan>
+                    <tspan x={w / 2} dy="11">{leaf.label.slice(splitAt).trim()}</tspan>
+                  </>
+                ) : (
+                  leaf.label
+                )}
               </text>
             </g>
           );

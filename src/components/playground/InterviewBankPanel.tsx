@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { Search } from "lucide-react";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { runPythonInPyodide } from "../../domain/browser-runner";
@@ -41,27 +40,17 @@ export function InterviewBankPanel({
   onUpdateAttempts,
 }: InterviewBankPanelProps) {
   const [langFilter, setLangFilter] = useState<InterviewBankLang>("python");
-  const [bankQuery, setBankQuery] = useState("");
   const [packFilter, setPackFilter] = useState<"all" | "placement" | "systems">("all");
   const filteredQuestions = useMemo(() => {
-    const qLower = bankQuery.trim().toLowerCase();
     return INTERVIEW_BANK_ALL.filter((q) => {
       if (q.lang !== langFilter) return false;
       if (q.lang !== "sql") {
         if (packFilter === "placement" && q.number <= 20) return false;
         if (packFilter === "systems" && q.number > 20) return false;
       }
-      if (
-        qLower &&
-        !`${q.title} ${q.companyPattern} ${q.realTimeContext} ${q.prompt}`
-          .toLowerCase()
-          .includes(qLower)
-      ) {
-        return false;
-      }
       return true;
     });
-  }, [langFilter, packFilter, bankQuery]);
+  }, [langFilter, packFilter]);
   const [selectedId, setSelectedId] = useState(INTERVIEW_BANK_ALL[0].id);
   const activeQ =
     INTERVIEW_BANK_ALL.find((q) => q.id === selectedId) ??
@@ -118,7 +107,6 @@ export function InterviewBankPanel({
 
   function handleSelectLang(nextLang: InterviewBankLang) {
     setLangFilter(nextLang);
-    setBankQuery("");
     setPackFilter("all");
     const first = INTERVIEW_BANK_ALL.find((q) => q.lang === nextLang);
     if (first) {
@@ -226,88 +214,96 @@ export function InterviewBankPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-5 grid grid-cols-3 gap-1.5">
-            {(
-              [
-                ["python", `Python (${stats.byLang.python.independent}/${stats.byLang.python.total})`],
-                ["sql", `SQL (${stats.byLang.sql.independent}/${stats.byLang.sql.total})`],
-                ["java", `Java (${stats.byLang.java.independent}/${stats.byLang.java.total})`],
-              ] as const
-            ).map(([k, lbl]) => (
-              <Button
-                key={k}
-                type="button"
-                size="sm"
-                variant={langFilter === k ? "primary" : "default"}
-                onClick={() => handleSelectLang(k)}
-                className="justify-center !h-9 text-[11px] font-bold"
-              >
-                {lbl}
-              </Button>
-            ))}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+          <div className="md:col-span-3">
+            <label
+              htmlFor="bank-lang-select"
+              className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
+            >
+              Language
+            </label>
+            <select
+              id="bank-lang-select"
+              aria-label="Interview Language"
+              value={langFilter}
+              onChange={(e) => handleSelectLang(e.target.value as "python" | "sql" | "java")}
+              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
+            >
+              <option value="python">
+                Python ({stats.byLang.python.independent}/{stats.byLang.python.total})
+              </option>
+              <option value="sql">
+                SQL ({stats.byLang.sql.independent}/{stats.byLang.sql.total})
+              </option>
+              <option value="java">
+                Java ({stats.byLang.java.independent}/{stats.byLang.java.total})
+              </option>
+            </select>
           </div>
-          <select
-            value={activeQ.id}
-            onChange={(e) => {
-              setSelectedId(e.target.value);
-              setCheckResult(null);
-              setDryRunStep(0);
-            }}
-            aria-label="Select interview question"
-            className="md:col-span-7 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
-          >
-            {filteredQuestions.map((q) => {
-              const att = attempts[q.id];
-              const badge = att?.solvedIndependently
-                ? "✓ Independent · "
-                : att?.solutionViewed
-                  ? "★ Guided · "
-                  : "";
-              return (
-                <option key={q.id} value={q.id}>
-                  {badge}
-                  {q.title} ({q.difficulty})
-                </option>
-              );
-            })}
-          </select>
-        </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-          <div className="relative flex-1 min-w-0">
-            <Search className="h-3.5 w-3.5 text-[var(--ink-2)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={bankQuery}
-              onChange={(e) => setBankQuery(e.target.value)}
-              placeholder={`Search all ${stats.totalQuestions} questions (Armstrong, GCD, Palindrome, Anagram, Lock, Index)...`}
-              className="w-full h-8 rounded-[var(--r)] border border-[var(--ink)] bg-[var(--surface)] pl-8 pr-3 text-xs font-semibold"
-              aria-label="Search coding interview questions"
-            />
+          <div className="md:col-span-3">
+            <label
+              htmlFor="bank-pack-select"
+              className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
+            >
+              Topic Track
+            </label>
+            <select
+              id="bank-pack-select"
+              aria-label="Question Topic Track"
+              value={langFilter === "sql" ? "all" : packFilter}
+              disabled={langFilter === "sql"}
+              onChange={(e) =>
+                setPackFilter(e.target.value as "all" | "placement" | "systems")
+              }
+              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer"
+            >
+              <option value="all">
+                All Topics ({langFilter === "sql" ? stats.byLang.sql.total : 50})
+              </option>
+              {langFilter !== "sql" && (
+                <>
+                  <option value="systems">Real-Time DSA (#1–20)</option>
+                  <option value="placement">Placement Classics (#21–50)</option>
+                </>
+              )}
+            </select>
           </div>
-          {langFilter !== "sql" && (
-            <div className="flex flex-wrap gap-1 shrink-0">
-              {(
-                [
-                  ["all", "All (50)"],
-                  ["placement", "Placement Classics (#21–50)"],
-                  ["systems", "Real-Time DSA (#1–20)"],
-                ] as const
-              ).map(([pKey, pLbl]) => (
-                <Button
-                  key={pKey}
-                  type="button"
-                  size="sm"
-                  variant={packFilter === pKey ? "primary" : "default"}
-                  onClick={() => setPackFilter(pKey)}
-                  className="!h-8 !px-2 text-[11px]"
-                >
-                  {pLbl}
-                </Button>
-              ))}
-            </div>
-          )}
+
+          <div className="md:col-span-6">
+            <label
+              htmlFor="bank-question-select"
+              className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
+            >
+              Select Question
+            </label>
+            <select
+              id="bank-question-select"
+              value={activeQ.id}
+              onChange={(e) => {
+                setSelectedId(e.target.value);
+                setCheckResult(null);
+                setDryRunStep(0);
+              }}
+              aria-label="Select interview question"
+              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold cursor-pointer"
+            >
+              {filteredQuestions.map((q) => {
+                const att = attempts[q.id];
+                const badge = att?.solvedIndependently
+                  ? "✓ Independent · "
+                  : att?.solutionViewed
+                    ? "★ Guided · "
+                    : "";
+                return (
+                  <option key={q.id} value={q.id}>
+                    {badge}
+                    {q.title} ({q.difficulty})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
         </div>
 
         <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] p-3 space-y-1 text-xs">

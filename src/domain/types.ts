@@ -99,6 +99,8 @@ export interface User {
   trialStartedAt?: string;
   trialEndsAt?: string;
   proActivatedAt?: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
 }
 
 export interface ProUpgradeRequest {

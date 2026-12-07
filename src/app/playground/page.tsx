@@ -10,11 +10,9 @@ import {
   Eye,
   Play,
   RotateCcw,
-  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
-import { BackButton } from "../../components/roleloop/BackButton";
 import { CodeEditorBox } from "../../components/roleloop/CodeEditorBox";
 import { InterviewBankPanel } from "../../components/playground/InterviewBankPanel";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
@@ -486,73 +484,91 @@ export default function ZeroInstallPlaygroundPage() {
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="cyan">Browser Runtime</Mark>
-              <Mark color="surface">Zero Install</Mark>
-              <Mark color="yellow">Ctrl+Enter to Run</Mark>
+              <Mark color="cyan">Interactive IDE</Mark>
             </div>
             <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
               <Code2 className="h-5 w-5 shrink-0" />
               Coding Playground, 120 Interview Qs &amp; {OA_CHALLENGES.length} Exams
             </h1>
             <p className="text-xs font-medium text-[var(--ink-2)]">
-              Run <strong>Java</strong>, <strong>Python</strong>, <strong>JS / TS</strong>, <strong>SQL</strong>, or <strong>UI</strong> right in your browser.
+              Pick a mode and runtime from the classic dropdowns below to write and test code in browser.
             </p>
           </div>
-          <BackButton fallbackHref="/workspace" label="Back" />
         </div>
 
-        {/* Tier 2: Muted Runtime & Exam Switcher */}
-        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
-          {(["java", "python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
-            <Button
-              key={k}
-              variant={!oaMode && !bankMode && lang === k ? "primary" : "default"}
-              className="w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
-              onClick={() => {
-                setOaMode(false);
-                setBankMode(false);
-                setLang(k);
+        {/* Tier 2: Classic Rich Dropdown Switcher */}
+        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end shadow-[var(--sh-sm)]">
+          <div className={oaMode || bankMode ? "md:col-span-12" : "md:col-span-6"}>
+            <label
+              htmlFor="playground-mode-select"
+              className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1.5"
+            >
+              Practice Workspace
+            </label>
+            <select
+              id="playground-mode-select"
+              aria-label="Practice Workspace"
+              value={bankMode ? "bank" : oaMode ? "exam" : "console"}
+              onChange={(e) => {
+                const mode = e.target.value;
                 setOutput(null);
                 setOaOutcome(null);
+                if (mode === "bank") {
+                  setOaMode(false);
+                  setBankMode(true);
+                } else if (mode === "exam") {
+                  setBankMode(false);
+                  setOaMode(true);
+                  setLang(activeChallenge.lang);
+                } else {
+                  setOaMode(false);
+                  setBankMode(false);
+                }
               }}
+              className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] outline-none shadow-[var(--sh-sm)] focus:bg-[var(--canvas)] cursor-pointer"
             >
-              <span className="truncate">{STARTERS[k].label}</span>
-            </Button>
-          ))}
-          <Button
-            variant={oaMode && !bankMode ? "accent" : "default"}
-            accentColor="acid"
-            className="w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
-            onClick={() => {
-              setBankMode(false);
-              setOaMode((v) => !v);
-              setLang(activeChallenge.lang);
-              setOutput(null);
-              setOaOutcome(null);
-            }}
-          >
-            <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span className="truncate">
-              Coding Exam ({oaResults.filter((r) => r.passed === r.total).length}/
-              {OA_CHALLENGES.length})
-            </span>
-          </Button>
-          <Button
-            variant={bankMode ? "accent" : "default"}
-            accentColor="lavender"
-            className="w-full justify-center text-[11px] sm:text-xs !h-8 sm:!h-9 !py-1 !px-2"
-            onClick={() => {
-              setOaMode(false);
-              setBankMode((v) => !v);
-              setOutput(null);
-              setOaOutcome(null);
-            }}
-          >
-            <Code2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span className="truncate">
-              Coding Qs ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120)
-            </span>
-          </Button>
+              <option value="console">
+                Code Consoles · Java 17, Python 3.12, JS/TS, SQL &amp; HTML
+              </option>
+              <option value="exam">
+                Coding Exam · Auto-Graded ({oaResults.filter((r) => r.passed === r.total).length}/{OA_CHALLENGES.length} Passed)
+              </option>
+              <option value="bank">
+                Coding Qs · Interview Bank ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120 Solved)
+              </option>
+            </select>
+          </div>
+
+          {!oaMode && !bankMode && (
+            <div className="md:col-span-6">
+              <label
+                htmlFor="playground-runtime-select"
+                className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1.5"
+              >
+                Language Runtime
+              </label>
+              <select
+                id="playground-runtime-select"
+                aria-label="Language Runtime"
+                value={lang}
+                onChange={(e) => {
+                  const nextLang = e.target.value as PlaygroundLang;
+                  setOaMode(false);
+                  setBankMode(false);
+                  setLang(nextLang);
+                  setOutput(null);
+                  setOaOutcome(null);
+                }}
+                className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] outline-none shadow-[var(--sh-sm)] focus:bg-[var(--canvas)] cursor-pointer"
+              >
+                {(["java", "python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
+                  <option key={k} value={k}>
+                    {STARTERS[k].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {!proExamsAllowed && (bankMode || oaMode) ? (
@@ -623,41 +639,34 @@ export default function ZeroInstallPlaygroundPage() {
                 </Label>
                 <h2 className="text-sm font-extrabold mt-0.5">{activeChallenge.title}</h2>
               </div>
-              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <div className="sm:col-span-6 grid grid-cols-5 gap-1">
-                  {(
-                    [
-                      ["all", "All"],
-                      ["js", "JS"],
-                      ["python", "Py"],
-                      ["java", "Java"],
-                      ["sql", "SQL"],
-                    ] as const
-                  ).map(([k, lbl]) => (
-                    <Button
-                      key={k}
-                      size="sm"
-                      variant={oaLangFilter === k ? "primary" : "default"}
-                      onClick={() => {
-                        setOaLangFilter(k);
-                        const firstMatch =
-                          k === "all"
-                            ? OA_CHALLENGES[0]
-                            : OA_CHALLENGES.find((x) => x.lang === k);
-                        if (firstMatch && firstMatch.id !== selectedOaId && k !== "all") {
-                          setSelectedOaId(firstMatch.id);
-                          setLang(firstMatch.lang);
-                          setOutput(null);
-                          setOaOutcome(null);
-                        }
-                      }}
-                      className="w-full justify-center px-1 text-[11px]"
-                    >
-                      {lbl}
-                    </Button>
-                  ))}
-                </div>
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
                 <select
+                  aria-label="Exam Language Filter"
+                  value={oaLangFilter}
+                  onChange={(e) => {
+                    const k = e.target.value as "all" | "js" | "python" | "java" | "sql";
+                    setOaLangFilter(k);
+                    const firstMatch =
+                      k === "all"
+                        ? OA_CHALLENGES[0]
+                        : OA_CHALLENGES.find((x) => x.lang === k);
+                    if (firstMatch && firstMatch.id !== selectedOaId && k !== "all") {
+                      setSelectedOaId(firstMatch.id);
+                      setLang(firstMatch.lang);
+                      setOutput(null);
+                      setOaOutcome(null);
+                    }
+                  }}
+                  className="sm:col-span-4 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
+                >
+                  <option value="all">All Languages ({OA_CHALLENGES.length})</option>
+                  <option value="js">JavaScript / TS</option>
+                  <option value="python">Python 3.12</option>
+                  <option value="java">Java 17</option>
+                  <option value="sql">SQL Queries</option>
+                </select>
+                <select
+                  aria-label="Select Coding Exam"
                   value={selectedOaId}
                   onChange={(e) => {
                     const ch =
@@ -667,7 +676,7 @@ export default function ZeroInstallPlaygroundPage() {
                     setOutput(null);
                     setOaOutcome(null);
                   }}
-                  className="sm:col-span-6 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
+                  className="sm:col-span-8 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold cursor-pointer"
                 >
                   {filteredOaChallenges.map((c) => {
                     const done = oaResults.find(

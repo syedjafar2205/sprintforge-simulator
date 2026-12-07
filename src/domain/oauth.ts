@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getUserPlanStatus } from "@/domain/plans";
+import { getStudentSessionPlanClaim, getUserPlanStatus } from "@/domain/plans";
 import {
   DEFAULT_SESSION_TTL_MS,
   decryptAtRest,
@@ -135,7 +135,7 @@ export function buildOAuthSuccessRedirect(
   const redirectPath = resolvePostOAuthRedirectPath(user);
   const target = new URL(redirectPath, origin);
   const token = signSessionToken(
-    { id: user.id, type: "student" },
+    { id: user.id, type: "student", ...getStudentSessionPlanClaim(user) },
     DEFAULT_SESSION_TTL_MS
   );
   const secure = isHttpsRequest(request);

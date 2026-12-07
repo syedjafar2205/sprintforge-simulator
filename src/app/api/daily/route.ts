@@ -138,6 +138,10 @@ export async function POST(request: Request) {
           folder: f.folder ? sanitizeText(f.folder, 60) : undefined,
         }));
       const projectNum = Math.max(1, Math.min(100, Number(body.projectNumber ?? 1) || 1));
+      if (projectNum > 1) {
+        const proErr = enforceStudentPlanAccess(session, "pro_projects");
+        if (proErr) return proErr;
+      }
       const sprintNum = Math.max(1, Math.min(5, Number(body.sprintNumber ?? 1) || 1));
       const roleId: RoleId =
         body.roleId && body.roleId in ROLE_CATALOG ? body.roleId : "frontend";
@@ -159,6 +163,8 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "placement_fast_track") {
+      const proErr = enforceStudentPlanAccess(session, "pro_projects");
+      if (proErr) return proErr;
       if (body.targetProjectNumber !== 11 && body.targetProjectNumber !== 41) {
         return NextResponse.json(
           { error: "Pass 2+ diagnostic questions to fast-track to Project 11 or 41." },

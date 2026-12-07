@@ -1,48 +1,207 @@
 import React from "react";
-import { BackButton } from "../../components/roleloop/BackButton";
-import { Card, Label } from "../../components/roleloop/ui";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+
+export const metadata: Metadata = {
+  title: "Terms of Service — RoleLoop",
+  description:
+    "Terms of Service governing access to the RoleLoop engineering company simulator, Visual Learning Hub, Coding Playground, and billing plans.",
+};
+
+const TERMS_SECTIONS = [
+  {
+    id: "services",
+    num: "01",
+    title: "The RoleLoop Services",
+    body: [
+      "RoleLoop operates an interactive software engineering workplace simulator, multi-track Visual Learning Studio, browser-based Coding Playground, Company Tools Lab, automated Quality Gate audits, and verified portfolio hosting at roleloop.in (collectively, the \"Services\").",
+      "The Services allow students, independent learners, campus cohorts, and placement teams to experience cross-functional software delivery across 14 simulated roles and structured projects.",
+    ],
+  },
+  {
+    id: "accounts",
+    num: "02",
+    title: "Eligibility & Accounts",
+    body: [
+      "You must be at least 16 years old (or accessing RoleLoop through an authorized college, university, or training institution) to register an account. By creating an account, you confirm that your name, email address, academic details, and billing selections are truthful and accurate.",
+      "You are responsible for maintaining the confidentiality of your password, email OTP codes, and encrypted login sessions. Account sharing, multi-account creation to extend free-trial limits, or automated account farming is strictly prohibited and may result in immediate termination.",
+    ],
+  },
+  {
+    id: "your-data",
+    num: "03",
+    title: "Your Submissions & Code Ownership",
+    body: [
+      "You retain ownership of original source code, pull-request justifications, SQL solutions, architecture notes, and standup artifacts you author inside RoleLoop (\"User Work\").",
+      "To operate automated Quality Gate grading, display progress in your workspace, and generate shareable recruiter portfolio pages when you opt in or publish your portfolio link, you grant RoleLoop a worldwide, royalty-free license to host, execute, index, and display your User Work strictly within the scope of providing the Services.",
+    ],
+  },
+  {
+    id: "acceptable-use",
+    num: "04",
+    title: "Acceptable Use & Academic Integrity",
+    bullets: [
+      "Do not probe, bypass, or manipulate trial limits, Edge route guards, payment verification checks, or sandboxed browser runtimes.",
+      "Do not submit abusive scripts, denial-of-service loops, malicious SQL/shell payloads, or unauthorized scraping tools against any RoleLoop route or compiler worker.",
+      "Do not falsify verified completion metrics, manipulate audit logs, or claim simulated demo environments as real employment relationships.",
+      "Do not distribute paid curriculum assets, exam questions, or automated grading answers in bulk outside authorized classroom use.",
+    ],
+  },
+  {
+    id: "simulation-tools",
+    num: "05",
+    title: "Simulated Workspaces & Demo Tooling",
+    body: [
+      "Inside RoleLoop's workplace simulation and Company Tools Lab, learners interact with educational sandbox tools labeled explicitly as demo environments (including Jira Demo, Figma Demo, GitHub PR simulator, SQL Studio, API Tester, Sentry Demo, and Contentful Demo). These sandboxes exist strictly to teach industry workflows.",
+      "Automated test verdicts, Super Hints, Quality Gate approvals, and mock interview scoring provide structured educational feedback and do not constitute formal academic credit or an employment guarantee.",
+    ],
+  },
+  {
+    id: "pricing-billing",
+    num: "06",
+    title: "Billing Gate, 5-Day Trial & Subscriptions",
+    bullets: [
+      "Mandatory Plan Selection: Every newly registered independent student must choose a plan on the billing screen immediately after account creation before unlocking workspace tools.",
+      "Free Starter (5-Day Trial): Eligible once per student account. Grants strictly scoped access to Project 1 and the basic Browser IDE for 5 calendar days from activation. Visual Learning tracks, Coding Exams, Interview Question Bank, Company Tools Lab, and Projects 2–100 remain locked until upgraded.",
+      "Expiry Rule: When the 5-day trial window ends, workspace and API access is automatically paused until a RoleLoop Pro subscription is completed; accounts cannot re-claim the ₹0 starter tier.",
+      "RoleLoop Pro: Billed via our PCI-DSS compliant payment checkout at the active plan rate (currently ₹199/month) with immediate activation upon payment verification.",
+      "Cancellation & Campus Licenses: You may cancel future monthly renewals prior to your next billing cycle. Institutional batch licenses follow mutually executed campus agreements.",
+    ],
+  },
+  {
+    id: "availability",
+    num: "07",
+    title: "Service Availability & Evolving Curriculum",
+    body: [
+      "We strive to keep RoleLoop fast and reliably available across web browsers, though scheduled maintenance, third-party hosting maintenance, or sandbox updates may occur periodically.",
+      "We reserve the right to update coding lessons, project tracks, Quality Gate rules, and user interface components to continuously improve educational clarity.",
+    ],
+  },
+  {
+    id: "liability",
+    num: "08",
+    title: "Disclaimer & Limitation of Liability",
+    body: [
+      "To the maximum extent permitted by applicable law, RoleLoop provides the Services \"as is\" and \"as available\" without warranties of uninterrupted service or fitness for a particular placement outcome.",
+      "Neither RoleLoop nor its team shall be liable for any indirect, incidental, special, consequential, or punitive damages, or loss of data or profits. RoleLoop's aggregate liability arising out of or relating to the Services will not exceed the total subscription fees paid by you to RoleLoop during the three (3) months immediately preceding the claim.",
+    ],
+  },
+  {
+    id: "changes",
+    num: "09",
+    title: "Termination & Changes to These Terms",
+    body: [
+      "We may suspend or terminate access if these Terms, academic integrity rules, or billing security controls are violated. Sections covering ownership, limitation of liability, and dispute resolution survive termination.",
+      "If we revise these Terms materially, we will update the date at the top of this page and notify registered users where appropriate.",
+    ],
+  },
+  {
+    id: "contact",
+    num: "10",
+    title: "Questions & Legal Notices",
+    body: [
+      "For billing clarifications, legal notices, or institutional contract inquiries, contact our team at support@roleloop.in or use the structured inquiry form on our Contact page.",
+    ],
+  },
+];
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] p-6 lg:p-12">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <BackButton fallbackHref="/" label="Back to RoleLoop" />
-        <Card className="p-6 lg:p-8 space-y-4">
-          <Label>Legal · Commercial Terms</Label>
-          <h1 className="display text-3xl">Terms of Service</h1>
-          <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-            By accessing RoleLoop, institutions and students agree to use the
-            platform strictly for authentic skill development, sprint simulation,
-            and placement assessment.
-          </p>
-          <ul className="list-disc pl-5 text-xs space-y-2 text-[var(--ink)]">
-            <li>
-              <strong>Institutional Seat Licenses:</strong> Each institution code
-              is licensed up to its contracted student seat cap and may not be
-              shared outside enrolled students.
-            </li>
-            <li>
-              <strong>Academic Integrity:</strong> Verified Proof-of-Work
-              portfolios reflect genuine student submissions; automated scraping,
-              credential sharing, or impersonation may result in account suspension.
-            </li>
-            <li>
-              <strong>Service Availability:</strong> RoleLoop provides cloud
-              persistence, role-rotation workspaces, and browser sandboxes on an
-              ongoing commercial SaaS basis.
-            </li>
-          </ul>
-          <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold">Need Help or Have Questions?</span>
-            <a
-              href="mailto:support@roleloop.in"
-              className="font-extrabold underline hover:text-[var(--accent)]"
-            >
-              support@roleloop.in
-            </a>
+    <PublicPageChrome activePath="/terms">
+      <div className="mx-auto max-w-[980px] px-4 sm:px-6 py-10 sm:py-14 space-y-8">
+        {/* Document Header */}
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+              Legal Documentation
+            </span>
+            <span className="font-mono text-xs font-bold text-[var(--ink-3)]">
+              Last updated: December 2026
+            </span>
           </div>
-        </Card>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--ink)]">
+            Terms of Service
+          </h1>
+          <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-2xl">
+            These Terms of Service govern your access to and use of RoleLoop&apos;s simulated software
+            engineering workspace, curriculum tracks, coding runtimes, and subscription plans.
+          </p>
+        </section>
+
+        {/* Quick Table of Contents */}
+        <nav
+          aria-label="Terms Sections"
+          className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 sm:p-5"
+        >
+          <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-2.5">
+            Table of Contents
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs font-bold">
+            {TERMS_SECTIONS.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                className="flex items-center gap-2 rounded-[var(--r-sm)] px-2.5 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors no-underline"
+              >
+                <span className="font-mono text-[10px] text-[var(--accent)]">{s.num}</span>
+                <span>{s.title}</span>
+              </a>
+            ))}
+          </div>
+        </nav>
+
+        {/* Full Legal Clauses */}
+        <article className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] divide-y divide-[var(--line-soft)] shadow-[var(--sh-sm)]">
+          {TERMS_SECTIONS.map((section) => (
+            <section
+              key={section.id}
+              id={section.id}
+              className="p-6 sm:p-8 scroll-mt-24 space-y-3"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono text-xs font-extrabold rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[var(--ink-2)]">
+                  {section.num}
+                </span>
+                <h2 className="text-lg sm:text-xl font-extrabold text-[var(--ink)]">
+                  {section.title}
+                </h2>
+              </div>
+
+              {section.body?.map((para, i) => (
+                <p
+                  key={i}
+                  className="text-sm font-medium text-[var(--ink-2)] leading-relaxed"
+                >
+                  {para}
+                </p>
+              ))}
+
+              {section.bullets && (
+                <ul className="space-y-2 pt-1 text-sm font-medium text-[var(--ink-2)] list-disc pl-5 leading-relaxed">
+                  {section.bullets.map((bullet, i) => (
+                    <li key={i}>{bullet}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </article>
+
+        {/* Footer Action Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-5">
+          <div className="text-xs font-medium text-[var(--ink-2)]">
+            Questions about our billing rules or privacy practices? Read our{" "}
+            <Link href="/privacy" className="font-bold text-[var(--ink)] underline">
+              Privacy Policy
+            </Link>{" "}
+            or reach our support team.
+          </div>
+          <Link href="/contact" className="btn btn-primary press text-xs font-extrabold no-underline">
+            Contact RoleLoop Team &rarr;
+          </Link>
+        </div>
       </div>
-    </div>
+    </PublicPageChrome>
   );
 }

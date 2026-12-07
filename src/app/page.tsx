@@ -172,6 +172,11 @@ export default function LobbyPage() {
           router.replace("/onboarding");
           return;
         }
+        const studentPlan = getUserPlanStatus(authJson.user);
+        if (studentPlan.planSelectionPending || studentPlan.trialExpired) {
+          router.replace("/pricing?onboarding=1");
+          return;
+        }
         setCurrentUser(authJson.user);
 
         const [grpRes, dailyRes, toolsRes] = await Promise.all([
@@ -1125,12 +1130,9 @@ export default function LobbyPage() {
             >
               <div className="w-full max-w-5xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-6 shadow-[var(--sh-xl)] space-y-4 my-auto">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
-                  <div className="flex items-center gap-2">
-                    <Mark color="yellow">Plans &amp; Billing</Mark>
-                    <span className="text-xs font-bold text-[var(--ink-2)]">
-                      RoleLoop Plans
-                    </span>
-                  </div>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
+                    Choose Your RoleLoop Plan
+                  </span>
                   <button
                     type="button"
                     onClick={() => setPricingModalOpen(false)}
@@ -1300,9 +1302,15 @@ export default function LobbyPage() {
               </p>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
-              <Link href="/tools" className="font-bold underline text-[var(--ink-2)]">
-                Tools
-              </Link>
+              {getUserPlanStatus(currentUser).canUseCompanyTools ? (
+                <Link href="/tools" className="font-bold underline text-[var(--ink-2)]">
+                  Tools
+                </Link>
+              ) : (
+                <Link href="/pricing?upgrade=pro" className="font-bold underline text-[var(--ink-3)]">
+                  Tools (Pro Only)
+                </Link>
+              )}
               <Link href="/workspace?tab=quality" className="font-extrabold underline text-[var(--ink)]">
                 Open Audit Gate &rarr;
               </Link>
@@ -1328,9 +1336,15 @@ export default function LobbyPage() {
               <Link href="/playground" className="font-bold underline text-[var(--ink-2)]">
                 Playground
               </Link>
-              <Link href="/learn" className="font-extrabold underline text-[var(--ink)]">
-                Visual Hub &rarr;
-              </Link>
+              {getUserPlanStatus(currentUser).canUseVisualHub ? (
+                <Link href="/learn" className="font-extrabold underline text-[var(--ink)]">
+                  Visual Hub &rarr;
+                </Link>
+              ) : (
+                <Link href="/pricing?upgrade=pro" className="font-extrabold underline text-[var(--ink-3)]">
+                  Visual Hub (Pro) &rarr;
+                </Link>
+              )}
             </div>
           </div>
         </div>

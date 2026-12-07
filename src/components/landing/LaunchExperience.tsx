@@ -420,6 +420,23 @@ export function LaunchExperience({
                     >
                       Campus Pilot Licensing &rarr;
                     </button>
+                    <div className="pt-2 mt-2 border-t border-[var(--line-soft)] flex flex-wrap gap-x-3 gap-y-1 px-2 text-[11px] font-bold">
+                      <Link href="/about" onClick={() => setOpenMenu(null)} className="text-[var(--ink-2)] hover:text-[var(--ink)]">
+                        About
+                      </Link>
+                      <Link href="/security" onClick={() => setOpenMenu(null)} className="text-[var(--ink-2)] hover:text-[var(--ink)]">
+                        Security
+                      </Link>
+                      <Link href="/help" onClick={() => setOpenMenu(null)} className="text-[var(--ink-2)] hover:text-[var(--ink)]">
+                        Help
+                      </Link>
+                      <Link href="/press" onClick={() => setOpenMenu(null)} className="text-[var(--ink-2)] hover:text-[var(--ink)]">
+                        Press
+                      </Link>
+                      <Link href="/contact" onClick={() => setOpenMenu(null)} className="text-[var(--ink-2)] hover:text-[var(--ink)]">
+                        Contact
+                      </Link>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1140,6 +1157,31 @@ export function LaunchExperience({
                 <p className="font-extrabold text-[var(--ink)]">Company &amp; Legal</p>
                 <ul className="space-y-2 text-[var(--ink-2)] font-medium">
                   <li>
+                    <Link href="/about" className="hover:text-[var(--ink)] hover:underline">
+                      About RoleLoop
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/security" className="hover:text-[var(--ink)] hover:underline">
+                      Security
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/help" className="hover:text-[var(--ink)] hover:underline">
+                      Help Center
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/press" className="hover:text-[var(--ink)] hover:underline">
+                      Press &amp; Brand
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/contact" className="hover:text-[var(--ink)] hover:underline">
+                      Contact Us
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/privacy" className="hover:text-[var(--ink)] hover:underline">
                       Privacy Policy
                     </Link>
@@ -1149,22 +1191,6 @@ export function LaunchExperience({
                       Terms of Service
                     </Link>
                   </li>
-                  <li>
-                    <a href="mailto:support@roleloop.in" className="hover:text-[var(--ink)] hover:underline">
-                      Contact Support
-                    </a>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenAuth({ portal: "student", studentTab: "login", openDemo: true })
-                      }
-                      className="hover:text-[var(--ink)] hover:underline text-left"
-                    >
-                      Interactive Demo
-                    </button>
-                  </li>
                 </ul>
               </div>
             </div>
@@ -1173,6 +1199,18 @@ export function LaunchExperience({
           <div className="mt-10 pt-5 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-3 text-[11px] font-semibold text-[var(--ink-3)]">
             <div className="flex flex-wrap items-center gap-4">
               <span>&copy; 2026 RoleLoop. All rights reserved.</span>
+              <Link href="/about" className="hover:underline">
+                About
+              </Link>
+              <Link href="/security" className="hover:underline">
+                Security
+              </Link>
+              <Link href="/help" className="hover:underline">
+                Help
+              </Link>
+              <Link href="/contact" className="hover:underline">
+                Contact
+              </Link>
               <Link href="/privacy" className="hover:underline">
                 Privacy Policy
               </Link>

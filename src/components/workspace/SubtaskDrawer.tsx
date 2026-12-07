@@ -147,7 +147,7 @@ export function SubtaskDrawer({
   async function handleApprovePeerReview() {
     const reviewer =
       users.find((u) => u.userType === "student" && u.id !== subtask.assigneeId)
-        ?.id ?? "u-be-1";
+        ?.id ?? "u-real-demo";
     await postSubtaskAction({
       action: "approve_peer_review",
       reviewerUserId: reviewer,
@@ -175,7 +175,7 @@ export function SubtaskDrawer({
   async function handleFallback() {
     await postSubtaskAction({
       action: "trigger_fallback",
-      submittedBy: "u-sm",
+      submittedBy: activeUserId || "u-fe-1",
       actorRole: "scrum_master",
     });
   }

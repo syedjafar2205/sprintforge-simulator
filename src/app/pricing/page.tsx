@@ -8,14 +8,14 @@ import { BackButton } from "../../components/roleloop/BackButton";
 import { PricingPlansSection } from "../../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
-import { Button, Card, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
+import { Button, Card, Label, ThemeToggle } from "../../components/roleloop/ui";
 import type { UserPlanStatus } from "../../domain/plans";
-import type { ProUpgradeRequest, User } from "../../domain/types";
+import type { User } from "../../domain/types";
 
 interface PricingApiPayload {
   authenticated: boolean;
   planStatus: UserPlanStatus;
-  latestRequest: ProUpgradeRequest | null;
+  razorpayConfigured?: boolean;
 }
 
 export default function PricingPage() {
@@ -129,7 +129,7 @@ export default function PricingPage() {
       <PricingPlansSection
         currentUser={user}
         planStatus={pricingCtx?.planStatus ?? null}
-        latestRequest={pricingCtx?.latestRequest ?? null}
+        razorpayConfigured={pricingCtx?.razorpayConfigured ?? true}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
@@ -188,9 +188,6 @@ export default function PricingPage() {
             >
               <RoleLoopBrand size={22} />
             </Link>
-            <Mark color="yellow" className="hidden sm:inline-flex !text-[10.5px]">
-              Plans &amp; Billing
-            </Mark>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link href="/" className="btn btn-primary press !h-8 text-xs">

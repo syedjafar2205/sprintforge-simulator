@@ -387,12 +387,46 @@ export function SystemDesignCanvasEngine({
                   const pos = nodePos.get(node.id);
                   if (!pos) return null;
                   const st = getNodeVisualStyle(node.state);
-                  const w = 122;
-                  const h = 52;
-                  const x = pos.cx - w / 2;
-                  const y = pos.cy - h / 2;
+                  const splitNodeLines = (txt: string, maxChars: number): string[] => {
+                    const clean = txt.trim();
+                    if (clean.length <= maxChars) return [clean];
+                    const mid = Math.floor(clean.length / 2);
+                    let splitAt = -1;
+                    let bestDist = Infinity;
+                    for (let i = 2; i < clean.length - 2; i++) {
+                      const ch = clean[i];
+                      if (ch === " " || ch === "," || ch === "/" || ch === "-") {
+                        const d = Math.abs(i - mid);
+                        if (d < bestDist) {
+                          bestDist = d;
+                          splitAt = ch === " " ? i : i + 1;
+                        }
+                      }
+                    }
+                    if (splitAt > 1 && splitAt < clean.length - 1) {
+                      return [clean.slice(0, splitAt).trim(), clean.slice(splitAt).trim()];
+                    }
+                    return [clean.slice(0, maxChars).trim(), clean.slice(maxChars).trim()];
+                  };
+                  const labelLines = splitNodeLines(node.label, 18);
+                  const subLines = splitNodeLines(node.sub, 22);
+                  const w = Math.min(
+                    168,
+                    Math.max(
+                      126,
+                      Math.max(...labelLines.map((l) => l.length)) * 7.0 + 22,
+                      Math.max(...subLines.map((l) => l.length)) * 5.9 + 20
+                    )
+                  );
+                  const h = labelLines.length > 1 || subLines.length > 1 ? 62 : 52;
+                  const x = Math.max(8, Math.min(820 - w - 8, pos.cx - w / 2));
+                  const cxBox = x + w / 2;
+                  const y = Math.max(18, Math.min(440 - h - 12, pos.cy - h / 2));
                   const itemId = `sysnode-${node.id}`;
                   const isSel = selectedItemId === itemId;
+                  const pillWidth = node.loadPill
+                    ? Math.max(48, Math.min(156, node.loadPill.length * 6.0 + 14))
+                    : 48;
 
                   return (
                     <g
@@ -467,39 +501,43 @@ export function SystemDesignCanvasEngine({
                       )}
 
                       <text
-                        x={pos.cx}
-                        y={y + 24}
+                        x={cxBox}
+                        y={labelLines.length > 1 ? y + 17 : y + 23}
                         textAnchor="middle"
                         fill={st.text}
-                        fontSize="11.5"
+                        fontSize={labelLines.length > 1 ? "10.5" : "11.5"}
                         fontWeight="900"
                         fontFamily="ui-sans-serif, system-ui, sans-serif"
                       >
-                        {node.label.length > 17
-                          ? `${node.label.slice(0, 16)}…`
-                          : node.label}
+                        {labelLines.map((ln, lIdx) => (
+                          <tspan key={lIdx} x={cxBox} dy={lIdx === 0 ? 0 : 12}>
+                            {ln}
+                          </tspan>
+                        ))}
                       </text>
                       <text
-                        x={pos.cx}
-                        y={y + 42}
+                        x={cxBox}
+                        y={labelLines.length > 1 ? y + 44 : y + 40}
                         textAnchor="middle"
                         fill={st.sub}
-                        fontSize="9.5"
+                        fontSize="9"
                         fontWeight="700"
                         fontFamily="ui-monospace, monospace"
                       >
-                        {node.sub.length > 20
-                          ? `${node.sub.slice(0, 19)}…`
-                          : node.sub}
+                        {subLines.map((ln, lIdx) => (
+                          <tspan key={lIdx} x={cxBox} dy={lIdx === 0 ? 0 : 10}>
+                            {ln}
+                          </tspan>
+                        ))}
                       </text>
 
                       {/* Optional Load / Status Pill */}
                       {node.loadPill && (
-                        <g transform={`translate(${x + w - 4}, ${y - 9})`}>
+                        <g transform={`translate(${Math.min(814, x + w - 4)}, ${Math.max(4, y - 9)})`}>
                           <rect
-                            x={-Math.max(44, node.loadPill.length * 6 + 12)}
+                            x={-pillWidth}
                             y="0"
-                            width={Math.max(44, node.loadPill.length * 6 + 12)}
+                            width={pillWidth}
                             height="17"
                             rx="4"
                             fill={node.state === "hot" ? "#d4291b" : "var(--ink)"}
@@ -507,11 +545,11 @@ export function SystemDesignCanvasEngine({
                             strokeWidth="1.5"
                           />
                           <text
-                            x={-Math.max(44, node.loadPill.length * 6 + 12) / 2}
+                            x={-pillWidth / 2}
                             y="11.5"
                             textAnchor="middle"
                             fill="#ffffff"
-                            fontSize="9"
+                            fontSize="8.8"
                             fontWeight="900"
                             fontFamily="ui-monospace, monospace"
                           >
@@ -567,8 +605,8 @@ export function SystemDesignCanvasEngine({
                     }
 
                     const pillW = Math.min(
-                      134,
-                      Math.max(64, pkt.label.length * 6.2 + 16)
+                      196,
+                      Math.max(68, pkt.label.length * 6.3 + 18)
                     );
                     // Nudge away from any node card + top corner loadPill badge
                     nodePos.forEach((nPos) => {
@@ -617,9 +655,7 @@ export function SystemDesignCanvasEngine({
                             fontWeight="900"
                             fontFamily="ui-monospace, monospace"
                           >
-                            {pkt.label.length > 20
-                              ? `${pkt.label.slice(0, 19)}…`
-                              : pkt.label}
+                            {pkt.label}
                           </text>
                         </g>
                       </g>

@@ -597,20 +597,37 @@ export function AlgoCanvasEngine({
     cursorY += 232;
   }
   if (cur.cells && cur.cells.length > 0) {
-    const rows = cur.cells.length > 10 ? Math.ceil(cur.cells.length / 8) : 1;
-    const h = (cur.windowBadge ? 38 : 16) + rows * 102;
+    const maxValLen = Math.max(1, ...cur.cells.map((c) => String(c.val).length));
+    const cellPerRow =
+      maxValLen > 12
+        ? Math.min(3, cur.cells.length)
+        : maxValLen > 7
+          ? Math.min(5, cur.cells.length)
+          : cur.cells.length > 10
+            ? 8
+            : cur.cells.length;
+    const rows = Math.ceil(cur.cells.length / Math.max(1, cellPerRow));
+    const hasTallCell = maxValLen > 9;
+    const ptrStaggerExtra = cur.cells.some((c, i) => i > 0 && Boolean(c.pointer) && Boolean(cur.cells?.[i - 1]?.pointer)) ? 18 : 0;
+    const h = (cur.windowBadge ? 40 : 18) + ptrStaggerExtra + rows * (hasTallCell ? 116 : 104);
     sections.push({ kind: "cells", y: cursorY, h });
     cursorY += h + 14;
   }
   if (cur.nodes && cur.nodes.length > 0) {
-    const rows = cur.nodes.length > 5 ? Math.ceil(cur.nodes.length / 5) : 1;
-    const h = 22 + rows * 92;
+    const chainRows = computeChainNodeRows(cur.nodes);
+    const h = 28 + chainRows.length * 106;
     sections.push({ kind: "nodes", y: cursorY, h });
     cursorY += h + 14;
   }
   if (cur.buckets && cur.buckets.length > 0) {
-    const rowCount = cur.buckets.length > 4 ? Math.ceil(cur.buckets.length / 2) : cur.buckets.length;
-    const h = 24 + rowCount * 44;
+    const forceSingleCol =
+      cur.buckets.length <= 4 ||
+      cur.buckets.some((b) => b.key.length + String(b.val).length > 26);
+    const rowCount = forceSingleCol
+      ? cur.buckets.length
+      : Math.ceil(cur.buckets.length / 2);
+    const rowStep = forceSingleCol ? 50 : 44;
+    const h = 24 + rowCount * rowStep;
     sections.push({ kind: "buckets", y: cursorY, h });
     cursorY += h + 14;
   }
@@ -1049,6 +1066,74 @@ export function AlgoCanvasEngine({
 /* Isometric SVG Primitive Renderers                                          */
 /* -------------------------------------------------------------------------- */
 
+function splitSvgLabelLines(text: string, maxCharsPerLine: number): string[] {
+  const clean = text.trim();
+  if (clean.length <= maxCharsPerLine) return [clean];
+
+  const mid = Math.floor(clean.length / 2);
+  let splitAt = -1;
+  let bestDist = Infinity;
+  for (let i = 2; i < clean.length - 2; i++) {
+    const ch = clean[i];
+    if (ch === " " || ch === ":" || ch === "," || ch === "|") {
+      const dist = Math.abs(i - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        splitAt = ch === " " ? i : i + 1;
+      }
+    }
+  }
+  if (splitAt > 1 && splitAt < clean.length - 1) {
+    const first = clean.slice(0, splitAt).trim();
+    const second = clean.slice(splitAt).trim();
+    if (first && second && first.length <= maxCharsPerLine + 4 && second.length <= maxCharsPerLine + 4) {
+      return [first, second];
+    }
+  }
+  return [clean.slice(0, maxCharsPerLine).trim(), clean.slice(maxCharsPerLine).trim()];
+}
+
+interface ChainLayoutItem {
+  node: AlgoChainNode;
+  globalIdx: number;
+  w: number;
+  h: number;
+  lines: string[];
+}
+
+function computeChainNodeRows(nodes: AlgoChainNode[]): ChainLayoutItem[][] {
+  const items: ChainLayoutItem[] = nodes.map((node, globalIdx) => {
+    const lines = splitSvgLabelLines(node.label, 15);
+    const maxLineLen = Math.max(...lines.map((l) => l.length));
+    const badgeNeed = node.badge ? Math.min(150, node.badge.length * 6.8 + 14) : 0;
+    const w = Math.max(94, Math.min(186, Math.max(maxLineLen * 7.8 + 24, badgeNeed)));
+    const h = lines.length > 1 ? 52 : 44;
+    return { node, globalIdx, w, h, lines };
+  });
+
+  const gap = 34;
+  const maxRowW = 568;
+  const rows: ChainLayoutItem[][] = [];
+  let curRow: ChainLayoutItem[] = [];
+  let curW = 0;
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const nextExtra = i === items.length - 1 && item.node.next ? 56 : 0;
+    const needed = curRow.length === 0 ? item.w + nextExtra : curW + gap + item.w + nextExtra;
+    if (curRow.length > 0 && needed > maxRowW) {
+      rows.push(curRow);
+      curRow = [item];
+      curW = item.w + nextExtra;
+    } else {
+      curRow.push(item);
+      curW = curRow.length === 1 ? item.w : curW + gap + item.w;
+    }
+  }
+  if (curRow.length > 0) rows.push(curRow);
+  return rows;
+}
+
 function renderBars(
   bars: AlgoBar[],
   startY: number,
@@ -1066,8 +1151,8 @@ function renderBars(
   const barW = Math.min(72, Math.max(32, slotW * 0.58));
   const dx = 12;
   const dy = 8;
-  const baseY = startY + height - 34;
-  const maxBarH = height - 80;
+  const baseY = startY + height - 38;
+  const maxBarH = height - 86;
 
   return (
     <g key="bars-group">
@@ -1079,6 +1164,9 @@ function renderBars(
         const style = BAR_COLORS[bar.accent ?? "acid"];
         const itemId = `bar-${idx}`;
         const isSel = selectedId === itemId;
+        const maxAxisChars = Math.max(9, Math.floor((slotW - 10) / 6.5));
+        const axisLines = splitSvgLabelLines(bar.label, maxAxisChars);
+        const unitFontSize = bar.unitLabel.length * 6.6 > slotW - 4 ? "9.5" : "11";
 
         return (
           <g
@@ -1142,23 +1230,27 @@ function renderBars(
               y={by - dy - 10}
               textAnchor="middle"
               fill="var(--ink)"
-              fontSize="11"
+              fontSize={unitFontSize}
               fontWeight="900"
               fontFamily="ui-monospace, monospace"
             >
               {bar.unitLabel}
             </text>
-            {/* Axis label */}
+            {/* Axis label with clean 2-line wrap when narrow */}
             <text
               x={cx}
-              y={baseY + 20}
+              y={baseY + (axisLines.length > 1 ? 16 : 20)}
               textAnchor="middle"
               fill="var(--ink)"
-              fontSize="11.5"
+              fontSize={axisLines.length > 1 ? "10" : "11"}
               fontWeight="800"
               fontFamily="ui-monospace, monospace"
             >
-              {bar.label}
+              {axisLines.map((ln, lIdx) => (
+                <tspan key={lIdx} x={cx} dy={lIdx === 0 ? 0 : 12}>
+                  {ln}
+                </tspan>
+              ))}
             </text>
           </g>
         );
@@ -1177,20 +1269,33 @@ function renderCells(
   selectedId: string | null,
   onSelect: (id: string) => void
 ) {
-  const perRow = cells.length > 10 ? 8 : cells.length;
+  const maxValLen = Math.max(1, ...cells.map((c) => String(c.val).length));
+  const perRow =
+    maxValLen > 12
+      ? Math.min(3, cells.length)
+      : maxValLen > 7
+        ? Math.min(5, cells.length)
+        : cells.length > 10
+          ? 8
+          : cells.length;
   const rows = Math.ceil(cells.length / Math.max(1, perRow));
-  const badgeOffset = windowBadge ? 34 : 8;
+  const hasDoublePointer = cells.some(
+    (c, i) => i > 0 && Boolean(c.pointer) && Boolean(cells[i - 1]?.pointer)
+  );
+  const badgeOffset = (windowBadge ? 36 : 8) + (hasDoublePointer ? 18 : 0);
   const dx = 8;
   const dy = 6;
+  const winW = windowBadge ? Math.max(260, Math.min(580, windowBadge.length * 7.6 + 28)) : 290;
+  const rowStride = maxValLen > 9 ? 116 : 104;
 
   return (
     <g key="cells-group">
       {windowBadge && (
         <g transform={`translate(320, ${startY + 4})`}>
           <rect
-            x="-145"
+            x={-winW / 2}
             y="0"
-            width="290"
+            width={winW}
             height="24"
             rx="5"
             fill="#7cdbe4"
@@ -1214,12 +1319,18 @@ function renderCells(
 
       {Array.from({ length: rows }, (_, rIdx) => {
         const slice = cells.slice(rIdx * perRow, (rIdx + 1) * perRow);
-        const gap = 12;
-        const cellW = Math.min(62, Math.max(38, Math.floor((560 - (slice.length - 1) * gap) / slice.length)));
-        const cellH = 48;
+        const gap = 14;
+        const maxDesiredW = maxValLen > 12 ? 174 : maxValLen > 7 ? 112 : 64;
+        const cellW = Math.min(
+          maxDesiredW,
+          Math.max(44, Math.floor((560 - (slice.length - 1) * gap) / slice.length))
+        );
+        const maxCharsInCell = Math.max(4, Math.floor((cellW - 12) / 7.4));
+        const hasAnyWrappedVal = slice.some((c) => String(c.val).length > maxCharsInCell);
+        const cellH = hasAnyWrappedVal ? 56 : 48;
         const totalRowW = slice.length * cellW + (slice.length - 1) * gap;
         const startX = (640 - totalRowW) / 2;
-        const cellY = startY + badgeOffset + rIdx * 102 + 28;
+        const cellY = startY + badgeOffset + rIdx * rowStride + 28;
 
         return slice.map((cell, cIdx) => {
           const globalIdx = rIdx * perRow + cIdx;
@@ -1227,7 +1338,12 @@ function renderCells(
           const isSel = selectedId === itemId;
           const x = startX + cIdx * (cellW + gap);
           const st = getCellStyle(cell.state);
-          const ptrYOffset = cIdx > 0 && slice[cIdx - 1]?.pointer ? -20 : 0;
+          const prevPtr = cIdx > 0 ? slice[cIdx - 1]?.pointer : undefined;
+          const ptrYOffset = prevPtr ? (cIdx % 2 === 1 ? -22 : -40) : 0;
+          const ptrW = cell.pointer ? Math.min(cellW + 46, Math.max(46, cell.pointer.length * 6.8 + 16)) : 46;
+          const valStr = String(cell.val);
+          const valLines = splitSvgLabelLines(valStr, maxCharsInCell);
+
           return (
             <g
               key={`${cell.idx}-${cIdx}`}
@@ -1247,9 +1363,9 @@ function renderCells(
                 <g transform={`translate(${x + cellW / 2}, ${cellY - 26 + ptrYOffset})`}>
                   <g className="learn-pop-in">
                     <rect
-                      x={-Math.max(22, cell.pointer.length * 4 + 8)}
+                      x={-ptrW / 2}
                       y="-2"
-                      width={Math.max(44, cell.pointer.length * 8 + 16)}
+                      width={ptrW}
                       height="18"
                       rx="4"
                       fill="#fa9387"
@@ -1261,7 +1377,7 @@ function renderCells(
                       y="10"
                       textAnchor="middle"
                       fill="#111111"
-                      fontSize="10"
+                      fontSize="9.5"
                       fontWeight="900"
                       fontFamily="ui-monospace, monospace"
                     >
@@ -1316,14 +1432,18 @@ function renderCells(
 
               <text
                 x={x + cellW / 2}
-                y={cellY + cellH / 2 + 5}
+                y={valLines.length > 1 ? cellY + cellH / 2 - 4 : cellY + cellH / 2 + 5}
                 textAnchor="middle"
                 fill={st.text}
-                fontSize="14"
+                fontSize={valStr.length > 10 ? "11" : valStr.length > 6 ? "12" : "14"}
                 fontWeight="900"
                 fontFamily="ui-monospace, monospace"
               >
-                {String(cell.val)}
+                {valLines.map((ln, lIdx) => (
+                  <tspan key={lIdx} x={x + cellW / 2} dy={lIdx === 0 ? 0 : 14}>
+                    {ln}
+                  </tspan>
+                ))}
               </text>
 
               <text
@@ -1356,11 +1476,8 @@ function renderChainNodes(
   selectedId: string | null,
   onSelect: (id: string) => void
 ) {
-  const perRow = Math.min(5, Math.max(1, nodes.length));
-  const rows = Math.ceil(nodes.length / perRow);
-  const nodeW = 86;
-  const nodeH = 42;
-  const gap = 32;
+  const layoutRows = computeChainNodeRows(nodes);
+  const gap = 34;
   const dx = 7;
   const dy = 5;
 
@@ -1378,20 +1495,35 @@ function renderChainNodes(
           LINEAR STRUCTURE VIEW
         </text>
       )}
-      {Array.from({ length: rows }, (_, rIdx) => {
-        const slice = nodes.slice(rIdx * perRow, (rIdx + 1) * perRow);
-        const totalW = slice.length * nodeW + (slice.length - 1) * gap;
-        const startX = Math.max(24, (640 - totalW) / 2 - 14);
-        const y = startY + 26 + rIdx * 92;
+      {layoutRows.map((rowItems, rIdx) => {
+        const lastInRow = rowItems[rowItems.length - 1];
+        const hasTailNext =
+          rIdx === layoutRows.length - 1 && Boolean(lastInRow?.node.next);
+        const tailExtraW = hasTailNext
+          ? Math.max(46, String(lastInRow.node.next).length * 7 + 22)
+          : 0;
+        const rowNodesW =
+          rowItems.reduce((s, it) => s + it.w, 0) +
+          Math.max(0, rowItems.length - 1) * gap;
+        let cursorX = Math.max(22, (640 - (rowNodesW + tailExtraW)) / 2);
+        const y = startY + 28 + rIdx * 106;
 
-        return slice.map((node, idx) => {
-          const x = startX + idx * (nodeW + gap);
+        return rowItems.map((item, idx) => {
+          const { node, globalIdx, w: nodeW, h: nodeH, lines } = item;
+          const x = cursorX;
+          cursorX += nodeW + gap;
           const st = getNodeStateColor(node.state);
-          const hasNextInRow = idx < slice.length - 1;
-          const isLastOverall = rIdx * perRow + idx === nodes.length - 1;
-          const globalIdx = rIdx * perRow + idx;
+          const hasNextInRow = idx < rowItems.length - 1;
+          const isLastOverall = globalIdx === nodes.length - 1;
           const itemId = `node-${globalIdx}`;
           const isSel = selectedId === itemId;
+          const badgeW = node.badge
+            ? Math.max(50, Math.min(nodeW + 20, node.badge.length * 6.8 + 16))
+            : 50;
+          const badgeFontSize = node.badge && node.badge.length * 6.8 > badgeW ? "8.5" : "9.5";
+          const nextBoxW = node.next
+            ? Math.max(42, node.next.length * 7 + 16)
+            : 42;
 
           return (
             <g
@@ -1409,11 +1541,11 @@ function renderChainNodes(
               style={{ cursor: "pointer" }}
             >
               {node.badge && (
-                <g transform={`translate(${x + nodeW / 2}, ${y - 22})`}>
+                <g transform={`translate(${x + nodeW / 2}, ${y - 24})`}>
                   <rect
-                    x={-Math.max(24, node.badge.length * 4 + 8)}
+                    x={-badgeW / 2}
                     y="0"
-                    width={Math.max(48, node.badge.length * 8 + 16)}
+                    width={badgeW}
                     height="17"
                     rx="4"
                     fill="#7cdbe4"
@@ -1422,10 +1554,10 @@ function renderChainNodes(
                   />
                   <text
                     x="0"
-                    y="12"
+                    y="11.5"
                     textAnchor="middle"
                     fill="#111111"
-                    fontSize="9.5"
+                    fontSize={badgeFontSize}
                     fontWeight="900"
                     fontFamily="ui-monospace, monospace"
                   >
@@ -1466,14 +1598,18 @@ function renderChainNodes(
 
               <text
                 x={x + nodeW / 2}
-                y={y + 25}
+                y={lines.length > 1 ? y + 21 : y + 26}
                 textAnchor="middle"
                 fill={st.text}
-                fontSize="12"
+                fontSize={lines.length > 1 ? "11" : "12"}
                 fontWeight="900"
                 fontFamily="ui-monospace, monospace"
               >
-                {node.label}
+                {lines.map((ln, lIdx) => (
+                  <tspan key={lIdx} x={x + nodeW / 2} dy={lIdx === 0 ? 0 : 14}>
+                    {ln}
+                  </tspan>
+                ))}
               </text>
 
               {hasNextInRow && (
@@ -1489,9 +1625,9 @@ function renderChainNodes(
               )}
 
               {isLastOverall && node.next && (
-                <g transform={`translate(${x + nodeW + 10}, ${y + 10})`}>
+                <g transform={`translate(${x + nodeW + 10}, ${y + (nodeH - 22) / 2})`}>
                   <rect
-                    width="38"
+                    width={nextBoxW}
                     height="22"
                     rx="4"
                     fill="var(--paper)"
@@ -1500,7 +1636,7 @@ function renderChainNodes(
                     strokeDasharray="3 2"
                   />
                   <text
-                    x="19"
+                    x={nextBoxW / 2}
                     y="15"
                     textAnchor="middle"
                     fill="var(--ink-2)"
@@ -1528,21 +1664,29 @@ function renderBuckets(
   selectedId: string | null,
   onSelect: (id: string) => void
 ) {
-  const twoCols = buckets.length > 4;
-  const colW = twoCols ? 275 : 460;
-  const rowH = 36;
+  const forceSingleCol =
+    buckets.length <= 4 ||
+    buckets.some((b) => b.key.length + String(b.val).length > 26);
+  const twoCols = !forceSingleCol;
+  const colW = twoCols ? 278 : 580;
+  const rowH = forceSingleCol ? 42 : 36;
+  const rowStride = forceSingleCol ? 50 : 44;
 
   return (
     <g key="buckets-group">
       {buckets.map((bucket, idx) => {
         const col = twoCols ? idx % 2 : 0;
         const row = twoCols ? Math.floor(idx / 2) : idx;
-        const x = twoCols ? 34 + col * 296 : 90;
-        const y = startY + 12 + row * (rowH + 8);
+        const x = twoCols ? 32 + col * 298 : 30;
+        const y = startY + 12 + row * rowStride;
         const bg = bucket.highlight ? "#c9f07a" : "var(--surface)";
         const textFill = bucket.highlight ? "#111111" : "var(--ink)";
         const itemId = `bucket-${idx}`;
         const isSel = selectedId === itemId;
+        const keyStr = bucket.key;
+        const valStr = String(bucket.val);
+        const stackedInside =
+          forceSingleCol && keyStr.length + valStr.length > 52;
 
         return (
           <g
@@ -1595,9 +1739,9 @@ function renderBuckets(
             )}
             <rect
               x={x + 6}
-              y={y + 6}
+              y={y + (rowH - 24) / 2}
               width="30"
-              height={rowH - 12}
+              height="24"
               rx="3"
               fill="var(--paper-2)"
               stroke="var(--ink)"
@@ -1605,7 +1749,7 @@ function renderBuckets(
             />
             <text
               x={x + 21}
-              y={y + 22}
+              y={y + rowH / 2 + 4}
               textAnchor="middle"
               fill="var(--ink)"
               fontSize="10"
@@ -1614,29 +1758,54 @@ function renderBuckets(
             >
               #{idx}
             </text>
-            <text
-              x={x + 46}
-              y={y + 22}
-              fill={textFill}
-              fontSize="11.5"
-              fontWeight="900"
-              fontFamily="ui-monospace, monospace"
-            >
-              {bucket.key.length > (twoCols ? 13 : 24)
-                ? `${bucket.key.slice(0, twoCols ? 12 : 23)}…`
-                : bucket.key}
-            </text>
-            <text
-              x={x + colW - 12}
-              y={y + 22}
-              textAnchor="end"
-              fill={textFill}
-              fontSize="11.5"
-              fontWeight="800"
-              fontFamily="ui-monospace, monospace"
-            >
-              &rarr; {String(bucket.val).length > (twoCols ? 13 : 24) ? `${String(bucket.val).slice(0, twoCols ? 12 : 23)}…` : bucket.val}
-            </text>
+            {stackedInside ? (
+              <>
+                <text
+                  x={x + 44}
+                  y={y + 16}
+                  fill={textFill}
+                  fontSize="10.5"
+                  fontWeight="900"
+                  fontFamily="ui-monospace, monospace"
+                >
+                  {keyStr}
+                </text>
+                <text
+                  x={x + 44}
+                  y={y + 32}
+                  fill={textFill}
+                  fontSize="10"
+                  fontWeight="800"
+                  fontFamily="ui-monospace, monospace"
+                >
+                  &rarr; {valStr}
+                </text>
+              </>
+            ) : (
+              <>
+                <text
+                  x={x + 46}
+                  y={y + rowH / 2 + 4}
+                  fill={textFill}
+                  fontSize={twoCols ? "11" : "11.5"}
+                  fontWeight="900"
+                  fontFamily="ui-monospace, monospace"
+                >
+                  {keyStr}
+                </text>
+                <text
+                  x={x + colW - 12}
+                  y={y + rowH / 2 + 4}
+                  textAnchor="end"
+                  fill={textFill}
+                  fontSize={twoCols ? "11" : "11.5"}
+                  fontWeight="800"
+                  fontFamily="ui-monospace, monospace"
+                >
+                  &rarr; {valStr}
+                </text>
+              </>
+            )}
           </g>
         );
       })}
@@ -1747,10 +1916,13 @@ function renderGraph(
                 : "var(--surface)";
         const textFill = node.state === "waiting" ? "var(--ink)" : "#111111";
         const isWide = node.id.length > 3;
-        const boxW = Math.max(46, Math.min(116, node.id.length * 7.8 + 18));
+        const boxW = Math.max(48, Math.min(138, node.id.length * 7.8 + 20));
         const boxH = 38;
         const distLabel = node.dist !== undefined ? String(node.dist) : "";
-        const distW = Math.max(30, distLabel.length * 6.5 + 12);
+        const distW = Math.max(32, distLabel.length * 6.4 + 14);
+        const rawDistX = pt.cx + (isWide ? boxW / 2 - 4 : 18);
+        const safeDistX = Math.max(distW / 2 + 8, Math.min(632 - distW / 2, rawDistX));
+        const safeDistY = Math.max(startY + 4, pt.cy - (isWide ? boxH / 2 + 6 : 24));
 
         const itemId = `graph-${node.id}`;
         const isSel = selectedId === itemId;
@@ -1836,9 +2008,7 @@ function renderGraph(
               {node.id.length > 13 ? `${node.id.slice(0, 12)}…` : node.id}
             </text>
             {node.dist !== undefined && (
-              <g
-                transform={`translate(${pt.cx + (isWide ? boxW / 2 - 4 : 18)}, ${pt.cy - (isWide ? boxH / 2 + 6 : 24)})`}
-              >
+              <g transform={`translate(${safeDistX}, ${safeDistY})`}>
                 <rect
                   x={-distW / 2}
                   y="0"
@@ -1878,11 +2048,12 @@ function renderMatrix(
   onSelect: (id: string) => void
 ) {
   const cols = Math.max(1, matrix.colLabels.length);
-  const cellW = Math.min(58, Math.max(34, Math.floor(460 / cols)));
+  const maxRowLabelLen = Math.max(4, ...matrix.rowLabels.map((r) => String(r).length));
+  const labelW = Math.max(76, Math.min(126, maxRowLabelLen * 7.2 + 16));
+  const cellW = Math.min(58, Math.max(34, Math.floor((580 - labelW) / cols)));
   const cellH = 34;
-  const labelW = 68;
   const gridW = cols * cellW;
-  const startX = Math.max(24, (640 - (labelW + gridW)) / 2);
+  const startX = Math.max(18, (640 - (labelW + gridW)) / 2);
   const gridX = startX + labelW;
   const gridY = startY + 26;
 
@@ -2049,12 +2220,14 @@ function renderBits(bits: AlgoBitView, startY: number, shadowId: string) {
   const lineY = bits.bitRowB ? startY + 112 : startY + 72;
   const resY = lineY + 14;
 
+  const bitsHeaderW = Math.max(220, Math.min(540, bits.label.length * 7.6 + 30));
+
   return (
     <g key="bits-group">
       <rect
-        x="210"
+        x={320 - bitsHeaderW / 2}
         y={startY}
-        width="220"
+        width={bitsHeaderW}
         height="22"
         rx="4"
         fill="#7cdbe4"

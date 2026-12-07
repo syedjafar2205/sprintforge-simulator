@@ -60,6 +60,8 @@ export async function GET(request: Request) {
       await hydrateStoreFromPostgres();
     }
   }
+  const blockedGet = enforceStudentPlanAccess(session);
+  if (blockedGet) return blockedGet;
   const caller =
     session.type === "student"
       ? listUsers().find((u) => u.id === session.id)

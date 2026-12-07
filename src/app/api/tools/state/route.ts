@@ -54,6 +54,8 @@ export async function POST(request: Request) {
     const body = parsedReq.data;
 
     if (body.action === "simulate_api") {
+      const proErr = enforceStudentPlanAccess(session, "pro_tools");
+      if (proErr) return proErr;
       await hydrateStoreFromPostgres();
       const ws = getStudentDailyWorkspace(session.id);
       const endpoint = (body.endpoint ?? "").trim();
@@ -142,11 +144,17 @@ export async function POST(request: Request) {
       });
     }
 
-    const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
-    if (!scopedOk) {
+    const scopedOk2 = await hydrateStudentWorkspaceFromPostgres(session.id);
+    if (!scopedOk2) {
       await hydrateStoreFromPostgres();
     }
     const patch = (body.patch ?? {}) as Record<string, unknown>;
+    const patchKeys = Object.keys(patch).filter((k) => patch[k] !== undefined);
+    const hasProOnlyFields = patchKeys.some((k) => k !== "playgroundSnippets");
+    if (hasProOnlyFields) {
+      const proErr = enforceStudentPlanAccess(session, "pro_tools");
+      if (proErr) return proErr;
+    }
     const sanitizedPatch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">> = {};
 
     if (

@@ -17,7 +17,6 @@ import {
   hydrateStoreFromPostgres,
   rejectInstituteApplication,
   resetInstitutePasswordByAdmin,
-  reviewProUpgradeRequest,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
@@ -47,10 +46,7 @@ export async function POST(request: Request) {
         | "create_institution"
         | "approve_application"
         | "reject_application"
-        | "reset_institute_password"
-        | "approve_pro_request"
-        | "reject_pro_request";
-      requestId?: string;
+        | "reset_institute_password";
       applicationId?: string;
       institutionId?: string;
       newPassword?: string;
@@ -110,24 +106,6 @@ export async function POST(request: Request) {
       await flushPendingPgWrites();
       return NextResponse.json({
         institution: safe,
-        overview: getSuperAdminOverview(),
-      });
-    }
-
-    if (body.action === "approve_pro_request" || body.action === "reject_pro_request") {
-      if (!body.requestId) {
-        return NextResponse.json(
-          { error: "requestId is required" },
-          { status: 400 }
-        );
-      }
-      reviewProUpgradeRequest(
-        body.requestId,
-        body.action === "approve_pro_request" ? "approved" : "rejected"
-      );
-      await flushPendingPgWrites();
-      return NextResponse.json({
-        ok: true,
         overview: getSuperAdminOverview(),
       });
     }

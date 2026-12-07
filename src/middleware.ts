@@ -46,7 +46,7 @@ function applySecurityHeaders(
   );
   response.headers.set(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://checkout.razorpay.com blob:; worker-src 'self' blob:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net https://api.razorpay.com https://lumberjack.razorpay.com; font-src 'self' data: https://cdn.jsdelivr.net; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
   );
   if (pathname.startsWith("/api/") || !isPublicPage(pathname)) {
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
@@ -59,9 +59,16 @@ function isPublicPage(pathname: string): boolean {
   return (
     pathname === "/" ||
     pathname === "/pricing" ||
+    pathname === "/about" ||
+    pathname === "/contact" ||
+    pathname === "/security" ||
+    pathname === "/press" ||
+    pathname === "/help" ||
     pathname === "/reset-password" ||
     pathname === "/terms" ||
+    pathname === "/terms-of-service" ||
     pathname === "/privacy" ||
+    pathname === "/privacy-policy" ||
     pathname === "/admin" ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
@@ -80,8 +87,10 @@ function isPublicApi(pathname: string, method: string): boolean {
   return (
     pathname.startsWith("/api/auth") ||
     pathname === "/api/pricing" ||
+    pathname === "/api/contact" ||
     (pathname === "/api/health" && method === "GET") ||
     pathname === "/api/webhooks/github" ||
+    pathname === "/api/webhooks/razorpay" ||
     (pathname === "/api/recruiter" && method === "POST")
   );
 }
@@ -95,6 +104,7 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     if (
       pathname !== "/api/webhooks/github" &&
+      pathname !== "/api/webhooks/razorpay" &&
       !isValidSameOriginRequest(request)
     ) {
       return applySecurityHeaders(
@@ -185,6 +195,29 @@ export async function middleware(request: NextRequest) {
         NextResponse.redirect(new URL("/institute", request.url)),
         pathname
       );
+    }
+
+    // Strict student billing & Free Starter edge isolation (skip /onboarding so new profiles finish setup first)
+    if (session.type === "student" && !pathname.startsWith("/onboarding")) {
+      const trialExpiredClaim =
+        session.planState === "free" &&
+        typeof session.trialEndsMs === "number" &&
+        Date.now() > session.trialEndsMs;
+      if (session.planState === "pending" || trialExpiredClaim) {
+        return applySecurityHeaders(
+          NextResponse.redirect(new URL("/pricing?onboarding=1", request.url)),
+          pathname
+        );
+      }
+      if (
+        session.planState === "free" &&
+        (pathname.startsWith("/learn") || pathname.startsWith("/tools"))
+      ) {
+        return applySecurityHeaders(
+          NextResponse.redirect(new URL("/pricing?upgrade=pro", request.url)),
+          pathname
+        );
+      }
     }
   }
 

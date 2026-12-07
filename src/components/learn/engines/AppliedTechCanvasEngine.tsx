@@ -200,7 +200,7 @@ export function AppliedTechCanvasEngine({
                             setSelectedItemId((p) => (p === itemId ? null : itemId))
                           }
                           aria-label={`Inspect stage ${st.label}`}
-                          className={`pipe-node ${stateClass} w-[150px] sm:w-[162px] h-[116px] px-2.5 pt-3 pb-2.5 flex flex-col items-center justify-between text-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--focus)] ${
+                          className={`pipe-node ${stateClass} min-w-[150px] w-[156px] sm:w-[168px] min-h-[124px] h-auto px-2.5 pt-3.5 pb-3 flex flex-col items-center justify-between gap-1.5 text-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--focus)] ${
                             isSelected
                               ? "outline-2 outline-dashed outline-[var(--ink)] outline-offset-4"
                               : ""
@@ -208,23 +208,23 @@ export function AppliedTechCanvasEngine({
                         >
                           {/* Top Floating Dark Status Pill */}
                           {st.badge && (
-                            <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 rounded-md bg-[#242424] text-white px-2.5 py-0.5 font-mono text-[10px] font-black whitespace-nowrap shadow-sm">
+                            <span className="inline-block rounded-md bg-[#242424] text-white px-2.5 py-0.5 font-mono text-[10px] font-black whitespace-nowrap shadow-sm">
                               {st.badge}
                             </span>
                           )}
 
                           {/* Active-Only Animated SVG Icon */}
-                          <div className="relative z-10 flex items-center justify-center h-11">
+                          <div className="relative z-10 flex items-center justify-center h-10 shrink-0">
                             <PipelineNodeSvgIcon iconId={iconId} cardTone={st.state} />
                           </div>
 
                           {/* Title & Monospace Subtitle */}
-                          <div className="relative z-10 w-full min-w-0 space-y-0.5">
-                            <p className="text-[12.5px] font-extrabold leading-tight truncate">
+                          <div className="relative z-10 w-full min-w-0 space-y-1">
+                            <p className="text-[12px] font-extrabold leading-snug break-words">
                               {st.label}
                             </p>
                             <p
-                              className={`font-mono text-[10px] font-bold truncate ${
+                              className={`font-mono text-[10px] font-bold leading-snug break-words ${
                                 st.state === "idle" ? "text-[var(--ink-3)]" : "text-[#423f37]"
                               }`}
                             >
@@ -236,7 +236,7 @@ export function AppliedTechCanvasEngine({
                         {/* Connector Wire + Arrow + Traveling Packet Dot */}
                         {idx < stages.length - 1 && (
                           <div
-                            className="relative w-8 sm:w-10 h-6 flex items-center shrink-0"
+                            className="relative w-6 sm:w-7 h-6 flex items-center shrink-0"
                             aria-hidden="true"
                           >
                             <div

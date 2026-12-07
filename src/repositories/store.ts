@@ -99,7 +99,6 @@ import type {
   InterviewRequest,
   InterviewScoreRecord,
   MentorFeedback,
-  ProUpgradeRequest,
   ProcessAuditEntry,
   ProcessStageState,
   ProjectRepoFile,
@@ -145,7 +144,31 @@ interface StoreState {
   toolWorkspaces?: Record<string, StudentToolWorkspace>;
   interviewScores?: InterviewScoreRecord[];
   interviewRequests?: InterviewRequest[];
-  proUpgradeRequests?: ProUpgradeRequest[];
+  processedPaymentIds?: string[];
+}
+
+const LEGACY_DUMMY_SEED_IDS = new Set([
+  "u-ba",
+  "u-po",
+  "u-ux",
+  "u-des",
+  "u-sm",
+  "u-be-1",
+  "u-data",
+  "u-sec",
+  "u-tl",
+  "u-mqa-1",
+  "u-aqa",
+  "u-devops",
+  "u-ops",
+]);
+
+function pruneLegacySeedUsers(state: StoreState): StoreState {
+  state.users = (state.users ?? []).filter((u) => !LEGACY_DUMMY_SEED_IDS.has(u.id));
+  state.memberships = (state.memberships ?? []).filter(
+    (m) => !LEGACY_DUMMY_SEED_IDS.has(m.userId)
+  );
+  return state;
 }
 
 function createSeedState(): StoreState {
@@ -175,21 +198,8 @@ function createSeedState(): StoreState {
       college: "SRM Institute",
       graduationYear: 2026,
     },
-    { id: "u-ba", name: "Rhea Kapoor", email: "rhea@student.edu", userType: "student", githubUsername: "rhea_ba", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-po", name: "Ananya Sharma", email: "ananya@student.edu", userType: "student", githubUsername: "ananya_po", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-ux", name: "Tanvi Nair", email: "tanvi@student.edu", userType: "student", githubUsername: "tanvi_ux", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-des", name: "Rohan Verma", email: "rohan@student.edu", userType: "student", githubUsername: "rohan_arch", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-sm", name: "Priya Patel", email: "priya@student.edu", userType: "student", githubUsername: "priya_scrum", college: "VIT Vellore", graduationYear: 2027 },
     { id: "u-fe-1", name: "Aarav Mehta (Sandbox)", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true, isSandboxTester: true },
     { id: "u-real-demo", name: "Priya Nair (Real Student)", email: "priya.strict@vit.ac.in", userType: "student", githubUsername: "priya_strict", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: false, isSandboxTester: false },
-    { id: "u-be-1", name: "Vikram Singh", email: "vikram@student.edu", userType: "student", githubUsername: "vikram_api", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-data", name: "Neha Gupta", email: "neha@student.edu", userType: "student", githubUsername: "neha_data", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-sec", name: "Kabir Roy", email: "kabir@student.edu", userType: "student", githubUsername: "kabir_sec", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-tl", name: "Siddharth Rao", email: "sid@student.edu", userType: "student", githubUsername: "sid_qalead", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-mqa-1", name: "Kavya Joshi", email: "kavya@student.edu", userType: "student", githubUsername: "kavya_qa", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-aqa", name: "Divya Menon", email: "divya@student.edu", userType: "student", githubUsername: "divya_auto", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-devops", name: "Arjun Das", email: "arjun@student.edu", userType: "student", githubUsername: "arjun_devops", college: "VIT Vellore", graduationYear: 2027 },
-    { id: "u-ops", name: "Rahul Kulkarni", email: "rahul@student.edu", userType: "student", githubUsername: "rahul_ops", college: "VIT Vellore", graduationYear: 2027 },
   ];
 
   const group: Group = {
@@ -221,20 +231,8 @@ function createSeedState(): StoreState {
   };
 
   const rolePairs: Array<[string, RoleId]> = [
-    ["u-ba", "ba"],
-    ["u-po", "po"],
-    ["u-ux", "ui_ux"],
-    ["u-des", "designer"],
-    ["u-sm", "scrum_master"],
     ["u-fe-1", "frontend"],
-    ["u-be-1", "backend"],
-    ["u-data", "data_eng"],
-    ["u-sec", "security"],
-    ["u-mqa-1", "manual_qa"],
-    ["u-aqa", "auto_qa"],
-    ["u-tl", "test_lead"],
-    ["u-devops", "devops"],
-    ["u-ops", "prod_ops"],
+    ["u-real-demo", "backend"],
   ];
 
   let memberships: GroupMembership[] = [];
@@ -284,10 +282,10 @@ function createSeedState(): StoreState {
     {
       id: "std-1",
       sprintId: sprint1.id,
-      userId: "u-po",
-      roleId: "po",
-      yesterday: "Finalized SHOP-101 & SHOP-102 acceptance criteria.",
-      today: "Reviewing Solution Designer API contract.",
+      userId: "u-real-demo",
+      roleId: "backend",
+      yesterday: "Finalized SHOP-101 & SHOP-102 stock guard contract.",
+      today: "Validating negative quantity boundary assertions.",
       blocker: "None",
       createdAt: "2026-12-04T09:15:00Z",
     },
@@ -475,7 +473,7 @@ export async function hydrateStoreFromPostgres(): Promise<void> {
   const job = (async () => {
     const res = await loadStateFromPostgresResult();
     if (res.status === "ok") {
-      globalForStore.__sprintSimStore = res.state;
+      globalForStore.__sprintSimStore = pruneLegacySeedUsers(res.state);
       invalidateInstitutionIntegrityCache();
       pgHydrated = true;
     } else if (res.status === "empty") {
@@ -740,7 +738,9 @@ function getState(): StoreState {
     if (!IS_TEST && fs.existsSync(DB_FILE)) {
       try {
         const raw = fs.readFileSync(DB_FILE, "utf8");
-        globalForStore.__sprintSimStore = decryptAtRest<StoreState>(JSON.parse(raw));
+        globalForStore.__sprintSimStore = pruneLegacySeedUsers(
+          decryptAtRest<StoreState>(JSON.parse(raw))
+        );
       } catch {
         globalForStore.__sprintSimStore = createSeedState();
       }
@@ -1060,6 +1060,18 @@ export function submitStudentDailyTask(
     undefined,
     subItemId
   );
+  if (result.advancedTo && result.advancedTo.projectNumber > 1 && studentUser) {
+    const currentPlan = getUserPlanStatus(studentUser);
+    if (!currentPlan.hasProAccess) {
+      result.progress.projectNumber = 1;
+      result.progress.sprintNumber = 5;
+      pushNotification(
+        userId,
+        "Project 1 Complete — Upgrade for Projects 2–100",
+        "Your 5-day Free Starter includes Project 1. Upgrade to RoleLoop Pro (₹199/mo) to unlock Projects 2–100 & all 14 roles!"
+      );
+    }
+  }
   state.studentProgress[userId] = result.progress;
   persistSingleStudentProgress(userId);
   const instId =
@@ -1101,6 +1113,10 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
+  const plan = getUserPlanStatus(user);
+  if (!user.isSandboxTester && !plan.hasProAccess) {
+    throw new Error("RoleLoop Pro (₹199/mo) is required to unlock full 14-role specialization.");
+  }
   const progress = getOrCreateStudentProgress(userId);
 
   if (user.isSandboxTester) {
@@ -1131,6 +1147,9 @@ export function fastTrackStudentPlacement(
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
+  if (!getUserPlanStatus(user).hasProAccess) {
+    throw new Error("RoleLoop Pro (₹199/mo) is required to fast-track to Projects 11 or 41.");
+  }
   const progress = getOrCreateStudentProgress(userId);
   const next = applyPlacementFastTrack(
     progress,
@@ -2552,18 +2571,12 @@ export function getSuperAdminOverview() {
     createdAt: app.createdAt,
   }));
 
-  const proRequests = [...(state.proUpgradeRequests ?? [])].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt)
-  );
-
   return {
     totalInstitutions: institutions.length,
     totalStudents: state.users.filter((u) => u.userType === "student").length,
     totalSquads: state.groups.length,
     pendingApplicationsCount: applications.filter((a) => a.status === "pending").length,
-    pendingProRequestsCount: proRequests.filter((r) => r.status === "pending").length,
     applications,
-    proRequests,
     institutions,
   };
 }
@@ -2572,19 +2585,9 @@ export function getStudentPlanContext(userId?: string) {
   const state = getState();
   const user = userId ? state.users.find((u) => u.id === userId) ?? null : null;
   const planStatus = getUserPlanStatus(user);
-  const latestRequest = user
-    ? [...(state.proUpgradeRequests ?? [])]
-        .reverse()
-        .find(
-          (r) =>
-            r.userId === user.id ||
-            r.email.toLowerCase() === user.email.toLowerCase()
-        ) ?? null
-    : null;
   return {
     authenticated: Boolean(user),
     planStatus,
-    latestRequest,
     plans: PRICING_PLANS,
   };
 }
@@ -2651,85 +2654,49 @@ export function activateStudentFreeTrial(userId: string): User {
   return user;
 }
 
-export function submitProUpgradeRequest(input: {
+export function activateStudentProSubscription(input: {
   userId?: string;
-  name: string;
-  email: string;
-  upiReference: string;
-  note?: string;
-}): ProUpgradeRequest {
+  email?: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+}): User {
   const state = getState();
-  const cleanName = sanitizeText(input.name, 80);
-  const cleanEmail = input.email.trim().toLowerCase();
-  const cleanRef = sanitizeText(input.upiReference, 80);
-  if (!cleanName) throw new Error("Your full name is required.");
-  if (!isValidEmailAddress(cleanEmail)) {
-    throw new Error("A valid email address is required.");
+  const cleanEmail = (input.email ?? "").trim().toLowerCase();
+  const user =
+    (input.userId
+      ? state.users.find((u) => u.id === input.userId && u.userType === "student")
+      : undefined) ??
+    (cleanEmail
+      ? state.users.find(
+          (u) => u.email.trim().toLowerCase() === cleanEmail && u.userType === "student"
+        )
+      : undefined);
+  if (!user) {
+    throw new Error("Authenticated student account not found for Pro activation.");
   }
-  if (cleanRef.length < 3) {
-    throw new Error("Please enter your UPI transaction ID or activation note.");
-  }
-  const matchedUser =
-    (input.userId ? state.users.find((u) => u.id === input.userId) : undefined) ??
-    state.users.find((u) => u.email.toLowerCase() === cleanEmail);
 
-  const reqItem: ProUpgradeRequest = {
-    id: `pro-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    userId: matchedUser?.id ?? input.userId,
-    name: cleanName,
-    email: cleanEmail,
-    planCode: "pro_monthly",
-    amountInr: PRICING_PLANS.pro.priceInr,
-    upiReference: cleanRef,
-    note: input.note ? sanitizeText(input.note, 240) : undefined,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  };
-
-  if (!state.proUpgradeRequests) state.proUpgradeRequests = [];
-  state.proUpgradeRequests.push(reqItem);
-  if (matchedUser) {
-    pushNotification(
-      matchedUser.id,
-      "RoleLoop Pro Upgrade Requested (₹199/mo)",
-      `We received your Pro activation request (${cleanRef}). Your account unlocks full Pro access right after verification.`
-    );
+  const processed = state.processedPaymentIds ?? [];
+  if (input.razorpayPaymentId && !processed.includes(input.razorpayPaymentId)) {
+    state.processedPaymentIds = [...processed.slice(-400), input.razorpayPaymentId];
   }
+
+  const nowIso = new Date().toISOString();
+  user.planTier = "pro";
+  user.planSelectionPending = false;
+  user.proActivatedAt = nowIso;
+  user.razorpayOrderId = sanitizeText(input.razorpayOrderId, 80);
+  user.razorpayPaymentId = sanitizeText(input.razorpayPaymentId, 80);
+
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedUser(user));
+  }
+  pushNotification(
+    user.id,
+    "RoleLoop Pro Activated (₹199/mo) ✓",
+    "All 100 Projects, 14 Roles, 414 Visual Lessons, 120 Interview Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
+  );
   persistState(state);
-  return reqItem;
-}
-
-export function reviewProUpgradeRequest(
-  requestId: string,
-  decision: "approved" | "rejected"
-): ProUpgradeRequest {
-  const state = getState();
-  const reqItem = (state.proUpgradeRequests ?? []).find((r) => r.id === requestId);
-  if (!reqItem) throw new Error("Pro upgrade request not found.");
-  reqItem.status = decision;
-  reqItem.reviewedAt = new Date().toISOString();
-
-  if (decision === "approved") {
-    const user =
-      (reqItem.userId ? state.users.find((u) => u.id === reqItem.userId) : undefined) ??
-      state.users.find((u) => u.email.toLowerCase() === reqItem.email.toLowerCase());
-    if (user) {
-      user.planTier = "pro";
-      user.planSelectionPending = false;
-      user.proActivatedAt = reqItem.reviewedAt;
-      if (process.env.DATABASE_URL && !IS_TEST) {
-        trackPgWrite(upsertNormalizedUser(user));
-      }
-      pushNotification(
-        user.id,
-        "RoleLoop Pro Activated (₹199/mo) ✓",
-        "All 100 Projects, 14 Roles, 414 Visual Lessons, 120 Interview Qs & 40 Coding Exams are now unlocked!"
-      );
-    }
-  }
-
-  persistState(state);
-  return reqItem;
+  return user;
 }
 
 export function createCommercialInstitution(input: {

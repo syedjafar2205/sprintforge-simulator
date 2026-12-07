@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
-  const blockedGet = enforceStudentPlanAccess(session);
+  const blockedGet = enforceStudentPlanAccess(session, "pro_interview");
   if (blockedGet) return blockedGet;
   return NextResponse.json({
     scores: listStudentInterviewScores(session.id),
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
-  const blockedPost = enforceStudentPlanAccess(session);
+  const blockedPost = enforceStudentPlanAccess(session, "pro_interview");
   if (blockedPost) return blockedPost;
   try {
     const parsedReq = await parseBoundedJson<{

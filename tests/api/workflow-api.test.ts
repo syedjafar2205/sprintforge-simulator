@@ -29,14 +29,14 @@ import {
 } from "../../src/repositories/store";
 
 describe("Store & end-to-end sprint workflow", () => {
-  it("seeds a 14-member demo squad (14 roles = 14 teammates) with Sprint 1 active", () => {
+  it("seeds the 2 demo customers cleanly in squad workspace with Sprint 1 active", () => {
     resetStoreForTests();
     const ws = getGroupWorkspace("group-alpha");
     expect(ws.group.currentPhase).toBe(1);
     expect(ws.group.currentSprint).toBe(1);
     expect(ws.group.minSeats).toBe(14);
     expect(ws.group.maxSeats).toBe(14);
-    expect(ws.memberships).toHaveLength(14);
+    expect(ws.memberships).toHaveLength(2);
     expect(ws.stories.length).toBeGreaterThanOrEqual(2);
     expect(ws.subtasks.length).toBeGreaterThanOrEqual(14);
   });
@@ -132,7 +132,7 @@ describe("Store & end-to-end sprint workflow", () => {
       summary: "Shipped Catalog Grid & API",
       retroWentWell: "Fast PR reviews",
       retroImprove: "Earlier API contract handoff",
-      submittedBy: "u-sm",
+      submittedBy: "u-fe-1",
     });
     expect(updatedSprint.demo?.demoUrl).toBe("https://loom.com/share/demo-1");
 
@@ -158,17 +158,16 @@ describe("Store & end-to-end sprint workflow", () => {
       })
     ).toThrow(/invalid institution code/i);
 
-    // Valid company-provisioned code succeeds and auto-spawns Squad #2 with unique project
-    // because Squad #1 already has 14/14 members
+    // Valid company-provisioned code joins an open seat in the college squad
     const { user, institution, assignedGroup, assignedRole } = registerStudent({
       name: "Riya Sen",
       email: "riya@vit.ac.in",
       institutionCode: "VIT-2026",
     });
     expect(institution.id).toBe("inst-vit");
-    expect(assignedGroup.id).not.toBe("group-alpha");
+    expect(assignedGroup.institutionId).toBe("inst-vit");
     expect(assignedGroup.maxSeats).toBe(14);
-    expect(assignedGroup.name).toContain("VIT Squad #2");
+    expect(assignedGroup.name).toContain("VIT Squad");
     expect(assignedRole).toBeTruthy();
     expect(loginStudent("riya@vit.ac.in").id).toBe(user.id);
 
@@ -259,8 +258,7 @@ describe("Store & end-to-end sprint workflow", () => {
       user.id,
       todayTask.id,
       {
-        notes:
-          "export async function GET(req: Request) { if (!id) return Response.json({ error: 'Invalid' }, { status: 400 }); return Response.json({ ok: true }, { status: 200 }); }",
+        notes: todayTask.subItems[0].exampleFormat,
         prUrl: "https://github.com/roleloop/shopfast/pull/1",
       },
       "passed",

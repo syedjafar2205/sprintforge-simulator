@@ -7,6 +7,7 @@ import {
   sanitizeText,
 } from "../../../domain/security";
 import type { RoleId } from "../../../domain/types";
+import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
   addStandup,
   canSessionAccessGroupTarget,
@@ -29,6 +30,8 @@ export async function GET(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedGet = enforceStudentPlanAccess(session);
+  if (blockedGet) return blockedGet;
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId") ?? "group-alpha";
   if (!canSessionAccessGroupTarget(session, { groupId })) {
@@ -60,6 +63,8 @@ export async function POST(request: Request) {
   if (!scopedOk) {
     await hydrateStoreFromPostgres();
   }
+  const blockedPost = enforceStudentPlanAccess(session);
+  if (blockedPost) return blockedPost;
   try {
     const parsedReq = await parseBoundedJson<{
       sprintId: string;

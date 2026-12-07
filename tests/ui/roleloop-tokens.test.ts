@@ -166,7 +166,11 @@ describe("RoleLoop design system tokens", () => {
     expect(onboardingUnauthRes.status).toBe(307);
     expect(onboardingUnauthRes.headers.get("location")).toContain("login=required");
 
-    const token = signSessionToken({ id: "u-fe-1", type: "student" });
+    const token = signSessionToken({
+      id: "u-fe-1",
+      type: "student",
+      planState: "pending",
+    });
     const onboardingAuthRes = await middleware(
       new NextRequest("https://www.roleloop.in/onboarding", {
         headers: { cookie: `roleloop_session=${token}` },

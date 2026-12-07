@@ -26,6 +26,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(pricingDialog).toContainText("Simple Student-Friendly Pricing");
   await expect(pricingDialog).toContainText("₹300");
   await expect(pricingDialog).toContainText("199");
+  // Ensure "Plan & Billing" badge renders only once inside the popup (no duplicate header pill)
+  await expect(pricingDialog.getByText(/^Plans? & Billing$/i)).toHaveCount(1);
   await page.getByRole("button", { name: /Close pricing popup/i }).click();
   await expect(pricingDialog).toHaveCount(0);
 
@@ -61,6 +63,21 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.goto("/portfolio/priya_strict");
   await expect(page.locator("body")).not.toContainText("Saturday Off");
   await expect(page.locator("body")).not.toContainText("Sunday Off");
+
+  // Public legal & company pages render cleanly in RoleLoop theme
+  for (const [route, expectedHeading] of [
+    ["/terms", "Terms of Service"],
+    ["/privacy", "Privacy Policy"],
+    ["/about", "engineering squad"],
+    ["/security", "Security Architecture"],
+    ["/press", "Press"],
+    ["/help", "Help Center"],
+    ["/contact", "Get in touch with the RoleLoop team"],
+  ] as const) {
+    await page.goto(route);
+    await expect(page.locator("body")).toContainText(expectedHeading);
+    await expect(page.locator("body")).not.toContainText(/relaticle/i);
+  }
 
   // Protected /flow route must reject unauthenticated access cleanly
   await page.goto("/flow");
@@ -176,7 +193,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(page.locator("body")).toContainText("End-to-End Engineering Lifecycle");
   await expect(page.locator("body")).toContainText("Maintainability");
   await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
-  await expect(page.locator("body")).toContainText(/Code Input & Runner|RoleLoop VS Code Studio/i);
+  await expect(page.locator("body")).toContainText(/What You Need to Do|Write Your .* Work/i);
 
   // Flow visual blueprint
   await page.goto("/flow");
@@ -206,11 +223,10 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^Back$/i }).first().click();
   await page.waitForURL(/\/learn/);
 
-  // Coding Exam supports Java alongside JS, Py & SQL cleanly
+  // Coding Playground uses clean classic dropdowns & Coding Exam supports Java cleanly
   await page.goto("/playground");
-  await page.getByRole("button", { name: /Coding Exam/i }).click();
-  await expect(page.getByRole("button", { name: "Java", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Java", exact: true }).click();
+  await page.getByLabel("Practice Workspace").selectOption("exam");
+  await page.getByLabel("Exam Language Filter").selectOption("java");
   await expect(page.locator("body")).toContainText("Two-Sum Order Pairs (Java)");
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
@@ -276,7 +292,7 @@ test("Student email OTP verification registration and password-only login work e
   expect(blockedDailyBeforePlan.status()).toBe(402);
 
   // Choose 1-time 5-day Free Trial -> unlocks Lobby/Workspace
-  await page.getByRole("button", { name: /Activate 5-Day Free Trial/i }).click();
+  await page.getByRole("button", { name: /Start 5-Day Free Trial/i }).click();
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
   await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
@@ -305,26 +321,28 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).not.toContainText("IT MNC roles");
   await expect(page.locator("body")).not.toContainText("browser-executed");
 
-  // Free Starter (5-Day Free Access) gates Visual Learning Hub & Coding Exams to Pro while keeping Browser IDE free!
+  // Free Starter (5-Day Free Access) gates Visual Learning Hub, Company Tools & Coding Exams to Pro while keeping Browser IDE free!
   await page.goto("/learn");
-  await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
-  await expect(page.locator("body")).toContainText(/199\/mo/i);
+  await expect(page).toHaveURL(/\/pricing\?upgrade=pro/);
+
+  await page.goto("/tools");
+  await expect(page).toHaveURL(/\/pricing\?upgrade=pro/);
 
   await page.goto("/playground");
-  await page.getByRole("button", { name: /Coding Exam/i }).click();
+  await page.getByLabel("Practice Workspace").selectOption("exam");
   await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
   await page.getByRole("button", { name: /Use Free Browser IDE Consoles/i }).click();
-  await expect(page.locator("body")).toContainText(/Run (Python 3\.12|JavaScript \/ TypeScript|Java 17)/i);
+  await expect(page.locator("body")).toContainText(/Python 3\.12|JavaScript \/ TypeScript|Java 17/i);
 
-  // Once Free Trial is claimed once, ₹0 Free Trial option is permanently blocked on /pricing
+  // Once Free Trial is claimed once, ₹0 Free Trial option is permanently blocked server-side & checkout CTA uses Pay button
   await page.goto("/pricing");
-  await expect(page.locator("body")).toContainText("Free Trial Already Used");
-  await page.getByRole("button", { name: /Unlock Everything for ₹199\/mo/i }).click();
-  await page.getByLabel(/UPI Transaction Ref/i).fill("UPI_E2E_199_TEST");
-  await page.getByRole("button", { name: /Submit ₹199\/mo Activation Request/i }).click();
-  await expect(page.locator("body")).toContainText("Pro Activation Request Submitted!");
-  await page.getByRole("button", { name: /^Done$/i }).click();
-  await page.getByRole("button", { name: /Go to My Role Workspace/i }).click();
+  await expect(page.getByRole("button", { name: /Continue Project 1 Trial/i })).toBeVisible();
+  const repeatTrialApiRes = await page.request.post("/api/pricing", {
+    data: { action: "activate_free_trial" },
+  });
+  expect(repeatTrialApiRes.status()).toBe(403);
+  await expect(page.getByRole("button", { name: /Pay ₹199\/mo & Unlock Pro/i })).toBeVisible();
+  await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
 
   // Sign out, verify password-only student login lands cleanly in Lobby (with zero dead gap!), then sign out again & verify 401/login guard
@@ -335,7 +353,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
-  await expect(page.locator("body")).toContainText("Active Project Scope & Pipeline");
+  await expect(page.locator("body")).toContainText(/Welcome back|Your Squad & Projects/i);
 
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page).toHaveURL("/");

@@ -34,27 +34,12 @@ interface AdminApplicationRow {
   createdAt: string;
 }
 
-interface AdminProRequestRow {
-  id: string;
-  userId?: string;
-  name: string;
-  email: string;
-  planCode: string;
-  amountInr: number;
-  upiReference: string;
-  note?: string;
-  status: "pending" | "approved" | "rejected";
-  createdAt: string;
-}
-
 interface AdminOverview {
   totalInstitutions: number;
   totalStudents: number;
   totalSquads: number;
   pendingApplicationsCount: number;
-  pendingProRequestsCount?: number;
   applications: AdminApplicationRow[];
-  proRequests?: AdminProRequestRow[];
   institutions: AdminInstitutionRow[];
 }
 
@@ -245,33 +230,6 @@ export default function SuperAdminPage() {
     if (res.ok && json.overview) {
       setOverview(json.overview);
     }
-  }
-
-  async function handleReviewProRequest(
-    requestId: string,
-    decision: "approved" | "rejected"
-  ) {
-    setNotice(null);
-    const res = await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action:
-          decision === "approved" ? "approve_pro_request" : "reject_pro_request",
-        requestId,
-      }),
-    });
-    const json = (await res.json()) as { overview?: AdminOverview; error?: string };
-    if (!res.ok) {
-      setNotice(json.error ?? "Could not review Pro request");
-      return;
-    }
-    if (json.overview) setOverview(json.overview);
-    setNotice(
-      decision === "approved"
-        ? "RoleLoop Pro (₹199/mo) activated cleanly!"
-        : "Pro upgrade request rejected."
-    );
   }
 
   async function handleLogout() {
@@ -482,72 +440,16 @@ export default function SuperAdminPage() {
               )}
             </Card>
 
-            {/* Student Pro Upgrade Requests Queue (₹199/mo) */}
-            <Card className="p-5 space-y-4">
-              <div>
-                <Label>Student Billing &amp; Activation ({overview?.pendingProRequestsCount ?? 0} Pending)</Label>
-                <h2 className="headline text-xl mt-0.5">
-                  RoleLoop Pro Upgrade Requests (₹199/mo)
-                </h2>
-              </div>
-              {(overview?.proRequests ?? []).length === 0 ? (
-                <p className="text-xs text-[var(--ink-3)]">
-                  No student Pro activation requests submitted yet. Requests from /pricing appear here for 1-click Pro activation.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {(overview?.proRequests ?? []).map((reqItem) => (
-                    <Card
-                      key={reqItem.id}
-                      variant="flat"
-                      className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-extrabold">{reqItem.name}</span>
-                          <Mark
-                            color={
-                              reqItem.status === "approved"
-                                ? "acid"
-                                : reqItem.status === "rejected"
-                                  ? "coral"
-                                  : "yellow"
-                            }
-                            className="!text-[10px]"
-                          >
-                            {reqItem.status.toUpperCase()} · ₹{reqItem.amountInr}/mo
-                          </Mark>
-                        </div>
-                        <p className="text-xs text-[var(--ink-2)]">
-                          Email: <strong>{reqItem.email}</strong> · Ref:{" "}
-                          <strong>{reqItem.upiReference}</strong>
-                          {reqItem.note ? ` · ${reqItem.note}` : ""}
-                        </p>
-                      </div>
-                      {reqItem.status === "pending" && (
-                        <div className="flex flex-wrap gap-2 shrink-0">
-                          <Button
-                            size="sm"
-                            variant="accent"
-                            accentColor="acid"
-                            onClick={() => void handleReviewProRequest(reqItem.id, "approved")}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Activate Pro (₹199/mo)
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => void handleReviewProRequest(reqItem.id, "rejected")}
-                          >
-                            <XCircle className="h-3.5 w-3.5" />
-                            Reject
-                          </Button>
-                        </div>
-                      )}
-                    </Card>
-                  ))}
-                </div>
-              )}
+            {/* Automated Payment Gateway Status */}
+            <Card className="p-5 space-y-2">
+              <Label>Automated Payment Gateway</Label>
+              <h2 className="headline text-xl mt-0.5">
+                RoleLoop Pro Checkout (₹199/mo)
+              </h2>
+              <p className="text-xs text-[var(--ink-2)]">
+                Student Pro subscriptions are automatically verified and activated via signed payment
+                gateway checkout and webhooks—no manual approval queue needed.
+              </p>
             </Card>
 
             {/* Manual Direct License Provisioning */}

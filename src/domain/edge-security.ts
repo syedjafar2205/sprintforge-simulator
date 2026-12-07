@@ -76,6 +76,15 @@ async function deriveEdgeAesKey(secret: string): Promise<CryptoKey> {
   ]);
 }
 
+export type EdgePlanState = "pending" | "free" | "pro";
+
+export interface EdgeSessionClaims {
+  id: string;
+  type: EdgePrincipalType;
+  planState?: EdgePlanState;
+  trialEndsMs?: number;
+}
+
 /**
  * Verifies and decrypts BOTH AES-256-GCM encrypted session tokens (`v1.iv.ctTag`)
  * and legacy HMAC-SHA256 tokens during zero-downtime transitions.
@@ -83,7 +92,7 @@ async function deriveEdgeAesKey(secret: string): Promise<CryptoKey> {
 export async function verifyEdgeSessionToken(
   token: string | undefined,
   secret: string
-): Promise<{ id: string; type: EdgePrincipalType } | null> {
+): Promise<EdgeSessionClaims | null> {
   if (!token) return null;
   const parts = token.split(".");
 
@@ -108,13 +117,20 @@ export async function verifyEdgeSessionToken(
       const parsed = JSON.parse(json) as {
         id?: string;
         type?: EdgePrincipalType;
+        planState?: EdgePlanState;
+        trialEndsMs?: number;
         exp?: number;
       };
       if (!parsed.id || !parsed.type) return null;
       if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
         return null;
       }
-      return { id: parsed.id, type: parsed.type };
+      return {
+        id: parsed.id,
+        type: parsed.type,
+        planState: parsed.planState,
+        trialEndsMs: parsed.trialEndsMs,
+      };
     } catch {
       return null;
     }

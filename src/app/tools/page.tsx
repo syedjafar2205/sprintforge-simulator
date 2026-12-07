@@ -29,6 +29,7 @@ import { JiraTool } from "../../components/tools/JiraTool";
 import { PostmanTool } from "../../components/tools/PostmanTool";
 import { SentryTool } from "../../components/tools/SentryTool";
 import { canChooseRoleFreely } from "../../domain/progression";
+import { getUserPlanStatus } from "../../domain/plans";
 import type {
   DailyTask,
   RoleDefinition,
@@ -533,6 +534,45 @@ function CompanyToolsContent() {
     return (
       <AppShell groupName="Company Tools" phaseNumber={1} sprintNumber={1}>
         <div className="min-h-[60vh]" aria-hidden="true" />
+      </AppShell>
+    );
+  }
+
+  const toolsPlan = getUserPlanStatus(ws.user);
+  if (!toolsPlan.canUseCompanyTools) {
+    return (
+      <AppShell
+        groupName={ws.projectTrack.displayName}
+        phaseNumber={ws.progress.projectNumber}
+        sprintNumber={ws.progress.sprintNumber}
+        activeRoleLabel={ws.roleDef.name}
+        activeRoleColor={ws.roleDef.color}
+        portfolioUsername={ws.user.githubUsername}
+      >
+        <div className="max-w-2xl mx-auto py-8">
+          <Card variant="accent" accentColor="yellow" className="p-6 sm:p-8 space-y-4">
+            <div className="flex items-center gap-2">
+              <Lock className="h-5 w-5 text-[var(--ink)]" />
+              <Mark color="yellow">Pro Plan Required</Mark>
+            </div>
+            <h1 className="headline text-2xl sm:text-3xl text-[#181816]">
+              Interactive Company Tools Lab Unlocks With RoleLoop Pro
+            </h1>
+            <p className="text-sm font-medium text-[#2b2a27] leading-relaxed">
+              Your 5-day Free Starter trial includes Project 1 Workspace and the Basic Browser IDE.
+              Upgrade to RoleLoop Pro (₹199/mo) for full interactive access to Jira Demo, GitHub
+              PRs, Figma Inspector, Contentful, SQL Database Studio, Postman API Tester, and Sentry.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link href="/pricing?upgrade=pro" className="btn btn-primary press text-xs font-extrabold no-underline">
+                Upgrade to RoleLoop Pro (₹199/mo) &rarr;
+              </Link>
+              <Link href="/workspace" className="btn press text-xs font-bold bg-white text-[#181816] no-underline">
+                Back to My Role Workspace
+              </Link>
+            </div>
+          </Card>
+        </div>
       </AppShell>
     );
   }

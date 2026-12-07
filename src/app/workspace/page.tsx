@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpen,
-  CalendarDays,
   Check,
   CheckCircle2,
   Copy,
@@ -202,6 +201,7 @@ function StrictRoleDailyWorkspaceContent() {
   >("all");
   const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
   const [showFastTrack, setShowFastTrack] = useState(false);
+  const [showRolePicker, setShowRolePicker] = useState(false);
   const [superHintOpen, setSuperHintOpen] = useState(false);
   const [expectedModalOpen, setExpectedModalOpen] = useState(false);
 
@@ -548,7 +548,7 @@ function StrictRoleDailyWorkspaceContent() {
         ) : null
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-3">
         {viewTab !== "roadmap" && (
           <>
             {data.examHoliday?.paused && (
@@ -557,38 +557,100 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Slim Context Bar with Project's 1 Core Learning */}
-            <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 space-y-1 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Slim Single-Row Workspace Context & Mode Bar (Non-Sticky, Zero Overlap) */}
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <Mark color="surface">Project {progress.projectNumber}/100</Mark>
                   <Mark color="yellow">Sprint {progress.sprintNumber}/5</Mark>
                   <Mark color={roleDef.color}>{roleDef.name}</Mark>
-                  <span className="font-bold text-[var(--ink-2)] truncate">
+                  <span className="hidden md:inline font-bold text-[var(--ink-2)] truncate">
                     {projectTrack.name}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                  {canChooseRole && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRolePicker((v) => !v)}
+                      className="font-extrabold underline text-[var(--ink)]"
+                    >
+                      {showRolePicker ? "Hide Roles ▲" : "Switch Role (14) ▾"}
+                    </button>
+                  )}
                   <Link href="/flow" className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)]">
-                    Team Delivery Flow
+                    Delivery Flow
                   </Link>
                   {progress.projectNumber < 41 && (
                     <button
                       type="button"
                       onClick={() => setShowFastTrack((v) => !v)}
-                      className="font-extrabold underline text-[var(--ink)] text-left"
+                      className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)]"
                     >
-                      {showFastTrack ? "Hide Skip Check" : "Already experienced? Skip Basics ->"}
+                      {showFastTrack ? "Hide Skip" : "Skip Basics"}
                     </button>
                   )}
                 </div>
               </div>
-              {projectTrack.coreLearning && (
-                <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug">
-                  <strong className="text-[var(--ink)]">Today&apos;s Project Learning:</strong>{" "}
-                  {projectTrack.coreLearning}
-                </p>
-              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                <Button
+                  size="sm"
+                  variant={viewTab === "daily" ? "primary" : "default"}
+                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap"
+                  onClick={() => {
+                    setViewTab("daily");
+                    router.replace("/workspace", { scroll: false });
+                  }}
+                >
+                  1. Daily Work
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewTab === "quality" ? "primary" : "default"}
+                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap"
+                  onClick={() => {
+                    setViewTab("quality");
+                    router.replace("/workspace?tab=quality", { scroll: false });
+                  }}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  2. Quality &amp; Process
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewTab === "standups" ? "primary" : "default"}
+                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap"
+                  onClick={() => {
+                    setViewTab("standups");
+                    router.replace("/workspace?tab=standups", { scroll: false });
+                  }}
+                >
+                  Standup ({standups.length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewTab === "chat" ? "primary" : "default"}
+                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap"
+                  onClick={() => {
+                    setViewTab("chat");
+                    router.replace("/workspace?tab=chat", { scroll: false });
+                  }}
+                >
+                  Squad Chat
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewTab === "interview" ? "primary" : "default"}
+                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap col-span-2 sm:col-span-1"
+                  onClick={() => {
+                    setViewTab("interview");
+                    router.replace("/workspace?tab=interview", { scroll: false });
+                  }}
+                >
+                  Mock Interview
+                </Button>
+              </div>
             </div>
 
             {showFastTrack && (
@@ -601,89 +663,27 @@ function StrictRoleDailyWorkspaceContent() {
               />
             )}
 
-            {/* Sticky 5-Tab Workspace Mode Dock (pinned beneath 56px navbar on Mobile, Tablet & Desktop) */}
-            <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
-              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
-                <Button
-                  size="sm"
-                  variant={viewTab === "daily" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
-                  onClick={() => {
-                    setViewTab("daily");
-                    router.replace("/workspace", { scroll: false });
-                  }}
-                >
-                  1. Daily Work
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewTab === "quality" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
-                  onClick={() => {
-                    setViewTab("quality");
-                    router.replace("/workspace?tab=quality", { scroll: false });
-                  }}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  2. Quality &amp; Process
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewTab === "standups" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
-                  onClick={() => {
-                    setViewTab("standups");
-                    router.replace("/workspace?tab=standups", { scroll: false });
-                  }}
-                >
-                  Standup ({standups.length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewTab === "chat" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
-                  onClick={() => {
-                    setViewTab("chat");
-                    router.replace("/workspace?tab=chat", { scroll: false });
-                  }}
-                >
-                  Squad Chat
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewTab === "interview" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap col-span-2 sm:col-span-1"
-                  onClick={() => {
-                    setViewTab("interview");
-                    router.replace("/workspace?tab=interview", { scroll: false });
-                  }}
-                >
-                  Mock Interview
-                </Button>
-              </div>
-            </div>
-
             {bannerMsg && (
-              <Card variant="accent" accentColor="acid" className="p-4 text-sm font-extrabold">
+              <Card variant="accent" accentColor="acid" className="p-3.5 text-sm font-extrabold">
                 {bannerMsg}
               </Card>
             )}
 
-            {/* Sandbox Tester OR Post-Project-14 Specialization Role Picker */}
-            {canChooseRole && (
-              <Card className="p-4 space-y-3">
+            {/* Collapsible Sandbox Tester / Specialization Role Picker */}
+            {canChooseRole && showRolePicker && (
+              <Card className="p-3.5 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <Label>
                     {user.isSandboxTester
-                      ? "Sandbox Tester Controls (Test Any Role End-to-End)"
-                      : "14 Roles Mastered — Choose Any Role for Specialization"}
+                      ? "Sandbox Role Switcher (14 IT Roles)"
+                      : "Specialization Role Picker"}
                   </Label>
                   {user.isSandboxTester && (
                     <Link
                       href="/groups/group-alpha/workspace"
-                      className="btn press !h-8 text-xs"
+                      className="btn press !h-7 text-[11px]"
                     >
-                      Open Full Team Board &amp; Standups
+                      Open Team Board &amp; Standups
                     </Link>
                   )}
                 </div>
@@ -697,7 +697,7 @@ function StrictRoleDailyWorkspaceContent() {
                         type="button"
                         onClick={() => void handleSandboxRoleSwitch(rId)}
                         disabled={busy}
-                        className={`press rounded-[var(--r-sm)] border-2 px-2.5 py-1 text-[11px] font-extrabold ${
+                        className={`press rounded-[var(--r-sm)] border-2 px-2 py-1 text-[11px] font-extrabold ${
                           active
                             ? "border-[var(--ink)] shadow-[var(--sh-sm)]"
                             : "border-transparent bg-[var(--paper-2)] hover:border-[var(--ink)]"
@@ -990,204 +990,119 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
           </div>
         ) : (
-        <div className="space-y-4">
-          {/* Compact Top Control Bar (Today's Work + 14-Day Calendar + Tool/Concept Links) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-            <Card className="lg:col-span-5 p-3.5 space-y-2.5 flex flex-col justify-between">
-              <div className="flex items-center justify-between gap-2">
-                <Label>Today&apos;s Work (Day {dailyState.currentCalendarDay})</Label>
-                <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
-                  Roles Covered: {rolesCoveredCount}/14
-                </span>
-              </div>
-              {dailyState.isTodayWeekend ? (
-                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-xs">
-                  <p className="font-extrabold">Weekend Off (Saturday / Sunday)</p>
-                  <p className="text-[var(--ink-2)] mt-0.5">
-                    Pick any past open day in the calendar to review or catch up.
-                  </p>
-                </div>
-              ) : dailyState.todayTask ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    selectTaskAndDefaultSubItem(dailyState.todayTask);
-                    setEvalResult(null);
-                  }}
-                  className={`card-flat press w-full text-left p-2.5 space-y-1 ${
-                    selectedTask?.id === dailyState.todayTask.id
-                      ? "!bg-[var(--yellow)] !text-[#111]"
-                      : ""
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Mark
-                      color={
-                        dailyState.todayTask.status === "completed"
-                          ? "acid"
-                          : "blue"
-                      }
-                      className="text-[10px]"
-                    >
-                      {dailyState.todayTask.status === "completed"
-                        ? "COMPLETED TODAY"
-                        : "ACTIVE TODAY"}
-                    </Mark>
-                  </div>
-                  <p className="text-xs sm:text-sm font-extrabold leading-snug">
-                    {dailyState.todayTask.title}
-                  </p>
-                </button>
-              ) : null}
+        <div className="space-y-3">
+          {/* Ultra-Compact Single-Row 14-Day Sprint Strip + Tools Links */}
+          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
+              <span className="font-extrabold text-[var(--ink)] mr-1 whitespace-nowrap">
+                {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
+              </span>
+              {[1, 2, 3, 4, 5, 8, 9, 10, 11, 12].map((d) => {
+                const isFuture = d > dailyState.currentCalendarDay;
+                const isToday = d === dailyState.currentCalendarDay;
+                const taskForDay = progress.tasks.find((t) => t.calendarDay === d);
+                const isDone = taskForDay?.status === "completed";
+                const isMissed = !isFuture && d < dailyState.currentCalendarDay && !isDone;
+                const isSelectable = !isFuture && Boolean(taskForDay);
+                const isSelected = selectedTask?.calendarDay === d;
 
-              {dailyState.missedTasks.length > 0 && (
-                <div className="pt-2 border-t border-[var(--line-soft)] space-y-1.5">
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
-                    <CalendarDays className="h-3 w-3" />
-                    Catch Up Open Days ({dailyState.missedTasks.length})
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {dailyState.missedTasks.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => {
-                          selectTaskAndDefaultSubItem(t);
-                          setEvalResult(null);
-                        }}
-                        className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-1 text-[11px] font-bold transition-colors ${
-                          selectedTask?.id === t.id
-                            ? "bg-[var(--yellow)] text-[#111]"
-                            : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
-                        }`}
-                      >
-                        D{t.calendarDay}: {t.title}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={!isSelectable}
+                    aria-disabled={!isSelectable}
+                    aria-pressed={isSelected}
+                    title={
+                      isFuture
+                        ? `Day ${d} locked until Calendar Day ${d}`
+                        : `View Day ${d}: ${taskForDay?.title ?? ""}`
+                    }
+                    onClick={() => {
+                      if (isSelectable && taskForDay) {
+                        selectTaskAndDefaultSubItem(taskForDay);
+                        setEvalResult(null);
+                      }
+                    }}
+                    className={`rounded-[var(--r-sm)] border px-2 py-0.5 font-bold transition-all ${
+                      isFuture
+                        ? "border-dashed border-[var(--ink-3)] bg-[var(--paper-2)] text-[var(--ink-3)] opacity-60 cursor-not-allowed"
+                        : isDone
+                          ? "border-[var(--ink)] bg-[var(--acid)] text-[#111] cursor-pointer"
+                          : isToday
+                            ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] cursor-pointer"
+                            : isMissed
+                              ? "border-[var(--ink)] bg-[var(--coral)] text-[#111] cursor-pointer"
+                              : "border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] cursor-pointer"
+                    } ${isSelected ? "ring-2 ring-[var(--ink)]" : ""}`}
+                  >
+                    D{d}
+                  </button>
+                );
+              })}
+              <span className="hidden xl:inline text-[var(--ink-3)] ml-1.5">
+                Roles: {rolesCoveredCount}/14
+              </span>
+              {dailyState.todayTask?.status === "completed" && (
+                <Mark color="acid" className="!text-[9px] ml-1">
+                  COMPLETED TODAY ✓
+                </Mark>
               )}
-            </Card>
+            </div>
 
-            <Card variant="flat" className="lg:col-span-7 p-3.5 space-y-2.5 flex flex-col justify-between">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Label>14-Day Sprint Calendar</Label>
-                  <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
-                    {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Link
-                    href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
-                    className="btn press !h-7 !px-2.5 text-[11px]"
-                  >
-                    Open {getFriendlyToolLabel(progress.roleId)}
-                  </Link>
-                  <Link
-                    href={getLearnLinkForRole(progress.roleId)}
-                    className="btn press btn-primary !h-7 !px-2.5 text-[11px]"
-                  >
-                    <BookOpen className="h-3 w-3" />
-                    Open {roleDef.shortLabel} Guide
-                  </Link>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-7 lg:[grid-template-columns:repeat(14,minmax(0,1fr))] gap-1 text-center text-[10px] font-mono">
-                {Array.from({ length: 14 }, (_, idx) => {
-                  const d = idx + 1;
-                  const isWknd = d === 6 || d === 7 || d === 13 || d === 14;
-                  const isFuture = !isWknd && d > dailyState.currentCalendarDay;
-                  const isToday = d === dailyState.currentCalendarDay;
-                  const taskForDay = progress.tasks.find((t) => t.calendarDay === d);
-                  const isDone = !isWknd && taskForDay?.status === "completed";
-                  const isMissed =
-                    !isWknd &&
-                    !isFuture &&
-                    d < dailyState.currentCalendarDay &&
-                    !isDone;
-                  const isSelectable = !isWknd && !isFuture && Boolean(taskForDay);
-                  const isSelected = !isWknd && selectedTask?.calendarDay === d;
-
-                  return (
-                    <button
-                      key={d}
-                      type="button"
-                      disabled={!isSelectable}
-                      aria-disabled={!isSelectable}
-                      aria-pressed={isSelected}
-                      title={
-                        isWknd
-                          ? `Day ${d}: Weekend Off`
-                          : isFuture
-                            ? `Day ${d} is locked until Calendar Day ${d}`
-                            : `View Day ${d}: ${taskForDay?.title ?? ""}`
-                      }
-                      onClick={() => {
-                        if (isSelectable && taskForDay) {
-                          selectTaskAndDefaultSubItem(taskForDay);
-                          setEvalResult(null);
-                        }
-                      }}
-                      className={`rounded-[var(--r-sm)] border px-1 py-1.5 font-bold transition-all ${
-                        isWknd
-                          ? "border-transparent bg-[var(--paper-2)] text-[var(--ink-3)] opacity-60 cursor-not-allowed"
-                          : isFuture
-                            ? "border-dashed border-[var(--ink-3)] bg-[var(--paper-2)] text-[var(--ink-3)] opacity-70 cursor-not-allowed"
-                            : isDone
-                              ? "border-[var(--ink)] bg-[var(--acid)] text-[#111] cursor-pointer hover:-translate-y-0.5"
-                              : isToday
-                                ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] cursor-pointer hover:-translate-y-0.5"
-                                : isMissed
-                                  ? "border-[var(--ink)] bg-[var(--coral)] text-[#111] cursor-pointer hover:-translate-y-0.5"
-                                  : "border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] cursor-pointer hover:-translate-y-0.5"
-                      } ${
-                        isSelected
-                          ? "ring-2 ring-[var(--ink)] ring-offset-1 shadow-[var(--sh-sm)]"
-                          : ""
-                      }`}
-                    >
-                      {isWknd ? "OFF" : `D${d}`}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-[var(--ink-2)]">
-                <div className="flex flex-wrap gap-x-2.5 gap-y-1">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--yellow)]" />
-                    Today
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--acid)]" />
-                    Done
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-xs border border-[var(--ink)] bg-[var(--coral)]" />
-                    Missed
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-[var(--ink-3)] bg-[var(--paper-2)] opacity-70" />
-                    Locked
-                  </span>
-                </div>
-                <span className="hidden sm:inline">Mon–Fri active · Sat/Sun off</span>
-              </div>
-            </Card>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                className="btn press !h-7 !px-2 text-[11px]"
+              >
+                {getFriendlyToolLabel(progress.roleId)}
+              </Link>
+              <Link
+                href={getLearnLinkForRole(progress.roleId)}
+                className="btn press !h-7 !px-2 text-[11px]"
+              >
+                <BookOpen className="h-3 w-3" />
+                {roleDef.shortLabel} Guide
+              </Link>
+              {showCodeOrSqlEditor && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={fullIdeMode ? "primary" : "default"}
+                  onClick={() => setFullIdeMode((v) => !v)}
+                  className="hidden lg:inline-flex !h-7 !px-2 text-[11px]"
+                >
+                  {fullIdeMode ? (
+                    <>
+                      <Minimize2 className="h-3 w-3" />
+                      Split Ticket + IDE
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3 w-3" />
+                      Full IDE Mode
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
           </div>
 
-          {/* Full-Width Focused Task Workspace */}
+          {dailyState.isTodayWeekend && (
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-xs font-bold">
+              Weekend Off (Sat/Sun) — Select any unlocked day chip above (D1–D12) to review or catch up.
+            </div>
+          )}
+
+          {/* Main Above-the-Fold Split Workspace */}
           {selectedTask ? (
-            <Card className="p-4 sm:p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap gap-2">
+            <Card className="p-3.5 sm:p-4 space-y-3">
+              {/* Compact Header Row: Task Title, Status Badge & Action Buttons */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Mark color={roleDef.color}>{roleDef.name}</Mark>
-                    <Mark color="surface">
-                      Calendar Day {selectedTask.calendarDay} / 14
-                    </Mark>
+                    <Mark color="surface">Calendar Day {selectedTask.calendarDay} / 14</Mark>
                     <Mark
                       color={
                         selectedTask.status === "completed"
@@ -1198,18 +1113,18 @@ function StrictRoleDailyWorkspaceContent() {
                       }
                     >
                       {selectedTask.status === "completed"
-                        ? "Completed ✓"
+                        ? selectedTask.calendarDay === dailyState.currentCalendarDay
+                          ? "COMPLETED TODAY ✓"
+                          : "Completed ✓"
                         : selectedTask.calendarDay === dailyState.currentCalendarDay
-                          ? "Today's Active Task"
-                          : "Open Task (Catch Up)"}
+                          ? "ACTIVE TODAY"
+                          : "Catch Up Task"}
                     </Mark>
                   </div>
-                  <h2 className="headline text-xl sm:text-2xl">{selectedTask.title}</h2>
-                  <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                    {selectedTask.plainEnglishSummary || selectedTask.description}
-                  </p>
+                  <h2 className="headline text-lg sm:text-xl leading-snug">{selectedTask.title}</h2>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {selectedTask.calendarDay !== dailyState.currentCalendarDay &&
                     dailyState.todayTask && (
                       <Button
@@ -1221,6 +1136,7 @@ function StrictRoleDailyWorkspaceContent() {
                           selectTaskAndDefaultSubItem(dailyState.todayTask);
                           setEvalResult(null);
                         }}
+                        className="!h-8 text-xs"
                       >
                         Jump to Today (D{dailyState.currentCalendarDay})
                       </Button>
@@ -1230,7 +1146,7 @@ function StrictRoleDailyWorkspaceContent() {
                     size="sm"
                     variant="default"
                     onClick={() => setShowInlinePreview((v) => !v)}
-                    className="!h-9 text-xs shrink-0"
+                    className="!h-8 text-xs"
                   >
                     {showInlinePreview ? "Hide Live Preview" : "Show Live Preview"}
                   </Button>
@@ -1240,16 +1156,16 @@ function StrictRoleDailyWorkspaceContent() {
                     variant="accent"
                     accentColor="yellow"
                     onClick={() => setSuperHintOpen(true)}
-                    className="!h-9 text-xs shrink-0"
+                    className="!h-8 text-xs"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    Super Hint (Animation + Result)
+                    Super Hint
                   </Button>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-                {/* 5-Stage Slim Real Process Rail */}
+              {/* Mobile Focus Toggle + Slim 5-Stage SDLC Breadcrumb */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 {(() => {
                   const stages = computeProcessStages({
                     hasStartedNotes: notes.trim().length > 10,
@@ -1260,7 +1176,7 @@ function StrictRoleDailyWorkspaceContent() {
                     isDayCompleted: selectedTask.status === "completed",
                   });
                   return (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                    <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
                       {stages.map((st, idx) => (
                         <button
                           key={st.id}
@@ -1269,7 +1185,7 @@ function StrictRoleDailyWorkspaceContent() {
                             setViewTab("quality");
                             router.replace("/workspace?tab=quality", { scroll: false });
                           }}
-                          className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-0.5 font-extrabold transition-transform hover:-translate-y-0.5 ${
+                          className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-1.5 py-0.5 font-extrabold ${
                             st.status === "done"
                               ? "bg-[var(--acid)] text-[#111]"
                               : st.status === "blocked"
@@ -1286,61 +1202,50 @@ function StrictRoleDailyWorkspaceContent() {
                   );
                 })()}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Mobile Focus Switcher */}
-                  <div className="flex lg:hidden gap-1">
-                    {(
-                      [
-                        { id: "all", label: "All" },
-                        { id: "ticket", label: "Ticket" },
-                        { id: "ide", label: "VS Code IDE" },
-                      ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setMobilePane(m.id)}
-                        className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-1 text-[10px] font-extrabold ${
-                          mobilePane === m.id
-                            ? "bg-[var(--yellow)] text-[#111]"
-                            : "bg-[var(--surface)] text-[var(--ink)]"
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                  {showCodeOrSqlEditor && (
-                    <Button
+                <div className="flex lg:hidden gap-1">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "ticket", label: "Ticket" },
+                      { id: "ide", label: showCodeOrSqlEditor ? "VS Code IDE" : "Work Box" },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
                       type="button"
-                      size="sm"
-                      variant={fullIdeMode ? "primary" : "default"}
-                      onClick={() => setFullIdeMode((v) => !v)}
-                      className="hidden lg:inline-flex !h-8 !px-2.5 text-[11px]"
+                      onClick={() => setMobilePane(m.id)}
+                      className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-0.5 text-[10px] font-extrabold ${
+                        mobilePane === m.id
+                          ? "bg-[var(--yellow)] text-[#111]"
+                          : "bg-[var(--surface)] text-[var(--ink)]"
+                      }`}
                     >
-                      {fullIdeMode ? (
-                        <>
-                          <Minimize2 className="h-3.5 w-3.5" />
-                          Split Ticket + IDE
-                        </>
-                      ) : (
-                        <>
-                          <Maximize2 className="h-3.5 w-3.5" />
-                          Full IDE Mode
-                        </>
-                      )}
-                    </Button>
-                  )}
+                      {m.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {/* Side-by-Side Split: Visual Preview + 4 Bullets (Left) | Code / Solution Editor (Right) */}
+              {/* Side-by-Side Split: Ticket Brief + Visual Preview (Left) | VS Code Studio + Submit (Right) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 <div
                   className={`${
-                    fullIdeMode ? "lg:col-span-12 lg:order-2" : "lg:col-span-5 lg:sticky lg:top-[72px]"
+                    fullIdeMode ? "lg:col-span-12 lg:order-2" : "lg:col-span-5"
                   } ${mobilePane === "ide" ? "hidden lg:block" : "block"} space-y-3 min-w-0`}
                 >
+                  {/* Clean 4-Bullet Plain-English Task Brief */}
+                  <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 space-y-2">
+                    <Label>What You Need to Do</Label>
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                      {selectedTask.plainEnglishSummary || selectedTask.description}
+                    </p>
+                    <ul className="list-disc pl-5 text-xs space-y-1 text-[var(--ink)] leading-relaxed">
+                      {taskBullets.map((bullet) => (
+                        <li key={bullet}>{bullet}</li>
+                      ))}
+                    </ul>
+                  </div>
+
                   {showInlinePreview && (
                     <ExpectedOutcomeAnimation
                       family={getAnimFamily(progress.roleId)}
@@ -1352,16 +1257,6 @@ function StrictRoleDailyWorkspaceContent() {
                       taskBullets={taskBullets}
                     />
                   )}
-
-                  {/* Clean 4-Bullet Plain-English Task Brief */}
-                  <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 sm:p-4 space-y-2">
-                    <Label>What You Need to Do</Label>
-                    <ul className="list-disc pl-5 text-xs sm:text-sm space-y-1.5 text-[var(--ink)] leading-relaxed">
-                      {taskBullets.map((bullet) => (
-                        <li key={bullet}>{bullet}</li>
-                      ))}
-                    </ul>
-                  </div>
                 </div>
 
                 <div
@@ -1548,6 +1443,9 @@ function StrictRoleDailyWorkspaceContent() {
           ) : (
             <Card className="p-8 text-center space-y-3">
               <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />
+              <div className="flex justify-center">
+                <Mark color="acid">COMPLETED TODAY ✓</Mark>
+              </div>
               <h2 className="headline text-2xl">
                 All Available Work Completed!
               </h2>

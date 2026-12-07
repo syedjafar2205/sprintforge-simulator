@@ -4,13 +4,20 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
+  Atom,
+  BookOpenCheck,
   Code2,
   Cpu,
   Database,
   ExternalLink,
-  FolderGit2,
+  FlaskConical,
+  Hexagon,
+  Layers,
+  Leaf,
   Lock,
+  Server,
   Sparkles,
   Terminal,
 } from "lucide-react";
@@ -31,20 +38,51 @@ type CategoryFilter =
   | "testing"
   | "heavy";
 
+function renderTemplateIcon(tpl: WorkspaceTemplate) {
+  const iconMap: Record<string, { Icon: React.ElementType; bg: string; fg: string }> = {
+    "html-tailwind": { Icon: Code2, bg: "#FFE4D6", fg: "#C2410C" },
+    "react-vite-ts": { Icon: Atom, bg: "#E0F2FE", fg: "#0284C7" },
+    "node-express-rest": { Icon: Hexagon, bg: "#DCFCE7", fg: "#15803D" },
+    "js-ts-dsa": { Icon: Terminal, bg: "#FEF9C3", fg: "#A16207" },
+    "python-automation": { Icon: Cpu, bg: "#DBEAFE", fg: "#1D4ED8" },
+    "jupyter-ml-notebook": { Icon: BookOpenCheck, bg: "#FFEDD5", fg: "#C2410C" },
+    "postgresql-studio": { Icon: Database, bg: "#E0E7FF", fg: "#3730A3" },
+    "mongodb-sandbox": { Icon: Leaf, bg: "#DCFCE7", fg: "#166534" },
+    "java-oop-dsa": { Icon: CoffeeMugIcon, bg: "#FEE2E2", fg: "#B91C1C" },
+    "playwright-qa-lab": { Icon: FlaskConical, bg: "#D1FAE5", fg: "#047857" },
+    "spring-boot-codespaces": { Icon: Server, bg: "#ECFCCB", fg: "#3F6212" },
+    "django-sql-codespaces": { Icon: Layers, bg: "#D1FAE5", fg: "#065F46" },
+    "mern-docker-codespaces": { Icon: Server, bg: "#CFFAFE", fg: "#0E7490" },
+  };
+  const cfg = iconMap[tpl.id] ?? { Icon: Code2, bg: "#F3F4F6", fg: "#111827" };
+  const Icon = cfg.Icon;
+  return (
+    <span
+      className="h-11 w-11 rounded-[var(--r)] border-2 border-[var(--ink)] flex items-center justify-center shrink-0"
+      style={{ backgroundColor: cfg.bg, color: cfg.fg }}
+    >
+      <Icon className="h-5 w-5" />
+    </span>
+  );
+}
+
+function CoffeeMugIcon({ className }: { className?: string }) {
+  return <Code2 className={className} />;
+}
+
 function TemplatesHubContent() {
   const searchParams = useSearchParams();
   const requestedId = searchParams.get("template");
   const [user, setUser] = useState<User | null>(null);
   const [planStatus, setPlanStatus] = useState<UserPlanStatus | null>(null);
-  const [authLoaded, setAuthLoaded] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [category, setCategory] = useState<CategoryFilter>("all");
-  const [selectedId, setSelectedId] = useState<string>(
-    requestedId && getWorkspaceTemplateById(requestedId)
-      ? requestedId
-      : WORKSPACE_TEMPLATES[1]?.id ?? WORKSPACE_TEMPLATES[0].id
+  const [selectedId, setSelectedId] = useState<string | null>(
+    requestedId && getWorkspaceTemplateById(requestedId) ? requestedId : null
   );
 
-  useScreenReady(authLoaded, "Loading 13 VS Code Templates...");
+  // Never block /templates behind a full-screen spinner
+  useScreenReady(true, "VS Code Templates Hub ready");
 
   useEffect(() => {
     if (requestedId && getWorkspaceTemplateById(requestedId)) {
@@ -54,6 +92,16 @@ function TemplatesHubContent() {
 
   useEffect(() => {
     let active = true;
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      if (raw) {
+        const saved = JSON.parse(raw) as User;
+        setUser(saved);
+        setPlanStatus(getUserPlanStatus(saved));
+      }
+    } catch {
+      // ignore storage errors
+    }
     fetch("/api/daily")
       .then(async (res) => {
         if (!active) return;
@@ -66,21 +114,11 @@ function TemplatesHubContent() {
             setUser(json.user);
             setPlanStatus(json.planStatus ?? getUserPlanStatus(json.user));
           }
-        } else {
-          try {
-            const raw = localStorage.getItem("roleloop_user");
-            if (raw) {
-              const saved = JSON.parse(raw) as User;
-              setUser(saved);
-              setPlanStatus(getUserPlanStatus(saved));
-            }
-          } catch {
-            // ignore
-          }
         }
       })
+      .catch(() => {})
       .finally(() => {
-        if (active) setAuthLoaded(true);
+        if (active) setAuthChecked(true);
       });
     return () => {
       active = false;
@@ -92,60 +130,133 @@ function TemplatesHubContent() {
     return WORKSPACE_TEMPLATES.filter((t) => t.category === category);
   }, [category]);
 
-  const activeTemplate: WorkspaceTemplate =
-    getWorkspaceTemplateById(selectedId) ?? WORKSPACE_TEMPLATES[0];
+  const activeTemplate: WorkspaceTemplate | null = selectedId
+    ? getWorkspaceTemplateById(selectedId) ?? null
+    : null;
 
   const canRunTemplates = planStatus ? planStatus.canUseMultiFileStudio : false;
 
   return (
     <AppShell
-      activeRoleLabel="VS Code Templates Hub · 13 Stacks"
+      activeRoleLabel="Templates Hub · 13 Stacks"
       activeRoleColor="acid"
       portfolioUsername={user?.githubUsername}
     >
-      <div className="space-y-6">
-        {/* Header Hero */}
-        <Card variant="accent" accentColor="yellow" className="p-5 sm:p-6 space-y-3">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1.5 max-w-3xl">
-              <div className="flex flex-wrap gap-2">
-                <Mark color="surface">
-                  <FolderGit2 className="h-3.5 w-3.5 mr-1 inline" />
-                  13 Instant Project Templates
-                </Mark>
-                <Mark color="acid">₹0 VM Cost · Browser WASM + Codespaces</Mark>
-                {planStatus && <Mark color="mint">{planStatus.badgeLabel}</Mark>}
+      {activeTemplate ? (
+        /* Focused Single-Template Studio View */
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                size="sm"
+                onClick={() => setSelectedId(null)}
+                className="!h-8 text-xs"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                All 13 Templates
+              </Button>
+              <h1 className="headline text-lg sm:text-xl">{activeTemplate.title}</h1>
+              <Mark color={activeTemplate.color} className="!text-[10px]">
+                {activeTemplate.badge}
+              </Mark>
+            </div>
+            <Link href="/workspace" className="btn press !h-8 text-xs">
+              Back to Workspace
+            </Link>
+          </div>
+
+          {!authChecked && !user ? (
+            <Card className="p-6 text-center text-xs text-[var(--ink-2)]">
+              Checking account access...
+            </Card>
+          ) : !user ? (
+            <Card variant="accent" accentColor="yellow" className="p-6 text-center space-y-3">
+              <Label>Sign In Required</Label>
+              <h2 className="headline text-xl">
+                Sign in as a Student or try Demo (Demo1234) to run live studios
+              </h2>
+              <Link href="/" className="btn btn-primary press inline-flex text-xs">
+                Sign In on Home Page
+              </Link>
+            </Card>
+          ) : !canRunTemplates ? (
+            <Card variant="accent" accentColor="yellow" className="p-6 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-4 w-4" />
+                    <Label>RoleLoop Pro Feature · Multi-File WASM Templates</Label>
+                  </div>
+                  <h2 className="headline text-2xl">
+                    Unlock {activeTemplate.title} &amp; All 13 Browser IDE Stacks
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl">
+                    Your Free Starter trial keeps single-file Browser Consoles in Playground and Project 1 Days 1–5 free. Upgrade to RoleLoop Pro for ₹199/mo to run full multi-file studios.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <Link href="/pricing" className="btn btn-primary press text-xs">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Unlock Pro for ₹199/mo
+                  </Link>
+                  <Link href="/playground" className="btn press bg-[var(--surface)] text-xs">
+                    <Terminal className="h-3.5 w-3.5" />
+                    Use Free Single-File Console
+                  </Link>
+                </div>
               </div>
-              <h1 className="display text-2xl sm:text-3xl">
-                Launch Real VS Code Studios in Under 1 Second.
+            </Card>
+          ) : (
+            <TemplateStudioRunner template={activeTemplate} />
+          )}
+        </div>
+      ) : (
+        /* Clean ByteXL-Style Minimalist Templates Launcher Grid */
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <Label>Project Templates · ₹0 Browser WASM &amp; GitHub Codespaces</Label>
+              <h1 className="headline text-2xl sm:text-3xl mt-0.5">
+                Templates
               </h1>
-              <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium">
-                10 run live directly inside your browser (esbuild-wasm React, Pyodide Python &amp; Jupyter ML, PGlite PostgreSQL, mingo MongoDB, Node REST) plus 3 full-stack GitHub Codespaces starters.
+              <p className="text-xs sm:text-sm text-[var(--ink-2)] mt-1">
+                Pick any stack to launch a multi-file VS Code studio right inside your browser (13 Instant Project Templates).
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 shrink-0">
-              <Link href="/workspace" className="btn btn-primary press text-xs">
-                Back to My Role Workspace
+            <div className="flex items-center gap-2 shrink-0">
+              {planStatus && <Mark color="mint">{planStatus.badgeLabel}</Mark>}
+              <Link href="/workspace" className="btn press !h-9 text-xs">
+                My Role Workspace
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link href="/playground" className="btn press bg-[var(--surface)] text-xs">
-                <Code2 className="h-3.5 w-3.5" />
-                Single-File Playground
               </Link>
             </div>
           </div>
 
-          {/* Category Filter Pills */}
-          <div className="flex flex-wrap gap-1.5 pt-1">
+          {authChecked && user && !canRunTemplates && (
+            <Card variant="accent" accentColor="yellow" className="p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4 shrink-0" />
+                <span className="font-bold">
+                  <strong>RoleLoop Pro Feature:</strong> Multi-file WASM templates &amp; PGlite Postgres unlock with Pro (₹199/mo) or Interactive Demo.
+                </span>
+              </div>
+              <Link href="/pricing" className="btn btn-primary press !h-8 text-[11px]">
+                Upgrade ₹199/mo &rarr;
+              </Link>
+            </Card>
+          )}
+
+          {/* Clean Compact Category Filter Strip */}
+          <div className="flex flex-wrap gap-1.5">
             {(
               [
-                { id: "all", label: "All 13 Templates" },
-                { id: "frontend", label: "Frontend (HTML / React)" },
-                { id: "backend", label: "Backend & DSA (Node/Py/Java)" },
-                { id: "data", label: "Jupyter Data / ML" },
-                { id: "database", label: "Postgres & MongoDB" },
-                { id: "testing", label: "QA Playwright" },
-                { id: "heavy", label: "Heavy Codespaces (Spring/Django/MERN)" },
+                { id: "all", label: "All (13)" },
+                { id: "frontend", label: "Frontend" },
+                { id: "backend", label: "Backend & DSA" },
+                { id: "data", label: "Jupyter / ML" },
+                { id: "database", label: "Postgres & Mongo" },
+                { id: "testing", label: "QA Lab" },
+                { id: "heavy", label: "Codespaces" },
               ] as const
             ).map((cat) => (
               <Button
@@ -159,117 +270,61 @@ function TemplatesHubContent() {
               </Button>
             ))}
           </div>
-        </Card>
 
-        {/* 13 Template Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {filtered.map((tpl) => {
-            const isSelected = tpl.id === activeTemplate.id;
-            return (
-              <Card
+          {/* Crisp 3-Column Card Gallery */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filtered.map((tpl) => (
+              <div
                 key={tpl.id}
-                variant={isSelected ? "accent" : "flat"}
-                accentColor={isSelected ? tpl.color : undefined}
-                className="p-4 flex flex-col justify-between gap-3"
+                className="card-flat bg-[var(--surface)] p-4 flex flex-col justify-between gap-4 hover:shadow-[var(--sh-sm)] transition-shadow"
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <Mark color={tpl.color} className="!text-[10px]">
-                      {tpl.badge}
-                    </Mark>
-                    <span className="font-mono text-[10px] font-bold text-[var(--ink-2)] whitespace-nowrap">
-                      {tpl.freeInBrowser ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Cpu className="h-3 w-3" /> In-Browser
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1">
-                          <ExternalLink className="h-3 w-3" /> Codespaces
-                        </span>
-                      )}
-                    </span>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <h2 className="headline text-base leading-snug">{tpl.title}</h2>
+                    <p className="text-[11px] font-mono text-[var(--ink-2)]">
+                      {tpl.freeInBrowser ? "In-Browser WASM · ₹0 VM" : "GitHub Codespaces · .devcontainer"}
+                    </p>
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed pt-1 line-clamp-2">
+                      {tpl.shortNote} — {tpl.specLabel}
+                    </p>
                   </div>
-                  <h2 className="headline text-base">{tpl.title}</h2>
-                  <p className="text-[11px] font-mono text-[var(--ink-2)]">{tpl.specLabel}</p>
-                  <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                    {tpl.description}
-                  </p>
+                  {renderTemplateIcon(tpl)}
                 </div>
 
-                <Button
-                  size="sm"
-                  variant={isSelected ? "primary" : "default"}
-                  onClick={() => setSelectedId(tpl.id)}
-                  className="w-full justify-between text-xs"
-                >
-                  <span>{isSelected ? "Active Studio Below ↓" : `Launch ${tpl.title}`}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Card>
-            );
-          })}
-        </div>
-
-        {/* Active Template Runner OR Pro Gate */}
-        {!user ? (
-          <Card variant="accent" accentColor="yellow" className="p-6 text-center space-y-3">
-            <Label>Sign In Required for Cloud Save</Label>
-            <h2 className="headline text-xl">
-              Sign in as a Student or Try Demo (Demo1234) to Run Multi-File Studios
-            </h2>
-            <Link href="/" className="btn btn-primary press inline-flex text-xs">
-              Sign In on Home Page
-            </Link>
-          </Card>
-        ) : !canRunTemplates ? (
-          <Card variant="accent" accentColor="yellow" className="p-6 space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <Lock className="h-4 w-4" />
-                  <Label>RoleLoop Pro Feature · Multi-File WASM Templates Hub</Label>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line-soft)]">
+                  <span className="text-[10px] font-mono font-bold uppercase text-[var(--ink-3)] inline-flex items-center gap-1">
+                    {tpl.freeInBrowser ? (
+                      <>
+                        <Cpu className="h-3 w-3" /> {tpl.badge}
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink className="h-3 w-3" /> {tpl.badge}
+                      </>
+                    )}
+                  </span>
+                  <Button
+                    size="sm"
+                    aria-label={`Launch ${tpl.title}`}
+                    onClick={() => setSelectedId(tpl.id)}
+                    className="!h-8 text-xs whitespace-nowrap shrink-0"
+                  >
+                    Open Studio
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
-                <h2 className="headline text-2xl">
-                  Unlock All 13 Multi-File Studios (React + PGlite Postgres + MongoDB + Codespaces)
-                </h2>
-                <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl">
-                  Your Free Starter trial includes single-file Browser Consoles in Playground and Project 1 (Days 1–5). Upgrade to RoleLoop Pro for ₹199/mo to launch multi-file templates &amp; full Sonar Quality audits.
-                </p>
               </div>
-              <div className="flex flex-wrap gap-2 shrink-0">
-                <Link href="/pricing" className="btn btn-primary press text-xs">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Unlock Pro for ₹199/mo
-                </Link>
-                <Link href="/playground" className="btn press bg-[var(--surface)] text-xs">
-                  <Terminal className="h-3.5 w-3.5" />
-                  Use Free Browser Consoles
-                </Link>
-              </div>
-            </div>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>
-                <Database className="h-3.5 w-3.5 inline mr-1" />
-                Live Studio · {activeTemplate.title}
-              </Label>
-              <span className="text-[11px] font-mono text-[var(--ink-2)]">
-                Auto-saves offline in IndexedDB · Zero VM Cost
-              </span>
-            </div>
-            <TemplateStudioRunner template={activeTemplate} />
+            ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </AppShell>
   );
 }
 
 export default function TemplatesPage() {
   return (
-    <Suspense fallback={<ScreenLoaderCard label="Loading VS Code Templates Hub..." />}>
+    <Suspense fallback={<ScreenLoaderCard label="Loading Templates..." />}>
       <TemplatesHubContent />
     </Suspense>
   );

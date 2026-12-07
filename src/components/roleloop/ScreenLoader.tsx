@@ -14,9 +14,9 @@ import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { SessionGuard } from "./SessionGuard";
 
-const MIN_LOADER_DURATION_MS = 220;
-const SAFETY_TIMEOUT_MS = 8000;
-const EXIT_TRANSITION_MS = 180;
+const MIN_LOADER_DURATION_MS = 160;
+const SAFETY_TIMEOUT_MS = 3500;
+const EXIT_TRANSITION_MS = 150;
 
 interface PendingGate {
   label?: string;

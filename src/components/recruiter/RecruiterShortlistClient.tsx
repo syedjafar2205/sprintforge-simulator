@@ -346,6 +346,18 @@ export function RecruiterShortlistClient({
                       {c.guidedInterviewPractice ?? 0}
                     </span>
                   )}
+                  {c.qualityStatus && (
+                    <span
+                      className={`rounded px-2 py-0.5 font-bold ${
+                        c.qualityStatus === "Passed"
+                          ? "bg-[var(--acid)] text-[#111]"
+                          : "bg-[var(--yellow)] text-[#111]"
+                      }`}
+                    >
+                      Quality {c.qualityStatus} · Grade {c.qualityGrade ?? "A"} ·{" "}
+                      {c.qualityCoveragePct ?? 0}% Cov
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] font-bold text-[var(--ink-3)]">

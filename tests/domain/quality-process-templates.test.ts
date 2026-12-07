@@ -1,0 +1,242 @@
+import { describe, expect, it } from "vitest";
+import { Aggregator } from "mingo";
+import { PGlite } from "@electric-sql/pglite";
+import { getUserPlanStatus } from "../../src/domain/plans";
+import {
+  buildGitHubCodespacesUrl,
+  computeProcessStages,
+  createProcessAuditEntry,
+  getProjectWorkspaceFiles,
+} from "../../src/domain/process-tracker";
+import { analyzeCodeQuality } from "../../src/domain/quality-gate";
+import { WORKSPACE_TEMPLATES, getWorkspaceTemplateById } from "../../src/domain/templates";
+import type { User } from "../../src/domain/types";
+
+describe("SonarQube-Style Quality Gate Engine (analyzeCodeQuality)", () => {
+  it("passes clean multi-file starter projects with zero false-positive style noise", () => {
+    const files = getProjectWorkspaceFiles({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "frontend",
+      projectSlug: "shopfast",
+      projectName: "ShopFast Storefront",
+    });
+
+    const report = analyzeCodeQuality(files, {
+      testResults: [
+        { name: "Happy path", passed: true },
+        { name: "Zero stock", passed: true },
+      ],
+    });
+
+    expect(report.status).toBe("Passed");
+    expect(report.securityGrade).toBe("A");
+    expect(report.reliabilityGrade).toBe("A");
+    expect(report.securityIssues).toBe(0);
+    expect(report.reliabilityBugs).toBe(0);
+    expect(report.coveragePct).toBe(100);
+    expect(report.duplicationPct).toBe(0);
+  });
+
+  it("flags SQL injection, eval(), XSS, hardcoded secrets, and invalid JSON", () => {
+    const files = [
+      {
+        path: "backend/unsafe.ts",
+        language: "ts",
+        content: `const apiKey = "sk_live_9876543210secretkey";
+export function run(userId: string, rawJson: string) {
+  const query = "SELECT * FROM users WHERE id = " + userId;
+  const parsed = JSON.parse(rawJson);
+  return eval(query + parsed);
+}`,
+      },
+      {
+        path: "frontend/Card.tsx",
+        language: "tsx",
+        content: `export function Unsafe({ html }: { html: string }) {
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+}`,
+      },
+      {
+        path: "package.json",
+        language: "json",
+        content: `{ "broken": `,
+      },
+    ];
+
+    const report = analyzeCodeQuality(files, {
+      testResults: [{ passed: false }],
+    });
+
+    expect(report.status).toBe("Failed");
+    expect(report.securityIssues).toBeGreaterThanOrEqual(4);
+    expect(report.securityGrade).toBe("E");
+    expect(report.reliabilityBugs).toBeGreaterThanOrEqual(2);
+    expect(report.issues.some((i) => i.rule === "RL-SEC-001")).toBe(true);
+    expect(report.issues.some((i) => i.rule === "RL-SEC-002")).toBe(true);
+    expect(report.issues.some((i) => i.rule === "RL-SEC-003")).toBe(true);
+    expect(report.issues.some((i) => i.rule === "RL-SEC-004")).toBe(true);
+    expect(report.issues.some((i) => i.rule === "RL-REL-001")).toBe(true);
+    expect(report.issues.some((i) => i.rule === "RL-REL-JSON")).toBe(true);
+  });
+
+  it("detects repeated multi-line code blocks and calculates duplication %", () => {
+    const block = `const normalizedItem = input.trim().toLowerCase();\nif (!normalizedItem.startsWith("sku-")) {\n  return { valid: false, reason: "invalid_prefix" };\n}`;
+    const report = analyzeCodeQuality([
+      {
+        path: "backend/a.ts",
+        language: "ts",
+        content: `export function checkA(input: string) {\n${block}\nreturn { valid: true };\n}`,
+      },
+      {
+        path: "backend/b.ts",
+        language: "ts",
+        content: `export function checkB(input: string) {\n${block}\nreturn { valid: true };\n}`,
+      },
+    ]);
+
+    expect(report.duplicationLines).toBeGreaterThanOrEqual(4);
+    expect(report.duplicationPct).toBeGreaterThan(0);
+    expect(report.issues.some((i) => i.rule === "RL-MNT-003")).toBe(true);
+  });
+});
+
+describe("Real SDLC Process Tracker & Project Repo Evolution", () => {
+  it("preserves edited files when loading multi-folder workspace files", () => {
+    const base = getProjectWorkspaceFiles({
+      projectNumber: 2,
+      sprintNumber: 2,
+      roleId: "backend",
+      projectSlug: "cartflow",
+      projectName: "CartFlow API",
+    });
+    expect(base.some((f) => f.path === "README.md")).toBe(true);
+    expect(base.some((f) => f.path === ".devcontainer/devcontainer.json")).toBe(true);
+
+    const edited = base.map((f) =>
+      f.path.startsWith("backend/") ? { ...f, content: "// student edit kept" } : f
+    );
+    const merged = getProjectWorkspaceFiles({
+      projectNumber: 2,
+      sprintNumber: 2,
+      roleId: "backend",
+      projectSlug: "cartflow",
+      projectName: "CartFlow API",
+      savedFiles: edited,
+    });
+    expect(merged.find((f) => f.path.startsWith("backend/"))?.content).toBe(
+      "// student edit kept"
+    );
+  });
+
+  it("tracks all 5 SDLC stages accurately across Quality Gate states", () => {
+    const blockedStages = computeProcessStages({
+      hasStartedNotes: true,
+      hasEditedIde: true,
+      qualityReport: {
+        status: "Failed",
+        analyzedAt: new Date().toISOString(),
+        linesOfCode: 40,
+        securityGrade: "E",
+        reliabilityGrade: "A",
+        maintainabilityGrade: "A",
+        securityIssues: 1,
+        reliabilityBugs: 0,
+        maintainabilitySmells: 0,
+        severityCounts: {
+          security: { h: 1, m: 0, l: 0 },
+          reliability: { h: 0, m: 0, l: 0 },
+          maintainability: { h: 0, m: 0, l: 0 },
+        },
+        securityHotspots: 1,
+        acceptedIssues: 0,
+        coveragePct: 50,
+        linesToCover: 18,
+        duplicationPct: 0,
+        duplicationLines: 0,
+        newIssuesCount: 1,
+        fixedSinceLastRun: 0,
+        issues: [],
+        fileSummaries: [],
+      },
+      allTestsPassed: false,
+      hasPrOrCommit: false,
+      isDayCompleted: false,
+    });
+
+    expect(blockedStages).toHaveLength(5);
+    expect(blockedStages[0].status).toBe("done");
+    expect(blockedStages[2].status).toBe("blocked");
+
+    const audit = createProcessAuditEntry("deliver", "Submitted", "Student", "Verified");
+    expect(audit.stage).toBe("deliver");
+    expect(buildGitHubCodespacesUrl("react-vite-ts")).toContain("github.com/codespaces/new");
+  });
+});
+
+describe("13 VS Code Templates Hub & Genuine In-Browser Engines", () => {
+  it("contains 10 free WASM templates and 3 GitHub Codespaces starters", () => {
+    expect(WORKSPACE_TEMPLATES).toHaveLength(13);
+    expect(WORKSPACE_TEMPLATES.filter((t) => t.freeInBrowser)).toHaveLength(10);
+    expect(WORKSPACE_TEMPLATES.filter((t) => !t.freeInBrowser)).toHaveLength(3);
+  });
+
+  it("executes MongoDB aggregation pipeline cleanly using mingo", () => {
+    const mongoTpl = getWorkspaceTemplateById("mongodb-sandbox")!;
+    const pipeline = JSON.parse(mongoTpl.files[0].content) as Array<Record<string, unknown>>;
+    const rows = new Aggregator(pipeline).run(
+      (mongoTpl.mongoCollectionSeed?.orders ?? []) as Array<Record<string, unknown>>
+    );
+
+    expect(rows[0]).toMatchObject({
+      _id: "Electronics",
+      totalRevenueInr: 7498,
+      orderCount: 2,
+    });
+  });
+
+  it("executes genuine PostgreSQL queries using PGlite WASM", async () => {
+    const pgTpl = getWorkspaceTemplateById("postgresql-studio")!;
+    const pg = new PGlite();
+    const statements = pgTpl.files[0].content
+      .split(";")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    let lastRows: Array<Record<string, unknown>> = [];
+    for (const stmt of statements) {
+      const res = await pg.query<Record<string, unknown>>(stmt);
+      if (res.rows.length > 0) lastRows = res.rows;
+    }
+
+    expect(lastRows.length).toBe(4);
+    expect(lastRows[0]).toMatchObject({ name: "Meera", score: 97 });
+  }, 20_000);
+});
+
+describe("Pricing Plan Matrix for Multi-File Studio & Quality Gate", () => {
+  it("gates Templates Hub & Quality Dashboard in free_trial while unlocking pro & demo", () => {
+    const baseUser: Pick<
+      User,
+      "userType" | "institutionId" | "isSandboxTester" | "isDemoAdvanceEnabled" | "planTier" | "trialEndsAt"
+    > = {
+      userType: "student",
+      institutionId: "inst-open-cohort",
+      isSandboxTester: false,
+      isDemoAdvanceEnabled: false,
+      planTier: "free_trial",
+      trialEndsAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    };
+
+    const trialPlan = getUserPlanStatus(baseUser);
+    expect(trialPlan.canUseMultiFileStudio).toBe(false);
+    expect(trialPlan.canUseQualityDashboard).toBe(false);
+
+    const demoPlan = getUserPlanStatus({ ...baseUser, isDemoAdvanceEnabled: true });
+    expect(demoPlan.canUseMultiFileStudio).toBe(true);
+    expect(demoPlan.canUseQualityDashboard).toBe(true);
+
+    const proPlan = getUserPlanStatus({ ...baseUser, planTier: "pro" });
+    expect(proPlan.canUseMultiFileStudio).toBe(true);
+    expect(proPlan.canUseQualityDashboard).toBe(true);
+  });
+});

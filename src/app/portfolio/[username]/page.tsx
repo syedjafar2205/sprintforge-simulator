@@ -85,6 +85,19 @@ export default async function PortfolioPage({
                     Exams: {portfolio.oaPassedCount}/{OA_CHALLENGES.length}
                   </Mark>
                 )}
+                {portfolio.latestQualityReport && (
+                  <Mark
+                    color={
+                      portfolio.latestQualityReport.status === "Passed"
+                        ? "acid"
+                        : "yellow"
+                    }
+                  >
+                    Quality Gate: {portfolio.latestQualityReport.status} (Sec{" "}
+                    {portfolio.latestQualityReport.securityGrade} ·{" "}
+                    {portfolio.latestQualityReport.coveragePct}% Tested)
+                  </Mark>
+                )}
               </div>
               <h1 className="display text-2xl sm:text-3xl truncate">
                 {portfolio.user.name}

@@ -409,6 +409,8 @@ export interface StudentToolWorkspace {
   playgroundSnippets?: SavedPlaygroundSnippet[];
   oaResults?: OaChallengeResult[];
   interviewBankAttempts?: Record<string, InterviewBankAttempt>;
+  projectRepos?: Record<string, ProjectRepoSnapshot>;
+  latestQualityReport?: QualityGateReport;
   updatedAt: string;
 }
 
@@ -424,3 +426,145 @@ export interface InterviewRequest {
   status: "pending" | "accepted" | "scheduled";
   createdAt: string;
 }
+
+export type IdeFileLanguage =
+  | "sql"
+  | "tsx"
+  | "ts"
+  | "python"
+  | "html"
+  | "json"
+  | "md"
+  | "java";
+
+export interface ProjectRepoFile {
+  path: string;
+  language: IdeFileLanguage;
+  content: string;
+  folder?: string;
+  readOnly?: boolean;
+  updatedAt?: string;
+}
+
+export type QualitySeverity = "blocker" | "high" | "medium" | "low";
+export type QualityCategory = "security" | "reliability" | "maintainability";
+export type QualityGateGrade = "A" | "B" | "C" | "D" | "E";
+
+export interface QualityIssue {
+  id: string;
+  filePath: string;
+  line: number;
+  category: QualityCategory;
+  severity: QualitySeverity;
+  rule: string;
+  title: string;
+  beginnerHint: string;
+  snippet?: string;
+}
+
+export interface QualityGateReport {
+  status: "Passed" | "Failed";
+  analyzedAt: string;
+  linesOfCode: number;
+  securityGrade: QualityGateGrade;
+  reliabilityGrade: QualityGateGrade;
+  maintainabilityGrade: QualityGateGrade;
+  securityIssues: number;
+  reliabilityBugs: number;
+  maintainabilitySmells: number;
+  severityCounts: Record<QualityCategory, { h: number; m: number; l: number }>;
+  securityHotspots: number;
+  acceptedIssues: number;
+  coveragePct: number;
+  linesToCover: number;
+  duplicationPct: number;
+  duplicationLines: number;
+  newIssuesCount: number;
+  fixedSinceLastRun: number;
+  issues: QualityIssue[];
+  fileSummaries: Array<{
+    path: string;
+    lines: number;
+    issues: number;
+    grade: QualityGateGrade;
+  }>;
+}
+
+export type ProcessStageId =
+  | "plan"
+  | "implement"
+  | "quality_gate"
+  | "test_review"
+  | "deliver";
+
+export interface ProcessStageState {
+  id: ProcessStageId;
+  label: string;
+  description: string;
+  status: "done" | "active" | "blocked" | "pending";
+  detail: string;
+  updatedAt?: string;
+}
+
+export interface ProcessAuditEntry {
+  id: string;
+  timestamp: string;
+  stage: ProcessStageId;
+  action: string;
+  actor: string;
+  summary: string;
+  badge?: string;
+}
+
+export interface ProjectRepoSnapshot {
+  projectNumber: number;
+  sprintNumber: number;
+  roleId: RoleId;
+  files: ProjectRepoFile[];
+  updatedAt: string;
+  qualityReport?: QualityGateReport;
+  processStages?: ProcessStageState[];
+  auditLog?: ProcessAuditEntry[];
+}
+
+export type WorkspaceTemplateEngine =
+  | "esbuild-react"
+  | "html-preview"
+  | "node-rest"
+  | "js-worker"
+  | "pyodide-python"
+  | "pyodide-notebook"
+  | "pglite-postgres"
+  | "mingo-mongo"
+  | "java-sandbox"
+  | "playwright-qa"
+  | "codespaces-heavy";
+
+export interface WorkspaceTemplate {
+  id: string;
+  title: string;
+  badge: string;
+  specLabel: string;
+  category: "frontend" | "backend" | "data" | "database" | "testing" | "heavy";
+  engine: WorkspaceTemplateEngine;
+  color: RoleLoopAccent;
+  description: string;
+  shortNote: string;
+  freeInBrowser: boolean;
+  defaultActiveFile: string;
+  files: ProjectRepoFile[];
+  sampleRequests?: Array<{
+    method: "GET" | "POST" | "PATCH" | "DELETE";
+    path: string;
+    body?: string;
+  }>;
+  notebookCells?: Array<{
+    id: string;
+    kind: "markdown" | "code";
+    source: string;
+    expectedOutput?: string;
+  }>;
+  sqlStarterQueries?: string[];
+  mongoCollectionSeed?: Record<string, unknown[]>;
+}
+

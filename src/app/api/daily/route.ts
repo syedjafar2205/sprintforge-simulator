@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { verifyPublicGithubPrUrl } from "../../../domain/github-verify";
 import { ROLE_CATALOG } from "../../../domain/roles";
-import type { CiStatus, RoleId } from "../../../domain/types";
+import type {
+  CiStatus,
+  ProcessAuditEntry,
+  ProcessStageState,
+  ProjectRepoFile,
+  QualityGateReport,
+  RoleId,
+} from "../../../domain/types";
 import {
   checkRateLimit,
   isSafeHttpsUrl,
@@ -17,6 +24,7 @@ import {
   getStudentDailyWorkspace,
   hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
+  saveStudentProjectRepoSnapshot,
   submitStudentDailyTask,
   switchSandboxRole,
 } from "../../../repositories/store";
@@ -76,7 +84,8 @@ export async function POST(request: Request) {
         | "submit"
         | "advance_demo_day"
         | "switch_sandbox_role"
-        | "placement_fast_track";
+        | "placement_fast_track"
+        | "save_repo_snapshot";
       userId?: string;
       taskId?: string;
       subItemId?: string;
@@ -86,7 +95,13 @@ export async function POST(request: Request) {
       preferredTechStack?: string;
       payload?: Record<string, unknown>;
       ciStatus?: CiStatus;
-    }>(request, 65_536);
+      projectNumber?: number;
+      sprintNumber?: number;
+      files?: ProjectRepoFile[];
+      qualityReport?: QualityGateReport;
+      processStages?: ProcessStageState[];
+      auditLog?: ProcessAuditEntry[];
+    }>(request, 131_072);
     if (!parsedReq.ok) {
       return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
     }
@@ -105,6 +120,37 @@ export async function POST(request: Request) {
       const workspace = advanceStudentDemoDay(effectiveUserId);
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
+    }
+
+    if (body.action === "save_repo_snapshot") {
+      const rawFiles = Array.isArray(body.files) ? body.files.slice(0, 16) : [];
+      const cleanFiles: ProjectRepoFile[] = rawFiles
+        .filter((f) => f && typeof f.path === "string" && typeof f.content === "string")
+        .map((f) => ({
+          path: sanitizeText(f.path, 160),
+          language: f.language ?? "ts",
+          content: f.content.slice(0, 20_000),
+          folder: f.folder ? sanitizeText(f.folder, 60) : undefined,
+        }));
+      const projectNum = Math.max(1, Math.min(100, Number(body.projectNumber ?? 1) || 1));
+      const sprintNum = Math.max(1, Math.min(5, Number(body.sprintNumber ?? 1) || 1));
+      const roleId: RoleId =
+        body.roleId && body.roleId in ROLE_CATALOG ? body.roleId : "frontend";
+      const snapshot = saveStudentProjectRepoSnapshot(effectiveUserId, {
+        projectNumber: projectNum,
+        sprintNumber: sprintNum,
+        roleId,
+        files: cleanFiles,
+        qualityReport: body.qualityReport,
+        processStages: Array.isArray(body.processStages)
+          ? body.processStages.slice(0, 6)
+          : undefined,
+        auditLog: Array.isArray(body.auditLog)
+          ? body.auditLog.slice(0, 40)
+          : undefined,
+      });
+      await flushPendingPgWrites();
+      return NextResponse.json({ snapshot });
     }
 
     if (body.action === "placement_fast_track") {

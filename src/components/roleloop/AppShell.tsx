@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, FolderGit2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, Wrench, X } from "lucide-react";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
@@ -24,51 +24,81 @@ export interface AppShellProps {
   children: React.ReactNode;
 }
 
+type NavSection = "HOME" | "MY WORK & REPORTS" | "LEARN & BUILD LABS";
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+  color: string;
+  section: NavSection;
+}
+
 function SidebarNavLinks({
   navItems,
   onNavigate,
 }: {
-  navItems: Array<{ href: string; label: string; icon: React.ElementType; color: string }>;
+  navItems: NavItem[];
   onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
+  const sections: NavSection[] = [
+    "HOME",
+    "MY WORK & REPORTS",
+    "LEARN & BUILD LABS",
+  ];
 
   return (
-    <>
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const isActive =
-          item.href === "/"
-            ? pathname === "/"
-            : item.href === "/workspace?tab=roadmap"
-              ? pathname === "/workspace" && tabParam === "roadmap"
-              : item.href === "/workspace"
-                ? pathname === "/workspace" && tabParam !== "roadmap"
-                : pathname.startsWith(item.href);
+    <div className="space-y-3">
+      {sections.map((sectionName) => {
+        const group = navItems.filter((item) => item.section === sectionName);
+        if (group.length === 0) return null;
         return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => onNavigate(item.href)}
-            className={`press flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-2.5 text-xs font-bold transition-all no-underline ${
-              isActive
-                ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
-                : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)]"
-            }`}
-          >
-            <span
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
-              style={{ backgroundColor: `var(--${item.color})`, color: "#111" }}
-            >
-              <Icon className="h-3.5 w-3.5" />
-            </span>
-            <span>{item.label}</span>
-          </Link>
+          <div key={sectionName} className="space-y-1">
+            <p className="px-2 pt-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+              {sectionName}
+            </p>
+            {group.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : item.href === "/workspace?tab=roadmap"
+                    ? pathname === "/workspace" && tabParam === "roadmap"
+                    : item.href === "/workspace?tab=quality"
+                      ? pathname === "/workspace" && tabParam === "quality"
+                      : item.href === "/workspace"
+                        ? pathname === "/workspace" &&
+                          tabParam !== "roadmap" &&
+                          tabParam !== "quality"
+                        : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => onNavigate(item.href)}
+                  className={`press flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-2 text-xs font-bold transition-all no-underline ${
+                    isActive
+                      ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
+                      : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)]"
+                  }`}
+                >
+                  <span
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
+                    style={{ backgroundColor: `var(--${item.color})`, color: "#111" }}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -166,55 +196,77 @@ export function AppShell({
       ? portfolioUsername
       : savedUser?.githubUsername ?? portfolioUsername;
 
-  const navItems = [
-    { href: "/", label: "Lobby", icon: Layers, color: "yellow" },
+  const navItems: NavItem[] = [
+    { href: "/", label: "Lobby", icon: Layers, color: "yellow", section: "HOME" },
     {
       href: "/workspace",
       label: "My Role Workspace",
       icon: Kanban,
       color: "blue",
+      section: "HOME",
+    },
+    {
+      href: "/workspace?tab=quality",
+      label: "Quality & Process Gate",
+      icon: ShieldCheck,
+      color: "mint",
+      section: "MY WORK & REPORTS",
     },
     {
       href: "/flow",
       label: "Delivery Flow",
       icon: GitBranch,
-      color: "mint",
+      color: "lavender",
+      section: "MY WORK & REPORTS",
     },
     {
       href: "/workspace?tab=roadmap",
       label: "100-Project Roadmap",
       icon: Map,
-      color: "lavender",
-    },
-    {
-      href: "/tools",
-      label: "Company Tools",
-      icon: Wrench,
       color: "orange",
-    },
-    {
-      href: "/learn",
-      label: "Visual Learning Hub",
-      icon: BookOpen,
-      color: "pink",
-    },
-    {
-      href: "/playground",
-      label: "Coding Playground",
-      icon: Code2,
-      color: "cyan",
+      section: "MY WORK & REPORTS",
     },
     {
       href: `/portfolio/${effectivePortfolioUsername}`,
       label: "Verified Portfolio",
       icon: Award,
       color: "acid",
+      section: "MY WORK & REPORTS",
+    },
+    {
+      href: "/templates",
+      label: "VS Code Templates Hub",
+      icon: FolderGit2,
+      color: "acid",
+      section: "LEARN & BUILD LABS",
+    },
+    {
+      href: "/learn",
+      label: "Visual Learning Hub",
+      icon: BookOpen,
+      color: "pink",
+      section: "LEARN & BUILD LABS",
+    },
+    {
+      href: "/playground",
+      label: "Coding Playground",
+      icon: Code2,
+      color: "cyan",
+      section: "LEARN & BUILD LABS",
+    },
+    {
+      href: "/tools",
+      label: "Company Tools",
+      icon: Wrench,
+      color: "blue",
+      section: "LEARN & BUILD LABS",
     },
     {
       href: "/pricing",
       label: "Plans & Pricing",
       icon: Sparkles,
       color: "yellow",
+      section: "LEARN & BUILD LABS",
     },
   ];
   const savedPlanStatus = savedUser ? getUserPlanStatus(savedUser) : null;
@@ -259,8 +311,7 @@ export function AppShell({
           </div>
         </div>
 
-        <nav className="space-y-1" aria-label="Main navigation">
-          <Label className="px-1">Workspace</Label>
+        <nav className="space-y-2" aria-label="Main navigation">
           <Suspense fallback={null}>
             <SidebarNavLinks
               navItems={navItems}

@@ -95,6 +95,11 @@ import type {
   InterviewScoreRecord,
   MentorFeedback,
   ProUpgradeRequest,
+  ProcessAuditEntry,
+  ProcessStageState,
+  ProjectRepoFile,
+  ProjectRepoSnapshot,
+  QualityGateReport,
   RoleId,
   Sprint,
   SprintDemo,
@@ -881,9 +886,11 @@ export function getStudentDailyWorkspace(userId: string) {
   const squadFlowArtifacts = buildSquadFlowArtifacts(state, user, progress);
   const activeGroupId = getPrimaryGroupIdForStudent(userId);
   const activeGroupObj = state.groups.find((g) => g.id === activeGroupId);
+  const toolWorkspace = state.toolWorkspaces?.[userId];
 
   return {
     user,
+    planStatus: getUserPlanStatus(user),
     progress: {
       ...progress,
       tasks: progress.tasks.map(hydrateDailyTaskForDisplay),
@@ -899,6 +906,9 @@ export function getStudentDailyWorkspace(userId: string) {
     activeGroupName: squadFlowArtifacts.groupName ?? activeGroupObj?.name ?? "Open Cohort",
     canChooseRole: Boolean(user.isSandboxTester) || canChooseRoleFreely(progress),
     rolesCoveredCount: Math.min(14, progress.completedProjectsCount + 1),
+    savedProjectRepo:
+      toolWorkspace?.projectRepos?.[String(progress.projectNumber)] ?? null,
+    latestQualityReport: toolWorkspace?.latestQualityReport ?? null,
   };
 }
 
@@ -2154,6 +2164,7 @@ export function getPortfolioByUsername(githubUsername: string) {
     interviewAverageScore,
     oaPassedCount,
     interviewBankStats,
+    latestQualityReport: state.toolWorkspaces?.[user.id]?.latestQualityReport ?? null,
     reliabilityScore,
     verificationHash,
   };
@@ -2548,6 +2559,9 @@ export interface RecruiterShortlistCandidate {
   reliabilityScore: number;
   independentInterviewSolves?: number;
   guidedInterviewPractice?: number;
+  qualityStatus?: "Passed" | "Failed";
+  qualityGrade?: string;
+  qualityCoveragePct?: number;
 }
 
 export function getRecruiterShortlistByCode(code: string): {
@@ -2587,6 +2601,7 @@ export function getRecruiterShortlistByCode(code: string): {
       INTERVIEW_BANK_60,
       state.toolWorkspaces?.[u.id]?.interviewBankAttempts
     );
+    const qualityRep = state.toolWorkspaces?.[u.id]?.latestQualityReport;
     const reliabilityScore = Math.max(
       70,
       Math.min(100, 100 - missedCount * 5)
@@ -2605,6 +2620,9 @@ export function getRecruiterShortlistByCode(code: string): {
       reliabilityScore,
       independentInterviewSolves: bankStats.independentSolves,
       guidedInterviewPractice: bankStats.guidedPracticeSolves,
+      qualityStatus: qualityRep?.status,
+      qualityGrade: qualityRep?.securityGrade,
+      qualityCoveragePct: qualityRep?.coveragePct,
     };
   });
 
@@ -2699,6 +2717,43 @@ export function saveStudentToolWorkspace(
   }
   persistState(state);
   return next;
+}
+
+export function saveStudentProjectRepoSnapshot(
+  userId: string,
+  input: {
+    projectNumber: number;
+    sprintNumber: number;
+    roleId: RoleId;
+    files: ProjectRepoFile[];
+    qualityReport?: QualityGateReport;
+    processStages?: ProcessStageState[];
+    auditLog?: ProcessAuditEntry[];
+  }
+): ProjectRepoSnapshot {
+  const existingWs = getStudentToolWorkspace(userId);
+  const existingRepos = existingWs.projectRepos ?? {};
+  const key = String(input.projectNumber);
+  const prevSnap = existingRepos[key];
+  const mergedAudit = (input.auditLog ?? prevSnap?.auditLog ?? []).slice(0, 40);
+  const snapshot: ProjectRepoSnapshot = {
+    projectNumber: input.projectNumber,
+    sprintNumber: input.sprintNumber,
+    roleId: input.roleId,
+    files: input.files.slice(0, 16),
+    updatedAt: new Date().toISOString(),
+    qualityReport: input.qualityReport ?? prevSnap?.qualityReport,
+    processStages: input.processStages ?? prevSnap?.processStages,
+    auditLog: mergedAudit,
+  };
+  saveStudentToolWorkspace(userId, {
+    projectRepos: {
+      ...existingRepos,
+      [key]: snapshot,
+    },
+    ...(snapshot.qualityReport ? { latestQualityReport: snapshot.qualityReport } : {}),
+  });
+  return snapshot;
 }
 
 export function appendStudentSqlStatements(userId: string, newSql: string[]): string[] {

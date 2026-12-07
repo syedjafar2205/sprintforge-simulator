@@ -8,7 +8,9 @@ import {
   Award,
   BookOpen,
   Building2,
+  CheckCircle2,
   Code2,
+  FolderGit2,
   GitBranch,
   GraduationCap,
   KeyRound,
@@ -16,6 +18,8 @@ import {
   Loader2,
   LogOut,
   Plus,
+  ShieldCheck,
+  Sparkles,
   UserCheck,
   Users,
   Wrench,
@@ -34,7 +38,7 @@ import {
   ThemeToggle,
 } from "../components/roleloop/ui";
 import { ROLE_CATALOG } from "../domain/roles";
-import type { Group, Institution, RoleId, User } from "../domain/types";
+import type { Group, Institution, QualityGateReport, RoleId, User } from "../domain/types";
 
 export default function LobbyPage() {
   const router = useRouter();
@@ -136,6 +140,7 @@ export default function LobbyPage() {
     prStatus: string;
     sqlCount: number;
     sentryResolved: boolean;
+    qualityReport: QualityGateReport | null;
   } | null>(null);
   const [startTab, setStartTab] = useState<"open" | "invite" | "create">("open");
   const [inviteCode, setInviteCode] = useState("VIT-SQ1");
@@ -225,6 +230,7 @@ export default function LobbyPage() {
             projectTrack?: { displayName: string; coreLearning?: string };
             canChooseRole?: boolean;
             rolesCoveredCount?: number;
+            latestQualityReport?: QualityGateReport | null;
             dailyState?: {
               currentCalendarDay: number;
               completedTasks?: Array<{ id: string }>;
@@ -264,6 +270,7 @@ export default function LobbyPage() {
                   : "In Review",
               sqlCount: toolSnap.sqlStatements?.length ?? 0,
               sentryResolved: Boolean(toolSnap.sentryResolved),
+              qualityReport: d.latestQualityReport ?? null,
             });
           }
         }
@@ -1773,8 +1780,8 @@ export default function LobbyPage() {
       }
     >
       <div className="space-y-8">
-        {/* Clean Hero */}
-        <Card variant="accent" accentColor="yellow" className="p-6 lg:p-8">
+        {/* Clean Hero + Recruiter Proof Engine Spotlight */}
+        <Card variant="accent" accentColor="yellow" className="p-6 lg:p-8 space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
               <div className="flex flex-wrap gap-2">
@@ -1787,6 +1794,10 @@ export default function LobbyPage() {
                   </Mark>
                 )}
                 <Mark color="acid">100 Projects · 14-Role Rotation</Mark>
+                <Mark color="mint">
+                  <ShieldCheck className="h-3 w-3 mr-1 inline" />
+                  VS Code IDE + Sonar Quality Gate
+                </Mark>
               </div>
               <h1 className="display text-3xl sm:text-4xl">
                 {showSquadSwitcher
@@ -1796,7 +1807,7 @@ export default function LobbyPage() {
               <p className="text-sm font-medium text-[var(--ink-2)]">
                 {showSquadSwitcher
                   ? "Join a college squad with an invite code or jump into an open team—every sprint builds your verified Proof-of-Work portfolio."
-                  : "Your squad and role are auto-assigned for Projects 1–14 so you master every company role without switching. Open your workspace to start today's guided tasks."}
+                  : "Ship real sprint tickets inside our multi-file VS Code studio, pass Sonar-style Quality Gate checks & 5-stage Process Tracking, and earn verified recruiter proof."}
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-2.5 shrink-0 w-full lg:w-auto">
@@ -1808,106 +1819,228 @@ export default function LobbyPage() {
                 <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
               <Link
-                href="/learn"
+                href="/templates"
                 className="btn btn-lg press bg-[var(--surface)] justify-center"
               >
-                Zero-to-Hero Academy
+                <FolderGit2 className="h-4 w-4 shrink-0" />
+                13 Project Templates
+              </Link>
+              <Link
+                href="/learn"
+                className="btn btn-lg press bg-[var(--surface)] justify-center sm:col-span-2 lg:col-span-1"
+              >
+                Visual Academy
               </Link>
             </div>
           </div>
+
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="h-4 w-4 shrink-0 text-[var(--ink)]" />
+              <p className="font-bold text-[var(--ink)] truncate sm:whitespace-normal">
+                Recruiter Proof Spotlight: Every VS Code commit, Quality Gate scan &amp; 5-Stage SDLC milestone syncs automatically to{" "}
+                <span className="underline">@{currentUser.githubUsername}</span>&apos;s public proof page.
+              </p>
+            </div>
+            <Link
+              href={`/portfolio/${currentUser.githubUsername}`}
+              className="btn press !h-8 !px-3 text-[11px] shrink-0 whitespace-nowrap"
+            >
+              View Public Proof &rarr;
+            </Link>
+          </div>
         </Card>
 
-        {/* Command Center Telemetry & Company Workbench Hub (Relocated cleanly from /workspace) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label>Active Sprint</Label>
-              <Mark color="yellow" className="!text-[10px]">
-                Day {lobbyStats?.currentCalendarDay ?? 1}/14
-              </Mark>
-            </div>
-            <p className="headline text-lg">
-              Project {lobbyStats?.projectNumber ?? 1}/100 · Sprint {lobbyStats?.sprintNumber ?? 1}/5
-            </p>
-            {lobbyStats?.coreLearning && (
-              <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug line-clamp-2">
-                <strong className="text-[var(--ink)]">Core Learning:</strong>{" "}
-                {lobbyStats.coreLearning}
+        {/* 3 Crisp Telemetry Cards + Code Quality Gate Link */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card className="p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Active Sprint</Label>
+                <Mark color="yellow" className="!text-[10px] whitespace-nowrap">
+                  Day {lobbyStats?.currentCalendarDay ?? 1}/14
+                </Mark>
+              </div>
+              <p className="headline text-lg">
+                Project {lobbyStats?.projectNumber ?? 1}/100 · Sprint {lobbyStats?.sprintNumber ?? 1}/5
               </p>
-            )}
-            <p className="text-xs text-[var(--ink-2)]">
-              Roles Mastered: <strong>{lobbyStats?.rolesCoveredCount ?? 1} / 14</strong> · Days Completed:{" "}
-              <strong>
-                {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 10}
-              </strong>
-            </p>
-            <Link href="/workspace?tab=roadmap" className="btn press !h-8 w-full text-xs">
-              <Layers className="h-3.5 w-3.5" />
-              100-Project Roadmap
-            </Link>
-          </Card>
-
-          <Card className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label>Today&apos;s Work</Label>
-              <Mark color={lobbyStats?.todayDone ? "acid" : "blue"} className="!text-[10px]">
-                {lobbyStats?.todayDone ? "Done ✓" : "Active"}
-              </Mark>
-            </div>
-            <p className="headline text-base leading-snug line-clamp-2">
-              {lobbyStats?.todayTitle ?? "Open your workspace to inspect today's ticket"}
-            </p>
-            {(lobbyStats?.missedCount ?? 0) > 0 && (
-              <p className="text-[11px] font-bold text-[var(--warning)]">
-                {lobbyStats!.missedCount} past open day(s) ready to catch up.
+              <p className="text-xs font-bold text-[var(--ink)] line-clamp-2">
+                {lobbyStats?.todayTitle ?? "Open your workspace to inspect today's ticket"}
               </p>
-            )}
-            <Link href="/workspace" className="btn press btn-primary !h-8 w-full text-xs">
-              Work on Today&apos;s Ticket &rarr;
-            </Link>
-          </Card>
-
-          <Card className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label>Company Tools</Label>
-              <Wrench className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <p className="text-[11px] text-[var(--ink-2)] whitespace-nowrap">
+                Roles: <strong>{lobbyStats?.rolesCoveredCount ?? 1}/14</strong> · Days Done:{" "}
+                <strong>
+                  {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 10}
+                </strong>
+              </p>
             </div>
-            <div className="text-[11px] font-mono text-[var(--ink-2)] space-y-0.5">
-              <p>Jira Board: <strong>{lobbyStats?.jiraCol ?? "IN PROGRESS"}</strong></p>
-              <p>GitHub PR: <strong>{lobbyStats?.prStatus ?? "In Review"}</strong> · SQL: <strong>{lobbyStats?.sqlCount ?? 0}</strong></p>
-              <p>Sentry Alerts: <strong>{lobbyStats?.sentryResolved ? "Resolved ✓" : "Watching"}</strong></p>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-              <Link href="/tools?tool=jira" className="btn press !h-7 text-[10.5px]">Jira Board</Link>
-              <Link href="/tools?tool=github" className="btn press !h-7 text-[10.5px]">GitHub PRs</Link>
-              <Link href="/tools?tool=db" className="btn press !h-7 text-[10.5px]">SQL Database</Link>
-              <Link href="/tools?tool=postman" className="btn press !h-7 text-[10.5px]">API Tester</Link>
-            </div>
-          </Card>
-
-          <Card className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label>Practice &amp; Proof</Label>
-              <Award className="h-3.5 w-3.5 text-[var(--success)]" />
-            </div>
-            <p className="text-xs text-[var(--ink-2)] leading-snug">
-              Test Java/Python/SQL code, see how all 14 IT roles connect, or share your verified portfolio.
-            </p>
-            <div className="grid grid-cols-1 gap-1.5">
-              <Link href="/playground" className="btn press !h-7 text-[11px]">
-                <Code2 className="h-3.5 w-3.5" />
-                Open Coding Playground
+            <div className="grid grid-cols-2 gap-1.5">
+              <Link href="/workspace" className="btn press btn-primary !h-8 text-xs whitespace-nowrap">
+                Today&apos;s Ticket &rarr;
               </Link>
+              <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs whitespace-nowrap">
+                <Layers className="h-3.5 w-3.5" />
+                100 Projects
+              </Link>
+            </div>
+          </Card>
+
+          <Card className="p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Code Quality Gate</Label>
+                <Mark
+                  color={
+                    lobbyStats?.qualityReport?.status === "Failed"
+                      ? "coral"
+                      : "acid"
+                  }
+                  className="!text-[10px] whitespace-nowrap"
+                >
+                  {lobbyStats?.qualityReport
+                    ? `${lobbyStats.qualityReport.status} ✓`
+                    : "Sonar Ready"}
+                </Mark>
+              </div>
+              <p className="headline text-lg">
+                {lobbyStats?.qualityReport
+                  ? `Sec ${lobbyStats.qualityReport.securityGrade} · Rel ${lobbyStats.qualityReport.reliabilityGrade} · ${lobbyStats.qualityReport.coveragePct}% Tested`
+                  : "Zero-Cost Code Audit + SDLC"}
+              </p>
+              <div className="flex flex-wrap gap-1.5 text-[10.5px] font-mono">
+                <span className="rounded bg-[var(--paper-2)] px-2 py-0.5 whitespace-nowrap">
+                  Security Issues: {lobbyStats?.qualityReport?.securityIssues ?? 0}
+                </span>
+                <span className="rounded bg-[var(--paper-2)] px-2 py-0.5 whitespace-nowrap">
+                  Duplications: {lobbyStats?.qualityReport?.duplicationPct ?? 0}%
+                </span>
+                <span className="rounded bg-[var(--paper-2)] px-2 py-0.5 whitespace-nowrap">
+                  Jira: {lobbyStats?.jiraCol ?? "IN PROGRESS"}
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
               <Link
-                href={`/portfolio/${currentUser.githubUsername}`}
-                className="btn press !h-7 text-[11px]"
+                href="/workspace?tab=quality"
+                className="btn press btn-primary !h-8 text-xs whitespace-nowrap"
               >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Quality Gate
+              </Link>
+              <Link href="/tools" className="btn press !h-8 text-xs whitespace-nowrap">
+                <Wrench className="h-3.5 w-3.5" />
+                Company Tools
+              </Link>
+            </div>
+          </Card>
+
+          <Card className="p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Coding Exams &amp; Qs</Label>
+                <Mark color="cyan" className="!text-[10px] whitespace-nowrap">
+                  120 Qs · 40 Exams
+                </Mark>
+              </div>
+              <p className="headline text-lg">
+                414 Visual Lessons · 12 Tracks
+              </p>
+              <p className="text-xs text-[var(--ink-2)] leading-snug">
+                Step-by-step animated DSA, SQL, System Design guides plus live multi-language coding playground &amp; OA exams.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Link href="/learn" className="btn press btn-primary !h-8 text-xs whitespace-nowrap">
                 <BookOpen className="h-3.5 w-3.5" />
-                Open Verified Portfolio
+                Open Visual Hub
+              </Link>
+              <Link href="/playground" className="btn press !h-8 text-xs whitespace-nowrap">
+                <Code2 className="h-3.5 w-3.5" />
+                Playground
               </Link>
             </div>
           </Card>
         </div>
+
+        {/* 3-Column Role & Skill Roadmaps (RoleLoop Clean Style) */}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <Label>Role &amp; Skill Roadmaps</Label>
+              <h2 className="headline text-xl mt-0.5">
+                Choose Your Sprint Focus or Launch a Browser IDE Studio
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <Link href="/tools?tool=jira" className="btn press !h-7 px-2.5 text-[11px]">Jira</Link>
+              <Link href="/tools?tool=github" className="btn press !h-7 px-2.5 text-[11px]">GitHub PRs</Link>
+              <Link href="/tools?tool=db" className="btn press !h-7 px-2.5 text-[11px]">SQL Studio</Link>
+              <Link href="/tools?tool=postman" className="btn press !h-7 px-2.5 text-[11px]">API Tester</Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card variant="flat" className="p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Mark color="pink" className="!text-[10px]">Track 01 · Frontend &amp; UI</Mark>
+                  <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)] whitespace-nowrap">
+                    esbuild-wasm
+                  </span>
+                </div>
+                <h3 className="headline text-base">UI &amp; Frontend Developer</h3>
+                <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                  Build responsive TSX &amp; Tailwind components with instant Mobile 360px / Desktop split preview in-browser.
+                </p>
+              </div>
+              <Link
+                href="/templates?template=react-vite-ts"
+                className="btn press !h-8 text-xs justify-between"
+              >
+                Launch React + Vite Studio
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Card>
+
+            <Card variant="flat" className="p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Mark color="cyan" className="!text-[10px]">Track 02 · DSA &amp; OA Exams</Mark>
+                  <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)] whitespace-nowrap">
+                    120 Qs · 40 Exams
+                  </span>
+                </div>
+                <h3 className="headline text-base">Placement Readiness &amp; DSA</h3>
+                <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                  Master Java, Python, JavaScript, SQL, and System Design with animated traces and independent interview proof.
+                </p>
+              </div>
+              <Link href="/learn" className="btn press !h-8 text-xs justify-between">
+                Start Visual Prep &amp; Exams
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Card>
+
+            <Card variant="flat" className="p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Mark color="acid" className="!text-[10px]">Track 03 · Full SDLC</Mark>
+                  <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)] whitespace-nowrap">
+                    100 Projects · 5 Stages
+                  </span>
+                </div>
+                <h3 className="headline text-base">Real Company Sprints &amp; Quality</h3>
+                <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                  Work across 14 roles with 5-stage process tracking, IndexedDB offline editing, Sonar Quality Gate &amp; GitHub Codespaces export.
+                </p>
+              </div>
+              <Link href="/workspace" className="btn btn-primary press !h-8 text-xs justify-between">
+                Open Company Workspace
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              </Link>
+            </Card>
+          </div>
+        </section>
 
         {/* Auto-Assigned Squad Banner (after Student Registration) */}
         {assignedInfo && (

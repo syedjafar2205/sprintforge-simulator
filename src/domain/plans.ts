@@ -54,6 +54,8 @@ export interface UserPlanStatus {
   canUseVisualHub: boolean;
   canUseExamsAndQuestions: boolean;
   canAccessAllProjects: boolean;
+  canUseMultiFileStudio: boolean;
+  canUseQualityDashboard: boolean;
   trialDaysLeft: number;
   trialExpired: boolean;
   trialEndsAt?: string;
@@ -74,6 +76,8 @@ export function getUserPlanStatus(
       canUseVisualHub: false,
       canUseExamsAndQuestions: false,
       canAccessAllProjects: false,
+      canUseMultiFileStudio: false,
+      canUseQualityDashboard: false,
       trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
       trialExpired: false,
       badgeLabel: "Free Starter (5 Days)",
@@ -87,6 +91,8 @@ export function getUserPlanStatus(
       canUseVisualHub: true,
       canUseExamsAndQuestions: true,
       canAccessAllProjects: true,
+      canUseMultiFileStudio: true,
+      canUseQualityDashboard: true,
       trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
       trialExpired: false,
       badgeLabel: "Demo Full Preview",
@@ -105,6 +111,8 @@ export function getUserPlanStatus(
       canUseVisualHub: true,
       canUseExamsAndQuestions: true,
       canAccessAllProjects: true,
+      canUseMultiFileStudio: true,
+      canUseQualityDashboard: true,
       trialDaysLeft: 0,
       trialExpired: false,
       badgeLabel: user.planTier === "pro" ? "Pro · ₹199/mo" : "Campus License",
@@ -122,6 +130,8 @@ export function getUserPlanStatus(
       canUseVisualHub: false,
       canUseExamsAndQuestions: false,
       canAccessAllProjects: false,
+      canUseMultiFileStudio: false,
+      canUseQualityDashboard: false,
       trialDaysLeft,
       trialExpired,
       trialEndsAt: user.trialEndsAt,
@@ -137,6 +147,8 @@ export function getUserPlanStatus(
     canUseVisualHub: true,
     canUseExamsAndQuestions: true,
     canAccessAllProjects: true,
+    canUseMultiFileStudio: true,
+    canUseQualityDashboard: true,
     trialDaysLeft: 0,
     trialExpired: false,
     badgeLabel: "Active Access",

@@ -58,6 +58,8 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
+  await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
+  await expect(page.locator("aside")).toContainText("LEARN & BUILD LABS");
 
   // 14-Day Sprint Calendar: unlocked days selectable & switch view cleanly
   const d1Btn = page.getByRole("button", { name: "D1", exact: true });
@@ -141,6 +143,13 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: "Squad Chat" }).click();
   await expect(page.locator("body")).toContainText("Teammate Code & Task Reviews");
 
+  // Quality & Process Gate Tab + Process Tracking (while still on /workspace)
+  await page.getByRole("button", { name: /2\. Quality & Process/i }).click();
+  await expect(page.locator("body")).toContainText("End-to-End Engineering Lifecycle");
+  await expect(page.locator("body")).toContainText("Maintainability");
+  await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
+  await expect(page.locator("body")).toContainText("RoleLoop VS Code Studio");
+
   // Flow visual blueprint
   await page.goto("/flow");
   await expect(page.locator("body")).toContainText("Visual SDLC Architecture Blueprint");
@@ -170,13 +179,21 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
+  // VS Code Templates Hub (13 Templates + real mingo MongoDB WASM/JS pipeline execution)
+  await page.goto("/templates");
+  await expect(page.locator("body")).toContainText("13 Instant Project Templates");
+  await page.getByRole("button", { name: /Launch MongoDB NoSQL Sandbox/i }).click();
+  await page.getByRole("button", { name: /Run Pipeline/i }).click();
+  await expect(page.locator("body")).toContainText("Electronics");
+  await expect(page.locator("body")).toContainText("7498");
+
   // Responsive overflow & Dark/Light check across Tablet (768px) and Mobile (375px)
   for (const vp of [
     { width: 768, height: 1024 },
     { width: 375, height: 812 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/workspace", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
+    for (const route of ["/workspace", "/workspace?tab=quality", "/templates", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
       const hasOverflow = await page.evaluate(
@@ -225,6 +242,8 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
+  await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
+  await expect(page.locator("aside")).toContainText("LEARN & BUILD LABS");
 
   // Brand-new student has D1 enabled, D2/D3 strictly locked, and Expected Result submission passes!
   await expect(page.getByRole("button", { name: "D1", exact: true })).toBeEnabled();
@@ -239,7 +258,9 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
   await expect(page.locator("body")).toContainText(/1\/10 done/i);
 
-  // Free Starter (5-Day Free Access) gates Visual Learning Hub & Coding Exams to Pro while keeping Browser IDE free!
+  // Free Starter (5-Day Free Access) gates Visual Learning Hub, Coding Exams & Multi-File Templates Hub to Pro while keeping Browser IDE free!
+  await page.goto("/templates");
+  await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
   await page.goto("/learn");
   await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
   await expect(page.locator("body")).toContainText(/199\/mo/i);

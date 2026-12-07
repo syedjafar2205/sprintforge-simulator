@@ -11,7 +11,10 @@ import {
   Copy,
   FastForward,
   Lock,
+  Maximize2,
+  Minimize2,
   Send,
+  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -20,10 +23,14 @@ import { ScreenLoaderCard, useScreenReady } from "../../components/roleloop/Scre
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
 import { runHiddenUnitTestsAsync } from "../../domain/code-runner";
+import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
+import { computeProcessStages, getProjectWorkspaceFiles } from "../../domain/process-tracker";
+import { analyzeCodeQuality } from "../../domain/quality-gate";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
 import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
 import { PeerReviewsCard } from "../../components/workspace/PeerReviewsCard";
 import { PlacementFastTrackCard } from "../../components/workspace/PlacementFastTrackCard";
+import { QualityGatePanel } from "../../components/workspace/QualityGatePanel";
 import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
 import { StandupPanel } from "../../components/workspace/StandupPanel";
 import {
@@ -33,6 +40,10 @@ import {
 } from "../../components/workspace/SuperHintModal";
 import type {
   DailyTask,
+  ProcessAuditEntry,
+  ProjectRepoFile,
+  ProjectRepoSnapshot,
+  QualityGateReport,
   RoleDefinition,
   RoleId,
   Standup,
@@ -97,6 +108,9 @@ interface DailyWorkspacePayload {
   activeGroupName?: string;
   canChooseRole: boolean;
   rolesCoveredCount: number;
+  planStatus?: UserPlanStatus;
+  savedProjectRepo?: ProjectRepoSnapshot | null;
+  latestQualityReport?: QualityGateReport | null;
 }
 
 function getPrimaryToolForRole(roleId: RoleId): string {
@@ -143,7 +157,8 @@ function StrictRoleDailyWorkspaceContent() {
     tabParam === "roadmap" ||
     tabParam === "standups" ||
     tabParam === "chat" ||
-    tabParam === "interview"
+    tabParam === "interview" ||
+    tabParam === "quality"
       ? tabParam
       : "daily";
   const [data, setData] = useState<DailyWorkspacePayload | null>(null);
@@ -170,9 +185,14 @@ function StrictRoleDailyWorkspaceContent() {
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [copiedExpected, setCopiedExpected] = useState(false);
   const [showInlinePreview, setShowInlinePreview] = useState(true);
+  const [fullIdeMode, setFullIdeMode] = useState(false);
+  const [mobilePane, setMobilePane] = useState<"all" | "ticket" | "ide" | "quality">("all");
+  const [liveQualityReport, setLiveQualityReport] = useState<QualityGateReport | null>(null);
+  const [liveRepoFiles, setLiveRepoFiles] = useState<ProjectRepoFile[]>([]);
+  const [liveAuditLog, setLiveAuditLog] = useState<ProcessAuditEntry[]>([]);
   const [busy, setBusy] = useState(false);
   const [viewTab, setViewTab] = useState<
-    "daily" | "standups" | "chat" | "interview" | "roadmap"
+    "daily" | "standups" | "chat" | "interview" | "roadmap" | "quality"
   >(initialTab);
   const [standups, setStandups] = useState<Standup[]>([]);
   const [squadSubtasks, setSquadSubtasks] = useState<Subtask[]>([]);
@@ -191,7 +211,8 @@ function StrictRoleDailyWorkspaceContent() {
       t === "roadmap" ||
       t === "standups" ||
       t === "chat" ||
-      t === "interview"
+      t === "interview" ||
+      t === "quality"
     ) {
       setViewTab(t);
     } else {
@@ -580,9 +601,9 @@ function StrictRoleDailyWorkspaceContent() {
               />
             )}
 
-            {/* Sticky 4-Tab Workspace Mode Dock (pinned beneath 56px navbar on Mobile, Tablet & Desktop) */}
+            {/* Sticky 5-Tab Workspace Mode Dock (pinned beneath 56px navbar on Mobile, Tablet & Desktop) */}
             <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 pt-1.5 pb-1.5 sm:pt-2 sm:pb-2 bg-[var(--paper)]">
-              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
                 <Button
                   size="sm"
                   variant={viewTab === "daily" ? "primary" : "default"}
@@ -592,7 +613,19 @@ function StrictRoleDailyWorkspaceContent() {
                     router.replace("/workspace", { scroll: false });
                   }}
                 >
-                  Daily Work
+                  1. Daily Work
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewTab === "quality" ? "primary" : "default"}
+                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
+                  onClick={() => {
+                    setViewTab("quality");
+                    router.replace("/workspace?tab=quality", { scroll: false });
+                  }}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  2. Quality &amp; Process
                 </Button>
                 <Button
                   size="sm"
@@ -619,7 +652,7 @@ function StrictRoleDailyWorkspaceContent() {
                 <Button
                   size="sm"
                   variant={viewTab === "interview" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap"
+                  className="w-full justify-center !h-8 sm:!h-9 text-[11px] sm:text-xs whitespace-nowrap col-span-2 sm:col-span-1"
                   onClick={() => {
                     setViewTab("interview");
                     router.replace("/workspace?tab=interview", { scroll: false });
@@ -685,7 +718,73 @@ function StrictRoleDailyWorkspaceContent() {
           </>
         )}
 
-        {viewTab === "standups" ? (
+        {viewTab === "quality" ? (
+          (() => {
+            const effectivePlan = data.planStatus ?? getUserPlanStatus(user);
+            const fallbackFiles =
+              liveRepoFiles.length > 0
+                ? liveRepoFiles
+                : data.savedProjectRepo?.files ??
+                  getProjectWorkspaceFiles({
+                    projectNumber: progress.projectNumber,
+                    sprintNumber: progress.sprintNumber,
+                    roleId: progress.roleId,
+                    projectSlug: projectTrack.id,
+                    projectName: projectTrack.name,
+                  });
+            const effectiveReport =
+              liveQualityReport ??
+              data.savedProjectRepo?.qualityReport ??
+              data.latestQualityReport ??
+              analyzeCodeQuality(fallbackFiles);
+            const effectiveStages = computeProcessStages({
+              hasStartedNotes: notes.trim().length > 10,
+              hasEditedIde: liveRepoFiles.length > 0 || ideSyncCount > 0,
+              qualityReport: effectiveReport,
+              allTestsPassed: Boolean(ideTestStatus?.allPassed),
+              hasPrOrCommit: Boolean(primarySubItem?.submittedPayload?.prUrl),
+              isDayCompleted: selectedTask?.status === "completed",
+            });
+            const effectiveAudit =
+              liveAuditLog.length > 0
+                ? liveAuditLog
+                : data.savedProjectRepo?.auditLog ?? [];
+            return (
+              <QualityGatePanel
+                report={effectiveReport}
+                stages={effectiveStages}
+                auditLog={effectiveAudit}
+                projectNumber={progress.projectNumber}
+                sprintNumber={progress.sprintNumber}
+                roleName={roleDef.name}
+                canViewFullGate={effectivePlan.canUseQualityDashboard}
+                onRescan={() => {
+                  const re = analyzeCodeQuality(fallbackFiles);
+                  setLiveQualityReport(re);
+                  void fetch("/api/daily", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "save_repo_snapshot",
+                      projectNumber: progress.projectNumber,
+                      sprintNumber: progress.sprintNumber,
+                      roleId: progress.roleId,
+                      files: fallbackFiles,
+                      qualityReport: re,
+                      processStages: effectiveStages,
+                      auditLog: effectiveAudit,
+                    }),
+                  });
+                }}
+                onOpenFileInIde={() => {
+                  setViewTab("daily");
+                  setFullIdeMode(true);
+                  router.replace("/workspace", { scroll: false });
+                }}
+              />
+            );
+          })()
+        ) : viewTab === "standups" ? (
           <StandupPanel
             groupId={activeGroupId}
             groupName={data.activeGroupName ?? "Your Team"}
@@ -1149,9 +1248,99 @@ function StrictRoleDailyWorkspaceContent() {
                 </div>
               </div>
 
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                {/* 5-Stage Slim Real Process Rail */}
+                {(() => {
+                  const stages = computeProcessStages({
+                    hasStartedNotes: notes.trim().length > 10,
+                    hasEditedIde: ideSyncCount > 0 || liveAuditLog.length > 0,
+                    qualityReport: liveQualityReport ?? data.latestQualityReport,
+                    allTestsPassed: Boolean(ideTestStatus?.allPassed),
+                    hasPrOrCommit: false,
+                    isDayCompleted: selectedTask.status === "completed",
+                  });
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                      {stages.map((st, idx) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => {
+                            setViewTab("quality");
+                            router.replace("/workspace?tab=quality", { scroll: false });
+                          }}
+                          className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-0.5 font-extrabold transition-transform hover:-translate-y-0.5 ${
+                            st.status === "done"
+                              ? "bg-[var(--acid)] text-[#111]"
+                              : st.status === "blocked"
+                                ? "bg-[var(--coral)] text-[#111]"
+                                : st.status === "active"
+                                  ? "bg-[var(--yellow)] text-[#111]"
+                                  : "bg-[var(--paper-2)] text-[var(--ink-2)]"
+                          }`}
+                        >
+                          {idx + 1}. {st.label}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Mobile Focus Switcher */}
+                  <div className="flex lg:hidden gap-1">
+                    {(
+                      [
+                        { id: "all", label: "All" },
+                        { id: "ticket", label: "Ticket" },
+                        { id: "ide", label: "VS Code IDE" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMobilePane(m.id)}
+                        className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-1 text-[10px] font-extrabold ${
+                          mobilePane === m.id
+                            ? "bg-[var(--yellow)] text-[#111]"
+                            : "bg-[var(--surface)] text-[var(--ink)]"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  {showCodeOrSqlEditor && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={fullIdeMode ? "primary" : "default"}
+                      onClick={() => setFullIdeMode((v) => !v)}
+                      className="hidden lg:inline-flex !h-8 !px-2.5 text-[11px]"
+                    >
+                      {fullIdeMode ? (
+                        <>
+                          <Minimize2 className="h-3.5 w-3.5" />
+                          Split Ticket + IDE
+                        </>
+                      ) : (
+                        <>
+                          <Maximize2 className="h-3.5 w-3.5" />
+                          Full IDE Mode
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </div>
+
               {/* Side-by-Side Split: Visual Preview + 4 Bullets (Left) | Code / Solution Editor (Right) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                <div className="lg:col-span-5 space-y-3 min-w-0 lg:sticky lg:top-[72px]">
+                <div
+                  className={`${
+                    fullIdeMode ? "lg:col-span-12 lg:order-2" : "lg:col-span-5 lg:sticky lg:top-[72px]"
+                  } ${mobilePane === "ide" ? "hidden lg:block" : "block"} space-y-3 min-w-0`}
+                >
                   {showInlinePreview && (
                     <ExpectedOutcomeAnimation
                       family={getAnimFamily(progress.roleId)}
@@ -1175,7 +1364,11 @@ function StrictRoleDailyWorkspaceContent() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-7 space-y-3 min-w-0">
+                <div
+                  className={`${
+                    fullIdeMode ? "lg:col-span-12 lg:order-1" : "lg:col-span-7"
+                  } ${mobilePane === "ticket" ? "hidden lg:block" : "block"} space-y-3 min-w-0`}
+                >
                   {/* Expected Result Evaluation Feedback (No % Score) */}
                   {evalResult && !evalResult.passed && (
                     <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
@@ -1266,8 +1459,12 @@ function StrictRoleDailyWorkspaceContent() {
                           editorId="daily-notes"
                           roleId={progress.roleId}
                           projectSlug={projectTrack.id}
+                          projectNumber={progress.projectNumber}
+                          sprintNumber={progress.sprintNumber}
+                          projectName={projectTrack.name}
+                          initialSavedFiles={data.savedProjectRepo?.files}
                           taskKey={selectedTask.id}
-                          compactFileTabs
+                          compactFileTabs={!fullIdeMode}
                           onActiveCodeChange={(ideCode) => {
                             setNotes(ideCode);
                             setTypedChars((t) => t + 1);
@@ -1275,6 +1472,39 @@ function StrictRoleDailyWorkspaceContent() {
                           onTestsUpdated={(allPassed, summary) => {
                             setIdeSyncCount((c) => c + 1);
                             setIdeTestStatus({ allPassed, summary });
+                          }}
+                          onQualityUpdated={(report, repoFiles, auditEntries) => {
+                            setLiveQualityReport(report);
+                            setLiveRepoFiles(repoFiles);
+                            setLiveAuditLog(auditEntries);
+                          }}
+                          onSnapshotPersist={({ files: snapFiles, qualityReport, auditLog: snapAudit }) => {
+                            const stages = computeProcessStages({
+                              hasStartedNotes: notes.trim().length > 10,
+                              hasEditedIde: true,
+                              qualityReport,
+                              allTestsPassed: Boolean(ideTestStatus?.allPassed),
+                              hasPrOrCommit: false,
+                              isDayCompleted: selectedTask.status === "completed",
+                            });
+                            void fetch("/api/daily", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "save_repo_snapshot",
+                                projectNumber: progress.projectNumber,
+                                sprintNumber: progress.sprintNumber,
+                                roleId: progress.roleId,
+                                files: snapFiles,
+                                qualityReport,
+                                processStages: stages,
+                                auditLog: snapAudit,
+                              }),
+                            });
+                          }}
+                          onOpenQualityTab={() => {
+                            setViewTab("quality");
+                            router.replace("/workspace?tab=quality", { scroll: false });
                           }}
                         />
                       ) : (

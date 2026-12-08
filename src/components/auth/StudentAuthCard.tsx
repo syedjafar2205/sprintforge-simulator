@@ -254,7 +254,7 @@ export function StudentAuthCard({
         ? "Connecting to Google OAuth..."
         : "Connecting to GitHub OAuth..."
     );
-    window.location.href = `/api/auth/${provider}`;
+    window.location.href = `/api/auth/${provider}?intent=${mode}`;
   };
 
   return (

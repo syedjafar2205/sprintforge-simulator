@@ -68,6 +68,7 @@ async function sendViaResend(params: {
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
 }): Promise<{ sent: boolean; reason?: string }> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { sent: false, reason: "RESEND_API_KEY not configured" };
@@ -85,6 +86,7 @@ async function sendViaResend(params: {
         to: [params.to],
         subject: params.subject,
         html: params.html,
+        ...(params.replyTo ? { reply_to: params.replyTo } : {}),
         ...(params.text ? { text: params.text } : {}),
       }),
     });
@@ -102,6 +104,7 @@ async function sendViaSmtp(params: {
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
 }): Promise<{ sent: boolean; reason?: string }> {
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
@@ -129,6 +132,7 @@ async function sendViaSmtp(params: {
       to: params.to,
       subject: params.subject,
       html: params.html,
+      ...(params.replyTo ? { replyTo: params.replyTo } : {}),
       ...(params.text ? { text: params.text } : {}),
     });
     return { sent: true };
@@ -146,9 +150,11 @@ export async function sendRoleLoopEmail(input: {
   heading?: string;
   bodyHtml?: string;
   text?: string;
+  replyTo?: string;
 }): Promise<{ sent: boolean; provider?: "resend" | "smtp"; reason?: string }> {
   const safeTo = input.to.replace(/[\r\n]+/g, "").trim();
   const safeSubject = input.subject.replace(/[\r\n]+/g, " ").trim();
+  const safeReplyTo = input.replyTo?.replace(/[\r\n]+/g, "").trim();
   if (!isValidEmailAddress(safeTo)) {
     return { sent: false, reason: "Invalid recipient email address" };
   }
@@ -176,8 +182,20 @@ export async function sendRoleLoopEmail(input: {
   for (const provider of providers) {
     const attempt =
       provider === "resend"
-        ? await sendViaResend({ to: safeTo, subject: safeSubject, html, text: input.text })
-        : await sendViaSmtp({ to: safeTo, subject: safeSubject, html, text: input.text });
+        ? await sendViaResend({
+            to: safeTo,
+            subject: safeSubject,
+            html,
+            text: input.text,
+            replyTo: safeReplyTo && isValidEmailAddress(safeReplyTo) ? safeReplyTo : undefined,
+          })
+        : await sendViaSmtp({
+            to: safeTo,
+            subject: safeSubject,
+            html,
+            text: input.text,
+            replyTo: safeReplyTo && isValidEmailAddress(safeReplyTo) ? safeReplyTo : undefined,
+          });
     if (attempt.sent) {
       return { sent: true, provider };
     }

@@ -1504,7 +1504,13 @@ export function loginStudent(email: string, password?: string): User {
   );
   if (!user) {
     recordFailedLogin(email);
-    throw new Error("No registered student found with that email. Please register first.");
+    throw new Error("No registered student found with that email. Please sign up first.");
+  }
+  if (!IS_TEST && user.institutionId === "inst-open-cohort" && user.emailVerified === false) {
+    recordFailedLogin(email);
+    throw new Error(
+      "Please sign up and verify your email address before logging in."
+    );
   }
   if (user.passwordHash) {
     if (!password || !verifyPassword(password, user.passwordHash)) {
@@ -3271,6 +3277,32 @@ export function listInterviewRequestsForInstitution(institutionId: string): Inte
   return (state.interviewRequests ?? []).filter(
     (r) => r.institutionCode.toUpperCase() === inst.code.toUpperCase()
   );
+}
+
+export function loginExistingOAuthStudent(input: {
+  provider: "google" | "github";
+  oauthId: string;
+  email: string;
+  name?: string;
+  githubUsername?: string;
+  emailVerified?: boolean;
+}): User | null {
+  const state = getState();
+  const cleanEmail = input.email.trim().toLowerCase();
+  const existing = state.users.find(
+    (u) =>
+      u.userType === "student" &&
+      ((input.provider === "google" && u.googleOAuthId === input.oauthId) ||
+        (input.provider === "github" && u.githubOAuthId === input.oauthId) ||
+        (input.emailVerified && u.email.toLowerCase() === cleanEmail))
+  );
+  if (!existing) {
+    return null;
+  }
+  return upsertOAuthStudent({
+    ...input,
+    name: input.name ?? existing.name,
+  });
 }
 
 export function upsertOAuthStudent(input: {

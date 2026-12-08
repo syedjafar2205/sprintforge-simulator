@@ -434,94 +434,94 @@ export function buildPlainEnglishTaskGuide(params: {
   const e = getDomainEntity(projectNumber, trackName);
   const sprintPhaseNote =
     sprintNumber === 1
-      ? "In Sprint 1 (Easy), we keep things simple and focus on making the main feature work step by step."
+      ? "Step 1 (Basics): Keep things simple and get the main flow working clearly for everyday users."
       : sprintNumber === 2
-        ? `In Sprint 2, we add friendly safety checks so mistakes (like ${e.badValue}) never break the app.`
+        ? `Step 2 (Mistake Protection): Stop common mistakes (such as ${e.badValue}) safely with a friendly message.`
         : sprintNumber === 3
-          ? "In Sprint 3, we connect the screen, server API, and database together as one smooth flow."
+          ? "Step 3 (Full Team Flow): Connect the user screen, server route, and saved data cleanly from end to end."
           : sprintNumber === 4
-            ? "In Sprint 4, we make everything faster, automated, and safe against sneaky hackers."
-            : "In Sprint 5, we prepare the app to handle thousands of real users at once without slowing down.";
+            ? "Step 4 (Speed & Security): Add automated checks, speed tuning, and clear safety guards."
+            : "Step 5 (Live Scale): Make sure the feature stays fast and steady even when thousands of users use it together.";
 
   const plainEnglishSummary =
-    `Task Goal (Sprint ${sprintNumber} · Day ${workingDay}): Today you are working on "${focus}" inside ${trackName}. ` +
-    `Why this matters for real users: ${scenario} ${sprintPhaseNote}`;
+    `Real Problem to Solve (Sprint ${sprintNumber} · Day ${workingDay}): Today you are solving "${focus}" inside ${trackName}. ` +
+    `Why real users care: ${scenario} ${sprintPhaseNote}`;
 
-  let b1 = `Step 1 — Start simple: Focus on "${focus}" so a normal user can ${e.action} smoothly.`;
-  let b2 = `Step 2 — Add safety checks: If someone enters ${e.badValue}, block it calmly with a clear message instead of crashing.`;
-  let b3 = `Step 3 — Test it yourself: Open ${friendlyToolLabel} to see how ${e.endpoint} and ${e.table} respond.`;
-  const b4 = `Step 4 — Submit your answer: Click "Super Hint" anytime for step-by-step guidance, then write and submit your own solution below.`;
+  let b1 = `Step 1 — Solve the main problem first: Focus on "${focus}" so an everyday user can ${e.action} without confusion.`;
+  let b2 = `Step 2 — Protect against common mistakes: When someone enters ${e.badValue}, stop calmly with helpful wording instead of crashing.`;
+  let b3 = `Step 3 — Try it in the real tool: Open ${friendlyToolLabel} to verify how ${e.endpoint} and ${e.table} behave.`;
+  const b4 = `Step 4 — Check & submit your work: Open "Super Hint" if you want a worked example first, then write your clear solution on the right and click Submit Work.`;
 
   switch (roleId) {
     case "ba":
-      b1 = `Step 1 — Write simple rules: Explain "${focus}" clearly so anyone knows what should happen when a user tries to ${e.action}.`;
-      b2 = `Step 2 — Cover mistakes: Write down one clear rule showing what happens when someone sends ${e.badValue}.`;
-      b3 = `Step 3 — Set clear boundaries: List what goes into Sprint ${sprintNumber} right now and what waits for later so the team stays focused.`;
+      b1 = `Step 1 — Write clear rules in plain words: Explain "${focus}" so anyone on the team knows what happens when a user tries to ${e.action}.`;
+      b2 = `Step 2 — Cover what can go wrong: Write one simple rule showing how the app reacts if someone sends ${e.badValue}.`;
+      b3 = `Step 3 — Keep Sprint ${sprintNumber} focused: List clearly what we are shipping now vs. what waits for later.`;
       break;
     case "po":
-      b1 = `Step 1 — Describe the user's goal: Write a simple story ("As a user, I want ... so I can ...") for "${focus}" inside ${trackName}.`;
-      b2 = `Step 2 — Write testable checks: Use "Given [setup] -> When [user clicks/types] -> Then [screen shows]" for BOTH normal use and ${e.badValue}.`;
-      b3 = `Step 3 — Protect user trust: Make sure mistakes show a clear message instead of losing the user's data.`;
+      b1 = `Step 1 — Write the user's real goal: Frame a clear story ("As a user, I want ... so that ...") for "${focus}" in ${trackName}.`;
+      b2 = `Step 2 — Add easy-to-test checks: Use "When the user [does X] -> The screen shows [Y]" for BOTH normal use and ${e.badValue}.`;
+      b3 = `Step 3 — Protect user trust: Make sure mistakes explain clearly what happened without losing saved work.`;
       break;
     case "ui_ux":
-      b1 = `Step 1 — Sketch both screen sizes: Describe where "${e.uiItem}" sits cleanly on a narrow phone (360px) and a wide laptop.`;
-      b2 = `Step 2 — Plan all 3 feedback states: Loading (waiting spinner), Empty (nothing saved yet), and Red Alert (if ${e.badValue} happens).`;
-      b3 = `Step 3 — Make buttons easy to tap: Use ${friendlyToolLabel} to check big tap areas and strong readable contrast in Dark & Light mode.`;
+      b1 = `Step 1 — Plan mobile + desktop clearly: Describe how "${e.uiItem}" fits cleanly on a small phone (360px) and a laptop.`;
+      b2 = `Step 2 — Cover all 3 real user states: Loading (waiting feedback), Empty (no items yet), and Friendly Error (if ${e.badValue} happens).`;
+      b3 = `Step 3 — Check tap ease & readability: Use ${friendlyToolLabel} to make sure buttons are easy to tap and text reads clearly in Dark & Light mode.`;
       break;
     case "designer":
-      b1 = `Step 1 — Pick clear API addresses & fields: Define the request and JSON reply shape for ${e.endpoint} ("${focus}").`;
-      b2 = `Step 2 — Include clear status codes: Return 200 / 201 when it works, and 400 / 404 / 409 with a helpful message when ${e.badValue} happens.`;
-      b3 = `Step 3 — Keep everyone aligned: Check in ${friendlyToolLabel} that Frontend, Backend, and Database (${e.table}) use identical field names.`;
+      b1 = `Step 1 — Keep data shapes simple: Define clear field names and JSON responses for ${e.endpoint} ("${focus}").`;
+      b2 = `Step 2 — Send helpful status messages: Return success (200 / 201) when valid, and clear 400 / 404 / 409 reasons when ${e.badValue} occurs.`;
+      b3 = `Step 3 — Keep everyone matched: Confirm in ${friendlyToolLabel} that Frontend, Backend, and Database (${e.table}) share the exact same names.`;
       break;
     case "scrum_master":
-      b1 = `Step 1 — Check team progress: See where "${focus}" stands across Requirements, Design, Coding, and QA today.`;
-      b2 = `Step 2 — Unblock anyone stuck: If Backend needs field names or QA needs sample test inputs, share a clean starter example immediately.`;
-      b3 = `Step 3 — Confirm Day ${workingDay} finish line: Write clear short action items so teammates finish without surprises.`;
+      b1 = `Step 1 — Check where the team stands: Review today's progress on "${focus}" across Plan, Design, Build, and Test.`;
+      b2 = `Step 2 — Clear any roadblock fast: If Developers or QA are waiting on sample data or field names, share a clean starter example right away.`;
+      b3 = `Step 3 — Lock in Day ${workingDay} goal: Write short, clear next steps so every teammate finishes smoothly.`;
       break;
     case "frontend":
-      b1 = `Step 1 — Build the screen component: Update React/UI code for "${e.uiItem}" (${focus}) in ${trackName}.`;
-      b2 = `Step 2 — Block double clicks & show friendly alerts: Disable buttons while saving (` + "`loading`" + `) and show a clear red message on ${e.badValue}.`;
-      b3 = `Step 3 — Check phone width & empty list states: Verify text wraps cleanly on 375px phones inside ${friendlyToolLabel}.`;
+      b1 = `Step 1 — Build the user screen: Write clean React UI code for "${e.uiItem}" (${focus}) inside ${trackName}.`;
+      b2 = `Step 2 — Stop double-taps & show clear errors: Disable the button while saving (` + "`loading`" + `) and show a friendly red warning on ${e.badValue}.`;
+      b3 = `Step 3 — Check mobile fit: Verify nothing overflows sideways on a 375px phone screen inside ${friendlyToolLabel}.`;
       break;
     case "backend":
-      b1 = `Step 1 — Build the server route: Write clean API handler code for ${e.endpoint} focused on "${focus}" (Sprint ${sprintNumber} Day ${workingDay}).`;
-      b2 = `Step 2 — Check inputs BEFORE saving: Stop ${e.badValue} cleanly at the top using an ` + "`if`" + ` check returning HTTP 400 (never let the server crash with 500!).`;
-      b3 = `Step 3 — Return clear JSON confirmation: Send clean status 200/201 JSON backed safely by \`${e.table}\` and verify in ${friendlyToolLabel}.`;
+      b1 = `Step 1 — Handle the server request: Write clean API handler code for ${e.endpoint} solving "${focus}" (Sprint ${sprintNumber} · Day ${workingDay}).`;
+      b2 = `Step 2 — Check bad input early: Reject ${e.badValue} at the very top using an ` + "`if`" + ` check returning HTTP 400 so the app never crashes (500).`;
+      b3 = `Step 3 — Save & reply cleanly: Return clear 200/201 JSON backed safely by \`${e.table}\` and test it inside ${friendlyToolLabel}.`;
       break;
     case "data_eng":
-      b1 = `Step 1 — Design or query clean tables: Write simple PostgreSQL SQL for \`${e.table}\` focused on "${focus}" (Sprint ${sprintNumber} Day ${workingDay}).`;
-      b2 = `Step 2 — Add database guardrails: Use rules like ` + "`PRIMARY KEY`" + `, ` + "`NOT NULL`" + `, and ` + "`CHECK`" + ` (or safe ` + "`WHERE`" + ` filters) to block bad values like ${e.badValue}.`;
-      b3 = `Step 3 — Keep lookups fast: Test your SQL in ${friendlyToolLabel} and add indexes cleanly when searching large tables.`;
+      b1 = `Step 1 — Build clean tables or queries: Write readable PostgreSQL SQL for \`${e.table}\` focused on "${focus}" (Sprint ${sprintNumber} · Day ${workingDay}).`;
+      b2 = `Step 2 — Block corrupted data: Use database checks like ` + "`PRIMARY KEY`" + `, ` + "`NOT NULL`" + `, and ` + "`CHECK`" + ` (or clean ` + "`WHERE`" + ` rules) to reject ${e.badValue}.`;
+      b3 = `Step 3 — Keep queries fast: Run your SQL in ${friendlyToolLabel} and add indexes so lookups stay fast even at scale.`;
       break;
     case "security":
-      b1 = `Step 1 — Inspect the entry point: Check ${e.endpoint} ("${focus}") for ways a malicious user might trick the app.`;
-      b2 = `Step 2 — Trust only the server login cookie: Read user ID strictly from verified server cookies (block tampered URL IDs with HTTP 401/403).`;
-      b3 = `Step 3 — Keep secrets & queries safe: Use safe SQL parameters, clean user text against XSS, and verify limits in ${friendlyToolLabel}.`;
+      b1 = `Step 1 — Check the entry point: Review ${e.endpoint} ("${focus}") for ways someone could spoof or bypass rules.`;
+      b2 = `Step 2 — Verify who is signed in: Read user ID strictly from the signed server login cookie (block fake IDs with HTTP 401/403).`;
+      b3 = `Step 3 — Lock down queries & spam: Use parameterized SQL, sanitize text against XSS, and verify rate limits in ${friendlyToolLabel}.`;
       break;
     case "manual_qa":
-      b1 = `Step 1 — Test the normal Happy Path: Walk through "${focus}" and confirm valid ${e.action} saves cleanly.`;
-      b2 = `Step 2 — Try breaking it cleanly: Enter ${e.badValue}, double-tap quickly, test slow 3G, and resize down to a 360px phone screen.`;
-      b3 = `Step 3 — Write Expected vs Actual notes: Record clearly what SHOULD happen vs what ACTUALLY happened inside ${friendlyToolLabel}.`;
+      b1 = `Step 1 — Test real normal usage: Walk through "${focus}" and confirm valid ${e.action} saves cleanly end to end.`;
+      b2 = `Step 2 — Try breaking it like a real user: Enter ${e.badValue}, double-tap fast, test slow networks, and check 360px phone fit.`;
+      b3 = `Step 3 — Log crisp Expected vs Actual notes: Document clearly what SHOULD happen vs what ACTUALLY happened inside ${friendlyToolLabel}.`;
       break;
     case "auto_qa":
-      b1 = `Step 1 — Write an automated test script: Verify ${e.uiItem} and ${e.endpoint} for "${focus}" automatically.`;
-      b2 = `Step 2 — Add a failure check: Assert (` + "`expect(...)`" + `) that ${e.badValue} shows a clear warning or error badge cleanly.`;
-      b3 = `Step 3 — Use durable user-facing selectors: Locate buttons/alerts by role or label text in ${friendlyToolLabel} so tests never break randomly.`;
+      b1 = `Step 1 — Automate the real flow: Write a Playwright check testing ${e.uiItem} and ${e.endpoint} for "${focus}".`;
+      b2 = `Step 2 — Verify failure protection: Assert (` + "`expect(...)`" + `) that bad input (${e.badValue}) triggers a visible, helpful alert cleanly.`;
+      b3 = `Step 3 — Use stable user selectors: Pick buttons and alerts by readable role/label inside ${friendlyToolLabel} so tests never flake.`;
       break;
     case "test_lead":
-      b1 = `Step 1 — Review full Sprint ${sprintNumber} Day ${workingDay} coverage: Check both Manual and Automated test notes for "${focus}".`;
-      b2 = `Step 2 — Confirm negative cases & phone layout passed: Verify ${e.badValue}, double-click safety, and 375px responsive checks are green.`;
-      b3 = `Step 3 — Make Go / No-Go release decision: Confirm zero blocking P0/P1 bugs remain open before giving final QA Sign-Off.`;
+      b1 = `Step 1 — Check full Sprint ${sprintNumber} Day ${workingDay} test results: Review both manual and automated checks for "${focus}".`;
+      b2 = `Step 2 — Confirm edge & mobile safety: Verify ${e.badValue}, double-click guards, and phone layout all passed cleanly.`;
+      b3 = `Step 3 — Make Go / No-Go sign-off: Confirm zero critical open bugs remain before releasing work on ${e.endpoint}.`;
       break;
     case "devops":
-      b1 = `Step 1 — Set up automated checks: Add CI build & test steps for "${focus}" (Sprint ${sprintNumber} Day ${workingDay}).`;
-      b2 = `Step 2 — Verify health & secrets safely: Ensure builds run lint/tests, check '/api/health' returns 200 OK, and fail early on missing config.`;
-      b3 = `Step 3 — Keep a safe instant rollback: Document in ${friendlyToolLabel} how to undo a broken deploy within seconds if errors spike.`;
+      b1 = `Step 1 — Automate build & test checks: Wire CI steps verifying "${focus}" (Sprint ${sprintNumber} · Day ${workingDay}).`;
+      b2 = `Step 2 — Check live app health: Ensure builds run lint/tests, confirm '/api/health' answers 200 OK, and block bad deploys early.`;
+      b3 = `Step 3 — Keep fast rollback ready: Document in ${friendlyToolLabel} how to restore the last healthy release immediately if errors appear.`;
       break;
     case "prod_ops":
-      b1 = `Step 1 — Watch live app health: Inspect uptime & response speed for "${focus}" in ${trackName} (Sprint ${sprintNumber} Day ${workingDay}).`;
-      b2 = `Step 2 — Spot early warnings: Watch HTTP 5xx server error rates, slow queries, and '/api/health' before customers complain.`;
-      b3 = `Step 3 — Act calmly during incidents: Log exact root cause and safe rollback/mitigation steps clearly inside ${friendlyToolLabel}.`;
+      b1 = `Step 1 — Monitor real user stability: Watch uptime & speed for "${focus}" inside ${trackName} (Sprint ${sprintNumber} · Day ${workingDay}).`;
+      b2 = `Step 2 — Catch spikes early: Watch HTTP 5xx error bursts, slow queries, and '/api/health' before users report downtime.`;
+      b3 = `Step 3 — Document clear recovery steps: Write the root cause and calm mitigation steps cleanly inside ${friendlyToolLabel}.`;
       break;
   }
 

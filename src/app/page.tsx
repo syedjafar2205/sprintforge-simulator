@@ -180,34 +180,25 @@ export default function LobbyPage() {
           router.replace("/onboarding");
           return;
         }
-        const pricingRes = await fetch("/api/pricing").catch(() => null);
-        const pricingJson = pricingRes && pricingRes.ok
-          ? ((await pricingRes.json()) as {
-              planStatus?: UserPlanStatus;
-              razorpayConfigured?: boolean;
-            })
-          : null;
+        const [pricingRes, grpRes, dailyRes, toolsRes] = await Promise.all([
+          fetch("/api/pricing").catch(() => null),
+          fetch("/api/groups").catch(() => null),
+          fetch("/api/daily").catch(() => null),
+          fetch("/api/tools/state").catch(() => null),
+        ]);
+        const pricingJson =
+          pricingRes && pricingRes.ok
+            ? ((await pricingRes.json()) as {
+                planStatus?: UserPlanStatus;
+                razorpayConfigured?: boolean;
+              })
+            : null;
         const studentPlan = pricingJson?.planStatus ?? getUserPlanStatus(authJson.user);
         setPendingPlanCtx({
           planStatus: studentPlan,
           razorpayConfigured: pricingJson?.razorpayConfigured ?? true,
         });
-        setCurrentUser(authJson.user);
-        if (studentPlan.planSelectionPending || studentPlan.trialExpired) {
-          setAuthChecked(true);
-          return;
-        }
 
-        const [grpRes, dailyRes, toolsRes] = await Promise.all([
-          fetch("/api/groups"),
-          fetch("/api/daily"),
-          fetch("/api/tools/state").catch(() => null),
-        ]);
-        if (grpRes.ok) {
-          const data = (await grpRes.json()) as { groups: Group[]; users: User[] };
-          setGroups(data.groups ?? []);
-          setDemoUsers(data.users ?? []);
-        }
         let toolSnap: {
           jiraCol?: string;
           prApproved?: boolean;
@@ -219,7 +210,14 @@ export default function LobbyPage() {
           const tJson = (await toolsRes.json()) as { workspace?: typeof toolSnap };
           toolSnap = tJson.workspace ?? {};
         }
-        if (dailyRes.ok) {
+
+        if (grpRes && grpRes.ok) {
+          const data = (await grpRes.json()) as { groups: Group[]; users: User[] };
+          setGroups(data.groups ?? []);
+          setDemoUsers(data.users ?? []);
+        }
+
+        if (dailyRes && dailyRes.ok) {
           const d = (await dailyRes.json()) as {
             progress?: {
               roleId: RoleId;
@@ -286,6 +284,8 @@ export default function LobbyPage() {
             });
           }
         }
+        // Commit user + authChecked together AFTER parallel Lobby data lands (zero 3-5s empty-state flash)
+        setCurrentUser(authJson.user);
       }
     } catch {
       setCurrentUser(null);
@@ -319,15 +319,18 @@ export default function LobbyPage() {
         const provider = googleErr ? "Google" : "GitHub";
         const code = googleErr ?? githubErr;
         setPortalMode("student");
+        setStudentAuthTab(code === "signup_required" ? "register" : "login");
         setAuthModalOpen(true);
         setAuthError(
-          code === "unconfigured"
-            ? `${provider} OAuth is not configured on this server yet. You can continue with Email below.`
-            : code === "unverified_email"
-              ? `${provider} returned an unverified email address. Please verify it with ${provider} or sign up with email below.`
-              : code === "invalid_state"
-                ? `${provider} sign-in session expired. Please try again.`
-                : `${provider} sign-in could not be completed (${code}). Please try again.`
+          code === "signup_required"
+            ? `No RoleLoop account is signed up yet for that ${provider} email. Please sign up first.`
+            : code === "unconfigured"
+              ? `${provider} OAuth is not configured on this server yet. You can continue with Email below.`
+              : code === "unverified_email"
+                ? `${provider} returned an unverified email address. Please verify it with ${provider} or sign up with email below.`
+                : code === "invalid_state"
+                  ? `${provider} sign-in session expired. Please try again.`
+                  : `${provider} sign-in could not be completed (${code}). Please try again.`
         );
       }
       try {

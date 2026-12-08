@@ -43,22 +43,40 @@ export async function POST(req: NextRequest) {
     }
 
     const ticketId = `RL-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-    const supportInbox = process.env.SUPPORT_INBOX_EMAIL ?? "support@roleloop.in";
+    const supportInbox = (process.env.SUPPORT_INBOX_EMAIL ?? "support@roleloop.in").trim();
+    const esc = (s: string) =>
+      s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 
+    let mailDelivered = false;
     if (isEmailDeliveryConfigured()) {
-      await sendRoleLoopEmail({
+      const delivery = await sendRoleLoopEmail({
         to: supportInbox,
-        subject: `[${ticketId}] RoleLoop Contact: ${topic}`,
+        replyTo: email,
+        subject: `[${ticketId}] ${topic} — ${name}`,
+        heading: `New RoleLoop Support Inquiry (${ticketId})`,
+        bodyHtml: `<p><strong>Ticket ID:</strong> <code>${esc(ticketId)}</code><br/>
+          <strong>Topic:</strong> ${esc(topic)}<br/>
+          <strong>From:</strong> ${esc(name)} (&lt;${esc(email)}&gt;)</p>
+          <div style="margin: 12px 0; padding: 12px 14px; background: #ffffff; border: 1.5px solid #2b2a27; border-radius: 6px; white-space: pre-wrap;">${esc(message)}</div>
+          <p style="font-size: 12px; color: #52504a;">Reply directly to this email to respond to <strong>${esc(email)}</strong>.</p>`,
         text: `Ticket: ${ticketId}\nFrom: ${name} <${email}>\nTopic: ${topic}\n\n${message}`,
       }).catch((err) => {
         console.error("[contact] Failed to relay email notification:", err);
+        return { sent: false as const };
       });
+      mailDelivered = delivery.sent;
     }
 
     return NextResponse.json({
       ok: true,
       ticketId,
-      message: "Thanks! Your inquiry has been logged and our team will reply by email.",
+      routedTo: supportInbox,
+      mailDelivered,
+      message: `Thanks! Your inquiry (${ticketId}) was routed to ${supportInbox}. We reply within 1 business day.`,
     });
   } catch {
     return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });

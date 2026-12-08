@@ -1,12 +1,13 @@
 import {
   buildOAuthErrorRedirect,
   buildOAuthSuccessRedirect,
-  verifyOAuthStateCookie,
+  verifyOAuthStateWithIntent,
 } from "@/domain/oauth";
 import {
   ensurePostgresSeededOnce,
   flushPendingPgWrites,
   hydrateUserByEmailFromPostgres,
+  loginExistingOAuthStudent,
   upsertOAuthStudent,
 } from "@/repositories/store";
 
@@ -35,7 +36,8 @@ export async function GET(request: Request) {
   if (!code) {
     return buildOAuthErrorRedirect(request, "google", "missing_code");
   }
-  if (!verifyOAuthStateCookie(request, "google", state)) {
+  const stateCheck = verifyOAuthStateWithIntent(request, "google", state);
+  if (!stateCheck.valid) {
     return buildOAuthErrorRedirect(request, "google", "invalid_state");
   }
 
@@ -80,17 +82,30 @@ export async function GET(request: Request) {
     await ensurePostgresSeededOnce();
     await hydrateUserByEmailFromPostgres(cleanEmail);
 
-    const student = upsertOAuthStudent({
-      provider: "google",
-      oauthId: String(userInfo.sub),
-      email: cleanEmail,
-      name:
-        userInfo.name ||
-        userInfo.given_name ||
-        cleanEmail.split("@")[0] ||
-        "Student",
-      emailVerified: true,
-    });
+    let student;
+    if (stateCheck.intent === "login") {
+      student = loginExistingOAuthStudent({
+        provider: "google",
+        oauthId: String(userInfo.sub),
+        email: cleanEmail,
+        emailVerified: true,
+      });
+      if (!student) {
+        return buildOAuthErrorRedirect(request, "google", "signup_required");
+      }
+    } else {
+      student = upsertOAuthStudent({
+        provider: "google",
+        oauthId: String(userInfo.sub),
+        email: cleanEmail,
+        name:
+          userInfo.name ||
+          userInfo.given_name ||
+          cleanEmail.split("@")[0] ||
+          "Student",
+        emailVerified: true,
+      });
+    }
     await flushPendingPgWrites();
 
     return buildOAuthSuccessRedirect(request, student, "google");

@@ -1,12 +1,13 @@
 import {
   buildOAuthErrorRedirect,
   buildOAuthSuccessRedirect,
-  verifyOAuthStateCookie,
+  verifyOAuthStateWithIntent,
 } from "@/domain/oauth";
 import {
   ensurePostgresSeededOnce,
   flushPendingPgWrites,
   hydrateUserByEmailFromPostgres,
+  loginExistingOAuthStudent,
   upsertOAuthStudent,
 } from "@/repositories/store";
 
@@ -40,7 +41,8 @@ export async function GET(request: Request) {
   if (!code) {
     return buildOAuthErrorRedirect(request, "github", "missing_code");
   }
-  if (!verifyOAuthStateCookie(request, "github", state)) {
+  const stateCheck = verifyOAuthStateWithIntent(request, "github", state);
+  if (!stateCheck.valid) {
     return buildOAuthErrorRedirect(request, "github", "invalid_state");
   }
 
@@ -115,14 +117,28 @@ export async function GET(request: Request) {
     await ensurePostgresSeededOnce();
     await hydrateUserByEmailFromPostgres(chosenEmail);
 
-    const student = upsertOAuthStudent({
-      provider: "github",
-      oauthId: String(ghUser.id),
-      email: chosenEmail,
-      name: ghUser.name || ghUser.login,
-      githubUsername: ghUser.login,
-      emailVerified,
-    });
+    let student;
+    if (stateCheck.intent === "login") {
+      student = loginExistingOAuthStudent({
+        provider: "github",
+        oauthId: String(ghUser.id),
+        email: chosenEmail,
+        githubUsername: ghUser.login,
+        emailVerified,
+      });
+      if (!student) {
+        return buildOAuthErrorRedirect(request, "github", "signup_required");
+      }
+    } else {
+      student = upsertOAuthStudent({
+        provider: "github",
+        oauthId: String(ghUser.id),
+        email: chosenEmail,
+        name: ghUser.name || ghUser.login,
+        githubUsername: ghUser.login,
+        emailVerified,
+      });
+    }
     await flushPendingPgWrites();
 
     return buildOAuthSuccessRedirect(request, student, "github");

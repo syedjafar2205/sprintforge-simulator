@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Send } from "lucide-react";
 
 const TOPICS = [
@@ -19,6 +19,14 @@ export function ContactFormClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [ticketId, setTicketId] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const requestedTopic = new URLSearchParams(window.location.search).get("topic");
+    if (requestedTopic && TOPICS.includes(requestedTopic)) {
+      setTopic(requestedTopic);
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

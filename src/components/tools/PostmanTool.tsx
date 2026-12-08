@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Copy, Send } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Copy, Plus, Send, Trash2 } from "lucide-react";
 
 export interface PostmanToolProps {
   projectId: string;
@@ -37,9 +37,33 @@ export function PostmanTool({
   copyWithNotice,
 }: PostmanToolProps) {
   const [bearerToken, setBearerToken] = useState("rl_live_sandbox_9918a");
-  const [contentType, setContentType] = useState("application/json");
-  const [queryLimit, setQueryLimit] = useState("10");
+  const [queryRows, setQueryRows] = useState<Array<{ key: string; value: string }>>([
+    { key: "limit", value: "10" },
+  ]);
+  const [headerRows, setHeaderRows] = useState<Array<{ key: string; value: string }>>([
+    { key: "Content-Type", value: "application/json" },
+    { key: "X-Idempotency-Key", value: "idem_checkout_901" },
+  ]);
   const [showTestResults, setShowTestResults] = useState(false);
+
+  const primaryLimit = queryRows.find((r) => r.key.trim() === "limit")?.value || "10";
+  const computedQueryString = useMemo(() => {
+    const clean = queryRows.filter((r) => r.key.trim().length > 0);
+    if (clean.length === 0) return "";
+    return clean
+      .map((r) => `${encodeURIComponent(r.key.trim())}=${encodeURIComponent(r.value.trim())}`)
+      .join("&");
+  }, [queryRows]);
+
+  const effectiveUrl = useMemo(() => {
+    const base = apiEndpoint.split("?")[0];
+    const existing = apiEndpoint.includes("?") ? apiEndpoint.split("?")[1] : "";
+    if (!computedQueryString) return apiEndpoint;
+    if (existing.includes("invalid=true") && !computedQueryString.includes("invalid=")) {
+      return `${base}?${computedQueryString}&invalid=true`;
+    }
+    return `${base}?${computedQueryString}`;
+  }, [apiEndpoint, computedQueryString]);
 
   const collections: Array<{
     name: string;
@@ -50,7 +74,7 @@ export function PostmanTool({
     {
       name: "List Active Sprint Items",
       method: "GET",
-      url: `https://api.roleloop.local/v1/${projectId}/items?limit=${queryLimit}`,
+      url: `https://api.roleloop.local/v1/${projectId}/items?limit=${primaryLimit}`,
     },
     {
       name: "Create Valid Order",
@@ -72,9 +96,41 @@ export function PostmanTool({
     },
   ];
 
-  const curlCmd = `curl -X ${httpMethod} "${apiEndpoint}" -H "Content-Type: ${contentType}" -H "Authorization: Bearer ${bearerToken}"${
+  const headerFlags = headerRows
+    .filter((h) => h.key.trim())
+    .map((h) => `-H "${h.key}: ${h.value}"`)
+    .join(" ");
+  const curlCmd = `curl -X ${httpMethod} "${effectiveUrl}" ${headerFlags} -H "Authorization: Bearer ${bearerToken}"${
     httpMethod !== "GET" ? ` -d '${reqBody.replace(/\s+/g, " ")}'` : ""
   }`;
+
+  const assertionChecks = useMemo(() => {
+    if (!apiResponse) return [];
+    const parsedTime = Number.parseFloat(apiResponse.time) || 0;
+    const expects400 = effectiveUrl.includes("invalid=true") || /"qty"\s*:\s*0/.test(reqBody);
+    return [
+      {
+        name: "No HTTP 5xx Server Crash",
+        passed: apiResponse.status < 500,
+        detail: `status=${apiResponse.status}`,
+      },
+      {
+        name: expects400
+          ? "Rejects Bad Input Safely with 400"
+          : "Returns Valid 2xx Success Status",
+        passed: expects400
+          ? apiResponse.status === 400
+          : apiResponse.status >= 200 && apiResponse.status < 300,
+        detail: `${apiResponse.status}`,
+      },
+      {
+        name: "Latency Under 200ms P95 SLA",
+        passed: parsedTime < 200,
+        detail: apiResponse.time,
+      },
+    ];
+  }, [apiResponse, effectiveUrl, reqBody]);
+  const passedAssertionCount = assertionChecks.filter((a) => a.passed).length;
 
   return (
     <div
@@ -152,7 +208,7 @@ export function PostmanTool({
             />
             <button
               type="button"
-              onClick={() => onRunApi()}
+              onClick={() => onRunApi(effectiveUrl)}
               className="inline-flex items-center gap-1.5 rounded bg-[#097BED] text-white px-4 py-1.5 font-bold"
             >
               <Send className="h-3.5 w-3.5" /> Send
@@ -178,13 +234,46 @@ export function PostmanTool({
           </div>
 
           {reqTab === "params" && (
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-              <div className="rounded border border-[#383838] bg-[#262626] p-2">limit</div>
-              <input
-                value={queryLimit}
-                onChange={(e) => setQueryLimit(e.target.value)}
-                className="rounded border border-[#383838] bg-[#161616] p-2"
-              />
+            <div className="space-y-1.5 text-[11px] font-mono">
+              {queryRows.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                  <input
+                    value={row.key}
+                    onChange={(e) =>
+                      setQueryRows((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
+                      )
+                    }
+                    placeholder="Param key"
+                    className="col-span-5 rounded border border-[#383838] bg-[#262626] p-1.5"
+                  />
+                  <input
+                    value={row.value}
+                    onChange={(e) =>
+                      setQueryRows((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
+                      )
+                    }
+                    placeholder="Value"
+                    className="col-span-6 rounded border border-[#383838] bg-[#161616] p-1.5"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove param"
+                    onClick={() => setQueryRows((prev) => prev.filter((_, i) => i !== idx))}
+                    className="col-span-1 flex justify-center text-[#9E9E9E] hover:text-[#F87171]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => setQueryRows((prev) => [...prev, { key: "", value: "" }])}
+                className="inline-flex items-center gap-1 text-[10px] font-sans font-bold text-[#FF6C37]"
+              >
+                <Plus className="h-3 w-3" /> Add Query Param
+              </button>
             </div>
           )}
 
@@ -200,13 +289,46 @@ export function PostmanTool({
           )}
 
           {reqTab === "headers" && (
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-              <div className="rounded border border-[#383838] bg-[#262626] p-2">Content-Type</div>
-              <input
-                value={contentType}
-                onChange={(e) => setContentType(e.target.value)}
-                className="rounded border border-[#383838] bg-[#161616] p-2"
-              />
+            <div className="space-y-1.5 text-[11px] font-mono">
+              {headerRows.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                  <input
+                    value={row.key}
+                    onChange={(e) =>
+                      setHeaderRows((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
+                      )
+                    }
+                    placeholder="Header key"
+                    className="col-span-5 rounded border border-[#383838] bg-[#262626] p-1.5"
+                  />
+                  <input
+                    value={row.value}
+                    onChange={(e) =>
+                      setHeaderRows((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
+                      )
+                    }
+                    placeholder="Value"
+                    className="col-span-6 rounded border border-[#383838] bg-[#161616] p-1.5"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove header"
+                    onClick={() => setHeaderRows((prev) => prev.filter((_, i) => i !== idx))}
+                    className="col-span-1 flex justify-center text-[#9E9E9E] hover:text-[#F87171]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => setHeaderRows((prev) => [...prev, { key: "", value: "" }])}
+                className="inline-flex items-center gap-1 text-[10px] font-sans font-bold text-[#FF6C37]"
+              >
+                <Plus className="h-3 w-3" /> Add Custom Header
+              </button>
             </div>
           )}
 
@@ -260,7 +382,7 @@ export function PostmanTool({
                   onClick={() => setShowTestResults(true)}
                   className={showTestResults ? "text-[#6BDD9A]" : "text-[#9E9E9E]"}
                 >
-                  Test Results {apiResponse ? "(3/3)" : ""}
+                  Test Results {apiResponse ? `(${passedAssertionCount}/${assertionChecks.length})` : ""}
                 </button>
               </div>
               {apiResponse && (
@@ -297,19 +419,16 @@ export function PostmanTool({
             {showTestResults ? (
               <div className="p-3 space-y-1.5 font-mono text-[11px]">
                 {!apiResponse ? (
-                  <p className="text-[#9E9E9E]">Run a request with Send to evaluate automated pm.test assertions.</p>
+                  <p className="text-[#9E9E9E]">Run a request with Send to evaluate live pm.test assertions.</p>
                 ) : (
-                  <>
-                    <p className="text-[#6BDD9A] font-bold">
-                      PASS pm.test(&quot;Handled status code cleanly (no 5xx)&quot;) -&gt; {apiResponse.status}
+                  assertionChecks.map((chk) => (
+                    <p
+                      key={chk.name}
+                      className={chk.passed ? "text-[#6BDD9A] font-bold" : "text-[#F87171] font-bold"}
+                    >
+                      {chk.passed ? "PASS" : "FAIL"} pm.test(&quot;{chk.name}&quot;) -&gt; {chk.detail}
                     </p>
-                    <p className="text-[#6BDD9A] font-bold">
-                      PASS pm.test(&quot;Response time below 200ms SLA&quot;) -&gt; {apiResponse.time}
-                    </p>
-                    <p className="text-[#6BDD9A] font-bold">
-                      PASS pm.test(&quot;Structured JSON payload returned&quot;) -&gt; {apiResponse.size}
-                    </p>
-                  </>
+                  ))
                 )}
               </div>
             ) : (

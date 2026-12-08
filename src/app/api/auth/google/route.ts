@@ -5,7 +5,9 @@ import { createOAuthStateRedirect } from "@/domain/oauth";
 export async function GET(request: Request) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const origin = new URL(request.url).origin;
+  const url = new URL(request.url);
+  const origin = url.origin;
+  const intent = url.searchParams.get("intent") === "login" ? "login" : "register";
 
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(
@@ -22,5 +24,5 @@ export async function GET(request: Request) {
   authorizeUrl.searchParams.set("prompt", "select_account");
   authorizeUrl.searchParams.set("state", state);
 
-  return createOAuthStateRedirect(request, authorizeUrl, "google", state);
+  return createOAuthStateRedirect(request, authorizeUrl, "google", state, intent);
 }

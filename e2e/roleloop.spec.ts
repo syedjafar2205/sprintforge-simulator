@@ -49,7 +49,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto("/pricing");
-  await expect(page.locator("body")).toContainText("5-Day Free Access");
+  await expect(page.locator("body")).toContainText(/5[- ]Days? Free (Trial|Access)/i);
   await expect(page.locator("body")).toContainText("Unlock Everything for ₹199/mo");
 
   const iconRes = await page.request.get("/icon.svg");
@@ -87,6 +87,21 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     await expect(page.locator("body")).toContainText(expectedHeading);
     await expect(page.locator("body")).not.toContainText(/relaticle/i);
   }
+  // Support contact channels normalize cleanly to support@roleloop.in & Press Inquiry preselects topic
+  await page.goto("/press");
+  await page.getByRole("link", { name: /Press Inquiry/i }).click();
+  await page.waitForURL(/\/contact\?topic=/);
+  await expect(page.locator("body")).not.toContainText("campus@roleloop.in");
+  await expect(page.locator("body")).toContainText("support@roleloop.in");
+  await expect(page.locator("select")).toHaveValue("Press & General Inquiry");
+
+  // Signed-out visitor browsing Launch Page even with stale roleloop_last_active never sees Session Expired
+  await page.evaluate(() => {
+    localStorage.setItem("roleloop_last_active", String(Date.now() - 600_000));
+  });
+  await page.goto("/");
+  await page.waitForTimeout(300);
+  await expect(page.locator("body")).not.toContainText(/Session Expired/i);
 
   // Protected /flow route must reject unauthenticated access cleanly
   await page.goto("/flow");
@@ -222,13 +237,23 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
   await expect(page.locator("body")).toContainText(/What You Need to Do|Write Your .* Work/i);
 
-  // Flow visual blueprint
+  // Flow visual blueprint & rich All-14-Roles dropdown navigation
   await page.goto("/flow");
   await expect(page.locator("body")).toContainText("Visual SDLC Architecture Blueprint");
+  const roleComboBtn = page.getByRole("button", { name: /Jump to any of the 14 company roles/i });
+  await expect(roleComboBtn).toBeVisible();
+  await roleComboBtn.click();
+  const roleOptions = page.getByRole("listbox", { name: /All 14 Company Roles/i }).getByRole("option");
+  await expect(roleOptions).toHaveCount(14);
+  await page.keyboard.press("Escape");
 
-  // Tools + GitHub Git & Merge Lab
+  // Tools + GitHub Git & Merge Lab (single Full Screen button + rich upgraded Split/CI controls)
   await page.goto("/tools?tool=github");
   await expect(page.locator("body")).toContainText("Files changed");
+  await expect(page.getByRole("button", { name: /Full Screen/i })).toHaveCount(1);
+  await page.getByRole("button", { name: /^split$/i }).click();
+  await expect(page.locator("body")).toContainText("Before (Base Branch)");
+  await page.getByRole("button", { name: /^unified$/i }).click();
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
 

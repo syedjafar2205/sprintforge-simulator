@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -9,7 +9,9 @@ import {
   ArrowRight,
   BookOpen,
   Briefcase,
+  Check,
   CheckCircle2,
+  ChevronDown,
   GitBranch,
   Lock,
   Wrench,
@@ -48,8 +50,27 @@ export default function SprintDeliveryFlowPage() {
   const [selectedRoleId, setSelectedRoleId] = useState<RoleId | null>(null);
   const [viewMode, setViewMode] = useState<"pipeline" | "roles" | "products">("pipeline");
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<null | "product" | "role">(null);
+  const dropdownBarRef = useRef<HTMLDivElement>(null);
 
   useScreenReady(Boolean(data || loadError), "Loading Sprint Delivery Flow...");
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (dropdownBarRef.current && !dropdownBarRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpenDropdown(null);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -185,18 +206,17 @@ export default function SprintDeliveryFlowPage() {
       portfolioUsername={data.user.githubUsername}
     >
       <div className="space-y-4">
-        {/* Tier 1: Distinct Top Page Heading */}
+        {/* Clean Minimal Page Header */}
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold text-[var(--ink-2)]">
               <span>Project {data.progress.projectNumber}/100 · Sprint {data.progress.sprintNumber}/5</span>
-              <span>·</span>
               <Mark color="yellow">
-                Your Seat: Step {studentStep.stepNumber}/14 ({studentStep.roleDef.name})
+                Your Seat: {studentStep.stepNumber}/14 ({studentStep.roleDef.name})
               </Mark>
               {liveArtifactsCount > 0 && (
                 <Mark color="mint">
-                  Live Evidence: {liveArtifactsCount}/14
+                  Live Proof: {liveArtifactsCount}/14
                 </Mark>
               )}
             </div>
@@ -207,28 +227,40 @@ export default function SprintDeliveryFlowPage() {
                   ? "All 14 IT Company Roles · What Each Job Does"
                   : viewMode === "products"
                     ? "10 Real Company Products · Basic to Advanced Guide"
-                    : `How ${activeProductGuide.name} Ships Through All 14 Roles`}
+                    : `Delivery Flow · ${activeProductGuide.name}`}
               </span>
             </h1>
             <p className="text-xs text-[var(--ink-2)] max-w-3xl">
               {viewMode === "roles"
-                ? "See what every role owns day-to-day in a real software team."
+                ? "Clear day-to-day responsibilities across every team seat."
                 : viewMode === "products"
-                  ? "Step-by-step guide to all 10 products built across Projects 1–100."
+                  ? "Real-world products you build across Projects 1–100."
                   : activeProductGuide.simpleSummary}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <select
-              aria-label="Delivery flow view"
-              value={viewMode}
-              onChange={(e) => setViewMode(e.target.value as "pipeline" | "roles" | "products")}
-              className="h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
-            >
-              <option value="pipeline">Sprint Pipeline (14 Steps)</option>
-              <option value="roles">14 Roles Guide</option>
-              <option value="products">10 Real Products</option>
-            </select>
+            <div className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 gap-0.5 text-xs font-extrabold">
+              {(
+                [
+                  { id: "pipeline", label: "14-Role Flow" },
+                  { id: "roles", label: "All Roles" },
+                  { id: "products", label: "10 Products" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setViewMode(tab.id)}
+                  className={`px-2.5 py-1 rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+                    viewMode === tab.id
+                      ? "bg-[var(--ink)] text-[var(--surface)]"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
             <BackButton fallbackHref="/workspace" label="Back" variant="default" />
           </div>
         </div>
@@ -420,51 +452,186 @@ export default function SprintDeliveryFlowPage() {
         })() : (
         <>
 
-        {/* Tier 2: Muted Recessed Product & Stage Filter Toolbar */}
-        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink-2)]">
-              <span>Product</span>
-              <select
+        {/* Minimal & Rich Interactive Bar: Rich Product Dropdown + Rich All-14-Roles Dropdown + Step Pager */}
+        <div
+          ref={dropdownBarRef}
+          className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5 text-xs relative z-30"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {/* Rich Custom Product Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
                 aria-label="Switch company product to preview"
-                value={activeProductGuide.id}
-                onChange={(e) => setPreviewProductId(e.target.value)}
-                className="h-7 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2 text-[11px] font-extrabold text-[var(--ink)]"
+                aria-haspopup="listbox"
+                aria-expanded={openDropdown === "product"}
+                onClick={() =>
+                  setOpenDropdown((prev) => (prev === "product" ? null : "product"))
+                }
+                className={`h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 text-xs font-extrabold inline-flex items-center gap-2 transition-all ${
+                  openDropdown === "product"
+                    ? "bg-[var(--ink)] text-[var(--surface)]"
+                    : "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-2)] shadow-[0_1px_0_var(--ink)]"
+                }`}
               >
-                {PRODUCT_CATALOG_GUIDES.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink-2)]">
-              <span>Stage</span>
-              <select
-                aria-label="Filter delivery stage"
-                value={stageFilter}
-                onChange={(e) => {
-                  const val = Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5;
-                  setStageFilter(val);
-                  if (val > 0) {
-                    const firstInStage = steps.find((s) => s.stageNumber === val);
-                    if (firstInStage) setSelectedRoleId(firstInStage.roleId);
-                  }
-                }}
-                className="h-7 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2 text-[11px] font-extrabold text-[var(--ink)]"
+                <span className="font-mono text-[10px] opacity-75 uppercase">Product</span>
+                <span className="truncate max-w-[160px] sm:max-w-[200px]">
+                  {activeProductGuide.name}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                    openDropdown === "product" ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {openDropdown === "product" && (
+                <div
+                  role="listbox"
+                  aria-label="Company Products"
+                  className="absolute left-0 top-[calc(100%+8px)] w-[300px] sm:w-[340px] max-h-[340px] overflow-y-auto rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-1.5 shadow-[var(--sh-lg)] z-50 space-y-1"
+                >
+                  {PRODUCT_CATALOG_GUIDES.map((p, idx) => {
+                    const selected = p.id === activeProductGuide.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setPreviewProductId(p.id);
+                          setOpenDropdown(null);
+                        }}
+                        className={`w-full text-left rounded-[var(--r-sm)] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors ${
+                          selected
+                            ? "bg-[var(--yellow)]/45 border border-[var(--ink)] text-[var(--ink)]"
+                            : "hover:bg-[var(--paper-2)] text-[var(--ink)] border border-transparent"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold truncate">
+                            {idx + 1}. {p.name}
+                          </p>
+                          <p className="text-[10px] font-mono text-[var(--ink-2)] truncate">
+                            {p.domain}
+                          </p>
+                        </div>
+                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--ink)]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Rich Custom All-14-Roles Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Jump to any of the 14 company roles"
+                aria-haspopup="listbox"
+                aria-expanded={openDropdown === "role"}
+                onClick={() =>
+                  setOpenDropdown((prev) => (prev === "role" ? null : "role"))
+                }
+                className={`h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 text-xs font-extrabold inline-flex items-center gap-2 transition-all ${
+                  openDropdown === "role"
+                    ? "bg-[var(--ink)] text-[var(--surface)]"
+                    : "bg-[var(--yellow)]/40 text-[var(--ink)] hover:bg-[var(--yellow)]/60 shadow-[0_1px_0_var(--ink)]"
+                }`}
               >
-                <option value={0}>All 14 Steps</option>
-                {SPRINT_FLOW_STAGES.map((st) => (
-                  <option key={st.stageNumber} value={st.stageNumber}>
-                    {st.shortLabel}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span className="font-mono font-bold text-[11px] text-[var(--ink-2)]">
-              Step {activeStep.stepNumber}/14: <strong>{activeStep.roleDef.name}</strong>
-            </span>
+                <span className="font-mono text-[10px] opacity-80 uppercase">Role</span>
+                <span className="truncate max-w-[175px] sm:max-w-[230px]">
+                  {activeStep.stepNumber}/14 · {activeStep.roleDef.name}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                    openDropdown === "role" ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {openDropdown === "role" && (
+                <div
+                  role="listbox"
+                  aria-label="All 14 Company Roles"
+                  className="absolute left-0 top-[calc(100%+8px)] w-[310px] sm:w-[360px] max-h-[380px] overflow-y-auto rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-1.5 shadow-[var(--sh-lg)] z-50 space-y-1"
+                >
+                  <div className="px-2 py-1 flex items-center justify-between border-b border-[var(--line-soft)] mb-1">
+                    <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-2)]">
+                      All 14 Delivery Roles
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStageFilter(0);
+                        setOpenDropdown(null);
+                      }}
+                      className="text-[10px] font-extrabold text-[var(--accent)] hover:underline"
+                    >
+                      Show All 14 Steps
+                    </button>
+                  </div>
+                  {steps.map((st) => {
+                    const isCurrent = st.roleId === activeStep.roleId;
+                    const isSeat = st.relationToStudent === "current";
+                    return (
+                      <button
+                        key={st.roleId}
+                        type="button"
+                        role="option"
+                        aria-selected={isCurrent}
+                        onClick={() => {
+                          setSelectedRoleId(st.roleId);
+                          setStageFilter(0);
+                          setOpenDropdown(null);
+                        }}
+                        className={`w-full text-left rounded-[var(--r-sm)] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors ${
+                          isCurrent
+                            ? "bg-[var(--yellow)]/50 border border-[var(--ink)] text-[var(--ink)]"
+                            : "hover:bg-[var(--paper-2)] text-[var(--ink)] border border-transparent"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--surface)] font-mono text-[10px] font-black shrink-0">
+                            {st.stepNumber}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold truncate">
+                              {st.roleDef.name}
+                            </p>
+                            <p className="text-[10px] font-mono text-[var(--ink-2)] truncate">
+                              {st.stageTitle.replace(/^Stage \d+ · /, "")} · {st.toolLabel}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isSeat && (
+                            <span className="rounded bg-[var(--acid)] border border-[var(--ink)] px-1.5 py-0.5 text-[9px] font-black text-[#181816]">
+                              You
+                            </span>
+                          )}
+                          {isCurrent && <Check className="h-3.5 w-3.5 text-[var(--ink)]" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {stageFilter !== 0 && (
+              <button
+                type="button"
+                onClick={() => setStageFilter(0)}
+                className="rounded-full border border-[var(--ink)] bg-[var(--paper-2)] px-2.5 py-1 text-[10px] font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/40"
+              >
+                Stage {stageFilter} Filter · Reset &times;
+              </button>
+            )}
           </div>
+
           <div className="flex items-center gap-1.5">
             <Button
               size="sm"
@@ -472,15 +639,15 @@ export default function SprintDeliveryFlowPage() {
                 setStageFilter(0);
                 setSelectedRoleId(studentStep.roleId);
               }}
-              className="!h-7 !px-2 text-[11px]"
+              className="!h-8 !px-2.5 text-[11px]"
             >
-              My Seat ({studentStep.stepNumber})
+              My Seat ({studentStep.stepNumber}/14)
             </Button>
             <Button
               size="sm"
               disabled={activeStep.stepNumber <= 1}
               onClick={() => stepRelative(-1)}
-              className="!h-7 !px-2 text-[11px]"
+              className="!h-8 !px-2.5 text-[11px]"
               aria-label="Previous role step"
             >
               <ArrowLeft className="h-3 w-3" />
@@ -491,7 +658,7 @@ export default function SprintDeliveryFlowPage() {
               variant="primary"
               disabled={activeStep.stepNumber >= 14}
               onClick={() => stepRelative(1)}
-              className="!h-7 !px-2 text-[11px]"
+              className="!h-8 !px-2.5 text-[11px]"
               aria-label="Next role step"
             >
               Next
@@ -500,7 +667,7 @@ export default function SprintDeliveryFlowPage() {
           </div>
         </div>
 
-        {/* Interactive 5-Stage Visual SDLC Architecture Blueprint */}
+        {/* Interactive 5-Stage Visual SDLC Architecture Blueprint with Clickable 14 Role Pills */}
         <FlowBlueprintDiagram
           stages={SPRINT_FLOW_STAGES}
           steps={steps}
@@ -511,6 +678,10 @@ export default function SprintDeliveryFlowPage() {
             setStageFilter(stNum);
             const first = steps.find((s) => s.stageNumber === stNum);
             if (first) setSelectedRoleId(first.roleId);
+          }}
+          onSelectRole={(roleId) => {
+            setSelectedRoleId(roleId as RoleId);
+            setStageFilter(0);
           }}
         />
 

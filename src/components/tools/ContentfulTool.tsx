@@ -37,7 +37,28 @@ export function ContentfulTool({
   persistToolPatch,
 }: ContentfulToolProps) {
   const [cmsTab, setCmsTab] = useState<"entry" | "model">("entry");
+  const [entryType, setEntryType] = useState<"heroBanner" | "flashSaleBanner" | "checkoutNotice">("heroBanner");
   const [scheduledDate, setScheduledDate] = useState("2026-12-10T09:00");
+
+  const applyEntryPreset = (nextType: "heroBanner" | "flashSaleBanner" | "checkoutNotice") => {
+    setEntryType(nextType);
+    if (nextType === "flashSaleBanner") {
+      setCmsHeadline("Flash Sale: Extra 20% Off Ends Tonight");
+      setCmsSubcopy("Server checks stock and promo expiry cleanly at checkout before charging.");
+      setCmsCta("Shop Limited Drop");
+      setCmsStatus("Draft");
+    } else if (nextType === "checkoutNotice") {
+      setCmsHeadline("100% Double-Charge Protection Enabled");
+      setCmsSubcopy("Every tap sends a unique key so slow mobile networks never bill you twice.");
+      setCmsCta("View Safe Checkout");
+      setCmsStatus("Draft");
+    } else {
+      setCmsHeadline("Build Production Sprints Across All 14 Tech Roles");
+      setCmsSubcopy("Practice real tickets, code reviews, databases & tests.");
+      setCmsCta("Start Sprint");
+      setCmsStatus("Draft");
+    }
+  };
 
   return (
     <div
@@ -48,7 +69,18 @@ export function ContentfulTool({
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="font-bold text-sm text-[#4B9EFF]">Contentful CMS</span>
           <span className="text-[#8E9AA8]">/</span>
-          <span className="font-semibold">heroBanner · {projectId}</span>
+          <select
+            value={entryType}
+            onChange={(e) =>
+              applyEntryPreset(e.target.value as "heroBanner" | "flashSaleBanner" | "checkoutNotice")
+            }
+            aria-label="Switch CMS entry template"
+            className="rounded bg-[#2B3B4E] border border-[#42556B] px-2 py-0.5 text-[11px] font-bold text-white"
+          >
+            <option value="heroBanner">heroBanner · {projectId}</option>
+            <option value="flashSaleBanner">flashSaleBanner · {projectId}</option>
+            <option value="checkoutNotice">checkoutNotice · {projectId}</option>
+          </select>
           <button
             type="button"
             onClick={() => setCmsTab("entry")}
@@ -121,9 +153,18 @@ export function ContentfulTool({
         <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-7 space-y-3">
             <div>
-              <label className="block font-bold text-[#415364] mb-1">
-                Headline ({cmsLocale}) *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-bold text-[#415364]">
+                  Headline ({cmsLocale}) *
+                </label>
+                <span
+                  className={`font-mono text-[10px] font-bold ${
+                    cmsHeadline.length > 100 ? "text-[#B45309]" : "text-[#5E6C84]"
+                  }`}
+                >
+                  {cmsHeadline.length} / 120 chars
+                </span>
+              </div>
               <input
                 value={cmsHeadline}
                 onChange={(e) => {

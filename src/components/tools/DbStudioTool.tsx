@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Database, Play, RotateCcw } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Check, Copy, Database, Download, Play, RotateCcw, Search } from "lucide-react";
 
 export interface DbStudioToolProps {
   sqlQuery: string;
@@ -35,6 +35,11 @@ const SCHEMA_TABLES = [
     cols: ["id TEXT PK", "name TEXT", "tier TEXT", "created_at TIMESTAMP"],
     indexNote: "PK(id) · Unique email",
   },
+  {
+    name: "coupons",
+    cols: ["code TEXT PK", "discount_pct INT", "expires_at TIMESTAMP", "max_uses INT"],
+    indexNote: "PK(code) · CHECK(discount_pct <= 70)",
+  },
 ];
 
 export function DbStudioTool({
@@ -46,6 +51,57 @@ export function DbStudioTool({
   onResetSql,
 }: DbStudioToolProps) {
   const [sidebarTab, setSidebarTab] = useState<"schema" | "erd" | "history">("schema");
+  const [schemaSearch, setSchemaSearch] = useState("");
+  const [rowSearch, setRowSearch] = useState("");
+  const [copiedJson, setCopiedJson] = useState(false);
+
+  const visibleTables = useMemo(() => {
+    const q = schemaSearch.trim().toLowerCase();
+    if (!q) return SCHEMA_TABLES;
+    return SCHEMA_TABLES.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.cols.some((c) => c.toLowerCase().includes(q))
+    );
+  }, [schemaSearch]);
+
+  const filteredRows = useMemo(() => {
+    if (!sqlResult?.rows) return [];
+    const q = rowSearch.trim().toLowerCase();
+    if (!q) return sqlResult.rows;
+    return sqlResult.rows.filter((r) =>
+      Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(q))
+    );
+  }, [sqlResult, rowSearch]);
+
+  function handleExportCsv() {
+    if (!filteredRows.length) return;
+    const cols = Object.keys(filteredRows[0]);
+    const lines = [
+      cols.join(","),
+      ...filteredRows.map((row) =>
+        cols.map((c) => `"${String(row[c] ?? "").replace(/"/g, '""')}"`).join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "roleloop-sql-export.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleCopyJson() {
+    if (!filteredRows.length) return;
+    try {
+      await navigator.clipboard?.writeText(JSON.stringify(filteredRows, null, 2));
+      setCopiedJson(true);
+      setTimeout(() => setCopiedJson(false), 1600);
+    } catch {
+      // ignore clipboard restriction
+    }
+  }
 
   return (
     <div
@@ -111,7 +167,16 @@ export function DbStudioTool({
 
           {sidebarTab === "schema" && (
             <div className="space-y-2.5">
-              {SCHEMA_TABLES.map((tbl) => (
+              <div className="relative">
+                <Search className="h-3 w-3 text-[#8B949E] absolute left-2 top-1/2 -translate-y-1/2" />
+                <input
+                  value={schemaSearch}
+                  onChange={(e) => setSchemaSearch(e.target.value)}
+                  placeholder="Filter tables & columns..."
+                  className="w-full rounded border border-[#30363D] bg-[#161B22] pl-6 pr-2 py-1 text-[11px] text-[#E6EDF3]"
+                />
+              </div>
+              {visibleTables.map((tbl) => (
                 <div key={tbl.name} className="rounded border border-[#30363D] bg-[#161B22] p-2.5">
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-bold text-[#58A6FF]">{tbl.name}</span>
@@ -227,39 +292,81 @@ export function DbStudioTool({
 
           {sqlResult && (
             <div className="rounded border border-[#30363D] bg-[#0D1117] overflow-hidden">
-              <div className="bg-[#161B22] px-3 py-2 border-b border-[#30363D] flex flex-wrap justify-between gap-2 text-[11px] font-mono">
-                <span className={sqlResult.error ? "text-[#FFA198]" : "text-[#3FB950]"}>
-                  {sqlResult.error ? sqlResult.error : sqlResult.plan ?? "Executed cleanly"}
-                </span>
-                <span className="text-[#D29922]">
-                  {sqlResult.rows.length} row(s) · Latency: {sqlResult.latency}
-                </span>
+              <div className="bg-[#161B22] px-3 py-2 border-b border-[#30363D] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={sqlResult.error ? "text-[#FFA198]" : "text-[#3FB950]"}>
+                    {sqlResult.error ? sqlResult.error : sqlResult.plan ?? "Executed cleanly"}
+                  </span>
+                  {sqlResult.plan && /index scan/i.test(sqlResult.plan) && (
+                    <span className="rounded bg-[#238636]/25 text-[#3FB950] px-1.5 py-0.5 text-[9px] font-bold">
+                      FAST INDEX PATH
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[#D29922]">
+                    {filteredRows.length} row(s) · {sqlResult.latency}
+                  </span>
+                  {sqlResult.rows.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleCopyJson}
+                        className="inline-flex items-center gap-1 rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] px-2 py-0.5 text-[10px] font-sans font-bold text-[#E6EDF3]"
+                      >
+                        {copiedJson ? <Check className="h-3 w-3 text-[#3FB950]" /> : <Copy className="h-3 w-3" />}
+                        {copiedJson ? "Copied!" : "Copy JSON"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportCsv}
+                        className="inline-flex items-center gap-1 rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] px-2 py-0.5 text-[10px] font-sans font-bold text-[#58A6FF]"
+                      >
+                        <Download className="h-3 w-3" />
+                        Export CSV
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
               {sqlResult.rows.length > 0 && (
-                <div className="overflow-x-auto max-h-56">
-                  <table className="w-full text-left border-collapse font-mono text-[11px]">
-                    <thead>
-                      <tr className="bg-[#21262D] text-[#8B949E]">
-                        {Object.keys(sqlResult.rows[0]).map((col) => (
-                          <th key={col} className="px-3 py-1.5 border-b border-[#30363D]">
-                            {col}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sqlResult.rows.map((r, idx) => (
-                        <tr key={idx} className="border-b border-[#21262D] hover:bg-[#161B22]">
+                <>
+                  <div className="px-3 py-1.5 bg-[#0D1117] border-b border-[#21262D] flex items-center justify-between gap-2">
+                    <div className="relative flex-1 max-w-xs">
+                      <Search className="h-3 w-3 text-[#8B949E] absolute left-2 top-1/2 -translate-y-1/2" />
+                      <input
+                        value={rowSearch}
+                        onChange={(e) => setRowSearch(e.target.value)}
+                        placeholder="Search result rows..."
+                        className="w-full rounded border border-[#30363D] bg-[#161B22] pl-6 pr-2 py-0.5 text-[10px] font-sans text-[#E6EDF3]"
+                      />
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto max-h-56">
+                    <table className="w-full text-left border-collapse font-mono text-[11px]">
+                      <thead>
+                        <tr className="bg-[#21262D] text-[#8B949E]">
                           {Object.keys(sqlResult.rows[0]).map((col) => (
-                            <td key={col} className="px-3 py-1.5">
-                              {String(r[col] ?? "")}
-                            </td>
+                            <th key={col} className="px-3 py-1.5 border-b border-[#30363D]">
+                              {col}
+                            </th>
                           ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {filteredRows.map((r, idx) => (
+                          <tr key={idx} className="border-b border-[#21262D] hover:bg-[#161B22]">
+                            {Object.keys(sqlResult.rows[0]).map((col) => (
+                              <td key={col} className="px-3 py-1.5">
+                                {String(r[col] ?? "")}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}

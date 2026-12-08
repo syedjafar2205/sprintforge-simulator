@@ -112,12 +112,12 @@ export default async function PortfolioPage({
   return (
     <PortfolioShell username={username} isInstituteView={isInstituteView}>
       <div className="space-y-5">
-        {/* Clean Minimal Portfolio Header */}
-        <Card className="p-4 sm:p-5">
+        {/* Themed RoleLoop Verified Work Portfolio Header */}
+        <Card className="p-4 sm:p-5 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--yellow)]/16 shadow-[var(--sh)]">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Mark color="surface">
+                <Mark color="blue">
                   <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
                   Verified Work Portfolio · {portfolio.verificationHash}
                 </Mark>
@@ -152,7 +152,7 @@ export default async function PortfolioPage({
               </div>
             </div>
 
-            <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-4 py-3 text-center min-w-[140px] shrink-0">
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)]/35 px-4 py-3 text-center min-w-[146px] shrink-0 shadow-[var(--sh-sm)]">
               <Label>
                 {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
                   ? "Reliability Score"

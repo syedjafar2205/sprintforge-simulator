@@ -21,7 +21,7 @@ const CHANNELS = [
   {
     icon: Building2,
     title: "University & Placement Pilots",
-    value: "campus@roleloop.in",
+    value: "support@roleloop.in",
     detail: "Bulk student batch onboarding, dedicated recruiter boards, and placement readiness audits.",
   },
   {

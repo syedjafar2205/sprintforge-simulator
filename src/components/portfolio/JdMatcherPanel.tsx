@@ -26,11 +26,11 @@ export function JdMatcherPanel({
   }, [jdText, signals]);
 
   return (
-    <Card className="p-5 space-y-3 print:hidden">
+    <Card className="p-5 space-y-3 border-l-[5px] border-l-[var(--lavender)] bg-gradient-to-br from-[var(--surface)] to-[var(--lavender)]/14 shadow-[var(--sh-sm)] print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <Label className="flex items-center gap-1.5">
-            <Target className="h-3.5 w-3.5" />
+            <Target className="h-3.5 w-3.5 text-[var(--accent)]" />
             ATS Job Description Proof Matcher
           </Label>
           <p className="text-xs text-[var(--ink-2)] mt-0.5">

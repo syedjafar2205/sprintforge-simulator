@@ -195,9 +195,29 @@ export function JiraTool({
             <option value="P2 Medium">P2 Medium</option>
           </select>
         </div>
-        <span className="text-[11px] font-semibold text-[#5E6C84]">
-          Sprint Velocity: {(jiraCol === "done" ? jiraPoints : 0) + companionTickets.filter((c) => c.col === "done").reduce((a, b) => a + b.points, 0)}/{jiraPoints + companionTickets.reduce((a, b) => a + b.points, 0)} pts Done · Role: {roleLabel}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[#5E6C84]">
+              Velocity: {(jiraCol === "done" ? jiraPoints : 0) + companionTickets.filter((c) => c.col === "done").reduce((a, b) => a + b.points, 0)}/{jiraPoints + companionTickets.reduce((a, b) => a + b.points, 0)} pts
+            </span>
+            <div className="w-20 h-2 rounded-full bg-[#DFE1E6] overflow-hidden">
+              <div
+                className="h-full bg-[#36B37E] transition-all"
+                style={{
+                  width: `${Math.round(
+                    (((jiraCol === "done" ? jiraPoints : 0) +
+                      companionTickets.filter((c) => c.col === "done").reduce((a, b) => a + b.points, 0)) /
+                      Math.max(1, jiraPoints + companionTickets.reduce((a, b) => a + b.points, 0))) *
+                      100
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+          <span className="text-[11px] font-semibold text-[#5E6C84]">
+            · Role: {roleLabel}
+          </span>
+        </div>
       </div>
 
       {showCreate && (
@@ -321,23 +341,50 @@ export function JiraTool({
                     </div>
                   )}
 
-                  {companionsInCol.map((c) => (
-                    <div
-                      key={c.key}
-                      className="rounded bg-white/95 p-2 shadow-sm border border-[#DFE1E6] space-y-1.5 opacity-90"
-                    >
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className="font-bold text-[#5E6C84]">{c.key}</span>
-                        <span className="rounded bg-[#F4F5F7] px-1 py-0.5 font-semibold">
-                          {c.type}
-                        </span>
+                  {companionsInCol.map((c) => {
+                    const colOrder: Array<"todo" | "in_progress" | "in_review" | "done"> = [
+                      "todo",
+                      "in_progress",
+                      "in_review",
+                      "done",
+                    ];
+                    const idx = colOrder.indexOf(c.col);
+                    const nextCol = idx < colOrder.length - 1 ? colOrder[idx + 1] : null;
+                    return (
+                      <div
+                        key={c.key}
+                        className="rounded bg-white/95 p-2 shadow-sm border border-[#DFE1E6] space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="font-bold text-[#5E6C84]">{c.key}</span>
+                          <span className="rounded bg-[#F4F5F7] px-1 py-0.5 font-semibold">
+                            {c.type}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-medium leading-snug">{c.title}</p>
+                        <div className="flex items-center justify-between gap-1 text-[10px] text-[#5E6C84]">
+                          <span>
+                            {c.assignee} · {c.points} pts
+                          </span>
+                          {nextCol && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCompanionTickets((prev) =>
+                                  prev.map((item) =>
+                                    item.key === c.key ? { ...item, col: nextCol } : item
+                                  )
+                                )
+                              }
+                              className="rounded bg-[#F4F5F7] hover:bg-[#DEEBFF] text-[#0052CC] px-1.5 py-0.5 font-bold text-[9px]"
+                            >
+                              → {nextCol.replace("_", " ")}
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-[11px] font-medium leading-snug">{c.title}</p>
-                      <span className="inline-block text-[10px] text-[#5E6C84]">
-                        {c.assignee} · {c.points} pts
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               );
             })}

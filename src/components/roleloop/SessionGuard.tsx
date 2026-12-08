@@ -2,29 +2,31 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import {
+  IDLE_TIMEOUT_MS,
+  shouldTriggerIdleLogout,
+} from "../../domain/session-idle";
 
-export const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes strict inactivity logoff
+export { IDLE_TIMEOUT_MS, shouldTriggerIdleLogout };
 export const SESSION_AUTH_EVENT = "roleloop:auth-changed";
 
-const HEARTBEAT_INTERVAL_MS = 45 * 1000;
+const HEARTBEAT_INTERVAL_MS = 30 * 1000;
 const LAST_ACTIVE_KEY = "roleloop_last_active";
 
 function isPublicUnauthenticatedPath(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname === "/about" ||
+    pathname === "/security" ||
+    pathname === "/help" ||
+    pathname === "/press" ||
+    pathname === "/contact" ||
+    pathname === "/pricing" ||
     pathname === "/reset-password" ||
     pathname === "/privacy" ||
     pathname === "/terms" ||
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/recruiter/")
-  );
-}
-
-function hasStoredSessionHint(): boolean {
-  if (typeof window === "undefined") return false;
-  return Boolean(
-    localStorage.getItem("roleloop_user") ||
-      localStorage.getItem("roleloop_institute")
   );
 }
 
@@ -57,15 +59,16 @@ async function performIdleLogout() {
 }
 
 /**
- * Enforces strict 5-minute inactivity auto-logoff across all tabs & authenticated views,
- * while extending active sessions cleanly whenever the user interacts, scrolls, types,
- * or navigates.
+ * Enforces strict 5-minute inactivity auto-logoff ONLY for confirmed logged-in users.
+ * Active scrolling, mouse movement, typing, or navigation on the Launch Page or inside
+ * any workspace immediately resets the 5-minute timer and extends the session cookie.
  */
 export function SessionGuard() {
   const pathname = usePathname();
   const [authVersion, setAuthVersion] = useState(0);
   const lastActivityRef = useRef<number>(Date.now());
   const lastServerRefreshRef = useRef<number>(Date.now());
+  const serverAuthenticatedRef = useRef<boolean>(false);
   const loggingOutRef = useRef(false);
 
   // Re-arm immediately when login/logout occurs on the same route (e.g. Lobby "/")
@@ -98,88 +101,11 @@ export function SessionGuard() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-
-    const isProtected = !isPublicUnauthenticatedPath(pathname);
-    const hasSession = hasStoredSessionHint();
-    if (!isProtected && !hasSession) {
-      return;
-    }
+    let cancelled = false;
+    serverAuthenticatedRef.current = false;
 
     const getLatestSharedActivityTs = (): number => {
       return Math.max(lastActivityRef.current, readStoredActiveTs());
-    };
-
-    const storedTs = readStoredActiveTs();
-    const now = Date.now();
-
-    // Only log out if ALL tabs were genuinely idle for >= 5 minutes while signed in
-    if (storedTs > 0 && now - storedTs >= IDLE_TIMEOUT_MS && hasSession) {
-      loggingOutRef.current = true;
-      void performIdleLogout();
-      return;
-    }
-
-    lastActivityRef.current = now;
-    lastServerRefreshRef.current = now;
-    if (hasSession) {
-      localStorage.setItem(LAST_ACTIVE_KEY, String(now));
-    }
-
-    let refreshInFlight = false;
-    const triggerServerRefresh = (activityTs: number) => {
-      if (loggingOutRef.current || refreshInFlight) return;
-      refreshInFlight = true;
-      lastServerRefreshRef.current = activityTs;
-      void fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "refresh_session" }),
-      })
-        .then((r) => {
-          if (r.status === 401 && (isProtected || hasStoredSessionHint())) {
-            loggingOutRef.current = true;
-            void performIdleLogout();
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          refreshInFlight = false;
-        });
-    };
-
-    let lastWriteTs = now;
-    let lastMouseTs = 0;
-
-    const handleUserActivity = (ev?: Event) => {
-      if (loggingOutRef.current) return;
-      const t = Date.now();
-      if (ev?.type === "mousemove") {
-        if (t - lastMouseTs < 2000) return;
-        lastMouseTs = t;
-      }
-
-      const latestShared = getLatestSharedActivityTs();
-      if (latestShared > 0 && t - latestShared >= IDLE_TIMEOUT_MS && hasStoredSessionHint()) {
-        loggingOutRef.current = true;
-        void performIdleLogout();
-        return;
-      }
-
-      lastActivityRef.current = t;
-      const isContinuous =
-        ev?.type === "mousemove" || ev?.type === "scroll" || ev?.type === "wheel";
-      if (hasStoredSessionHint() && (!isContinuous || t - lastWriteTs >= 2000)) {
-        lastWriteTs = t;
-        localStorage.setItem(LAST_ACTIVE_KEY, String(t));
-      }
-
-      // Immediately extend server cookie on active usage (throttled to every 45s)
-      if (
-        (isProtected || hasStoredSessionHint()) &&
-        t - lastServerRefreshRef.current >= HEARTBEAT_INTERVAL_MS
-      ) {
-        triggerServerRefresh(t);
-      }
     };
 
     const windowEvents: Array<keyof WindowEventMap> = [
@@ -192,42 +118,119 @@ export function SessionGuard() {
       "touchstart",
       "focus",
     ];
-    for (const ev of windowEvents) {
-      window.addEventListener(ev, handleUserActivity, { passive: true });
-    }
-    // Capture scroll inside nested scrollable areas (IDE, sidebar, visual canvas)
-    window.addEventListener("scroll", handleUserActivity, {
-      passive: true,
-      capture: true,
-    });
+
+    let refreshInFlight = false;
+    const triggerServerRefresh = (activityTs: number) => {
+      if (loggingOutRef.current || refreshInFlight || !serverAuthenticatedRef.current) return;
+      refreshInFlight = true;
+      lastServerRefreshRef.current = activityTs;
+      void fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "refresh_session" }),
+      })
+        .then((r) => {
+          if (r.status === 401 && serverAuthenticatedRef.current) {
+            loggingOutRef.current = true;
+            void performIdleLogout();
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          refreshInFlight = false;
+        });
+    };
+
+    let lastWriteTs = Date.now();
+    let lastMouseTs = 0;
+
+    // Any real user activity ALWAYS extends active session instead of expiring mid-action!
+    const handleUserActivity = (ev?: Event) => {
+      if (loggingOutRef.current || !serverAuthenticatedRef.current) return;
+      const t = Date.now();
+      if (ev?.type === "mousemove") {
+        if (t - lastMouseTs < 1500) return;
+        lastMouseTs = t;
+      }
+
+      lastActivityRef.current = t;
+      const isContinuous =
+        ev?.type === "mousemove" || ev?.type === "scroll" || ev?.type === "wheel";
+      if (!isContinuous || t - lastWriteTs >= 1500) {
+        lastWriteTs = t;
+        localStorage.setItem(LAST_ACTIVE_KEY, String(t));
+      }
+
+      if (t - lastServerRefreshRef.current >= HEARTBEAT_INTERVAL_MS) {
+        triggerServerRefresh(t);
+      }
+    };
 
     const onVisibility = () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && serverAuthenticatedRef.current) {
         const t = Date.now();
-        const elapsed = t - getLatestSharedActivityTs();
-        if (elapsed >= IDLE_TIMEOUT_MS && (isProtected || hasStoredSessionHint())) {
+        if (
+          shouldTriggerIdleLogout({
+            serverAuthenticated: true,
+            nowMs: t,
+            lastActivityMs: getLatestSharedActivityTs(),
+          })
+        ) {
           loggingOutRef.current = true;
           void performIdleLogout();
           return;
         }
-        // Returning before 5 min counts as active; refresh cookie if > 45s old
-        if (
-          (isProtected || hasStoredSessionHint()) &&
-          t - lastServerRefreshRef.current >= HEARTBEAT_INTERVAL_MS
-        ) {
-          lastActivityRef.current = t;
-          localStorage.setItem(LAST_ACTIVE_KEY, String(t));
+        lastActivityRef.current = t;
+        localStorage.setItem(LAST_ACTIVE_KEY, String(t));
+        if (t - lastServerRefreshRef.current >= HEARTBEAT_INTERVAL_MS) {
           triggerServerRefresh(t);
         }
       }
     };
+
+    for (const ev of windowEvents) {
+      window.addEventListener(ev, handleUserActivity, { passive: true });
+    }
+    window.addEventListener("scroll", handleUserActivity, {
+      passive: true,
+      capture: true,
+    });
     document.addEventListener("visibilitychange", onVisibility);
 
-    // Strictly enforce 5-minute INACTIVITY logoff every 10s
+    // Confirm real server auth first so signed-out visitors on "/" never hit stale localStorage logouts
+    void fetch("/api/auth", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { authenticated: false }))
+      .then((authData: { authenticated?: boolean }) => {
+        if (cancelled) return;
+        const authed = Boolean(authData?.authenticated);
+        serverAuthenticatedRef.current = authed;
+        if (!authed) {
+          localStorage.removeItem(LAST_ACTIVE_KEY);
+          if (isPublicUnauthenticatedPath(pathname)) {
+            localStorage.removeItem("roleloop_user");
+            localStorage.removeItem("roleloop_institute");
+          }
+          return;
+        }
+        const now = Date.now();
+        lastActivityRef.current = now;
+        lastServerRefreshRef.current = now;
+        localStorage.setItem(LAST_ACTIVE_KEY, String(now));
+      })
+      .catch(() => {
+        // Ignore transient offline probe
+      });
+
+    // Enforce 5-minute INACTIVITY logoff ONLY while logged in with 0 activity
     const idleCheckTimer = setInterval(() => {
-      if (loggingOutRef.current) return;
-      const elapsed = Date.now() - getLatestSharedActivityTs();
-      if (elapsed >= IDLE_TIMEOUT_MS && (isProtected || hasStoredSessionHint())) {
+      if (loggingOutRef.current || !serverAuthenticatedRef.current) return;
+      if (
+        shouldTriggerIdleLogout({
+          serverAuthenticated: true,
+          nowMs: Date.now(),
+          lastActivityMs: getLatestSharedActivityTs(),
+        })
+      ) {
         loggingOutRef.current = true;
         void performIdleLogout();
       }
@@ -235,20 +238,19 @@ export function SessionGuard() {
 
     // Sliding cookie renewal ONLY when real user activity occurred since last server refresh
     const refreshTimer = setInterval(() => {
-      if (loggingOutRef.current) return;
+      if (loggingOutRef.current || !serverAuthenticatedRef.current) return;
       const t = Date.now();
       const latestShared = getLatestSharedActivityTs();
-      const elapsedIdle = t - latestShared;
       if (
-        elapsedIdle < IDLE_TIMEOUT_MS &&
-        latestShared > lastServerRefreshRef.current &&
-        (isProtected || hasStoredSessionHint())
+        t - latestShared < IDLE_TIMEOUT_MS &&
+        latestShared > lastServerRefreshRef.current
       ) {
         triggerServerRefresh(t);
       }
     }, HEARTBEAT_INTERVAL_MS);
 
     return () => {
+      cancelled = true;
       for (const ev of windowEvents) {
         window.removeEventListener(ev, handleUserActivity);
       }

@@ -764,6 +764,16 @@ export async function POST(request: Request) {
         password: body.password,
       });
       await flushPendingPgWrites();
+      if (isEmailDeliveryConfigured()) {
+        const supportInbox = (process.env.SUPPORT_INBOX_EMAIL ?? "support@roleloop.in").trim();
+        await sendRoleLoopEmail({
+          to: supportInbox,
+          replyTo: body.adminEmail,
+          subject: `[Campus Pilot Request] ${body.institutionName} (${body.requestedSeats ?? 50} seats)`,
+          heading: "New University & Placement Pilot Application",
+          text: `Institution: ${body.institutionName}\nAdmin Email: ${body.adminEmail}\nContact: ${body.contactName ?? "Placement Officer"}\nPhone: ${body.contactPhone ?? "N/A"}\nCity: ${body.city ?? "N/A"}\nRequested Seats: ${body.requestedSeats ?? 50}`,
+        }).catch(() => {});
+      }
       return NextResponse.json({ ok: true, application }, { status: 201 });
     }
 

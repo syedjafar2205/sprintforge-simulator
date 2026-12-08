@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Bug, CheckCircle2, FileCode2, GitBranch, MessageSquare, Play } from "lucide-react";
+import { Bug, CheckCircle2, FileCode2, GitBranch, MessageSquare, Play, RotateCw } from "lucide-react";
 import { GIT_MERGE_SCENARIOS } from "../../domain/git-sandbox";
 import { PR_BUG_REVIEW_CHALLENGES, verifyPrBugFix } from "../../domain/pr-bug-hunt";
 import type { StudentToolWorkspace } from "../../domain/types";
@@ -83,6 +83,8 @@ export function GithubPrTool({
 }: GithubPrToolProps) {
   const [prTab, setPrTab] = useState<"files" | "bug_review" | "git_lab" | "checks" | "commits" | "conversation">("files");
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
+  const [diffMode, setDiffMode] = useState<"unified" | "split">("unified");
+  const [ciRunCount, setCiRunCount] = useState(1);
   const [expandedCheck, setExpandedCheck] = useState<string>("unit");
   const [inlineLine, setInlineLine] = useState<string | null>(null);
   const [inlineComment, setInlineComment] = useState("");
@@ -281,42 +283,100 @@ export function GithubPrTool({
               ))}
             </div>
 
-            {/* Unified Diff + Inline Review Comment */}
+            {/* Unified / Split Diff + Inline Review Comment */}
             <div className="md:col-span-8 rounded border border-[#30363D] overflow-hidden">
-              <div className="bg-[#161B22] px-3 py-2 border-b border-[#30363D] flex items-center justify-between font-mono text-[11px]">
+              <div className="bg-[#161B22] px-3 py-2 border-b border-[#30363D] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
                 <span>{activeFile.path}</span>
-                <span className="text-[#8B949E]">{activeFile.stats}</span>
-              </div>
-              <div className="font-mono text-[11px] leading-relaxed">
-                {activeFile.removed.map((line, i) => (
-                  <div
-                    key={`rem-${i}`}
-                    className={`px-3 py-0.5 ${
-                      line.startsWith("-") ? "bg-[#F85149]/15 text-[#FFA198]" : "text-[#8B949E]"
-                    }`}
-                  >
-                    {line}
+                <div className="flex items-center gap-2">
+                  <span className="text-[#8B949E]">{activeFile.stats}</span>
+                  <div className="inline-flex rounded border border-[#30363D] bg-[#0D1117] p-0.5 text-[10px] font-sans font-bold">
+                    {(["unified", "split"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setDiffMode(mode)}
+                        className={`px-2 py-0.5 rounded capitalize ${
+                          diffMode === mode ? "bg-[#1F6FEB] text-white" : "text-[#8B949E]"
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    ))}
                   </div>
-                ))}
-                {activeFile.added.map((line, i) => (
-                  <div key={`add-${i}`} className="group">
+                </div>
+              </div>
+              {diffMode === "split" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#30363D] font-mono text-[11px] leading-relaxed">
+                  <div className="bg-[#0D1117]">
+                    <div className="px-3 py-1 bg-[#161B22] border-b border-[#30363D] text-[10px] font-sans font-bold text-[#FFA198]">
+                      Before (Base Branch)
+                    </div>
+                    {activeFile.removed.map((line, i) => (
+                      <div
+                        key={`srem-${i}`}
+                        className={`px-3 py-0.5 ${
+                          line.startsWith("-") ? "bg-[#F85149]/15 text-[#FFA198]" : "text-[#8B949E]"
+                        }`}
+                      >
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="bg-[#0D1117]">
+                    <div className="px-3 py-1 bg-[#161B22] border-b border-[#30363D] text-[10px] font-sans font-bold text-[#AFF5B4]">
+                      After (PR Head Branch)
+                    </div>
+                    {activeFile.added.map((line, i) => (
+                      <div
+                        key={`sadd-${i}`}
+                        className={`px-3 py-0.5 flex items-center justify-between gap-2 ${
+                          line.startsWith("+") ? "bg-[#2EA043]/20 text-[#AFF5B4]" : "text-[#8B949E]"
+                        }`}
+                      >
+                        <span className="truncate">{line}</span>
+                        <button
+                          type="button"
+                          onClick={() => setInlineLine(line)}
+                          className="shrink-0 rounded bg-[#1F6FEB] text-white px-1.5 py-0.5 text-[9px] font-sans font-bold"
+                        >
+                          + Comment
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="font-mono text-[11px] leading-relaxed">
+                  {activeFile.removed.map((line, i) => (
                     <div
-                      className={`px-3 py-0.5 flex items-center justify-between gap-2 ${
-                        line.startsWith("+") ? "bg-[#2EA043]/20 text-[#AFF5B4]" : "text-[#8B949E]"
+                      key={`rem-${i}`}
+                      className={`px-3 py-0.5 ${
+                        line.startsWith("-") ? "bg-[#F85149]/15 text-[#FFA198]" : "text-[#8B949E]"
                       }`}
                     >
-                      <span>{line}</span>
-                      <button
-                        type="button"
-                        onClick={() => setInlineLine(line)}
-                        className="opacity-70 hover:opacity-100 rounded bg-[#1F6FEB] text-white px-1.5 py-0.5 text-[9px] font-sans font-bold"
-                      >
-                        + Comment
-                      </button>
+                      {line}
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                  {activeFile.added.map((line, i) => (
+                    <div key={`add-${i}`} className="group">
+                      <div
+                        className={`px-3 py-0.5 flex items-center justify-between gap-2 ${
+                          line.startsWith("+") ? "bg-[#2EA043]/20 text-[#AFF5B4]" : "text-[#8B949E]"
+                        }`}
+                      >
+                        <span>{line}</span>
+                        <button
+                          type="button"
+                          onClick={() => setInlineLine(line)}
+                          className="opacity-70 hover:opacity-100 rounded bg-[#1F6FEB] text-white px-1.5 py-0.5 text-[9px] font-sans font-bold"
+                        >
+                          + Comment
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
               {inlineLine && (
                 <div className="bg-[#161B22] border-t border-[#30363D] p-2.5 flex gap-2">
                   <input
@@ -525,7 +585,20 @@ export function GithubPrTool({
         )}
 
         {prTab === "checks" && (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 rounded border border-[#30363D] bg-[#161B22] px-3 py-2">
+              <span className="text-[11px] font-mono text-[#AFF5B4]">
+                Run #{ciRunCount} · All 3 required workflow jobs passed
+              </span>
+              <button
+                type="button"
+                onClick={() => setCiRunCount((c) => c + 1)}
+                className="inline-flex items-center gap-1 rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] px-2.5 py-1 text-[10px] font-bold text-[#E6EDF3]"
+              >
+                <RotateCw className="h-3 w-3" />
+                Re-run CI Jobs
+              </button>
+            </div>
             {[
               {
                 id: "ts",

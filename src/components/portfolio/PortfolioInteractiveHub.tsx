@@ -245,9 +245,9 @@ export function PortfolioInteractiveHub({
 
   return (
     <div className="space-y-4">
-      {/* Authentic Earned Summary Strip (No fake 0/40 filler badges) */}
+      {/* Themed RoleLoop Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card variant="flat" className="p-3.5 space-y-1">
+        <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--blue)] bg-[var(--blue)]/14 shadow-[var(--sh-sm)]">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[10px]">Active Project</Label>
             <Layers className="h-3.5 w-3.5 text-[var(--accent)]" />
@@ -260,7 +260,7 @@ export function PortfolioInteractiveHub({
           </p>
         </Card>
 
-        <Card variant="flat" className="p-3.5 space-y-1">
+        <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--mint)] bg-[var(--mint)]/16 shadow-[var(--sh-sm)]">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[10px]">Shipped Deliverables</Label>
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" />
@@ -273,7 +273,7 @@ export function PortfolioInteractiveHub({
           </p>
         </Card>
 
-        <Card variant="flat" className="p-3.5 space-y-1">
+        <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--yellow)] bg-[var(--yellow)]/22 shadow-[var(--sh-sm)]">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[10px]">Coding Checks</Label>
             <Code2 className="h-3.5 w-3.5 text-[#b45309]" />
@@ -288,7 +288,7 @@ export function PortfolioInteractiveHub({
           </p>
         </Card>
 
-        <Card variant="flat" className="p-3.5 space-y-1">
+        <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--lavender)] bg-[var(--lavender)]/18 shadow-[var(--sh-sm)]">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[10px]">Mock Interviews</Label>
             <Mic className="h-3.5 w-3.5 text-[#7c3aed]" />
@@ -394,10 +394,10 @@ export function PortfolioInteractiveHub({
           {/* TAB 1: VERIFIED SUMMARY & ATS RESUME BULLETS */}
       {activeTab === "overview" && (
         <div className="space-y-4">
-          <Card className="p-4 sm:p-5 space-y-3">
+          <Card className="p-4 sm:p-5 space-y-3 border-l-[5px] border-l-[var(--mint)] shadow-[var(--sh-sm)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label className="flex items-center gap-1.5">
-                <Briefcase className="h-3.5 w-3.5" />
+                <Briefcase className="h-3.5 w-3.5 text-[var(--accent)]" />
                 Verified Resume Highlights
               </Label>
               <div className="flex flex-wrap items-center gap-2">

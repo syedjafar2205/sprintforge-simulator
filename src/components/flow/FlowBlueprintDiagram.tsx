@@ -12,6 +12,7 @@ export function FlowBlueprintDiagram({
   activeRoleId,
   studentRoleId,
   onSelectStage,
+  onSelectRole,
 }: {
   stages: SprintFlowStageMeta[];
   steps: SprintFlowStep[];
@@ -19,17 +20,18 @@ export function FlowBlueprintDiagram({
   activeRoleId: string;
   studentRoleId: string;
   onSelectStage: (stageNumber: 1 | 2 | 3 | 4 | 5) => void;
+  onSelectRole?: (roleId: string) => void;
 }) {
   return (
     <Card className="p-4 sm:p-5 bg-[var(--surface)] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label>Visual SDLC Architecture Blueprint · End-to-End Handoff Flow</Label>
         <span className="text-[11px] font-mono text-[var(--ink-2)]">
-          Click any stage box below to jump directly to those roles
+          Click any stage or role pill below to inspect its live workflow
         </span>
       </div>
 
-      {/* Connected 5-Stage Visual Diagram */}
+      {/* Connected 5-Stage Visual Diagram with Clickable 14 Role Chips */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-stretch">
         {stages.map((st, idx) => {
           const stageRoles = steps.filter((s) => s.stageNumber === st.stageNumber);
@@ -39,10 +41,17 @@ export function FlowBlueprintDiagram({
 
           return (
             <div key={st.stageNumber} className="flex items-stretch gap-1.5 min-w-0">
-              <button
-                type="button"
+              <div
                 onClick={() => onSelectStage(st.stageNumber)}
-                className={`flex-1 min-w-0 text-left rounded-[var(--r)] border-2 p-3 transition-all flex flex-col justify-between gap-2 ${
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectStage(st.stageNumber);
+                  }
+                }}
+                className={`flex-1 min-w-0 text-left rounded-[var(--r)] border-2 p-3 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                   isFiltered || containsSelected
                     ? "border-[var(--ink)] bg-[var(--yellow)]/35 shadow-[var(--sh-sm)]"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
@@ -66,19 +75,28 @@ export function FlowBlueprintDiagram({
 
                 <div className="flex flex-wrap gap-1 pt-1 border-t border-[var(--line-soft)]">
                   {stageRoles.map((r) => (
-                    <span
+                    <button
                       key={r.roleId}
-                      className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-bold border ${
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (onSelectRole) {
+                          onSelectRole(r.roleId);
+                        } else {
+                          onSelectStage(st.stageNumber);
+                        }
+                      }}
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-bold border transition-colors ${
                         r.roleId === activeRoleId
                           ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
-                          : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)]"
+                          : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
                       }`}
                     >
                       {r.stepNumber}. {r.roleDef.shortLabel}
-                    </span>
+                    </button>
                   ))}
                 </div>
-              </button>
+              </div>
 
               {idx < stages.length - 1 && (
                 <div className="hidden lg:flex items-center justify-center shrink-0 text-[var(--ink-2)]">

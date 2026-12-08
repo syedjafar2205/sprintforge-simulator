@@ -84,6 +84,7 @@ export function FigmaTool({
   );
   const [inspectFormat, setInspectFormat] = useState<"css" | "tailwind">("tailwind");
   const [showGridOverlay, setShowGridOverlay] = useState(false);
+  const [artboardDark, setArtboardDark] = useState(false);
 
   const token = LAYER_TOKENS[selectedLayer];
   const frameWidthClass =
@@ -136,7 +137,16 @@ export function FigmaTool({
               showGridOverlay ? "bg-[#A259FF] text-white" : "bg-[#3C3C3C] text-[#DDD]"
             }`}
           >
-            8px Grid
+            8px Redlines
+          </button>
+          <button
+            type="button"
+            onClick={() => setArtboardDark((v) => !v)}
+            className={`rounded px-2 py-1 text-[11px] font-bold ${
+              artboardDark ? "bg-[#FADD7C] text-[#111]" : "bg-[#3C3C3C] text-[#DDD]"
+            }`}
+          >
+            {artboardDark ? "Dark Preview" : "Light Preview"}
           </button>
         </div>
       </div>
@@ -188,7 +198,9 @@ export function FigmaTool({
         {/* Center Interactive Artboard */}
         <div className="lg:col-span-5 bg-[#191919] p-5 flex items-center justify-center overflow-x-auto">
           <div
-            className={`relative w-full ${frameWidthClass} rounded-md border-2 border-[#0D99FF] bg-[#F8F5EE] text-[#232321] overflow-hidden shadow-lg transition-transform`}
+            className={`relative w-full ${frameWidthClass} rounded-md border-2 border-[#0D99FF] overflow-hidden shadow-lg transition-all ${
+              artboardDark ? "bg-[#181816] text-[#F4F3EF]" : "bg-[#F8F5EE] text-[#232321]"
+            }`}
             style={{
               transform: `scale(${figmaZoom / 100})`,
               transformOrigin: "center top",
@@ -323,6 +335,31 @@ export function FigmaTool({
           <pre className="rounded bg-[#1E1E1E] border border-[#3E3E3E] p-2.5 font-mono text-[10px] text-[#CE9178] whitespace-pre-wrap break-all">
             {inspectFormat === "css" ? token.css : token.tailwind}
           </pre>
+
+          <div className="border-t border-[#3E3E3E] pt-2.5 space-y-1.5">
+            <p className="text-[10px] font-bold uppercase text-[#9E9E9E]">RoleLoop Token Swatches</p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[
+                { name: "--yellow", hex: "#FADD7C" },
+                { name: "--acid", hex: "#C8F558" },
+                { name: "--blue", hex: "#2645E8" },
+                { name: "--ink", hex: "#181816" },
+              ].map((sw) => (
+                <button
+                  key={sw.name}
+                  type="button"
+                  onClick={() => copyWithNotice(sw.hex, sw.name)}
+                  className="rounded border border-[#3E3E3E] bg-[#1E1E1E] p-1.5 text-left hover:border-[#0D99FF]"
+                >
+                  <span
+                    className="block h-3 w-full rounded-sm border border-white/15 mb-1"
+                    style={{ backgroundColor: sw.hex }}
+                  />
+                  <span className="block font-mono text-[9px] text-[#CCC] truncate">{sw.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

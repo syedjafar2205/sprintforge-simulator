@@ -780,29 +780,22 @@ function CompanyToolsContent() {
                     {toolMeta[activeTool].label}
                   </Mark>
                   <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] truncate">
-                    Simulated Training Environment · Changes Auto-Save
+                    Interactive Sandbox · Changes Auto-Save
                   </span>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={isFullscreen ? "primary" : "default"}
-                  onClick={() => setIsFullscreen((f) => !f)}
-                  aria-label={isFullscreen ? "Exit inside-tool full screen" : "Open inside tool in full screen"}
-                  className="!h-7 !px-2.5 text-[11px] shrink-0"
-                >
-                  {isFullscreen ? (
-                    <>
-                      <Minimize2 className="h-3.5 w-3.5" />
-                      Exit Full Screen (Esc)
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      Full Screen Tool
-                    </>
-                  )}
-                </Button>
+                {isFullscreen && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setIsFullscreen(false)}
+                    aria-label="Exit full screen tool overlay"
+                    className="!h-7 !px-2.5 text-[11px] shrink-0"
+                  >
+                    <Minimize2 className="h-3.5 w-3.5" />
+                    Exit Full Screen (Esc)
+                  </Button>
+                )}
               </div>
               <div className="p-2 sm:p-3">
 

@@ -16,6 +16,7 @@ interface OAuthStatePayload {
   state: string;
   provider: OAuthProvider;
   createdAt: number;
+  intent?: "login" | "register";
 }
 
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
@@ -43,13 +44,15 @@ export function createOAuthStateRedirect(
   request: Request,
   authorizeUrl: URL,
   provider: OAuthProvider,
-  state: string
+  state: string,
+  intent: "login" | "register" = "register"
 ): NextResponse {
   const cookieName = getOAuthStateCookieName(provider);
   const envelope = encryptAtRest({
     state,
     provider,
     createdAt: Date.now(),
+    intent,
   } satisfies OAuthStatePayload);
   const encoded = Buffer.from(JSON.stringify(envelope), "utf8").toString(
     "base64url"
@@ -66,15 +69,15 @@ export function createOAuthStateRedirect(
   return response;
 }
 
-export function verifyOAuthStateCookie(
+export function verifyOAuthStateWithIntent(
   request: Request,
   provider: OAuthProvider,
   incomingState: string | null
-): boolean {
-  if (!incomingState) return false;
+): { valid: boolean; intent: "login" | "register" } {
+  if (!incomingState) return { valid: false, intent: "register" };
   const cookieName = getOAuthStateCookieName(provider);
   const raw = readCookieFromRequest(request, cookieName);
-  if (!raw) return false;
+  if (!raw) return { valid: false, intent: "register" };
   try {
     const parsed = JSON.parse(
       Buffer.from(raw, "base64url").toString("utf8")
@@ -86,15 +89,27 @@ export function verifyOAuthStateCookie(
       typeof payload.state !== "string" ||
       typeof payload.createdAt !== "number"
     ) {
-      return false;
+      return { valid: false, intent: "register" };
     }
     if (Date.now() - payload.createdAt > OAUTH_STATE_TTL_MS) {
-      return false;
+      return { valid: false, intent: "register" };
     }
-    return timingSafeSecretEquals(incomingState, payload.state);
+    const valid = timingSafeSecretEquals(incomingState, payload.state);
+    return {
+      valid,
+      intent: payload.intent === "login" ? "login" : "register",
+    };
   } catch {
-    return false;
+    return { valid: false, intent: "register" };
   }
+}
+
+export function verifyOAuthStateCookie(
+  request: Request,
+  provider: OAuthProvider,
+  incomingState: string | null
+): boolean {
+  return verifyOAuthStateWithIntent(request, provider, incomingState).valid;
 }
 
 export function resolvePostOAuthRedirectPath(user: User): string {

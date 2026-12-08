@@ -63,7 +63,10 @@ export default function PressPage() {
               <Link href="/about" className="btn press text-xs font-bold no-underline">
                 Read Full Story
               </Link>
-              <Link href="/contact" className="btn btn-primary press text-xs font-extrabold no-underline">
+              <Link
+                href="/contact?topic=Press%20%26%20General%20Inquiry"
+                className="btn btn-primary press text-xs font-extrabold no-underline"
+              >
                 Press Inquiry &rarr;
               </Link>
             </div>

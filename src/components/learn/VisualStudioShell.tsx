@@ -689,9 +689,14 @@ export function VisualStudioShell({
                 {activeMeta.name}
               </Mark>
               {activeModule && (
-                <Mark color="surface" className="!text-[10px]">
-                  M{activeModule.moduleNumber} · {activeModule.title}
-                </Mark>
+                <>
+                  <Mark color="surface" className="!text-[10px]">
+                    M{activeModule.moduleNumber} · {activeModule.title}
+                  </Mark>
+                  <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] tabular-nums">
+                    Lesson {Math.min(lessonIdx + 1, activeModule.lessons.length)} of {activeModule.lessons.length}
+                  </span>
+                </>
               )}
               {activeLesson && completedIds.includes(activeLesson.id) && (
                 <Mark color="acid" className="!text-[10px]">

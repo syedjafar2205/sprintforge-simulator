@@ -10,7 +10,9 @@ import {
 } from "../../src/repositories/store";
 import { StudentAuthCard } from "../../src/components/auth/StudentAuthCard";
 import { SqlCanvasEngine } from "../../src/components/learn/engines/SqlCanvasEngine";
+import { AlgoCanvasEngine } from "../../src/components/learn/engines/AlgoCanvasEngine";
 import { SQL_VISUAL_TRACK } from "../../src/domain/visual-syllabus/sql";
+import { ALGO_VISUAL_TRACK } from "../../src/domain/visual-syllabus/algo";
 import { PricingPlansSection } from "../../src/components/roleloop/PricingPlansSection";
 import * as ScreenLoaderMod from "../../src/components/roleloop/ScreenLoader";
 import type { User } from "../../src/domain/types";
@@ -239,5 +241,49 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(sqlHtml).toContain("cards");
     expect(sqlHtml).toContain("Follow");
     expect(sqlHtml).toContain("Next: Tables, rows &amp; columns");
+
+    // Upgraded A-to-Z AlgoCanvasEngine renders Vertical Stack Tower, Linked List Heap Memory, Connected Rail & Zoom/Replay
+    const recursionLesson = ALGO_VISUAL_TRACK.modules[0]!.lessons.find(
+      (l) => l.id === "algo-recursion"
+    )!;
+    const recursionHtml = renderToStaticMarkup(
+      React.createElement(AlgoCanvasEngine, {
+        lesson: recursionLesson,
+        stepIdx: 0,
+        onStepChange: () => {},
+        algoLang: "java",
+        onAlgoLangChange: () => {},
+        autoplay: false,
+        onToggleAutoplay: () => {},
+        onReplay: () => {},
+        onOpenPythonSandbox: () => {},
+        nextLessonTitle: "Divide & Conquer",
+        onNextLesson: () => {},
+      })
+    );
+    expect(recursionHtml).toContain("Algo Lab Stage");
+    expect(recursionHtml).toContain("CALL STACK (LIFO)");
+    expect(recursionHtml).toContain("In this lesson");
+    expect(recursionHtml).toContain("Follow");
+
+    const linkedListLesson = ALGO_VISUAL_TRACK.modules[2]!.lessons[0]!;
+    const linkedHtml = renderToStaticMarkup(
+      React.createElement(AlgoCanvasEngine, {
+        lesson: linkedListLesson,
+        stepIdx: linkedListLesson.steps.length - 1,
+        onStepChange: () => {},
+        algoLang: "python",
+        onAlgoLangChange: () => {},
+        autoplay: false,
+        onToggleAutoplay: () => {},
+        onReplay: () => {},
+        onOpenPythonSandbox: () => {},
+        nextLessonTitle: "Doubly Linked Lists",
+        onNextLesson: () => {},
+      })
+    );
+    expect(linkedHtml).toContain("In Memory (Heap Addresses)");
+    expect(linkedHtml).toContain("0x14");
+    expect(linkedHtml).toContain("Next: Doubly Linked Lists");
   });
 });

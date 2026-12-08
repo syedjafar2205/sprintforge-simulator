@@ -128,6 +128,7 @@ export function VisualStudioShell({
 
   const [userScope, setUserScope] = useState("anon");
   const [planAllowed, setPlanAllowed] = useState(true);
+  const [fullHubAllowed, setFullHubAllowed] = useState(true);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [learnReady, setLearnReady] = useState(false);
 
@@ -180,7 +181,9 @@ export function VisualStudioShell({
           const uid = dailyData?.user?.id || "anon";
           setUserScope(uid);
           if (dailyData?.user) {
-            setPlanAllowed(getUserPlanStatus(dailyData.user).canUseVisualHub);
+            const ps = getUserPlanStatus(dailyData.user);
+            setPlanAllowed(ps.canUseVisualHub || ps.canUseStarterVisualTrack);
+            setFullHubAllowed(ps.canUseVisualHub);
           }
 
           let localIds: string[] = [];
@@ -680,7 +683,7 @@ export function VisualStudioShell({
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#111]">
-                Visual Learning Hub · 12 Tracks
+                {fullHubAllowed ? "Visual Learning Hub · 12 Tracks" : "Track 1 Free · SQL & Databases"}
               </span>
               <Mark color={activeMeta.color} className="!text-[10px]">
                 {activeMeta.name}
@@ -754,6 +757,7 @@ export function VisualStudioShell({
               {VISUAL_TRACK_CATALOG.map((meta) => (
                 <option key={meta.id} value={meta.id}>
                   {TRACK_SHORT_LABELS[meta.id]} ({meta.lessonCount} lessons)
+                  {!fullHubAllowed ? (meta.id === "sql" ? " · FREE" : " · 🔒 Pro") : ""}
                 </option>
               ))}
             </select>
@@ -836,7 +840,32 @@ export function VisualStudioShell({
         </div>
 
         {/* Tier 3: Elevated High-Contrast Visual Learning Canvas */}
-        {activeTrack && activeModule && activeLesson ? (
+        {!fullHubAllowed && trackId !== "sql" ? (
+          <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-md)] space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark color="yellow">Track 1 (SQL DB) is Free · Tracks 2–12 are Pro</Mark>
+              <Mark color="coral">₹199/mo · Save ₹101</Mark>
+            </div>
+            <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
+              Unlock {activeMeta.name} ({activeMeta.lessonCount} Visual Lessons) with RoleLoop Pro
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
+              Your 5-Day Free Starter includes all <strong>57 lessons of Track 1 (SQL &amp; Databases)</strong> so beginners learn visually from Day 1. Upgrade to RoleLoop Pro for <strong>₹199/mo</strong> to unlock Java, Python, System Design &amp; all 12 Visual Tracks.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <a href="/pricing?upgrade=pro" className="btn btn-primary press">
+                Unlock All 12 Tracks for ₹199/mo →
+              </a>
+              <Button
+                type="button"
+                variant="default"
+                onClick={() => handleSelectTrack("sql")}
+              >
+                Back to Free Track 1 (SQL DB)
+              </Button>
+            </div>
+          </div>
+        ) : activeTrack && activeModule && activeLesson ? (
           <>
 
             {/* Active Visual Canvas Engine */}

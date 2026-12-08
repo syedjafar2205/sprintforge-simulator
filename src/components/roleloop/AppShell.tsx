@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, ChevronDown, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { ContactFormClient } from "../landing/ContactFormClient";
@@ -81,14 +81,107 @@ interface NavItem {
 
 function SidebarNavLinks({
   navItems,
+  viewMode,
+  moreOpen,
+  onToggleMore,
   onNavigate,
 }: {
   navItems: NavItem[];
+  viewMode: "simple" | "full";
+  moreOpen: boolean;
+  onToggleMore: () => void;
   onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
+
+  if (viewMode === "simple") {
+    const coreHrefs = new Set([
+      "/",
+      "/learn",
+      "/playground",
+      "/workspace",
+      "/portfolio",
+    ]);
+    const isCoreItem = (href: string) =>
+      coreHrefs.has(href) || href.startsWith("/portfolio/");
+    const primaryLinks = navItems.filter((item) => isCoreItem(item.href));
+    const advancedLinks = navItems.filter((item) => !isCoreItem(item.href));
+
+    const renderLink = (item: NavItem) => {
+      const Icon = item.icon;
+      const isActive =
+        item.href === "/"
+          ? pathname === "/"
+          : item.href === "/workspace?tab=roadmap"
+            ? pathname === "/workspace" && tabParam === "roadmap"
+            : item.href === "/workspace"
+              ? pathname === "/workspace" && tabParam !== "roadmap"
+              : pathname.startsWith(item.href);
+      return (
+        <Link
+          key={item.href + item.label}
+          href={item.href}
+          prefetch={false}
+          onClick={() => onNavigate(item.href)}
+          className={`press flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-1.5 text-[13.5px] font-bold transition-colors no-underline ${
+            isActive
+              ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
+              : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)]"
+          }`}
+        >
+          <span
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
+            style={{ backgroundColor: `var(--${item.color})`, color: "#111" }}
+          >
+            <Icon className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1 leading-snug">
+            <span className="flex items-center justify-between gap-1.5">
+              <span className="block truncate">{item.label}</span>
+              {item.locked && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#111] shrink-0">
+                  <Lock className="h-3 w-3" />
+                  Pro
+                </span>
+              )}
+            </span>
+            {item.badge && (
+              <span className="block font-mono text-[10.5px] font-bold text-[var(--ink-3)] truncate mt-0.5">
+                {item.badge}
+              </span>
+            )}
+          </span>
+        </Link>
+      );
+    };
+
+    return (
+      <div className="space-y-1.5">
+        <p className="px-2.5 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+          ESSENTIAL 5 STEPS
+        </p>
+        <div className="space-y-0.5">{primaryLinks.map(renderLink)}</div>
+
+        <div className="pt-1.5 border-t border-[var(--line-soft)]">
+          <button
+            type="button"
+            onClick={onToggleMore}
+            aria-expanded={moreOpen}
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--r-sm)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] hover:bg-[var(--paper)] cursor-pointer"
+          >
+            <span>More Company Tools ({advancedLinks.length})</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${moreOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+          {moreOpen && <div className="mt-1 space-y-0.5">{advancedLinks.map(renderLink)}</div>}
+        </div>
+      </div>
+    );
+  }
+
   const sections: NavSection[] = [
     "HOME",
     "MY WORK & REPORTS",
@@ -179,6 +272,8 @@ export function AppShell({
   );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [viewMode, setViewMode] = useState<"simple" | "full">("simple");
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -223,10 +318,34 @@ export function AppShell({
   useEffect(() => {
     try {
       setSidebarHidden(localStorage.getItem("roleloop_sidebar_hidden") === "1");
+      const savedMode = localStorage.getItem("roleloop_view_mode");
+      if (savedMode === "simple" || savedMode === "full") {
+        setViewMode(savedMode);
+      }
     } catch {
       // ignore storage errors
     }
+    const syncViewMode = () => {
+      try {
+        const m = localStorage.getItem("roleloop_view_mode");
+        if (m === "simple" || m === "full") setViewMode(m);
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener("roleloop:view-mode", syncViewMode);
+    return () => window.removeEventListener("roleloop:view-mode", syncViewMode);
   }, []);
+
+  function switchViewMode(nextMode: "simple" | "full") {
+    setViewMode(nextMode);
+    try {
+      localStorage.setItem("roleloop_view_mode", nextMode);
+    } catch {
+      // ignore storage errors
+    }
+    window.dispatchEvent(new Event("roleloop:view-mode"));
+  }
 
   function toggleDesktopSidebar() {
     setSidebarHidden((prev) => {
@@ -351,15 +470,47 @@ export function AppShell({
   const { planStatus: savedPlanStatus, isProLocked } =
     resolveAppShellPlanState(effectiveUser);
 
+  const starterVisualAllowed = Boolean(savedPlanStatus?.canUseStarterVisualTrack);
+
   const navItems: NavItem[] = [
     { href: "/", label: "Lobby", icon: Layers, color: "yellow", section: "HOME" },
+    {
+      href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
+      label: "Visual Learning Hub",
+      icon: BookOpen,
+      color: "pink",
+      section: "LEARN & BUILD LABS",
+      locked: isProLocked && !starterVisualAllowed,
+      badge: isProLocked
+        ? starterVisualAllowed
+          ? "Track 1 Free (57 Lessons)"
+          : "414 Lessons Locked"
+        : undefined,
+    },
+    {
+      href: "/playground",
+      label: "Coding Playground",
+      icon: Code2,
+      color: "cyan",
+      section: "LEARN & BUILD LABS",
+      badge: isProLocked ? "Browser IDE Free" : undefined,
+    },
     {
       href: "/workspace",
       label: "My Role Workspace",
       icon: Kanban,
       color: "blue",
       section: "HOME",
-      badge: isProLocked ? "Project 1 (Days 1–5)" : undefined,
+      badge: isProLocked ? "Project 1 · Days 1–5" : undefined,
+    },
+    {
+      href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,
+      label: "Verified Portfolio",
+      icon: Award,
+      color: "acid",
+      section: "MY WORK & REPORTS",
+      locked: false,
+      badge: isProLocked ? "Sample Preview" : undefined,
     },
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
@@ -378,32 +529,6 @@ export function AppShell({
       section: "MY WORK & REPORTS",
       locked: isProLocked,
       badge: isProLocked ? "Projects 2–100 Locked" : undefined,
-    },
-    {
-      href: isProLocked ? "/pricing?upgrade=pro" : `/portfolio/${effectivePortfolioUsername}`,
-      label: "Verified Portfolio",
-      icon: Award,
-      color: "acid",
-      section: "MY WORK & REPORTS",
-      locked: isProLocked,
-      badge: isProLocked ? "Recruiter Proof Locked" : undefined,
-    },
-    {
-      href: isProLocked ? "/pricing?upgrade=pro" : "/learn",
-      label: "Visual Learning Hub",
-      icon: BookOpen,
-      color: "pink",
-      section: "LEARN & BUILD LABS",
-      locked: isProLocked,
-      badge: isProLocked ? "414 Lessons Locked" : undefined,
-    },
-    {
-      href: "/playground",
-      label: "Coding Playground",
-      icon: Code2,
-      color: "cyan",
-      section: "LEARN & BUILD LABS",
-      badge: isProLocked ? "Browser IDE Free" : undefined,
     },
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
@@ -452,11 +577,15 @@ export function AppShell({
 
       <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col justify-between gap-2.5">
         <div className="space-y-2.5">
-          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1.5">
             <div className="flex items-center justify-between gap-1.5">
               <Label className="!text-[10px]">Active Track</Label>
               <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-black text-[var(--ink-2)] whitespace-nowrap">
-                P{phaseNumber}/100 · S{sprintNumber}/5
+                {viewMode === "simple"
+                  ? phaseNumber === 1 && sprintNumber === 1
+                    ? "Project 1 · Week 1"
+                    : `Project ${phaseNumber} · Week ${sprintNumber}`
+                  : `P${phaseNumber}/100 · S${sprintNumber}/5`}
               </span>
             </div>
             <p
@@ -465,12 +594,39 @@ export function AppShell({
             >
               {getMainProjectName(groupName)}
             </p>
+            <div className="grid grid-cols-2 gap-1 pt-0.5" role="group" aria-label="Sidebar View Mode">
+              <button
+                type="button"
+                onClick={() => switchViewMode("simple")}
+                className={`rounded-[var(--r-sm)] border px-1.5 py-1 text-[10px] font-extrabold transition-colors cursor-pointer ${
+                  viewMode === "simple"
+                    ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                    : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)]"
+                }`}
+              >
+                Simple View
+              </button>
+              <button
+                type="button"
+                onClick={() => switchViewMode("full")}
+                className={`rounded-[var(--r-sm)] border px-1.5 py-1 text-[10px] font-extrabold transition-colors cursor-pointer ${
+                  viewMode === "full"
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                    : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)]"
+                }`}
+              >
+                Full Company View
+              </button>
+            </div>
           </div>
 
           <nav className="space-y-1.5" aria-label="Main navigation">
             <Suspense fallback={null}>
               <SidebarNavLinks
                 navItems={navItems}
+                viewMode={viewMode}
+                moreOpen={moreToolsOpen}
+                onToggleMore={() => setMoreToolsOpen((v) => !v)}
                 onNavigate={(href) => {
                   setMobileOpen(false);
                   try {

@@ -168,8 +168,8 @@ export function MandatoryPlanOverlay({
                 {isExpired
                   ? "5-Day Trial Ended · Pro Plan Required"
                   : isIpBlocked
-                    ? "Free Limit Exceeded on IP · Pro Plan Required"
-                    : "Choose a Package to Enter Your Workspace"}
+                    ? "Shared Wi-Fi Detected · Enter Campus Code or Upgrade"
+                    : "Start Day 1 Free (or Unlock All 100 Projects)"}
               </Mark>
               {user?.name && (
                 <span className="text-xs font-bold text-[var(--ink-2)]">
@@ -197,9 +197,11 @@ export function MandatoryPlanOverlay({
           />
 
           <p className="text-[11px] font-medium text-center text-[var(--ink-3)] pt-1 border-t border-[var(--line-soft)]">
-            {isExpired || isIpBlocked
-              ? "Your workspace stays locked until RoleLoop Pro (₹199/mo) checkout is completed."
-              : "Background access remains locked until you select Free Starter (5 days, Project 1 + Browser IDE) or RoleLoop Pro (₹199/mo)."}
+            {isExpired
+              ? "Your 5-day free trial ended. Complete RoleLoop Pro (₹199/mo) checkout to continue."
+              : isIpBlocked
+                ? "Joining from a college workshop Wi-Fi? Enter your Campus Event Code above or unlock RoleLoop Pro (₹199/mo)."
+                : "Click Start Day 1 Free → for Visual Track 1 + Project 1 (Days 1–5), or unlock RoleLoop Pro (₹199/mo)."}
           </p>
         </div>
       </div>

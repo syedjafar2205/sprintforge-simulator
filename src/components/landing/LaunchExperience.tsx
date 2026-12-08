@@ -45,6 +45,27 @@ interface LaunchExperienceProps {
 
 const SHOWCASE_TABS = [
   {
+    id: "basics",
+    label: "0. Learn Basics Visually",
+    badge: "Visual Track 1 · Free Day 1",
+    filePath: "visual-hub/lesson-01-tables.sql",
+    hintTitle: "Visual Lesson 1 · Watch Every Step Animate",
+    hintPrompt:
+      "Learn with animated diagrams and simple analogies first—zero coding background needed to start.",
+    chips: ["@lesson-01.sql", "@5-min-practice"],
+    codeLines: [
+      { n: 1, text: "-- Think of a database table like a neat spreadsheet", highlight: true },
+      { n: 2, text: "SELECT title, price FROM books" },
+      { n: 3, text: "WHERE price <= 200;" },
+      { n: 4, text: "-- Highlighted rows filter live right on your phone!", highlight: true },
+    ],
+    checks: [
+      { label: "Animated Visual Trace", result: "Watch every row & arrow move", pass: true },
+      { label: "Plain-English Guide", result: "Zero confusing tech jargon", pass: true },
+      { label: "Track 1 Included Free", result: "57 Visual Lessons unlocked Day 1", pass: true },
+    ],
+  },
+  {
     id: "api",
     label: "1. Fix API Stock Guard",
     badge: "RL-104 · Backend Developer",
@@ -216,7 +237,7 @@ export function LaunchExperience({
   const [openMenu, setOpenMenu] = useState<"platform" | "resources" | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeShowcaseId, setActiveShowcaseId] =
-    useState<(typeof SHOWCASE_TABS)[number]["id"]>("api");
+    useState<(typeof SHOWCASE_TABS)[number]["id"]>("basics");
   const [activeTrackId, setActiveTrackId] =
     useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
   const [activeRolePillId, setActiveRolePillId] =
@@ -677,6 +698,11 @@ export function LaunchExperience({
 
                 <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-xl">
                   Start from zero and master real software delivery inside a zero-install browser IDE—pull requests, SQL sandboxes, automated code audits, and verified portfolio proof.
+                </p>
+
+                <p className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-1.5 text-xs sm:text-[13px] font-extrabold text-[var(--ink)]">
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                  Zero coding experience needed for Day 1 — Track 1 Visual Lessons are free.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">

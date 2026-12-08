@@ -141,5 +141,39 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
         makeStudent({ id: "u-fe-1", isSandboxTester: true, planTier: "pro" })
       ).isProLocked
     ).toBe(false);
+
+    // Beginner UX & Copy checks (Hero, Onboarding, AppShell Simple View, Playground, Workspace)
+    const launchSrc = fs.readFileSync(
+      path.join(root, "src/components/landing/LaunchExperience.tsx"),
+      "utf8"
+    );
+    expect(launchSrc).toContain("0. Learn Basics Visually");
+    expect(launchSrc).toContain("Zero coding experience needed for Day 1");
+
+    const onboardingSrc = fs.readFileSync(
+      path.join(root, "src/app/onboarding/page.tsx"),
+      "utf8"
+    );
+    expect(onboardingSrc).toContain("Starting from Zero");
+    expect(onboardingSrc).toContain("Know Basics / Placement Prep");
+    expect(onboardingSrc).toContain("RoleLoop Username (GitHub optional)");
+
+    expect(appShellSrc).toContain("Simple View");
+    expect(appShellSrc).toContain("Full Company View");
+    expect(appShellSrc).toContain("Project 1 · Week 1");
+
+    expect(playgroundSrc).toContain("Pick Language");
+    expect(playgroundSrc).toContain("First 5-Line Programs");
+    expect(playgroundSrc).not.toContain("press Ctrl+Enter");
+
+    const dictSrc = fs.readFileSync(
+      path.join(root, "src/components/roleloop/PlainEnglishDictionary.tsx"),
+      "utf8"
+    );
+    expect(workspaceSrc).toContain("Almost there! Check these 1");
+    expect(workspaceSrc).toContain("Done for today!");
+    expect(workspaceSrc).toContain("PlainEnglishHeaderButton");
+    expect(dictSrc).toContain("What do these words mean?");
+    expect(workspaceSrc).toContain("Explore Other Roles");
   });
 });

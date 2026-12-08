@@ -68,6 +68,8 @@ export function PricingPlansSection({
 
   const [trialBusy, setTrialBusy] = useState(false);
   const [proBusy, setProBusy] = useState(false);
+  const [campusEventCode, setCampusEventCode] = useState("");
+  const [showCampusCodeInput, setShowCampusCodeInput] = useState(false);
   const [demoUpgradeVerified, setDemoUpgradeVerified] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -100,14 +102,16 @@ export function PricingPlansSection({
       onStartFreeTrial?.();
       return;
     }
-    if (isIpExceeded) {
+    const cleanCampusCode = campusEventCode.trim();
+    if (isIpExceeded && !cleanCampusCode) {
+      setShowCampusCodeInput(true);
       setStatusMsg({
         ok: false,
-        text: "Free trial limit exceeded for your IP address. Please purchase RoleLoop Pro (₹199/mo) — no more free accounts are available.",
+        text: "Shared college Wi-Fi limit reached on this IP. Enter your Campus Event Code below (e.g. VIT-2026) or purchase RoleLoop Pro (₹199/mo).",
       });
       return;
     }
-    if (freeTrialDisallowed) {
+    if (freeTrialDisallowed && !(isIpExceeded && cleanCampusCode && !effectiveStatus?.freeTrialUsed)) {
       setStatusMsg({
         ok: false,
         text: "Your one-time 5-day Free Trial has already been claimed. Complete RoleLoop Pro checkout below to continue.",
@@ -119,12 +123,16 @@ export function PricingPlansSection({
       const res = await fetch("/api/pricing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "activate_free_trial" }),
+        body: JSON.stringify({
+          action: "activate_free_trial",
+          ...(cleanCampusCode ? { campusEventCode: cleanCampusCode } : {}),
+        }),
       });
       const json = (await res.json()) as {
         ok?: boolean;
         error?: string;
         user?: User;
+        redirectTo?: string;
       };
       if (!res.ok) {
         setStatusMsg({
@@ -141,12 +149,15 @@ export function PricingPlansSection({
           // ignore storage errors
         }
       }
+      const nextRoute = json.redirectTo ?? (currentUser?.skillLevel === "zero" ? "/learn" : "/workspace");
       setStatusMsg({
         ok: true,
-        text: "5-Day Free Trial activated! Opening your Project 1 Workspace...",
+        text: nextRoute === "/learn"
+          ? "Day 1 Free unlocked! Opening Visual Learning Lesson 1..."
+          : "5-Day Free Trial activated! Opening your Project 1 Workspace...",
       });
       setTimeout(() => {
-        window.location.href = "/workspace";
+        window.location.href = nextRoute;
       }, 650);
     } catch {
       setStatusMsg({ ok: false, text: "Network error starting trial. Please retry." });
@@ -435,29 +446,85 @@ export function PricingPlansSection({
                 Continue Project 1 Trial ({effectiveStatus?.trialDaysLeft}d left) &rarr;
               </Button>
             ) : isIpExceeded ? (
-              <div className="rounded-[var(--r)] border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-center space-y-1">
+              <div className="rounded-[var(--r)] border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-center space-y-2.5">
                 <p className="text-xs font-extrabold text-[#991b1b] flex items-center justify-center gap-1.5">
                   <Lock className="h-3.5 w-3.5" />
-                  Free Trial Exceeded on This IP — Buy Paid
+                  Shared Wi-Fi Limit Reached on This IP
                 </p>
                 <p className="text-[11px] font-medium text-[#7f1d1d]">
-                  Multiple free accounts are blocked from the same IP address. Purchase RoleLoop Pro (₹199/mo) below.
+                  Joining from a college lab or auditorium? Enter your Campus Event / Demo Code to start Day 1 Free, or unlock RoleLoop Pro (₹199/mo).
                 </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={campusEventCode}
+                    onChange={(e) => setCampusEventCode(e.target.value.toUpperCase())}
+                    placeholder="Campus Event Code (e.g. VIT-2026)"
+                    aria-label="Campus Event Code"
+                    className="flex-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white px-2.5 py-2 text-xs font-mono font-bold uppercase text-[#111] placeholder:text-[#777]"
+                  />
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    disabled={trialBusy || !campusEventCode.trim()}
+                    onClick={handleStartTrial}
+                    className="!h-9 whitespace-nowrap"
+                  >
+                    {trialBusy ? "Activating..." : freePlan.ctaLabel}
+                  </Button>
+                </div>
               </div>
             ) : (
-              <Button
-                type="button"
-                variant="default"
-                className="w-full"
-                disabled={trialBusy || freeTrialDisallowed}
-                onClick={handleStartTrial}
-              >
-                {freeTrialDisallowed
-                  ? "5-Day Free Trial Already Claimed"
-                  : trialBusy
-                    ? "Activating Free Trial..."
-                    : freePlan.ctaLabel}
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  variant="default"
+                  className="w-full"
+                  disabled={trialBusy || freeTrialDisallowed}
+                  onClick={handleStartTrial}
+                >
+                  {freeTrialDisallowed
+                    ? "5-Day Free Trial Already Claimed"
+                    : trialBusy
+                      ? "Activating Free Trial..."
+                      : freePlan.ctaLabel}
+                </Button>
+                {!freeTrialDisallowed && isSignedInStudent && (
+                  <div className="text-center">
+                    {!showCampusCodeInput ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowCampusCodeInput(true)}
+                        className="text-[11px] font-bold underline text-[var(--ink-3)] hover:text-[var(--ink)]"
+                      >
+                        In a college workshop? Enter Campus Event Code
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={campusEventCode}
+                          onChange={(e) => setCampusEventCode(e.target.value.toUpperCase())}
+                          placeholder="Campus Event Code (e.g. VIT-2026)"
+                          aria-label="Campus Event Code"
+                          className="flex-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2.5 py-1.5 text-xs font-mono font-bold uppercase"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCampusEventCode("");
+                            setShowCampusCodeInput(false);
+                          }}
+                          className="text-[11px] font-bold px-2 py-1 text-[var(--ink-3)] hover:text-[var(--ink)]"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </Card>

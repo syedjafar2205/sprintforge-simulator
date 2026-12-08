@@ -99,6 +99,7 @@ export interface User {
   isDemoAdvanceEnabled?: boolean;
   isSandboxTester?: boolean;
   academicStage?: "foundation" | "placement";
+  skillLevel?: "zero" | "basics";
   preferredTechStack?: string;
   careerTrack?: CareerTrackId;
   planTier?: "free_trial" | "pro";

@@ -194,6 +194,7 @@ export async function POST(request: Request) {
       department?: string;
       graduationYear?: number;
       careerTrack?: CareerTrackId;
+      skillLevel?: "zero" | "basics";
       adminEmail?: string;
       institutionName?: string;
       contactName?: string;
@@ -763,6 +764,7 @@ export async function POST(request: Request) {
         graduationYear: Number(body.graduationYear) || 2027,
         githubUsername: body.githubUsername,
         careerTrack: body.careerTrack,
+        skillLevel: body.skillLevel,
         password: body.password,
       });
       await flushPendingPgWrites();

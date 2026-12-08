@@ -105,7 +105,7 @@ export default function InstituteDashboardPage() {
   // Bulk CSV Import
   const [showImport, setShowImport] = useState(false);
   const [csvText, setCsvText] = useState(
-    "name,email,github\nAsha Nair,asha.nair@vit.ac.in,asha_nair\nKarthik Rao,karthik.rao@vit.ac.in,karthik_rao"
+    "name,email\nAsha Nair,asha.nair@vit.ac.in\nKarthik Rao,karthik.rao@vit.ac.in"
   );
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -333,7 +333,7 @@ export default function InstituteDashboardPage() {
     );
     if (!res.ok) return;
     const json = (await res.json()) as InstitutePayload;
-    const header = "Name,Email,GitHub,Assigned Role,Project,Roles Covered,Completed Tasks,Missed Days,Status,Portfolio URL";
+    const header = "Name,Email,RoleLoop Username (GitHub optional),Assigned Role,Project,Roles Covered,Completed Tasks,Missed Days,Status,Portfolio URL";
     const rows = json.studentRows.map((r) =>
       [
         formatCsvCell(r.user.name),
@@ -551,11 +551,11 @@ export default function InstituteDashboardPage() {
                 value={csvText}
                 onChange={(e) => setCsvText(e.target.value)}
                 className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-xs font-mono"
-                placeholder="name,email,github"
+                placeholder="name,email (RoleLoop username optional)"
               />
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs text-[var(--ink-2)]">
-                  Format: <code>name,email,github</code> (one student per line)
+                  Format: <code>name,email</code> (RoleLoop Username / GitHub handle optional — auto-generated if omitted)
                 </span>
                 <Button type="submit" variant="primary" disabled={busy}>
                   {busy ? "Importing..." : "Import & Auto-Assign Squads"}

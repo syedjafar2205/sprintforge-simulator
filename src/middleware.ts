@@ -221,9 +221,7 @@ export async function middleware(request: NextRequest) {
       }
       if (
         session.planState === "free" &&
-        (pathname.startsWith("/learn") ||
-          pathname.startsWith("/tools") ||
-          pathname.startsWith("/flow"))
+        (pathname.startsWith("/tools") || pathname.startsWith("/flow"))
       ) {
         return applySecurityHeaders(
           NextResponse.redirect(new URL("/pricing?upgrade=pro", request.url)),

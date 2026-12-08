@@ -13,8 +13,10 @@ import {
 import {
   activateStudentFreeTrial,
   activateStudentProSubscription,
+  bulkRegisterStudentsFromCsv,
   getStudentPlanContext,
   registerStudent,
+  resetStoreForTests,
   submitStudentDailyTask,
   switchSandboxRole,
 } from "../../src/repositories/store";
@@ -186,5 +188,58 @@ describe("Pricing Plans, Billing Gate, 5-Day Trial Lock & Razorpay Pro Activatio
       razorpayPaymentId: "pay_pro_exp_3",
     });
     expect(Date.parse(extended.proExpiresAt!)).toBeGreaterThan(renewedEnd + 25 * 86_400_000);
+  });
+
+  it("unlocks Visual Track 1 FREE for starter trial, uses RoleLoop-native pricing copy, exempts Campus Event Code from shared Wi-Fi IP cap, and supports GitHub-optional CSV", () => {
+    resetStoreForTests();
+    const combinedFeatureText = [
+      ...PRICING_PLANS.freeTrial.features.map((f) => f.text),
+      ...PRICING_PLANS.pro.features.map((f) => f.text),
+    ].join(" | ");
+    expect(combinedFeatureText).not.toMatch(/Jira|GitHub|Figma|Contentful|Postman|Sentry/i);
+    expect(combinedFeatureText).toContain("Sprint Board");
+    expect(combinedFeatureText).toContain("Code Review Gate");
+    expect(combinedFeatureText).toContain("SQL Lab");
+    expect(combinedFeatureText).toContain("API Tester");
+    expect(combinedFeatureText).toContain("Bug Monitor");
+    expect(PRICING_PLANS.freeTrial.ctaLabel).toMatch(/Start Day 1 Free/i);
+
+    const s1 = registerStudent({
+      name: "Stage Student 1",
+      email: "aud1@testmail.in",
+      isIndividualLearner: true,
+      password: "Password123",
+      emailVerified: true,
+      requirePlanSelection: true,
+    });
+    const s2 = registerStudent({
+      name: "Stage Student 2",
+      email: "aud2@testmail.in",
+      isIndividualLearner: true,
+      password: "Password123",
+      emailVerified: true,
+      requirePlanSelection: true,
+    });
+    const sharedWifiIp = "203.0.113.88";
+    activateStudentFreeTrial(s1.user.id, sharedWifiIp);
+    const s1Status = getUserPlanStatus(s1.user);
+    expect(s1Status.canUseStarterVisualTrack).toBe(true);
+    expect(s1Status.canUseVisualHub).toBe(false);
+
+    // Without Campus Event code, s2 on the same Wi-Fi IP is blocked
+    expect(() => activateStudentFreeTrial(s2.user.id, sharedWifiIp)).toThrow(/IP address/i);
+
+    // With an active Campus Event / Demo Code (e.g. VIT-2026), s2 activates cleanly on the same IP!
+    const exempted = activateStudentFreeTrial(s2.user.id, sharedWifiIp, "VIT-2026");
+    expect(exempted.planSelectionPending).toBe(false);
+    expect(getUserPlanStatus(exempted).canUseStarterVisualTrack).toBe(true);
+
+    // GitHub-optional 2-column CSV bulk upload auto-generates unique RoleLoop usernames
+    const csvRes = bulkRegisterStudentsFromCsv(
+      "inst-vit",
+      "name,email\nAsha Nair,asha.nogh@vit.ac.in\nKarthik Rao,karthik.nogh@vit.ac.in"
+    );
+    expect(csvRes.createdCount).toBe(2);
+    expect(csvRes.errors).toEqual([]);
   });
 });

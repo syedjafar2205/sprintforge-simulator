@@ -1941,7 +1941,7 @@ export function bulkRegisterStudentsFromCsv(
   for (let i = 0; i < lines.length; i++) {
     const parts = lines[i].split(",").map((p) => p.trim());
     if (parts.length < 2) {
-      errors.push(`Line ${i + 1}: expected "name, email[, github]"`);
+      errors.push(`Line ${i + 1}: expected "name, email" (RoleLoop username optional)`);
       continue;
     }
     const [rawName, rawEmail, githubUsername, department, gradYear] = parts;
@@ -2809,7 +2809,35 @@ export function getStudentAccessGateError(
   return null;
 }
 
-export function activateStudentFreeTrial(userId: string, clientIp?: string): User {
+const DEFAULT_CAMPUS_EVENT_CODES = [
+  "VIT-2026",
+  "ROLELOOP-CAMPUS",
+  "CAMPUS-LIVE",
+  "PITCH-2026",
+  "DEMO-2026",
+];
+
+export function isValidCampusEventCode(code?: string): boolean {
+  const clean = (code ?? "").trim().toUpperCase();
+  if (!clean) return false;
+  const envCodes = (process.env.CAMPUS_DEMO_CODES ?? "")
+    .split(",")
+    .map((c) => c.trim().toUpperCase())
+    .filter(Boolean);
+  if (DEFAULT_CAMPUS_EVENT_CODES.includes(clean) || envCodes.includes(clean)) {
+    return true;
+  }
+  const state = getState();
+  return state.institutions.some(
+    (inst) => inst.code !== "OPEN-COHORT" && inst.code.toUpperCase() === clean
+  );
+}
+
+export function activateStudentFreeTrial(
+  userId: string,
+  clientIp?: string,
+  campusEventCode?: string
+): User {
   const state = getState();
   const user = state.users.find((u) => u.id === userId && u.userType === "student");
   if (!user) {
@@ -2824,7 +2852,14 @@ export function activateStudentFreeTrial(userId: string, clientIp?: string): Use
       "You have already used your one-time 5-day Free Trial and are not eligible for ₹0 again. Purchase RoleLoop Pro (₹199/mo)."
     );
   }
-  if (clientIp && hasIpClaimedFreeTrial(clientIp)) {
+  const trimmedCampusCode = (campusEventCode ?? "").trim();
+  const campusExempt = isValidCampusEventCode(trimmedCampusCode);
+  if (trimmedCampusCode && !campusExempt) {
+    throw new Error(
+      `Campus Event Code "${trimmedCampusCode}" was not recognized. Ask your coordinator or leave blank.`
+    );
+  }
+  if (!campusExempt && clientIp && hasIpClaimedFreeTrial(clientIp)) {
     throw new Error(
       "Free trial limit exceeded for your IP address. No more free accounts are available — please purchase RoleLoop Pro (₹199/mo)."
     );
@@ -2839,7 +2874,7 @@ export function activateStudentFreeTrial(userId: string, clientIp?: string): Use
     Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000
   ).toISOString();
 
-  if (clientIp) {
+  if (!campusExempt && clientIp) {
     const ipHash = hashClientIp(clientIp);
     const prevIps = state.trialClaimedIps ?? [];
     if (!prevIps.includes(ipHash)) {
@@ -2855,8 +2890,10 @@ export function activateStudentFreeTrial(userId: string, clientIp?: string): Use
   }
   pushNotification(
     user.id,
-    "5-Day Free Trial Activated",
-    "You have 5 days of Project 1 Starter access. Upgrade to RoleLoop Pro (₹199/mo) anytime for all 100 projects, 414 visual lessons & 40 coding exams."
+    "5-Day Free Starter Activated",
+    campusExempt
+      ? `Campus Event Code ${trimmedCampusCode.toUpperCase()} verified! Track 1 Visual Lessons + Project 1 (Days 1–5) are unlocked.`
+      : "Track 1 Visual Lessons + Project 1 (Days 1–5) are unlocked. Upgrade to RoleLoop Pro (₹199/mo) anytime for all 12 tracks & 100 projects."
   );
   persistStateIfLocal(state);
   return user;
@@ -3591,6 +3628,7 @@ export function completeStudentOnboarding(
     graduationYear: number;
     githubUsername?: string;
     careerTrack?: CareerTrackId;
+    skillLevel?: "zero" | "basics";
     password?: string;
   }
 ): { user: User; redirectTo: string } {
@@ -3648,6 +3686,11 @@ export function completeStudentOnboarding(
       ? input.careerTrack
       : "full_14_rotation";
   user.careerTrack = chosenTrack;
+  if (input.skillLevel === "zero" || input.skillLevel === "basics") {
+    user.skillLevel = input.skillLevel;
+  } else if (!user.skillLevel) {
+    user.skillLevel = "zero";
+  }
 
   if (input.password && input.password.trim() && !user.passwordHash) {
     if (!isStrongPassword(input.password)) {

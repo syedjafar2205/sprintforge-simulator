@@ -123,8 +123,7 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
         headers: { cookie: `roleloop_session=${freeToken}` },
       })
     );
-    expect(freeLearnRes.status).toBe(307);
-    expect(freeLearnRes.headers.get("location")).toContain("/pricing?upgrade=pro");
+    expect(freeLearnRes.status).toBe(200);
 
     const freeToolsRes = await middleware(
       new NextRequest("http://localhost/tools", {

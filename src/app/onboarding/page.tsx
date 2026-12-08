@@ -18,6 +18,7 @@ const GRADUATION_YEARS = [2025, 2026, 2027, 2028, 2029] as const;
 export default function OnboardingPage() {
   const router = useRouter();
   const [loaded, setLoaded] = useState(false);
+  const [skillLevel, setSkillLevel] = useState<"zero" | "basics">("zero");
   const [joiningMode, setJoiningMode] = useState<"campus" | "solo">("campus");
   const [name, setName] = useState("");
   const [institutionCode, setInstitutionCode] = useState("");
@@ -140,6 +141,7 @@ export default function OnboardingPage() {
         body: JSON.stringify({
           action: "complete_onboarding",
           name: name.trim(),
+          skillLevel,
           joiningMode,
           institutionCode: joiningMode === "campus" ? institutionCode.trim() : undefined,
           college: joiningMode === "solo" ? college.trim() : undefined,
@@ -166,11 +168,16 @@ export default function OnboardingPage() {
       try {
         localStorage.setItem("roleloop_user", JSON.stringify(data.user));
         localStorage.setItem("roleloop_last_active", String(Date.now()));
+        localStorage.setItem("roleloop_view_mode", skillLevel === "zero" ? "simple" : "full");
       } catch {
         // ignore storage errors
       }
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
-      router.push(data.redirectTo ?? "/pricing?onboarding=1");
+      const nextTarget =
+        joiningMode === "campus" && skillLevel === "zero"
+          ? "/learn"
+          : (data.redirectTo ?? "/pricing?onboarding=1");
+      router.push(nextTarget);
     } catch {
       setError("Network error while saving your profile. Please retry.");
       setBusy(false);
@@ -236,6 +243,44 @@ export default function OnboardingPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Current Coding Experience</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSkillLevel("zero")}
+                  className={`p-3 rounded-[var(--r)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
+                    skillLevel === "zero"
+                      ? "bg-[var(--acid)]/45 shadow-[var(--sh-sm)]"
+                      : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                  }`}
+                >
+                  <span className="block text-xs font-black text-[var(--ink)]">
+                    Starting from Zero
+                  </span>
+                  <span className="block text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
+                    Enables Simple View + opens Visual Track 1 first
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSkillLevel("basics")}
+                  className={`p-3 rounded-[var(--r)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
+                    skillLevel === "basics"
+                      ? "bg-[var(--blue)]/35 shadow-[var(--sh-sm)]"
+                      : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                  }`}
+                >
+                  <span className="block text-xs font-black text-[var(--ink)]">
+                    Know Basics / Placement Prep
+                  </span>
+                  <span className="block text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
+                    Full sprint workspace + faster coding tracks
+                  </span>
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -402,13 +447,16 @@ export default function OnboardingPage() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="onb-gh">Portfolio / GitHub Handle</Label>
+              <Label htmlFor="onb-gh">RoleLoop Username (GitHub optional)</Label>
               <Input
                 id="onb-gh"
-                placeholder="priya_dev"
+                placeholder="priya_dev (auto-created if empty)"
                 value={githubUsername}
                 onChange={(e) => setGithubUsername(e.target.value)}
               />
+              <p className="text-[11px] text-[var(--ink-3)] font-medium">
+                No GitHub account needed — used only for your RoleLoop portfolio link.
+              </p>
             </div>
 
             {needsPassword && (

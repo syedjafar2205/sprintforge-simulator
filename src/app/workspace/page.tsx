@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
+import { PlainEnglishHeaderButton } from "../../components/roleloop/PlainEnglishDictionary";
 import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
@@ -240,7 +241,22 @@ function StrictRoleDailyWorkspaceContent() {
   const [showFastTrack, setShowFastTrack] = useState(false);
   const [showRolePicker, setShowRolePicker] = useState(false);
   const [superHintOpen, setSuperHintOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"simple" | "full">("simple");
   const roleDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const syncViewMode = () => {
+      try {
+        const saved = localStorage.getItem("roleloop_view_mode");
+        if (saved === "simple" || saved === "full") setViewMode(saved);
+      } catch {
+        // ignore storage errors
+      }
+    };
+    syncViewMode();
+    window.addEventListener("roleloop:view-mode", syncViewMode);
+    return () => window.removeEventListener("roleloop:view-mode", syncViewMode);
+  }, []);
 
   useEffect(() => {
     if (!showRolePicker) return;
@@ -823,32 +839,41 @@ function StrictRoleDailyWorkspaceContent() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
                   <Mark color="surface" className="shrink-0 whitespace-nowrap">
-                    Project {progress.projectNumber}/100
+                    {viewMode === "simple"
+                      ? `Project ${progress.projectNumber}`
+                      : `Project ${progress.projectNumber}/100`}
                   </Mark>
-                  <Mark color="yellow" className="shrink-0 whitespace-nowrap">
-                    Sprint {progress.sprintNumber}/5
-                  </Mark>
+                  {viewMode === "full" && (
+                    <Mark color="yellow" className="shrink-0 whitespace-nowrap">
+                      Sprint {progress.sprintNumber}/5
+                    </Mark>
+                  )}
                   <Mark
                     color={roleDef.color}
                     title={roleDef.name}
-                    className="shrink-0 whitespace-nowrap sm:w-[168px] justify-center truncate text-center"
+                    className="shrink-0 whitespace-nowrap sm:max-w-[210px] justify-center truncate text-center"
                   >
-                    {roleDef.name}
+                    {viewMode === "simple"
+                      ? `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`
+                      : roleDef.name}
                   </Mark>
-                  <span
-                    className="hidden md:block font-bold text-[var(--ink-2)] truncate min-w-0 flex-1"
-                    title={`${projectTrack.name} · Ticket #RL-${progress.projectNumber} · feat/s${progress.sprintNumber}-${progress.roleId}`}
-                  >
-                    {projectTrack.name}
-                    <span className="hidden xl:inline font-mono text-[10.5px] font-normal text-[var(--ink-3)]">
-                      {" "}
-                      · Ticket #RL-{progress.projectNumber} · feat/s{progress.sprintNumber}-
-                      {progress.roleId}
+                  {viewMode === "full" && (
+                    <span
+                      className="hidden md:block font-bold text-[var(--ink-2)] truncate min-w-0 flex-1"
+                      title={`${projectTrack.name} · Ticket #RL-${progress.projectNumber} · feat/s${progress.sprintNumber}-${progress.roleId}`}
+                    >
+                      {projectTrack.name}
+                      <span className="hidden xl:inline font-mono text-[10.5px] font-normal text-[var(--ink-3)]">
+                        {" "}
+                        · Ticket #RL-{progress.projectNumber} · feat/s{progress.sprintNumber}-
+                        {progress.roleId}
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </div>
-                <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-2.5 gap-y-1 text-[11px] shrink-0">
-                  {data.careerTrack && CAREER_TRACKS[data.careerTrack] && (
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-2 gap-y-1 text-[11px] shrink-0">
+                  <PlainEnglishHeaderButton />
+                  {data.careerTrack && CAREER_TRACKS[data.careerTrack] && viewMode === "full" && (
                     <Mark color="surface" className="!text-[10px] hidden xl:inline-flex shrink-0 whitespace-nowrap">
                       {CAREER_TRACKS[data.careerTrack].shortLabel}
                     </Mark>
@@ -860,9 +885,9 @@ function StrictRoleDailyWorkspaceContent() {
                         onClick={() => setShowRolePicker((v) => !v)}
                         aria-haspopup="listbox"
                         aria-expanded={showRolePicker}
-                        aria-label="Switch Active IT Role"
+                        aria-label="Explore Other Roles"
                         disabled={busy}
-                        className="press inline-flex items-center gap-1.5 whitespace-nowrap !h-7 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--surface)] shadow-[var(--sh-sm)] disabled:opacity-80"
+                        className="press inline-flex items-center gap-1.5 whitespace-nowrap !h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--surface)] shadow-[var(--sh-sm)] disabled:opacity-80"
                       >
                         <span className="inline-flex h-3 w-3 items-center justify-center shrink-0">
                           {switchingRoleId ? (
@@ -874,10 +899,12 @@ function StrictRoleDailyWorkspaceContent() {
                             />
                           )}
                         </span>
-                        <span>Switch Role</span>
-                        <span className="font-mono text-[10px] tabular-nums text-[var(--ink-2)]">
-                          ({data.rolesCompletedToday?.length ?? 0}/14)
-                        </span>
+                        <span>Explore Other Roles</span>
+                        {viewMode === "full" && (
+                          <span className="font-mono text-[10px] tabular-nums text-[var(--ink-2)]">
+                            ({data.rolesCompletedToday?.length ?? 0}/14)
+                          </span>
+                        )}
                         <ChevronDown
                           className={`h-3.5 w-3.5 shrink-0 transition-transform ${
                             showRolePicker ? "rotate-180" : ""
@@ -1722,7 +1749,11 @@ function StrictRoleDailyWorkspaceContent() {
                     variant="accent"
                     accentColor="yellow"
                     onClick={() => setSuperHintOpen(true)}
-                    className="!h-8 text-xs"
+                    className={
+                      evalResult && !evalResult.passed
+                        ? "!h-8 text-xs animate-pulse ring-2 ring-[var(--ink)]"
+                        : "!h-8 text-xs"
+                    }
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Super Hint
@@ -1795,7 +1826,7 @@ function StrictRoleDailyWorkspaceContent() {
                   {/* Expected Result Evaluation Feedback (No % Score) */}
                   {evalResult && !evalResult.passed && (
                     <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
-                      <Label>Expected Result Not Matching</Label>
+                      <Label>Almost there! Check these 1–2 points</Label>
                       <ul className="list-disc pl-4 text-xs space-y-1 font-bold">
                         {evalResult.errors.map((err) => (
                           <li key={err}>{err}</li>
@@ -1849,15 +1880,25 @@ function StrictRoleDailyWorkspaceContent() {
                               </div>
                             )}
                             {selectedTask.calendarDay === dailyState.currentCalendarDay && (
-                              <p className="text-xs font-bold">
-                                {dailyState.lockedCount > 0
-                                  ? `Great work! Day ${
-                                      dailyState.currentCalendarDay + 1
-                                    } unlocks tomorrow at ${
-                                      data.nextUnlockLabel ?? "04:00 AM IST"
-                                    } — switch roles from the top dropdown to complete another role today, or review past days above.`
-                                  : "Sprint complete!"}
-                              </p>
+                              <div className="space-y-2 pt-1">
+                                <p className="text-xs font-bold">
+                                  {dailyState.lockedCount > 0
+                                    ? `Done for today! Try the next Visual Lesson or Playground challenge while Day ${
+                                        dailyState.currentCalendarDay + 1
+                                      } unlocks at ${
+                                        data.nextUnlockLabel ?? "04:00 AM IST"
+                                      }.`
+                                    : "Sprint complete! Keep building your streak below."}
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                  <Link href="/learn" prefetch={false} className="btn btn-primary press !h-8 text-xs">
+                                    Try Next Visual Lesson →
+                                  </Link>
+                                  <Link href="/playground" prefetch={false} className="btn press !h-8 text-xs">
+                                    Try Playground Challenge →
+                                  </Link>
+                                </div>
+                              </div>
                             )}
                           </div>
                         );
@@ -1976,17 +2017,25 @@ function StrictRoleDailyWorkspaceContent() {
                 <Mark color="acid">COMPLETED TODAY ✓</Mark>
               </div>
               <h2 className="headline text-2xl">
-                All Available Work Completed!
+                Done for today!
               </h2>
-              <p className="text-sm text-[var(--ink-2)]">
+              <p className="text-sm text-[var(--ink-2)] max-w-xl mx-auto">
                 {dailyState.lockedCount > 0
-                  ? `Day ${
+                  ? `Done for today! Try the next Visual Lesson or Playground challenge while Day ${
                       dailyState.currentCalendarDay + 1
                     } unlocks tomorrow at ${
                       data.nextUnlockLabel ?? "04:00 AM IST"
-                    }. Switch roles from the top bar dropdown to complete more roles today!`
-                  : "Sprint complete!"}
+                    }.`
+                  : "Sprint complete! Keep building your streak below."}
               </p>
+              <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                <Link href="/learn" prefetch={false} className="btn btn-primary press text-xs">
+                  Try Next Visual Lesson →
+                </Link>
+                <Link href="/playground" prefetch={false} className="btn press text-xs">
+                  Try Playground Challenge →
+                </Link>
+              </div>
             </Card>
           )}
         </div>

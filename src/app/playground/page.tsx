@@ -37,6 +37,89 @@ import { getUserPlanStatus } from "../../domain/plans";
 
 type PlaygroundLang = "java" | "python" | "js" | "sql" | "html";
 
+function getFiveLineStarters(
+  lang: PlaygroundLang
+): Array<{ title: string; code: string }> {
+  if (lang === "python") {
+    return [
+      {
+        title: "Print Your Name",
+        code: `name = "Asha"\ncollege = "My Campus"\nprint("Hello,", name)\nprint("Welcome to RoleLoop from", college)`,
+      },
+      {
+        title: "Simple Calculator",
+        code: `a = 12\nb = 4\nprint("Sum =", a + b)\nprint("Product =", a * b)`,
+      },
+      {
+        title: "Even / Odd Check",
+        code: `num = 7\nif num % 2 == 0:\n    print(num, "is Even")\nelse:\n    print(num, "is Odd")`,
+      },
+    ];
+  }
+  if (lang === "java") {
+    return [
+      {
+        title: "Print Your Name",
+        code: `public class Main {\n  public static void main(String[] args) {\n    String name = "Asha";\n    System.out.println("Hello " + name + "!");\n  }\n}`,
+      },
+      {
+        title: "Simple Calculator",
+        code: `public class Main {\n  public static void main(String[] args) {\n    int a = 12, b = 4;\n    System.out.println("Sum = " + (a + b) + ", Product = " + (a * b));\n  }\n}`,
+      },
+      {
+        title: "Even / Odd Check",
+        code: `public class Main {\n  public static void main(String[] args) {\n    int n = 7;\n    System.out.println(n % 2 == 0 ? n + " is Even" : n + " is Odd");\n  }\n}`,
+      },
+    ];
+  }
+  if (lang === "sql") {
+    return [
+      {
+        title: "Print Your Name",
+        code: `SELECT 'Hello Asha!' AS greeting, 'RoleLoop Day 1' AS status;`,
+      },
+      {
+        title: "Simple Calculator",
+        code: `SELECT 12 + 4 AS total_sum, 12 * 4 AS total_product;`,
+      },
+      {
+        title: "Even / Odd Check",
+        code: `SELECT title, price_paise FROM products WHERE stock > 0 LIMIT 3;`,
+      },
+    ];
+  }
+  if (lang === "html") {
+    return [
+      {
+        title: "Print Your Name",
+        code: `<h2 style="font-family:sans-serif;color:#111">Hello, Asha!</h2>\n<p>My first RoleLoop page on Day 1.</p>`,
+      },
+      {
+        title: "Simple Calculator",
+        code: `<div style="font-family:sans-serif;padding:12px;border:2px solid #111">\n  <strong>12 + 4 = 16</strong>\n</div>`,
+      },
+      {
+        title: "Even / Odd Check",
+        code: `<button style="padding:10px 16px;font-weight:bold;background:#ffe066;border:2px solid #111">Tap Me!</button>`,
+      },
+    ];
+  }
+  return [
+    {
+      title: "Print Your Name",
+      code: `const myName = "Asha";\nconsole.log("Hello, " + myName + "!");\nconsole.log("My first Day 1 program worked.");`,
+    },
+    {
+      title: "Simple Calculator",
+      code: `const a = 12;\nconst b = 4;\nconsole.log("Sum =", a + b);\nconsole.log("Product =", a * b);`,
+    },
+    {
+      title: "Even / Odd Check",
+      code: `const num = 7;\nif (num % 2 === 0) {\n  console.log(num + " is Even");\n} else {\n  console.log(num + " is Odd");\n}`,
+    },
+  ];
+}
+
 interface SavedSnippet {
   id: string;
   title: string;
@@ -572,11 +655,11 @@ export default function ZeroInstallPlaygroundPage() {
                 htmlFor="playground-runtime-select"
                 className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1.5"
               >
-                Language Runtime
+                Pick Language
               </label>
               <select
                 id="playground-runtime-select"
-                aria-label="Language Runtime"
+                aria-label="Pick Language"
                 value={lang}
                 onChange={(e) => {
                   const nextLang = e.target.value as PlaygroundLang;
@@ -743,6 +826,32 @@ export default function ZeroInstallPlaygroundPage() {
           </Card>
         )}
 
+        {!oaMode && !bankMode && (
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[var(--sh-sm)]">
+            <span className="text-xs font-extrabold text-[var(--ink)]">
+              First 5-Line Programs (Tap &rarr; Run):
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {getFiveLineStarters(lang).map((item) => (
+                <Button
+                  key={item.title}
+                  type="button"
+                  size="sm"
+                  variant="accent"
+                  accentColor="yellow"
+                  onClick={() => {
+                    updateCode(item.code);
+                    setOutput(null);
+                  }}
+                  className="!h-8 text-xs"
+                >
+                  {item.title}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Editor */}
           <Card className="lg:col-span-7 min-w-0 p-4 space-y-3">
@@ -823,14 +932,14 @@ export default function ZeroInstallPlaygroundPage() {
                 variant="primary"
                 disabled={running}
                 onClick={() => void handleRun()}
-                className="flex-1 sm:flex-none"
+                className="flex-1 sm:flex-none !min-h-[42px]"
               >
                 <Play className="h-4 w-4" />
                 {running
                   ? "Running..."
                   : oaMode
                     ? "Submit Exam Solution"
-                    : `Run ${STARTERS[lang].label}`}
+                    : "Run Code"}
               </Button>
               <input
                 value={snippetTitle}
@@ -932,7 +1041,7 @@ export default function ZeroInstallPlaygroundPage() {
                 >
                   {output
                     ? output.text
-                    : `Click "Run ${STARTERS[lang].label}" or press Ctrl+Enter inside the editor to execute with zero installation.`}
+                    : `Tap "Run Code" to execute this program right in your browser with zero setup.`}
                 </pre>
               </Card>
             )}

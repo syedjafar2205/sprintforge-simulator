@@ -28,6 +28,7 @@ import { ResetPasswordCard } from "../components/auth/ResetPasswordCard";
 import { StudentAuthCard } from "../components/auth/StudentAuthCard";
 import { AppShell } from "../components/roleloop/AppShell";
 import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverlay";
+import { PlainEnglishHeaderButton } from "../components/roleloop/PlainEnglishDictionary";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
 import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
@@ -73,6 +74,7 @@ function LobbyPageContent() {
   const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
   const [saveInstLogin, setSaveInstLogin] = useState(false);
   const [lobbyTheme, setLobbyTheme] = useState<"blueprint" | "emerald" | "cobalt" | "sunset">("blueprint");
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [pendingPlanCtx, setPendingPlanCtx] = useState<{
     planStatus: UserPlanStatus;
     razorpayConfigured?: boolean;
@@ -1347,31 +1349,46 @@ function LobbyPageContent() {
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div
-              aria-label="Lobby visual themes"
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1"
-            >
-              <Palette className="h-3.5 w-3.5 text-[var(--ink-3)] mr-0.5" />
-              {lobbyThemeOptions.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => selectLobbyTheme(opt.id)}
-                  aria-pressed={lobbyTheme === opt.id}
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold transition-colors ${
-                    lobbyTheme === opt.id
-                      ? "bg-[var(--ink)] text-[var(--surface)]"
-                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                  }`}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full border border-black/30 shrink-0"
-                    style={{ backgroundColor: opt.swatch }}
-                  />
-                  <span className="hidden sm:inline">{opt.label}</span>
-                </button>
-              ))}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <PlainEnglishHeaderButton />
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setThemeMenuOpen((v) => !v)}
+                aria-expanded={themeMenuOpen}
+                aria-label="Lobby visual themes"
+                className="btn press !h-8 !px-2.5 text-xs whitespace-nowrap"
+              >
+                <Palette className="h-3.5 w-3.5 text-[var(--ink-3)]" />
+                <span>Theme</span>
+              </button>
+              {themeMenuOpen && (
+                <div className="absolute right-0 top-full mt-1.5 z-40 w-44 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-lg)] space-y-1">
+                  {lobbyThemeOptions.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        selectLobbyTheme(opt.id);
+                        setThemeMenuOpen(false);
+                      }}
+                      aria-pressed={lobbyTheme === opt.id}
+                      className={`w-full flex items-center gap-2 rounded-[var(--r-sm)] px-2.5 py-1.5 text-xs font-extrabold text-left transition-colors ${
+                        lobbyTheme === opt.id
+                          ? "bg-[var(--ink)] text-[var(--surface)]"
+                          : "text-[var(--ink)] hover:bg-[var(--paper-2)]"
+                      }`}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full border border-black/30 shrink-0"
+                        style={{ backgroundColor: opt.swatch }}
+                      />
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <Link href="/workspace" prefetch={false} className="btn btn-primary press text-xs">
@@ -1381,59 +1398,58 @@ function LobbyPageContent() {
           </div>
         </div>
 
-        {/* Tier 2: Muted Sub-Navigation & Real-Time Tool Strip (Locked for Free Starter) */}
-        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)]/95 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            {lobbyProLocked ? (
-              <>
-                <Link href="/playground" className="btn press !h-8 text-xs">
-                  <Layers className="h-3.5 w-3.5" />
-                  Browser IDE (Unlocked)
-                </Link>
-                <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs opacity-85">
-                  <Lock className="h-3.5 w-3.5 text-[#b91c1c]" />
-                  100 Projects (Pro)
-                </Link>
-                <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs opacity-85">
-                  <Lock className="h-3.5 w-3.5 text-[#b91c1c]" />
-                  Portfolio (Pro)
-                </Link>
-                <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs opacity-85">
-                  <Lock className="h-3.5 w-3.5 text-[#b91c1c]" />
-                  14-Role Pipeline (Pro)
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link href="/workspace?tab=roadmap" prefetch={false} className="btn press !h-8 text-xs">
-                  <Layers className="h-3.5 w-3.5" />
-                  100 Real-World Projects
-                </Link>
-                <Link href={`/portfolio/${currentUser.githubUsername}`} prefetch={false} className="btn press !h-8 text-xs">
-                  <Award className="h-3.5 w-3.5" />
-                  Verified Portfolio
-                </Link>
-                <Link href="/flow" prefetch={false} className="btn press !h-8 text-xs">
-                  <GitBranch className="h-3.5 w-3.5" />
-                  14-Role Pipeline
-                </Link>
-              </>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-3 font-bold text-[var(--ink-2)]">
-            {lobbyProLocked ? (
-              <Link href="/pricing?upgrade=pro" className="inline-flex items-center gap-1 text-[var(--ink-2)] hover:text-[var(--ink)] underline">
-                <Lock className="h-3 w-3 text-[#b91c1c]" />
-                Sprint Board · PR Gate · SQL Studio · API Sandbox (Unlock in Pro)
+        {/* One Clear Beginner Day-1 Guide + Clean Single Upgrade Strip */}
+        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark color="yellow">Start Here (Day 1)</Mark>
+              <span className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
+                1. Visual Lesson &rarr; 2. Practice &rarr; 3. Solve Day 1
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={lobbyProLocked ? "/portfolio/priya_strict" : `/portfolio/${currentUser.githubUsername}`}
+                prefetch={false}
+                className="btn press !h-8 text-xs"
+              >
+                <Award className="h-3.5 w-3.5" />
+                {lobbyProLocked ? "Preview Sample Portfolio" : "Verified Portfolio"}
               </Link>
-            ) : (
-              <>
-                <Link href="/tools?tool=jira" prefetch={false} className="hover:text-[var(--ink)] underline">Sprint Board</Link>
-                <Link href="/tools?tool=github" prefetch={false} className="hover:text-[var(--ink)] underline">PR Gate</Link>
-                <Link href="/tools?tool=db" prefetch={false} className="hover:text-[var(--ink)] underline">SQL Studio</Link>
-                <Link href="/tools?tool=postman" prefetch={false} className="hover:text-[var(--ink)] underline">API Sandbox</Link>
-              </>
-            )}
+              {lobbyProLocked && (
+                <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 text-xs">
+                  <Lock className="h-3.5 w-3.5" />
+                  Unlock All 100 Projects (₹199/mo)
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <Link
+              href="/learn"
+              prefetch={false}
+              className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/40 no-underline flex items-center justify-between gap-2"
+            >
+              <span>1. Watch Visual Lesson 1 (Free)</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+            <Link
+              href="/playground"
+              prefetch={false}
+              className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/40 no-underline flex items-center justify-between gap-2"
+            >
+              <span>2. Run 5-Line Practice Code</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+            <Link
+              href="/workspace"
+              prefetch={false}
+              className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/40 no-underline flex items-center justify-between gap-2"
+            >
+              <span>3. Solve Day 1 Task</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
           </div>
         </div>
 
@@ -1548,9 +1564,9 @@ function LobbyPageContent() {
               <Link href="/playground" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
                 Open Browser IDE &rarr;
               </Link>
-              {lobbyPlan.canUseVisualHub ? (
+              {lobbyPlan.canUseVisualHub || lobbyPlan.canUseStarterVisualTrack ? (
                 <Link href="/learn" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
-                  Visual Hub &rarr;
+                  {lobbyPlan.canUseVisualHub ? "Visual Hub →" : "Track 1 Free →"}
                 </Link>
               ) : (
                 <Link href="/pricing?upgrade=pro" className="font-bold underline text-[var(--ink-3)] inline-flex items-center gap-1">

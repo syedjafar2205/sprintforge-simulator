@@ -68,6 +68,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const parsed = await parseBoundedJson<{
     action?: "activate_free_trial" | "create_razorpay_order" | "verify_razorpay_payment";
+    campusEventCode?: string;
     amount?: number;
     currency?: string;
     receipt?: string;
@@ -103,16 +104,19 @@ export async function POST(request: Request) {
 
       const updatedUser = activateStudentFreeTrial(
         resolved.student.id,
-        resolved.clientIp
+        resolved.clientIp,
+        body.campusEventCode
       );
       await flushPendingPgWrites();
       const planClaim = getStudentSessionPlanClaim(updatedUser);
+      const targetRedirect =
+        updatedUser.skillLevel === "zero" ? "/learn" : "/workspace";
       const res = NextResponse.json(
         {
           ok: true,
           user: stripUserPassword(updatedUser),
           planStatus: getUserPlanStatus(updatedUser),
-          redirectTo: "/workspace",
+          redirectTo: targetRedirect,
         },
         { headers: NO_STORE_HEADERS }
       );

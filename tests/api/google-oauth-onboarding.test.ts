@@ -264,11 +264,14 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
           graduationYear: 2027,
           githubUsername: "hybrid_google_27",
           password: "RoleLoop123",
+          skillLevel: "zero",
         },
         gCookie
       )
     );
     expect(doneRes.status).toBe(200);
+    const doneJson = (await doneRes.json()) as { user?: { skillLevel?: string } };
+    expect(doneJson.user?.skillLevel).toBe("zero");
 
     const passLoginRes = await postAuth(
       jsonReq("http://localhost/api/auth", {

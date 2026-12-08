@@ -21,7 +21,11 @@ import type {
   User,
 } from "../domain/types";
 
+export const DB_EPOCH_VERSION = "v2_clean_2_demo";
+
 export interface PersistedStoreShape {
+  dbEpoch?: string;
+  trialClaimedIps?: string[];
   institutions: Institution[];
   users: User[];
   groups: Group[];
@@ -260,6 +264,7 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_sf_artifacts_subtask ON sf_artifacts(subtask_id);
         CREATE INDEX IF NOT EXISTS idx_sf_artifacts_submitted_by ON sf_artifacts(submitted_by);`
       )
+      .then(() => applyOneTimeDbEpochReset(pool))
       .then(() => backfillScopedLookupColumns(pool))
       .catch((err) => {
         globalForPg.__roleloopPgInit = undefined;
@@ -271,6 +276,55 @@ async function ensureTables(pool: Pool): Promise<void> {
 
 function normalizeLookupText(val: string | undefined): string {
   return (val ?? "").trim().toLowerCase();
+}
+
+async function applyOneTimeDbEpochReset(pool: Pool): Promise<void> {
+  if (process.env.VITEST) return;
+  const epochRes = await pool.query<{ data: unknown }>(
+    `SELECT data FROM sf_collections WHERE key = 'dbEpoch' LIMIT 1`
+  );
+  const existingEpoch =
+    epochRes.rows.length > 0 ? decryptAtRest<string>(epochRes.rows[0].data) : null;
+  if (existingEpoch === DB_EPOCH_VERSION) {
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `TRUNCATE TABLE
+         sf_institutions,
+         sf_users,
+         sf_groups,
+         sf_student_progress,
+         sf_collections,
+         sf_auth_state,
+         sf_squad_messages,
+         sf_interview_requests,
+         sf_interview_scores,
+         sf_tool_workspaces,
+         sf_standups,
+         sf_notifications,
+         sf_memberships,
+         sf_sprints,
+         sf_stories,
+         sf_subtasks,
+         sf_artifacts`
+    );
+    await client.query(
+      `INSERT INTO sf_collections (key, data, updated_at)
+       VALUES ('dbEpoch', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [JSON.stringify(encryptAtRest(DB_EPOCH_VERSION))]
+    );
+    await client.query("COMMIT");
+    getHashCache().clear();
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 function resolveUserLookupCols(user: User, instByName?: ReadonlyMap<string, string>) {
@@ -821,6 +875,8 @@ export async function loadStateFromPostgresResult(): Promise<PostgresLoadResult>
     return {
       status: "ok",
       state: {
+        dbEpoch: (colMap.get("dbEpoch") as string | undefined) ?? DB_EPOCH_VERSION,
+        trialClaimedIps: (colMap.get("trialClaimedIps") as string[] | undefined) ?? [],
         institutions,
         users,
         groups,
@@ -983,6 +1039,8 @@ async function flushDiffedStateToPostgres(state: PersistedStoreShape): Promise<v
     // Persist ONLY small admin/feedback collections in sf_collections;
     // student & sprint entities use row-level normalized tables so 3,000+ concurrent writers never overwrite each other.
     const collectionPairs: Array<[string, unknown]> = [
+      ["dbEpoch", state.dbEpoch ?? DB_EPOCH_VERSION],
+      ["trialClaimedIps", state.trialClaimedIps ?? []],
       ["feedbacks", state.feedbacks],
       ["instituteApplications", state.instituteApplications ?? []],
     ];
@@ -1899,5 +1957,37 @@ export async function loadScopedSubtaskContextFromPostgres(
     return await loadScopedGroupBundleFromPostgres(groupId);
   } catch {
     return null;
+  }
+}
+
+export async function loadTrialClaimedIpsFromPostgres(): Promise<string[] | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_collections WHERE key = 'trialClaimedIps' LIMIT 1`
+    );
+    if (res.rows.length === 0) return [];
+    const list = decryptAtRest<unknown>(res.rows[0].data);
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertTrialClaimedIpsToPostgres(ips: string[]): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_collections (key, data, updated_at)
+       VALUES ('trialClaimedIps', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [JSON.stringify(encryptAtRest(ips))]
+    );
+  } catch {
+    // Non-fatal fallback; caller holds full state copy
   }
 }

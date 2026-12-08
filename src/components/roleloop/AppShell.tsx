@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
+import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
@@ -37,6 +37,7 @@ interface NavItem {
   color: string;
   section: NavSection;
   badge?: string;
+  locked?: boolean;
 }
 
 function SidebarNavLinks({
@@ -94,7 +95,15 @@ function SidebarNavLinks({
                     <Icon className="h-3.5 w-3.5" />
                   </span>
                   <span className="min-w-0 flex-1 leading-tight">
-                    <span className="block truncate">{item.label}</span>
+                    <span className="flex items-center justify-between gap-1">
+                      <span className="block truncate">{item.label}</span>
+                      {item.locked && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1 py-0.5 font-mono text-[9px] font-black text-[#111] shrink-0">
+                          <Lock className="h-2.5 w-2.5" />
+                          Pro
+                        </span>
+                      )}
+                    </span>
                     {item.badge && (
                       <span className="block font-mono text-[9.5px] font-bold text-[var(--ink-3)] truncate mt-0.5">
                         {item.badge}
@@ -206,6 +215,7 @@ export function AppShell({
       : savedUser?.githubUsername ?? portfolioUsername;
 
   const savedPlanStatus = savedUser ? getUserPlanStatus(savedUser) : null;
+  const isProLocked = Boolean(savedPlanStatus && !savedPlanStatus.hasProAccess);
 
   const navItems: NavItem[] = [
     { href: "/", label: "Lobby", icon: Layers, color: "yellow", section: "HOME" },
@@ -215,46 +225,43 @@ export function AppShell({
       icon: Kanban,
       color: "blue",
       section: "HOME",
+      badge: isProLocked ? "Project 1 (Days 1–5)" : undefined,
     },
     {
-      href: "/flow",
+      href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
       label: "Delivery Flow",
       icon: GitBranch,
       color: "lavender",
       section: "MY WORK & REPORTS",
+      locked: isProLocked,
+      badge: isProLocked ? "14-Role Pipeline Locked" : undefined,
     },
     {
-      href: "/workspace?tab=roadmap",
+      href: isProLocked ? "/pricing?upgrade=pro" : "/workspace?tab=roadmap",
       label: "100-Project Roadmap",
       icon: Map,
       color: "orange",
       section: "MY WORK & REPORTS",
-      badge:
-        savedPlanStatus && !savedPlanStatus.canAccessAllProjects
-          ? "Project 1 Only (Trial)"
-          : undefined,
+      locked: isProLocked,
+      badge: isProLocked ? "Projects 2–100 Locked" : undefined,
     },
     {
-      href: `/portfolio/${effectivePortfolioUsername}`,
+      href: isProLocked ? "/pricing?upgrade=pro" : `/portfolio/${effectivePortfolioUsername}`,
       label: "Verified Portfolio",
       icon: Award,
       color: "acid",
       section: "MY WORK & REPORTS",
-      badge:
-        savedPlanStatus && !savedPlanStatus.hasProAccess
-          ? "Pro Only"
-          : undefined,
+      locked: isProLocked,
+      badge: isProLocked ? "Recruiter Proof Locked" : undefined,
     },
     {
-      href: "/learn",
+      href: isProLocked ? "/pricing?upgrade=pro" : "/learn",
       label: "Visual Learning Hub",
       icon: BookOpen,
       color: "pink",
       section: "LEARN & BUILD LABS",
-      badge:
-        savedPlanStatus && !savedPlanStatus.canUseVisualHub
-          ? "Pro Only"
-          : undefined,
+      locked: isProLocked,
+      badge: isProLocked ? "414 Lessons Locked" : undefined,
     },
     {
       href: "/playground",
@@ -262,17 +269,16 @@ export function AppShell({
       icon: Code2,
       color: "cyan",
       section: "LEARN & BUILD LABS",
+      badge: isProLocked ? "Browser IDE Free" : undefined,
     },
     {
-      href: "/tools",
+      href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
       label: "Company Tools",
       icon: Wrench,
       color: "blue",
       section: "LEARN & BUILD LABS",
-      badge:
-        savedPlanStatus && !savedPlanStatus.canUseCompanyTools
-          ? "Pro Only"
-          : undefined,
+      locked: isProLocked,
+      badge: isProLocked ? "Jira/GitHub/SQL Locked" : undefined,
     },
     {
       href: "/pricing",

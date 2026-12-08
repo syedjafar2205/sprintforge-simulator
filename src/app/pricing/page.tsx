@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { BackButton } from "../../components/roleloop/BackButton";
+import { MandatoryPlanOverlay } from "../../components/roleloop/MandatoryPlanOverlay";
 import { PricingPlansSection } from "../../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
@@ -72,6 +73,16 @@ export default function PricingPage() {
       (pricingCtx.planStatus.planSelectionPending ||
         pricingCtx.planStatus.trialExpired)
   );
+
+  if (planLocked && pricingCtx) {
+    return (
+      <MandatoryPlanOverlay
+        user={user}
+        planStatus={pricingCtx.planStatus}
+        razorpayConfigured={pricingCtx.razorpayConfigured ?? true}
+      />
+    );
+  }
 
   const pageBody = (
     <div className="max-w-6xl w-full mx-auto space-y-6">

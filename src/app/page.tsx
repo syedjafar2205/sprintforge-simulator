@@ -12,7 +12,9 @@ import {
   KeyRound,
   Layers,
   Loader2,
+  Lock,
   LogOut,
+  Palette,
   Plus,
   UserCheck,
   Users,
@@ -25,6 +27,7 @@ import {
 import { ResetPasswordCard } from "../components/auth/ResetPasswordCard";
 import { StudentAuthCard } from "../components/auth/StudentAuthCard";
 import { AppShell } from "../components/roleloop/AppShell";
+import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverlay";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
 import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
@@ -37,7 +40,7 @@ import {
   Mark,
   ThemeToggle,
 } from "../components/roleloop/ui";
-import { getUserPlanStatus } from "../domain/plans";
+import { getUserPlanStatus, type UserPlanStatus } from "../domain/plans";
 import { ROLE_CATALOG } from "../domain/roles";
 import type { Group, Institution, QualityGateReport, RoleId, User } from "../domain/types";
 
@@ -66,7 +69,12 @@ export default function LobbyPage() {
   const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
-  const [saveInstLogin, setSaveInstLogin] = useState(true);
+  const [saveInstLogin, setSaveInstLogin] = useState(false);
+  const [lobbyTheme, setLobbyTheme] = useState<"blueprint" | "emerald" | "cobalt" | "sunset">("blueprint");
+  const [pendingPlanCtx, setPendingPlanCtx] = useState<{
+    planStatus: UserPlanStatus;
+    razorpayConfigured?: boolean;
+  } | null>(null);
   const [savedLoginInfo, setSavedLoginInfo] = useState<{
     studentEmail?: string;
     instCode?: string;
@@ -172,12 +180,23 @@ export default function LobbyPage() {
           router.replace("/onboarding");
           return;
         }
-        const studentPlan = getUserPlanStatus(authJson.user);
+        const pricingRes = await fetch("/api/pricing").catch(() => null);
+        const pricingJson = pricingRes && pricingRes.ok
+          ? ((await pricingRes.json()) as {
+              planStatus?: UserPlanStatus;
+              razorpayConfigured?: boolean;
+            })
+          : null;
+        const studentPlan = pricingJson?.planStatus ?? getUserPlanStatus(authJson.user);
+        setPendingPlanCtx({
+          planStatus: studentPlan,
+          razorpayConfigured: pricingJson?.razorpayConfigured ?? true,
+        });
+        setCurrentUser(authJson.user);
         if (studentPlan.planSelectionPending || studentPlan.trialExpired) {
-          router.replace("/pricing?onboarding=1");
+          setAuthChecked(true);
           return;
         }
-        setCurrentUser(authJson.user);
 
         const [grpRes, dailyRes, toolsRes] = await Promise.all([
           fetch("/api/groups"),
@@ -312,6 +331,23 @@ export default function LobbyPage() {
         );
       }
       try {
+        const CLIENT_DB_EPOCH = "v2_clean_2_demo";
+        if (localStorage.getItem("roleloop_db_epoch") !== CLIENT_DB_EPOCH) {
+          localStorage.removeItem("roleloop_saved_login");
+          localStorage.removeItem("roleloop_user");
+          localStorage.removeItem("roleloop_institute");
+          localStorage.removeItem("roleloop_last_active");
+          localStorage.setItem("roleloop_db_epoch", CLIENT_DB_EPOCH);
+        }
+        const savedLobbyTheme = localStorage.getItem("roleloop_lobby_theme");
+        if (
+          savedLobbyTheme === "blueprint" ||
+          savedLobbyTheme === "emerald" ||
+          savedLobbyTheme === "cobalt" ||
+          savedLobbyTheme === "sunset"
+        ) {
+          setLobbyTheme(savedLobbyTheme);
+        }
         const rawSaved = localStorage.getItem("roleloop_saved_login");
         if (rawSaved) {
           const parsed = JSON.parse(rawSaved) as {
@@ -677,7 +713,7 @@ export default function LobbyPage() {
             role="dialog"
             aria-modal="true"
             aria-label="RoleLoop Account Access"
-            className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/70 p-3 sm:p-6 overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-3 sm:p-6 overflow-y-auto"
             onClick={(e) => {
               if (e.target === e.currentTarget) setAuthModalOpen(false);
             }}
@@ -1123,7 +1159,7 @@ export default function LobbyPage() {
               role="dialog"
               aria-modal="true"
               aria-label="RoleLoop Pricing Plans"
-              className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/70 p-3 sm:p-6 overflow-y-auto"
+              className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-3 sm:p-6 overflow-y-auto"
               onClick={(e) => {
                 if (e.target === e.currentTarget) setPricingModalOpen(false);
               }}
@@ -1171,7 +1207,25 @@ export default function LobbyPage() {
       ? ROLE_CATALOG[activeDailyRole.roleId]
       : null;
 
-  return (
+  const lobbyPlan = pendingPlanCtx?.planStatus ?? getUserPlanStatus(currentUser);
+  const lobbyProLocked = !lobbyPlan.hasProAccess;
+  const lobbyThemeOptions = [
+    { id: "blueprint" as const, label: "Blueprint", swatch: "#3554f5" },
+    { id: "emerald" as const, label: "Emerald", swatch: "#12804a" },
+    { id: "cobalt" as const, label: "Cobalt", swatch: "#2645e8" },
+    { id: "sunset" as const, label: "Sunset", swatch: "#d95d24" },
+  ];
+
+  function selectLobbyTheme(nextTheme: "blueprint" | "emerald" | "cobalt" | "sunset") {
+    setLobbyTheme(nextTheme);
+    try {
+      localStorage.setItem("roleloop_lobby_theme", nextTheme);
+    } catch {
+      // ignore storage error
+    }
+  }
+
+  const lobbyView = (
     <AppShell
       groupName={
         assignedInfo?.group.name ??
@@ -1193,9 +1247,12 @@ export default function LobbyPage() {
         </div>
       }
     >
-      <div className="w-full space-y-4">
-        {/* Tier 1: Page Heading & Primary Workspace CTA */}
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div
+        data-lobby-theme={lobbyTheme}
+        className="lobby-themed-stage w-full space-y-4"
+      >
+        {/* Tier 1: Page Heading, Lobby-Only Theme Switcher & Primary Workspace CTA */}
+        <div className="lobby-hero-card rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono font-bold text-[var(--ink-2)]">
@@ -1206,6 +1263,9 @@ export default function LobbyPage() {
                   {assignedRoleDef.name}
                 </Mark>
               )}
+              <Mark color={lobbyProLocked ? "yellow" : "acid"} className="!text-[10px]">
+                {lobbyPlan.badgeLabel}
+              </Mark>
             </div>
             <h1 className="headline text-2xl sm:text-3xl">
               {showSquadSwitcher
@@ -1214,35 +1274,93 @@ export default function LobbyPage() {
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div
+              aria-label="Lobby visual themes"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1"
+            >
+              <Palette className="h-3.5 w-3.5 text-[var(--ink-3)] mr-0.5" />
+              {lobbyThemeOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => selectLobbyTheme(opt.id)}
+                  aria-pressed={lobbyTheme === opt.id}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold transition-colors ${
+                    lobbyTheme === opt.id
+                      ? "bg-[var(--ink)] text-[var(--surface)]"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full border border-black/30 shrink-0"
+                    style={{ backgroundColor: opt.swatch }}
+                  />
+                  <span className="hidden sm:inline">{opt.label}</span>
+                </button>
+              ))}
+            </div>
+
             <Link href="/workspace" className="btn btn-primary press text-xs">
-              Open My Role Workspace
+              {lobbyProLocked ? "Open Project 1 (Days 1–5)" : "Open My Role Workspace"}
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
           </div>
         </div>
 
-        {/* Tier 2: Muted Sub-Navigation & Real-Time Tool Strip */}
-        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+        {/* Tier 2: Muted Sub-Navigation & Real-Time Tool Strip (Locked for Free Starter) */}
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)]/95 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
-              <Layers className="h-3.5 w-3.5" />
-              100 Real-World Projects
-            </Link>
-            <Link href={`/portfolio/${currentUser.githubUsername}`} className="btn press !h-8 text-xs">
-              <Award className="h-3.5 w-3.5" />
-              Verified Portfolio
-            </Link>
-            <Link href="/flow" className="btn press !h-8 text-xs">
-              <GitBranch className="h-3.5 w-3.5" />
-              14-Role Pipeline
-            </Link>
+            {lobbyProLocked ? (
+              <>
+                <Link href="/playground" className="btn press !h-8 text-xs">
+                  <Layers className="h-3.5 w-3.5" />
+                  Browser IDE (Unlocked)
+                </Link>
+                <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs opacity-85">
+                  <Lock className="h-3.5 w-3.5 text-[#b91c1c]" />
+                  100 Projects (Pro)
+                </Link>
+                <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs opacity-85">
+                  <Lock className="h-3.5 w-3.5 text-[#b91c1c]" />
+                  Portfolio (Pro)
+                </Link>
+                <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs opacity-85">
+                  <Lock className="h-3.5 w-3.5 text-[#b91c1c]" />
+                  14-Role Pipeline (Pro)
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
+                  <Layers className="h-3.5 w-3.5" />
+                  100 Real-World Projects
+                </Link>
+                <Link href={`/portfolio/${currentUser.githubUsername}`} className="btn press !h-8 text-xs">
+                  <Award className="h-3.5 w-3.5" />
+                  Verified Portfolio
+                </Link>
+                <Link href="/flow" className="btn press !h-8 text-xs">
+                  <GitBranch className="h-3.5 w-3.5" />
+                  14-Role Pipeline
+                </Link>
+              </>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-3 font-bold text-[var(--ink-2)]">
-            <Link href="/tools?tool=jira" className="hover:text-[var(--ink)] underline">Jira</Link>
-            <Link href="/tools?tool=github" className="hover:text-[var(--ink)] underline">GitHub PRs</Link>
-            <Link href="/tools?tool=db" className="hover:text-[var(--ink)] underline">SQL Studio</Link>
-            <Link href="/tools?tool=postman" className="hover:text-[var(--ink)] underline">API Tester</Link>
+            {lobbyProLocked ? (
+              <Link href="/pricing?upgrade=pro" className="inline-flex items-center gap-1 text-[var(--ink-2)] hover:text-[var(--ink)] underline">
+                <Lock className="h-3 w-3 text-[#b91c1c]" />
+                Jira · GitHub PRs · SQL Studio · API Tester (Unlock in Pro)
+              </Link>
+            ) : (
+              <>
+                <Link href="/tools?tool=jira" className="hover:text-[var(--ink)] underline">Jira</Link>
+                <Link href="/tools?tool=github" className="hover:text-[var(--ink)] underline">GitHub PRs</Link>
+                <Link href="/tools?tool=db" className="hover:text-[var(--ink)] underline">SQL Studio</Link>
+                <Link href="/tools?tool=postman" className="hover:text-[var(--ink)] underline">API Tester</Link>
+              </>
+            )}
           </div>
         </div>
 
@@ -1253,7 +1371,7 @@ export default function LobbyPage() {
               <div className="flex items-center justify-between gap-2">
                 <Label>Today&apos;s Task</Label>
                 <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] whitespace-nowrap">
-                  Day {lobbyStats?.currentCalendarDay ?? 1}/14
+                  {lobbyProLocked ? "Days 1–5 Active" : `Day ${lobbyStats?.currentCalendarDay ?? 1}/14`}
                 </span>
               </div>
               <p className="font-extrabold text-sm">
@@ -1273,47 +1391,64 @@ export default function LobbyPage() {
             </div>
           </div>
 
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3">
+          <div className={`rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3 ${lobbyProLocked ? "opacity-90" : ""}`}>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <Label>Code Audit &amp; CI Gate</Label>
-                <Mark
-                  color={
-                    lobbyStats?.qualityReport?.status === "Failed"
-                      ? "coral"
-                      : lobbyStats?.qualityReport?.status === "Passed"
-                        ? "acid"
-                        : "surface"
-                  }
-                  className="!text-[10px] whitespace-nowrap"
-                >
-                  {lobbyStats?.qualityReport ? lobbyStats.qualityReport.status : "Pending Review"}
-                </Mark>
+                {lobbyProLocked ? (
+                  <Mark color="yellow" className="!text-[10px] whitespace-nowrap">
+                    <Lock className="h-3 w-3 mr-1 inline" />Pro Only
+                  </Mark>
+                ) : (
+                  <Mark
+                    color={
+                      lobbyStats?.qualityReport?.status === "Failed"
+                        ? "coral"
+                        : lobbyStats?.qualityReport?.status === "Passed"
+                          ? "acid"
+                          : "surface"
+                    }
+                    className="!text-[10px] whitespace-nowrap"
+                  >
+                    {lobbyStats?.qualityReport ? lobbyStats.qualityReport.status : "Pending Review"}
+                  </Mark>
+                )}
               </div>
               <p className="font-extrabold text-sm">
-                {lobbyStats?.qualityReport && lobbyStats.qualityReport.coveragePct > 0
-                  ? `Security ${lobbyStats.qualityReport.securityGrade} · ${lobbyStats.qualityReport.coveragePct}% Tested`
-                  : "Run code & tests to verify quality"}
+                {lobbyProLocked
+                  ? "Locked in 5-Day Starter Plan"
+                  : lobbyStats?.qualityReport && lobbyStats.qualityReport.coveragePct > 0
+                    ? `Security ${lobbyStats.qualityReport.securityGrade} · ${lobbyStats.qualityReport.coveragePct}% Tested`
+                    : "Run code & tests to verify quality"}
               </p>
               <p className="text-xs text-[var(--ink-2)]">
-                {lobbyStats?.qualityReport?.issues.length
-                  ? `${lobbyStats.qualityReport.issues.length} item(s) to fix`
-                  : "Jira (Demo), GitHub PRs, SQL & CI checks."}
+                {lobbyProLocked
+                  ? "Upgrade to Pro to unlock Jira, GitHub PRs, SQL Studio & automated quality audits."
+                  : lobbyStats?.qualityReport?.issues.length
+                    ? `${lobbyStats.qualityReport.issues.length} item(s) to fix`
+                    : "Jira (Demo), GitHub PRs, SQL & CI checks."}
               </p>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
-              {getUserPlanStatus(currentUser).canUseCompanyTools ? (
-                <Link href="/tools" className="font-bold underline text-[var(--ink-2)]">
-                  Tools
-                </Link>
+              {lobbyPlan.canUseCompanyTools ? (
+                <>
+                  <Link href="/tools" className="font-bold underline text-[var(--ink-2)]">
+                    Tools
+                  </Link>
+                  <Link href="/workspace?tab=quality" className="font-extrabold underline text-[var(--ink)]">
+                    Open Audit Gate &rarr;
+                  </Link>
+                </>
               ) : (
-                <Link href="/pricing?upgrade=pro" className="font-bold underline text-[var(--ink-3)]">
-                  Tools (Pro Only)
-                </Link>
+                <>
+                  <span className="font-mono text-[10px] text-[var(--ink-3)] flex items-center gap-1">
+                    <Lock className="h-3 w-3" /> Pro Feature
+                  </span>
+                  <Link href="/pricing?upgrade=pro" className="font-extrabold underline text-[var(--accent)]">
+                    Unlock Pro &rarr;
+                  </Link>
+                </>
               )}
-              <Link href="/workspace?tab=quality" className="font-extrabold underline text-[var(--ink)]">
-                Open Audit Gate &rarr;
-              </Link>
             </div>
           </div>
 
@@ -1322,27 +1457,32 @@ export default function LobbyPage() {
               <div className="flex items-center justify-between gap-2">
                 <Label>Visual Learning &amp; Prep</Label>
                 <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] whitespace-nowrap">
-                  12 Tracks
+                  {lobbyProLocked ? "Browser IDE Free" : "12 Tracks"}
                 </span>
               </div>
               <p className="font-extrabold text-sm">
-                Zero-to-Advanced Guides &amp; Exams
+                {lobbyProLocked
+                  ? "5 Free Browser Consoles Unlocked"
+                  : "Zero-to-Advanced Guides & Exams"}
               </p>
               <p className="text-xs text-[var(--ink-2)]">
-                414 interactive lessons, browser playground, 120 interview Qs &amp; 40 timed exams.
+                {lobbyProLocked
+                  ? "Practice Java, Python, JS/TS, SQL & HTML in Playground. Visual Hub & 40 Exams unlock in Pro."
+                  : "414 interactive lessons, browser playground, 120 interview Qs & 40 timed exams."}
               </p>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
-              <Link href="/playground" className="font-bold underline text-[var(--ink-2)]">
-                Playground
+              <Link href="/playground" className="font-extrabold underline text-[var(--ink)]">
+                Open Browser IDE &rarr;
               </Link>
-              {getUserPlanStatus(currentUser).canUseVisualHub ? (
+              {lobbyPlan.canUseVisualHub ? (
                 <Link href="/learn" className="font-extrabold underline text-[var(--ink)]">
                   Visual Hub &rarr;
                 </Link>
               ) : (
-                <Link href="/pricing?upgrade=pro" className="font-extrabold underline text-[var(--ink-3)]">
-                  Visual Hub (Pro) &rarr;
+                <Link href="/pricing?upgrade=pro" className="font-bold underline text-[var(--ink-3)] inline-flex items-center gap-1">
+                  <Lock className="h-3 w-3" />
+                  Visual Hub (Pro)
                 </Link>
               )}
             </div>
@@ -1471,12 +1611,21 @@ export default function LobbyPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Link href="/flow" className="btn press !h-8 text-xs">
-                    Explore Delivery Flow &rarr;
-                  </Link>
-                  <Link href="/tools" className="btn press !h-8 text-xs">
-                    Open Company Tools
-                  </Link>
+                  {lobbyProLocked ? (
+                    <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs">
+                      <Lock className="h-3.5 w-3.5" />
+                      Unlock Flow &amp; Tools (Pro)
+                    </Link>
+                  ) : (
+                    <>
+                      <Link href="/flow" className="btn press !h-8 text-xs">
+                        Explore Delivery Flow &rarr;
+                      </Link>
+                      <Link href="/tools" className="btn press !h-8 text-xs">
+                        Open Company Tools
+                      </Link>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -1593,8 +1742,10 @@ export default function LobbyPage() {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label>Active Project Scope &amp; Pipeline</Label>
-                  <Mark color="blue" className="!text-[10px]">
-                    {lobbyStats?.rolesCoveredCount ?? 1}/14 Roles Covered
+                  <Mark color={lobbyProLocked ? "yellow" : "blue"} className="!text-[10px]">
+                    {lobbyProLocked
+                      ? "Free Starter · Project 1 (Days 1–5)"
+                      : `${lobbyStats?.rolesCoveredCount ?? 1}/14 Roles Covered`}
                   </Mark>
                 </div>
                 <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
@@ -1621,12 +1772,26 @@ export default function LobbyPage() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line-soft)]">
-                <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
-                  100-Project Roadmap
-                </Link>
-                <Link href="/flow" className="btn press !h-8 text-xs">
-                  Inspect Delivery Flow &rarr;
-                </Link>
+                {lobbyProLocked ? (
+                  <>
+                    <Link href="/workspace" className="btn btn-primary press !h-8 text-xs">
+                      Continue Project 1 &rarr;
+                    </Link>
+                    <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs">
+                      <Lock className="h-3.5 w-3.5" />
+                      Unlock All 100 Projects (Pro)
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
+                      100-Project Roadmap
+                    </Link>
+                    <Link href="/flow" className="btn press !h-8 text-xs">
+                      Inspect Delivery Flow &rarr;
+                    </Link>
+                  </>
+                )}
               </div>
             </Card>
 
@@ -1639,33 +1804,79 @@ export default function LobbyPage() {
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <Link href="/tools?tool=jira" className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline">
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">Jira (Demo)</span>
-                    <span className="font-extrabold text-[var(--ink)]">{lobbyStats?.jiraCol ?? "IN PROGRESS"}</span>
-                  </Link>
-                  <Link href="/tools?tool=github" className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline">
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">GitHub PRs</span>
-                    <span className="font-extrabold text-[var(--ink)]">{lobbyStats?.prStatus ?? "In Review"}</span>
-                  </Link>
-                  <Link href="/tools?tool=db" className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline">
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">SQL Studio</span>
-                    <span className="font-extrabold text-[var(--ink)]">{lobbyStats?.sqlCount ?? 0} Queries</span>
-                  </Link>
-                  <Link href={`/portfolio/${currentUser.githubUsername}`} className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline">
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">Verified Progress</span>
+                  <Link
+                    href={lobbyProLocked ? "/pricing?upgrade=pro" : "/tools?tool=jira"}
+                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
+                  >
+                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
+                      Jira (Demo)
+                      {lobbyProLocked && <Lock className="h-3 w-3" />}
+                    </span>
                     <span className="font-extrabold text-[var(--ink)]">
-                      {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 10} Done
+                      {lobbyProLocked ? "Pro Only" : lobbyStats?.jiraCol ?? "IN PROGRESS"}
+                    </span>
+                  </Link>
+                  <Link
+                    href={lobbyProLocked ? "/pricing?upgrade=pro" : "/tools?tool=github"}
+                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
+                  >
+                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
+                      GitHub PRs
+                      {lobbyProLocked && <Lock className="h-3 w-3" />}
+                    </span>
+                    <span className="font-extrabold text-[var(--ink)]">
+                      {lobbyProLocked ? "Pro Only" : lobbyStats?.prStatus ?? "In Review"}
+                    </span>
+                  </Link>
+                  <Link
+                    href={lobbyProLocked ? "/pricing?upgrade=pro" : "/tools?tool=db"}
+                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
+                  >
+                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
+                      SQL Studio
+                      {lobbyProLocked && <Lock className="h-3 w-3" />}
+                    </span>
+                    <span className="font-extrabold text-[var(--ink)]">
+                      {lobbyProLocked ? "Pro Only" : `${lobbyStats?.sqlCount ?? 0} Queries`}
+                    </span>
+                  </Link>
+                  <Link
+                    href={lobbyProLocked ? "/pricing?upgrade=pro" : `/portfolio/${currentUser.githubUsername}`}
+                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
+                  >
+                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
+                      Verified Progress
+                      {lobbyProLocked && <Lock className="h-3 w-3" />}
+                    </span>
+                    <span className="font-extrabold text-[var(--ink)]">
+                      {lobbyProLocked
+                        ? "Pro Only"
+                        : `${lobbyStats?.completedCount ?? 0}/${lobbyStats?.totalWorkingDays ?? 10} Done`}
                     </span>
                   </Link>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 pt-1 border-t border-[var(--line-soft)]">
-                <Link href="/tools" className="btn press !h-8 text-xs flex-1 justify-center">
-                  Company Tools Lab
-                </Link>
-                <Link href="/learn" className="btn press !h-8 text-xs flex-1 justify-center">
-                  12 Visual Tracks
-                </Link>
+                {lobbyProLocked ? (
+                  <>
+                    <Link href="/playground" className="btn press !h-8 text-xs flex-1 justify-center">
+                      Free Browser IDE
+                    </Link>
+                    <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 text-xs flex-1 justify-center">
+                      <Lock className="h-3.5 w-3.5" />
+                      Unlock Pro Suite
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/tools" className="btn press !h-8 text-xs flex-1 justify-center">
+                      Company Tools Lab
+                    </Link>
+                    <Link href="/learn" className="btn press !h-8 text-xs flex-1 justify-center">
+                      12 Visual Tracks
+                    </Link>
+                  </>
+                )}
               </div>
             </Card>
           </div>
@@ -1677,17 +1888,26 @@ export default function LobbyPage() {
             <div className="space-y-1">
               <Label>How Your Simulated Company Works</Label>
               <h2 className="headline text-lg sm:text-xl">
-                Rotate across 14 real IT jobs — one project &amp; sprint at a time
+                {lobbyProLocked
+                  ? "Start with Project 1 · Upgrade anytime for all 14 IT roles"
+                  : "Rotate across 14 real IT jobs — one project & sprint at a time"}
               </h2>
               <p className="text-xs text-[var(--ink-2)] leading-relaxed">
                 Practice inside Jira, GitHub PRs, SQL Studio, Figma &amp; Sentry, verify solutions with real tests, and build recruiter proof automatically.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href="/flow" className="btn press !h-8 text-xs">
-                <GitBranch className="h-3.5 w-3.5" />
-                See All 14 Roles
-              </Link>
+              {lobbyProLocked ? (
+                <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs">
+                  <Lock className="h-3.5 w-3.5" />
+                  Unlock All 14 Roles
+                </Link>
+              ) : (
+                <Link href="/flow" className="btn press !h-8 text-xs">
+                  <GitBranch className="h-3.5 w-3.5" />
+                  See All 14 Roles
+                </Link>
+              )}
               <Link href="/workspace" className="btn btn-primary press !h-8 text-xs">
                 Open My Role Workspace
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1699,7 +1919,7 @@ export default function LobbyPage() {
             <div className="space-y-1">
               <Label>Plan &amp; Billing</Label>
               <p className="font-extrabold text-sm">
-                {getUserPlanStatus(currentUser).badgeLabel}
+                {lobbyPlan.badgeLabel}
               </p>
               <p className="text-xs text-[var(--ink-2)]">
                 Manage your trial, upgrade to RoleLoop Pro, or check active limits.
@@ -1713,4 +1933,17 @@ export default function LobbyPage() {
       </div>
     </AppShell>
   );
+
+  if (lobbyPlan.planSelectionPending || lobbyPlan.trialExpired) {
+    return (
+      <MandatoryPlanOverlay
+        user={currentUser}
+        planStatus={lobbyPlan}
+        razorpayConfigured={pendingPlanCtx?.razorpayConfigured ?? true}
+        backgroundContent={lobbyView}
+      />
+    );
+  }
+
+  return lobbyView;
 }

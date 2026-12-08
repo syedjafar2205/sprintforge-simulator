@@ -34,7 +34,7 @@ export function PublicPageChrome({
 
             <nav
               aria-label="Company Navigation"
-              className="hidden lg:flex items-center gap-1 text-xs font-bold"
+              className="hidden lg:flex items-center gap-0.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)]/85 p-1 text-xs font-bold"
             >
               {NAV_LINKS.map((item) => {
                 const active = activePath === item.href;
@@ -42,10 +42,10 @@ export function PublicPageChrome({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`rounded-full px-3 py-1.5 border-2 transition-colors no-underline ${
+                    className={`rounded-full px-3 py-1.5 border transition-colors no-underline ${
                       active
                         ? "border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)] shadow-[var(--sh-sm)]"
-                        : "border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--paper-2)]"
+                        : "border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/75"
                     }`}
                   >
                     {item.label}
@@ -58,19 +58,19 @@ export function PublicPageChrome({
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/"
-              className="btn press !py-1.5 !px-3 text-xs font-bold inline-flex items-center gap-1.5 no-underline"
+              className="btn press !h-9 !px-3.5 text-xs font-bold inline-flex items-center gap-1.5 no-underline !rounded-full"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Home
             </Link>
             <Link
-              href="/pricing"
-              className="btn btn-primary press !py-1.5 !px-3.5 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
+              href="/?login=required"
+              className="btn btn-primary press !h-9 !px-4 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline !rounded-full"
             >
-              Start for free
+              Sign In
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-            <ThemeToggle />
+            <ThemeToggle className="!h-9 !rounded-full" />
           </div>
         </div>
       </header>

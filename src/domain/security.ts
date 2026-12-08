@@ -455,3 +455,33 @@ export function isHttpsRequest(request: Request): boolean {
     return false;
   }
 }
+
+/**
+ * Normalizes and extracts the caller client IP across reverse proxies (Vercel / Cloudflare)
+ * or falls back cleanly to "loopback" for local test/dev connections.
+ */
+export function extractClientIpAddress(request: Request): string {
+  const candidate =
+    request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "";
+  const cleaned = candidate.replace(/^::ffff:/i, "").trim().toLowerCase();
+  if (!cleaned || cleaned === "127.0.0.1" || cleaned === "::1" || cleaned === "localhost") {
+    return "loopback";
+  }
+  return cleaned;
+}
+
+/**
+ * Deterministically hashes an IP address with HMAC-SHA256 for privacy-safe persistence
+ * in the anti-abuse free-trial IP ledger.
+ */
+export function hashClientIp(rawIp: string): string {
+  const normalized = rawIp.trim().toLowerCase() || "loopback";
+  return crypto
+    .createHmac("sha256", DATA_ENCRYPTION_SECRET)
+    .update(`trial-ip:${normalized}`)
+    .digest("hex");
+}

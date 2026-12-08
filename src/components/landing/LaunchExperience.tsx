@@ -213,25 +213,25 @@ export function LaunchExperience({
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
-      {/* Sticky Architectural Launch Navbar */}
+      {/* Sticky Minimal Architectural Launch Navbar */}
       <header
         ref={navRef}
-        className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]"
+        className="sticky top-0 z-40 w-full border-b border-[var(--line-mid)] bg-[var(--surface)]/88 backdrop-blur-md pt-[env(safe-area-inset-top)]"
       >
-        <div className="max-w-7xl mx-auto w-full h-[56px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 relative">
+        <div className="max-w-7xl mx-auto w-full h-[60px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-3 relative">
           {/* Brand Logo */}
           <Link
             href="/"
             className="flex items-center no-underline shrink-0"
             aria-label="RoleLoop Home"
           >
-            <RoleLoopBrand size={25} />
+            <RoleLoopBrand size={26} />
           </Link>
 
-          {/* Center Navigation: Platform Dropdown · Resources Dropdown · Pricing */}
+          {/* Center Navigation Pill Capsule: Platform · Resources · Pricing */}
           <nav
             aria-label="Primary launch navigation"
-            className="hidden md:flex items-center gap-1 text-xs font-extrabold"
+            className="hidden md:flex items-center gap-0.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)]/90 p-1 text-xs font-extrabold shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
           >
             {/* Platform Dropdown Trigger */}
             <div className="relative">
@@ -241,10 +241,10 @@ export function LaunchExperience({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === "platform" ? null : "platform"))
                 }
-                className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 transition-all ${
                   openMenu === "platform"
-                    ? "bg-[var(--paper)] border-2 border-[var(--ink)] shadow-[var(--sh-sm)]"
-                    : "hover:bg-[var(--paper-2)] border-2 border-transparent"
+                    ? "bg-[var(--surface)] border border-[var(--ink)] shadow-[var(--sh-sm)] text-[var(--ink)]"
+                    : "border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/70"
                 }`}
               >
                 Platform
@@ -449,37 +449,30 @@ export function LaunchExperience({
                 setOpenMenu(null);
                 onOpenPricing();
               }}
-              className="rounded-full px-3.5 py-1.5 hover:bg-[var(--paper-2)] border-2 border-transparent transition-colors"
+              className="rounded-full px-3.5 py-1.5 border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/70 transition-all"
             >
               Pricing
             </button>
           </nav>
 
-          {/* Right Action Cluster: Sign In + Start for free + Theme Toggle */}
+          {/* Right Action Cluster: Single Clean Sign In + Theme Toggle */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
-              className="hidden sm:inline-flex items-center justify-center rounded-[var(--r)] px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors"
-            >
-              Sign In
-            </button>
             <Button
               type="button"
-              variant="accent"
-              accentColor="blue"
+              variant="primary"
               size="sm"
-              onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-              className="!h-8 sm:!h-9 px-3 sm:px-4 text-xs"
+              onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
+              className="!h-9 px-4 text-xs !rounded-full"
             >
-              Start for free
+              Sign In
+              <ArrowRight className="h-3.5 w-3.5" />
             </Button>
-            <ThemeToggle />
+            <ThemeToggle className="!h-9 !rounded-full" />
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="btn press md:hidden !h-8 !w-8 !p-0"
+              className="btn press md:hidden !h-9 !w-9 !p-0 !rounded-full"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -614,7 +607,7 @@ export function LaunchExperience({
                   size="lg"
                   onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
                 >
-                  Start for free
+                  Get Started
                   <ArrowRight className="h-4 w-4" />
                 </Button>
 

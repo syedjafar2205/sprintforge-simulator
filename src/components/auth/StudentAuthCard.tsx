@@ -74,7 +74,7 @@ export function StudentAuthCard({
 }: StudentAuthCardProps) {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
-  const [saveLogin, setSaveLogin] = useState(true);
+  const [saveLogin, setSaveLogin] = useState(false);
   const [signupStep, setSignupStep] = useState<"credentials" | "otp">("credentials");
   const [otp, setOtp] = useState("");
   const [otpMessage, setOtpMessage] = useState<string | null>(null);
@@ -212,6 +212,9 @@ export function StudentAuthCard({
       });
       const data = (await res.json()) as { user?: User; error?: string };
       if (!res.ok || !data.user) {
+        if (/no registered student found/i.test(data.error ?? "")) {
+          onForgetSavedEmail?.();
+        }
         setError(data.error ?? "Invalid email or password.");
         setBusy(null);
         return;

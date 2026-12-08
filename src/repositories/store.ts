@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import {
+  DB_EPOCH_VERSION,
   flushPgWrites,
   hasAnySeededPostgresState,
   loadScopedGroupBundleFromPostgres,
@@ -17,6 +18,7 @@ import {
   loadScopedUserByEmailFromPostgres,
   loadScopedUserByIdFromPostgres,
   loadStateFromPostgresResult,
+  loadTrialClaimedIpsFromPostgres,
   saveStateToPostgres,
   saveStudentProgressRow,
   upsertNormalizedArtifact,
@@ -34,12 +36,14 @@ import {
   upsertNormalizedSubtask,
   upsertNormalizedToolWorkspace,
   upsertNormalizedUser,
+  upsertTrialClaimedIpsToPostgres,
   type ScopedGroupBundle,
 } from "./pg-adapter";
 import {
   clearFailedLogins,
   decryptAtRest,
   encryptAtRest,
+  hashClientIp,
   hashPassword,
   isAccountLocked,
   isSafeHttpsUrl,
@@ -86,6 +90,7 @@ import { INTERVIEW_BANK_60, getInterviewBankStats } from "../domain/interview-ba
 import { inferAcademicStage } from "../domain/placement-diagnostic";
 import {
   FREE_STARTER_TRIAL_DAYS,
+  MAX_FREE_TRIAL_DAYS_PROJECT1,
   PRICING_PLANS,
   getUserPlanStatus,
 } from "../domain/plans";
@@ -127,6 +132,8 @@ import {
 } from "../domain/workflow";
 
 interface StoreState {
+  dbEpoch?: string;
+  trialClaimedIps?: string[];
   institutions: Institution[];
   users: User[];
   groups: Group[];
@@ -328,6 +335,8 @@ function createSeedState(): StoreState {
   ];
 
   return {
+    dbEpoch: DB_EPOCH_VERSION,
+    trialClaimedIps: [],
     institutions,
     users,
     groups: [group, openGroup],
@@ -473,7 +482,13 @@ export async function hydrateStoreFromPostgres(): Promise<void> {
   const job = (async () => {
     const res = await loadStateFromPostgresResult();
     if (res.status === "ok") {
-      globalForStore.__sprintSimStore = pruneLegacySeedUsers(res.state);
+      if (res.state.dbEpoch !== DB_EPOCH_VERSION) {
+        const fresh = createSeedState();
+        globalForStore.__sprintSimStore = fresh;
+        await saveStateToPostgres(fresh);
+      } else {
+        globalForStore.__sprintSimStore = pruneLegacySeedUsers(res.state);
+      }
       invalidateInstitutionIntegrityCache();
       pgHydrated = true;
     } else if (res.status === "empty") {
@@ -738,9 +753,14 @@ function getState(): StoreState {
     if (!IS_TEST && fs.existsSync(DB_FILE)) {
       try {
         const raw = fs.readFileSync(DB_FILE, "utf8");
-        globalForStore.__sprintSimStore = pruneLegacySeedUsers(
-          decryptAtRest<StoreState>(JSON.parse(raw))
-        );
+        const decoded = decryptAtRest<StoreState>(JSON.parse(raw));
+        if (decoded.dbEpoch !== DB_EPOCH_VERSION) {
+          const fresh = createSeedState();
+          globalForStore.__sprintSimStore = fresh;
+          persistState(fresh);
+        } else {
+          globalForStore.__sprintSimStore = pruneLegacySeedUsers(decoded);
+        }
       } catch {
         globalForStore.__sprintSimStore = createSeedState();
       }
@@ -1052,6 +1072,20 @@ export function submitStudentDailyTask(
     }
   }
   const progress = getOrCreateStudentProgress(userId);
+  if (studentUser && !getUserPlanStatus(studentUser).hasProAccess) {
+    const targetTask = progress.tasks.find((t) => t.id === taskId);
+    if (
+      targetTask &&
+      (targetTask.projectNumber > 1 ||
+        targetTask.sprintNumber > 1 ||
+        (targetTask.workingDayNumber ?? 0) > MAX_FREE_TRIAL_DAYS_PROJECT1 ||
+        targetTask.calendarDay > MAX_FREE_TRIAL_DAYS_PROJECT1)
+    ) {
+      throw new Error(
+        "Your 5-Day Free Starter covers the first 5 days of Project 1. Upgrade to RoleLoop Pro (₹199/mo) to unlock Day 6–14 and all 100 projects."
+      );
+    }
+  }
   const result = submitStudentDailyWork(
     progress,
     taskId,
@@ -2581,10 +2615,37 @@ export function getSuperAdminOverview() {
   };
 }
 
-export function getStudentPlanContext(userId?: string) {
+export async function hydrateTrialIpsFromPostgres(): Promise<void> {
+  if (IS_TEST || !process.env.DATABASE_URL) return;
+  const ips = await loadTrialClaimedIpsFromPostgres();
+  if (ips && ips.length > 0) {
+    const state = getState();
+    state.trialClaimedIps = Array.from(
+      new Set([...(state.trialClaimedIps ?? []), ...ips])
+    );
+  }
+}
+
+export function hasIpClaimedFreeTrial(clientIp?: string): boolean {
+  if (!clientIp) return false;
+  const state = getState();
+  const ipHash = hashClientIp(clientIp);
+  return (state.trialClaimedIps ?? []).includes(ipHash);
+}
+
+export function getStudentPlanContext(userId?: string, clientIp?: string) {
   const state = getState();
   const user = userId ? state.users.find((u) => u.id === userId) ?? null : null;
-  const planStatus = getUserPlanStatus(user);
+  const planStatus = { ...getUserPlanStatus(user) };
+  if (
+    clientIp &&
+    hasIpClaimedFreeTrial(clientIp) &&
+    !planStatus.hasProAccess &&
+    !planStatus.freeTrialUsed
+  ) {
+    planStatus.eligibleForFreeTrial = false;
+    planStatus.ipTrialExceeded = true;
+  }
   return {
     authenticated: Boolean(user),
     planStatus,
@@ -2617,7 +2678,7 @@ export function getStudentAccessGateError(
   return null;
 }
 
-export function activateStudentFreeTrial(userId: string): User {
+export function activateStudentFreeTrial(userId: string, clientIp?: string): User {
   const state = getState();
   const user = state.users.find((u) => u.id === userId && u.userType === "student");
   if (!user) {
@@ -2632,6 +2693,11 @@ export function activateStudentFreeTrial(userId: string): User {
       "You have already used your one-time 5-day Free Trial and are not eligible for ₹0 again. Purchase RoleLoop Pro (₹199/mo)."
     );
   }
+  if (clientIp && hasIpClaimedFreeTrial(clientIp)) {
+    throw new Error(
+      "Free trial limit exceeded for your IP address. No more free accounts are available — please purchase RoleLoop Pro (₹199/mo)."
+    );
+  }
 
   const nowIso = new Date().toISOString();
   user.planTier = "free_trial";
@@ -2641,6 +2707,17 @@ export function activateStudentFreeTrial(userId: string): User {
   user.trialEndsAt = new Date(
     Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000
   ).toISOString();
+
+  if (clientIp) {
+    const ipHash = hashClientIp(clientIp);
+    const prevIps = state.trialClaimedIps ?? [];
+    if (!prevIps.includes(ipHash)) {
+      state.trialClaimedIps = [...prevIps.slice(-4999), ipHash];
+      if (process.env.DATABASE_URL && !IS_TEST) {
+        trackPgWrite(upsertTrialClaimedIpsToPostgres(state.trialClaimedIps));
+      }
+    }
+  }
 
   if (process.env.DATABASE_URL && !IS_TEST) {
     trackPgWrite(upsertNormalizedUser(user));

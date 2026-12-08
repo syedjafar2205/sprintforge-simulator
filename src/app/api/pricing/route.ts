@@ -13,6 +13,7 @@ import {
 import {
   DEFAULT_SESSION_TTL_MS,
   checkRateLimit,
+  extractClientIpAddress,
   isHttpsRequest,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
@@ -25,6 +26,7 @@ import {
   flushPendingPgWrites,
   getStudentPlanContext,
   hydrateStoreFromPostgres,
+  hydrateTrialIpsFromPostgres,
   hydrateUserByIdFromPostgres,
   listUsers,
 } from "../../../repositories/store";
@@ -47,26 +49,38 @@ function getCookieOptions(request: Request) {
 
 export async function GET(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
+  const clientIp = extractClientIpAddress(request);
+  await hydrateTrialIpsFromPostgres();
   let studentId: string | undefined;
+  let staleCookie = false;
   if (session?.type === "student") {
     const user = await hydrateUserByIdFromPostgres(session.id);
     if (!user) {
       await hydrateStoreFromPostgres();
     }
-    studentId = session.id;
+    const found = listUsers().find(
+      (u) => u.id === session.id && u.userType === "student"
+    );
+    if (found) {
+      studentId = session.id;
+    } else {
+      staleCookie = true;
+    }
   }
-  return NextResponse.json({
-    ...getStudentPlanContext(studentId),
+  const res = NextResponse.json({
+    ...getStudentPlanContext(studentId, clientIp),
     razorpayConfigured: isRazorpayConfigured(),
     razorpayKeyId: getRazorpayPublicKeyId(),
   });
+  if (staleCookie) {
+    res.cookies.delete("roleloop_session");
+  }
+  return res;
 }
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "local-client";
-  if (!checkRateLimit(`pricing:${ip}`, 40, 60_000)) {
+  const clientIp = extractClientIpAddress(request);
+  if (!checkRateLimit(`pricing:${clientIp}`, 40, 60_000)) {
     return NextResponse.json(
       { error: "Too many pricing requests. Please wait a minute." },
       { status: 429 }
@@ -92,6 +106,7 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
 
+  await hydrateTrialIpsFromPostgres();
   const userFromPg = await hydrateUserByIdFromPostgres(session.id);
   if (!userFromPg) {
     await hydrateStoreFromPostgres();
@@ -100,12 +115,17 @@ export async function POST(request: Request) {
     (u) => u.id === session.id && u.userType === "student"
   );
   if (!student) {
-    return NextResponse.json({ error: "Student account not found." }, { status: 404 });
+    const missingRes = NextResponse.json(
+      { error: "Session account not found or reset. Please sign in or register again." },
+      { status: 401 }
+    );
+    missingRes.cookies.delete("roleloop_session");
+    return missingRes;
   }
 
   try {
     if (body.action === "activate_free_trial") {
-      const updatedUser = activateStudentFreeTrial(session.id);
+      const updatedUser = activateStudentFreeTrial(session.id, clientIp);
       await flushPendingPgWrites();
       const planClaim = getStudentSessionPlanClaim(updatedUser);
       const res = NextResponse.json({
@@ -193,7 +213,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid pricing action" }, { status: 400 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Pricing request failed";
-    const status = /not eligible|already used|already has/i.test(msg) ? 403 : 400;
-    return NextResponse.json({ error: msg }, { status });
+    const status = /not eligible|already used|already has|limit exceeded|ip address/i.test(msg)
+      ? 403
+      : 400;
+    const code = /limit exceeded|ip address/i.test(msg) ? "IP_TRIAL_EXCEEDED" : undefined;
+    return NextResponse.json({ error: msg, ...(code ? { code } : {}) }, { status });
   }
 }

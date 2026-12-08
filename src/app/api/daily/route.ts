@@ -55,10 +55,15 @@ export async function GET(request: Request) {
   try {
     return NextResponse.json(getStudentDailyWorkspace(userId));
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "User not found" },
-      { status: 404 }
+    const msg = err instanceof Error ? err.message : "User not found";
+    const res = NextResponse.json(
+      { error: "Session expired or database reset. Please sign in again." },
+      { status: /not found/i.test(msg) ? 401 : 404 }
     );
+    if (/not found/i.test(msg)) {
+      res.cookies.delete("roleloop_session");
+    }
+    return res;
   }
 }
 

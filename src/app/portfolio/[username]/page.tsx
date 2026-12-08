@@ -1,11 +1,12 @@
 import React from "react";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, Lock } from "lucide-react";
 import { JdMatcherPanel } from "../../../components/portfolio/JdMatcherPanel";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioInteractiveHub } from "../../../components/portfolio/PortfolioInteractiveHub";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { Card, Label, Mark } from "../../../components/roleloop/ui";
+import { getUserPlanStatus } from "../../../domain/plans";
 import { buildPortfolioResumeBullets } from "../../../domain/portfolio-export";
 import { getDetailedProjectSpec } from "../../../domain/projects-100";
 import { OA_CHALLENGES } from "../../../domain/oa-judge";
@@ -68,6 +69,41 @@ export default async function PortfolioPage({
           >
             {isInstituteView ? "Back to Institute Hub" : "Back to Cohort Lobby"}
           </Link>
+        </Card>
+      </PortfolioShell>
+    );
+  }
+
+  const portfolioPlan = getUserPlanStatus(portfolio.user);
+  if (!portfolioPlan.hasProAccess && !isInstituteView) {
+    return (
+      <PortfolioShell username={username} isInstituteView={false}>
+        <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
+          <div className="flex flex-wrap items-center gap-2">
+            <Mark color="yellow">
+              <Lock className="h-3.5 w-3.5 mr-1 inline" />
+              RoleLoop Pro Feature
+            </Mark>
+            <Mark color="coral">
+              <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
+            </Mark>
+          </div>
+          <h1 className="headline text-2xl sm:text-3xl">
+            Verified Public Portfolio &amp; ATS Recruiter Match
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
+            Your Free Starter plan includes Project 1 Sprint Simulator (Days 1–5) and the Browser IDE.
+            Upgrade to RoleLoop Pro (₹199/mo) to unlock your public portfolio link, AI resume bullet exporter,
+            and live ATS recruiter JD scoring.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
+              Unlock Everything for ₹199/mo &rarr;
+            </Link>
+            <Link href="/workspace" className="btn press">
+              Return to Project 1 Workspace
+            </Link>
+          </div>
         </Card>
       </PortfolioShell>
     );

@@ -644,6 +644,9 @@ function StrictRoleDailyWorkspaceContent() {
                     router.replace("/workspace?tab=standups", { scroll: false });
                   }}
                 >
+                  {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
+                    <Lock className="h-3 w-3 shrink-0" />
+                  )}
                   Standup ({standups.length})
                 </Button>
                 <Button
@@ -655,6 +658,9 @@ function StrictRoleDailyWorkspaceContent() {
                     router.replace("/workspace?tab=chat", { scroll: false });
                   }}
                 >
+                  {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
+                    <Lock className="h-3 w-3 shrink-0" />
+                  )}
                   Squad Chat
                 </Button>
                 <Button
@@ -666,6 +672,9 @@ function StrictRoleDailyWorkspaceContent() {
                     router.replace("/workspace?tab=interview", { scroll: false });
                   }}
                 >
+                  {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
+                    <Lock className="h-3 w-3 shrink-0" />
+                  )}
                   Mock Interview
                 </Button>
               </div>
@@ -802,6 +811,45 @@ function StrictRoleDailyWorkspaceContent() {
               />
             );
           })()
+        ) : (viewTab === "standups" || viewTab === "chat" || viewTab === "interview") &&
+          !(data.planStatus ?? getUserPlanStatus(user)).hasProAccess ? (
+          <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark color="yellow">
+                <Lock className="h-3.5 w-3.5 mr-1 inline" />
+                RoleLoop Pro Feature
+              </Mark>
+              <Mark color="coral">
+                <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
+              </Mark>
+            </div>
+            <h2 className="headline text-xl sm:text-2xl">
+              {viewTab === "standups"
+                ? "Daily Squad Standups"
+                : viewTab === "chat"
+                  ? "Team Chat & Peer PR Reviews"
+                  : "Role-Specific AI Mock Interviews"}
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
+              Your Free Starter plan unlocks Project 1 Daily Work (Days 1–5) and the Browser IDE.
+              Upgrade to RoleLoop Pro (₹199/mo) for full squad standups, peer PR reviews, mock interviews,
+              all 100 projects, 414 visual lessons, and company tools.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
+                Unlock Everything for ₹199/mo &rarr;
+              </Link>
+              <Button
+                type="button"
+                onClick={() => {
+                  setViewTab("daily");
+                  router.replace("/workspace", { scroll: false });
+                }}
+              >
+                Back to Free Starter Daily Work
+              </Button>
+            </div>
+          </Card>
         ) : viewTab === "standups" ? (
           <StandupPanel
             groupId={activeGroupId}
@@ -909,14 +957,19 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {filteredRoadmap.map((item) => (
+              {filteredRoadmap.map((item) => {
+                const proRequiredForItem =
+                  !(data.planStatus ?? getUserPlanStatus(user)).canAccessAllProjects &&
+                  item.projectNumber > 1;
+                const lockedItem = item.status === "locked" || proRequiredForItem;
+                return (
                 <Card
                   key={item.projectNumber}
                   variant={item.status === "active" ? "accent" : "flat"}
                   accentColor={item.status === "active" ? "surface" : undefined}
                   className={`p-4 flex flex-col justify-between gap-3 ${
                     item.status === "active" ? "border-2 border-[var(--ink)] bg-[var(--surface)]" : ""
-                  } ${item.status === "locked" ? "opacity-85" : ""}`}
+                  } ${lockedItem ? "opacity-85" : ""}`}
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -924,7 +977,11 @@ function StrictRoleDailyWorkspaceContent() {
                         #{item.projectNumber} · {item.difficulty}
                       </Mark>
                       <span className="label text-[10px]">
-                        {item.status === "locked" ? (
+                        {proRequiredForItem ? (
+                          <span className="inline-flex items-center gap-1 text-[#b91c1c]">
+                            <Lock className="h-3 w-3" /> Pro Only
+                          </span>
+                        ) : item.status === "locked" ? (
                           <span className="inline-flex items-center gap-1">
                             <Lock className="h-3 w-3" /> Locked
                           </span>
@@ -999,15 +1056,20 @@ function StrictRoleDailyWorkspaceContent() {
                       >
                         {expandedProjNum === item.projectNumber ? "Hide Sprints" : "5-Sprint Plan"}
                       </button>
-                      {item.status === "active" && (
+                      {proRequiredForItem ? (
+                        <Link href="/pricing?upgrade=pro" className="font-bold underline text-[var(--accent)]">
+                          Unlock Pro →
+                        </Link>
+                      ) : item.status === "active" && (data.planStatus ?? getUserPlanStatus(user)).hasProAccess ? (
                         <Link href="/flow" className="font-bold underline">
                           Flow →
                         </Link>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           </div>
         ) : (
@@ -1019,8 +1081,11 @@ function StrictRoleDailyWorkspaceContent() {
                 {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
               </span>
               {[1, 2, 3, 4, 5, 8, 9, 10, 11, 12].map((d) => {
-                const isFuture = d > dailyState.currentCalendarDay;
-                const isToday = d === dailyState.currentCalendarDay;
+                const freeStarterRestricted =
+                  !(data.planStatus ?? getUserPlanStatus(user)).hasProAccess &&
+                  (progress.projectNumber > 1 || d > 5);
+                const isFuture = d > dailyState.currentCalendarDay || freeStarterRestricted;
+                const isToday = d === dailyState.currentCalendarDay && !freeStarterRestricted;
                 const taskForDay = progress.tasks.find((t) => t.calendarDay === d);
                 const isDone = taskForDay?.status === "completed";
                 const isMissed = !isFuture && d < dailyState.currentCalendarDay && !isDone;
@@ -1035,9 +1100,11 @@ function StrictRoleDailyWorkspaceContent() {
                     aria-disabled={!isSelectable}
                     aria-pressed={isSelected}
                     title={
-                      isFuture
-                        ? `Day ${d} locked until Calendar Day ${d}`
-                        : `View Day ${d}: ${taskForDay?.title ?? ""}`
+                      freeStarterRestricted
+                        ? `Day ${d} requires RoleLoop Pro (Free Starter covers Days 1–5)`
+                        : isFuture
+                          ? `Day ${d} locked until Calendar Day ${d}`
+                          : `View Day ${d}: ${taskForDay?.title ?? ""}`
                     }
                     onClick={() => {
                       if (isSelectable && taskForDay) {
@@ -1072,19 +1139,39 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <Link
-                href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
-                className="btn press !h-7 !px-2 text-[11px]"
-              >
-                {getFriendlyToolLabel(progress.roleId)}
-              </Link>
-              <Link
-                href={getLearnLinkForRole(progress.roleId)}
-                className="btn press !h-7 !px-2 text-[11px]"
-              >
-                <BookOpen className="h-3 w-3" />
-                {roleDef.shortLabel} Guide
-              </Link>
+              {(data.planStatus ?? getUserPlanStatus(user)).canUseCompanyTools ? (
+                <Link
+                  href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
+                  className="btn press !h-7 !px-2 text-[11px]"
+                >
+                  {getFriendlyToolLabel(progress.roleId)}
+                </Link>
+              ) : (
+                <Link
+                  href="/pricing?upgrade=pro"
+                  className="btn press !h-7 !px-2 text-[11px]"
+                >
+                  <Lock className="h-3 w-3" />
+                  Tools (Pro)
+                </Link>
+              )}
+              {(data.planStatus ?? getUserPlanStatus(user)).canUseVisualHub ? (
+                <Link
+                  href={getLearnLinkForRole(progress.roleId)}
+                  className="btn press !h-7 !px-2 text-[11px]"
+                >
+                  <BookOpen className="h-3 w-3" />
+                  {roleDef.shortLabel} Guide
+                </Link>
+              ) : (
+                <Link
+                  href="/pricing?upgrade=pro"
+                  className="btn press !h-7 !px-2 text-[11px]"
+                >
+                  <Lock className="h-3 w-3" />
+                  Visual Guide (Pro)
+                </Link>
+              )}
               {showCodeOrSqlEditor && (
                 <Button
                   type="button"

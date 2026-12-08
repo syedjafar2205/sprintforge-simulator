@@ -76,10 +76,12 @@ export function PricingPlansSection({
       !effectiveStatus.trialExpired
   );
   const isTrialExpired = Boolean(effectiveStatus?.trialExpired);
+  const isIpExceeded = Boolean(effectiveStatus?.ipTrialExceeded);
   const freeTrialDisallowed = Boolean(
     effectiveStatus &&
       (effectiveStatus.freeTrialUsed ||
         effectiveStatus.trialExpired ||
+        effectiveStatus.ipTrialExceeded ||
         !effectiveStatus.eligibleForFreeTrial)
   );
 
@@ -87,6 +89,13 @@ export function PricingPlansSection({
     setStatusMsg(null);
     if (!isSignedInStudent) {
       onStartFreeTrial?.();
+      return;
+    }
+    if (isIpExceeded) {
+      setStatusMsg({
+        ok: false,
+        text: "Free trial limit exceeded for your IP address. Please purchase RoleLoop Pro (₹199/mo) — no more free accounts are available.",
+      });
       return;
     }
     if (freeTrialDisallowed) {
@@ -280,13 +289,13 @@ export function PricingPlansSection({
   const proPlan = PRICING_PLANS.pro;
 
   return (
-    <div className="space-y-5">
-      <div className={compactHeader ? "space-y-1.5" : "text-center max-w-2xl mx-auto space-y-2"}>
+    <div className={compactHeader ? "space-y-3" : "space-y-5"}>
+      <div className={compactHeader ? "space-y-1" : "text-center max-w-2xl mx-auto space-y-2"}>
         <div className={compactHeader ? "flex items-center gap-2" : "flex justify-center"}>
           <Mark color="yellow">Plan &amp; Billing</Mark>
         </div>
         <h2
-          className={`headline ${compactHeader ? "text-2xl sm:text-3xl" : "text-2xl sm:text-4xl"}`}
+          className={`headline ${compactHeader ? "text-xl sm:text-2xl" : "text-2xl sm:text-4xl"}`}
         >
           Simple Student-Friendly Pricing
         </h2>
@@ -329,13 +338,15 @@ export function PricingPlansSection({
                 ? "Trial Expired"
                 : isTrialActive
                   ? `${effectiveStatus?.trialDaysLeft ?? 5}d Left`
-                  : freePlan.pill}
+                  : isIpExceeded
+                    ? "IP Limit Reached"
+                    : freePlan.pill}
             </span>
           </div>
 
-          <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
-            <div className="space-y-4">
-              <div className="text-center space-y-1 pb-3 border-b border-dashed border-[var(--line-soft)]">
+          <div className={compactHeader ? "p-4 flex-1 flex flex-col justify-between gap-3" : "p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5"}>
+            <div className={compactHeader ? "space-y-2.5" : "space-y-4"}>
+              <div className={compactHeader ? "text-center space-y-0.5 pb-2 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
                 <p className="text-xs font-bold text-[var(--ink-2)]">{freePlan.subHeading}</p>
                 <p className="headline text-3xl sm:text-4xl font-extrabold">
                   ₹{freePlan.priceInr}
@@ -348,7 +359,7 @@ export function PricingPlansSection({
                 </p>
               </div>
 
-              <ul className="space-y-2.5 text-xs sm:text-[13px]">
+              <ul className={compactHeader ? "space-y-1.5 text-xs" : "space-y-2.5 text-xs sm:text-[13px]"}>
                 {freePlan.features.map((feat) => (
                   <li key={feat.text} className="flex items-start gap-2">
                     {feat.included ? (
@@ -374,10 +385,10 @@ export function PricingPlansSection({
               <div className="rounded-[var(--r)] border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-center space-y-1">
                 <p className="text-xs font-extrabold text-[#991b1b] flex items-center justify-center gap-1.5">
                   <Lock className="h-3.5 w-3.5" />
-                  Free Trial Ended — ₹0 No Longer Eligible
+                  Free Trial Ended — Only Paid Available
                 </p>
                 <p className="text-[11px] font-medium text-[#7f1d1d]">
-                  One-time 5-day Free Trial already used. Upgrade to RoleLoop Pro right next door.
+                  Your 5-day free trial has expired. Purchase RoleLoop Pro right next door to continue.
                 </p>
               </div>
             ) : isTrialActive ? (
@@ -391,6 +402,16 @@ export function PricingPlansSection({
               >
                 Continue Project 1 Trial ({effectiveStatus?.trialDaysLeft}d left) &rarr;
               </Button>
+            ) : isIpExceeded ? (
+              <div className="rounded-[var(--r)] border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-center space-y-1">
+                <p className="text-xs font-extrabold text-[#991b1b] flex items-center justify-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5" />
+                  Free Trial Exceeded on This IP — Buy Paid
+                </p>
+                <p className="text-[11px] font-medium text-[#7f1d1d]">
+                  Multiple free accounts are blocked from the same IP address. Purchase RoleLoop Pro (₹199/mo) below.
+                </p>
+              </div>
             ) : (
               <Button
                 type="button"
@@ -423,9 +444,9 @@ export function PricingPlansSection({
             </span>
           </div>
 
-          <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
-            <div className="space-y-4">
-              <div className="text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]">
+          <div className={compactHeader ? "p-4 flex-1 flex flex-col justify-between gap-3" : "p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5"}>
+            <div className={compactHeader ? "space-y-2.5" : "space-y-4"}>
+              <div className={compactHeader ? "text-center space-y-1 pb-2 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
                   <span className="text-sm font-bold line-through text-[#c22b1e]">
                     ₹{proPlan.originalPriceInr}
@@ -445,7 +466,7 @@ export function PricingPlansSection({
                 </p>
               </div>
 
-              <ul className="space-y-2.5 text-xs sm:text-[13px]">
+              <ul className={compactHeader ? "space-y-1.5 text-xs" : "space-y-2.5 text-xs sm:text-[13px]"}>
                 {proPlan.features.map((feat) => (
                   <li key={feat.text} className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)] mt-0.5" />

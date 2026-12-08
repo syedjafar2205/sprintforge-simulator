@@ -1,6 +1,7 @@
 import type { User } from "./types";
 
 export const FREE_STARTER_TRIAL_DAYS = 5;
+export const MAX_FREE_TRIAL_DAYS_PROJECT1 = 5;
 
 export const PRICING_PLANS = {
   freeTrial: {
@@ -60,6 +61,7 @@ export interface UserPlanStatus {
   planSelectionPending: boolean;
   freeTrialUsed: boolean;
   eligibleForFreeTrial: boolean;
+  ipTrialExceeded?: boolean;
   trialDaysLeft: number;
   trialExpired: boolean;
   trialEndsAt?: string;

@@ -6,7 +6,7 @@ import { POST as postAuth } from "../../src/app/api/auth/route";
 import { GET as getDaily, POST as postDaily } from "../../src/app/api/daily/route";
 import { GET as getGroups } from "../../src/app/api/groups/route";
 import { GET as getStandups, POST as postStandups } from "../../src/app/api/standups/route";
-import { POST as postPricing } from "../../src/app/api/pricing/route";
+import { GET as getPricing, POST as postPricing } from "../../src/app/api/pricing/route";
 import { POST as postToolsState } from "../../src/app/api/tools/state/route";
 import { POST as postToolsSql } from "../../src/app/api/tools/sql/route";
 import { GET as getInterview } from "../../src/app/api/workspace/interview/route";
@@ -27,6 +27,7 @@ import {
   listUsers,
   registerStudent,
   resetStoreForTests,
+  submitStudentDailyTask,
 } from "../../src/repositories/store";
 
 function jsonReq(url: string, body: unknown, cookie?: string) {
@@ -105,6 +106,14 @@ describe("Strict Plan Gates, Only 2 Demo Customers, Edge Middleware, Email Provi
     );
     expect(freeToolsRes.status).toBe(307);
     expect(freeToolsRes.headers.get("location")).toContain("/pricing?upgrade=pro");
+
+    const freeFlowRes = await middleware(
+      new NextRequest("http://localhost/flow", {
+        headers: { cookie: `roleloop_session=${freeToken}` },
+      })
+    );
+    expect(freeFlowRes.status).toBe(307);
+    expect(freeFlowRes.headers.get("location")).toContain("/pricing?upgrade=pro");
 
     const freePgRes = await middleware(
       new NextRequest("http://localhost/playground", {
@@ -317,6 +326,81 @@ describe("Strict Plan Gates, Only 2 Demo Customers, Edge Middleware, Email Provi
     const okJson = (await ok.json()) as { ok: boolean; ticketId: string };
     expect(okJson.ok).toBe(true);
     expect(okJson.ticketId).toMatch(/^RL-/);
+  });
+
+  it("enforces 1 free trial per IP address (blocks 2nd free claim) and caps Free Starter to Project 1 Days 1-5", async () => {
+    resetStoreForTests();
+    const first = registerStudent({
+      name: "Student One",
+      email: "ip_one@testmail.in",
+      isIndividualLearner: true,
+      password: "Password123",
+      emailVerified: true,
+      requirePlanSelection: true,
+    });
+    const second = registerStudent({
+      name: "Student Two",
+      email: "ip_two@testmail.in",
+      isIndividualLearner: true,
+      password: "Password123",
+      emailVerified: true,
+      requirePlanSelection: true,
+    });
+
+    const cookie1 = `roleloop_session=${signSessionToken({ id: first.user.id, type: "student", planState: "pending" })}`;
+    const cookie2 = `roleloop_session=${signSessionToken({ id: second.user.id, type: "student", planState: "pending" })}`;
+
+    const claim1 = await postPricing(
+      new Request("http://localhost/api/pricing", {
+        method: "POST",
+        headers: {
+          cookie: cookie1,
+          "x-forwarded-for": "203.0.113.55",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action: "activate_free_trial" }),
+      })
+    );
+    expect(claim1.status).toBe(200);
+
+    const status2 = await getPricing(
+      new Request("http://localhost/api/pricing", {
+        headers: { cookie: cookie2, "x-forwarded-for": "203.0.113.55" },
+      })
+    );
+    const status2Json = (await status2.json()) as {
+      planStatus: { ipTrialExceeded?: boolean; eligibleForFreeTrial: boolean };
+    };
+    expect(status2Json.planStatus.ipTrialExceeded).toBe(true);
+    expect(status2Json.planStatus.eligibleForFreeTrial).toBe(false);
+
+    const claim2 = await postPricing(
+      new Request("http://localhost/api/pricing", {
+        method: "POST",
+        headers: {
+          cookie: cookie2,
+          "x-forwarded-for": "203.0.113.55",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action: "activate_free_trial" }),
+      })
+    );
+    expect(claim2.status).toBe(403);
+    const claim2Json = (await claim2.json()) as { code?: string; error?: string };
+    expect(claim2Json.code).toBe("IP_TRIAL_EXCEEDED");
+    expect(claim2Json.error).toContain("IP address");
+
+    const daily1 = await getDaily(
+      new Request("http://localhost/api/daily", { headers: { cookie: cookie1 } })
+    );
+    const daily1Json = (await daily1.json()) as {
+      progress: { tasks: Array<{ id: string; calendarDay: number }> };
+    };
+    const day8Task = daily1Json.progress.tasks.find((t) => t.calendarDay === 8);
+    expect(day8Task).toBeDefined();
+    expect(() =>
+      submitStudentDailyTask(first.user.id, day8Task!.id, { notes: "Attempt past day 5" })
+    ).toThrow(/first 5 days of Project 1/i);
   });
 
   it("checks zero accidental HMAC reference leaks", () => {

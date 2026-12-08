@@ -663,4 +663,96 @@ html[data-theme=dark] .card-accent {
     break-inside: avoid;
   }
 }
+
+/* ============================================================================
+   Lobby-Only App Themes (scoped strictly to Lobby wrapper, never alters Workspace/IDE)
+   ============================================================================ */
+.lobby-themed-stage {
+  border-radius: var(--r-lg);
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+@media (min-width: 640px) {
+  .lobby-themed-stage {
+    padding: 1.25rem;
+  }
+}
+
+.lobby-themed-stage[data-lobby-theme="blueprint"] {
+  background-color: var(--paper-2);
+  background-image: radial-gradient(var(--line-mid) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.lobby-themed-stage[data-lobby-theme="emerald"] {
+  background: linear-gradient(145deg, #c9eed9 0%, #e7f6ed 50%, #cdeedd 100%);
+  border-color: #0e5a34;
+}
+
+.lobby-themed-stage[data-lobby-theme="cobalt"] {
+  background: linear-gradient(145deg, #cfd9ff 0%, #eaf0ff 50%, #d3e1ff 100%);
+  border-color: #1f39b8;
+}
+
+.lobby-themed-stage[data-lobby-theme="sunset"] {
+  background: linear-gradient(145deg, #fcd5b4 0%, #fff0e4 50%, #f9cfc3 100%);
+  border-color: #a84214;
+}
+
+html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="blueprint"] {
+  background-color: #161615;
+  background-image: radial-gradient(rgba(245, 242, 234, 0.16) 1px, transparent 1px);
+}
+
+html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="emerald"] {
+  background: linear-gradient(145deg, #0d2b1e 0%, #15241e 55%, #113224 100%);
+  border-color: #34d399;
+}
+
+html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="cobalt"] {
+  background: linear-gradient(145deg, #111b3b 0%, #161e2e 55%, #16254b 100%);
+  border-color: #818cf8;
+}
+
+html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] {
+  background: linear-gradient(145deg, #351b13 0%, #241a17 55%, #3a1f16 100%);
+  border-color: #fb923c;
+}
+
+.lobby-hero-card {
+  transition: background 0.25s ease, border-left-color 0.25s ease;
+}
+
+.lobby-themed-stage[data-lobby-theme="blueprint"] .lobby-hero-card {
+  border-left-color: #3554f5;
+}
+
+.lobby-themed-stage[data-lobby-theme="emerald"] .lobby-hero-card {
+  border-left-color: #12804a;
+  background: linear-gradient(120deg, #effcf4 0%, #ffffff 70%);
+}
+
+.lobby-themed-stage[data-lobby-theme="cobalt"] .lobby-hero-card {
+  border-left-color: #2645e8;
+  background: linear-gradient(120deg, #eef2ff 0%, #ffffff 70%);
+}
+
+.lobby-themed-stage[data-lobby-theme="sunset"] .lobby-hero-card {
+  border-left-color: #d95d24;
+  background: linear-gradient(120deg, #fff3e8 0%, #ffffff 70%);
+}
+
+html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="emerald"] .lobby-hero-card {
+  background: linear-gradient(120deg, #132e22 0%, #1f2220 75%);
+}
+
+html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="cobalt"] .lobby-hero-card {
+  background: linear-gradient(120deg, #172344 0%, #1f2026 75%);
+}
+
+html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-hero-card {
+  background: linear-gradient(120deg, #2d1a14 0%, #231f1e 75%);
+}
 }

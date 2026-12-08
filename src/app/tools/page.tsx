@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { BackButton } from "../../components/roleloop/BackButton";
-import { ScreenLoaderCard, useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { ContentfulTool } from "../../components/tools/ContentfulTool";
 import { DbStudioTool } from "../../components/tools/DbStudioTool";
@@ -415,9 +415,7 @@ function CompanyToolsContent() {
   if (!ws || !activeTool) {
     return (
       <AppShell groupName="Company Tools" phaseNumber={1} sprintNumber={1}>
-        <div className="min-h-[60vh] flex items-center justify-center p-6">
-          <ScreenLoaderCard label="Loading Interactive Company Tools Lab..." />
-        </div>
+        <div className="min-h-[60vh]" aria-busy="true" />
       </AppShell>
     );
   }
@@ -875,13 +873,7 @@ function CompanyToolsContent() {
 
 export default function CompanyToolsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop">
-          <ScreenLoaderCard label="Loading your role-aligned tools..." />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="min-h-dvh bg-[var(--paper)]" aria-busy="true" />}>
       <CompanyToolsContent />
     </Suspense>
   );

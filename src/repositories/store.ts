@@ -50,6 +50,7 @@ import {
   hashPassword,
   isAccountLocked,
   isSafeHttpsUrl,
+  isStrongPassword,
   isValidEmailAddress,
   recordFailedLogin,
   sanitizeText,
@@ -399,7 +400,9 @@ export function invalidateInstitutionIntegrityCache(institutionId?: string): voi
     globalForStore.__roleloopIntegrityCache.clear();
   }
 }
-const DB_FILE = path.join(process.cwd(), ".data", "roleloop-db.json");
+const DB_FILE =
+  process.env.ROLELOOP_DB_FILE?.trim() ||
+  path.join(process.cwd(), ".data", "roleloop-db.json");
 const IS_TEST = Boolean(process.env.VITEST);
 
 export function shouldWriteLocalDbFile(databaseUrl = process.env.DATABASE_URL): boolean {
@@ -1614,6 +1617,11 @@ export function loginStudent(email: string, password?: string): User {
     }
   } else if (password !== undefined || !IS_TEST) {
     recordFailedLogin(email);
+    if (user.googleOAuthId || user.githubOAuthId) {
+      throw new Error(
+        "This account uses Google/GitHub sign-in and does not have a RoleLoop password yet. Click 'Continue with Google' or use 'Forgot password?' below to set an email login password anytime."
+      );
+    }
     throw new Error(
       "Password not yet set for this pre-seeded or imported account. Ask your Institute Admin to reset/activate your password, or use Interactive Demo."
     );
@@ -2861,17 +2869,38 @@ export function activateStudentProSubscription(input: {
     throw new Error("Authenticated student account not found for Pro activation.");
   }
 
+  const cleanOrderId = sanitizeText(input.razorpayOrderId, 80);
+  const cleanPaymentId = sanitizeText(input.razorpayPaymentId, 80);
   const processed = state.processedPaymentIds ?? [];
-  if (input.razorpayPaymentId && !processed.includes(input.razorpayPaymentId)) {
-    state.processedPaymentIds = [...processed.slice(-400), input.razorpayPaymentId];
+
+  if (cleanPaymentId) {
+    const claimedByOther = state.users.find(
+      (u) =>
+        u.id !== user.id &&
+        (u.razorpayPaymentId === cleanPaymentId ||
+          (cleanOrderId &&
+            cleanOrderId !== "webhook-order" &&
+            u.razorpayOrderId === cleanOrderId))
+    );
+    if (
+      claimedByOther ||
+      (processed.includes(cleanPaymentId) && user.razorpayPaymentId !== cleanPaymentId)
+    ) {
+      throw new Error(
+        "Payment replay detected: this Razorpay payment ID has already been claimed by another account."
+      );
+    }
+    if (!processed.includes(cleanPaymentId)) {
+      state.processedPaymentIds = [...processed.slice(-400), cleanPaymentId];
+    }
   }
 
   const nowIso = new Date().toISOString();
   user.planTier = "pro";
   user.planSelectionPending = false;
   user.proActivatedAt = nowIso;
-  user.razorpayOrderId = sanitizeText(input.razorpayOrderId, 80);
-  user.razorpayPaymentId = sanitizeText(input.razorpayPaymentId, 80);
+  user.razorpayOrderId = cleanOrderId;
+  user.razorpayPaymentId = cleanPaymentId;
 
   if (process.env.DATABASE_URL && !IS_TEST) {
     trackPgWrite(upsertNormalizedUser(user));
@@ -3540,6 +3569,7 @@ export function completeStudentOnboarding(
     graduationYear: number;
     githubUsername?: string;
     careerTrack?: CareerTrackId;
+    password?: string;
   }
 ): { user: User; redirectTo: string } {
   const state = getState();
@@ -3596,6 +3626,15 @@ export function completeStudentOnboarding(
       ? input.careerTrack
       : "full_14_rotation";
   user.careerTrack = chosenTrack;
+
+  if (input.password && input.password.trim() && !user.passwordHash) {
+    if (!isStrongPassword(input.password)) {
+      throw new Error(
+        "Password must be at least 8 characters and include a letter and a number."
+      );
+    }
+    user.passwordHash = hashPassword(input.password);
+  }
 
   if (input.joiningMode === "campus") {
     const rawCode = input.institutionCode?.trim() ?? "";

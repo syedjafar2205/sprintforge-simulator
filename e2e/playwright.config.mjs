@@ -6,16 +6,19 @@ export default {
     timeout: 15000,
   },
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: "http://localhost:3122",
     headless: true,
   },
   webServer: {
-    command: "npm run start",
-    url: "http://localhost:3000",
-    reuseExistingServer: true,
+    command:
+      "node -e \"try{require('fs').rmSync('../.data/e2e-roleloop-db.json',{force:true})}catch{}\" && npm run start -- -p 3122",
+    url: "http://localhost:3122",
+    reuseExistingServer: false,
     timeout: 90000,
     env: {
       ROLELOOP_E2E_LOCAL_MAILBOX: "1",
+      DATABASE_URL: "",
+      ROLELOOP_DB_FILE: ".data/e2e-roleloop-db.json",
     },
   },
 };

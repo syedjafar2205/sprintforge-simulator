@@ -5,6 +5,7 @@ import {
   createRazorpayOrder,
   getRazorpayPublicKeyId,
   getRecordedRazorpayOrderAmount,
+  getRecordedRazorpayOrderOwner,
   isRazorpayConfigured,
   verifyRazorpayPaymentSignature,
 } from "../domain/payment-gateway";
@@ -229,13 +230,34 @@ export async function handleVerifyPaymentRequest(
     );
   }
 
+  const orderOwnerId = getRecordedRazorpayOrderOwner(orderId);
+  if (orderOwnerId && orderOwnerId !== student.id) {
+    return NextResponse.json(
+      { error: "This Razorpay order belongs to a different student account." },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const isDemoStudent = Boolean(student.isSandboxTester || student.isDemoAdvanceEnabled);
-  const upgraded = activateStudentProSubscription({
-    userId: student.id,
-    email: student.email,
-    razorpayOrderId: orderId,
-    razorpayPaymentId: paymentId,
-  });
+  let upgraded: User;
+  try {
+    upgraded = activateStudentProSubscription({
+      userId: student.id,
+      email: student.email,
+      razorpayOrderId: orderId,
+      razorpayPaymentId: paymentId,
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Payment could not be applied.";
+    if (/replay|already been claimed/i.test(message)) {
+      return NextResponse.json(
+        { error: message },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+    throw err;
+  }
   await flushPendingPgWrites();
   const planClaim = getStudentSessionPlanClaim(upgraded);
   const res = NextResponse.json(

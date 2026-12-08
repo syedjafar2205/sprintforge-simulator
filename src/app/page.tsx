@@ -30,7 +30,7 @@ import { AppShell } from "../components/roleloop/AppShell";
 import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverlay";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
-import { ScreenLoaderCard, useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
+import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT, SESSION_INVALIDATED_EVENT } from "../components/roleloop/SessionGuard";
 import {
   Button,
@@ -755,9 +755,7 @@ function LobbyPageContent() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
-        <main className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex items-center justify-center p-6">
-          <ScreenLoaderCard label="Loading RoleLoop Lobby..." />
-        </main>
+        <main className="min-h-dvh bg-[var(--paper)] text-[var(--ink)]" aria-busy="true" />
       </>
     );
   }

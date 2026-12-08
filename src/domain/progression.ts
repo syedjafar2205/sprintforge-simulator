@@ -41,11 +41,11 @@ export const MAX_PROJECTS = 100;
 export const SPRINTS_PER_PROJECT = 5;
 export const SPRINT_CALENDAR_DAYS = 14;
 export const DAILY_UNLOCK_HOUR_IST = 4;
-export const DAILY_UNLOCK_MINUTE_IST = 30;
+export const DAILY_UNLOCK_MINUTE_IST = 0;
 
 /**
  * Returns the logical RoleLoop calendar date (YYYY-MM-DD), rolling over
- * strictly at 04:30 AM IST (UTC+05:30 minus 04:30 = UTC+01:00 net boundary).
+ * strictly at 04:00 AM IST (UTC+05:30 minus 04:00 = UTC+01:30 net boundary).
  */
 export function getRoleloopCalendarDateIso(now: Date = new Date()): string {
   const istOffsetMins = 5 * 60 + 30;
@@ -55,7 +55,7 @@ export function getRoleloopCalendarDateIso(now: Date = new Date()): string {
 }
 
 export function getNextUnlockDisplayLabel(): string {
-  return "04:30 AM IST";
+  return "04:00 AM IST";
 }
 
 function getTasksForRoleInActiveSprint(
@@ -1203,7 +1203,7 @@ export function submitStudentDailyWork(
 
   if (task.calendarDay > currentCalendarDay) {
     throw new Error(
-      `Day ${task.calendarDay} is locked until 04:30 AM IST on your next day (currently Day ${currentCalendarDay}).`
+      `Day ${task.calendarDay} is locked until 04:00 AM IST on your next day (currently Day ${currentCalendarDay}).`
     );
   }
 

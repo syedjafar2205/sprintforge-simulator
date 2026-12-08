@@ -18,7 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
-import { ScreenLoaderCard, useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
 import { runHiddenUnitTestsAsync, type TestCaseResult } from "../../domain/code-runner";
@@ -179,6 +179,7 @@ function getFriendlyToolLabel(roleId: RoleId): string {
 function StrictRoleDailyWorkspaceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { triggerScreenLoad } = useScreenTransition();
   const tabParam = searchParams.get("tab");
   const initialTab =
     tabParam === "roadmap" ||
@@ -191,8 +192,14 @@ function StrictRoleDailyWorkspaceContent() {
   const [data, setData] = useState<DailyWorkspacePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
+  const [switchingRoleId, setSwitchingRoleId] = useState<RoleId | null>(null);
 
-  useScreenReady(Boolean(data || loadError), "Loading your role workspace...");
+  useScreenReady(
+    Boolean(data || loadError) && !switchingRoleId,
+    switchingRoleId
+      ? `Loading ${ROLE_CATALOG[switchingRoleId].name} workspace...`
+      : "Loading your role workspace..."
+  );
   const [activeGroupId, setActiveGroupId] = useState("group-alpha");
   const [activeSprintId, setActiveSprintId] = useState("sp-group-alpha-1");
   const [notes, setNotes] = useState("");
@@ -219,7 +226,6 @@ function StrictRoleDailyWorkspaceContent() {
   const [ideTestResults, setIdeTestResults] = useState<TestCaseResult[]>([]);
   const [rescanningGate, setRescanningGate] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [switchingRoleId, setSwitchingRoleId] = useState<RoleId | null>(null);
   const [viewTab, setViewTab] = useState<
     "daily" | "standups" | "chat" | "interview" | "roadmap" | "quality"
   >(initialTab);
@@ -386,11 +392,7 @@ function StrictRoleDailyWorkspaceContent() {
   }
 
   if (!data) {
-    return (
-      <div className="min-h-screen bg-[var(--paper)] flex items-center justify-center p-6">
-        <ScreenLoaderCard label="Loading your role workspace..." />
-      </div>
-    );
+    return <div className="min-h-dvh bg-[var(--paper)]" aria-busy="true" />;
   }
 
   const {
@@ -689,7 +691,9 @@ function StrictRoleDailyWorkspaceContent() {
   async function handleSandboxRoleSwitch(roleId: RoleId) {
     setShowRolePicker(false);
     if (roleId === progress.roleId) return;
+    const roleLoadingLabel = `Loading ${ROLE_CATALOG[roleId].name} workspace...`;
     setSwitchingRoleId(roleId);
+    triggerScreenLoad(roleLoadingLabel);
     setBusy(true);
     setEvalResult(null);
     setBannerMsg(null);
@@ -796,18 +800,6 @@ function StrictRoleDailyWorkspaceContent() {
       }
     >
       <div className="space-y-3 relative">
-        {switchingRoleId && (
-          <div
-            role="status"
-            aria-live="polite"
-            aria-label={`Loading ${ROLE_CATALOG[switchingRoleId].name} workspace`}
-            className="fixed inset-0 z-50 flex items-center justify-center p-6 screen-loader-backdrop"
-          >
-            <ScreenLoaderCard
-              label={`Loading ${ROLE_CATALOG[switchingRoleId].name} workspace...`}
-            />
-          </div>
-        )}
         {viewTab !== "roadmap" && (
           <>
             {data.examHoliday?.paused && (
@@ -908,7 +900,7 @@ function StrictRoleDailyWorkspaceContent() {
                             <p className="text-[10px] font-semibold text-[var(--ink-2)] leading-snug">
                               Complete multiple roles on Day {dailyState.currentCalendarDay}. Day{" "}
                               {Math.min(14, dailyState.currentCalendarDay + 1)} unlocks at{" "}
-                              {data.nextUnlockLabel ?? "04:30 AM IST"}.
+                              {data.nextUnlockLabel ?? "04:00 AM IST"}.
                             </p>
                             {data.crossFunctionalStatus?.recommendedNextRole && (
                               <button
@@ -1852,7 +1844,7 @@ function StrictRoleDailyWorkspaceContent() {
                                   ? `Great work! Day ${
                                       dailyState.currentCalendarDay + 1
                                     } unlocks tomorrow at ${
-                                      data.nextUnlockLabel ?? "04:30 AM IST"
+                                      data.nextUnlockLabel ?? "04:00 AM IST"
                                     } — switch roles from the top dropdown to complete another role today, or review past days above.`
                                   : "Sprint complete!"}
                               </p>
@@ -1981,7 +1973,7 @@ function StrictRoleDailyWorkspaceContent() {
                   ? `Day ${
                       dailyState.currentCalendarDay + 1
                     } unlocks tomorrow at ${
-                      data.nextUnlockLabel ?? "04:30 AM IST"
+                      data.nextUnlockLabel ?? "04:00 AM IST"
                     }. Switch roles from the top bar dropdown to complete more roles today!`
                   : "Sprint complete!"}
               </p>
@@ -2009,13 +2001,7 @@ function StrictRoleDailyWorkspaceContent() {
 
 export default function StrictRoleDailyWorkspacePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop pointer-events-none">
-          <ScreenLoaderCard label="Loading your role workspace..." />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="min-h-dvh bg-[var(--paper)]" aria-busy="true" />}>
       <StrictRoleDailyWorkspaceContent />
     </Suspense>
   );

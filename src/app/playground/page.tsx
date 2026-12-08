@@ -171,7 +171,7 @@ export default function ZeroInstallPlaygroundPage() {
   const [runCount, setRunCount] = useState(0);
   const [pastedChars, setPastedChars] = useState(0);
   const [userIdScope, setUserIdScope] = useState("anon");
-  const [proExamsAllowed, setProExamsAllowed] = useState(true);
+  const [proExamsAllowed, setProExamsAllowed] = useState(false);
   const [ready, setReady] = useState(false);
 
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
@@ -544,10 +544,10 @@ export default function ZeroInstallPlaygroundPage() {
                 Code Consoles · Java 17, Python 3.12, JS/TS, SQL &amp; HTML
               </option>
               <option value="exam">
-                Coding Exam · Auto-Graded ({oaResults.filter((r) => r.passed === r.total).length}/{OA_CHALLENGES.length} Passed)
+                Coding Exam · Auto-Graded ({oaResults.filter((r) => r.passed === r.total).length}/{OA_CHALLENGES.length} Passed){!proExamsAllowed ? " · 🔒 Pro" : ""}
               </option>
               <option value="bank">
-                Coding Qs · Interview Bank ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120 Solved)
+                Coding Qs · Interview Bank ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120 Solved){!proExamsAllowed ? " · 🔒 Pro" : ""}
               </option>
             </select>
           </div>
@@ -602,7 +602,7 @@ export default function ZeroInstallPlaygroundPage() {
               414 Visual Lessons, and all 100 projects.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
-              <Link href="/pricing" className="btn btn-primary press">
+              <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
                 Unlock Everything for ₹199/mo →
               </Link>
               <Button

@@ -10,6 +10,7 @@ import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
 import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopBrand } from "./RoleLoopLogo";
+import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { Label, Mark, ThemeToggle } from "./ui";
 
@@ -144,6 +145,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const { triggerScreenLoad } = useScreenTransition();
   const [savedUser, setSavedUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -371,44 +373,49 @@ export function AppShell({
         </button>
       </div>
 
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-3 space-y-2.5">
-        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
-          <div className="flex items-center justify-between gap-1.5">
-            <Label className="!text-[10px]">Active Track</Label>
-            <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-black text-[var(--ink-2)] whitespace-nowrap">
-              P{phaseNumber}/100 · S{sprintNumber}/5
-            </span>
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col justify-between gap-2.5">
+        <div className="space-y-2.5">
+          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+            <div className="flex items-center justify-between gap-1.5">
+              <Label className="!text-[10px]">Active Track</Label>
+              <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-black text-[var(--ink-2)] whitespace-nowrap">
+                P{phaseNumber}/100 · S{sprintNumber}/5
+              </span>
+            </div>
+            <p
+              className="text-[13.5px] font-extrabold leading-tight truncate text-[var(--ink)]"
+              title={groupName}
+            >
+              {getMainProjectName(groupName)}
+            </p>
           </div>
-          <p
-            className="text-[13.5px] font-extrabold leading-tight truncate text-[var(--ink)]"
-            title={groupName}
-          >
-            {getMainProjectName(groupName)}
-          </p>
+
+          <nav className="space-y-1.5" aria-label="Main navigation">
+            <Suspense fallback={null}>
+              <SidebarNavLinks
+                navItems={navItems}
+                onNavigate={(href) => {
+                  setMobileOpen(false);
+                  try {
+                    window.sessionStorage.setItem("roleloop_has_navigated", "1");
+                  } catch {
+                    // ignore storage errors
+                  }
+                  const targetPath = href.split("?")[0];
+                  if (targetPath !== pathname) {
+                    setNavigating(true);
+                    triggerScreenLoad();
+                    setTimeout(() => setNavigating(false), 1800);
+                  }
+                }}
+              />
+            </Suspense>
+          </nav>
         </div>
+      </div>
 
-        <nav className="space-y-1.5" aria-label="Main navigation">
-          <Suspense fallback={null}>
-            <SidebarNavLinks
-              navItems={navItems}
-              onNavigate={(href) => {
-                setMobileOpen(false);
-                try {
-                  window.sessionStorage.setItem("roleloop_has_navigated", "1");
-                } catch {
-                  // ignore storage errors
-                }
-                const targetPath = href.split("?")[0];
-                if (targetPath !== pathname) {
-                  setNavigating(true);
-                  setTimeout(() => setNavigating(false), 1800);
-                }
-              }}
-            />
-          </Suspense>
-        </nav>
-
-        {/* Blinking Need Help trigger -> opens in-app Contact Support popup */}
+      {/* Pinned footer Need Help trigger -> opens in-app Contact Support popup without bottom dead gap */}
+      <div className="shrink-0 border-t border-[var(--line-mid)] bg-[var(--surface)] p-3">
         <button
           type="button"
           onClick={() => {

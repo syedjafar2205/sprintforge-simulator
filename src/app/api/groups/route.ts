@@ -127,7 +127,9 @@ export async function POST(request: Request) {
       { status: 429 }
     );
   }
-  await hydrateStoreFromPostgres();
+  if (session.type === "student") {
+    await hydrateUserByIdFromPostgres(session.id);
+  }
   const blockedPost = enforceStudentPlanAccess(session);
   if (blockedPost) return blockedPost;
   try {

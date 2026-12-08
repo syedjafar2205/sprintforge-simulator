@@ -3,7 +3,6 @@ import { verifyRazorpayWebhookSignature } from "../../../../domain/payment-gatew
 import {
   activateStudentProSubscription,
   flushPendingPgWrites,
-  hydrateStoreFromPostgres,
   hydrateUserByEmailFromPostgres,
   hydrateUserByIdFromPostgres,
 } from "../../../../repositories/store";
@@ -59,16 +58,14 @@ export async function POST(request: Request) {
     const userId = payment?.notes?.userId ?? order?.notes?.userId;
     const email = payment?.notes?.email ?? order?.notes?.email ?? payment?.email;
 
+    if (!userId && !email) {
+      return NextResponse.json({ ok: true, skipped: "no_customer_ref" });
+    }
+
     if (userId) {
       await hydrateUserByIdFromPostgres(userId);
     } else if (email) {
       await hydrateUserByEmailFromPostgres(email);
-    } else {
-      await hydrateStoreFromPostgres();
-    }
-
-    if (!userId && !email) {
-      return NextResponse.json({ ok: true, skipped: "no_customer_ref" });
     }
 
     activateStudentProSubscription({

@@ -10,7 +10,7 @@ import {
   Layers,
 } from "lucide-react";
 import { AppShell } from "../../../../components/roleloop/AppShell";
-import { ScreenLoaderCard, useScreenReady } from "../../../../components/roleloop/ScreenLoader";
+import { useScreenReady } from "../../../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../../../components/roleloop/ui";
 import { StandupPanel } from "../../../../components/workspace/StandupPanel";
 import { SubtaskDrawer } from "../../../../components/workspace/SubtaskDrawer";
@@ -426,13 +426,7 @@ function SprintWorkspaceContent() {
 
 export default function SprintWorkspacePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop">
-          <ScreenLoaderCard label="Loading squad sprint board..." />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="min-h-dvh bg-[var(--paper)]" aria-busy="true" />}>
       <SprintWorkspaceContent />
     </Suspense>
   );

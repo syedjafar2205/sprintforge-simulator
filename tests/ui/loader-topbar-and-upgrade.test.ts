@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -94,5 +96,35 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(trialHtml).toContain("Pay ₹199/mo &amp; Unlock Pro");
     expect(proHtml).not.toContain("Pay ₹199/mo &amp; Unlock Pro");
     expect(proHtml).toContain("All Features Unlocked");
+  });
+
+  it("keeps Playground locked by default on Free Starter (Console only), pins Need Help cleanly to sidebar bottom, and renders zero duplicate ScreenLoaderCard overlays inside subpages", () => {
+    const root = path.resolve(__dirname, "../..");
+    const playgroundSrc = fs.readFileSync(
+      path.join(root, "src/app/playground/page.tsx"),
+      "utf8"
+    );
+    expect(playgroundSrc).toContain("const [proExamsAllowed, setProExamsAllowed] = useState(false);");
+    expect(playgroundSrc).toContain('!proExamsAllowed ? " · 🔒 Pro" : ""');
+    expect(playgroundSrc).toContain('href="/pricing?upgrade=pro"');
+
+    const appShellSrc = fs.readFileSync(
+      path.join(root, "src/components/roleloop/AppShell.tsx"),
+      "utf8"
+    );
+    expect(appShellSrc).toContain("justify-between");
+
+    const toolsSrc = fs.readFileSync(path.join(root, "src/app/tools/page.tsx"), "utf8");
+    const workspaceSrc = fs.readFileSync(path.join(root, "src/app/workspace/page.tsx"), "utf8");
+    const groupWorkspaceSrc = fs.readFileSync(
+      path.join(root, "src/app/groups/[groupId]/workspace/page.tsx"),
+      "utf8"
+    );
+    const loadingSrc = fs.readFileSync(path.join(root, "src/app/loading.tsx"), "utf8");
+
+    expect(toolsSrc).not.toContain("<ScreenLoaderCard");
+    expect(workspaceSrc).not.toContain("<ScreenLoaderCard");
+    expect(groupWorkspaceSrc).not.toContain("<ScreenLoaderCard");
+    expect(loadingSrc).not.toContain("<ScreenLoaderCard");
   });
 });

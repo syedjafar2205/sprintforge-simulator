@@ -179,6 +179,16 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   expect(baseFlowBox).not.toBeNull();
 
   // Delay /api/daily switch request briefly to verify visible role loader status card renders until loaded
+  await switchRoleBtn.click();
+  const roleListbox = page.getByRole("listbox", { name: /All 14 IT Company Roles/i });
+  await expect(roleListbox).toContainText(/Cross-Functional|QA \+ PO/i);
+  const dataEngOption = roleListbox.getByRole("option", { name: /Database \/ Data Engineer/i });
+  if ((await dataEngOption.getAttribute("aria-selected")) === "true") {
+    await roleListbox.getByRole("option", { name: /UI\/UX Designer/i }).click();
+    await expect(page.locator("header")).toContainText("UI/UX Designer");
+    await switchRoleBtn.click();
+  }
+
   await page.route("**/api/daily", async (route) => {
     const req = route.request();
     if (req.method() === "POST" && req.postData()?.includes("switch_sandbox_role")) {
@@ -187,10 +197,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
     await route.continue();
   });
 
-  await switchRoleBtn.click();
-  const roleListbox = page.getByRole("listbox", { name: /All 14 IT Company Roles/i });
-  await expect(roleListbox).toContainText(/Cross-Functional|QA \+ PO/i);
-  await roleListbox.getByRole("option", { name: /Database \/ Data Engineer/i }).click();
+  await dataEngOption.click();
   await expect(
     page.getByRole("status", { name: /Loading Database \/ Data Engineer workspace/i })
   ).toBeVisible();
@@ -458,7 +465,14 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
     await expect(page.locator(".pipe-node").first()).toBeVisible();
   }
 
-  // Deterministic site-wide Back navigation always returns to exact previous screen
+  // Rapidly switching tabs never overlaps two loader overlays at once & deterministic Back returns cleanly
+  await page.locator("aside").first().getByRole("link", { name: /Company Tools/i }).click();
+  await page.locator("aside").first().getByRole("link", { name: /Delivery Flow/i }).click();
+  const visibleLoaders = await page.locator('[role="status"]').filter({ hasText: /Loading/i }).count();
+  expect(visibleLoaders).toBeLessThanOrEqual(1);
+  await page.waitForURL(/\/flow/);
+  await page.goto("/learn");
+  await page.waitForURL(/\/learn/);
   await page.getByRole("link", { name: /Practice Coding/i }).click();
   await page.waitForURL(/\/playground/);
   await page.getByRole("button", { name: /^Back$/i }).first().click();
@@ -522,6 +536,10 @@ test("Student email OTP verification registration and password-only login work e
   page,
 }) => {
   test.setTimeout(90000);
+  const testRunIp = `198.51.100.${(Date.now() % 200) + 10}`;
+  await page.context().setExtraHTTPHeaders({
+    "x-forwarded-for": testRunIp,
+  });
   const testEmail = `riya_e2e_${Date.now()}@testmail.in`;
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
@@ -602,7 +620,16 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page).toHaveURL(/\/pricing\?upgrade=pro/);
 
   await page.goto("/playground");
-  await page.getByLabel("Practice Workspace").selectOption("exam");
+  const modeSelect = page.getByLabel("Practice Workspace");
+  await expect(modeSelect.locator('option[value="exam"]')).toContainText(/🔒 Pro/);
+  await expect(modeSelect.locator('option[value="bank"]')).toContainText(/🔒 Pro/);
+  await modeSelect.selectOption("exam");
+  await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
+  await expect(page.getByRole("link", { name: /Unlock Everything for ₹199\/mo/i })).toHaveAttribute(
+    "href",
+    "/pricing?upgrade=pro"
+  );
+  await modeSelect.selectOption("bank");
   await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
   await page.getByRole("button", { name: /Use Free Browser IDE Consoles/i }).click();
   await expect(page.locator("body")).toContainText(/Python 3\.12|JavaScript \/ TypeScript|Java 17/i);

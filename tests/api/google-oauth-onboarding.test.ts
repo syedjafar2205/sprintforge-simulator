@@ -227,4 +227,59 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
     );
     expect(unlockedDaily.status).toBe(200);
   });
+
+  it("allows Google OAuth students to set an optional RoleLoop password in onboarding and log in with email + password", async () => {
+    const gUser = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "g-hybrid-login-1",
+      email: "hybrid.google@gmail.com",
+      name: "Hybrid Google Student",
+      emailVerified: true,
+    });
+
+    // Attempting email/password login before setting a RoleLoop password guides them clearly (never claims Institute Admin)
+    const beforeSetRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "login_student",
+        email: gUser.email,
+        password: "SomePassword1",
+      })
+    );
+    expect(beforeSetRes.status).toBe(400);
+    const beforeSetJson = (await beforeSetRes.json()) as { error?: string };
+    expect(beforeSetJson.error).toMatch(/Google|Forgot password/i);
+    expect(beforeSetJson.error).not.toMatch(/Institute Admin/i);
+
+    // Completing onboarding with an optional RoleLoop password activates email+password sign-in alongside Google OAuth
+    const gCookie = `roleloop_session=${signSessionToken({ id: gUser.id, type: "student" })}`;
+    const doneRes = await postAuth(
+      jsonReq(
+        "http://localhost/api/auth",
+        {
+          action: "complete_onboarding",
+          name: "Hybrid Google Student",
+          joiningMode: "solo",
+          college: "NIT Surathkal",
+          department: "CSE",
+          graduationYear: 2027,
+          githubUsername: "hybrid_google_27",
+          password: "RoleLoop123",
+        },
+        gCookie
+      )
+    );
+    expect(doneRes.status).toBe(200);
+
+    const passLoginRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "login_student",
+        email: gUser.email,
+        password: "RoleLoop123",
+      })
+    );
+    expect(passLoginRes.status).toBe(200);
+    const passLoginJson = (await passLoginRes.json()) as { user?: { id: string; email: string } };
+    expect(passLoginJson.user?.id).toBe(gUser.id);
+    expect(passLoginJson.user?.email).toBe(gUser.email);
+  });
 });

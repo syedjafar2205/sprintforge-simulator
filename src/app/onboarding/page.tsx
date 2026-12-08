@@ -28,6 +28,8 @@ export default function OnboardingPage() {
   const [careerTrack, setCareerTrack] = useState<CareerTrackId>("fullstack_backend");
   const [githubUsername, setGithubUsername] = useState("");
   const [userEmail, setUserEmail] = useState("");
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [roleloopPassword, setRoleloopPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +44,7 @@ export default function OnboardingPage() {
           authData: {
             authenticated?: boolean;
             type?: "student" | "institute" | "superadmin";
+            hasPassword?: boolean;
             user?: User;
           } | null
         ) => {
@@ -80,6 +83,7 @@ export default function OnboardingPage() {
           }
 
           setUserEmail(user.email);
+          setNeedsPassword(authData.hasPassword === false);
           const emailLocal = user.email.split("@")[0] ?? "";
           setName(user.name && user.name !== emailLocal ? user.name : "");
           setGithubUsername(user.githubUsername ?? emailLocal);
@@ -143,6 +147,10 @@ export default function OnboardingPage() {
           graduationYear,
           careerTrack,
           githubUsername: githubUsername.trim(),
+          password:
+            needsPassword && roleloopPassword.trim()
+              ? roleloopPassword
+              : undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -402,6 +410,24 @@ export default function OnboardingPage() {
                 onChange={(e) => setGithubUsername(e.target.value)}
               />
             </div>
+
+            {needsPassword && (
+              <div className="space-y-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
+                <Label htmlFor="onb-password">
+                  RoleLoop Login Password (Optional · Set to also log in with {userEmail || "email"} + password)
+                </Label>
+                <Input
+                  id="onb-password"
+                  type="password"
+                  placeholder="Create a RoleLoop password (min 8 chars, 1 letter + 1 number)"
+                  value={roleloopPassword}
+                  onChange={(e) => setRoleloopPassword(e.target.value)}
+                />
+                <p className="text-[11px] font-semibold text-[var(--ink-2)]">
+                  Never enter your personal Gmail password here — set a separate RoleLoop password if you want direct email login alongside Google Sign-In.
+                </p>
+              </div>
+            )}
 
             {error && (
               <p className="text-xs font-bold text-[var(--danger)]">{error}</p>

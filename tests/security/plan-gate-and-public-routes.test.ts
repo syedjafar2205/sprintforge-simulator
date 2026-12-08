@@ -552,4 +552,127 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
   it("checks zero accidental HMAC reference leaks", () => {
     expect(crypto.randomUUID()).toBeTruthy();
   });
+
+  it("blocks Razorpay payment replay attacks and cross-user order verification theft", async () => {
+    resetStoreForTests();
+    const origKeyId = process.env.RAZORPAY_KEY_ID;
+    const origKeySecret = process.env.RAZORPAY_KEY_SECRET;
+    process.env.RAZORPAY_KEY_ID = "rzp_test_unit_key";
+    process.env.RAZORPAY_KEY_SECRET = "rzp_test_unit_secret_123456";
+
+    try {
+      const buyerA = registerStudent({
+        name: "Buyer One",
+        email: "buyer1_replay@testmail.in",
+        isIndividualLearner: true,
+        password: "Password123",
+        emailVerified: true,
+        requirePlanSelection: true,
+      });
+      const attackerB = registerStudent({
+        name: "Attacker Two",
+        email: "buyer2_replay@testmail.in",
+        isIndividualLearner: true,
+        password: "Password123",
+        emailVerified: true,
+        requirePlanSelection: true,
+      });
+
+      const cookieA = `roleloop_session=${signSessionToken({ id: buyerA.user.id, type: "student", planState: "pending" })}`;
+      const cookieB = `roleloop_session=${signSessionToken({ id: attackerB.user.id, type: "student", planState: "pending" })}`;
+
+      // Buyer A creates order
+      const createRes = await postCreateOrder(
+        new Request("http://localhost/api/create-order", {
+          method: "POST",
+          headers: { cookie: cookieA, "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: 19900, currency: "INR" }),
+        })
+      );
+      expect(createRes.status).toBe(200);
+      const createJson = (await createRes.json()) as { order_id: string };
+      const orderIdA = createJson.order_id;
+      const paymentIdA = `pay_unique_${Date.now()}`;
+      const sigA = computeRazorpayPaymentSignature(
+        orderIdA,
+        paymentIdA,
+        process.env.RAZORPAY_KEY_SECRET!
+      );
+
+      // Buyer B tries to verify Buyer A's order BEFORE Buyer A even pays -> 403
+      const stolenOrderRes = await postVerifyPayment(
+        new Request("http://localhost/api/verify-payment", {
+          method: "POST",
+          headers: { cookie: cookieB, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            razorpay_order_id: orderIdA,
+            razorpay_payment_id: paymentIdA,
+            razorpay_signature: sigA,
+          }),
+        })
+      );
+      expect(stolenOrderRes.status).toBe(403);
+
+      // Buyer A verifies legitimately -> 200
+      const okRes = await postVerifyPayment(
+        new Request("http://localhost/api/verify-payment", {
+          method: "POST",
+          headers: { cookie: cookieA, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            razorpay_order_id: orderIdA,
+            razorpay_payment_id: paymentIdA,
+            razorpay_signature: sigA,
+          }),
+        })
+      );
+      expect(okRes.status).toBe(200);
+
+      // Buyer B creates their own order, then tries to replay Buyer A's payment_id -> 409
+      razorpayCreateMock.mockResolvedValueOnce({
+        id: "order_live_unit2",
+        entity: "order",
+        amount: 19900,
+        amount_paid: 0,
+        amount_due: 19900,
+        currency: "INR",
+        receipt: "rl_unit_2",
+        status: "created",
+        created_at: Math.floor(Date.now() / 1000),
+      });
+      const createResB = await postCreateOrder(
+        new Request("http://localhost/api/create-order", {
+          method: "POST",
+          headers: { cookie: cookieB, "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: 19900, currency: "INR" }),
+        })
+      );
+      const { order_id: orderIdB } = (await createResB.json()) as { order_id: string };
+      const forgedSigB = computeRazorpayPaymentSignature(
+        orderIdB,
+        paymentIdA,
+        process.env.RAZORPAY_KEY_SECRET!
+      );
+
+      const replayRes = await postVerifyPayment(
+        new Request("http://localhost/api/verify-payment", {
+          method: "POST",
+          headers: { cookie: cookieB, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            razorpay_order_id: orderIdB,
+            razorpay_payment_id: paymentIdA,
+            razorpay_signature: forgedSigB,
+          }),
+        })
+      );
+      expect(replayRes.status).toBe(409);
+
+      const bUser = listUsers().find((u) => u.id === attackerB.user.id);
+      expect(bUser?.planTier).not.toBe("pro");
+    } finally {
+      if (origKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+      else process.env.RAZORPAY_KEY_ID = origKeyId;
+      if (origKeySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+      else process.env.RAZORPAY_KEY_SECRET = origKeySecret;
+    }
+  });
 });

@@ -242,9 +242,9 @@ export function ScreenLoaderProvider({
       <div aria-busy={shouldHoldOpen}>{children}</div>
       {showOverlay && (
         <div
-          key={cycleId}
           role="status"
           aria-live="polite"
+          aria-label={activeLabel}
           className={`fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop pointer-events-none ${
             exiting && !shouldHoldOpen
               ? "opacity-0 scale-[0.985]"

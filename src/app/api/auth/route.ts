@@ -121,6 +121,7 @@ export async function GET(request: Request) {
       type: "student",
       githubOAuthEnabled,
       googleOAuthEnabled,
+      hasPassword: Boolean(user.passwordHash),
       user: stripPassword(user),
     });
   }
@@ -723,6 +724,16 @@ export async function POST(request: Request) {
         );
       }
 
+      if (body.password && body.password.trim() && !isStrongPassword(body.password)) {
+        return NextResponse.json(
+          {
+            error:
+              "Password must be at least 8 characters and include a letter and a number.",
+          },
+          { status: 400 }
+        );
+      }
+
       await ensurePostgresSeededOnce();
       await hydrateStudentWorkspaceFromPostgres(session.id);
       if (body.joiningMode === "campus" && body.institutionCode?.trim()) {
@@ -738,6 +749,7 @@ export async function POST(request: Request) {
         graduationYear: Number(body.graduationYear) || 2027,
         githubUsername: body.githubUsername,
         careerTrack: body.careerTrack,
+        password: body.password,
       });
       await flushPendingPgWrites();
 

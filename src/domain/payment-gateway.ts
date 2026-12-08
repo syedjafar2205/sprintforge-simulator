@@ -28,19 +28,32 @@ export interface RazorpayOrderResponse {
   created_at?: number;
 }
 
-const recentOrderAmounts = new Map<string, number>();
+type RecordedOrderMeta = {
+  amountPaise: number;
+  userId?: string;
+};
 
-export function recordRazorpayOrderAmount(orderId: string, amountPaise: number): void {
+const recentOrders = new Map<string, RecordedOrderMeta>();
+
+export function recordRazorpayOrderAmount(
+  orderId: string,
+  amountPaise: number,
+  userId?: string
+): void {
   if (!orderId) return;
-  if (recentOrderAmounts.size >= 2000) {
-    const firstKey = recentOrderAmounts.keys().next().value;
-    if (firstKey) recentOrderAmounts.delete(firstKey);
+  if (recentOrders.size >= 2000) {
+    const firstKey = recentOrders.keys().next().value;
+    if (firstKey) recentOrders.delete(firstKey);
   }
-  recentOrderAmounts.set(orderId, amountPaise);
+  recentOrders.set(orderId, { amountPaise, userId });
 }
 
 export function getRecordedRazorpayOrderAmount(orderId: string): number | undefined {
-  return recentOrderAmounts.get(orderId);
+  return recentOrders.get(orderId)?.amountPaise;
+}
+
+export function getRecordedRazorpayOrderOwner(orderId: string): string | undefined {
+  return recentOrders.get(orderId)?.userId;
 }
 
 export function isRazorpayConfigured(
@@ -167,7 +180,7 @@ export async function createRazorpayOrder(params: {
       created_at:
         typeof created.created_at === "number" ? created.created_at : undefined,
     };
-    recordRazorpayOrderAmount(order.id, order.amount);
+    recordRazorpayOrderAmount(order.id, order.amount, params.notes?.userId);
     return order;
   } catch (err) {
     if (err instanceof RazorpayGatewayError) throw err;

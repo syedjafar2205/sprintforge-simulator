@@ -5,6 +5,7 @@ import {
   chooseRoleWithHybridAccess,
   createInitialStudentProgress,
   getCurrentCalendarDay,
+  getNextUnlockDisplayLabel,
   getRoleloopCalendarDateIso,
   submitStudentDailyWork,
 } from "../../src/domain/progression";
@@ -17,11 +18,12 @@ import {
   switchSandboxRole,
 } from "../../src/repositories/store";
 
-describe("04:30 AM IST daily unlock & multi-role same-day task completion", () => {
-  it("rolls over calendar date strictly at 04:30 AM IST (23:00 UTC previous day)", () => {
-    const beforeUnlock = new Date("2026-12-07T22:59:59Z"); // Dec 8 04:29:59 AM IST
-    const atUnlock = new Date("2026-12-07T23:00:00Z"); // Dec 8 04:30:00 AM IST
+describe("04:00 AM IST daily unlock & multi-role same-day task completion", () => {
+  it("rolls over calendar date strictly at 04:00 AM IST (22:30 UTC previous day)", () => {
+    const beforeUnlock = new Date("2026-12-07T22:29:59Z"); // Dec 8 03:59:59 AM IST
+    const atUnlock = new Date("2026-12-07T22:30:00Z"); // Dec 8 04:00:00 AM IST
 
+    expect(getNextUnlockDisplayLabel()).toBe("04:00 AM IST");
     expect(getRoleloopCalendarDateIso(beforeUnlock)).toBe("2026-12-07");
     expect(getRoleloopCalendarDateIso(atUnlock)).toBe("2026-12-08");
 
@@ -30,7 +32,7 @@ describe("04:30 AM IST daily unlock & multi-role same-day task completion", () =
     expect(getCurrentCalendarDay(progress, getRoleloopCalendarDateIso(atUnlock))).toBe(2);
   });
 
-  it("lets a Pro/hybrid student complete Day 1 across multiple roles (even all 14) while locking Day 2 until 04:30 AM IST", () => {
+  it("lets a Pro/hybrid student complete Day 1 across multiple roles (even all 14) while locking Day 2 until 04:00 AM IST", () => {
     const day1Date = "2026-12-08";
     const proUser = {
       id: "u-pro-multi",
@@ -75,7 +77,7 @@ describe("04:30 AM IST daily unlock & multi-role same-day task completion", () =
           "passed",
           day1Date
         )
-      ).toThrow(/04:30 AM IST|locked/i);
+      ).toThrow(/04:00 AM IST/);
     }
 
     expect(progress.rolesExperienced?.length).toBe(14);

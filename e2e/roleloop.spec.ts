@@ -264,38 +264,32 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
       };`,
     });
   });
-  await page.route("**/api/pricing", async (route) => {
-    const req = route.request();
-    if (req.method() === "POST") {
-      const dataText = req.postData() ?? "";
-      if (dataText.includes("create_razorpay_order")) {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            ok: true,
-            orderId: "order_e2e_rzp_1",
-            amountPaise: 19900,
-            currency: "INR",
-            keyId: "rzp_test_e2e_key",
-            prefill: { name: "Demo Student", email: "aarav@student.edu" },
-          }),
-        });
-        return;
-      }
-      if (dataText.includes("verify_razorpay_payment")) {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            ok: true,
-            demoPaymentPreview: true,
-          }),
-        });
-        return;
-      }
-    }
-    await route.continue();
+  await page.route("**/api/create-order", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        order_id: "order_e2e_rzp_1",
+        orderId: "order_e2e_rzp_1",
+        amount: 19900,
+        amountPaise: 19900,
+        currency: "INR",
+        keyId: "rzp_test_e2e_key",
+        prefill: { name: "Demo Student", email: "aarav@student.edu" },
+      }),
+    });
+  });
+  await page.route("**/api/verify-payment", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        verified: true,
+        demoPaymentPreview: true,
+      }),
+    });
   });
 
   await page.getByRole("button", { name: /Switch to Pro Paid Plan/i }).click();
@@ -307,7 +301,8 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   expect(rzpOpened).toBe(true);
   await page.getByRole("button", { name: /Close upgrade popup/i }).click();
   await expect(upgradeDialog).toHaveCount(0);
-  await page.unroute("**/api/pricing");
+  await page.unroute("**/api/create-order");
+  await page.unroute("**/api/verify-payment");
   await page.unroute("https://checkout.razorpay.com/v1/checkout.js");
 
   await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");

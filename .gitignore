@@ -2,7 +2,9 @@ node_modules/
 .next/
 .superpowers/
 .data/
-.env.local
+.env
+.env.*
+!.env.example
 dist/
 coverage/
 *.tsbuildinfo

@@ -169,21 +169,30 @@ export function PricingPlansSection({
 
     setProBusy(true);
     try {
-      const orderRes = await fetch("/api/pricing", {
+      const orderRes = await fetch("/api/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create_razorpay_order" }),
+        cache: "no-store",
+        body: JSON.stringify({
+          amount: PRICING_PLANS.pro.priceInr * 100,
+          currency: "INR",
+        }),
       });
       const orderJson = (await orderRes.json()) as {
         ok?: boolean;
         error?: string;
+        order_id?: string;
         orderId?: string;
+        amount?: number;
         amountPaise?: number;
         currency?: string;
         keyId?: string;
         prefill?: { name?: string; email?: string };
       };
-      if (!orderRes.ok || !orderJson.orderId || !orderJson.keyId) {
+      const resolvedOrderId = orderJson.order_id ?? orderJson.orderId;
+      const resolvedKeyId =
+        orderJson.keyId ?? process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "";
+      if (!orderRes.ok || !resolvedOrderId || !resolvedKeyId) {
         setStatusMsg({
           ok: false,
           text:
@@ -205,12 +214,12 @@ export function PricingPlansSection({
       }
 
       const razorpay = new window.Razorpay({
-        key: orderJson.keyId,
-        amount: orderJson.amountPaise,
+        key: resolvedKeyId,
+        amount: orderJson.amount ?? orderJson.amountPaise ?? PRICING_PLANS.pro.priceInr * 100,
         currency: orderJson.currency ?? "INR",
         name: "RoleLoop Pro",
         description: "Monthly Full Access · 100 Projects, 14 Roles & Visual Hub",
-        order_id: orderJson.orderId,
+        order_id: resolvedOrderId,
         prefill: orderJson.prefill ?? {},
         theme: { color: "#2645e8" },
         modal: {
@@ -228,11 +237,11 @@ export function PricingPlansSection({
           razorpay_signature?: string;
         }) => {
           try {
-            const verifyRes = await fetch("/api/pricing", {
+            const verifyRes = await fetch("/api/verify-payment", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
+              cache: "no-store",
               body: JSON.stringify({
-                action: "verify_razorpay_payment",
                 razorpay_order_id: paymentResponse.razorpay_order_id,
                 razorpay_payment_id: paymentResponse.razorpay_payment_id,
                 razorpay_signature: paymentResponse.razorpay_signature,

@@ -1,12 +1,37 @@
 import crypto from "crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+
+const razorpayCreateMock = vi.fn(async (params: { amount: number; currency: string; receipt?: string }) => ({
+  id: "order_live_unit1",
+  entity: "order",
+  amount: params.amount,
+  amount_paid: 0,
+  amount_due: params.amount,
+  currency: params.currency ?? "INR",
+  receipt: params.receipt ?? "rl_unit_1",
+  status: "created",
+  created_at: Math.floor(Date.now() / 1000),
+}));
+
+vi.mock("razorpay", () => {
+  return {
+    default: class MockRazorpay {
+      orders = {
+        create: razorpayCreateMock,
+      };
+    },
+  };
+});
+
 import { middleware } from "../../src/middleware";
 import { POST as postAuth } from "../../src/app/api/auth/route";
 import { GET as getDaily, POST as postDaily } from "../../src/app/api/daily/route";
 import { GET as getGroups } from "../../src/app/api/groups/route";
 import { GET as getStandups, POST as postStandups } from "../../src/app/api/standups/route";
 import { GET as getPricing, POST as postPricing } from "../../src/app/api/pricing/route";
+import { POST as postCreateOrder } from "../../src/app/api/create-order/route";
+import { POST as postVerifyPayment } from "../../src/app/api/verify-payment/route";
 import { POST as postToolsState } from "../../src/app/api/tools/state/route";
 import { POST as postToolsSql } from "../../src/app/api/tools/sql/route";
 import { GET as getInterview } from "../../src/app/api/workspace/interview/route";
@@ -231,29 +256,81 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
       ).status
     ).toBe(403);
 
-    // Simulate create_razorpay_order + signed Razorpay verification -> refreshes cookie to "pro" & unlocks everything
+    // Simulate /api/create-order & /api/pricing create_razorpay_order + error guards + signed verification
     const prevKeyId = process.env.RAZORPAY_KEY_ID;
     const prevSecret = process.env.RAZORPAY_KEY_SECRET;
-    const origFetch = globalThis.fetch;
     process.env.RAZORPAY_KEY_ID = "rzp_test_unit_key";
     process.env.RAZORPAY_KEY_SECRET = "rzp_secret_unit_check";
     try {
-      globalThis.fetch = (async () =>
-        new Response(
-          JSON.stringify({
-            id: "order_live_unit1",
-            entity: "order",
-            amount: 19900,
-            amount_paid: 0,
-            amount_due: 19900,
-            currency: "INR",
-            receipt: "rl_unit_1",
-            status: "created",
-            created_at: Math.floor(Date.now() / 1000),
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        )) as typeof fetch;
+      // Unauthenticated request returns 401
+      const unauthOrderRes = await postCreateOrder(
+        jsonReq("http://localhost/api/create-order", { amount: 19900, currency: "INR" })
+      );
+      expect(unauthOrderRes.status).toBe(401);
 
+      // Amount below 100 paise rejected with 400
+      const lowAmountRes = await postCreateOrder(
+        jsonReq("http://localhost/api/create-order", { amount: 50, currency: "INR" }, trialCookie)
+      );
+      expect(lowAmountRes.status).toBe(400);
+
+      // Upstream Razorpay auth failure (401) and API error (500) handled cleanly
+      razorpayCreateMock.mockRejectedValueOnce({
+        statusCode: 401,
+        error: { description: "Authentication failed" },
+      });
+      const gwAuthErr = await postCreateOrder(
+        jsonReq("http://localhost/api/create-order", { amount: 19900, currency: "INR" }, trialCookie)
+      );
+      expect(gwAuthErr.status).toBe(401);
+
+      razorpayCreateMock.mockRejectedValueOnce({
+        statusCode: 502,
+        error: { description: "Upstream gateway error" },
+      });
+      const gwApiErr = await postCreateOrder(
+        jsonReq("http://localhost/api/create-order", { amount: 19900, currency: "INR" }, trialCookie)
+      );
+      expect(gwApiErr.status).toBe(500);
+
+      // Valid /api/create-order returns { order_id, amount, currency }
+      const stdOrderRes = await postCreateOrder(
+        jsonReq("http://localhost/api/create-order", { amount: 19900, currency: "INR" }, trialCookie)
+      );
+      expect(stdOrderRes.status).toBe(200);
+      const stdOrderJson = (await stdOrderRes.json()) as {
+        ok?: boolean;
+        order_id?: string;
+        amount?: number;
+        currency?: string;
+        keyId?: string;
+      };
+      expect(stdOrderJson.ok).toBe(true);
+      expect(stdOrderJson.order_id).toBe("order_live_unit1");
+      expect(stdOrderJson.amount).toBe(19900);
+      expect(stdOrderJson.currency).toBe("INR");
+      expect(stdOrderJson.keyId).toBe("rzp_test_unit_key");
+
+      // Missing fields or mismatched signature on /api/verify-payment return 400 and do NOT upgrade
+      const missingVerifyRes = await postVerifyPayment(
+        jsonReq("http://localhost/api/verify-payment", { razorpay_order_id: "order_live_unit1" }, trialCookie)
+      );
+      expect(missingVerifyRes.status).toBe(400);
+
+      const badSigRes = await postVerifyPayment(
+        jsonReq(
+          "http://localhost/api/verify-payment",
+          {
+            razorpay_order_id: "order_live_unit1",
+            razorpay_payment_id: "pay_live_unit1",
+            razorpay_signature: "f".repeat(64),
+          },
+          trialCookie
+        )
+      );
+      expect(badSigRes.status).toBe(400);
+
+      // Also keep /api/pricing create_razorpay_order working via shared handler
       const createOrderRes = await postPricing(
         jsonReq(
           "http://localhost/api/pricing",
@@ -262,16 +339,6 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
         )
       );
       expect(createOrderRes.status).toBe(200);
-      const createOrderJson = (await createOrderRes.json()) as {
-        ok?: boolean;
-        orderId?: string;
-        amountPaise?: number;
-        keyId?: string;
-      };
-      expect(createOrderJson.ok).toBe(true);
-      expect(createOrderJson.orderId).toBe("order_live_unit1");
-      expect(createOrderJson.amountPaise).toBe(19900);
-      expect(createOrderJson.keyId).toBe("rzp_test_unit_key");
 
       const orderId = "order_live_unit1";
       const paymentId = "pay_live_unit1";
@@ -280,11 +347,10 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
         paymentId,
         process.env.RAZORPAY_KEY_SECRET
       );
-      const verifyRes = await postPricing(
+      const verifyRes = await postVerifyPayment(
         jsonReq(
-          "http://localhost/api/pricing",
+          "http://localhost/api/verify-payment",
           {
-            action: "verify_razorpay_payment",
             razorpay_order_id: orderId,
             razorpay_payment_id: paymentId,
             razorpay_signature: signature,
@@ -334,7 +400,6 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
         (await postToolsSql(jsonReq("http://localhost/api/tools/sql", { sql: "SELECT id FROM products LIMIT 1;" }, proCookie))).status
       ).toBe(200);
     } finally {
-      globalThis.fetch = origFetch;
       if (prevKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
       else process.env.RAZORPAY_KEY_ID = prevKeyId;
       if (prevSecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;

@@ -1,28 +1,28 @@
 import { NextResponse } from "next/server";
 import {
-  createRazorpayOrder,
   getRazorpayPublicKeyId,
   isRazorpayConfigured,
-  verifyRazorpayPaymentSignature,
 } from "../../../domain/payment-gateway";
 import {
-  PRICING_PLANS,
   getStudentSessionPlanClaim,
   getUserPlanStatus,
 } from "../../../domain/plans";
 import {
-  DEFAULT_SESSION_TTL_MS,
-  checkRateLimit,
   extractClientIpAddress,
-  isHttpsRequest,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   signSessionToken,
 } from "../../../domain/security";
-import type { User } from "../../../domain/types";
+import {
+  NO_STORE_HEADERS,
+  getBillingCookieOptions,
+  handleCreateOrderRequest,
+  handleVerifyPaymentRequest,
+  resolveAuthenticatedStudent,
+  stripUserPassword,
+} from "../../../lib/razorpay-checkout-handlers";
 import {
   activateStudentFreeTrial,
-  activateStudentProSubscription,
   flushPendingPgWrites,
   getStudentPlanContext,
   hydrateStoreFromPostgres,
@@ -30,22 +30,6 @@ import {
   hydrateUserByIdFromPostgres,
   listUsers,
 } from "../../../repositories/store";
-
-function stripPassword(user: User): Omit<User, "passwordHash"> {
-  const safe = { ...user };
-  delete safe.passwordHash;
-  return safe;
-}
-
-function getCookieOptions(request: Request) {
-  return {
-    httpOnly: true,
-    secure: isHttpsRequest(request),
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
-  };
-}
 
 export async function GET(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
@@ -73,11 +57,7 @@ export async function GET(request: Request) {
       razorpayConfigured: isRazorpayConfigured(),
       razorpayKeyId: getRazorpayPublicKeyId(),
     },
-    {
-      headers: {
-        "Cache-Control": "no-store, max-age=0",
-      },
-    }
+    { headers: NO_STORE_HEADERS }
   );
   if (staleCookie) {
     res.cookies.delete("roleloop_session");
@@ -86,153 +66,81 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const clientIp = extractClientIpAddress(request);
-  if (!checkRateLimit(`pricing:${clientIp}`, 40, 60_000)) {
-    return NextResponse.json(
-      { error: "Too many pricing requests. Please wait a minute." },
-      { status: 429 }
-    );
-  }
-
-  const session = readVerifiedSessionFromRequest(request);
-  if (!session || session.type !== "student") {
-    return NextResponse.json(
-      { error: "Sign in or register as a student first to select or pay for a plan." },
-      { status: 401 }
-    );
-  }
-
   const parsed = await parseBoundedJson<{
     action?: "activate_free_trial" | "create_razorpay_order" | "verify_razorpay_payment";
+    amount?: number;
+    currency?: string;
+    receipt?: string;
     razorpay_order_id?: string;
     razorpay_payment_id?: string;
     razorpay_signature?: string;
   }>(request, 16_384);
   if (!parsed.ok) {
-    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status, headers: NO_STORE_HEADERS }
+    );
   }
   const body = parsed.data;
 
-  await hydrateTrialIpsFromPostgres();
-  const userFromPg = await hydrateUserByIdFromPostgres(session.id);
-  if (!userFromPg) {
-    await hydrateStoreFromPostgres();
-  }
-  const student = listUsers().find(
-    (u) => u.id === session.id && u.userType === "student"
-  );
-  if (!student) {
-    const missingRes = NextResponse.json(
-      { error: "Session account not found or reset. Please sign in or register again." },
-      { status: 401 }
-    );
-    missingRes.cookies.delete("roleloop_session");
-    return missingRes;
-  }
-
   try {
-    if (body.action === "activate_free_trial") {
-      const updatedUser = activateStudentFreeTrial(session.id, clientIp);
-      await flushPendingPgWrites();
-      const planClaim = getStudentSessionPlanClaim(updatedUser);
-      const res = NextResponse.json({
-        ok: true,
-        user: stripPassword(updatedUser),
-        planStatus: getUserPlanStatus(updatedUser),
-        redirectTo: "/workspace",
-      });
-      res.cookies.set(
-        "roleloop_session",
-        signSessionToken({ id: updatedUser.id, type: "student", ...planClaim }),
-        getCookieOptions(request)
-      );
-      return res;
-    }
-
     if (body.action === "create_razorpay_order") {
-      if (!isRazorpayConfigured()) {
-        return NextResponse.json(
-          {
-            error:
-              "Live payment checkout awaits gateway keys in deployment settings (RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET).",
-            code: "GATEWAY_NOT_CONFIGURED",
-          },
-          { status: 503 }
-        );
-      }
-      const amountPaise = PRICING_PLANS.pro.priceInr * 100;
-      const order = await createRazorpayOrder({
-        amountPaise,
-        currency: "INR",
-        receipt: `rl_${student.id.slice(-14)}_${Date.now().toString(36)}`,
-        notes: {
-          userId: student.id,
-          email: student.email,
-          plan: "pro_monthly",
-        },
-      });
-      return NextResponse.json({
-        ok: true,
-        orderId: order.id,
-        amountPaise: order.amount,
-        currency: order.currency,
-        keyId: getRazorpayPublicKeyId(),
-        prefill: {
-          name: student.name,
-          email: student.email,
-        },
+      return await handleCreateOrderRequest(request, {
+        amount: body.amount,
+        currency: body.currency,
+        receipt: body.receipt,
       });
     }
 
     if (body.action === "verify_razorpay_payment") {
-      const orderId = String(body.razorpay_order_id ?? "");
-      const paymentId = String(body.razorpay_payment_id ?? "");
-      const signature = String(body.razorpay_signature ?? "");
-      if (!verifyRazorpayPaymentSignature({ orderId, paymentId, signature })) {
-        return NextResponse.json(
-          { error: "Payment signature verification failed. Please retry checkout." },
-          { status: 400 }
-        );
-      }
+      return await handleVerifyPaymentRequest(request, body);
+    }
 
-      const isDemoStudent = Boolean(student.isSandboxTester || student.isDemoAdvanceEnabled);
-      const upgraded = activateStudentProSubscription({
-        userId: student.id,
-        email: student.email,
-        razorpayOrderId: orderId,
-        razorpayPaymentId: paymentId,
-      });
+    if (body.action === "activate_free_trial") {
+      await hydrateTrialIpsFromPostgres();
+      const resolved = await resolveAuthenticatedStudent(request);
+      if (!resolved.ok) return resolved.response;
+
+      const updatedUser = activateStudentFreeTrial(
+        resolved.student.id,
+        resolved.clientIp
+      );
       await flushPendingPgWrites();
-      const planClaim = getStudentSessionPlanClaim(upgraded);
+      const planClaim = getStudentSessionPlanClaim(updatedUser);
       const res = NextResponse.json(
         {
           ok: true,
-          demoPaymentPreview: isDemoStudent,
-          user: stripPassword(upgraded),
-          planStatus: getUserPlanStatus(upgraded),
+          user: stripUserPassword(updatedUser),
+          planStatus: getUserPlanStatus(updatedUser),
           redirectTo: "/workspace",
         },
-        {
-          headers: {
-            "Cache-Control": "no-store, max-age=0",
-          },
-        }
+        { headers: NO_STORE_HEADERS }
       );
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({ id: upgraded.id, type: "student", ...planClaim }),
-        getCookieOptions(request)
+        signSessionToken({ id: updatedUser.id, type: "student", ...planClaim }),
+        getBillingCookieOptions(request)
       );
       return res;
     }
 
-    return NextResponse.json({ error: "Invalid pricing action" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid pricing action" },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Pricing request failed";
-    const status = /not eligible|already used|already has|limit exceeded|ip address/i.test(msg)
+    const status = /not eligible|already used|already has|limit exceeded|ip address/i.test(
+      msg
+    )
       ? 403
       : 400;
-    const code = /limit exceeded|ip address/i.test(msg) ? "IP_TRIAL_EXCEEDED" : undefined;
-    return NextResponse.json({ error: msg, ...(code ? { code } : {}) }, { status });
+    const code = /limit exceeded|ip address/i.test(msg)
+      ? "IP_TRIAL_EXCEEDED"
+      : undefined;
+    return NextResponse.json(
+      { error: msg, ...(code ? { code } : {}) },
+      { status, headers: NO_STORE_HEADERS }
+    );
   }
 }

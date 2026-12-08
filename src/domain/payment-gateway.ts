@@ -1,16 +1,46 @@
 import crypto from "crypto";
+import Razorpay from "razorpay";
 import { timingSafeSecretEquals } from "./security";
+
+export const MIN_RAZORPAY_AMOUNT_PAISE = 100;
+
+export class RazorpayGatewayError extends Error {
+  statusCode: number;
+  code?: string;
+
+  constructor(message: string, statusCode = 500, code?: string) {
+    super(message);
+    this.name = "RazorpayGatewayError";
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
 
 export interface RazorpayOrderResponse {
   id: string;
   entity: "order";
   amount: number;
-  amount_paid: number;
-  amount_due: number;
+  amount_paid?: number;
+  amount_due?: number;
   currency: string;
-  receipt: string;
+  receipt?: string;
   status: string;
-  created_at: number;
+  created_at?: number;
+}
+
+const recentOrderAmounts = new Map<string, number>();
+
+export function recordRazorpayOrderAmount(orderId: string, amountPaise: number): void {
+  if (!orderId) return;
+  if (recentOrderAmounts.size >= 2000) {
+    const firstKey = recentOrderAmounts.keys().next().value;
+    if (firstKey) recentOrderAmounts.delete(firstKey);
+  }
+  recentOrderAmounts.set(orderId, amountPaise);
+}
+
+export function getRecordedRazorpayOrderAmount(orderId: string): number | undefined {
+  return recentOrderAmounts.get(orderId);
 }
 
 export function isRazorpayConfigured(
@@ -23,7 +53,18 @@ export function getRazorpayPublicKeyId(
   env: Record<string, string | undefined> = process.env
 ): string | null {
   if (!isRazorpayConfigured(env)) return null;
-  return env.RAZORPAY_KEY_ID!.trim();
+  return (
+    env.RAZORPAY_KEY_ID?.trim() ||
+    env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.trim() ||
+    null
+  );
+}
+
+export function createRazorpayClient(keyId: string, keySecret: string): Razorpay {
+  return new Razorpay({
+    key_id: keyId,
+    key_secret: keySecret,
+  });
 }
 
 export function computeRazorpayPaymentSignature(
@@ -82,32 +123,75 @@ export async function createRazorpayOrder(params: {
   receipt: string;
   notes?: Record<string, string>;
 }): Promise<RazorpayOrderResponse> {
+  if (
+    !Number.isFinite(params.amountPaise) ||
+    !Number.isInteger(params.amountPaise) ||
+    params.amountPaise < MIN_RAZORPAY_AMOUNT_PAISE
+  ) {
+    throw new RazorpayGatewayError(
+      `Amount must be an integer >= ${MIN_RAZORPAY_AMOUNT_PAISE} paise.`,
+      400,
+      "INVALID_AMOUNT"
+    );
+  }
+
   const keyId = process.env.RAZORPAY_KEY_ID?.trim();
   const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
   if (!keyId || !keySecret) {
-    throw new Error("Payment gateway is not configured in this environment.");
+    throw new RazorpayGatewayError(
+      "Live payment checkout awaits gateway keys in deployment settings (RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET).",
+      503,
+      "GATEWAY_NOT_CONFIGURED"
+    );
   }
 
-  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-  const response = await fetch("https://api.razorpay.com/v1/orders", {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${auth}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+  try {
+    const client = createRazorpayClient(keyId, keySecret);
+    const created = await client.orders.create({
       amount: params.amountPaise,
       currency: params.currency ?? "INR",
       receipt: params.receipt.slice(0, 40),
       notes: params.notes ?? {},
-    }),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    throw new Error(
-      `Razorpay order creation failed (${response.status})${errText ? `: ${errText.slice(0, 140)}` : ""}`
+    });
+    const order: RazorpayOrderResponse = {
+      id: String(created.id),
+      entity: "order",
+      amount: Number(created.amount),
+      amount_paid:
+        typeof created.amount_paid === "number" ? created.amount_paid : undefined,
+      amount_due:
+        typeof created.amount_due === "number" ? created.amount_due : undefined,
+      currency: String(created.currency ?? params.currency ?? "INR"),
+      receipt: created.receipt ? String(created.receipt) : undefined,
+      status: String(created.status ?? "created"),
+      created_at:
+        typeof created.created_at === "number" ? created.created_at : undefined,
+    };
+    recordRazorpayOrderAmount(order.id, order.amount);
+    return order;
+  } catch (err) {
+    if (err instanceof RazorpayGatewayError) throw err;
+    const sdkErr = err as {
+      statusCode?: number;
+      error?: { description?: string; code?: string };
+      message?: string;
+    };
+    const upstreamStatus = sdkErr?.statusCode;
+    const desc =
+      sdkErr?.error?.description ||
+      sdkErr?.message ||
+      "Razorpay order creation failed.";
+    if (upstreamStatus === 401 || upstreamStatus === 403) {
+      throw new RazorpayGatewayError(
+        `Razorpay authentication failed (${upstreamStatus}): ${desc}`,
+        401,
+        "RAZORPAY_AUTH_FAILED"
+      );
+    }
+    throw new RazorpayGatewayError(
+      `Razorpay API error${upstreamStatus ? ` (${upstreamStatus})` : ""}: ${desc}`,
+      500,
+      "RAZORPAY_API_ERROR"
     );
   }
-  return (await response.json()) as RazorpayOrderResponse;
 }

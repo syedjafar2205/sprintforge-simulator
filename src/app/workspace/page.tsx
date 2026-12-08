@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   FastForward,
+  Loader2,
   Lock,
   Maximize2,
   Minimize2,
@@ -218,6 +219,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [ideTestResults, setIdeTestResults] = useState<TestCaseResult[]>([]);
   const [rescanningGate, setRescanningGate] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [switchingRoleId, setSwitchingRoleId] = useState<RoleId | null>(null);
   const [viewTab, setViewTab] = useState<
     "daily" | "standups" | "chat" | "interview" | "roadmap" | "quality"
   >(initialTab);
@@ -685,16 +687,21 @@ function StrictRoleDailyWorkspaceContent() {
   }
 
   async function handleSandboxRoleSwitch(roleId: RoleId) {
+    setShowRolePicker(false);
+    if (roleId === progress.roleId) return;
+    setSwitchingRoleId(roleId);
     setBusy(true);
     setEvalResult(null);
     setBannerMsg(null);
-    setShowRolePicker(false);
     setShowInlinePreview(false);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
     try {
       const res = await fetch("/api/daily", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
+        signal: controller.signal,
         body: JSON.stringify({
           action: "switch_sandbox_role",
           userId: user.id,
@@ -713,7 +720,11 @@ function StrictRoleDailyWorkspaceContent() {
       } else if (body.error) {
         setBannerMsg(body.error);
       }
+    } catch {
+      setBannerMsg("Role switch timed out or failed. Please try again.");
     } finally {
+      window.clearTimeout(timer);
+      setSwitchingRoleId(null);
       setBusy(false);
     }
   }
@@ -761,7 +772,7 @@ function StrictRoleDailyWorkspaceContent() {
       groupName={projectTrack.displayName}
       phaseNumber={progress.projectNumber}
       sprintNumber={progress.sprintNumber}
-      activeRoleLabel={`${roleDef.name} · Strict`}
+      activeRoleLabel={roleDef.name}
       activeRoleColor={roleDef.color}
       portfolioUsername={user.githubUsername}
       headerRight={
@@ -784,7 +795,19 @@ function StrictRoleDailyWorkspaceContent() {
         ) : null
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-3 relative">
+        {switchingRoleId && (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label={`Loading ${ROLE_CATALOG[switchingRoleId].name} workspace`}
+            className="fixed inset-0 z-50 flex items-center justify-center p-6 screen-loader-backdrop"
+          >
+            <ScreenLoaderCard
+              label={`Loading ${ROLE_CATALOG[switchingRoleId].name} workspace...`}
+            />
+          </div>
+        )}
         {viewTab !== "roadmap" && (
           <>
             {data.examHoliday?.paused && (
@@ -795,26 +818,41 @@ function StrictRoleDailyWorkspaceContent() {
 
             {/* Tier 1: Distinct Top Project Header & Navigation Tabs */}
             <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <Mark color="surface">Project {progress.projectNumber}/100</Mark>
-                  <Mark color="yellow">Sprint {progress.sprintNumber}/5</Mark>
-                  <Mark color={roleDef.color}>{roleDef.name}</Mark>
-                  <span className="hidden md:inline font-bold text-[var(--ink-2)] truncate">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  <Mark color="surface" className="shrink-0 whitespace-nowrap">
+                    Project {progress.projectNumber}/100
+                  </Mark>
+                  <Mark color="yellow" className="shrink-0 whitespace-nowrap">
+                    Sprint {progress.sprintNumber}/5
+                  </Mark>
+                  <Mark
+                    color={roleDef.color}
+                    title={roleDef.name}
+                    className="shrink-0 whitespace-nowrap sm:w-[168px] justify-center truncate text-center"
+                  >
+                    {roleDef.name}
+                  </Mark>
+                  <span
+                    className="hidden md:block font-bold text-[var(--ink-2)] truncate min-w-0 flex-1"
+                    title={`${projectTrack.name} · Ticket #RL-${progress.projectNumber} · feat/s${progress.sprintNumber}-${progress.roleId}`}
+                  >
                     {projectTrack.name}
-                  </span>
-                  <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--ink-3)]">
-                    · Ticket #RL-{progress.projectNumber} · feat/s{progress.sprintNumber}-{progress.roleId}
+                    <span className="hidden xl:inline font-mono text-[10.5px] font-normal text-[var(--ink-3)]">
+                      {" "}
+                      · Ticket #RL-{progress.projectNumber} · feat/s{progress.sprintNumber}-
+                      {progress.roleId}
+                    </span>
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-2.5 gap-y-1 text-[11px] shrink-0">
                   {data.careerTrack && CAREER_TRACKS[data.careerTrack] && (
-                    <Mark color="surface" className="!text-[10px]">
+                    <Mark color="surface" className="!text-[10px] hidden xl:inline-flex shrink-0 whitespace-nowrap">
                       {CAREER_TRACKS[data.careerTrack].shortLabel}
                     </Mark>
                   )}
                   {canChooseRole ? (
-                    <div ref={roleDropdownRef} className="relative">
+                    <div ref={roleDropdownRef} className="relative shrink-0">
                       <button
                         type="button"
                         onClick={() => setShowRolePicker((v) => !v)}
@@ -822,18 +860,24 @@ function StrictRoleDailyWorkspaceContent() {
                         aria-expanded={showRolePicker}
                         aria-label="Switch Active IT Role"
                         disabled={busy}
-                        className="press inline-flex items-center gap-1.5 whitespace-nowrap !h-7 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--surface)] shadow-[var(--sh-sm)]"
+                        className="press inline-flex items-center gap-1.5 whitespace-nowrap !h-7 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--surface)] shadow-[var(--sh-sm)] disabled:opacity-80"
                       >
-                        <span
-                          className="h-2 w-2 rounded-full border border-[var(--ink)] shrink-0"
-                          style={{ backgroundColor: `var(--${roleDef.color})` }}
-                        />
+                        <span className="inline-flex h-3 w-3 items-center justify-center shrink-0">
+                          {switchingRoleId ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <span
+                              className="h-2 w-2 rounded-full border border-[var(--ink)]"
+                              style={{ backgroundColor: `var(--${roleDef.color})` }}
+                            />
+                          )}
+                        </span>
                         <span>Switch Role</span>
-                        <span className="font-mono text-[10px] text-[var(--ink-2)]">
+                        <span className="font-mono text-[10px] tabular-nums text-[var(--ink-2)]">
                           ({data.rolesCompletedToday?.length ?? 0}/14)
                         </span>
                         <ChevronDown
-                          className={`h-3.5 w-3.5 transition-transform ${
+                          className={`h-3.5 w-3.5 shrink-0 transition-transform ${
                             showRolePicker ? "rotate-180" : ""
                           }`}
                         />
@@ -946,14 +990,17 @@ function StrictRoleDailyWorkspaceContent() {
                       Finish Sprint 1 or Pro to switch roles
                     </span>
                   )}
-                  <Link href="/flow" className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  <Link
+                    href="/flow"
+                    className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
+                  >
                     Delivery Flow
                   </Link>
                   {progress.projectNumber < 41 && (
                     <button
                       type="button"
                       onClick={() => setShowFastTrack((v) => !v)}
-                      className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)]"
+                      className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
                     >
                       {showFastTrack ? "Hide Skip" : "Skip Basics"}
                     </button>
@@ -1909,7 +1956,11 @@ function StrictRoleDailyWorkspaceContent() {
                         className="w-full"
                       >
                         <Send className="h-4 w-4" />
-                        {busy ? "Evaluating..." : "Submit Work"}
+                        {switchingRoleId
+                          ? "Switching Role..."
+                          : busy
+                            ? "Evaluating..."
+                            : "Submit Work"}
                       </Button>
                     </form>
                   )}

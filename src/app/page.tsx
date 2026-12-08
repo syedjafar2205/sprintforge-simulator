@@ -30,7 +30,7 @@ import { AppShell } from "../components/roleloop/AppShell";
 import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverlay";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
-import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
+import { ScreenLoaderCard, useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT, SESSION_INVALIDATED_EVENT } from "../components/roleloop/SessionGuard";
 import {
   Button,
@@ -147,7 +147,28 @@ function LobbyPageContent() {
 
   const loadGroups = useCallback(async () => {
     try {
-      const authRes = await fetch("/api/auth", { cache: "no-store" });
+      let hasCachedStudent = false;
+      try {
+        const cachedRaw = localStorage.getItem("roleloop_user");
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as { userType?: string };
+          hasCachedStudent = cached?.userType === "student";
+        }
+      } catch {
+        hasCachedStudent = false;
+      }
+
+      const authPromise = fetch("/api/auth", { cache: "no-store" });
+      const speculativeBundlePromise = hasCachedStudent
+        ? Promise.all([
+            fetch("/api/pricing", { cache: "no-store" }).catch(() => null),
+            fetch("/api/groups", { cache: "no-store" }).catch(() => null),
+            fetch("/api/daily", { cache: "no-store" }).catch(() => null),
+            fetch("/api/tools/state", { cache: "no-store" }).catch(() => null),
+          ])
+        : null;
+
+      const authRes = await authPromise;
       const authJson = (await authRes.json()) as {
         authenticated: boolean;
         type?: "student" | "institute" | "superadmin";
@@ -182,12 +203,13 @@ function LobbyPageContent() {
           router.replace("/onboarding");
           return;
         }
-        const [pricingRes, grpRes, dailyRes, toolsRes] = await Promise.all([
-          fetch("/api/pricing", { cache: "no-store" }).catch(() => null),
-          fetch("/api/groups", { cache: "no-store" }).catch(() => null),
-          fetch("/api/daily", { cache: "no-store" }).catch(() => null),
-          fetch("/api/tools/state", { cache: "no-store" }).catch(() => null),
-        ]);
+        const [pricingRes, grpRes, dailyRes, toolsRes] = await (speculativeBundlePromise ??
+          Promise.all([
+            fetch("/api/pricing", { cache: "no-store" }).catch(() => null),
+            fetch("/api/groups", { cache: "no-store" }).catch(() => null),
+            fetch("/api/daily", { cache: "no-store" }).catch(() => null),
+            fetch("/api/tools/state", { cache: "no-store" }).catch(() => null),
+          ]));
         const pricingJson =
           pricingRes && pricingRes.ok
             ? ((await pricingRes.json()) as {
@@ -728,29 +750,15 @@ function LobbyPageContent() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col">
+      <>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
-        <header className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]">
-          <div className="max-w-7xl mx-auto w-full h-[56px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
-            <RoleLoopBrand size={25} />
-            <ThemeToggle />
-          </div>
-        </header>
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-3xl w-full rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-8 text-center space-y-3">
-            <h1 className="display text-3xl sm:text-5xl">
-              Real Company Workflow.
-              <span className="block text-[var(--ink-3)] mt-1">Zero Toy Clones.</span>
-            </h1>
-            <p className="text-sm font-medium text-[var(--ink-2)] max-w-xl mx-auto">
-              Start from zero and master real software delivery through interactive visual lessons, pull requests, SQL sandboxes, and automated code audits.
-            </p>
-          </div>
+        <main className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex items-center justify-center p-6">
+          <ScreenLoaderCard label="Loading RoleLoop Lobby..." />
         </main>
-      </div>
+      </>
     );
   }
 

@@ -231,10 +231,48 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
       ).status
     ).toBe(403);
 
-    // Simulate signed Razorpay verification -> refreshes cookie to "pro" & unlocks everything
+    // Simulate create_razorpay_order + signed Razorpay verification -> refreshes cookie to "pro" & unlocks everything
+    const prevKeyId = process.env.RAZORPAY_KEY_ID;
     const prevSecret = process.env.RAZORPAY_KEY_SECRET;
+    const origFetch = globalThis.fetch;
+    process.env.RAZORPAY_KEY_ID = "rzp_test_unit_key";
     process.env.RAZORPAY_KEY_SECRET = "rzp_secret_unit_check";
     try {
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            id: "order_live_unit1",
+            entity: "order",
+            amount: 19900,
+            amount_paid: 0,
+            amount_due: 19900,
+            currency: "INR",
+            receipt: "rl_unit_1",
+            status: "created",
+            created_at: Math.floor(Date.now() / 1000),
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )) as typeof fetch;
+
+      const createOrderRes = await postPricing(
+        jsonReq(
+          "http://localhost/api/pricing",
+          { action: "create_razorpay_order" },
+          trialCookie
+        )
+      );
+      expect(createOrderRes.status).toBe(200);
+      const createOrderJson = (await createOrderRes.json()) as {
+        ok?: boolean;
+        orderId?: string;
+        amountPaise?: number;
+        keyId?: string;
+      };
+      expect(createOrderJson.ok).toBe(true);
+      expect(createOrderJson.orderId).toBe("order_live_unit1");
+      expect(createOrderJson.amountPaise).toBe(19900);
+      expect(createOrderJson.keyId).toBe("rzp_test_unit_key");
+
       const orderId = "order_live_unit1";
       const paymentId = "pay_live_unit1";
       const signature = computeRazorpayPaymentSignature(
@@ -255,9 +293,39 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
         )
       );
       expect(verifyRes.status).toBe(200);
+      expect(verifyRes.headers.get("cache-control") ?? "").toContain("no-store");
       const proCookie = (verifyRes.headers.get("set-cookie") ?? "").split(";")[0];
       const parsedPro = verifySessionToken(proCookie.replace("roleloop_session=", ""));
       expect(parsedPro?.planState).toBe("pro");
+
+      // Demo account can also verify Razorpay checkout without losing sandbox preview flags
+      const demoOrderId = "order_live_demo1";
+      const demoPayId = "pay_live_demo1";
+      const demoSig = computeRazorpayPaymentSignature(
+        demoOrderId,
+        demoPayId,
+        process.env.RAZORPAY_KEY_SECRET
+      );
+      const demoCookie = `roleloop_session=${signSessionToken({ id: "u-fe-1", type: "student", planState: "pro" })}`;
+      const demoVerifyRes = await postPricing(
+        jsonReq(
+          "http://localhost/api/pricing",
+          {
+            action: "verify_razorpay_payment",
+            razorpay_order_id: demoOrderId,
+            razorpay_payment_id: demoPayId,
+            razorpay_signature: demoSig,
+          },
+          demoCookie
+        )
+      );
+      expect(demoVerifyRes.status).toBe(200);
+      const demoVerifyJson = (await demoVerifyRes.json()) as {
+        ok?: boolean;
+        user?: { isDemoAdvanceEnabled?: boolean };
+      };
+      expect(demoVerifyJson.ok).toBe(true);
+      expect(demoVerifyJson.user?.isDemoAdvanceEnabled).toBe(true);
 
       expect(
         (await getInterview(new Request("http://localhost/api/workspace/interview", { headers: { cookie: proCookie } }))).status
@@ -266,6 +334,9 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
         (await postToolsSql(jsonReq("http://localhost/api/tools/sql", { sql: "SELECT id FROM products LIMIT 1;" }, proCookie))).status
       ).toBe(200);
     } finally {
+      globalThis.fetch = origFetch;
+      if (prevKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+      else process.env.RAZORPAY_KEY_ID = prevKeyId;
       if (prevSecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
       else process.env.RAZORPAY_KEY_SECRET = prevSecret;
     }

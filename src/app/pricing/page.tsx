@@ -24,10 +24,16 @@ export default function PricingPage() {
   const [user, setUser] = useState<User | null>(null);
   const [pricingCtx, setPricingCtx] = useState<PricingApiPayload | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [upgradeHighlighted, setUpgradeHighlighted] = useState(false);
 
   useScreenReady(loaded, "Loading plans & billing...");
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      setUpgradeHighlighted(
+        new URLSearchParams(window.location.search).get("upgrade") === "pro"
+      );
+    }
     try {
       const saved = localStorage.getItem("roleloop_user");
       if (saved) setUser(JSON.parse(saved) as User);
@@ -141,6 +147,7 @@ export default function PricingPage() {
         currentUser={user}
         planStatus={pricingCtx?.planStatus ?? null}
         razorpayConfigured={pricingCtx?.razorpayConfigured ?? true}
+        highlightPro={upgradeHighlighted}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">

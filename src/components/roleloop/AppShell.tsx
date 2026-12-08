@@ -4,9 +4,10 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
-import { getUserPlanStatus } from "../../domain/plans";
+import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
+import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { Label, Mark, ThemeToggle } from "./ui";
@@ -138,6 +139,39 @@ export function AppShell({
   const [navigating, setNavigating] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [upgradePricingCtx, setUpgradePricingCtx] = useState<{
+    planStatus?: UserPlanStatus;
+    razorpayConfigured?: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!upgradeModalOpen) return;
+    function onEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setUpgradeModalOpen(false);
+    }
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [upgradeModalOpen]);
+
+  async function openUpgradeModal() {
+    setUpgradeModalOpen(true);
+    try {
+      const res = await fetch("/api/pricing", { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          planStatus?: UserPlanStatus;
+          razorpayConfigured?: boolean;
+        };
+        setUpgradePricingCtx({
+          planStatus: json.planStatus,
+          razorpayConfigured: json.razorpayConfigured,
+        });
+      }
+    } catch {
+      // Keep fallback status from localStorage user
+    }
+  }
 
   useEffect(() => {
     try {
@@ -161,20 +195,27 @@ export function AppShell({
 
   useEffect(() => {
     setNavigating(false);
-    try {
-      const saved = localStorage.getItem("roleloop_user");
-      const parsed = saved ? (JSON.parse(saved) as User) : null;
-      setSavedUser(parsed);
-    } catch {
-      localStorage.removeItem("roleloop_user");
-      setSavedUser(null);
-    }
+    const syncSavedUser = () => {
+      try {
+        const saved = localStorage.getItem("roleloop_user");
+        const parsed = saved ? (JSON.parse(saved) as User) : null;
+        setSavedUser(parsed);
+      } catch {
+        localStorage.removeItem("roleloop_user");
+        setSavedUser(null);
+      }
+    };
+    syncSavedUser();
+    window.addEventListener(SESSION_AUTH_EVENT, syncSavedUser);
     void fetch("/api/notifications", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { notifications?: AppNotification[] } | null) => {
         if (d) setNotifications(d.notifications ?? []);
       })
       .catch(() => {});
+    return () => {
+      window.removeEventListener(SESSION_AUTH_EVENT, syncSavedUser);
+    };
   }, [pathname]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -442,7 +483,7 @@ export function AppShell({
               />
             </Link>
             {activeRoleLabel && (
-              <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[11px] !py-1 !px-2.5 whitespace-nowrap truncate max-w-[240px]">
+              <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[11px] !py-1 !px-2.5 whitespace-nowrap truncate max-w-[230px]">
                 {activeRoleLabel}
               </Mark>
             )}
@@ -455,14 +496,32 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
-            {savedPlanStatus && savedPlanStatus.tier === "free_trial" && (
-              <Link
-                href="/pricing"
-                className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-[10.5px] font-black text-[#111] no-underline hover:opacity-90"
-              >
-                <Sparkles className="h-3 w-3 shrink-0" />
-                <span>{savedPlanStatus.badgeLabel} · Upgrade</span>
-              </Link>
+            {savedUser && savedUser.userType === "student" && (
+              savedPlanStatus?.tier === "pro" ? (
+                <Link
+                  href="/pricing"
+                  className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-2 py-1 text-[10.5px] font-black text-[#111] no-underline whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="h-3 w-3 shrink-0" />
+                  <span>Pro Active ✓</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void openUpgradeModal()}
+                  aria-label="Switch to Pro Paid Plan"
+                  className="press inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-[10.5px] font-black text-[#111] whitespace-nowrap shrink-0 !h-8 sm:!h-9 hover:opacity-95"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  {savedPlanStatus?.tier === "free_trial" && (
+                    <span className="hidden md:inline">
+                      {savedPlanStatus.trialDaysLeft}d Trial ·
+                    </span>
+                  )}
+                  <span className="hidden min-[430px]:inline">Switch to Pro</span>
+                  <span className="min-[430px]:hidden">Pro</span>
+                </button>
+              )
             )}
             {headerRight}
             <button
@@ -516,6 +575,54 @@ export function AppShell({
           {children}
         </main>
       </div>
+
+      {upgradeModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Upgrade to RoleLoop Pro"
+          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setUpgradeModalOpen(false);
+          }}
+        >
+          <div className="w-full max-w-4xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5 sm:p-5 shadow-[var(--sh-xl)] space-y-3 my-auto">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+              <Mark color="yellow">Switch to RoleLoop Pro · Razorpay Checkout</Mark>
+              <button
+                type="button"
+                onClick={() => setUpgradeModalOpen(false)}
+                aria-label="Close upgrade popup"
+                className="btn press !h-7 !w-7 !p-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <PricingPlansSection
+              compactHeader
+              highlightPro
+              currentUser={savedUser}
+              planStatus={upgradePricingCtx?.planStatus ?? savedPlanStatus}
+              razorpayConfigured={upgradePricingCtx?.razorpayConfigured ?? true}
+              redirectPathAfterUpgrade={null}
+              onPaymentSuccess={(updatedUser, nextStatus) => {
+                if (updatedUser) setSavedUser(updatedUser);
+                if (nextStatus) {
+                  setUpgradePricingCtx((prev) => ({
+                    razorpayConfigured: prev?.razorpayConfigured ?? true,
+                    planStatus: nextStatus,
+                  }));
+                }
+                if (updatedUser && !updatedUser.isSandboxTester && !updatedUser.isDemoAdvanceEnabled) {
+                  window.setTimeout(() => {
+                    window.location.reload();
+                  }, 650);
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

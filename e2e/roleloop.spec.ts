@@ -170,14 +170,145 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.locator("aside").getByRole("link", { name: /^My Role Workspace$/i }).click();
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  // Minimal Top-Bar Role Switcher Dropdown + Multi-Role Day 1 Support + Hint-Only Preview
-  await page.getByRole("button", { name: /Switch Active IT Role/i }).click();
+  // Minimal Top-Bar Role Switcher Dropdown, Role Loader, Fixed Top-Bar Alignment & Multi-Role Day 1
+  const switchRoleBtn = page.getByRole("button", { name: /Switch Active IT Role/i });
+  const deliveryFlowLink = page.getByRole("main").getByRole("link", { name: /^Delivery Flow$/i });
+  const baseSwitchBox = await switchRoleBtn.boundingBox();
+  const baseFlowBox = await deliveryFlowLink.boundingBox();
+  expect(baseSwitchBox).not.toBeNull();
+  expect(baseFlowBox).not.toBeNull();
+
+  // Delay /api/daily switch request briefly to verify visible role loader status card renders until loaded
+  await page.route("**/api/daily", async (route) => {
+    const req = route.request();
+    if (req.method() === "POST" && req.postData()?.includes("switch_sandbox_role")) {
+      await new Promise((r) => setTimeout(r, 320));
+    }
+    await route.continue();
+  });
+
+  await switchRoleBtn.click();
   const roleListbox = page.getByRole("listbox", { name: /All 14 IT Company Roles/i });
   await expect(roleListbox).toContainText(/Cross-Functional|QA \+ PO/i);
+  await roleListbox.getByRole("option", { name: /Database \/ Data Engineer/i }).click();
+  await expect(
+    page.getByRole("status", { name: /Loading Database \/ Data Engineer workspace/i })
+  ).toBeVisible();
+  await expect(page.locator("body")).toContainText("Database / Data Engineer");
+  await expect(
+    page.getByRole("status", { name: /Loading Database \/ Data Engineer workspace/i })
+  ).toHaveCount(0);
+  await page.unroute("**/api/daily");
+
+  // Top bar controls stay pinned across short & long role names (<= 2px horizontal/vertical drift)
+  const afterLongSwitchBox = await switchRoleBtn.boundingBox();
+  const afterLongFlowBox = await deliveryFlowLink.boundingBox();
+  expect(afterLongSwitchBox).not.toBeNull();
+  expect(afterLongFlowBox).not.toBeNull();
+  expect(Math.abs(afterLongSwitchBox!.y - baseSwitchBox!.y)).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(
+      afterLongSwitchBox!.x +
+        afterLongSwitchBox!.width -
+        (baseSwitchBox!.x + baseSwitchBox!.width)
+    )
+  ).toBeLessThanOrEqual(2);
+  expect(Math.abs(afterLongFlowBox!.x - baseFlowBox!.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(afterLongFlowBox!.y - baseFlowBox!.y)).toBeLessThanOrEqual(2);
+
+  await switchRoleBtn.click();
   await roleListbox.getByRole("option", { name: /Product Owner/i }).click();
   await expect(page.locator("body")).toContainText("Product Owner");
-  await page.getByRole("button", { name: /Switch Active IT Role/i }).click();
+  await switchRoleBtn.click();
   await roleListbox.getByRole("option", { name: /Business Analyst/i }).click();
+  await expect(page.locator("body")).toContainText("Business Analyst");
+  const afterShortSwitchBox = await switchRoleBtn.boundingBox();
+  expect(afterShortSwitchBox).not.toBeNull();
+  expect(Math.abs(afterShortSwitchBox!.y - baseSwitchBox!.y)).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(
+      afterShortSwitchBox!.x +
+        afterShortSwitchBox!.width -
+        (baseSwitchBox!.x + baseSwitchBox!.width)
+    )
+  ).toBeLessThanOrEqual(2);
+
+  // Clicking Lobby from Workspace transitions cleanly without bare signed-out hero flash
+  await page.locator("aside").getByRole("link", { name: /^Lobby$/i }).click();
+  await page.waitForURL("/");
+  await expect(page.locator("body")).not.toContainText("Zero Toy Clones.");
+  await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
+  await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
+  await page.waitForURL(/\/workspace/);
+  await expect(page.locator("body")).toContainText("Daily Work");
+
+  // Universal Switch-to-Pro modal opens from Workspace header & completes Razorpay Checkout SDK flow cleanly
+  await page.route("https://checkout.razorpay.com/v1/checkout.js", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: `window.Razorpay = function(opts) {
+        return {
+          on: function() {},
+          open: function() {
+            window.__rzpOpened = true;
+            setTimeout(function() {
+              opts.handler({
+                razorpay_order_id: opts.order_id,
+                razorpay_payment_id: "pay_e2e_rzp_ok",
+                razorpay_signature: "${"a".repeat(64)}"
+              });
+            }, 40);
+          }
+        };
+      };`,
+    });
+  });
+  await page.route("**/api/pricing", async (route) => {
+    const req = route.request();
+    if (req.method() === "POST") {
+      const dataText = req.postData() ?? "";
+      if (dataText.includes("create_razorpay_order")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            orderId: "order_e2e_rzp_1",
+            amountPaise: 19900,
+            currency: "INR",
+            keyId: "rzp_test_e2e_key",
+            prefill: { name: "Demo Student", email: "aarav@student.edu" },
+          }),
+        });
+        return;
+      }
+      if (dataText.includes("verify_razorpay_payment")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            demoPaymentPreview: true,
+          }),
+        });
+        return;
+      }
+    }
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: /Switch to Pro Paid Plan/i }).click();
+  const upgradeDialog = page.getByRole("dialog", { name: /Upgrade to RoleLoop Pro/i });
+  await expect(upgradeDialog).toBeVisible();
+  await upgradeDialog.getByRole("button", { name: /Pay ₹199\/mo & Unlock Pro/i }).click();
+  await expect(upgradeDialog).toContainText(/Payment verified via Razorpay!/i);
+  const rzpOpened = await page.evaluate(() => Boolean((window as unknown as { __rzpOpened?: boolean }).__rzpOpened));
+  expect(rzpOpened).toBe(true);
+  await page.getByRole("button", { name: /Close upgrade popup/i }).click();
+  await expect(upgradeDialog).toHaveCount(0);
+  await page.unroute("**/api/pricing");
+  await page.unroute("https://checkout.razorpay.com/v1/checkout.js");
 
   await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
   await expect(page.locator("aside")).toContainText("LEARN & BUILD LABS");
@@ -491,6 +622,9 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.getByRole("button", { name: /Pay ₹199\/mo & Unlock Pro/i })).toBeVisible();
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
+  await page.getByRole("button", { name: /Switch to Pro Paid Plan/i }).click();
+  await expect(page.getByRole("dialog", { name: /Upgrade to RoleLoop Pro/i })).toBeVisible();
+  await page.getByRole("button", { name: /Close upgrade popup/i }).click();
 
   // Sign out cleanly, register a 2nd account from the SAME loopback IP -> Free Starter MUST be blocked by IP Trial Limit!
   await page.getByRole("button", { name: /Sign Out/i }).click();

@@ -67,11 +67,18 @@ export async function GET(request: Request) {
       staleCookie = true;
     }
   }
-  const res = NextResponse.json({
-    ...getStudentPlanContext(studentId, clientIp),
-    razorpayConfigured: isRazorpayConfigured(),
-    razorpayKeyId: getRazorpayPublicKeyId(),
-  });
+  const res = NextResponse.json(
+    {
+      ...getStudentPlanContext(studentId, clientIp),
+      razorpayConfigured: isRazorpayConfigured(),
+      razorpayKeyId: getRazorpayPublicKeyId(),
+    },
+    {
+      headers: {
+        "Cache-Control": "no-store, max-age=0",
+      },
+    }
+  );
   if (staleCookie) {
     res.cookies.delete("roleloop_session");
   }
@@ -188,6 +195,7 @@ export async function POST(request: Request) {
         );
       }
 
+      const isDemoStudent = Boolean(student.isSandboxTester || student.isDemoAdvanceEnabled);
       const upgraded = activateStudentProSubscription({
         userId: student.id,
         email: student.email,
@@ -196,12 +204,20 @@ export async function POST(request: Request) {
       });
       await flushPendingPgWrites();
       const planClaim = getStudentSessionPlanClaim(upgraded);
-      const res = NextResponse.json({
-        ok: true,
-        user: stripPassword(upgraded),
-        planStatus: getUserPlanStatus(upgraded),
-        redirectTo: "/workspace",
-      });
+      const res = NextResponse.json(
+        {
+          ok: true,
+          demoPaymentPreview: isDemoStudent,
+          user: stripPassword(upgraded),
+          planStatus: getUserPlanStatus(upgraded),
+          redirectTo: "/workspace",
+        },
+        {
+          headers: {
+            "Cache-Control": "no-store, max-age=0",
+          },
+        }
+      );
       res.cookies.set(
         "roleloop_session",
         signSessionToken({ id: upgraded.id, type: "student", ...planClaim }),

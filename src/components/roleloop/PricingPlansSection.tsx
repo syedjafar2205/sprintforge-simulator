@@ -9,6 +9,7 @@ import {
 } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import { Button, Card, Label, Mark } from "./ui";
+import { SESSION_AUTH_EVENT } from "./SessionGuard";
 
 declare global {
   interface Window {
@@ -25,6 +26,9 @@ export interface PricingPlansSectionProps {
   razorpayConfigured?: boolean;
   onStartFreeTrial?: () => void;
   onOpenLogin?: () => void;
+  onPaymentSuccess?: (updatedUser?: User, planStatus?: UserPlanStatus) => void;
+  redirectPathAfterUpgrade?: string | null;
+  highlightPro?: boolean;
   compactHeader?: boolean;
 }
 
@@ -55,19 +59,24 @@ export function PricingPlansSection({
   razorpayConfigured = true,
   onStartFreeTrial,
   onOpenLogin,
+  onPaymentSuccess,
+  redirectPathAfterUpgrade = "/workspace",
+  highlightPro = false,
   compactHeader = false,
 }: PricingPlansSectionProps) {
   const effectiveStatus = planStatus ?? (currentUser ? getUserPlanStatus(currentUser) : null);
 
   const [trialBusy, setTrialBusy] = useState(false);
   const [proBusy, setProBusy] = useState(false);
+  const [demoUpgradeVerified, setDemoUpgradeVerified] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const isSignedInStudent = Boolean(currentUser && currentUser.userType === "student");
+  const isDemoPreview = Boolean(effectiveStatus?.tier === "demo");
   const isProActive = Boolean(
     effectiveStatus &&
-      effectiveStatus.hasProAccess &&
-      effectiveStatus.tier !== "free_trial"
+      effectiveStatus.tier === "pro" &&
+      effectiveStatus.hasProAccess
   );
   const isTrialActive = Boolean(
     effectiveStatus &&
@@ -232,7 +241,9 @@ export function PricingPlansSection({
             const verifyJson = (await verifyRes.json()) as {
               ok?: boolean;
               error?: string;
+              demoPaymentPreview?: boolean;
               user?: User;
+              planStatus?: UserPlanStatus;
             };
             if (!verifyRes.ok) {
               setStatusMsg({
@@ -247,17 +258,28 @@ export function PricingPlansSection({
             if (verifyJson.user) {
               try {
                 localStorage.setItem("roleloop_user", JSON.stringify(verifyJson.user));
+                window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
               } catch {
                 // ignore storage errors
               }
             }
+            if (verifyJson.demoPaymentPreview) {
+              setDemoUpgradeVerified(true);
+            }
             setStatusMsg({
               ok: true,
-              text: "Payment verified! RoleLoop Pro (₹199/mo) is now active. Entering Workspace...",
+              text: verifyJson.demoPaymentPreview
+                ? "Payment verified via Razorpay! Demo Pro checkout completed cleanly."
+                : "Payment verified! RoleLoop Pro (₹199/mo) is now active. Entering Workspace...",
             });
-            setTimeout(() => {
-              window.location.href = "/workspace";
-            }, 650);
+            setProBusy(false);
+            if (onPaymentSuccess) {
+              onPaymentSuccess(verifyJson.user, verifyJson.planStatus);
+            } else if (redirectPathAfterUpgrade && !verifyJson.demoPaymentPreview) {
+              setTimeout(() => {
+                window.location.href = redirectPathAfterUpgrade;
+              }, 650);
+            }
           } catch {
             setStatusMsg({
               ok: false,
@@ -431,7 +453,11 @@ export function PricingPlansSection({
         </Card>
 
         {/* Plan 2: RoleLoop Pro (₹199/mo via Razorpay Checkout) */}
-        <Card className="p-0 overflow-hidden flex flex-col border-2 border-[var(--ink)] shadow-[var(--sh-lg)] bg-[var(--surface)]">
+        <Card
+          className={`p-0 overflow-hidden flex flex-col border-2 border-[var(--ink)] shadow-[var(--sh-lg)] bg-[var(--surface)] ${
+            highlightPro ? "ring-4 ring-[var(--accent)]/35" : ""
+          }`}
+        >
           <div className="px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-between gap-2 text-[#181816]">
             <div className="flex items-center gap-2">
               <span className="h-4 w-4 rounded-full border-2 border-[#181816] inline-flex items-center justify-center bg-white">
@@ -476,13 +502,18 @@ export function PricingPlansSection({
               </ul>
             </div>
 
-            {isProActive ? (
+            {isProActive || demoUpgradeVerified ? (
               <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--acid)] p-3 text-center text-xs font-extrabold text-[#181816] flex items-center justify-center gap-2">
                 <Sparkles className="h-4 w-4" />
-                Active: {effectiveStatus?.badgeLabel} · All Features Unlocked
+                Active: {demoUpgradeVerified ? "Pro Checkout Verified" : effectiveStatus?.badgeLabel} · All Features Unlocked
               </div>
             ) : (
               <div className="space-y-2">
+                {isDemoPreview && (
+                  <p className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 text-[11px] font-bold text-center text-[var(--ink-2)]">
+                    Interactive Demo Active — Test the Razorpay Pro Checkout flow below anytime.
+                  </p>
+                )}
                 <Button
                   type="button"
                   variant="primary"
@@ -493,7 +524,7 @@ export function PricingPlansSection({
                 >
                   <Zap className="h-4 w-4" />
                   {proBusy
-                    ? "Opening Secure Checkout..."
+                    ? "Opening Razorpay Checkout..."
                     : isSignedInStudent
                       ? "Pay ₹199/mo & Unlock Pro ->"
                       : proPlan.ctaLabel}
@@ -501,8 +532,8 @@ export function PricingPlansSection({
                 <p className="text-[10.5px] font-semibold text-center text-[var(--ink-3)] flex items-center justify-center gap-1.5">
                   <CreditCard className="h-3.5 w-3.5" />
                   {razorpayConfigured
-                    ? "Instant activation via UPI, Card, or NetBanking Checkout"
-                    : "Gateway keys pending deployment configuration"}
+                    ? "Instant activation via Razorpay (UPI, Card, NetBanking)"
+                    : "Razorpay keys pending in Vercel Environment Variables"}
                 </p>
                 {!isSignedInStudent && (
                   <Label className="block text-center !text-[10px] text-[var(--ink-3)]">

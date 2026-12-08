@@ -17,8 +17,21 @@ import { RouteHistoryTracker } from "./BackButton";
 import { SessionGuard } from "./SessionGuard";
 
 const MIN_LOADER_DURATION_MS = 140;
-const SAFETY_TIMEOUT_MS = 1800;
+const SAFETY_TIMEOUT_MS = 5000;
 const EXIT_TRANSITION_MS = 140;
+
+export function shouldResetPendingGatesOnRouteChange(args: {
+  nextPathname: string;
+  prevTrackedPath: string;
+  nextRouteKey: string;
+  prevTrackedRouteKey: string;
+}): boolean {
+  return (
+    args.nextRouteKey !== args.prevTrackedRouteKey &&
+    args.nextPathname === "/" &&
+    args.prevTrackedPath === "/"
+  );
+}
 
 interface PendingGate {
   label?: string;
@@ -126,16 +139,22 @@ export function ScreenLoaderProvider({
     return () => clearTimers();
   }, [clearTimers]);
 
-  // Clear stale blockers whenever query params or route transition finishes
+  // Clear stale blockers only on same-page (/) query param transitions, never on route navigation into Lobby
   useEffect(() => {
     if (routeKey !== trackedRouteKey) {
+      const shouldReset = shouldResetPendingGatesOnRouteChange({
+        nextPathname: pathname,
+        prevTrackedPath: trackedPath,
+        nextRouteKey: routeKey,
+        prevTrackedRouteKey: trackedRouteKey,
+      });
       setTrackedRouteKey(routeKey);
-      if (pathname === "/") {
+      if (shouldReset) {
         setMinHoldActive(false);
         setPendingGates({});
       }
     }
-  }, [routeKey, trackedRouteKey, pathname]);
+  }, [routeKey, trackedRouteKey, pathname, trackedPath]);
 
   // Trigger whenever the route pathname changes
   useEffect(() => {

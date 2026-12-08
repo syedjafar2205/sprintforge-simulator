@@ -101,6 +101,7 @@ import {
   FREE_STARTER_TRIAL_DAYS,
   MAX_FREE_TRIAL_DAYS_PROJECT1,
   PRICING_PLANS,
+  PRO_MONTHLY_DURATION_DAYS,
   getUserPlanStatus,
 } from "../domain/plans";
 import type {
@@ -1128,6 +1129,11 @@ export function submitStudentDailyTask(
     if (plan.planSelectionPending) {
       throw new Error(
         "Please select your 1-time 5-day Free Starter or upgrade to RoleLoop Pro at /pricing first."
+      );
+    }
+    if (plan.proExpired) {
+      throw new Error(
+        "Your monthly RoleLoop Pro pass has ended. Renew RoleLoop Pro (₹199/mo) at /pricing to restore access."
       );
     }
     if (plan.trialExpired) {
@@ -2772,7 +2778,7 @@ export function getStudentPlanContext(userId?: string, clientIp?: string) {
 
 export function getStudentAccessGateError(
   userId: string
-): { status: 402; error: string; code: "PLAN_REQUIRED" | "TRIAL_EXPIRED" } | null {
+): { status: 402; error: string; code: "PLAN_REQUIRED" | "TRIAL_EXPIRED" | "PRO_EXPIRED" } | null {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) return null;
@@ -2782,6 +2788,14 @@ export function getStudentAccessGateError(
       status: 402,
       code: "PLAN_REQUIRED",
       error: "Choose Free Starter (5 days, 1-time) or RoleLoop Pro at /pricing to continue.",
+    };
+  }
+  if (plan.proExpired) {
+    return {
+      status: 402,
+      code: "PRO_EXPIRED",
+      error:
+        "Your monthly RoleLoop Pro pass has ended. Renew RoleLoop Pro (₹199/mo) at /pricing to restore access.",
     };
   }
   if (plan.trialExpired) {
@@ -2895,10 +2909,18 @@ export function activateStudentProSubscription(input: {
     }
   }
 
-  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const prevEndMs = user.proExpiresAt ? Date.parse(user.proExpiresAt) : NaN;
+  const baseMs = Number.isFinite(prevEndMs) && prevEndMs > nowMs ? prevEndMs : nowMs;
+  const nextExpiresIso = new Date(
+    baseMs + PRO_MONTHLY_DURATION_DAYS * 86_400_000
+  ).toISOString();
+
   user.planTier = "pro";
   user.planSelectionPending = false;
   user.proActivatedAt = nowIso;
+  user.proExpiresAt = nextExpiresIso;
   user.razorpayOrderId = cleanOrderId;
   user.razorpayPaymentId = cleanPaymentId;
 

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import crypto from "crypto";
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -674,5 +676,53 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
       if (origKeySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
       else process.env.RAZORPAY_KEY_SECRET = origKeySecret;
     }
+  });
+
+  it("blocks expired Pro session tokens in Edge middleware, rate-limits spam on /api/contact, and avoids full-store PG hydration on /api/sprints & /api/standups", async () => {
+    const expiredProToken = signSessionToken({
+      id: "u-exp-pro",
+      type: "student",
+      planState: "pro",
+      proExpiresMs: Date.now() - 60_000,
+    });
+    const expReq = new NextRequest("http://localhost/workspace", {
+      headers: { cookie: `roleloop_session=${expiredProToken}` },
+    });
+    const expRes = await middleware(expReq);
+    expect(expRes.status).toBe(307);
+    expect(expRes.headers.get("location")).toBe("http://localhost/pricing?upgrade=pro");
+
+    // Rate limit enforcement on public /api/contact
+    const spamIp = `203.0.113.${(Date.now() % 200) + 10}`;
+    let hit429 = false;
+    for (let i = 0; i < 15; i++) {
+      const r = await postContact(
+        new NextRequest("http://localhost/api/contact", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-forwarded-for": spamIp,
+          },
+          body: JSON.stringify({
+            name: "Spam Tester",
+            email: "spam@testmail.in",
+            topic: "Student Billing & OTP Help",
+            message: "Testing distributed rate limiter enforcement on contact endpoint.",
+          }),
+        })
+      );
+      if (r.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    expect(hit429).toBe(true);
+
+    // High-frequency sprint & standup APIs must NOT call hydrateStoreFromPostgres
+    const root = path.resolve(__dirname, "../..");
+    const sprintsSrc = fs.readFileSync(path.join(root, "src/app/api/sprints/route.ts"), "utf8");
+    const standupsSrc = fs.readFileSync(path.join(root, "src/app/api/standups/route.ts"), "utf8");
+    expect(sprintsSrc).not.toContain("hydrateStoreFromPostgres");
+    expect(standupsSrc).not.toContain("hydrateStoreFromPostgres");
   });
 });

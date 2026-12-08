@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isEmailDeliveryConfigured, sendRoleLoopEmail } from "../../../domain/email";
+import { extractClientIpAddress } from "../../../domain/security";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 
 const ALLOWED_TOPICS = new Set([
   "Student Billing & OTP Help",
@@ -11,6 +13,14 @@ const ALLOWED_TOPICS = new Set([
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = extractClientIpAddress(req) ?? "local-client";
+    const allowed = await checkDistributedRateLimit(`contact:${ip}`, 10, 60_000);
+    if (!allowed) {
+      return NextResponse.json(
+        { error: "Too many support messages from this IP. Please wait a minute and retry." },
+        { status: 429 }
+      );
+    }
     const body = await req.json();
     const name = String(body?.name ?? "").trim();
     const email = String(body?.email ?? "").trim().toLowerCase();

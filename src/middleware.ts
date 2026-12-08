@@ -203,6 +203,16 @@ export async function middleware(request: NextRequest) {
         session.planState === "free" &&
         typeof session.trialEndsMs === "number" &&
         Date.now() > session.trialEndsMs;
+      const proExpiredClaim =
+        session.planState === "pro" &&
+        typeof session.proExpiresMs === "number" &&
+        Date.now() > session.proExpiresMs;
+      if (proExpiredClaim) {
+        return applySecurityHeaders(
+          NextResponse.redirect(new URL("/pricing?upgrade=pro", request.url)),
+          pathname
+        );
+      }
       if (session.planState === "pending" || trialExpiredClaim) {
         return applySecurityHeaders(
           NextResponse.redirect(new URL("/pricing?onboarding=1", request.url)),

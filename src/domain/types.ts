@@ -107,6 +107,7 @@ export interface User {
   trialStartedAt?: string;
   trialEndsAt?: string;
   proActivatedAt?: string;
+  proExpiresAt?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
 }

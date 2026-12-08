@@ -23,9 +23,9 @@ import {
 } from "../../../lib/razorpay-checkout-handlers";
 import {
   activateStudentFreeTrial,
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
   getStudentPlanContext,
-  hydrateStoreFromPostgres,
   hydrateTrialIpsFromPostgres,
   hydrateUserByIdFromPostgres,
   listUsers,
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
   if (session?.type === "student") {
     const user = await hydrateUserByIdFromPostgres(session.id);
     if (!user) {
-      await hydrateStoreFromPostgres();
+      await ensurePostgresSeededOnce();
     }
     const found = listUsers().find(
       (u) => u.id === session.id && u.userType === "student"

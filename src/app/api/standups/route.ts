@@ -15,7 +15,6 @@ import {
   flushPendingPgWrites,
   getGroupWorkspace,
   hydrateScopedStandupsFromPostgres,
-  hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
 } from "../../../repositories/store";
 
@@ -29,11 +28,7 @@ export async function GET(request: Request) {
       ? await hydrateStudentWorkspaceFromPostgres(session.id)
       : false;
   if (!scopedOk) {
-    if (session.type === "student") {
-      await ensurePostgresSeededOnce();
-    } else {
-      await hydrateStoreFromPostgres();
-    }
+    await ensurePostgresSeededOnce();
   }
   const blockedGet = enforceStudentPlanAccess(session);
   if (blockedGet) return blockedGet;

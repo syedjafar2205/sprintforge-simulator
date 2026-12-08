@@ -22,6 +22,7 @@ import {
 import { getStudentSessionPlanClaim } from "../../../domain/plans";
 import type { CareerTrackId, Institution, User } from "../../../domain/types";
 import {
+  checkDistributedRateLimit,
   clearPersistedFailedLogins,
   isPersistedAccountLocked,
   issuePersistedOtp,
@@ -224,7 +225,7 @@ export async function POST(request: Request) {
       if (session.type === "student") {
         let user = await hydrateUserByIdFromPostgres(session.id);
         if (!user) {
-          await hydrateStoreFromPostgres();
+          await ensurePostgresSeededOnce();
           user = listUsers().find((u) => u.id === session.id) ?? null;
         }
         if (user) {
@@ -246,7 +247,13 @@ export async function POST(request: Request) {
 
     // Allow large shared campus Wi-Fi/NAT labs (1,000+ students/min per IP)
     // while enforcing strict per-account brute-force limits individually.
-    if (!checkRateLimit(`auth-post:${ip}`, CAMPUS_NAT_AUTH_IP_LIMIT, 60_000)) {
+    if (
+      !(await checkDistributedRateLimit(
+        `auth-post:${ip}`,
+        CAMPUS_NAT_AUTH_IP_LIMIT,
+        60_000
+      ))
+    ) {
       return NextResponse.json(
         { error: "Too many login attempts from network. Please wait 1 minute." },
         { status: 429 }
@@ -256,7 +263,14 @@ export async function POST(request: Request) {
     const authTarget = (body.email ?? body.adminEmail ?? body.institutionCode ?? "")
       .trim()
       .toLowerCase();
-    if (authTarget && !checkRateLimit(`auth-target:${ip}:${authTarget}`, PER_ACCOUNT_AUTH_LIMIT, 60_000)) {
+    if (
+      authTarget &&
+      !(await checkDistributedRateLimit(
+        `auth-target:${ip}:${authTarget}`,
+        PER_ACCOUNT_AUTH_LIMIT,
+        60_000
+      ))
+    ) {
       return NextResponse.json(
         { error: "Too many attempts for this account. Please wait 1 minute." },
         { status: 429 }

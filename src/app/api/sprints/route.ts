@@ -14,7 +14,6 @@ import {
   flushPendingPgWrites,
   getGroupWorkspace,
   hydrateGroupBundleFromPostgres,
-  hydrateStoreFromPostgres,
   hydrateUserByIdFromPostgres,
   listUsers,
   submitSprintDemo,
@@ -27,15 +26,12 @@ export async function GET(request: Request) {
   }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId") ?? "group-alpha";
-  const [groupOk, scopedUser] = await Promise.all([
+  const [groupOk] = await Promise.all([
     hydrateGroupBundleFromPostgres(groupId),
     session.type === "student" ? hydrateUserByIdFromPostgres(session.id) : Promise.resolve(null),
   ]);
   if (!groupOk) {
     await ensurePostgresSeededOnce();
-  }
-  if (session.type === "student" && !scopedUser && !groupOk) {
-    await hydrateStoreFromPostgres();
   }
   const blockedGet = enforceStudentPlanAccess(session);
   if (blockedGet) return blockedGet;

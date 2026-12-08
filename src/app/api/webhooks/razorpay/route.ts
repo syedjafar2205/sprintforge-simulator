@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { verifyRazorpayWebhookSignature } from "../../../../domain/payment-gateway";
+import { claimProcessedPaymentInPostgres } from "../../../../repositories/pg-adapter";
 import {
   activateStudentProSubscription,
   flushPendingPgWrites,
   hydrateUserByEmailFromPostgres,
   hydrateUserByIdFromPostgres,
+  listUsers,
 } from "../../../../repositories/store";
 
 interface RazorpayWebhookPayload {
@@ -14,6 +16,7 @@ interface RazorpayWebhookPayload {
       entity?: {
         id?: string;
         order_id?: string;
+        amount?: number;
         email?: string;
         notes?: {
           userId?: string;
@@ -62,10 +65,48 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, skipped: "no_customer_ref" });
     }
 
+    if (typeof payment?.amount === "number" && payment.amount < 19900) {
+      return NextResponse.json(
+        { error: "Webhook payment amount below required RoleLoop Pro price." },
+        { status: 400 }
+      );
+    }
+
     if (userId) {
       await hydrateUserByIdFromPostgres(userId);
     } else if (email) {
       await hydrateUserByEmailFromPostgres(email);
+    }
+
+    const cleanEmail = (email ?? "").trim().toLowerCase();
+    const resolvedStudent =
+      (userId
+        ? listUsers().find((u) => u.id === userId && u.userType === "student")
+        : undefined) ??
+      (cleanEmail
+        ? listUsers().find(
+            (u) => u.email.trim().toLowerCase() === cleanEmail && u.userType === "student"
+          )
+        : undefined);
+
+    if (
+      paymentId &&
+      resolvedStudent &&
+      process.env.DATABASE_URL &&
+      !process.env.VITEST
+    ) {
+      const pgClaim = await claimProcessedPaymentInPostgres({
+        paymentId,
+        orderId: orderId || "webhook-order",
+        userId: resolvedStudent.id,
+        amountPaise: Number(payment?.amount ?? 19900),
+      });
+      if (pgClaim && !pgClaim.claimed) {
+        return NextResponse.json(
+          { error: "Payment ID already claimed by a different account." },
+          { status: 409 }
+        );
+      }
     }
 
     activateStudentProSubscription({

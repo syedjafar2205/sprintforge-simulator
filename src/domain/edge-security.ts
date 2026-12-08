@@ -83,6 +83,7 @@ export interface EdgeSessionClaims {
   type: EdgePrincipalType;
   planState?: EdgePlanState;
   trialEndsMs?: number;
+  proExpiresMs?: number;
 }
 
 /**
@@ -119,6 +120,7 @@ export async function verifyEdgeSessionToken(
         type?: EdgePrincipalType;
         planState?: EdgePlanState;
         trialEndsMs?: number;
+        proExpiresMs?: number;
         exp?: number;
       };
       if (!parsed.id || !parsed.type) return null;
@@ -130,6 +132,7 @@ export async function verifyEdgeSessionToken(
         type: parsed.type,
         planState: parsed.planState,
         trialEndsMs: parsed.trialEndsMs,
+        proExpiresMs: parsed.proExpiresMs,
       };
     } catch {
       return null;

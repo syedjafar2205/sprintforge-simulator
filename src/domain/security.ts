@@ -115,6 +115,7 @@ export interface VerifiedSessionPayload {
   type: SessionPrincipalType;
   planState?: SessionPlanState;
   trialEndsMs?: number;
+  proExpiresMs?: number;
 }
 
 export function signSessionToken(
@@ -123,6 +124,7 @@ export function signSessionToken(
     type: SessionPrincipalType;
     planState?: SessionPlanState;
     trialEndsMs?: number;
+    proExpiresMs?: number;
   },
   ttlMs = DEFAULT_SESSION_TTL_MS
 ): string {
@@ -132,6 +134,9 @@ export function signSessionToken(
     ...(payload.planState ? { planState: payload.planState } : {}),
     ...(typeof payload.trialEndsMs === "number" && Number.isFinite(payload.trialEndsMs)
       ? { trialEndsMs: payload.trialEndsMs }
+      : {}),
+    ...(typeof payload.proExpiresMs === "number" && Number.isFinite(payload.proExpiresMs)
+      ? { proExpiresMs: payload.proExpiresMs }
       : {}),
     exp: Date.now() + ttlMs,
     jti: crypto.randomBytes(8).toString("hex"),
@@ -177,6 +182,7 @@ export function verifySessionToken(
         type?: SessionPrincipalType;
         planState?: SessionPlanState;
         trialEndsMs?: number;
+        proExpiresMs?: number;
         exp?: number;
       };
       if (!parsed.id || !parsed.type) return null;
@@ -188,6 +194,7 @@ export function verifySessionToken(
         type: parsed.type,
         planState: parsed.planState,
         trialEndsMs: parsed.trialEndsMs,
+        proExpiresMs: parsed.proExpiresMs,
       };
     } catch {
       return null;
@@ -211,6 +218,7 @@ export function verifySessionToken(
       type?: SessionPrincipalType;
       planState?: SessionPlanState;
       trialEndsMs?: number;
+      proExpiresMs?: number;
       exp?: number;
     };
     if (!parsed.id || !parsed.type) return null;
@@ -222,6 +230,7 @@ export function verifySessionToken(
       type: parsed.type,
       planState: parsed.planState,
       trialEndsMs: parsed.trialEndsMs,
+      proExpiresMs: parsed.proExpiresMs,
     };
   } catch {
     return null;

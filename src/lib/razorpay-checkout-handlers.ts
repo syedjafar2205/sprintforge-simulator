@@ -25,11 +25,17 @@ import {
 import type { User } from "../domain/types";
 import {
   activateStudentProSubscription,
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
-  hydrateStoreFromPostgres,
   hydrateUserByIdFromPostgres,
   listUsers,
 } from "../repositories/store";
+import { checkDistributedRateLimit } from "../repositories/auth-state";
+import {
+  claimProcessedPaymentInPostgres,
+  getRazorpayOrderFromPostgres,
+  recordRazorpayOrderInPostgres,
+} from "../repositories/pg-adapter";
 
 export const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
@@ -79,7 +85,7 @@ export async function resolveAuthenticatedStudent(request: Request): Promise<
 
   const userFromPg = await hydrateUserByIdFromPostgres(session.id);
   if (!userFromPg) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const student = listUsers().find(
     (u) => u.id === session.id && u.userType === "student"
@@ -107,6 +113,18 @@ export async function handleCreateOrderRequest(
   const resolved = await resolveAuthenticatedStudent(request);
   if (!resolved.ok) return resolved.response;
   const { student } = resolved;
+
+  const verifyAllowed = await checkDistributedRateLimit(
+    `rzp-verify:${student.id}`,
+    20,
+    60_000
+  );
+  if (!verifyAllowed) {
+    return NextResponse.json(
+      { error: "Too many payment verification attempts. Please wait a minute." },
+      { status: 429, headers: NO_STORE_HEADERS }
+    );
+  }
 
   if (!isRazorpayConfigured()) {
     return NextResponse.json(
@@ -158,6 +176,9 @@ export async function handleCreateOrderRequest(
         plan: "pro_monthly",
       },
     });
+    if (process.env.DATABASE_URL && !process.env.VITEST) {
+      await recordRazorpayOrderInPostgres(order.id, student.id, order.amount);
+    }
     return NextResponse.json(
       {
         ok: true,
@@ -203,6 +224,18 @@ export async function handleVerifyPaymentRequest(
   if (!resolved.ok) return resolved.response;
   const { student } = resolved;
 
+  const verifyAllowed = await checkDistributedRateLimit(
+    `rzp-verify:${student.id}`,
+    20,
+    60_000
+  );
+  if (!verifyAllowed) {
+    return NextResponse.json(
+      { error: "Too many payment verification attempts. Please wait a minute." },
+      { status: 429, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const orderId = String(body.razorpay_order_id ?? body.order_id ?? "").trim();
   const paymentId = String(body.razorpay_payment_id ?? body.payment_id ?? "").trim();
   const signature = String(body.razorpay_signature ?? body.signature ?? "").trim();
@@ -222,7 +255,19 @@ export async function handleVerifyPaymentRequest(
   }
 
   const requiredProPaise = PRICING_PLANS.pro.priceInr * 100;
-  const recordedAmount = getRecordedRazorpayOrderAmount(orderId);
+  let recordedAmount = getRecordedRazorpayOrderAmount(orderId);
+  let orderOwnerId = getRecordedRazorpayOrderOwner(orderId);
+  if (
+    (recordedAmount === undefined || !orderOwnerId) &&
+    process.env.DATABASE_URL &&
+    !process.env.VITEST
+  ) {
+    const remoteOrder = await getRazorpayOrderFromPostgres(orderId);
+    if (remoteOrder) {
+      recordedAmount = recordedAmount ?? remoteOrder.amountPaise;
+      orderOwnerId = orderOwnerId ?? remoteOrder.userId;
+    }
+  }
   if (recordedAmount !== undefined && recordedAmount < requiredProPaise) {
     return NextResponse.json(
       { error: "Order amount is below the required RoleLoop Pro plan price." },
@@ -230,12 +275,29 @@ export async function handleVerifyPaymentRequest(
     );
   }
 
-  const orderOwnerId = getRecordedRazorpayOrderOwner(orderId);
   if (orderOwnerId && orderOwnerId !== student.id) {
     return NextResponse.json(
       { error: "This Razorpay order belongs to a different student account." },
       { status: 403, headers: NO_STORE_HEADERS }
     );
+  }
+
+  if (process.env.DATABASE_URL && !process.env.VITEST) {
+    const pgClaim = await claimProcessedPaymentInPostgres({
+      paymentId,
+      orderId,
+      userId: student.id,
+      amountPaise: recordedAmount ?? requiredProPaise,
+    });
+    if (pgClaim && !pgClaim.claimed) {
+      return NextResponse.json(
+        {
+          error:
+            "Payment replay detected: this Razorpay payment ID has already been claimed by another account.",
+        },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
   }
 
   const isDemoStudent = Boolean(student.isSandboxTester || student.isDemoAdvanceEnabled);

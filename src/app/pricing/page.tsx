@@ -106,20 +106,28 @@ export default function PricingPage() {
         >
           <div className="space-y-0.5">
             <Label>
-              {pricingCtx.planStatus.trialExpired
-                ? "5-Day Free Trial Ended · Payment Required"
-                : pricingCtx.planStatus.planSelectionPending
-                  ? "Step 2 of 2 · Choose Your Plan"
-                  : "Account & Billing"}
+              {pricingCtx.planStatus.proExpired
+                ? "Monthly Pro Pass Ended · Renewal Required"
+                : pricingCtx.planStatus.trialExpired
+                  ? "5-Day Free Trial Ended · Payment Required"
+                  : pricingCtx.planStatus.planSelectionPending
+                    ? "Step 2 of 2 · Choose Your Plan"
+                    : "Account & Billing"}
             </Label>
             <p className="headline text-base sm:text-lg">
               {pricingCtx.planStatus.badgeLabel}
               {user?.name ? ` · ${user.name}` : ""}
             </p>
-            {pricingCtx.planStatus.trialExpired && (
+            {pricingCtx.planStatus.proExpired ? (
               <p className="text-xs font-semibold text-[var(--ink)]">
-                Your 5-day free trial is over. You are not eligible for ₹0 again—choose RoleLoop Pro (₹199/mo) to restore access.
+                Your 30-day RoleLoop Pro pass has ended. Renew below (₹199/mo) to restore full 100-project &amp; Visual Learning access.
               </p>
+            ) : (
+              pricingCtx.planStatus.trialExpired && (
+                <p className="text-xs font-semibold text-[var(--ink)]">
+                  Your 5-day free trial is over. You are not eligible for ₹0 again—choose RoleLoop Pro (₹199/mo) to restore access.
+                </p>
+              )
             )}
             {pricingCtx.planStatus.planSelectionPending && (
               <p className="text-xs font-semibold text-[var(--ink)]">

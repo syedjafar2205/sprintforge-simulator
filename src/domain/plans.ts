@@ -2,6 +2,7 @@ import type { User } from "./types";
 
 export const FREE_STARTER_TRIAL_DAYS = 5;
 export const MAX_FREE_TRIAL_DAYS_PROJECT1 = 5;
+export const PRO_MONTHLY_DURATION_DAYS = 30;
 
 export const PRICING_PLANS = {
   freeTrial: {
@@ -65,12 +66,16 @@ export interface UserPlanStatus {
   trialDaysLeft: number;
   trialExpired: boolean;
   trialEndsAt?: string;
+  proExpired?: boolean;
+  proDaysLeft?: number;
+  proExpiresAt?: string;
   badgeLabel: string;
 }
 
 export interface StudentSessionPlanClaim {
   planState: "pending" | "free" | "pro";
   trialEndsMs?: number;
+  proExpiresMs?: number;
 }
 
 export function getUserPlanStatus(
@@ -84,6 +89,8 @@ export function getUserPlanStatus(
     | "planSelectionPending"
     | "freeTrialUsed"
     | "trialEndsAt"
+    | "proActivatedAt"
+    | "proExpiresAt"
   > | null | undefined,
   now: Date = new Date()
 ): UserPlanStatus {
@@ -131,6 +138,59 @@ export function getUserPlanStatus(
       user.institutionId !== "inst-ind"
   );
   if (user.planTier === "pro" || user.userType !== "student" || isCampusMember) {
+    if (!isCampusMember && user.userType === "student" && user.planTier === "pro") {
+      const expiresMs = user.proExpiresAt
+        ? Date.parse(user.proExpiresAt)
+        : user.proActivatedAt
+          ? Date.parse(user.proActivatedAt) + PRO_MONTHLY_DURATION_DAYS * 86_400_000
+          : null;
+      if (expiresMs !== null && Number.isFinite(expiresMs)) {
+        const diffMs = expiresMs - now.getTime();
+        const proExpired = diffMs <= 0;
+        const expiresIso = new Date(expiresMs).toISOString();
+        if (proExpired) {
+          return {
+            tier: "pro",
+            hasProAccess: false,
+            canUseVisualHub: false,
+            canUseCompanyTools: false,
+            canUseExamsAndQuestions: false,
+            canAccessAllProjects: false,
+            canUseMultiFileStudio: false,
+            canUseQualityDashboard: false,
+            planSelectionPending: false,
+            freeTrialUsed: true,
+            eligibleForFreeTrial: false,
+            trialDaysLeft: 0,
+            trialExpired: true,
+            proExpired: true,
+            proDaysLeft: 0,
+            proExpiresAt: expiresIso,
+            badgeLabel: "Pro Expired · Renew ₹199",
+          };
+        }
+        const proDaysLeft = Math.max(1, Math.ceil(diffMs / 86_400_000));
+        return {
+          tier: "pro",
+          hasProAccess: true,
+          canUseVisualHub: true,
+          canUseCompanyTools: true,
+          canUseExamsAndQuestions: true,
+          canAccessAllProjects: true,
+          canUseMultiFileStudio: true,
+          canUseQualityDashboard: true,
+          planSelectionPending: false,
+          freeTrialUsed: Boolean(user.freeTrialUsed),
+          eligibleForFreeTrial: false,
+          trialDaysLeft: 0,
+          trialExpired: false,
+          proExpired: false,
+          proDaysLeft,
+          proExpiresAt: expiresIso,
+          badgeLabel: "Pro · ₹199/mo",
+        };
+      }
+    }
     return {
       tier: "pro",
       hasProAccess: true,
@@ -145,6 +205,7 @@ export function getUserPlanStatus(
       eligibleForFreeTrial: false,
       trialDaysLeft: 0,
       trialExpired: false,
+      proExpired: false,
       badgeLabel: user.planTier === "pro" ? "Pro · ₹199/mo" : "Campus License",
     };
   }
@@ -228,15 +289,23 @@ export function getStudentSessionPlanClaim(
     | "planSelectionPending"
     | "freeTrialUsed"
     | "trialEndsAt"
+    | "proActivatedAt"
+    | "proExpiresAt"
   > | null | undefined,
   now: Date = new Date()
 ): StudentSessionPlanClaim {
   const plan = getUserPlanStatus(user, now);
-  if (plan.planSelectionPending || plan.trialExpired) {
+  if (plan.planSelectionPending || plan.trialExpired || plan.proExpired) {
     return { planState: "pending" };
   }
   if (plan.hasProAccess) {
-    return { planState: "pro" };
+    const proExpiresMs = plan.proExpiresAt ? Date.parse(plan.proExpiresAt) : undefined;
+    return {
+      planState: "pro",
+      ...(typeof proExpiresMs === "number" && Number.isFinite(proExpiresMs)
+        ? { proExpiresMs }
+        : {}),
+    };
   }
   const endMs = user?.trialEndsAt ? Date.parse(user.trialEndsAt) : undefined;
   return {

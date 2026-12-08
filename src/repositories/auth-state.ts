@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import {
+  checkRateLimit,
   clearFailedLogins,
   createScopedOtp,
   isAccountLocked,
@@ -8,6 +9,7 @@ import {
   verifyAndConsumeScopedOtp,
 } from "../domain/security";
 import {
+  checkAndIncrementPgRateLimit,
   deleteEncryptedAuthState,
   loadEncryptedAuthState,
   saveEncryptedAuthState,
@@ -44,6 +46,28 @@ export async function isPersistedAccountLocked(identifier: string): Promise<bool
     return false;
   }
   return true;
+}
+
+/**
+ * Uses atomic Postgres window counters across serverless instances when DATABASE_URL is configured,
+ * falling back cleanly to bounded in-memory sliding windows locally and in unit tests.
+ */
+export async function checkDistributedRateLimit(
+  key: string,
+  maxRequests = 60,
+  windowMs = 60_000
+): Promise<boolean> {
+  if (process.env.DATABASE_URL && !process.env.VITEST) {
+    const allowedRemote = await checkAndIncrementPgRateLimit(
+      key,
+      maxRequests,
+      windowMs
+    );
+    if (allowedRemote !== null) {
+      return allowedRemote;
+    }
+  }
+  return checkRateLimit(key, maxRequests, windowMs);
 }
 
 export async function recordPersistedFailedLogin(identifier: string): Promise<number> {

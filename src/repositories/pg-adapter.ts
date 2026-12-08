@@ -134,7 +134,7 @@ function getPool(): Pool | null {
   return globalForPg.__roleloopPgPool;
 }
 
-const SCHEMA_MIGRATION_VERSION = "v3_single_demo_scoped";
+const SCHEMA_MIGRATION_VERSION = "v4_payments_and_ratelimit";
 
 async function ensureTables(pool: Pool): Promise<void> {
   if (!globalForPg.__roleloopPgInit) {
@@ -256,6 +256,18 @@ async function ensureTables(pool: Pool): Promise<void> {
           submitted_by TEXT,
           data JSONB NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_processed_payments (
+          payment_id TEXT PRIMARY KEY,
+          order_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          amount_paise INT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_rate_limits (
+          bucket_key TEXT PRIMARY KEY,
+          count INT NOT NULL,
+          reset_at TIMESTAMPTZ NOT NULL
         );
         ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS github_username TEXT;
         ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS institution_id TEXT;
@@ -2078,6 +2090,118 @@ export async function countStudentsByInstitutionFromPostgres(
     );
     const parsed = Number(res.rows[0]?.cnt ?? "0");
     return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return null;
+  }
+}
+
+export async function recordRazorpayOrderInPostgres(
+  orderId: string,
+  userId: string,
+  amountPaise: number
+): Promise<boolean> {
+  const pool = getPool();
+  if (!pool || !orderId || !userId) return false;
+  try {
+    await ensureTables(pool);
+    const payload = {
+      userId,
+      amountPaise,
+      createdAt: Date.now(),
+    };
+    await pool.query(
+      `INSERT INTO sf_auth_state (key, data, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [`rzp_order:${orderId}`, JSON.stringify(encryptAtRest(payload))]
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function getRazorpayOrderFromPostgres(
+  orderId: string
+): Promise<{ userId: string; amountPaise: number } | null> {
+  const pool = getPool();
+  if (!pool || !orderId) return null;
+  try {
+    await ensureTables(pool);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_auth_state WHERE key = $1 LIMIT 1`,
+      [`rzp_order:${orderId}`]
+    );
+    if (res.rows.length === 0) return null;
+    const dec = decryptAtRest<{ userId?: string; amountPaise?: number }>(res.rows[0].data);
+    if (!dec?.userId || typeof dec.amountPaise !== "number") return null;
+    return { userId: dec.userId, amountPaise: dec.amountPaise };
+  } catch {
+    return null;
+  }
+}
+
+export async function claimProcessedPaymentInPostgres(input: {
+  paymentId: string;
+  orderId: string;
+  userId: string;
+  amountPaise: number;
+}): Promise<{ claimed: boolean; existingUserId?: string } | null> {
+  const pool = getPool();
+  if (!pool || !input.paymentId || !input.userId) return null;
+  try {
+    await ensureTables(pool);
+    const inserted = await pool.query<{ payment_id: string }>(
+      `INSERT INTO sf_processed_payments (payment_id, order_id, user_id, amount_paise)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (payment_id) DO NOTHING
+       RETURNING payment_id`,
+      [input.paymentId, input.orderId || "webhook-order", input.userId, input.amountPaise]
+    );
+    if (inserted.rows.length > 0) {
+      return { claimed: true };
+    }
+    const existing = await pool.query<{ user_id: string }>(
+      `SELECT user_id FROM sf_processed_payments WHERE payment_id = $1 LIMIT 1`,
+      [input.paymentId]
+    );
+    const ownerId = existing.rows[0]?.user_id;
+    if (ownerId === input.userId) {
+      return { claimed: true, existingUserId: ownerId };
+    }
+    return { claimed: false, existingUserId: ownerId };
+  } catch {
+    return null;
+  }
+}
+
+export async function checkAndIncrementPgRateLimit(
+  bucketKey: string,
+  maxRequests: number,
+  windowMs: number
+): Promise<boolean | null> {
+  const pool = getPool();
+  if (!pool || !bucketKey) return null;
+  try {
+    await ensureTables(pool);
+    const windowSecs = Math.max(1, Math.ceil(windowMs / 1000));
+    const res = await pool.query<{ count: number }>(
+      `INSERT INTO sf_rate_limits (bucket_key, count, reset_at)
+       VALUES ($1, 1, NOW() + make_interval(secs => $2))
+       ON CONFLICT (bucket_key) DO UPDATE SET
+         count = CASE
+           WHEN sf_rate_limits.reset_at <= NOW() THEN 1
+           ELSE sf_rate_limits.count + 1
+         END,
+         reset_at = CASE
+           WHEN sf_rate_limits.reset_at <= NOW() THEN NOW() + make_interval(secs => $2)
+           ELSE sf_rate_limits.reset_at
+         END
+       RETURNING count`,
+      [bucketKey, windowSecs]
+    );
+    const count = Number(res.rows[0]?.count ?? 1);
+    return count <= maxRequests;
   } catch {
     return null;
   }

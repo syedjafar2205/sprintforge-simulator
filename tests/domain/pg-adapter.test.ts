@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkAndIncrementPgRateLimit,
   checkPostgresHealth,
   chunkArray,
+  claimProcessedPaymentInPostgres,
   getDefaultPgPoolMax,
+  getRazorpayOrderFromPostgres,
   hashPersistedPayload,
   loadScopedGroupMessagesFromPostgres,
   loadScopedInstitutionFromPostgres,
   loadScopedPortfolioByUsernameFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedUserByEmailFromPostgres,
+  recordRazorpayOrderInPostgres,
   selectDirtyEntries,
 } from "../../src/repositories/pg-adapter";
 
@@ -56,6 +60,19 @@ describe("Postgres Adapter Hash-Diff & UNNEST Batching", () => {
       expect(await loadScopedInstitutionFromPostgres("inst-vit")).toBeNull();
       expect(await loadScopedPortfolioByUsernameFromPostgres("aarav_fe")).toBeNull();
       expect(await loadScopedGroupMessagesFromPostgres("g-demo")).toEqual([]);
+      expect(
+        await recordRazorpayOrderInPostgres("order_x", "u-1", 19900)
+      ).toBe(false);
+      expect(await getRazorpayOrderFromPostgres("order_x")).toBeNull();
+      expect(
+        await claimProcessedPaymentInPostgres({
+          paymentId: "pay_x",
+          orderId: "order_x",
+          userId: "u-1",
+          amountPaise: 19900,
+        })
+      ).toBeNull();
+      expect(await checkAndIncrementPgRateLimit("k-1", 10, 60_000)).toBeNull();
       expect(await checkPostgresHealth()).toEqual({
         configured: false,
         reachable: false,

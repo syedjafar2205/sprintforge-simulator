@@ -128,4 +128,63 @@ describe("Pricing Plans, Billing Gate, 5-Day Trial Lock & Razorpay Pro Activatio
     });
     expect(campusStatus.hasProAccess).toBe(true);
   });
+
+  it("sets 30-day proExpiresAt on Pro activation, expires access cleanly after 30 days, and extends on renewal", () => {
+    const email = `pro_expiry_${Date.now()}@testmail.in`;
+    const reg = registerStudent({
+      name: "Meera Pro",
+      email,
+      isIndividualLearner: true,
+      password: "ProUser123",
+      emailVerified: true,
+      requirePlanSelection: true,
+    });
+
+    const activated = activateStudentProSubscription({
+      userId: reg.user.id,
+      email,
+      razorpayOrderId: "order_pro_exp_1",
+      razorpayPaymentId: "pay_pro_exp_1",
+    });
+    expect(activated.proExpiresAt).toBeTruthy();
+
+    const activeStatus = getUserPlanStatus(activated);
+    expect(activeStatus.hasProAccess).toBe(true);
+    expect(activeStatus.proExpired).toBe(false);
+    expect(activeStatus.proDaysLeft).toBeGreaterThanOrEqual(29);
+    const activeClaim = getStudentSessionPlanClaim(activated);
+    expect(activeClaim.planState).toBe("pro");
+    expect(typeof activeClaim.proExpiresMs).toBe("number");
+
+    // Simulate 31 days later -> Pro access cleanly expires and forces renewal (no free trial eligibility)
+    const after31Days = new Date(Date.now() + 31 * 86_400_000);
+    const expiredStatus = getUserPlanStatus(activated, after31Days);
+    expect(expiredStatus.hasProAccess).toBe(false);
+    expect(expiredStatus.proExpired).toBe(true);
+    expect(expiredStatus.eligibleForFreeTrial).toBe(false);
+    expect(getStudentSessionPlanClaim(activated, after31Days).planState).toBe("pending");
+
+    // Explicitly expire user record & verify daily submission throws renewal prompt
+    activated.proExpiresAt = new Date(Date.now() - 60_000).toISOString();
+    expect(() =>
+      submitStudentDailyTask(activated.id, "t-1", { notes: "attempt while pro expired" })
+    ).toThrow(/Pro.*ended|Renew RoleLoop Pro/i);
+
+    // Renewal restores Pro cleanly for another 30 days, and a second early renewal stacks cleanly
+    const renewed = activateStudentProSubscription({
+      userId: activated.id,
+      email,
+      razorpayOrderId: "order_pro_exp_2",
+      razorpayPaymentId: "pay_pro_exp_2",
+    });
+    const renewedEnd = Date.parse(renewed.proExpiresAt!);
+    expect(renewedEnd).toBeGreaterThan(Date.now() + 28 * 86_400_000);
+    const extended = activateStudentProSubscription({
+      userId: activated.id,
+      email,
+      razorpayOrderId: "order_pro_exp_3",
+      razorpayPaymentId: "pay_pro_exp_3",
+    });
+    expect(Date.parse(extended.proExpiresAt!)).toBeGreaterThan(renewedEnd + 25 * 86_400_000);
+  });
 });

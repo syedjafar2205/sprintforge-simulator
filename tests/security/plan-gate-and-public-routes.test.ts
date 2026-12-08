@@ -539,6 +539,16 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
     ).toThrow(/first 5 days of Project 1/i);
   });
 
+  it("allows Razorpay authentication popups via COOP same-origin-allow-popups and CSP frame-src", async () => {
+    const res = await middleware(new NextRequest("http://localhost/pricing"));
+    expect(res.headers.get("cross-origin-opener-policy")).toBe(
+      "same-origin-allow-popups"
+    );
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("https://checkout.razorpay.com");
+    expect(csp).toContain("https://*.razorpay.com");
+  });
+
   it("checks zero accidental HMAC reference leaks", () => {
     expect(crypto.randomUUID()).toBeTruthy();
   });

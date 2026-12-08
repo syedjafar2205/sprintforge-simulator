@@ -184,4 +184,31 @@ describe("RoleLoop design system tokens", () => {
     );
     expect(sessionGuardRaw).toContain('pathname === "/reset-password"');
   });
+
+  it("enlarges navigation/sidebar chrome, adds launch animations, and strips external brand names", () => {
+    const css = normalizeCss(fs.readFileSync(globalsCssPath, "utf8"));
+    expect(css).toContain("--sidebar-width:264px");
+    expect(css).toContain("--header-height:56px");
+    expect(css).toContain(".rl-marquee-track");
+    expect(css).toContain(".rl-nav-flip");
+    expect(css).toContain(".rl-wave-bar");
+
+    const launchRaw = fs.readFileSync(
+      path.join(rootDir, "src/components/landing/LaunchExperience.tsx"),
+      "utf8"
+    );
+    expect(launchRaw).toContain("max-w-[1440px]");
+    for (const forbidden of [
+      "Jira",
+      "Figma",
+      "Sentry",
+      "Postman",
+      "GitHub",
+      "Wispr",
+      "Cursor",
+      "Notion",
+    ]) {
+      expect(launchRaw).not.toContain(forbidden);
+    }
+  });
 });

@@ -3,14 +3,25 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
+import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
 import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { Label, Mark, ThemeToggle } from "./ui";
+
+function getMainProjectName(raw: string): string {
+  const strippedPrefix = raw.replace(/^Project\s+\d+\/\d+\s*[·\-]\s*/i, "").trim();
+  const afterSquad =
+    /\bSquad\b/i.test(strippedPrefix) && strippedPrefix.includes("·")
+      ? strippedPrefix.split("·").slice(1).join("·").trim()
+      : strippedPrefix;
+  const mainName = afterSquad.split(/\s*(?::|—)\s*/)[0]?.trim();
+  return mainName || strippedPrefix || raw;
+}
 
 export interface AppShellProps {
   groupId?: string;
@@ -58,13 +69,13 @@ function SidebarNavLinks({
   ];
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {sections.map((sectionName) => {
         const group = navItems.filter((item) => item.section === sectionName);
         if (group.length === 0) return null;
         return (
           <div key={sectionName} className="space-y-0.5">
-            <p className="px-2 pt-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+            <p className="px-2.5 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
               {sectionName}
             </p>
             {group.map((item) => {
@@ -83,30 +94,30 @@ function SidebarNavLinks({
                   href={item.href}
                   prefetch={false}
                   onClick={() => onNavigate(item.href)}
-                  className={`press flex items-center gap-2 rounded-[var(--r)] border-2 px-2.5 py-1.5 text-xs font-bold transition-all no-underline ${
+                  className={`press flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-1.5 text-[13.5px] font-bold transition-colors no-underline ${
                     isActive
                       ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
                       : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)]"
                   }`}
                 >
                   <span
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
                     style={{ backgroundColor: `var(--${item.color})`, color: "#111" }}
                   >
-                    <Icon className="h-3.5 w-3.5" />
+                    <Icon className="h-4 w-4" />
                   </span>
-                  <span className="min-w-0 flex-1 leading-tight">
-                    <span className="flex items-center justify-between gap-1">
+                  <span className="min-w-0 flex-1 leading-snug">
+                    <span className="flex items-center justify-between gap-1.5">
                       <span className="block truncate">{item.label}</span>
                       {item.locked && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1 py-0.5 font-mono text-[9px] font-black text-[#111] shrink-0">
-                          <Lock className="h-2.5 w-2.5" />
+                        <span className="inline-flex items-center gap-0.5 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#111] shrink-0">
+                          <Lock className="h-3 w-3" />
                           Pro
                         </span>
                       )}
                     </span>
                     {item.badge && (
-                      <span className="block font-mono text-[9.5px] font-bold text-[var(--ink-3)] truncate mt-0.5">
+                      <span className="block font-mono text-[10.5px] font-bold text-[var(--ink-3)] truncate mt-0.5">
                         {item.badge}
                       </span>
                     )}
@@ -144,15 +155,19 @@ export function AppShell({
     planStatus?: UserPlanStatus;
     razorpayConfigured?: boolean;
   } | null>(null);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!upgradeModalOpen) return;
+    if (!upgradeModalOpen && !helpModalOpen) return;
     function onEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") setUpgradeModalOpen(false);
+      if (e.key === "Escape") {
+        setUpgradeModalOpen(false);
+        setHelpModalOpen(false);
+      }
     }
     window.addEventListener("keydown", onEsc);
     return () => window.removeEventListener("keydown", onEsc);
-  }, [upgradeModalOpen]);
+  }, [upgradeModalOpen, helpModalOpen]);
 
   async function openUpgradeModal() {
     setUpgradeModalOpen(true);
@@ -318,7 +333,7 @@ export function AppShell({
       color: "blue",
       section: "LEARN & BUILD LABS",
       locked: isProLocked,
-      badge: isProLocked ? "Jira/GitHub/SQL Locked" : undefined,
+      badge: isProLocked ? "Tools Lab Locked" : undefined,
     },
     {
       href: "/pricing",
@@ -332,44 +347,47 @@ export function AppShell({
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="h-[48px] px-3 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 shrink-0">
+      <div className="h-[56px] px-3.5 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 shrink-0">
         <Link href="/" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
-          <RoleLoopBrand size={24} />
+          <RoleLoopBrand size={28} />
         </Link>
         <button
           type="button"
           onClick={toggleDesktopSidebar}
-          className="btn press hidden lg:inline-flex !h-8 !w-8 !p-0 shrink-0"
+          className="btn press hidden lg:inline-flex !h-9 !w-9 !p-0 shrink-0"
           aria-label="Hide menu"
           title="Hide menu"
         >
-          <PanelLeftClose className="h-4 w-4" />
+          <PanelLeftClose className="h-4.5 w-4.5" />
         </button>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="btn press lg:hidden !h-8 !w-8 !p-0 shrink-0"
+          className="btn press lg:hidden !h-9 !w-9 !p-0 shrink-0"
           aria-label="Close navigation"
           title="Close navigation"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4.5 w-4.5" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-3">
-        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-2">
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-3 space-y-2.5">
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
           <div className="flex items-center justify-between gap-1.5">
-            <Label className="!text-[9.5px]">Active Track</Label>
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-black text-[var(--ink-2)] whitespace-nowrap">
+            <Label className="!text-[10px]">Active Track</Label>
+            <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-black text-[var(--ink-2)] whitespace-nowrap">
               P{phaseNumber}/100 · S{sprintNumber}/5
             </span>
           </div>
-          <p className="text-xs font-extrabold leading-snug line-clamp-2 text-[var(--ink)]">
-            {groupName.replace(/^Project\s+\d+\/\d+\s*[·\-]\s*/i, "")}
+          <p
+            className="text-[13.5px] font-extrabold leading-tight truncate text-[var(--ink)]"
+            title={groupName}
+          >
+            {getMainProjectName(groupName)}
           </p>
         </div>
 
-        <nav className="space-y-2" aria-label="Main navigation">
+        <nav className="space-y-1.5" aria-label="Main navigation">
           <Suspense fallback={null}>
             <SidebarNavLinks
               navItems={navItems}
@@ -390,27 +408,34 @@ export function AppShell({
           </Suspense>
         </nav>
 
-        {/* Contact Us / Help Card */}
-        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1.5">
-          <Label className="text-[10px]">Need Help?</Label>
-          <p className="text-[11px] font-medium text-[var(--ink-2)] leading-snug">
-            Questions, bug reports, or college support? Email us anytime:
-          </p>
-          <a
-            href="mailto:support@roleloop.in"
-            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)] break-all"
-          >
-            <Mail className="h-3.5 w-3.5 shrink-0" />
-            support@roleloop.in
-          </a>
-        </div>
+        {/* Blinking Need Help trigger -> opens in-app Contact Support popup */}
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            setHelpModalOpen(true);
+          }}
+          className="press w-full flex items-center justify-between gap-2.5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-2 text-left shadow-[2px_2px_0_var(--ink)] transition-transform cursor-pointer"
+          aria-label="Need Help? Open Contact Support dialog"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center" aria-hidden="true">
+              <span className="rl-help-dot-ring absolute inset-0 rounded-full bg-emerald-600" />
+              <span className="rl-help-dot relative h-2.5 w-2.5 rounded-full bg-emerald-600" />
+            </span>
+            <span className="truncate text-[13px] font-black text-[var(--ink)]">Need Help?</span>
+          </span>
+          <span className="shrink-0 rounded-md border border-[var(--ink)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
+            Contact
+          </span>
+        </button>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
-      {/* Desktop 248px Sidebar (collapsible via sidebar header Hide button) */}
+      {/* Desktop 264px Sidebar (collapsible via sidebar header Hide button) */}
       {!sidebarHidden && (
         <aside
           className="hidden lg:block print:hidden shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
@@ -429,7 +454,7 @@ export function AppShell({
             className="fixed inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-[min(280px,82vw)] h-dvh border-r-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+          <aside className="relative z-10 w-[min(312px,86vw)] h-dvh border-r-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             {sidebarContent}
           </aside>
         </div>
@@ -440,28 +465,28 @@ export function AppShell({
         {navigating && (
           <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-[var(--accent)] animate-pulse" />
         )}
-        {/* Sticky Responsive Header (Aligned 56px single row on Mobile, Tablet & Desktop) */}
+        {/* Sticky Responsive Header (56px single row across Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-5 h-[48px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-2.5 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
         >
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="btn press lg:hidden !h-8 sm:!h-9 !px-2 sm:!px-2.5 shrink-0"
+              className="btn press lg:hidden !h-9 sm:!h-10 !px-2.5 sm:!px-3 shrink-0"
               aria-label="Open navigation"
             >
-              <Menu className="h-4 w-4" />
+              <Menu className="h-4.5 w-4.5" />
             </button>
             {sidebarHidden && (
               <button
                 type="button"
                 onClick={toggleDesktopSidebar}
-                className="btn press hidden lg:inline-flex !h-9 !px-2.5 shrink-0"
+                className="btn press hidden lg:inline-flex !h-10 !px-3 shrink-0"
                 aria-label="Show menu"
                 title="Show menu"
               >
-                <PanelLeftOpen className="h-4 w-4" />
+                <PanelLeftOpen className="h-4.5 w-4.5" />
               </button>
             )}
             {pathname !== "/" && (
@@ -477,32 +502,32 @@ export function AppShell({
               aria-label="RoleLoop Home"
             >
               <RoleLoopBrand
-                size={22}
-                compact={!sidebarHidden}
+                size={26}
+                compact={false}
                 hideWordmarkOnXs={Boolean(headerRight)}
               />
             </Link>
             {activeRoleLabel && (
-              <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[11px] !py-1 !px-2.5 whitespace-nowrap truncate max-w-[230px]">
+              <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[12px] !py-1.5 !px-3 whitespace-nowrap truncate max-w-[260px]">
                 {activeRoleLabel}
               </Mark>
             )}
             {navigating && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] shrink-0">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent)] shrink-0">
+                <Loader2 className="h-4 w-4 animate-spin" />
                 <span className="hidden sm:inline">Loading...</span>
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 relative">
             {savedUser && savedUser.userType === "student" && (
               savedPlanStatus?.tier === "pro" ? (
                 <Link
                   href="/pricing"
-                  className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-2 py-1 text-[10.5px] font-black text-[#111] no-underline whitespace-nowrap shrink-0"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-2.5 py-1.5 text-[12px] font-black text-[#111] no-underline whitespace-nowrap shrink-0"
                 >
-                  <Sparkles className="h-3 w-3 shrink-0" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   <span>Pro Active ✓</span>
                 </Link>
               ) : (
@@ -510,9 +535,9 @@ export function AppShell({
                   type="button"
                   onClick={() => void openUpgradeModal()}
                   aria-label="Switch to Pro Paid Plan"
-                  className="press inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-[10.5px] font-black text-[#111] whitespace-nowrap shrink-0 !h-8 sm:!h-9 hover:opacity-95"
+                  className="press inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1.5 text-[12px] font-black text-[#111] whitespace-nowrap shrink-0 !h-9 sm:!h-10 hover:opacity-95"
                 >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <Sparkles className="h-4 w-4 shrink-0" />
                   {savedPlanStatus?.tier === "free_trial" && (
                     <span className="hidden md:inline">
                       {savedPlanStatus.trialDaysLeft}d Trial ·
@@ -527,18 +552,18 @@ export function AppShell({
             <button
               type="button"
               onClick={() => void handleToggleNotif()}
-              className="btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 relative"
+              className="btn press !h-9 sm:!h-10 !px-2.5 sm:!px-3 relative"
               aria-label="Notifications"
             >
-              <Bell className="h-4 w-4" />
+              <Bell className="h-4.5 w-4.5" />
               {unreadCount > 0 && (
-                <span className="ml-1 rounded-full bg-[#d4291b] text-white px-1.5 text-[10px] font-black">
+                <span className="ml-1 rounded-full bg-[#d4291b] text-white px-1.5 text-[11px] font-black">
                   {unreadCount}
                 </span>
               )}
             </button>
             {notifOpen && (
-              <div className="card max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-16 sm:absolute sm:right-0 sm:top-12 sm:w-72 p-3 space-y-2 z-50">
+              <div className="card max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-16 sm:absolute sm:right-0 sm:top-12 sm:w-80 p-3.5 space-y-2 z-50">
                 <Label>Notifications</Label>
                 {notifications.length === 0 ? (
                   <p className="text-xs text-[var(--ink-3)]">No notifications yet.</p>
@@ -546,7 +571,7 @@ export function AppShell({
                   notifications.slice(0, 5).map((n) => (
                     <div
                       key={n.id}
-                      className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper)] p-2 text-xs space-y-0.5"
+                      className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper)] p-2.5 text-xs space-y-0.5"
                     >
                       <p className="font-extrabold">{n.title}</p>
                       <p className="text-[var(--ink-2)]">{n.message}</p>
@@ -555,23 +580,23 @@ export function AppShell({
                 )}
               </div>
             )}
-            <ThemeToggle />
+            <ThemeToggle className="!h-9 sm:!h-10 !px-3 text-[13px]" />
             {pathname !== "/" && (
               <button
                 type="button"
                 onClick={() => void handleUniversalSignOut()}
-                className="btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs font-bold"
+                className="btn press !h-9 sm:!h-10 !px-2.5 sm:!px-3 text-[13px] font-bold"
                 title="Sign Out"
                 aria-label="Sign Out"
               >
-                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                <LogOut className="h-4 w-4 shrink-0" />
                 <span className="hidden lg:inline">Sign Out</span>
               </button>
             )}
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-4 lg:p-5 max-w-[1440px] w-full mx-auto min-w-0">
+        <main className="flex-1 p-3 sm:p-4 lg:p-5 max-w-[1480px] w-full mx-auto min-w-0">
           {children}
         </main>
       </div>
@@ -620,6 +645,65 @@ export function AppShell({
                 }
               }}
             />
+          </div>
+        </div>
+      )}
+
+      {helpModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Contact RoleLoop Support"
+          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setHelpModalOpen(false);
+          }}
+        >
+          <div className="relative w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--paper-2)] px-4 sm:px-6 py-4">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-2 font-mono text-[11px] font-black uppercase tracking-wider text-emerald-700">
+                  <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                  Support Desk
+                </span>
+                <h2 className="text-lg sm:text-xl font-extrabold text-[var(--ink)] tracking-tight">
+                  Contact RoleLoop Support
+                </h2>
+                <p className="text-xs text-[var(--ink-2)] flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>Questions, bug reports, or college billing? Email</span>
+                  <a
+                    href="mailto:support@roleloop.in"
+                    className="inline-flex items-center gap-1 font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)]"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0" />
+                    support@roleloop.in
+                  </a>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHelpModalOpen(false)}
+                className="btn-ghost !p-2 shrink-0"
+                aria-label="Close contact support modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 max-h-[75dvh] overflow-y-auto rl-sidebar-scroll space-y-4">
+              <ContactFormClient />
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--ink-3)]">
+                <span>Usually responds within 1 business day.</span>
+                <Link
+                  href="/contact"
+                  onClick={() => setHelpModalOpen(false)}
+                  className="inline-flex items-center gap-1 font-bold text-[var(--ink)] hover:text-[var(--accent)] no-underline"
+                >
+                  Open full Contact page
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       )}

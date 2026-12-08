@@ -1425,14 +1425,14 @@ function LobbyPageContent() {
             {lobbyProLocked ? (
               <Link href="/pricing?upgrade=pro" className="inline-flex items-center gap-1 text-[var(--ink-2)] hover:text-[var(--ink)] underline">
                 <Lock className="h-3 w-3 text-[#b91c1c]" />
-                Jira · GitHub PRs · SQL Studio · API Tester (Unlock in Pro)
+                Sprint Board · PR Gate · SQL Studio · API Sandbox (Unlock in Pro)
               </Link>
             ) : (
               <>
-                <Link href="/tools?tool=jira" prefetch={false} className="hover:text-[var(--ink)] underline">Jira</Link>
-                <Link href="/tools?tool=github" prefetch={false} className="hover:text-[var(--ink)] underline">GitHub PRs</Link>
+                <Link href="/tools?tool=jira" prefetch={false} className="hover:text-[var(--ink)] underline">Sprint Board</Link>
+                <Link href="/tools?tool=github" prefetch={false} className="hover:text-[var(--ink)] underline">PR Gate</Link>
                 <Link href="/tools?tool=db" prefetch={false} className="hover:text-[var(--ink)] underline">SQL Studio</Link>
-                <Link href="/tools?tool=postman" prefetch={false} className="hover:text-[var(--ink)] underline">API Tester</Link>
+                <Link href="/tools?tool=postman" prefetch={false} className="hover:text-[var(--ink)] underline">API Sandbox</Link>
               </>
             )}
           </div>
@@ -1497,10 +1497,10 @@ function LobbyPageContent() {
               </p>
               <p className="text-xs text-[var(--ink-2)]">
                 {lobbyProLocked
-                  ? "Upgrade to Pro to unlock Jira, GitHub PRs, SQL Studio & automated quality audits."
+                  ? "Upgrade to Pro to unlock Sprint Board, PR Gate, SQL Studio & automated quality audits."
                   : lobbyStats?.qualityReport?.issues.length
                     ? `${lobbyStats.qualityReport.issues.length} item(s) to fix`
-                    : "Jira (Demo), GitHub PRs, SQL & CI checks."}
+                    : "Sprint Board, PR Gate, SQL & CI checks."}
               </p>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
@@ -1640,7 +1640,7 @@ function LobbyPageContent() {
                     </div>
                     <h3 className="text-base font-extrabold">{g.name}</h3>
                     <p className="text-xs text-[var(--ink-2)]">
-                      Collaborate inside real Jira tickets, GitHub PR reviews, live SQL sandboxes &amp; automated Quality Gates.
+                      Collaborate inside Sprint Board tickets, PR reviews, live SQL sandboxes &amp; automated Quality Gates.
                     </p>
                     <div className="flex gap-2">
                       <Link
@@ -1668,19 +1668,19 @@ function LobbyPageContent() {
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
                       <p className="font-extrabold">1. Plan &amp; Design</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">BA specs, Jira rules &amp; Figma layouts</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">BA specs, Sprint rules &amp; UI specs</p>
                     </div>
                     <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
                       <p className="font-extrabold">2. Build &amp; PRs</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">Code solution, GitHub diffs &amp; API tests</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">Code solution, PR diffs &amp; API tests</p>
                     </div>
                     <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
                       <p className="font-extrabold">3. Quality &amp; QA</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">Security scans, edge cases &amp; Playwright</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">Security scans, edge cases &amp; E2E</p>
                     </div>
                     <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
                       <p className="font-extrabold">4. Live Proof</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">Sentry checks &amp; recruiter-ready portfolio</p>
+                      <p className="text-[11px] text-[var(--ink-2)]">Error checks &amp; recruiter-ready portfolio</p>
                     </div>
                   </div>
                 </div>
@@ -1771,7 +1771,7 @@ function LobbyPageContent() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="repo-url">Starter GitHub Repo</Label>
+                <Label htmlFor="repo-url">Starter Repository URL</Label>
                 <Input
                   id="repo-url"
                   value={repoUrl}
@@ -1824,12 +1824,12 @@ function LobbyPageContent() {
                 </div>
                 <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
                   {lobbyStats?.coreLearning ??
-                    "Execute real engineering tickets step by step across Jira, GitHub PRs, SQL Studio, and Code Audit & CI checks."}
+                    "Execute real engineering tickets step by step across Sprint Board, PR Gate, SQL Studio, and Code Audit & CI checks."}
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
                   <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
                     <p className="font-extrabold">1. Plan &amp; Spec</p>
-                    <p className="text-[11px] text-[var(--ink-2)]">Jira &amp; Figma Demo</p>
+                    <p className="text-[11px] text-[var(--ink-2)]">Sprint &amp; UI Specs</p>
                   </div>
                   <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
                     <p className="font-extrabold">2. Build &amp; PRs</p>
@@ -1883,7 +1883,7 @@ function LobbyPageContent() {
                     className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
                   >
                     <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
-                      Jira (Demo)
+                      Sprint Board
                       {lobbyProLocked && <Lock className="h-3 w-3" />}
                     </span>
                     <span className="font-extrabold text-[var(--ink)]">
@@ -1895,7 +1895,7 @@ function LobbyPageContent() {
                     className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
                   >
                     <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
-                      GitHub PRs
+                      PR Gate
                       {lobbyProLocked && <Lock className="h-3 w-3" />}
                     </span>
                     <span className="font-extrabold text-[var(--ink)]">
@@ -1967,7 +1967,7 @@ function LobbyPageContent() {
                   : "Rotate across 14 real IT jobs — one project & sprint at a time"}
               </h2>
               <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                Practice inside Jira, GitHub PRs, SQL Studio, Figma &amp; Sentry, verify solutions with real tests, and build recruiter proof automatically.
+                Practice inside Sprint Board, PR Gate, SQL Studio, UI Specs &amp; Error Monitor, verify solutions with real tests, and build recruiter proof automatically.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
   Award,
   BookOpen,
@@ -10,19 +11,23 @@ import {
   CheckCircle2,
   ChevronDown,
   Code2,
+  Cpu,
   Database,
+  FileCode2,
   GitBranch,
   GraduationCap,
   Layers,
+  Lock,
   Menu,
   Play,
   ShieldCheck,
   Sparkles,
   Terminal,
+  Users,
   Wrench,
   X,
 } from "lucide-react";
-import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
+import { RoleLoopBrand, RoleLoopLogo } from "../roleloop/RoleLoopLogo";
 import { Button, Label, Mark, ThemeToggle } from "../roleloop/ui";
 
 export interface OpenAuthModalOptions {
@@ -47,13 +52,14 @@ const SHOWCASE_TABS = [
     hintTitle: "Super Hint · Edge Guard Verification",
     hintPrompt:
       "Reject zero, negative, or non-integer item quantities with HTTP 400 before reserving stock.",
+    chips: ["@spec.md", "@checkout.ts"],
     codeLines: [
       { n: 1, text: "export async function reserveStock(sku: string, qty: number) {" },
       { n: 2, text: "  if (!Number.isInteger(qty) || qty <= 0) {", highlight: true },
       { n: 3, text: '    return { status: 400, error: "Quantity must be >= 1" };', highlight: true },
       { n: 4, text: "  }" },
       { n: 5, text: "  const updated = await db.decrementAvailable(sku, qty);" },
-      { n: 6, text: "  if (!updated) return { status: 409, error: \"Out of stock\" };" },
+      { n: 6, text: '  if (!updated) return { status: 409, error: "Out of stock" };' },
       { n: 7, text: "  return { status: 200, ok: true, reserved: qty };" },
       { n: 8, text: "}" },
     ],
@@ -71,12 +77,13 @@ const SHOWCASE_TABS = [
     hintTitle: "Code Audit & CI Gate Summary",
     hintPrompt:
       "Every pull request passes automated security checks, boundary tests, and maintainability rules before merging.",
+    chips: ["@ci-gate.yml", "@audit.json"],
     codeLines: [
       { n: 1, text: "✓ Security Grade: A  (0 SQLi / IDOR / XSS findings)" },
       { n: 2, text: "✓ Reliability Grade: A  (Unhandled exceptions: 0)" },
       { n: 3, text: "✓ Unit + Edge Coverage: 94% across changed files", highlight: true },
       { n: 4, text: "✓ Branch Guard: feat/rl-104-stock-guard -> main" },
-      { n: 5, text: "✓ PR Checklist: Jira (Demo) + Sentry Trace linked", highlight: true },
+      { n: 5, text: "✓ PR Checklist: Sprint Board + Error Trace linked", highlight: true },
       { n: 6, text: "✓ Recruiter Portfolio Sync: Verified artifact hashed" },
     ],
     checks: [
@@ -93,6 +100,7 @@ const SHOWCASE_TABS = [
     hintTitle: "Row-Lock Execution Preview",
     hintPrompt:
       "Prevent double-spending during flash sales using row locks inside an atomic PostgreSQL transaction.",
+    chips: ["@schema.sql", "@012_reserve.sql"],
     codeLines: [
       { n: 1, text: "BEGIN;" },
       { n: 2, text: "SELECT id, stock FROM products WHERE id = $1 FOR UPDATE;", highlight: true },
@@ -142,9 +150,9 @@ const TRACK_PREVIEWS = [
     label: "React & UI",
     title: "Semantic HTML, Responsive CSS & Accessible React Components",
     summary:
-      "Inspect live DOM previews, eliminate horizontal phone overflow, prevent double-submit bugs, and match Figma (Demo) spacing specs.",
+      "Inspect live DOM previews, eliminate horizontal phone overflow, prevent double-submit bugs, and match UI spacing specs precisely.",
     projectExample: "MediBook Health · Mobile Appointment Slot & Error Banner UI",
-    skills: ["375px Mobile Polish", "Loading & Error States", "XSS Safe JSX", "Playwright QA"],
+    skills: ["375px Mobile Polish", "Loading & Error States", "XSS Safe JSX", "UI Regression QA"],
   },
   {
     id: "sysdesign",
@@ -158,13 +166,47 @@ const TRACK_PREVIEWS = [
   {
     id: "qa",
     label: "Security & QA",
-    title: "Code Audit, Spot-the-Bug PRs & Automated E2E Regression",
+    title: "Code Audit, Spot-the-Bug PRs & Automated Regression",
     summary:
-      "Catch IDOR leaks, broken object auth, timezone edge bugs, and missing input bounds inside realistic GitHub pull request diffs.",
+      "Catch IDOR leaks, broken object auth, timezone edge bugs, and missing input bounds inside realistic pull request diffs.",
     projectExample: "TenantLock RLS · Cross-Tenant Data Isolation Suite",
-    skills: ["IDOR & CSRF Guards", "Spot-2-Bugs PRs", "CI Pipeline Gates", "Playwright Specs"],
+    skills: ["IDOR & CSRF Guards", "Spot-2-Bugs PRs", "CI Pipeline Gates", "Automated E2E Specs"],
   },
 ] as const;
+
+const MARQUEE_ITEMS = [
+  { role: "Backend APIs", stack: "Node · Java · REST" },
+  { role: "PostgreSQL DBA", stack: "Locks · Indexes · ACID" },
+  { role: "Frontend UI", stack: "React · Accessibility · CSS" },
+  { role: "Security Audit", stack: "OWASP · IDOR · CSRF" },
+  { role: "QA Automation", stack: "Edge Cases · Regression" },
+  { role: "System Design", stack: "Queues · Cache · Scale" },
+  { role: "Python & AI", stack: "WASM Runtime · Eval" },
+  { role: "SRE Telemetry", stack: "Logs · Latency · Alerts" },
+  { role: "Product Spec", stack: "Acceptance Criteria" },
+  { role: "Release Lead", stack: "PR Gate · Versioning" },
+] as const;
+
+const ROLE_CONTEXT_PILLS = [
+  { id: "be", label: "Backend API", deliverable: "Validates inputs, idempotency & transaction safety." },
+  { id: "fe", label: "Frontend UI", deliverable: "Handles loading states, validation & mobile polish." },
+  { id: "sql", label: "SQL DBA", deliverable: "Writes atomic migrations, joins & index tuning." },
+  { id: "sec", label: "Security", deliverable: "Patches auth bypasses, XSS & injection boundaries." },
+  { id: "qa", label: "QA Engineer", deliverable: "Automates boundary tests & regression coverage." },
+  { id: "sre", label: "SRE & Ops", deliverable: "Inspects error traces, healthchecks & latency spikes." },
+  { id: "po", label: "Product Spec", deliverable: "Defines acceptance criteria & sprint scope." },
+] as const;
+
+function FlipNavLabel({ text }: { text: string }) {
+  return (
+    <span className="rl-nav-flip">
+      <span className="rl-nav-flip-inner">
+        <span>{text}</span>
+        <span aria-hidden="true">{text}</span>
+      </span>
+    </span>
+  );
+}
 
 export function LaunchExperience({
   onOpenAuth,
@@ -173,8 +215,12 @@ export function LaunchExperience({
 }: LaunchExperienceProps) {
   const [openMenu, setOpenMenu] = useState<"platform" | "resources" | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeShowcaseId, setActiveShowcaseId] = useState<(typeof SHOWCASE_TABS)[number]["id"]>("api");
-  const [activeTrackId, setActiveTrackId] = useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
+  const [activeShowcaseId, setActiveShowcaseId] =
+    useState<(typeof SHOWCASE_TABS)[number]["id"]>("api");
+  const [activeTrackId, setActiveTrackId] =
+    useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
+  const [activeRolePillId, setActiveRolePillId] =
+    useState<(typeof ROLE_CONTEXT_PILLS)[number]["id"]>("be");
   const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -197,6 +243,29 @@ export function LaunchExperience({
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>(".rl-reveal"));
+    if (nodes.length === 0) return;
+    if (typeof IntersectionObserver === "undefined") {
+      nodes.forEach((n) => n.classList.add("rl-reveal-in"));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("rl-reveal-in");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
+    );
+    nodes.forEach((n) => observer.observe(n));
+    return () => observer.disconnect();
+  }, []);
+
   function jumpToSection(id: string) {
     setOpenMenu(null);
     setMobileMenuOpen(false);
@@ -210,28 +279,30 @@ export function LaunchExperience({
     SHOWCASE_TABS.find((t) => t.id === activeShowcaseId) ?? SHOWCASE_TABS[0];
   const currentTrack =
     TRACK_PREVIEWS.find((t) => t.id === activeTrackId) ?? TRACK_PREVIEWS[0];
+  const currentRolePill =
+    ROLE_CONTEXT_PILLS.find((r) => r.id === activeRolePillId) ?? ROLE_CONTEXT_PILLS[0];
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
-      {/* Sticky Minimal Architectural Launch Navbar */}
+      {/* Sticky Enlarged Architectural Launch Navbar (72px height, wide container) */}
       <header
         ref={navRef}
-        className="sticky top-0 z-40 w-full border-b border-[var(--line-mid)] bg-[var(--surface)]/88 backdrop-blur-md pt-[env(safe-area-inset-top)]"
+        className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)]/92 backdrop-blur-md pt-[env(safe-area-inset-top)]"
       >
-        <div className="max-w-7xl mx-auto w-full h-[60px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-3 relative">
-          {/* Brand Logo */}
+        <div className="max-w-[1440px] mx-auto w-full h-[70px] sm:h-[74px] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 relative">
+          {/* Brand Logo (~18% enlarged) */}
           <Link
             href="/"
             className="flex items-center no-underline shrink-0"
             aria-label="RoleLoop Home"
           >
-            <RoleLoopBrand size={26} />
+            <RoleLoopBrand size={32} />
           </Link>
 
-          {/* Center Navigation Pill Capsule: Platform · Resources · Pricing */}
+          {/* Center Navigation Pill Capsule (+15-20% size & hover micro-motion) */}
           <nav
             aria-label="Primary launch navigation"
-            className="hidden md:flex items-center gap-0.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)]/90 p-1 text-xs font-extrabold shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+            className="hidden md:flex items-center gap-1 rounded-full border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1.5 text-sm font-extrabold shadow-[var(--sh-sm)]"
           >
             {/* Platform Dropdown Trigger */}
             <div className="relative">
@@ -241,87 +312,105 @@ export function LaunchExperience({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === "platform" ? null : "platform"))
                 }
-                className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 transition-colors ${
                   openMenu === "platform"
                     ? "bg-[var(--surface)] border border-[var(--ink)] shadow-[var(--sh-sm)] text-[var(--ink)]"
-                    : "border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/70"
+                    : "border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/80"
                 }`}
               >
-                Platform
+                <FlipNavLabel text="Platform" />
                 <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${
+                  className={`h-4 w-4 transition-transform duration-150 ${
                     openMenu === "platform" ? "rotate-180" : ""
                   }`}
                 />
               </button>
 
               {openMenu === "platform" && (
-                <div className="absolute left-0 top-[calc(100%+10px)] w-[360px] rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-2.5 shadow-[var(--sh-lg)] z-50 space-y-1">
-                  {[
-                    {
-                      icon: Layers,
-                      title: "14-Role Engineering Simulator",
-                      desc: "Rotate from Business Analyst specs to SRE deployment",
-                      action: () => jumpToSection("workflow"),
-                    },
-                    {
-                      icon: Code2,
-                      title: "100 Real-World Projects",
-                      desc: "FinTech, E-Commerce, AI & distributed scale workflows",
-                      action: () => jumpToSection("projects"),
-                    },
-                    {
-                      icon: Wrench,
-                      title: "Company Tools Lab",
-                      desc: "Jira (Demo), GitHub PRs, SQL Studio, API Tester & Figma",
-                      action: () => {
-                        setActiveShowcaseId("sql");
-                        jumpToSection("showcase");
+                <div className="rl-dropdown-enter absolute left-0 top-[calc(100%+12px)] w-[430px] rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-3.5 shadow-[var(--sh-lg)] z-50 space-y-2">
+                  <div className="flex items-center justify-between px-2 pb-1.5 border-b border-[var(--line-soft)]">
+                    <span className="font-mono text-[11px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                      Inside RoleLoop Platform
+                    </span>
+                    <Mark color="yellow" className="!text-[10px] !py-0.5">
+                      Browser IDE Ready
+                    </Mark>
+                  </div>
+                  <div className="space-y-1">
+                    {[
+                      {
+                        icon: Layers,
+                        color: "var(--yellow)",
+                        title: "14-Role Engineering Simulator",
+                        desc: "Rotate from Product Spec & UI to APIs, QA, and SRE",
+                        action: () => jumpToSection("workflow"),
                       },
-                    },
-                    {
-                      icon: ShieldCheck,
-                      title: "Code Audit & CI Gate",
-                      desc: "Automated security checks, coverage scans & 40 exams",
-                      action: () => {
-                        setActiveShowcaseId("audit");
-                        jumpToSection("showcase");
+                      {
+                        icon: Code2,
+                        color: "var(--mint)",
+                        title: "100 Real-World Projects",
+                        desc: "Commerce, FinTech ledger, Health & high-concurrency queues",
+                        action: () => jumpToSection("projects"),
                       },
-                    },
-                    {
-                      icon: BookOpen,
-                      title: "Visual Learning Studio",
-                      desc: "Interactive step-by-step Java, Python, SQL & UI tracks",
-                      action: () => jumpToSection("tracks"),
-                    },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.title}
-                        type="button"
-                        onClick={item.action}
-                        className="w-full text-left flex items-start gap-3 rounded-[var(--r)] p-2.5 hover:bg-[var(--paper-2)] transition-colors"
-                      >
-                        <span className="h-8 w-8 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper)] flex items-center justify-center shrink-0">
-                          <Icon className="h-4 w-4 text-[var(--ink)]" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-xs font-extrabold text-[var(--ink)]">
-                            {item.title}
+                      {
+                        icon: Wrench,
+                        color: "var(--lavender)",
+                        title: "RoleLoop Tools Lab",
+                        desc: "Sprint Board, PR Gate, SQL Studio, API Sandbox & Error Monitor",
+                        action: () => {
+                          setActiveShowcaseId("sql");
+                          jumpToSection("showcase");
+                        },
+                      },
+                      {
+                        icon: ShieldCheck,
+                        color: "var(--acid)",
+                        title: "Code Audit & CI Gate",
+                        desc: "Automated security scans, anti-paste verification & 40 exams",
+                        action: () => {
+                          setActiveShowcaseId("audit");
+                          jumpToSection("showcase");
+                        },
+                      },
+                      {
+                        icon: BookOpen,
+                        color: "var(--pink)",
+                        title: "Visual Learning Studio",
+                        desc: "Interactive step-by-step Java, Python, SQL & UI tracks",
+                        action: () => jumpToSection("tracks"),
+                      },
+                    ].map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.title}
+                          type="button"
+                          onClick={item.action}
+                          className="press w-full text-left flex items-start gap-3 rounded-[var(--r)] p-2.5 border border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors"
+                        >
+                          <span
+                            className="h-9 w-9 rounded-[var(--r-sm)] border-2 border-[var(--ink)] flex items-center justify-center shrink-0 text-[#111]"
+                            style={{ backgroundColor: item.color }}
+                          >
+                            <Icon className="h-4.5 w-4.5" />
                           </span>
-                          <span className="block text-[11px] font-medium text-[var(--ink-2)] leading-snug">
-                            {item.desc}
+                          <span className="min-w-0">
+                            <span className="block text-[13px] font-extrabold text-[var(--ink)]">
+                              {item.title}
+                            </span>
+                            <span className="block text-xs font-medium text-[var(--ink-2)] leading-snug">
+                              {item.desc}
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Resources 2-Column Dropdown Trigger */}
+            {/* Resources 2-Column Dropdown Trigger with Visual Preview Cards */}
             <div className="relative">
               <button
                 type="button"
@@ -329,35 +418,39 @@ export function LaunchExperience({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === "resources" ? null : "resources"))
                 }
-                className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 transition-colors ${
                   openMenu === "resources"
-                    ? "bg-[var(--paper)] border-2 border-[var(--ink)] shadow-[var(--sh-sm)]"
-                    : "hover:bg-[var(--paper-2)] border-2 border-transparent"
+                    ? "bg-[var(--surface)] border border-[var(--ink)] shadow-[var(--sh-sm)] text-[var(--ink)]"
+                    : "border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/80"
                 }`}
               >
-                Resources
+                <FlipNavLabel text="Resources" />
                 <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${
+                  className={`h-4 w-4 transition-transform duration-150 ${
                     openMenu === "resources" ? "rotate-180" : ""
                   }`}
                 />
               </button>
 
               {openMenu === "resources" && (
-                <div className="absolute left-0 top-[calc(100%+10px)] w-[540px] rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-lg)] z-50 grid grid-cols-12 gap-4">
-                  <div className="col-span-6 space-y-2 border-r border-[var(--line-soft)] pr-3">
-                    <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                <div className="rl-dropdown-enter absolute left-0 top-[calc(100%+12px)] w-[580px] rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-lg)] z-50 grid grid-cols-12 gap-4">
+                  <div className="col-span-7 space-y-2 border-r border-[var(--line-soft)] pr-4">
+                    <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
                       Explore Live Work
                     </p>
                     <Link
                       href="/portfolio/priya_strict"
                       onClick={() => setOpenMenu(null)}
-                      className="flex items-start gap-2.5 rounded-[var(--r)] p-2 hover:bg-[var(--paper-2)] no-underline text-[var(--ink)]"
+                      className="press flex items-start gap-3 rounded-[var(--r)] border border-transparent hover:border-[var(--ink)] p-2.5 hover:bg-[var(--paper-2)] no-underline text-[var(--ink)] transition-colors"
                     >
-                      <Award className="h-4 w-4 shrink-0 mt-0.5 text-[var(--accent)]" />
+                      <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] flex items-center justify-center shrink-0">
+                        <Award className="h-4 w-4 text-[#111]" />
+                      </span>
                       <span>
-                        <span className="block text-xs font-extrabold">Sample Student Portfolio</span>
-                        <span className="block text-[11px] font-medium text-[var(--ink-2)]">
+                        <span className="block text-[13px] font-extrabold">
+                          Sample Student Portfolio
+                        </span>
+                        <span className="block text-xs font-medium text-[var(--ink-2)]">
                           Inspect verified PRs &amp; ATS resume bullets
                         </span>
                       </span>
@@ -365,12 +458,16 @@ export function LaunchExperience({
                     <Link
                       href="/recruiter/VIT-2026"
                       onClick={() => setOpenMenu(null)}
-                      className="flex items-start gap-2.5 rounded-[var(--r)] p-2 hover:bg-[var(--paper-2)] no-underline text-[var(--ink)]"
+                      className="press flex items-start gap-3 rounded-[var(--r)] border border-transparent hover:border-[var(--ink)] p-2.5 hover:bg-[var(--paper-2)] no-underline text-[var(--ink)] transition-colors"
                     >
-                      <Building2 className="h-4 w-4 shrink-0 mt-0.5 text-[var(--accent)]" />
+                      <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--blue)] flex items-center justify-center shrink-0">
+                        <Building2 className="h-4 w-4 text-[#111]" />
+                      </span>
                       <span>
-                        <span className="block text-xs font-extrabold">Recruiter Shortlist Portal</span>
-                        <span className="block text-[11px] font-medium text-[var(--ink-2)]">
+                        <span className="block text-[13px] font-extrabold">
+                          Recruiter Shortlist Portal
+                        </span>
+                        <span className="block text-xs font-medium text-[var(--ink-2)]">
                           Rank campus cohorts by real JD fit &amp; scores
                         </span>
                       </span>
@@ -381,46 +478,52 @@ export function LaunchExperience({
                         setOpenMenu(null);
                         onOpenAuth({ portal: "student", studentTab: "login", openDemo: true });
                       }}
-                      className="w-full text-left flex items-start gap-2.5 rounded-[var(--r)] p-2 hover:bg-[var(--paper-2)]"
+                      className="press w-full text-left flex items-start gap-3 rounded-[var(--r)] border border-transparent hover:border-[var(--ink)] p-2.5 hover:bg-[var(--paper-2)] transition-colors"
                     >
-                      <Play className="h-4 w-4 shrink-0 mt-0.5 text-[var(--success)]" />
+                      <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-center shrink-0">
+                        <Play className="h-4 w-4 text-[#111]" />
+                      </span>
                       <span>
-                        <span className="block text-xs font-extrabold">Interactive Demo Access</span>
-                        <span className="block text-[11px] font-medium text-[var(--ink-2)]">
+                        <span className="block text-[13px] font-extrabold">
+                          Interactive Demo Access
+                        </span>
+                        <span className="block text-xs font-medium text-[var(--ink-2)]">
                           Preview full workspace with evaluator key
                         </span>
                       </span>
                     </button>
                   </div>
 
-                  <div className="col-span-6 space-y-1.5">
-                    <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] px-1">
+                  <div className="col-span-5 space-y-2">
+                    <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] px-1">
                       Curriculum Tracks
                     </p>
-                    {TRACK_PREVIEWS.map((track) => (
-                      <button
-                        key={track.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveTrackId(track.id);
-                          jumpToSection("tracks");
-                        }}
-                        className="w-full text-left rounded-[var(--r-sm)] px-2 py-1.5 text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors"
-                      >
-                        {track.label}
-                      </button>
-                    ))}
+                    <div className="space-y-1">
+                      {TRACK_PREVIEWS.map((track) => (
+                        <button
+                          key={track.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTrackId(track.id);
+                            jumpToSection("tracks");
+                          }}
+                          className="w-full text-left rounded-[var(--r-sm)] px-2.5 py-1.5 text-[12.5px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors"
+                        >
+                          {track.label}
+                        </button>
+                      ))}
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
                         setOpenMenu(null);
                         onOpenAuth({ portal: "institute", instituteTab: "apply" });
                       }}
-                      className="w-full text-left rounded-[var(--r-sm)] px-2 py-1.5 text-xs font-extrabold text-[var(--accent)] hover:bg-[var(--paper-2)]"
+                      className="w-full text-left rounded-[var(--r-sm)] px-2.5 py-1.5 text-[12.5px] font-extrabold text-[var(--accent)] hover:bg-[var(--paper-2)]"
                     >
                       Campus Pilot Licensing &rarr;
                     </button>
-                    <div className="pt-2 mt-2 border-t border-[var(--line-soft)] flex flex-wrap gap-x-3 gap-y-1 px-2 text-[11px] font-bold">
+                    <div className="pt-2 mt-1 border-t border-[var(--line-soft)] flex flex-wrap gap-x-3 gap-y-1 px-2 text-[11.5px] font-bold">
                       <Link href="/about" onClick={() => setOpenMenu(null)} className="text-[var(--ink-2)] hover:text-[var(--ink)]">
                         About
                       </Link>
@@ -442,58 +545,58 @@ export function LaunchExperience({
               )}
             </div>
 
-            {/* Pricing Modal Trigger (No Direct Price Numbers Shown Outside) */}
+            {/* Pricing Modal Trigger */}
             <button
               type="button"
               onClick={() => {
                 setOpenMenu(null);
                 onOpenPricing();
               }}
-              className="rounded-full px-3.5 py-1.5 border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/70 transition-all"
+              className="inline-flex items-center rounded-full px-4 py-2 border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/80 transition-colors"
             >
-              Pricing
+              <FlipNavLabel text="Pricing" />
             </button>
           </nav>
 
-          {/* Right Action Cluster: Single Clean Sign In + Theme Toggle */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Action Cluster (~18% enlarged) */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <Button
               type="button"
               variant="primary"
-              size="sm"
+              size="md"
               onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
-              className="!h-9 px-4 text-xs !rounded-full"
+              className="!h-10 sm:!h-11 px-5 text-sm !rounded-full"
             >
               Sign In
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-4 w-4" />
             </Button>
-            <ThemeToggle className="!h-9 !rounded-full" />
+            <ThemeToggle className="!h-10 sm:!h-11 !px-3.5 text-sm !rounded-full" />
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="btn press md:hidden !h-9 !w-9 !p-0 !rounded-full"
+              className="btn press md:hidden !h-10 !w-10 !p-0 !rounded-full"
             >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
         {/* Mobile Drawer Menu (< 768px) */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t-2 border-[var(--ink)] bg-[var(--canvas)] px-4 py-3 space-y-2">
-            <div className="grid grid-cols-2 gap-2">
+          <div className="md:hidden border-t-2 border-[var(--ink)] bg-[var(--canvas)] px-4 py-3.5 space-y-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => jumpToSection("workflow")}
-                className="btn press !h-9 text-xs justify-center"
+                className="btn press !h-10 text-sm justify-center"
               >
                 Platform
               </button>
               <button
                 type="button"
                 onClick={() => jumpToSection("tracks")}
-                className="btn press !h-9 text-xs justify-center"
+                className="btn press !h-10 text-sm justify-center"
               >
                 Tracks &amp; Docs
               </button>
@@ -503,9 +606,9 @@ export function LaunchExperience({
                   setMobileMenuOpen(false);
                   onOpenPricing();
                 }}
-                className="btn press !h-9 text-xs justify-center"
+                className="btn press !h-10 text-sm justify-center"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="h-4 w-4" />
                 Pricing
               </button>
               <button
@@ -514,7 +617,7 @@ export function LaunchExperience({
                   setMobileMenuOpen(false);
                   onOpenAuth({ portal: "student", studentTab: "login" });
                 }}
-                className="btn press !h-9 text-xs justify-center"
+                className="btn press !h-10 text-sm justify-center"
               >
                 Sign In
               </button>
@@ -525,7 +628,7 @@ export function LaunchExperience({
                 setMobileMenuOpen(false);
                 onOpenAuth({ portal: "student", studentTab: "login", openDemo: true });
               }}
-              className="btn press btn-accent-yellow w-full !h-9 text-xs justify-center"
+              className="btn press btn-accent-yellow w-full !h-10 text-sm justify-center"
             >
               Try Interactive Demo
             </button>
@@ -534,10 +637,10 @@ export function LaunchExperience({
       </header>
 
       <main className="flex-1 w-full">
-        {/* Session Notice Banner when redirected by Middleware */}
+        {/* Session Notice Banner */}
         {sessionNotice && (
-          <div className="max-w-5xl mx-auto px-4 pt-4">
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-[#111] shadow-[var(--sh-sm)]">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold text-[#111] shadow-[var(--sh-sm)]">
               <span>
                 {sessionNotice === "session_expired"
                   ? "Session Expired — You were logged out after 5 minutes of inactivity. Sign in again to continue."
@@ -554,205 +657,243 @@ export function LaunchExperience({
           </div>
         )}
 
-        {/* Section 1: Architectural Hero + Attached 3-Tab Product Showcase */}
+        {/* Section 1: Wide Edge-to-Edge Split Hero + Live Animated RoleLoop Workbench */}
         <section className="relative border-b-2 border-[var(--ink)] bg-[var(--paper)]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-12 sm:pb-16">
-            {/* Hero Framing Header with Architectural Corner Brackets */}
-            <div className="relative rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)]/75 px-5 sm:px-10 py-8 sm:py-11 text-center space-y-5">
-              {/* Subtle Corner Registration Marks (Architectural geometric cue in RoleLoop ink) */}
-              <span
-                aria-hidden="true"
-                className="hidden sm:block absolute -top-2 -left-2 font-mono text-sm font-bold text-[var(--ink-3)] select-none"
-              >
-                +
-              </span>
-              <span
-                aria-hidden="true"
-                className="hidden sm:block absolute -top-2 -right-2 font-mono text-sm font-bold text-[var(--ink-3)] select-none"
-              >
-                +
-              </span>
-
-              <div className="flex justify-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-[var(--line-mid)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#111]">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 pb-12 sm:pb-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+              {/* Left Column: High-Impact Editorial Pitch & CTAs */}
+              <div className="lg:col-span-5 space-y-5 text-left">
+                <div className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3.5 py-1.5 font-mono text-[11px] font-black uppercase tracking-wider text-[#111] shadow-[var(--sh-sm)]">
+                  <Sparkles className="h-3.5 w-3.5" />
                   Simulated Engineering Workplace · 14 Roles
-                </span>
-              </div>
+                </div>
 
-              <h1 className="display text-3xl sm:text-5xl lg:text-[54px] leading-[1.06] tracking-tight max-w-3xl mx-auto">
-                Real Company Workflow.
-                <span className="block text-[var(--ink-3)] mt-1">Zero Toy Clones.</span>
-              </h1>
+                <h1 className="display text-4xl sm:text-5xl lg:text-[56px] leading-[1.04] tracking-tight text-[var(--ink)]">
+                  Real Company Workflow.
+                  <span className="block text-[var(--ink-3)] mt-1.5">
+                    Zero Toy Clones.
+                  </span>
+                </h1>
 
-              <p className="max-w-2xl mx-auto text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed">
-                Start from zero and master real software delivery through interactive visual lessons, pull requests, SQL sandboxes, and automated code audits.
-              </p>
+                <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-xl">
+                  Start from zero and master real software delivery inside a zero-install browser IDE—pull requests, SQL sandboxes, automated code audits, and verified portfolio proof.
+                </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenAuth({ portal: "student", studentTab: "login", openDemo: true })
-                  }
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--accent)] px-2 py-2"
-                >
-                  <Play className="h-3.5 w-3.5 shrink-0" />
-                  Try Interactive Demo
-                </button>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button
+                    type="button"
+                    variant="accent"
+                    accentColor="blue"
+                    size="lg"
+                    onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
+                    className="!h-12 px-6 text-sm sm:text-base"
+                  >
+                    Get Started
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
 
-                <Button
-                  type="button"
-                  variant="accent"
-                  accentColor="blue"
-                  size="lg"
-                  onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                >
-                  Get Started
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={() => onOpenAuth({ portal: "institute", instituteTab: "login" })}
+                    className="!h-12 px-5 text-sm"
+                  >
+                    <Building2 className="h-4 w-4" />
+                    Institute Portal
+                  </Button>
 
-                <Button
-                  type="button"
-                  size="md"
-                  onClick={() => onOpenAuth({ portal: "institute", instituteTab: "login" })}
-                >
-                  <Building2 className="h-3.5 w-3.5" />
-                  Institute Portal
-                </Button>
-              </div>
-            </div>
-
-            {/* 3-Tab Live RoleLoop Product Window */}
-            <div id="showcase" className="mt-8 sm:mt-10 space-y-3 scroll-mt-20">
-              <div
-                role="tablist"
-                aria-label="RoleLoop live workflow demonstrations"
-                className="flex flex-wrap items-center justify-center gap-2"
-              >
-                {SHOWCASE_TABS.map((tab) => {
-                  const selected = tab.id === currentShowcase.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      role="tab"
-                      type="button"
-                      aria-selected={selected}
-                      onClick={() => setActiveShowcaseId(tab.id)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-all border-2 ${
-                        selected
-                          ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
-                          : "border-transparent bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--line-mid)]"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Framed Browser/IDE Window */}
-              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] overflow-hidden">
-                {/* Window Chrome */}
-                <div className="border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[var(--coral)] border border-[var(--ink)]" />
-                      <span className="h-2.5 w-2.5 rounded-full bg-[var(--yellow)] border border-[var(--ink)]" />
-                      <span className="h-2.5 w-2.5 rounded-full bg-[var(--mint)] border border-[var(--ink)]" />
-                    </span>
-                    <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] truncate ml-2">
-                      {currentShowcase.filePath}
-                    </span>
-                    <Mark color="surface" className="hidden sm:inline-flex !text-[10px]">
-                      {currentShowcase.badge}
-                    </Mark>
-                  </div>
                   <button
                     type="button"
                     onClick={() =>
                       onOpenAuth({ portal: "student", studentTab: "login", openDemo: true })
                     }
-                    className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[var(--accent)] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--accent)] px-2 py-2"
                   >
-                    Open Live Workspace
-                    <ArrowRight className="h-3 w-3" />
+                    <Play className="h-4 w-4 shrink-0" />
+                    Try Interactive Demo
                   </button>
                 </div>
 
-                {/* Split Showcase Body */}
-                <div className="grid grid-cols-1 lg:grid-cols-12">
-                  {/* Left: Crisp Code & Execution Buffer */}
-                  <div className="lg:col-span-7 p-4 sm:p-5 bg-[#181817] text-[#f5f2ea] font-mono text-xs overflow-x-auto">
-                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 text-[10px] text-[#a9a397]">
-                      <span>ROLELOOP BROWSER SANDBOX</span>
-                      <span className="inline-flex items-center gap-1 text-[var(--acid)]">
-                        <Terminal className="h-3 w-3" />
-                        Verified Output
+                <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold text-[var(--ink-2)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
+                    Runs in browser on 4GB lab PCs
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-[var(--accent)]" />
+                    Anti-paste verified transcripts
+                  </span>
+                </div>
+              </div>
+
+              {/* Right Column: Live Interactive 3-Tab Showcase & Animated Pulse Bar */}
+              <div id="showcase" className="lg:col-span-7 space-y-3 scroll-mt-24">
+                <div
+                  role="tablist"
+                  aria-label="RoleLoop live workflow demonstrations"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {SHOWCASE_TABS.map((tab) => {
+                    const selected = tab.id === currentShowcase.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        role="tab"
+                        type="button"
+                        aria-selected={selected}
+                        onClick={() => setActiveShowcaseId(tab.id)}
+                        className={`rounded-full px-4 py-2 text-xs sm:text-[13px] font-extrabold transition-colors border-2 ${
+                          selected
+                            ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
+                            : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Framed Browser/IDE Window */}
+                <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] overflow-hidden">
+                  {/* Window Chrome */}
+                  <div className="border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
+                        <span className="h-3 w-3 rounded-full bg-[var(--coral)] border border-[var(--ink)]" />
+                        <span className="h-3 w-3 rounded-full bg-[var(--yellow)] border border-[var(--ink)]" />
+                        <span className="h-3 w-3 rounded-full bg-[var(--mint)] border border-[var(--ink)]" />
                       </span>
+                      <span className="font-mono text-xs font-bold text-[var(--ink-2)] truncate ml-2">
+                        {currentShowcase.filePath}
+                      </span>
+                      <Mark color="surface" className="hidden sm:inline-flex !text-[10.5px]">
+                        {currentShowcase.badge}
+                      </Mark>
                     </div>
-                    <div className="space-y-1">
-                      {currentShowcase.codeLines.map((line) => (
-                        <div
-                          key={line.n}
-                          className={`flex items-start gap-3 px-2 py-0.5 rounded ${
-                            "highlight" in line && line.highlight
-                              ? "bg-[#3554f5]/25 border-l-2 border-[#fadd7c]"
-                              : ""
-                          }`}
-                        >
-                          <span className="w-4 text-right text-[#7a746a] select-none shrink-0">
-                            {line.n}
-                          </span>
-                          <pre className="whitespace-pre text-[11px] sm:text-xs font-mono leading-relaxed">
-                            {line.text}
-                          </pre>
-                        </div>
-                      ))}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenAuth({ portal: "student", studentTab: "login", openDemo: true })
+                      }
+                      className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--accent)] hover:underline"
+                    >
+                      Open Live Workspace
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
                   </div>
 
-                  {/* Right: RoleLoop Tutor / Audit Output */}
-                  <div className="lg:col-span-5 p-4 sm:p-5 bg-[var(--paper-2)] border-t-2 lg:border-t-0 lg:border-l-2 border-[var(--ink)] flex flex-col justify-between gap-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <Label className="!text-[10px]">{currentShowcase.hintTitle}</Label>
-                        <Mark color="mint" className="!text-[10px]">
-                          All Checks Pass
-                        </Mark>
-                      </div>
-                      <p className="text-xs font-semibold text-[var(--ink-2)] leading-relaxed">
-                        {currentShowcase.hintPrompt}
-                      </p>
+                  {/* Context Chips Strip (@file tag pills in RoleLoop Mint) */}
+                  <div className="bg-[#20201e] px-4 py-2 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {currentShowcase.chips.map((chip) => (
+                        <span
+                          key={chip}
+                          className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--mint)] bg-[#142921] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--mint)]"
+                        >
+                          <FileCode2 className="h-3 w-3" />
+                          {chip}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold text-[var(--yellow)]">
+                      <Activity className="h-3.5 w-3.5" />
+                      Live Sandbox Ready
+                    </span>
+                  </div>
 
-                      <div className="space-y-2 pt-1">
-                        {currentShowcase.checks.map((chk) => (
+                  {/* Split Showcase Body */}
+                  <div className="grid grid-cols-1 xl:grid-cols-12">
+                    <div className="xl:col-span-7 p-4 sm:p-5 bg-[#181817] text-[#f5f2ea] font-mono text-xs overflow-x-auto">
+                      <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 text-[10.5px] text-[#a9a397]">
+                        <span>ROLELOOP BROWSER SANDBOX</span>
+                        <span className="inline-flex items-center gap-1 text-[var(--acid)]">
+                          <Terminal className="h-3.5 w-3.5" />
+                          Verified Output
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        {currentShowcase.codeLines.map((line) => (
                           <div
-                            key={chk.label}
-                            className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                            key={line.n}
+                            className={`flex items-start gap-3 px-2 py-0.5 rounded ${
+                              "highlight" in line && line.highlight
+                                ? "bg-[#3554f5]/25 border-l-2 border-[#fadd7c]"
+                                : ""
+                            }`}
                           >
-                            <span className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)]">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)] shrink-0" />
-                              {chk.label}
+                            <span className="w-4 text-right text-[#7a746a] select-none shrink-0">
+                              {line.n}
                             </span>
-                            <span className="font-mono text-[10px] font-bold text-[var(--ink-2)]">
-                              {chk.result}
-                            </span>
+                            <pre className="whitespace-pre text-[11.5px] sm:text-xs font-mono leading-relaxed">
+                              {line.text}
+                            </pre>
                           </div>
                         ))}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-[11px]">
-                      <span className="font-semibold text-[var(--ink-3)]">
-                        Synced to Verified Portfolio
-                      </span>
-                      <Link
-                        href="/portfolio/priya_strict"
-                        className="font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)]"
-                      >
-                        Inspect Sample Portfolio &rarr;
-                      </Link>
+                    <div className="xl:col-span-5 p-4 sm:p-5 bg-[var(--paper-2)] border-t-2 xl:border-t-0 xl:border-l-2 border-[var(--ink)] flex flex-col justify-between gap-4">
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label className="!text-[10.5px]">{currentShowcase.hintTitle}</Label>
+                          <Mark color="mint" className="!text-[10.5px]">
+                            All Checks Pass
+                          </Mark>
+                        </div>
+                        <p className="text-xs font-semibold text-[var(--ink-2)] leading-relaxed">
+                          {currentShowcase.hintPrompt}
+                        </p>
+
+                        <div className="space-y-2 pt-1">
+                          {currentShowcase.checks.map((chk) => (
+                            <div
+                              key={chk.label}
+                              className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <span className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)]">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)] shrink-0" />
+                                {chk.label}
+                              </span>
+                              <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
+                                {chk.result}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
+                        <span className="font-semibold text-[var(--ink-3)]">
+                          Synced to Portfolio
+                        </span>
+                        <Link
+                          href="/portfolio/priya_strict"
+                          className="font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)]"
+                        >
+                          Inspect Sample &rarr;
+                        </Link>
+                      </div>
                     </div>
+                  </div>
+                </div>
+
+                {/* Live Animated Execution Waveform Capsule (RoleLoop-native motion) */}
+                <div className="flex items-center justify-between gap-3 rounded-full border-2 border-[var(--ink)] bg-[var(--canvas)] px-4 py-2 shadow-[var(--sh-sm)]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[var(--mint)] border border-[var(--ink)]" />
+                    <span className="font-mono text-[11px] font-extrabold text-[var(--ink)]">
+                      Deterministic Evaluator · Zero Fake Clones
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 h-5" aria-hidden="true">
+                    {[0, 0.12, 0.24, 0.36, 0.18, 0.42, 0.08, 0.3].map((delay, i) => (
+                      <span
+                        key={i}
+                        className="rl-wave-bar w-1 h-4 rounded-full bg-[var(--accent)]"
+                        style={{ animationDelay: `${delay}s` }}
+                      />
+                    ))}
                   </div>
                 </div>
               </div>
@@ -760,159 +901,204 @@ export function LaunchExperience({
           </div>
         </section>
 
-        {/* Section 2: 4-Step Delivery Workflow */}
-        <section id="workflow" className="border-b-2 border-[var(--ink)] bg-[var(--canvas)] py-12 sm:py-16 scroll-mt-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="max-w-2xl space-y-2">
-              <Label>How One RoleLoop Sprint Works</Label>
-              <h2 className="headline text-2xl sm:text-3xl">
-                Every day follows a real engineering release cycle.
-              </h2>
-              <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                Move seamlessly from product requirements and UI handoff to production code checks, automated audits, and recruiter-ready evidence.
-              </p>
-            </div>
+        {/* Section 2: Full-Bleed Role & Stack Marquee Band (RoleLoop Ink Contrast) */}
+        <section
+          aria-label="Engineering roles covered in RoleLoop"
+          className="border-b-2 border-[var(--ink)] bg-[#1f1e1b] text-[#f5f2ea] py-6 overflow-hidden"
+        >
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-extrabold uppercase tracking-widest text-[var(--yellow)]">
+              14 Engineering Roles Inside Every Cohort
+            </span>
+            <span className="text-xs font-semibold text-[#d4cfc4]">
+              One workspace covering spec, code, SQL, PR audit &amp; monitoring
+            </span>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                {
-                  step: "01",
-                  title: "Plan & Spec",
-                  color: "var(--yellow)",
-                  desc: "Read acceptance criteria inside Jira (Demo), review responsive specs in Figma (Demo), and clarify edge cases.",
-                },
-                {
-                  step: "02",
-                  title: "Code & Pull Requests",
-                  color: "var(--mint)",
-                  desc: "Implement business logic in Python, Java, or TypeScript, execute PostgreSQL queries, and open peer-reviewed PRs.",
-                },
-                {
-                  step: "03",
-                  title: "Code Audit & CI Gate",
-                  color: "var(--lavender)",
-                  desc: "Validate boundary failures, pass automated security & coverage checks, and resolve live Sentry telemetry alerts.",
-                },
-                {
-                  step: "04",
-                  title: "Verified Recruiter Proof",
-                  color: "var(--acid)",
-                  desc: "Export realistic ATS experience bullets backed by real deliverables and shareable proof URLs.",
-                },
-              ].map((card) => (
+          <div className="rl-marquee-wrap overflow-hidden w-full">
+            <div className="rl-marquee-track gap-3 px-4">
+              {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
                 <div
-                  key={card.step}
-                  className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] flex flex-col justify-between gap-4"
+                  key={`${item.role}-${idx}`}
+                  className="inline-flex items-center gap-2.5 rounded-[var(--r)] border border-white/20 bg-[#2b2a27] px-4 py-2 shrink-0"
                 >
-                  <div className="space-y-2.5">
-                    <span
-                      className="inline-flex items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2 py-0.5 font-mono text-xs font-black text-[#111]"
-                      style={{ backgroundColor: card.color }}
-                    >
-                      STEP {card.step}
-                    </span>
-                    <h3 className="text-base font-extrabold">{card.title}</h3>
-                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                      {card.desc}
-                    </p>
-                  </div>
+                  <span className="h-2 w-2 rounded-full bg-[var(--mint)]" />
+                  <span className="text-sm font-extrabold text-white">{item.role}</span>
+                  <span className="font-mono text-[11px] text-[#a9a397]">{item.stack}</span>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Section 3: Platform Capabilities Grid (#projects) */}
-        <section id="projects" className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-12 sm:py-16 scroll-mt-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="max-w-xl space-y-2">
-                <Label>Zero Setup · Browser-Native Labs</Label>
-                <h2 className="headline text-2xl sm:text-3xl">
-                  Built for students, mentors, and college cohorts.
-                </h2>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-              >
-                Create Free Account &rarr;
-              </Button>
+        {/* Section 3: Centered Highlight Statement + 50/50 Workflow Graphic + 2 Side-by-Side Bento Cards */}
+        <section
+          id="workflow"
+          className="border-b-2 border-[var(--ink)] bg-[var(--canvas)] py-14 sm:py-20 scroll-mt-20"
+        >
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+            {/* Editorial Statement with RoleLoop Brush Underline */}
+            <div className="rl-reveal max-w-4xl mx-auto text-center space-y-4">
+              <Label>How One RoleLoop Sprint Works</Label>
+              <h2 className="display text-3xl sm:text-5xl tracking-tight text-[var(--ink)]">
+                From problem spec to verified proof, build{" "}
+                <span className="relative inline-block px-1">
+                  <span className="relative z-10">like a real team.</span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 right-0 bottom-1 h-3.5 bg-[var(--yellow)] -rotate-1 border border-[var(--ink)] rounded-sm"
+                  />
+                </span>
+              </h2>
+              <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] max-w-2xl mx-auto">
+                Move seamlessly from product requirements and UI specs to backend logic, code reviews, automated quality audits, and recruiter shortlists.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 shadow-[var(--sh)] space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-center">
-                    <GitBranch className="h-4 w-4 text-[#111]" />
-                  </span>
-                  <h3 className="text-lg font-extrabold">100 Projects Across 14 Roles</h3>
+            {/* 50/50 Animated Floating Desk Split + 4 Steps */}
+            <div className="rl-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-6 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-6 sm:p-8 shadow-[var(--sh-lg)] relative overflow-hidden">
+                {/* Floating RoleLoop Tool Badges */}
+                <div className="flex flex-wrap gap-2 mb-5">
+                  {[
+                    { name: "Sprint Board", bg: "var(--yellow)" },
+                    { name: "Code Review PR", bg: "var(--mint)" },
+                    { name: "SQL Studio", bg: "var(--cyan)" },
+                    { name: "UI Spec Board", bg: "var(--lavender)" },
+                    { name: "Error Monitor", bg: "var(--coral)" },
+                  ].map((tool, i) => (
+                    <span
+                      key={tool.name}
+                      className="rl-float-slow inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] px-3 py-1 text-xs font-extrabold text-[#111] shadow-[var(--sh-sm)]"
+                      style={{
+                        backgroundColor: tool.bg,
+                        animationDelay: `${i * 0.25}s`,
+                      }}
+                    >
+                      {tool.name}
+                    </span>
+                  ))}
                 </div>
-                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                  Progress from Foundation projects into scale systems across Business Analysis, UX, Frontend, Backend APIs, Data Engineering, Security, QA &amp; DevOps.
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <Mark color="surface">ShopFast Commerce</Mark>
-                  <Mark color="surface">FinTrack Ledger</Mark>
-                  <Mark color="surface">MediBook Health</Mark>
-                  <Mark color="surface">ExamScale Queue</Mark>
+
+                {/* Inner Workspace Card Preview */}
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[#181817] text-[#f5f2ea] p-5 space-y-4">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--yellow)]">
+                        Active Sprint Ticket · RL-208
+                      </p>
+                      <p className="text-sm font-extrabold">
+                        Prevent Duplicate Coupon Redemption
+                      </p>
+                    </div>
+                    <span className="rounded bg-[var(--mint)] px-2 py-0.5 font-mono text-[10px] font-black text-[#111]">
+                      VERIFIED
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="rounded border border-white/15 bg-white/5 p-3 space-y-1">
+                      <p className="font-mono text-[10px] text-[#a9a397]">DAY 1–2 · SPEC &amp; SCHEMA</p>
+                      <p className="font-bold text-white">UNIQUE constraint + 409 conflict spec</p>
+                    </div>
+                    <div className="rounded border border-[var(--mint)]/60 bg-[#142921] p-3 space-y-1">
+                      <p className="font-mono text-[10px] text-[var(--mint)]">DAY 3–5 · SHIP &amp; AUDIT</p>
+                      <p className="font-bold text-white">PR tests pass · Portfolio updated</p>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 shadow-[var(--sh)] space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] flex items-center justify-center">
-                    <Wrench className="h-4 w-4 text-[#111]" />
-                  </span>
-                  <h3 className="text-lg font-extrabold">Realistic Company Tooling Included</h3>
+              <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[
+                  {
+                    step: "01",
+                    title: "Plan & Spec",
+                    color: "var(--yellow)",
+                    desc: "Read acceptance criteria on Sprint Board, review responsive spacing in UI Spec Board, and lock edge cases.",
+                  },
+                  {
+                    step: "02",
+                    title: "Code & Pull Requests",
+                    color: "var(--mint)",
+                    desc: "Implement logic in Python, Java, or TypeScript, run PostgreSQL queries, and complete Code Review PR checks.",
+                  },
+                  {
+                    step: "03",
+                    title: "Code Audit & CI Gate",
+                    color: "var(--lavender)",
+                    desc: "Validate boundary failures, pass automated security checks, and resolve live Error Monitor incident alerts.",
+                  },
+                  {
+                    step: "04",
+                    title: "Verified Recruiter Proof",
+                    color: "var(--acid)",
+                    desc: "Export realistic ATS experience bullets backed by real deliverables and shareable anti-cheat proof links.",
+                  },
+                ].map((card) => (
+                  <div
+                    key={card.step}
+                    className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-2.5"
+                  >
+                    <span
+                      className="inline-flex items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-0.5 font-mono text-xs font-black text-[#111]"
+                      style={{ backgroundColor: card.color }}
+                    >
+                      STEP {card.step}
+                    </span>
+                    <h3 className="text-base font-extrabold">{card.title}</h3>
+                    <p className="text-xs sm:text-[13px] text-[var(--ink-2)] leading-relaxed">
+                      {card.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 2-Column Side-by-Side Bento Cards */}
+            <div id="projects" className="rl-reveal grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-20">
+              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[#1f1e1b] text-[#f5f2ea] p-6 sm:p-8 shadow-[var(--sh-lg)] flex flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <Mark color="yellow">100 Projects · 14 Roles</Mark>
+                  <h3 className="headline text-2xl sm:text-3xl text-white">
+                    Built for real production delivery, never cloned tutorials.
+                  </h3>
+                  <p className="text-sm text-[#d4cfc4] leading-relaxed">
+                    Progress from Foundation projects into scale architectures across Product Spec, Frontend, Backend APIs, Data, Security, QA &amp; SRE—all wired inside one workspace.
+                  </p>
                 </div>
-                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                  Every project comes wired with Jira (Demo), GitHub PR reviews, PostgreSQL SQL Studio, Postman API Tester, Figma (Demo) inspector, and Sentry monitoring.
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <Mark color="mint">Jira (Demo)</Mark>
-                  <Mark color="blue">GitHub PRs</Mark>
-                  <Mark color="cyan">SQL Studio</Mark>
-                  <Mark color="lavender">Figma (Demo)</Mark>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {["ShopFast Commerce", "FinTrack Ledger", "MediBook Health", "ExamScale Queue"].map((proj) => (
+                    <div
+                      key={proj}
+                      className="rounded-[var(--r)] border border-white/20 bg-white/5 px-3 py-2 text-xs font-bold text-[var(--yellow)]"
+                    >
+                      {proj}
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 shadow-[var(--sh)] space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--pink)] flex items-center justify-center">
-                    <Database className="h-4 w-4 text-[#111]" />
-                  </span>
-                  <h3 className="text-lg font-extrabold">Visual Learning Hub &amp; 40 Exams</h3>
+              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-lg)] flex flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <Mark color="mint">Batch Mode &amp; Recruiter Portal</Mark>
+                  <h3 className="headline text-2xl sm:text-3xl text-[var(--ink)]">
+                    Cohort anti-cheat audits and instant HR shortlists.
+                  </h3>
+                  <p className="text-sm text-[var(--ink-2)] leading-relaxed">
+                    Colleges onboard 50 to 2,000+ students in minutes with one-click Exam Holiday Pause, &gt;=85% copy-paste detection, and live JD-ranked candidate portals.
+                  </p>
                 </div>
-                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                  Explore 414 step-by-step animated lessons across 12 technical tracks, 120 placement coding problems with hints &amp; dry runs, and 40 timed browser assessments.
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <Mark color="yellow">Java &amp; Python</Mark>
-                  <Mark color="acid">SQL Tables</Mark>
-                  <Mark color="orange">System Design</Mark>
-                </div>
-              </div>
-
-              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 shadow-[var(--sh)] space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--blue)] flex items-center justify-center">
-                    <GraduationCap className="h-4 w-4 text-[#111]" />
-                  </span>
-                  <h3 className="text-lg font-extrabold">Batch Mode &amp; Recruiter Shortlists</h3>
-                </div>
-                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                  Institutions onboard 100 to 2,000+ students in guided squads and publish live JD-ranked candidate portals for campus hiring drives.
-                </p>
-                <div className="flex flex-wrap gap-3 pt-1 text-xs font-extrabold">
-                  <Link href="/recruiter/VIT-2026" className="underline hover:text-[var(--accent)]">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/recruiter/VIT-2026"
+                    className="btn press bg-[var(--canvas)] !h-10 px-4 text-xs sm:text-sm font-extrabold"
+                  >
                     View Sample Recruiter Shortlist &rarr;
                   </Link>
                   <button
                     type="button"
                     onClick={() => onOpenAuth({ portal: "institute", instituteTab: "apply" })}
-                    className="underline text-[var(--accent)]"
+                    className="btn btn-primary press !h-10 px-4 text-xs sm:text-sm font-extrabold"
                   >
                     Apply for Campus Pilot
                   </button>
@@ -922,14 +1108,135 @@ export function LaunchExperience({
           </div>
         </section>
 
-        {/* Section 4: Interactive Track Explorer (#tracks) */}
-        <section id="tracks" className="border-b-2 border-[var(--ink)] bg-[var(--canvas)] py-12 sm:py-16 scroll-mt-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div className="space-y-2">
-              <Label>Zero-to-Hero Curriculum Preview</Label>
-              <h2 className="headline text-2xl sm:text-3xl">
-                Interactive tracks tailored to real software jobs.
-              </h2>
+        {/* Section 4: Staggered Feature Trio (Role Context Matrix + Edge Guard Proof + Anti-Cheat Integrity) */}
+        <section className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+            {/* Row A: Interactive 14-Role Context Matrix */}
+            <div className="rl-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-6 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[#181817] text-[#f5f2ea] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-5">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[var(--mint)]">
+                    Interactive Role Matrix
+                  </span>
+                  <Cpu className="h-5 w-5 text-[var(--yellow)]" />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {ROLE_CONTEXT_PILLS.map((role) => {
+                    const active = role.id === currentRolePill.id;
+                    return (
+                      <button
+                        key={role.id}
+                        type="button"
+                        onClick={() => setActiveRolePillId(role.id)}
+                        className={`rounded-[var(--r-sm)] border-2 px-3.5 py-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                          active
+                            ? "border-[var(--mint)] bg-[#142921] text-[var(--mint)]"
+                            : "border-white/20 bg-white/5 text-[#d4cfc4] hover:border-white/50"
+                        }`}
+                      >
+                        {role.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="rounded-[var(--r)] border border-[var(--yellow)]/60 bg-white/5 p-4">
+                  <p className="font-mono text-[10.5px] uppercase text-[var(--yellow)] mb-1">
+                    Active Deliverable · {currentRolePill.label}
+                  </p>
+                  <p className="text-sm font-bold text-white">{currentRolePill.deliverable}</p>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 space-y-3 lg:pl-4">
+                <Label>Every Perspective Matters</Label>
+                <h2 className="headline text-2xl sm:text-4xl">
+                  Train across backend, frontend, SQL, security, and QA.
+                </h2>
+                <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
+                  Click any role chip to see what that team member owns in every sprint. 1st/2nd-year learners start smoothly in Foundation Mode while 3rd/4th-year students unlock Placement Fast-Track.
+                </p>
+              </div>
+            </div>
+
+            {/* Row B: Staggered Catch -> Fix Edge Proof Card */}
+            <div className="rl-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-6 space-y-3 order-2 lg:order-1 lg:pr-4">
+                <Label>Verified Engineering Habits</Label>
+                <h2 className="headline text-2xl sm:text-4xl">
+                  Automated checks catch edge-case bugs before you ship.
+                </h2>
+                <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
+                  414 interactive visual lessons and 40 timed browser coding exams bridge beginners from zero to production readiness—right inside Chrome on existing college computers.
+                </p>
+                <div className="pt-2">
+                  <Button
+                    type="button"
+                    size="md"
+                    variant="accent"
+                    accentColor="blue"
+                    onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
+                  >
+                    Create Free Account
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 order-1 lg:order-2 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-4">
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--coral)]/25 p-4 flex items-center justify-between">
+                  <div>
+                    <p className="font-mono text-[10.5px] font-black text-[var(--danger)]">
+                      EDGE CASE DETECTED
+                    </p>
+                    <p className="text-sm font-extrabold text-[var(--ink)]">
+                      POST /checkout with qty = -3 decremented inventory!
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs font-black px-2 py-1 rounded bg-[var(--danger)] text-white">
+                    FAIL
+                  </span>
+                </div>
+
+                <div className="flex justify-center" aria-hidden="true">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[11px] font-black text-[#111]">
+                    &darr; Super Hint Guard Applied
+                  </span>
+                </div>
+
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--mint)]/35 p-4 flex items-center justify-between">
+                  <div>
+                    <p className="font-mono text-[10.5px] font-black text-[var(--success)]">
+                      ALL ASSERTIONS PASSING · HASHED TO PORTFOLIO
+                    </p>
+                    <p className="text-sm font-extrabold text-[var(--ink)]">
+                      HTTP 400 Rejected Cleanly · Zero Negative DB Write
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs font-black px-2 py-1 rounded bg-[var(--success)] text-white">
+                    PASS
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 5: Interactive Curriculum Tracks (#tracks) */}
+        <section
+          id="tracks"
+          className="border-b-2 border-[var(--ink)] bg-[var(--canvas)] py-14 sm:py-20 scroll-mt-20"
+        >
+          <div className="rl-reveal max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-2">
+                <Label>Zero-to-Hero Curriculum Preview</Label>
+                <h2 className="headline text-2xl sm:text-4xl">
+                  Interactive tracks tailored to real software jobs.
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
+                60 placement coding exams, 414 step-by-step animated lessons, and real browser PostgreSQL + Python execution.
+              </p>
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -940,7 +1247,7 @@ export function LaunchExperience({
                     key={track.id}
                     type="button"
                     onClick={() => setActiveTrackId(track.id)}
-                    className={`rounded-[var(--r)] border-2 px-3.5 py-2 text-xs font-extrabold transition-all ${
+                    className={`rounded-[var(--r)] border-2 px-4 py-2 text-xs sm:text-sm font-extrabold transition-colors ${
                       active
                         ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
                         : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
@@ -952,26 +1259,26 @@ export function LaunchExperience({
               })}
             </div>
 
-            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 shadow-[var(--sh)] grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-lg)] grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               <div className="lg:col-span-7 space-y-3">
                 <Mark color="acid">{currentTrack.label}</Mark>
-                <h3 className="headline text-xl sm:text-2xl">{currentTrack.title}</h3>
-                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
+                <h3 className="headline text-xl sm:text-3xl">{currentTrack.title}</h3>
+                <p className="text-sm text-[var(--ink-2)] leading-relaxed">
                   {currentTrack.summary}
                 </p>
-                <p className="text-xs font-extrabold text-[var(--ink)]">
+                <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
                   Featured Project:{" "}
                   <span className="font-mono text-[var(--accent)]">
                     {currentTrack.projectExample}
                   </span>
                 </p>
               </div>
-              <div className="lg:col-span-5 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--canvas)] p-4 space-y-3">
-                <Label className="!text-[10px]">Included Milestones</Label>
-                <ul className="space-y-2 text-xs font-bold">
+              <div className="lg:col-span-5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-5 space-y-3">
+                <Label className="!text-[10.5px]">Included Milestones</Label>
+                <ul className="space-y-2.5 text-xs sm:text-[13px] font-bold">
                   {currentTrack.skills.map((skill) => (
                     <li key={skill} className="flex items-center gap-2">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)] shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-[var(--success)] shrink-0" />
                       <span>{skill}</span>
                     </li>
                   ))}
@@ -980,31 +1287,84 @@ export function LaunchExperience({
                   type="button"
                   variant="accent"
                   accentColor="blue"
-                  size="sm"
+                  size="md"
                   onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
                   className="w-full"
                 >
                   Start {currentTrack.label} Free
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Section 5: Bottom Callout CTA Band */}
-        <section className="bg-[var(--paper)] py-12 sm:py-16">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6 text-[#111]">
-              <div className="space-y-2 max-w-xl">
-                <span className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#2b2a27]">
-                  5-Day Free Trial · No Setup Required
-                </span>
-                <h2 className="display text-2xl sm:text-3xl text-[#111]">
-                  Ready to build real engineering proof?
+        {/* Section 6: Campus Trust & Anti-Cheat Badges + Bottom Split Callout CTA */}
+        <section className="bg-[var(--paper)] py-14 sm:py-20">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+            {/* 3 Double-Ring Trust Badges (Adapted from reference into RoleLoop tactile style) */}
+            <div className="rl-reveal text-center space-y-6">
+              <div className="space-y-2">
+                <Label>Built For Real Campus Labs</Label>
+                <h2 className="headline text-2xl sm:text-3xl">
+                  Zero-install reliability, anti-paste integrity, and encrypted auth.
                 </h2>
-                <p className="text-xs sm:text-sm font-medium text-[#2b2a27]">
-                  Create your student account with email OTP or open your campus batch portal in seconds.
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-6 sm:gap-10">
+                {[
+                  {
+                    icon: Cpu,
+                    title: "4GB Lab Ready",
+                    sub: "Runs inside Chrome",
+                    bg: "var(--yellow)",
+                  },
+                  {
+                    icon: Lock,
+                    title: ">=85% Copy Guard",
+                    sub: "Paste & dupe detection",
+                    bg: "var(--mint)",
+                  },
+                  {
+                    icon: Users,
+                    title: "Campus-NAT Safe",
+                    sub: "Exam pause & cohorts",
+                    bg: "var(--lavender)",
+                  },
+                ].map((badge) => {
+                  const Icon = badge.icon;
+                  return (
+                    <div
+                      key={badge.title}
+                      className="h-40 w-40 rounded-full border-2 border-[var(--ink)] bg-[var(--canvas)] p-2 shadow-[var(--sh)] flex items-center justify-center"
+                    >
+                      <div
+                        className="h-full w-full rounded-full border-2 border-[var(--ink)] flex flex-col items-center justify-center p-3 text-center gap-1 text-[#111]"
+                        style={{ backgroundColor: badge.bg }}
+                      >
+                        <Icon className="h-6 w-6" />
+                        <span className="text-xs font-black leading-tight">{badge.title}</span>
+                        <span className="text-[10.5px] font-bold leading-tight opacity-85">
+                          {badge.sub}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bottom Callout CTA Band */}
+            <div className="rl-reveal rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6 text-[#111]">
+              <div className="space-y-2 max-w-2xl">
+                <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#2b2a27]">
+                  5-Day Free Starter · Instant Campus Codes
+                </span>
+                <h2 className="display text-2xl sm:text-4xl text-[#111]">
+                  Ready to build verified engineering proof?
+                </h2>
+                <p className="text-sm font-medium text-[#2b2a27]">
+                  Sign up in 10 seconds with Google or Email OTP—or launch a free 50-student campus batch audit.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -1013,6 +1373,7 @@ export function LaunchExperience({
                   variant="primary"
                   size="lg"
                   onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
+                  className="!h-12 px-6 text-sm"
                 >
                   Start for free
                   <ArrowRight className="h-4 w-4" />
@@ -1020,7 +1381,7 @@ export function LaunchExperience({
                 <button
                   type="button"
                   onClick={onOpenPricing}
-                  className="btn press !h-10 bg-white text-[#111] border-2 border-[#111] px-4 text-xs font-extrabold"
+                  className="btn press !h-12 bg-white text-[#111] border-2 border-[#111] px-5 text-sm font-extrabold"
                 >
                   View Plans
                 </button>
@@ -1030,26 +1391,24 @@ export function LaunchExperience({
         </section>
       </main>
 
-      {/* 4-Column Architectural Footer */}
-      <footer className="border-t-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+      {/* 4-Column Architectural Footer + Oversized Brand Footer Wordmark */}
+      <footer className="border-t-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] overflow-hidden">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-6">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-            {/* Brand Summary Column */}
             <div className="md:col-span-4 space-y-3">
-              <RoleLoopBrand size={25} />
-              <p className="text-xs text-[var(--ink-2)] leading-relaxed max-w-xs">
-                The simulated software company workspace for students and colleges. Master 14 roles across 100 real-world projects with verified portfolio proof.
+              <RoleLoopBrand size={28} />
+              <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-sm">
+                The simulated software engineering workspace for students and colleges. Master 14 roles across 100 real-world projects with verified portfolio proof.
               </p>
               <a
                 href="mailto:support@roleloop.in"
-                className="inline-block text-xs font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)]"
+                className="inline-block text-xs sm:text-sm font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)]"
               >
                 support@roleloop.in
               </a>
             </div>
 
-            {/* 4 Clean Navigation Columns */}
-            <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-6 text-xs">
+            <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-6 text-xs sm:text-[13px]">
               <div className="space-y-2.5">
                 <p className="font-extrabold text-[var(--ink)]">Platform</p>
                 <ul className="space-y-2 text-[var(--ink-2)] font-medium">
@@ -1189,7 +1548,16 @@ export function LaunchExperience({
             </div>
           </div>
 
-          <div className="mt-10 pt-5 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-3 text-[11px] font-semibold text-[var(--ink-3)]">
+          {/* Oversized Editorial Footer Wordmark (RoleLoop Palette) */}
+          <div className="mt-10 pt-6 border-t border-[var(--line-soft)] flex items-center justify-center gap-4 sm:gap-6 select-none py-4">
+            <RoleLoopLogo size={72} className="hidden sm:block" />
+            <p className="font-sans font-black tracking-tighter text-[54px] sm:text-[96px] lg:text-[132px] leading-none">
+              <span className="text-[var(--ink)]">Role</span>
+              <span className="text-[var(--accent)]">Loop</span>
+            </p>
+          </div>
+
+          <div className="mt-4 pt-5 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[var(--ink-3)]">
             <div className="flex flex-wrap items-center gap-4">
               <span>&copy; 2026 RoleLoop. All rights reserved.</span>
               <Link href="/about" className="hover:underline">
@@ -1212,7 +1580,7 @@ export function LaunchExperience({
               </Link>
             </div>
             <div className="flex items-center gap-3">
-              <span className="font-mono text-[10px]">Encrypted Session Auth</span>
+              <span className="font-mono text-[11px]">Encrypted Session Auth</span>
               <ThemeToggle />
             </div>
           </div>

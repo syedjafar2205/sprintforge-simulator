@@ -4,6 +4,11 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { resolveAppShellPlanState } from "../../src/components/roleloop/AppShell";
+import {
+  getPortfolioByUsername,
+  resetStoreForTests,
+} from "../../src/repositories/store";
+import { StudentAuthCard } from "../../src/components/auth/StudentAuthCard";
 import { PricingPlansSection } from "../../src/components/roleloop/PricingPlansSection";
 import * as ScreenLoaderMod from "../../src/components/roleloop/ScreenLoader";
 import type { User } from "../../src/domain/types";
@@ -175,5 +180,42 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(workspaceSrc).toContain("PlainEnglishHeaderButton");
     expect(dictSrc).toContain("What do these words mean?");
     expect(workspaceSrc).toContain("Explore Other Roles");
+    expect(launchSrc).toContain("whitespace-pre-wrap");
+    expect(launchSrc).toContain("Try RoleLoop in 30 Seconds");
+    expect(launchSrc).not.toContain("Authentication Required");
+
+    // Seeded verified Sample Portfolio (@priya_strict) never 404s
+    resetStoreForTests();
+    const priyaPortfolio = getPortfolioByUsername("priya_strict");
+    expect(priyaPortfolio).not.toBeNull();
+    expect(priyaPortfolio!.dailyDeliverables.length).toBeGreaterThanOrEqual(3);
+
+    // StudentAuthCard hides disabled OAuth buttons cleanly and uses standard aarav@college.edu placeholder
+    const authNoOAuth = renderToStaticMarkup(
+      React.createElement(StudentAuthCard, {
+        mode: "register",
+        onModeChange: () => {},
+        googleOAuthEnabled: false,
+        githubOAuthEnabled: false,
+        onForgotPassword: () => {},
+        onAuthComplete: () => {},
+      })
+    );
+    expect(authNoOAuth).not.toContain("Continue with Google");
+    expect(authNoOAuth).not.toContain("Continue with GitHub");
+    expect(authNoOAuth).toContain("aarav@college.edu");
+
+    const authGoogleOnly = renderToStaticMarkup(
+      React.createElement(StudentAuthCard, {
+        mode: "register",
+        onModeChange: () => {},
+        googleOAuthEnabled: true,
+        githubOAuthEnabled: false,
+        onForgotPassword: () => {},
+        onAuthComplete: () => {},
+      })
+    );
+    expect(authGoogleOnly).toContain("Continue with Google");
+    expect(authGoogleOnly).not.toContain("Continue with GitHub");
   });
 });

@@ -74,6 +74,11 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.getByRole("button", { name: "Load Sample SDE JD" }).click();
   await expect(page.locator("body")).toContainText(/Full-Stack|PostgreSQL SQL queries/i);
 
+  await page.goto("/portfolio/priya_strict");
+  await expect(page.locator("body")).toContainText("Priya Sharma");
+  await expect(page.locator("body")).toContainText("PROOF-PRIYA98VIT");
+  await expect(page.locator("body")).not.toContainText("404");
+
   await page.goto("/portfolio/aarav_fe");
   await expect(page.locator("body")).toContainText("Verified Work Portfolio");
   await expect(page.locator("body")).toContainText("Verified Resume Highlights");
@@ -122,7 +127,20 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
 }) => {
   test.setTimeout(90000);
   await page.goto("/");
+
+  // Hero Try Interactive Demo opens passwordless instant sandbox preview (no password box blocking students!)
   await page.getByRole("button", { name: /Try Interactive Demo/i }).click();
+  const publicDemoDialog = page.getByRole("dialog", {
+    name: /Interactive Student Sandbox Preview/i,
+  });
+  await expect(publicDemoDialog).toBeVisible();
+  await publicDemoDialog.getByRole("button", { name: /^Run Code$/i }).click();
+  await expect(publicDemoDialog).toContainText("Hello, Asha!");
+  await page.getByRole("button", { name: /Close interactive demo preview/i }).click();
+
+  // Evaluator / Admin Demo password gate inside Sign In unlocks Demo Sandbox cleanly
+  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.getByRole("button", { name: /Evaluator \/ Admin Demo/i }).click();
 
   // Single Demo button: wrong password rejected, correct Demo1234 unlocks Demo Sandbox
   const demoPassInput = page.locator("#demo-access-password");
@@ -544,7 +562,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.context().clearCookies();
   await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
-  await expect(page.locator("body")).toContainText("Authentication Required");
+  await expect(page.locator("body")).toContainText(/Create your free student account/i);
 });
 
 test("Student email OTP verification registration and password-only login work end-to-end", async ({
@@ -560,8 +578,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
   await page.getByRole("button", { name: /^Sign up$/i }).click();
-  await expect(page.getByRole("button", { name: /Continue with Google/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Continue with GitHub/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue with GitHub/i })).toHaveCount(0);
   await page.getByLabel("Email", { exact: true }).fill(testEmail);
   await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
 

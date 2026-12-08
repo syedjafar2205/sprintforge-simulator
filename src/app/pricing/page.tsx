@@ -156,6 +156,9 @@ export default function PricingPage() {
         planStatus={pricingCtx?.planStatus ?? null}
         razorpayConfigured={pricingCtx?.razorpayConfigured ?? true}
         highlightPro={upgradeHighlighted}
+        onStartFreeTrial={() => {
+          router.push("/?mode=register");
+        }}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">

@@ -2478,10 +2478,226 @@ export function closeActiveSprint(groupId: string) {
   };
 }
 
+function buildSamplePriyaStrictPortfolio(state: StoreState) {
+  const sampleUser: User = {
+    id: "sample-priya-strict",
+    name: "Priya Sharma",
+    email: "",
+    userType: "student",
+    githubUsername: "priya_strict",
+    githubVerified: true,
+    college: "VIT Vellore",
+    institutionId: "inst-vit",
+    department: "CSE",
+    graduationYear: 2026,
+    planTier: "pro",
+    profileCompleted: true,
+  };
+  const primaryGroup = state.groups[0]
+    ? [state.groups[0]]
+    : [];
+  const sampleSubtasks: Subtask[] = [
+    {
+      id: "sample-st-1",
+      storyId: "sample-story-1",
+      roleId: "backend",
+      title: "Fix flash-sale reservation stock guard (HTTP 400/409)",
+      assigneeId: "sample-priya-strict",
+      status: "done",
+      isFallbackSimulated: false,
+      reworkCount: 0,
+      prUrl: "https://github.com/roleloop-templates/shopfast-vit-1/pull/41",
+      ciStatus: "passed",
+      peerReviewedBy: "mentor-1",
+    },
+    {
+      id: "sample-st-2",
+      storyId: "sample-story-1",
+      roleId: "data_eng",
+      title: "PostgreSQL SELECT FOR UPDATE & composite index tuning",
+      assigneeId: "sample-priya-strict",
+      status: "done",
+      isFallbackSimulated: false,
+      reworkCount: 0,
+      prUrl: "https://github.com/roleloop-templates/shopfast-vit-1/pull/42",
+      ciStatus: "passed",
+      peerReviewedBy: "mentor-1",
+    },
+    {
+      id: "sample-st-3",
+      storyId: "sample-story-1",
+      roleId: "frontend",
+      title: "Responsive 360px checkout error banner & double-submit lock",
+      assigneeId: "sample-priya-strict",
+      status: "done",
+      isFallbackSimulated: false,
+      reworkCount: 0,
+      prUrl: "https://github.com/roleloop-templates/shopfast-vit-1/pull/43",
+      ciStatus: "passed",
+      peerReviewedBy: "mentor-1",
+    },
+    {
+      id: "sample-st-4",
+      storyId: "sample-story-1",
+      roleId: "security",
+      title: "OWASP IDOR ownership guard across order & receipt endpoints",
+      assigneeId: "sample-priya-strict",
+      status: "done",
+      isFallbackSimulated: false,
+      reworkCount: 0,
+      prUrl: "https://github.com/roleloop-templates/shopfast-vit-1/pull/44",
+      ciStatus: "passed",
+      peerReviewedBy: "mentor-1",
+    },
+  ];
+  const sampleDailyDeliverables = [
+    {
+      id: "sample-dd-1",
+      title: "Enforce atomic reservation quantities (HTTP 400 on qty <= 0)",
+      projectNumber: 1,
+      sprintNumber: 1,
+      calendarDay: 1,
+      roleName: ROLE_CATALOG.backend.name,
+      roleColor: ROLE_CATALOG.backend.color,
+      status: "completed" as const,
+      prUrl: "https://github.com/roleloop-templates/shopfast-vit-1/pull/41",
+      starSummary:
+        "Eliminated flash-sale negative inventory race conditions by enforcing server-side qty bounds inside PostgreSQL transactions.",
+    },
+    {
+      id: "sample-dd-2",
+      title: "Add composite index idx_orders_user_status for P95 < 12ms",
+      projectNumber: 1,
+      sprintNumber: 1,
+      calendarDay: 2,
+      roleName: ROLE_CATALOG.data_eng.name,
+      roleColor: ROLE_CATALOG.data_eng.color,
+      status: "completed" as const,
+      prUrl: "https://github.com/roleloop-templates/shopfast-vit-1/pull/42",
+      starSummary:
+        "Reduced full-table order scan latency from 190ms to 8ms using a verified composite index.",
+    },
+    {
+      id: "sample-dd-3",
+      title: "Zero-overflow 360px mobile checkout error banner",
+      projectNumber: 1,
+      sprintNumber: 1,
+      calendarDay: 3,
+      roleName: ROLE_CATALOG.frontend.name,
+      roleColor: ROLE_CATALOG.frontend.color,
+      status: "completed" as const,
+      prUrl: "https://github.com/roleloop-templates/shopfast-vit-1/pull/43",
+      starSummary:
+        "Built accessible inline validation states and loading locks verified cleanly on 360px Android viewports.",
+    },
+    {
+      id: "sample-dd-4",
+      title: "Audit tenant isolation & prevent cross-student IDOR reads",
+      projectNumber: 1,
+      sprintNumber: 1,
+      calendarDay: 4,
+      roleName: ROLE_CATALOG.security.name,
+      roleColor: ROLE_CATALOG.security.color,
+      status: "completed" as const,
+      prUrl: "https://github.com/roleloop-templates/shopfast-vit-1/pull/44",
+      starSummary:
+        "Added ownership verification tests closing IDOR leakage across sprint API endpoints.",
+    },
+  ];
+  const sampleQualityReport: QualityGateReport = {
+    status: "Passed",
+    analyzedAt: "2026-12-07T09:00:00Z",
+    linesOfCode: 418,
+    securityGrade: "A",
+    reliabilityGrade: "A",
+    maintainabilityGrade: "A",
+    securityIssues: 0,
+    reliabilityBugs: 0,
+    maintainabilitySmells: 0,
+    severityCounts: {
+      security: { h: 0, m: 0, l: 0 },
+      reliability: { h: 0, m: 0, l: 0 },
+      maintainability: { h: 0, m: 0, l: 0 },
+    },
+    securityHotspots: 0,
+    acceptedIssues: 0,
+    coveragePct: 94,
+    linesToCover: 110,
+    duplicationPct: 1.1,
+    duplicationLines: 4,
+    newIssuesCount: 0,
+    fixedSinceLastRun: 4,
+    issues: [],
+    fileSummaries: [
+      { path: "src/routes/checkout.ts", lines: 142, issues: 0, grade: "A" },
+      { path: "migrations/012_atomic_reserve.sql", lines: 86, issues: 0, grade: "A" },
+      { path: "src/components/CheckoutGuard.tsx", lines: 190, issues: 0, grade: "A" },
+    ],
+  };
+  return {
+    user: sampleUser,
+    groups: primaryGroup,
+    memberships: (["backend", "data_eng", "frontend", "security"] as RoleId[]).map((rId, idx) => ({
+      id: `sample-mem-${idx + 1}`,
+      groupId: primaryGroup[0]?.id ?? "group-alpha",
+      userId: "sample-priya-strict",
+      phaseNumber: 1,
+      roleId: rId,
+      joinedAt: "2026-12-01T09:00:00Z",
+      roleName: ROLE_CATALOG[rId].name,
+      roleColor: ROLE_CATALOG[rId].color,
+    })),
+    completedSubtasks: sampleSubtasks,
+    dailyDeliverables: sampleDailyDeliverables,
+    currentProjectNumber: 3,
+    rolesCoveredCount: 4,
+    artifacts: [],
+    feedbacks: [
+      {
+        id: "sample-fb-1",
+        subtaskId: "sample-st-1",
+        mentorId: "mentor-1",
+        mentorName: "Prof. Karthik Nair",
+        comment:
+          "Clean atomic row lock and clear edge-case validation tests — ready for production placement shortlist.",
+        createdAt: "2026-12-07T10:30:00Z",
+      },
+    ],
+    interviewScores: [
+      {
+        id: "sample-int-1",
+        userId: "sample-priya-strict",
+        projectNumber: 1,
+        sprintNumber: 1,
+        roleId: "backend",
+        taskTitle: "Atomic Flash-Sale Reservation Lock (HTTP 400/409)",
+        score: 94,
+        feedback: ["Clear transaction isolation boundary", "Verified HTTP 400/409 edge responses"],
+        createdAt: "2026-12-06T12:00:00Z",
+      },
+    ] satisfies InterviewScoreRecord[],
+    interviewAverageScore: 94,
+    oaPassedCount: 6,
+    interviewBankStats: {
+      independentSolves: 18,
+      guidedPracticeSolves: 4,
+      totalQuestions: INTERVIEW_BANK_60.length,
+    },
+    latestQualityReport: sampleQualityReport,
+    reliabilityScore: 98,
+    verificationHash: "PROOF-PRIYA98VIT",
+  };
+}
+
 export function getPortfolioByUsername(githubUsername: string) {
   const state = getState();
   const user = state.users.find((u) => u.githubUsername === githubUsername);
-  if (!user) return null;
+  if (!user) {
+    if (githubUsername.toLowerCase() === "priya_strict") {
+      return buildSamplePriyaStrictPortfolio(state);
+    }
+    return null;
+  }
 
   const memberships = state.memberships.filter((m) => m.userId === user.id);
   const userSubtasks = state.subtasks.filter((s) => s.assigneeId === user.id);

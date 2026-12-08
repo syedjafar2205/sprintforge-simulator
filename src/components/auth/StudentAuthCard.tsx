@@ -301,25 +301,35 @@ export function StudentAuthCard({
           </div>
         </div>
 
-        {signupStep === "credentials" && (
+        {signupStep === "credentials" && (googleOAuthEnabled || githubOAuthEnabled) && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleOAuthClick("google")}
-                className="btn press w-full justify-center bg-[var(--ink)] text-[var(--surface)] hover:opacity-95 text-xs py-2"
-              >
-                <GoogleGlyph />
-                Continue with Google
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOAuthClick("github")}
-                className="btn press w-full justify-center bg-[var(--surface)] text-[var(--ink)] text-xs py-2"
-              >
-                <GitHubGlyph />
-                Continue with GitHub
-              </button>
+            <div
+              className={
+                googleOAuthEnabled && githubOAuthEnabled
+                  ? "grid grid-cols-1 sm:grid-cols-2 gap-2"
+                  : "grid grid-cols-1 gap-2"
+              }
+            >
+              {googleOAuthEnabled && (
+                <button
+                  type="button"
+                  onClick={() => handleOAuthClick("google")}
+                  className="btn press w-full justify-center bg-[var(--ink)] text-[var(--surface)] hover:opacity-95 text-xs py-2"
+                >
+                  <GoogleGlyph />
+                  Continue with Google
+                </button>
+              )}
+              {githubOAuthEnabled && (
+                <button
+                  type="button"
+                  onClick={() => handleOAuthClick("github")}
+                  className="btn press w-full justify-center bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--line-mid)] text-xs py-2"
+                >
+                  <GitHubGlyph />
+                  Continue with GitHub (Optional)
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-3">
@@ -340,7 +350,7 @@ export function StudentAuthCard({
                 <Input
                   id="signup-email"
                   type="email"
-                  placeholder="alex@college.edu"
+                  placeholder="aarav@college.edu"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -505,7 +515,7 @@ export function StudentAuthCard({
               <Input
                 id="login-email"
                 type="email"
-                placeholder="aarav@student.edu"
+                placeholder="aarav@college.edu"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

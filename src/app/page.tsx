@@ -334,6 +334,8 @@ function LobbyPageContent() {
       }
       if (loginParam === "required") {
         setLoginRequiredNotice(true);
+        setPortalMode("student");
+        setStudentAuthTab("register");
       }
       setAuthModalOpen(true);
     }
@@ -355,6 +357,8 @@ function LobbyPageContent() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("login") === "required") {
         setLoginRequiredNotice(true);
+        setPortalMode("student");
+        setStudentAuthTab("register");
         setAuthModalOpen(true);
       }
       if (params.get("session") === "expired") {
@@ -818,10 +822,10 @@ function LobbyPageContent() {
               {loginRequiredNotice && (
                 <Card
                   variant="accent"
-                  accentColor="coral"
+                  accentColor="yellow"
                   className="p-2.5 text-[11px] font-extrabold leading-snug"
                 >
-                  Authentication Required — Please sign in to access RoleLoop.
+                  Create your free student account (10 sec) to start Track 1 — or switch to Log in if you already have one.
                 </Card>
               )}
               {forgotMode !== "none" ? (
@@ -904,8 +908,8 @@ function LobbyPageContent() {
                           className="text-xs font-bold text-[var(--ink-2)] underline"
                         >
                           {showDemoOptions
-                            ? "Hide Product Demo Preview"
-                            : "Evaluator / College Preview? Try Interactive Demo →"}
+                            ? "Hide Evaluator Demo"
+                            : "Evaluator / Admin Demo →"}
                         </button>
                         {showDemoOptions && (
                           <div className="space-y-1.5 pt-1">

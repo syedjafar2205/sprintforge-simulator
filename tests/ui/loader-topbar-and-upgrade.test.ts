@@ -9,6 +9,8 @@ import {
   resetStoreForTests,
 } from "../../src/repositories/store";
 import { StudentAuthCard } from "../../src/components/auth/StudentAuthCard";
+import { SqlCanvasEngine } from "../../src/components/learn/engines/SqlCanvasEngine";
+import { SQL_VISUAL_TRACK } from "../../src/domain/visual-syllabus/sql";
 import { PricingPlansSection } from "../../src/components/roleloop/PricingPlansSection";
 import * as ScreenLoaderMod from "../../src/components/roleloop/ScreenLoader";
 import type { User } from "../../src/domain/types";
@@ -217,5 +219,25 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     );
     expect(authGoogleOnly).toContain("Continue with Google");
     expect(authGoogleOnly).not.toContain("Continue with GitHub");
+
+    // Upgraded A-to-Z SqlCanvasEngine renders 4-way row-to-card badge, Follow toggle, Replay, Runs As, and Next Lesson button
+    const firstSqlLesson = SQL_VISUAL_TRACK.modules[0]!.lessons[0]!;
+    const sqlHtml = renderToStaticMarkup(
+      React.createElement(SqlCanvasEngine, {
+        lesson: firstSqlLesson,
+        stepIdx: firstSqlLesson.steps.length - 1,
+        onStepChange: () => {},
+        autoplay: false,
+        onToggleAutoplay: () => {},
+        onReplay: () => {},
+        onOpenSqlSandbox: () => {},
+        nextLessonTitle: "Tables, rows & columns",
+        onNextLesson: () => {},
+      })
+    );
+    expect(sqlHtml).toContain("rows →");
+    expect(sqlHtml).toContain("cards");
+    expect(sqlHtml).toContain("Follow");
+    expect(sqlHtml).toContain("Next: Tables, rows &amp; columns");
   });
 });

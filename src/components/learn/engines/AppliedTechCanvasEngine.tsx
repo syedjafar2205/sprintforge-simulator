@@ -37,6 +37,8 @@ export interface AppliedTechCanvasEngineProps {
   onReplay: () => void;
   replayNonce?: number;
   onOpenRunnableSandbox: (code: string, lang: "python" | "javascript") => void;
+  nextLessonTitle?: string;
+  onNextLesson?: () => void;
 }
 
 const DOMAIN_BADGES: Record<AppliedVisualLesson["domainKind"], { label: string; color: string }> = {
@@ -65,9 +67,12 @@ export function AppliedTechCanvasEngine({
   paused,
   replayNonce = 0,
   onOpenRunnableSandbox,
+  nextLessonTitle,
+  onNextLesson,
 }: AppliedTechCanvasEngineProps) {
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
@@ -76,6 +81,7 @@ export function AppliedTechCanvasEngine({
 
   useEffect(() => {
     setSelectedItemId(null);
+    setHoveredItemId(null);
   }, [lesson.id, clamped]);
 
   if (!cur) return null;
@@ -196,13 +202,17 @@ export function AppliedTechCanvasEngine({
                       <React.Fragment key={`${st.id}-${idx}`}>
                         <button
                           type="button"
+                          onMouseEnter={() => setHoveredItemId(itemId)}
+                          onMouseLeave={() =>
+                            setHoveredItemId((curr) => (curr === itemId ? null : curr))
+                          }
                           onClick={() =>
                             setSelectedItemId((p) => (p === itemId ? null : itemId))
                           }
                           aria-label={`Inspect stage ${st.label}`}
                           className={`pipe-node ${stateClass} min-w-[150px] w-[156px] sm:w-[168px] min-h-[124px] h-auto px-2.5 pt-3.5 pb-3 flex flex-col items-center justify-between gap-1.5 text-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--focus)] ${
-                            isSelected
-                              ? "outline-2 outline-dashed outline-[var(--ink)] outline-offset-4"
+                            isSelected || hoveredItemId === itemId
+                              ? "outline-2 outline-dashed outline-[#ea580c] outline-offset-4"
                               : ""
                           }`}
                         >
@@ -306,9 +316,9 @@ export function AppliedTechCanvasEngine({
                         ? "Flagged an error or security block here—stops unsafe work early."
                         : "Waiting in the pipeline until earlier stages pass.",
               }))}
-              selectedId={selectedItemId}
+              selectedId={hoveredItemId ?? selectedItemId}
               onSelectId={setSelectedItemId}
-              promptText="Click any pipeline node card above to highlight it and inspect details"
+              promptText="Hover or tap any pipeline node card above to inspect what runs at that stage"
             />
           </div>
 
@@ -370,15 +380,28 @@ export function AppliedTechCanvasEngine({
                 >
                   &larr; Back
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
-                  disabled={clamped >= total - 1}
-                >
-                  Next &rarr;
-                </Button>
+                {clamped >= total - 1 && onNextLesson ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    accentColor="mint"
+                    onClick={onNextLesson}
+                    className="max-w-[200px] truncate"
+                  >
+                    Next: {nextLessonTitle ?? "Next Lesson"} &rarr;
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
+                    disabled={clamped >= total - 1}
+                  >
+                    Next &rarr;
+                  </Button>
+                )}
               </div>
             </div>
 

@@ -220,9 +220,10 @@ export function InteractiveFocusBar({
           {items.map((item, idx) => {
             const isSel = item.id === selectedId;
             return (
-              <button
+                <button
                 key={item.id}
                 type="button"
+                onMouseEnter={() => onSelectId(item.id)}
                 onClick={() => onSelectId(isSel ? null : item.id)}
                 className={`rounded-[var(--r-sm)] border px-2 py-0.5 font-mono text-[10px] font-black transition-all ${
                   isSel
@@ -390,6 +391,8 @@ export interface AlgoCanvasEngineProps {
   replayNonce?: number;
   onOpenPythonSandbox: (code: string, fromJava: boolean) => void;
   onOpenJavaSandbox?: (code: string) => void;
+  nextLessonTitle?: string;
+  onNextLesson?: () => void;
 }
 
 const BAR_COLORS: Record<NonNullable<AlgoBar["accent"]>, { front: string; top: string; side: string; texture?: "hatch" | "dots" }> = {
@@ -441,6 +444,8 @@ export function AlgoCanvasEngine({
   replayNonce = 0,
   onOpenPythonSandbox,
   onOpenJavaSandbox,
+  nextLessonTitle,
+  onNextLesson,
 }: AlgoCanvasEngineProps) {
   const uid = useId().replace(/:/g, "");
   const gridPatternId = `algo-grid-${uid}`;
@@ -934,15 +939,28 @@ export function AlgoCanvasEngine({
               >
                 &larr; Back
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
-                disabled={clamped >= total - 1}
-              >
-                Next &rarr;
-              </Button>
+              {clamped >= total - 1 && onNextLesson ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="accent"
+                  accentColor="mint"
+                  onClick={onNextLesson}
+                  className="max-w-[200px] truncate"
+                >
+                  Next: {nextLessonTitle ?? "Next Lesson"} &rarr;
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
+                  disabled={clamped >= total - 1}
+                >
+                  Next &rarr;
+                </Button>
+              )}
             </div>
           </div>
 

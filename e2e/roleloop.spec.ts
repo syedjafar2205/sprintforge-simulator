@@ -493,6 +493,10 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(page.locator("body")).toContainText("Key Terms & Concepts");
   await expect(page.locator("body")).not.toContainText("Plain-English");
   const trackSelect = page.getByLabel("Select tech to learn");
+  await trackSelect.selectOption("sql");
+  await expect(page.locator("body")).toContainText(/rows →/i);
+  await page.locator("tbody tr").first().hover();
+  await expect(page.locator("body")).toContainText("4-Way Linked Hover Active");
   for (const trackValue of ["web", "backend", "js_react", "git", "qa_security", "devops", "ml", "llm"]) {
     await trackSelect.selectOption(trackValue);
     await expect(page.locator(".pipe-node").first()).toBeVisible();

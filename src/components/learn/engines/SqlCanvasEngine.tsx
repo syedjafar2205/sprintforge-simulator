@@ -6,12 +6,14 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import {
   AlertTriangle,
   ArrowRight,
+  Compass,
   Database,
   GitCommitHorizontal,
   Layers,
@@ -19,6 +21,7 @@ import {
   Maximize2,
   Minimize2,
   Move,
+  RotateCcw,
   Table2,
   Terminal,
   ZoomIn,
@@ -52,6 +55,154 @@ export interface SqlCanvasEngineProps {
   onReplay: () => void;
   replayNonce?: number;
   onOpenSqlSandbox: (sql: string) => void;
+  nextLessonTitle?: string;
+  onNextLesson?: () => void;
+}
+
+interface SqlRowLinkEntry {
+  resultIdx: number;
+  dbRefs: Array<{ tIdx: number; rIdx: number }>;
+  appIdx: number | null;
+}
+
+interface CrossZoneArrowPath {
+  key: string;
+  d: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  kind: "db-res" | "res-app";
+}
+
+function buildSqlRowLinks(cur: SqlVisualLesson["steps"][number]): SqlRowLinkEntry[] {
+  const { tables, resultCols, resultRows, connectors, appImpact } = cur;
+  const previewItems = appImpact.previewItems;
+  const usedSingleTableRows = new Set<number>();
+
+  return resultRows.map((resRow, resIdx) => {
+    const dbRefs: Array<{ tIdx: number; rIdx: number }> = [];
+
+    if (tables.length === 1 && tables[0]) {
+      const tbl = tables[0];
+      const normRes = resRow.map((v) => v.trim().toLowerCase());
+      let bestRow = -1;
+      let bestScore = 0;
+      tbl.rows.forEach((dbRow, rIdx) => {
+        if (usedSingleTableRows.has(rIdx) && tbl.rows.length >= resultRows.length) return;
+        let score = 0;
+        const normDb = dbRow.map((v) => v.trim().toLowerCase());
+        resultCols.forEach((col, cIdx) => {
+          const cleanCol = col.includes(".") ? (col.split(".").pop() ?? col) : col;
+          const tColIdx = tbl.cols.findIndex((c) => c.toLowerCase() === cleanCol.toLowerCase());
+          if (tColIdx >= 0 && dbRow[tColIdx] === resRow[cIdx]) {
+            score += cleanCol.toLowerCase() === "id" ? 10 : 3;
+          }
+        });
+        if (score === 0) {
+          normRes.forEach((val) => {
+            if (val && normDb.includes(val)) score += 2;
+          });
+        }
+        if (tbl.highlightRows?.includes(rIdx) && score > 0) score += 1;
+        if (score > bestScore) {
+          bestScore = score;
+          bestRow = rIdx;
+        }
+      });
+      if (bestRow >= 0) {
+        usedSingleTableRows.add(bestRow);
+        dbRefs.push({ tIdx: 0, rIdx: bestRow });
+      }
+    } else if (tables.length >= 2) {
+      tables.forEach((tbl, tIdx) => {
+        let bestRow = -1;
+        let bestScore = 0;
+        tbl.rows.forEach((dbRow, rIdx) => {
+          let score = 0;
+          resultCols.forEach((col, cIdx) => {
+            const cleanCol = col.includes(".") ? (col.split(".").pop() ?? col) : col;
+            const tColIdx = tbl.cols.findIndex((c) => c.toLowerCase() === cleanCol.toLowerCase());
+            if (tColIdx >= 0 && dbRow[tColIdx] === resRow[cIdx]) {
+              score += cleanCol.toLowerCase().endsWith("id") ? 8 : 3;
+            }
+          });
+          if (score === 0) {
+            dbRow.forEach((cell) => {
+              if (cell && resRow.includes(cell)) score += 2;
+            });
+          }
+          if (tbl.highlightRows?.includes(rIdx) && score > 0) score += 1;
+          if (score > bestScore) {
+            bestScore = score;
+            bestRow = rIdx;
+          }
+        });
+        if (bestRow >= 0) {
+          dbRefs.push({ tIdx, rIdx: bestRow });
+        }
+      });
+      if (connectors && dbRefs.length === 1) {
+        const anchor = dbRefs[0];
+        connectors.forEach((cn) => {
+          if (cn.matched !== false) {
+            if (cn.fromTable === anchor.tIdx && cn.fromRow === anchor.rIdx) {
+              dbRefs.push({ tIdx: cn.toTable, rIdx: cn.toRow });
+            } else if (cn.toTable === anchor.tIdx && cn.toRow === anchor.rIdx) {
+              dbRefs.push({ tIdx: cn.fromTable, rIdx: cn.fromRow });
+            }
+          }
+        });
+      }
+    }
+
+    let appIdx: number | null = null;
+    if (previewItems.length > 0) {
+      if (previewItems.length === resultRows.length) {
+        appIdx = resIdx;
+      } else {
+        const resTokens = resRow.map((v) => v.trim().toLowerCase()).filter((v) => v.length >= 2);
+        let bestApp = -1;
+        let bestAppScore = 0;
+        previewItems.forEach((itemTxt, pIdx) => {
+          const lower = itemTxt.toLowerCase();
+          let score = 0;
+          resTokens.forEach((tok) => {
+            if (lower.includes(tok)) score += tok.length > 3 ? 4 : 2;
+          });
+          if (score > bestAppScore) {
+            bestAppScore = score;
+            bestApp = pIdx;
+          }
+        });
+        if (bestApp >= 0) appIdx = bestApp;
+      }
+    }
+
+    return { resultIdx: resIdx, dbRefs, appIdx };
+  });
+}
+
+function getActiveFilterColumns(sql: string, knownCols: string[]): Set<string> {
+  const clauseMatch = sql.match(/\b(?:WHERE|ON|ORDER\s+BY|GROUP\s+BY|HAVING)\b([\s\S]*)/i);
+  const tail = (clauseMatch?.[1] ?? "").toLowerCase();
+  const matched = new Set<string>();
+  knownCols.forEach((col) => {
+    const clean = (col.includes(".") ? (col.split(".").pop() ?? col) : col).toLowerCase();
+    if (clean && new RegExp(`\\b${clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(tail)) {
+      matched.add(col.toLowerCase());
+    }
+  });
+  return matched;
+}
+
+function getCompactQueryCallout(sql: string): string {
+  const line = sql
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l && !l.startsWith("--"));
+  if (!line) return "SELECT * FROM ...";
+  return line.length > 56 ? `${line.slice(0, 53)}...` : line;
 }
 
 interface ComputedConnectorPath {
@@ -126,10 +277,15 @@ export function SqlCanvasEngine({
   autoplay,
   playCompleted = false,
   onToggleAutoplay,
+  onReplay,
   replayNonce = 0,
   onOpenSqlSandbox,
+  nextLessonTitle,
+  onNextLesson,
 }: SqlCanvasEngineProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
+  const [followChanges, setFollowChanges] = useState(true);
   const [appFrameMode, setAppFrameMode] = useState<"desktop" | "mobile">("desktop");
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
 
@@ -147,7 +303,10 @@ export function SqlCanvasEngine({
   const contentRef = useRef<HTMLDivElement | null>(null);
   const dbZoneRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
+  const resRowRefs = useRef<Record<number, HTMLTableRowElement | null>>({});
+  const appCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const [connectorPaths, setConnectorPaths] = useState<ComputedConnectorPath[]>([]);
+  const [crossZoneArrows, setCrossZoneArrows] = useState<CrossZoneArrowPath[]>([]);
 
   const clampPan = useCallback((nextX: number, nextY: number, z: number) => {
     const vp = viewportRef.current;
@@ -184,11 +343,16 @@ export function SqlCanvasEngine({
   useEffect(() => {
     fitCanvas();
     setSelectedItemId(null);
+    setHoveredItemId(null);
   }, [lesson.id, fitCanvas]);
 
   useEffect(() => {
     setSelectedItemId(null);
-  }, [clamped]);
+    setHoveredItemId(null);
+    if (followChanges) {
+      setPan((prev) => clampPan(prev.x === 0 ? 0 : prev.x * 0.5, 0, zoom));
+    }
+  }, [clamped, followChanges, clampPan, zoom]);
 
   // 'F' shortcut fits the SQL canvas
   useEffect(() => {
@@ -275,17 +439,130 @@ export function SqlCanvasEngine({
       });
     });
 
-    setConnectorPaths(nextPaths);
+    setConnectorPaths((prev) =>
+      prev.length === nextPaths.length &&
+      prev.every((p, i) => p.key === nextPaths[i]?.key && p.d === nextPaths[i]?.d)
+        ? prev
+        : nextPaths
+    );
   }, [cur, zoom]);
+
+  const rowLinks = useMemo(() => (cur ? buildSqlRowLinks(cur) : []), [cur]);
+  const effectiveItemId = hoveredItemId ?? selectedItemId;
+
+  const activeLink: SqlRowLinkEntry | null = useMemo(() => {
+    if (!effectiveItemId || !cur) return null;
+    if (effectiveItemId.startsWith("res-") || effectiveItemId.startsWith("rs-")) {
+      const idx = Number(effectiveItemId.split("-")[1]);
+      return rowLinks.find((l) => l.resultIdx === idx) ?? null;
+    }
+    if (effectiveItemId.startsWith("app-")) {
+      const aIdx = Number(effectiveItemId.split("-")[1]);
+      return rowLinks.find((l) => l.appIdx === aIdx) ?? null;
+    }
+    if (effectiveItemId.startsWith("db-")) {
+      const parts = effectiveItemId.split("-");
+      const tIdx = Number(parts[1]);
+      const rIdx = Number(parts[2]);
+      const match = rowLinks.find((l) =>
+        l.dbRefs.some((d) => d.tIdx === tIdx && d.rIdx === rIdx)
+      );
+      if (match) return match;
+      return { resultIdx: -1, dbRefs: [{ tIdx, rIdx }], appIdx: null };
+    }
+    return null;
+  }, [effectiveItemId, cur, rowLinks]);
+
+  const hasRowHighlight = Boolean(activeLink);
+
+  const measureCrossZoneArrows = useCallback(() => {
+    const ctEl = contentRef.current;
+    if (!ctEl || !activeLink) {
+      setCrossZoneArrows((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+    const ctRect = ctEl.getBoundingClientRect();
+    const scale = zoom || 1;
+    const nextArrows: CrossZoneArrowPath[] = [];
+
+    const resEl =
+      activeLink.resultIdx >= 0 ? resRowRefs.current[activeLink.resultIdx] : null;
+    if (resEl) {
+      const rRect = resEl.getBoundingClientRect();
+      const rx1 = (rRect.left - ctRect.left) / scale;
+      const rx2 = (rRect.right - ctRect.left) / scale;
+      const rMidY = (rRect.top + rRect.height / 2 - ctRect.top) / scale;
+
+      activeLink.dbRefs.forEach((refItem, idx) => {
+        const dbEl = rowRefs.current[`${refItem.tIdx}-${refItem.rIdx}`];
+        if (!dbEl) return;
+        const dRect = dbEl.getBoundingClientRect();
+        const x1 = (dRect.left + dRect.width * 0.5 - ctRect.left) / scale;
+        const y1 = (dRect.bottom - ctRect.top) / scale;
+        const x2 = (rRect.left + Math.min(80, rRect.width * 0.35) - ctRect.left) / scale;
+        const y2 = (rRect.top + rRect.height * 0.35 - ctRect.top) / scale;
+        const cy1 = y1 + Math.max(24, (y2 - y1) * 0.45);
+        const cy2 = y2 - Math.max(24, (y2 - y1) * 0.45);
+        nextArrows.push({
+          key: `db-res-${refItem.tIdx}-${refItem.rIdx}-${idx}`,
+          d: `M ${x1} ${y1} C ${x1} ${cy1}, ${x2} ${cy2}, ${x2} ${y2}`,
+          x1,
+          y1,
+          x2,
+          y2,
+          kind: "db-res",
+        });
+      });
+
+      if (activeLink.appIdx !== null) {
+        const appEl = appCardRefs.current[activeLink.appIdx];
+        if (appEl) {
+          const aRect = appEl.getBoundingClientRect();
+          const ax = (aRect.left - ctRect.left) / scale;
+          const aMidY = (aRect.top + aRect.height / 2 - ctRect.top) / scale;
+          const x1 = rx2;
+          const y1 = rMidY;
+          const x2 = ax;
+          const y2 = aMidY;
+          const dx = Math.max(22, Math.abs(x2 - x1) * 0.45);
+          nextArrows.push({
+            key: `res-app-${activeLink.resultIdx}-${activeLink.appIdx}`,
+            d:
+              x2 >= x1 - 12
+                ? `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+                : `M ${rx1} ${y1} C ${rx1 - 24} ${y1}, ${ax - 24} ${y2}, ${ax} ${y2}`,
+            x1: x2 >= x1 - 12 ? x1 : rx1,
+            y1,
+            x2,
+            y2,
+            kind: "res-app",
+          });
+        }
+      }
+    }
+
+    setCrossZoneArrows((prev) =>
+      prev.length === nextArrows.length &&
+      prev.every((p, i) => p.key === nextArrows[i]?.key && p.d === nextArrows[i]?.d)
+        ? prev
+        : nextArrows
+    );
+  }, [activeLink, zoom]);
 
   useLayoutEffect(() => {
     measureConnectors();
+    measureCrossZoneArrows();
     const zoneEl = dbZoneRef.current;
-    if (!zoneEl || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => measureConnectors());
-    ro.observe(zoneEl);
+    const ctEl = contentRef.current;
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      measureConnectors();
+      measureCrossZoneArrows();
+    });
+    if (zoneEl) ro.observe(zoneEl);
+    if (ctEl) ro.observe(ctEl);
     return () => ro.disconnect();
-  }, [measureConnectors, clamped, lesson.id, isFullscreen]);
+  }, [measureConnectors, measureCrossZoneArrows, clamped, lesson.id, isFullscreen, hoveredItemId, selectedItemId]);
 
   if (!cur) return null;
 
@@ -297,6 +574,21 @@ export function SqlCanvasEngine({
         : cur.tag === "PATTERN"
           ? "cyan"
           : "yellow";
+
+  const activeFilterCols = getActiveFilterColumns(cur.sql, [
+    ...cur.resultCols,
+    ...cur.tables.flatMap((t) => t.cols),
+  ]);
+  const queryCallout = getCompactQueryCallout(cur.sql);
+  const splitColSides: Array<"left" | "right" | "neutral"> = cur.resultCols.map((col) => {
+    if (cur.tables.length < 2) return "neutral";
+    const clean = (col.includes(".") ? (col.split(".").pop() ?? col) : col).toLowerCase();
+    const inLeft = cur.tables[0]?.cols.some((c) => c.toLowerCase() === clean) ?? false;
+    const inRight = cur.tables[1]?.cols.some((c) => c.toLowerCase() === clean) ?? false;
+    if (inLeft && !inRight) return "left";
+    if (inRight && !inLeft) return "right";
+    return "neutral";
+  });
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     const target = e.target as HTMLElement;
@@ -347,12 +639,45 @@ export function SqlCanvasEngine({
               <Mark color="mint" className="!text-[10px]">
                 Data Flow: DB &rarr; Result &rarr; App
               </Mark>
-              <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                <Move className="h-3 w-3" /> Drag to pan
-              </span>
+              {cur.tables.map((t, idx) => (
+                <span
+                  key={`${t.name}-leg-${idx}`}
+                  className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      idx === 0 ? "bg-[#ea580c]" : "bg-[#0891b2]"
+                    }`}
+                  />
+                  {t.name}
+                </span>
+              ))}
+              {hasRowHighlight && (
+                <Mark color="coral" className="!text-[9.5px]">
+                  4-Way Linked Hover Active
+                </Mark>
+              )}
+              {!hasRowHighlight && (
+                <span className="hidden xl:inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                  <Move className="h-3 w-3" /> Hover rows to trace · Drag to pan
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setFollowChanges((v) => !v)}
+                aria-pressed={followChanges}
+                title="Auto-center viewport on step change"
+                className={`!h-7 !px-2 !text-[10.5px] ${
+                  followChanges ? "bg-[var(--yellow)]/60 border-[var(--ink)] font-extrabold" : ""
+                }`}
+              >
+                <Compass className="h-3 w-3" />
+                <span className="hidden sm:inline">Follow</span>
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -387,6 +712,16 @@ export function SqlCanvasEngine({
                 className="!h-7 !px-2 !text-[11px]"
               >
                 <ZoomIn className="h-3 w-3" />
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onReplay}
+                aria-label="Replay step (R)"
+                title="Replay step (R)"
+                className="!h-7 !px-2 !text-[11px]"
+              >
+                <RotateCcw className="h-3 w-3" />
               </Button>
               <StagePlaybackButton
                 playing={autoplay}
@@ -433,8 +768,44 @@ export function SqlCanvasEngine({
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                 transformOrigin: "top left",
               }}
-              className="w-full min-w-0 space-y-3 learn-smooth"
+              className="relative w-full min-w-0 space-y-3 learn-smooth"
             >
+              {/* Cross-Zone 4-Way Hover Connector SVG Overlay */}
+              {crossZoneArrows.length > 0 && (
+                <svg
+                  className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible"
+                  aria-hidden="true"
+                >
+                  {crossZoneArrows.map((arr) => (
+                    <g key={arr.key}>
+                      <path
+                        d={arr.d}
+                        fill="none"
+                        stroke={arr.kind === "db-res" ? "#ea580c" : "#10b981"}
+                        strokeWidth="2.5"
+                        strokeDasharray="6 4"
+                        className="learn-flow-edge"
+                      />
+                      <circle
+                        cx={arr.x1}
+                        cy={arr.y1}
+                        r="3.5"
+                        fill={arr.kind === "db-res" ? "#fb923c" : "#34d399"}
+                        stroke="#111"
+                        strokeWidth="1.5"
+                      />
+                      <circle
+                        cx={arr.x2}
+                        cy={arr.y2}
+                        r="4"
+                        fill={arr.kind === "db-res" ? "#ea580c" : "#059669"}
+                        stroke="#111"
+                        strokeWidth="1.5"
+                      />
+                    </g>
+                  ))}
+                </svg>
+              )}
               {/* Specialized Mode Views (Partition Bands / B-Tree / Transactions) */}
               {(lesson.visualMode === "partition_bands" ||
                 (cur.partitionBands && cur.partitionBands.length > 0)) &&
@@ -520,14 +891,19 @@ export function SqlCanvasEngine({
                                 <th className="w-7 px-2 py-1 text-center font-bold border-r border-[#e2e8f0] dark:border-[#2e3440]">
                                   #
                                 </th>
-                                {tbl.cols.map((col) => (
-                                  <th
-                                    key={col}
-                                    className="px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap"
-                                  >
-                                    {col}
-                                  </th>
-                                ))}
+                                {tbl.cols.map((col) => {
+                                  const isFilterCol = activeFilterCols.has(col.toLowerCase());
+                                  return (
+                                    <th
+                                      key={col}
+                                      className={`px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap ${
+                                        isFilterCol ? "border-b-2 border-b-[#ea580c] text-[#9a3412] dark:text-[#fdba74]" : ""
+                                      }`}
+                                    >
+                                      {col}
+                                    </th>
+                                  );
+                                })}
                               </tr>
                             </thead>
                             <tbody>
@@ -536,7 +912,13 @@ export function SqlCanvasEngine({
                                   tbl.highlightRows?.includes(rIdx) ?? false;
                                 const isFilteredOut = hasHighlights && !isHighlighted;
                                 const rowId = `db-${tIdx}-${rIdx}`;
-                                const isSel = selectedItemId === rowId;
+                                const isLinkedRow = Boolean(
+                                  activeLink?.dbRefs.some(
+                                    (d) => d.tIdx === tIdx && d.rIdx === rIdx
+                                  )
+                                );
+                                const isSel = selectedItemId === rowId || isLinkedRow;
+                                const isDimmed = hasRowHighlight && !isLinkedRow;
                                 return (
                                   <tr
                                     key={`${tbl.name}-r-${rIdx}`}
@@ -545,6 +927,10 @@ export function SqlCanvasEngine({
                                     }}
                                     data-interactive="true"
                                     tabIndex={0}
+                                    onMouseEnter={() => setHoveredItemId(rowId)}
+                                    onMouseLeave={() =>
+                                      setHoveredItemId((curr) => (curr === rowId ? null : curr))
+                                    }
                                     onClick={() =>
                                       setSelectedItemId((p) => (p === rowId ? null : rowId))
                                     }
@@ -557,12 +943,14 @@ export function SqlCanvasEngine({
                                     style={{ cursor: "pointer" }}
                         className={
                           isSel
-                            ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#dbeafe] dark:bg-[#1e3a8a]/40 ring-2 ring-inset ring-[#2563eb] font-bold text-[#0f172a] dark:text-[#f8fafc]"
-                            : isHighlighted
-                              ? `border-t border-[#e2e8f0] dark:border-[#2c323d] ${accent.rowBg} font-semibold hover:bg-[#dbeafe]/60 dark:hover:bg-[#1e3a8a]/25 learn-smooth`
-                              : isFilteredOut
-                                ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] dark:text-[#94a3b8] opacity-65 hover:opacity-100 learn-smooth"
-                                : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#f1f5f9] dark:hover:bg-[#252b36] learn-smooth"
+                            ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#ffedd5] dark:bg-[#7c2d12]/45 ring-2 ring-inset ring-[#ea580c] font-bold text-[#0f172a] dark:text-[#fff7ed]"
+                            : isDimmed
+                              ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] opacity-35 learn-smooth"
+                              : isHighlighted
+                                ? `border-t border-[#e2e8f0] dark:border-[#2c323d] ${accent.rowBg} font-semibold hover:bg-[#ffedd5]/70 dark:hover:bg-[#7c2d12]/25 learn-smooth`
+                                : isFilteredOut
+                                  ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] dark:text-[#94a3b8] line-through opacity-55 hover:opacity-100 learn-smooth"
+                                  : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#ffedd5]/55 dark:hover:bg-[#7c2d12]/20 learn-smooth"
                         }
                                   >
                                     <td className="px-2 py-1 text-center text-[10px] text-[#64748b] dark:text-[#64748b] border-r border-[#e2e8f0] dark:border-[#2c323d]">
@@ -573,7 +961,14 @@ export function SqlCanvasEngine({
                                         key={cIdx}
                                         className="px-2.5 py-1 border-r border-[#e2e8f0] dark:border-[#2c323d] last:border-r-0 whitespace-nowrap"
                                       >
-                                        {cell}
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <span>{cell}</span>
+                                          {isFilteredOut && cIdx === row.length - 1 && (
+                                            <span className="no-underline rounded bg-[#fee2e2] dark:bg-[#7f1d1d] px-1 py-0.5 text-[8.5px] font-bold text-[#991b1b] dark:text-[#fecaca]">
+                                              {cur.tables.length >= 2 ? "no match" : "filtered"}
+                                            </span>
+                                          )}
+                                        </span>
                                       </td>
                                     ))}
                                   </tr>
@@ -624,38 +1019,26 @@ export function SqlCanvasEngine({
                 </div>
               </div>
 
-              {/* Visual Data-Flow Connector Strip */}
-              <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-mono font-bold text-[#475569] dark:text-[#94a3b8]">
-                <button
-                  type="button"
-                  onClick={() => setSelectedItemId((p) => (p === "zone-db" ? null : "zone-db"))}
-                  className={`rounded-full border border-[#94a3b8] dark:border-[#475569] bg-white dark:bg-[#1e222a] text-[var(--ink)] px-2.5 py-0.5 cursor-pointer transition-all ${
-                    selectedItemId === "zone-db" ? "ring-2 ring-[#2563eb]" : ""
-                  }`}
-                >
-                  1. Stored DB
-                </button>
-                <span>&rarr; runs query &rarr;</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedItemId((p) => (p === "zone-res" ? null : "zone-res"))}
-                  className={`inline-flex items-center gap-1.5 rounded-full border border-[#94a3b8] dark:border-[#475569] bg-white dark:bg-[#1e222a] text-[var(--ink)] px-2.5 py-0.5 cursor-pointer transition-all ${
-                    selectedItemId === "zone-res" ? "ring-2 ring-[#2563eb]" : ""
-                  }`}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
-                  2. Query Result
-                </button>
-                <span>&rarr; renders in &rarr;</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedItemId((p) => (p === "zone-app" ? null : "zone-app"))}
-                  className={`rounded-full border border-[#1d4ed8] bg-[#dbeafe] dark:bg-[#1e3a8a] text-[#1e3a8a] dark:text-[#eff6ff] px-2.5 py-0.5 cursor-pointer transition-all ${
-                    selectedItemId === "zone-app" ? "ring-2 ring-[#2563eb]" : ""
-                  }`}
-                >
-                  3. App Screen
-                </button>
+              {/* Visual Data-Flow Connector Strip + Query & Card Count Callout */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono font-bold text-[#475569] dark:text-[#94a3b8]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ea580c] bg-[#fff7ed] dark:bg-[#431407] px-2.5 py-0.5 text-[#9a3412] dark:text-[#fdba74] truncate max-w-full">
+                  &larr; {queryCallout}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-full border border-[var(--ink)] bg-[var(--acid)]/65 px-2.5 py-0.5 text-[#111]">
+                    {cur.resultRows.length} rows &rarr; {cur.appImpact.previewItems.length} cards
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedItemId((p) => (p === "zone-res" ? null : "zone-res"))}
+                    className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#94a3b8] dark:border-[#475569] bg-white dark:bg-[#1e222a] text-[var(--ink)] px-2 py-0.5 cursor-pointer transition-all ${
+                      selectedItemId === "zone-res" ? "ring-2 ring-[#2563eb]" : ""
+                    }`}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
+                    2. Query Result
+                  </button>
+                </div>
               </div>
 
               {/* Zone 2 & Zone 3 Pipeline */}
@@ -695,14 +1078,24 @@ export function SqlCanvasEngine({
                             <th className="w-7 px-2 py-1 text-center font-bold border-r border-[#e2e8f0] dark:border-[#2e3440]">
                               #
                             </th>
-                            {cur.resultCols.map((c) => (
-                              <th
-                                key={c}
-                                className="px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap"
-                              >
-                                {c}
-                              </th>
-                            ))}
+                            {cur.resultCols.map((c, cIdx) => {
+                              const side = splitColSides[cIdx];
+                              const isFilterCol = activeFilterCols.has(c.toLowerCase());
+                              return (
+                                <th
+                                  key={c}
+                                  className={`px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap ${
+                                    side === "left"
+                                      ? "bg-[#ffedd5]/60 dark:bg-[#7c2d12]/30"
+                                      : side === "right"
+                                        ? "bg-[#cffafe]/60 dark:bg-[#164e63]/30"
+                                        : ""
+                                  } ${isFilterCol ? "border-b-2 border-b-[#ea580c] text-[#9a3412] dark:text-[#fdba74]" : ""}`}
+                                >
+                                  {c}
+                                </th>
+                              );
+                            })}
                           </tr>
                         </thead>
                         <tbody>
@@ -718,12 +1111,21 @@ export function SqlCanvasEngine({
                           ) : (
                             cur.resultRows.map((row, rIdx) => {
                               const resId = `res-${rIdx}`;
-                              const isSel = selectedItemId === resId;
+                              const isLinkedRes = activeLink?.resultIdx === rIdx;
+                              const isSel = selectedItemId === resId || isLinkedRes;
+                              const isDimmed = hasRowHighlight && !isLinkedRes;
                               return (
                                 <tr
                                   key={rIdx}
+                                  ref={(el) => {
+                                    resRowRefs.current[rIdx] = el;
+                                  }}
                                   data-interactive="true"
                                   tabIndex={0}
+                                  onMouseEnter={() => setHoveredItemId(resId)}
+                                  onMouseLeave={() =>
+                                    setHoveredItemId((curr) => (curr === resId ? null : curr))
+                                  }
                                   onClick={() =>
                                     setSelectedItemId((p) => (p === resId ? null : resId))
                                   }
@@ -736,21 +1138,32 @@ export function SqlCanvasEngine({
                                   style={{ cursor: "pointer" }}
                                   className={
                                     isSel
-                                      ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#dbeafe] dark:bg-[#1e3a8a]/40 ring-2 ring-inset ring-[#2563eb] font-bold text-[#0f172a] dark:text-[#f8fafc]"
-                                      : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#f1f5f9] dark:hover:bg-[#252b36] learn-smooth"
+                                      ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#ffedd5] dark:bg-[#7c2d12]/45 ring-2 ring-inset ring-[#ea580c] font-bold text-[#0f172a] dark:text-[#fff7ed]"
+                                      : isDimmed
+                                        ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] opacity-35 learn-smooth"
+                                        : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#ffedd5]/55 dark:hover:bg-[#7c2d12]/20 learn-smooth"
                                   }
                                 >
                                   <td className="px-2 py-1 text-center text-[10px] text-[#64748b] border-r border-[#e2e8f0] dark:border-[#2c323d]">
                                     {rIdx + 1}
                                   </td>
-                                  {row.map((cell, cIdx) => (
-                                    <td
-                                      key={cIdx}
-                                      className="px-2.5 py-1 border-r border-[#e2e8f0] dark:border-[#2c323d] last:border-r-0 whitespace-nowrap"
-                                    >
-                                      {cell}
-                                    </td>
-                                  ))}
+                                  {row.map((cell, cIdx) => {
+                                    const side = splitColSides[cIdx];
+                                    return (
+                                      <td
+                                        key={cIdx}
+                                        className={`px-2.5 py-1 border-r border-[#e2e8f0] dark:border-[#2c323d] last:border-r-0 whitespace-nowrap ${
+                                          !isSel && side === "left"
+                                            ? "border-l-2 border-l-[#fb923c]/60 bg-[#fff7ed]/40 dark:bg-[#431407]/20"
+                                            : !isSel && side === "right"
+                                              ? "bg-[#ecfeff]/40 dark:bg-[#083344]/20"
+                                              : ""
+                                        }`}
+                                      >
+                                        {cell}
+                                      </td>
+                                    );
+                                  })}
                                 </tr>
                               );
                             })
@@ -767,7 +1180,9 @@ export function SqlCanvasEngine({
                     <ul className={`space-y-1.5 ${compact ? "p-2" : "p-2.5"}`}>
                       {cur.appImpact.previewItems.map((item, iIdx) => {
                         const appId = `app-${iIdx}`;
-                        const isSel = selectedItemId === appId;
+                        const isLinkedApp = activeLink?.appIdx === iIdx;
+                        const isSel = selectedItemId === appId || isLinkedApp;
+                        const isDimmed = hasRowHighlight && activeLink?.appIdx !== null && !isLinkedApp;
                         const { primary, meta } = parseAppPreviewItem(item);
                         const metaClass = meta
                           ? /buy|add|pay|active|live|ok|confirmed/i.test(meta)
@@ -779,8 +1194,15 @@ export function SqlCanvasEngine({
                         return (
                           <li key={`${item}-${iIdx}`}>
                             <button
+                              ref={(el) => {
+                                appCardRefs.current[iIdx] = el;
+                              }}
                               type="button"
                               data-interactive="true"
+                              onMouseEnter={() => setHoveredItemId(appId)}
+                              onMouseLeave={() =>
+                                setHoveredItemId((curr) => (curr === appId ? null : curr))
+                              }
                               onClick={() =>
                                 setSelectedItemId((p) => (p === appId ? null : appId))
                               }
@@ -788,8 +1210,10 @@ export function SqlCanvasEngine({
                                 compact ? "px-2 py-1.5 text-[10.5px]" : "px-2.5 py-1.5 text-[11px]"
                               } font-semibold transition-all cursor-pointer ${
                                 isSel
-                                  ? "border-[#2563eb] bg-[#dbeafe]/70 dark:bg-[#1e3a8a]/50 ring-1 ring-[#2563eb] text-[#0f172a] dark:text-white"
-                                  : "border-[#e2e8f0] dark:border-[#2c3548] bg-[#f8fafc] dark:bg-[#1b2232] hover:border-[#3b82f6] hover:bg-white dark:hover:bg-[#232c40] text-[#0f172a] dark:text-[#f1f5f9]"
+                                  ? "border-[#ea580c] bg-[#ffedd5] dark:bg-[#7c2d12]/50 ring-2 ring-[#ea580c] text-[#0f172a] dark:text-white"
+                                  : isDimmed
+                                    ? "border-[#e2e8f0] dark:border-[#2c3548] bg-[#f8fafc] dark:bg-[#1b2232] opacity-35 text-[#64748b]"
+                                    : "border-[#e2e8f0] dark:border-[#2c3548] bg-[#f8fafc] dark:bg-[#1b2232] hover:border-[#ea580c] hover:bg-white dark:hover:bg-[#232c40] text-[#0f172a] dark:text-[#f1f5f9]"
                               }`}
                             >
                               <span className="flex items-center gap-1.5 min-w-0">
@@ -996,9 +1420,9 @@ export function SqlCanvasEngine({
               });
               return items;
             })()}
-            selectedId={selectedItemId}
+            selectedId={effectiveItemId}
             onSelectId={setSelectedItemId}
-            promptText="Click any DB row, Query Result row, or App card above to inspect how they connect"
+            promptText="Hover or tap any DB row, Query Result row, Result Set row, or App card to trace live links"
           />
         </div>
 
@@ -1027,15 +1451,28 @@ export function SqlCanvasEngine({
               >
                 &larr; Back
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
-                disabled={clamped >= total - 1}
-              >
-                Next &rarr;
-              </Button>
+              {clamped >= total - 1 && onNextLesson ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="accent"
+                  accentColor="mint"
+                  onClick={onNextLesson}
+                  className="max-w-[200px] truncate"
+                >
+                  Next: {nextLessonTitle ?? "Next Lesson"} &rarr;
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
+                  disabled={clamped >= total - 1}
+                >
+                  Next &rarr;
+                </Button>
+              )}
             </div>
           </div>
 
@@ -1097,14 +1534,19 @@ export function SqlCanvasEngine({
                     <th className="w-7 px-2 py-1 text-center font-bold border-r border-[#cbd5e1] dark:border-[#343a44]">
                       #
                     </th>
-                    {cur.resultCols.map((c) => (
-                      <th
-                        key={c}
-                        className="px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap"
-                      >
-                        {c}
-                      </th>
-                    ))}
+                    {cur.resultCols.map((c) => {
+                      const isFilterCol = activeFilterCols.has(c.toLowerCase());
+                      return (
+                        <th
+                          key={c}
+                          className={`px-2.5 py-1 text-left font-bold border-r border-[#e2e8f0] dark:border-[#2e3440] last:border-r-0 whitespace-nowrap ${
+                            isFilterCol ? "border-b-2 border-b-[#ea580c] text-[#9a3412] dark:text-[#fdba74]" : ""
+                          }`}
+                        >
+                          {c}
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody>
@@ -1118,11 +1560,29 @@ export function SqlCanvasEngine({
                       </td>
                     </tr>
                   ) : (
-                    cur.resultRows.map((row, idx) => (
-                      <tr
-                        key={idx}
-                        className="border-t border-[#e2e8f0] dark:border-[#2c323d] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9]"
-                      >
+                    cur.resultRows.map((row, idx) => {
+                      const rsId = `rs-${idx}`;
+                      const isLinkedRs = activeLink?.resultIdx === idx;
+                      const isDimmed = hasRowHighlight && !isLinkedRs;
+                      return (
+                        <tr
+                          key={idx}
+                          onMouseEnter={() => setHoveredItemId(rsId)}
+                          onMouseLeave={() =>
+                            setHoveredItemId((curr) => (curr === rsId ? null : curr))
+                          }
+                          onClick={() =>
+                            setSelectedItemId((p) => (p === rsId ? null : rsId))
+                          }
+                          style={{ cursor: "pointer" }}
+                          className={
+                            isLinkedRs
+                              ? "border-t border-[#ea580c] bg-[#ffedd5] dark:bg-[#7c2d12]/45 ring-2 ring-inset ring-[#ea580c] font-bold text-[#0f172a] dark:text-[#fff7ed]"
+                              : isDimmed
+                                ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] opacity-35 learn-smooth"
+                                : "border-t border-[#e2e8f0] dark:border-[#2c323d] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#ffedd5]/60 dark:hover:bg-[#7c2d12]/25 learn-smooth"
+                          }
+                        >
                         <td className="px-2 py-1 text-center text-[10px] text-[var(--ink-3)] border-r border-[#e2e8f0] dark:border-[#2c323d] bg-[#f8fafc] dark:bg-[#1e232c]">
                           {idx + 1}
                         </td>
@@ -1135,7 +1595,8 @@ export function SqlCanvasEngine({
                           </td>
                         ))}
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>

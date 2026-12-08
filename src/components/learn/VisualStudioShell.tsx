@@ -880,6 +880,13 @@ export function VisualStudioShell({
                 onReplay={handleReplayStep}
                 replayNonce={replayNonce}
                 onOpenSqlSandbox={(sql) => openSandboxWithPayload("sql", sql)}
+                nextLessonTitle={nextLessonItem?.title}
+                onNextLesson={
+                  nextLessonItem
+                    ? () =>
+                        handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
+                    : undefined
+                }
               />
             )}
 
@@ -905,6 +912,13 @@ export function VisualStudioShell({
                 onOpenPythonSandbox={(code) =>
                   openSandboxWithPayload("python", code)
                 }
+                nextLessonTitle={nextLessonItem?.title}
+                onNextLesson={
+                  nextLessonItem
+                    ? () =>
+                        handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
+                    : undefined
+                }
               />
             )}
 
@@ -920,6 +934,13 @@ export function VisualStudioShell({
                 onTogglePaused={() => setPaused((p) => !p)}
                 onReplay={handleReplayStep}
                 replayNonce={replayNonce}
+                nextLessonTitle={nextLessonItem?.title}
+                onNextLesson={
+                  nextLessonItem
+                    ? () =>
+                        handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
+                    : undefined
+                }
               />
             )}
 
@@ -937,6 +958,13 @@ export function VisualStudioShell({
                 replayNonce={replayNonce}
                 onOpenRunnableSandbox={(code, lang) =>
                   openSandboxWithPayload(lang, code)
+                }
+                nextLessonTitle={nextLessonItem?.title}
+                onNextLesson={
+                  nextLessonItem
+                    ? () =>
+                        handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
+                    : undefined
                 }
               />
             )}

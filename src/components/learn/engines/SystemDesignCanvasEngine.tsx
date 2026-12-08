@@ -155,6 +155,8 @@ export interface SystemDesignCanvasEngineProps {
   onTogglePaused: () => void;
   onReplay: () => void;
   replayNonce?: number;
+  nextLessonTitle?: string;
+  onNextLesson?: () => void;
 }
 
 export function SystemDesignCanvasEngine({
@@ -166,11 +168,14 @@ export function SystemDesignCanvasEngine({
   onToggleAutoplay,
   paused,
   replayNonce = 0,
+  nextLessonTitle,
+  onNextLesson,
 }: SystemDesignCanvasEngineProps) {
   const uid = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement | null>(null);
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
@@ -178,6 +183,7 @@ export function SystemDesignCanvasEngine({
 
   useEffect(() => {
     setSelectedItemId(null);
+    setHoveredItemId(null);
   }, [lesson.id, clamped]);
 
   useEffect(() => {
@@ -423,7 +429,7 @@ export function SystemDesignCanvasEngine({
                   const cxBox = x + w / 2;
                   const y = Math.max(18, Math.min(440 - h - 12, pos.cy - h / 2));
                   const itemId = `sysnode-${node.id}`;
-                  const isSel = selectedItemId === itemId;
+                  const isSel = selectedItemId === itemId || hoveredItemId === itemId;
                   const pillWidth = node.loadPill
                     ? Math.max(48, Math.min(156, node.loadPill.length * 6.0 + 14))
                     : 48;
@@ -431,6 +437,10 @@ export function SystemDesignCanvasEngine({
                   return (
                     <g
                       key={node.id}
+                      onMouseEnter={() => setHoveredItemId(itemId)}
+                      onMouseLeave={() =>
+                        setHoveredItemId((curr) => (curr === itemId ? null : curr))
+                      }
                       onClick={() =>
                         setSelectedItemId((p) => (p === itemId ? null : itemId))
                       }
@@ -715,9 +725,9 @@ export function SystemDesignCanvasEngine({
                       : `Component status on this step: ${n.state}.`,
                 };
               })}
-              selectedId={selectedItemId}
+              selectedId={hoveredItemId ?? selectedItemId}
               onSelectId={setSelectedItemId}
-              promptText="Click any server, browser, cache, or database box above to inspect its role & traffic"
+              promptText="Hover or tap any server, browser, cache, or database box above to inspect its role & live traffic"
             />
           </div>
 
@@ -752,15 +762,28 @@ export function SystemDesignCanvasEngine({
                 >
                   &larr; Back
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
-                  disabled={clamped >= total - 1}
-                >
-                  Next &rarr;
-                </Button>
+                {clamped >= total - 1 && onNextLesson ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    accentColor="mint"
+                    onClick={onNextLesson}
+                    className="max-w-[200px] truncate"
+                  >
+                    Next: {nextLessonTitle ?? "Next Lesson"} &rarr;
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => onStepChange(Math.min(total - 1, clamped + 1))}
+                    disabled={clamped >= total - 1}
+                  >
+                    Next &rarr;
+                  </Button>
+                )}
               </div>
             </div>
 

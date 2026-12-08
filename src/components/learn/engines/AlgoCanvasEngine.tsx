@@ -249,17 +249,16 @@ export function InteractiveFocusBar({
 
   return (
     <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2.5 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-h-[26px]">
         <div className="flex flex-wrap items-center gap-1 min-w-0">
           {items.map((item, idx) => {
             const isSel = item.id === selectedId;
             return (
-                <button
+              <button
                 key={item.id}
                 type="button"
-                onMouseEnter={() => onSelectId(item.id)}
                 onClick={() => onSelectId(isSel ? null : item.id)}
-                className={`rounded-[var(--r-sm)] border px-2 py-0.5 font-mono text-[10px] font-black transition-all ${
+                className={`rounded-[var(--r-sm)] border px-2 py-0.5 font-mono text-[10px] font-black transition-colors ${
                   isSel
                     ? "border-[var(--ink)] bg-[#2645e8] text-white shadow-[var(--sh-sm)]"
                     : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111]"
@@ -271,48 +270,52 @@ export function InteractiveFocusBar({
           })}
         </div>
 
-        {current && (
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onSelectId(null)}
-            aria-label="Clear selected item"
-            className="!h-6 !px-1.5 shrink-0"
-          >
-            <X className="h-3 w-3" />
-          </Button>
-        )}
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => onSelectId(null)}
+          aria-label="Clear selected item"
+          className={`!h-6 !px-1.5 shrink-0 ${current ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+          tabIndex={current ? 0 : -1}
+        >
+          <X className="h-3 w-3" />
+        </Button>
       </div>
 
-      {current ? (
-        <div className="rounded-[var(--r-sm)] border-2 border-[#2645e8] bg-[var(--surface)] px-3 py-2 space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="font-mono text-xs font-black text-[var(--ink)]">
-              {current.title}
-            </span>
-            <Mark color="blue" className="!text-[9.5px]">
-              {current.badge}
-            </Mark>
-          </div>
-          <p className="text-xs leading-relaxed text-[var(--ink-2)]">
-            {current.detail}
-          </p>
-          {current.tip && (
-            <p className="font-mono text-[10.5px] font-bold text-[#12804a]">
-              Tip: {current.tip}
+      {/* Fixed-height inspector slot so hovering never causes vertical page jump */}
+      <div className="min-h-[68px] flex flex-col justify-center">
+        {current ? (
+          <div className="rounded-[var(--r-sm)] border-2 border-[#2645e8] bg-[var(--surface)] px-3 py-2 space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="font-mono text-xs font-black text-[var(--ink)] truncate">
+                {current.title}
+              </span>
+              <Mark color="blue" className="!text-[9.5px] shrink-0">
+                {current.badge}
+              </Mark>
+            </div>
+            <p className="text-xs leading-snug text-[var(--ink-2)] line-clamp-2">
+              {current.detail}
             </p>
-          )}
-          {current.codeSnippet && (
-            <pre className="mt-1 rounded border border-[var(--line-mid)] bg-[#1B1B1A] text-[#F5F2EA] px-2.5 py-1.5 font-mono text-[10.5px] overflow-x-auto whitespace-pre">
-              {current.codeSnippet}
-            </pre>
-          )}
-        </div>
-      ) : (
-        <p className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
-          {promptText}
-        </p>
-      )}
+            {current.tip && (
+              <p className="font-mono text-[10.5px] font-bold text-[#12804a] truncate">
+                Tip: {current.tip}
+              </p>
+            )}
+            {current.codeSnippet && (
+              <pre className="mt-1 rounded border border-[var(--line-mid)] bg-[#1B1B1A] text-[#F5F2EA] px-2.5 py-1.5 font-mono text-[10.5px] overflow-x-auto whitespace-pre">
+                {current.codeSnippet}
+              </pre>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-[var(--r-sm)] border border-dashed border-[var(--line-mid)] bg-[var(--paper)] px-3 py-2.5">
+            <p className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
+              {promptText}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -843,6 +846,30 @@ export function AlgoCanvasEngine({
   const [hoveredCodeLine, setHoveredCodeLine] = useState<number | null>(null);
   const [stageZoom, setStageZoom] = useState<number>(1);
   const [followActive, setFollowActive] = useState<boolean>(true);
+  const clearHoverTimerRef = useRef<number | null>(null);
+
+  const scheduleHoverItem = useCallback((nextId: string | null) => {
+    if (clearHoverTimerRef.current !== null) {
+      window.clearTimeout(clearHoverTimerRef.current);
+      clearHoverTimerRef.current = null;
+    }
+    if (nextId !== null) {
+      setHoveredItemId(nextId);
+    } else {
+      clearHoverTimerRef.current = window.setTimeout(() => {
+        setHoveredItemId(null);
+        clearHoverTimerRef.current = null;
+      }, 45);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clearHoverTimerRef.current !== null) {
+        window.clearTimeout(clearHoverTimerRef.current);
+      }
+    };
+  }, []);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
@@ -1017,21 +1044,21 @@ export function AlgoCanvasEngine({
               : "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh)] overflow-hidden"
           }
         >
-          {/* Stage Top Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <Mark color="blue" className="!text-[10px]">
+          {/* Stage Top Toolbar (Fixed height pill slot to prevent hover wrapping/jump) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 min-h-[46px]">
+            <div className="flex items-center gap-1.5 min-w-0 h-6 overflow-hidden">
+              <Mark color="blue" className="!text-[10px] shrink-0">
                 Algo Lab Stage
               </Mark>
               <span className="font-mono text-[10px] font-bold text-[var(--ink-2)] truncate">
                 {lesson.visualMode.replace(/_/g, " ")}
               </span>
               {hasHoverActive ? (
-                <Mark color="acid" className="!text-[9.5px]">
+                <Mark color="acid" className="!text-[9.5px] shrink-0 whitespace-nowrap">
                   4-Way Algo Hover Active
                 </Mark>
               ) : (
-                <span className="hidden sm:inline font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
+                <span className="hidden sm:inline font-mono text-[9.5px] font-bold text-[var(--ink-3)] whitespace-nowrap truncate">
                   · Hover blocks, code lines, or memory rows
                 </span>
               )}
@@ -1114,16 +1141,16 @@ export function AlgoCanvasEngine({
             </div>
           </div>
 
-          {/* Floating Callout Pill Banner (Hover Sync or Active Comparison) */}
+          {/* Fixed-Height Callout Pill Banner (Hover Sync or Active Comparison) */}
           {(activeInspectionCallout || cur.windowBadge || cur.readoutValue) && (
-            <div className="border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="h-8 min-h-[32px] border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 flex items-center justify-between gap-2 overflow-hidden">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span
                   className={`inline-block h-2 w-2 rounded-full shrink-0 ${
                     activeInspectionCallout ? "bg-[#2645e8]" : "bg-[#e2705a]"
                   }`}
                 />
-                <span className="font-mono text-[10.5px] font-extrabold text-[var(--ink)] truncate">
+                <span className="font-mono text-[10.5px] font-extrabold text-[var(--ink)] truncate whitespace-nowrap">
                   {activeInspectionCallout ?? cur.windowBadge ?? `${cur.readoutLabel}: ${cur.readoutValue}`}
                 </span>
               </div>
@@ -1131,7 +1158,7 @@ export function AlgoCanvasEngine({
                 <button
                   type="button"
                   onClick={() => setSelectedItemId(null)}
-                  className="font-mono text-[9.5px] font-black text-[#2645e8] hover:underline shrink-0"
+                  className="font-mono text-[9.5px] font-black text-[#2645e8] hover:underline shrink-0 whitespace-nowrap"
                 >
                   Clear lock ×
                 </button>
@@ -1153,7 +1180,7 @@ export function AlgoCanvasEngine({
                 className="w-full h-auto block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]"
                 role="img"
                 aria-label={`Algorithm visual diagram for ${cur.title}`}
-                onMouseLeave={() => setHoveredItemId(null)}
+                onMouseLeave={() => scheduleHoverItem(null)}
               >
                 <defs>
                   {/* Diamond isometric floor grid */}
@@ -1262,7 +1289,7 @@ export function AlgoCanvasEngine({
                       shadowFilterId,
                       highlightedIds,
                       focusActiveInSvg,
-                      setHoveredItemId,
+                      scheduleHoverItem,
                       toggleItemSelection
                     );
                   }
@@ -1278,7 +1305,7 @@ export function AlgoCanvasEngine({
                       highlightedIds,
                       focusActiveInSvg,
                       followActive,
-                      setHoveredItemId,
+                      scheduleHoverItem,
                       toggleItemSelection
                     );
                   }
@@ -1295,7 +1322,7 @@ export function AlgoCanvasEngine({
                       highlightedIds,
                       focusActiveInSvg,
                       followActive,
-                      setHoveredItemId,
+                      scheduleHoverItem,
                       toggleItemSelection
                     );
                   }
@@ -1312,7 +1339,7 @@ export function AlgoCanvasEngine({
                       arrowId,
                       highlightedIds,
                       focusActiveInSvg,
-                      setHoveredItemId,
+                      scheduleHoverItem,
                       toggleItemSelection
                     );
                   }
@@ -1324,7 +1351,7 @@ export function AlgoCanvasEngine({
                       shadowFilterId,
                       highlightedIds,
                       focusActiveInSvg,
-                      setHoveredItemId,
+                      scheduleHoverItem,
                       toggleItemSelection
                     );
                   }
@@ -1341,7 +1368,7 @@ export function AlgoCanvasEngine({
                       activeArrowId,
                       highlightedIds,
                       focusActiveInSvg,
-                      setHoveredItemId,
+                      scheduleHoverItem,
                       toggleItemSelection
                     );
                   }
@@ -1354,7 +1381,7 @@ export function AlgoCanvasEngine({
                       shadowFilterId,
                       highlightedIds,
                       focusActiveInSvg,
-                      setHoveredItemId,
+                      scheduleHoverItem,
                       toggleItemSelection
                     );
                   }
@@ -1364,7 +1391,7 @@ export function AlgoCanvasEngine({
                       sec.y,
                       shadowFilterId,
                       highlightedIds,
-                      setHoveredItemId,
+                      scheduleHoverItem,
                       toggleItemSelection
                     );
                   }
@@ -1412,7 +1439,7 @@ export function AlgoCanvasEngine({
 
           <InteractiveFocusBar
             items={interactiveItems}
-            selectedId={effectiveItemId}
+            selectedId={selectedItemId}
             onSelectId={(id) => {
               setHoveredItemId(null);
               setSelectedItemId(id);
@@ -1516,8 +1543,8 @@ export function AlgoCanvasEngine({
                   <button
                     key={row.id}
                     type="button"
-                    onMouseEnter={() => row.itemId && setHoveredItemId(row.itemId)}
-                    onMouseLeave={() => row.itemId && setHoveredItemId(null)}
+                    onMouseEnter={() => row.itemId && scheduleHoverItem(row.itemId)}
+                    onMouseLeave={() => row.itemId && scheduleHoverItem(null)}
                     onClick={() => row.itemId && toggleItemSelection(row.itemId)}
                     className={`flex items-center justify-between gap-2 rounded-[var(--r-sm)] border px-2 py-1 text-left font-mono text-[10.5px] transition-all ${
                       isRowActive
@@ -1961,9 +1988,8 @@ function renderCells(
               const dimmed = hasFocus && !isSel;
               const x = startX + cIdx * (cellW + gap);
               const st = getCellStyle(cell.state);
-              const isActiveLift =
-                (cell.state === "active" && followActive) || isSel;
-              const liftOffset = isSel ? -6 : cell.state === "active" ? -4 : 0;
+              const isActiveLift = cell.state === "active" && followActive;
+              const liftOffset = cell.state === "active" ? -4 : 0;
               const prevPtr = cIdx > 0 ? slice[cIdx - 1]?.pointer : undefined;
               const ptrYOffset = prevPtr ? (cIdx % 2 === 1 ? -22 : -40) : 0;
               const ptrW = cell.pointer
@@ -1993,6 +2019,15 @@ function renderCells(
                     transition: "opacity 180ms ease",
                   }}
                 >
+                  {/* Stationary transparent hit zone so hover motion never shifts pointer target */}
+                  <rect
+                    x={x - 3}
+                    y={cellY - 8}
+                    width={cellW + dx + 6}
+                    height={cellH + 16}
+                    fill="transparent"
+                    pointerEvents="all"
+                  />
                   {/* Pin Pointer Callout with Stem */}
                   {cell.pointer && (
                     <g transform={`translate(${x + cellW / 2}, ${cellY - 26 + ptrYOffset + liftOffset})`}>
@@ -2046,6 +2081,7 @@ function renderCells(
 
                   <g
                     transform={liftOffset !== 0 ? `translate(0, ${liftOffset})` : undefined}
+                    pointerEvents="none"
                     className={cell.state === "active" && followActive ? "learn-algo-float" : undefined}
                   >
                     <g filter={`url(#${shadowId})`}>
@@ -2359,7 +2395,15 @@ function renderStackTower(
               transition: "opacity 180ms ease",
             }}
           >
-            <g className={isTop && followActive ? "learn-algo-float" : undefined}>
+            <rect
+              x={bx - 3}
+              y={by - 8}
+              width={boxW + dx + 6}
+              height={boxH + 14}
+              fill="transparent"
+              pointerEvents="all"
+            />
+            <g pointerEvents="none" className={isTop && followActive ? "learn-algo-float" : undefined}>
               <g filter={`url(#${shadowId})`}>
                 <polygon
                   points={`${bx},${by} ${bx + dx},${by - dy} ${bx + boxW + dx},${by - dy} ${bx + boxW},${by}`}
@@ -2573,6 +2617,15 @@ function renderChainNodes(
                     transition: "opacity 180ms ease",
                   }}
                 >
+                  {/* Stationary transparent hit zone so hover motion never shifts pointer target */}
+                  <rect
+                    x={x - 3}
+                    y={y - 8}
+                    width={nodeW + dx + 6}
+                    height={nodeH + 16}
+                    fill="transparent"
+                    pointerEvents="all"
+                  />
                   {node.badge && (
                     <g transform={`translate(${x + nodeW / 2}, ${y - 24})`}>
                       <rect
@@ -2600,6 +2653,7 @@ function renderChainNodes(
                   )}
 
                   <g
+                    pointerEvents="none"
                     className={node.state === "active" ? "learn-algo-float" : undefined}
                     filter={`url(#${shadowId})`}
                   >
@@ -3064,6 +3118,7 @@ function renderGraph(
                 stroke={isSel ? "#2645e8" : "#e2705a"}
                 strokeWidth="2.5"
                 strokeDasharray="4 3"
+                pointerEvents="none"
                 className="learn-algo-spotlight"
               />
             )}

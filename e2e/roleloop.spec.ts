@@ -500,8 +500,18 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await trackSelect.selectOption("java");
   await expect(page.locator("body")).toContainText("Algo Lab Stage");
   await expect(page.locator("body")).toContainText(/In this lesson/i);
-  await page.locator("svg[aria-label*='Algorithm visual diagram'] [role='button']").first().hover();
+  const algoDiagram = page.locator("svg[aria-label*='Algorithm visual diagram']");
+  const firstAlgoBtn = algoDiagram.locator("[role='button']").first();
+  await firstAlgoBtn.hover();
   await expect(page.locator("body")).toContainText("4-Way Algo Hover Active");
+  const svgBoxBefore = await algoDiagram.boundingBox();
+  if (svgBoxBefore) {
+    // Move to dead center between elements & wait cleanly — stage Y must never dance/jump!
+    await page.mouse.move(svgBoxBefore.x + svgBoxBefore.width / 2, svgBoxBefore.y + svgBoxBefore.height / 2);
+    await page.waitForTimeout(250);
+    const svgBoxAfter = await algoDiagram.boundingBox();
+    expect(Math.abs((svgBoxAfter?.y ?? 0) - svgBoxBefore.y)).toBeLessThanOrEqual(1);
+  }
   for (const trackValue of ["web", "backend", "js_react", "git", "qa_security", "devops", "ml", "llm"]) {
     await trackSelect.selectOption(trackValue);
     await expect(page.locator(".pipe-node").first()).toBeVisible();

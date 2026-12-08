@@ -285,6 +285,30 @@ export function SqlCanvasEngine({
 }: SqlCanvasEngineProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
+  const clearHoverTimerRef = useRef<number | null>(null);
+
+  const scheduleHoverItem = useCallback((nextId: string | null) => {
+    if (clearHoverTimerRef.current !== null) {
+      window.clearTimeout(clearHoverTimerRef.current);
+      clearHoverTimerRef.current = null;
+    }
+    if (nextId !== null) {
+      setHoveredItemId(nextId);
+    } else {
+      clearHoverTimerRef.current = window.setTimeout(() => {
+        setHoveredItemId(null);
+        clearHoverTimerRef.current = null;
+      }, 45);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clearHoverTimerRef.current !== null) {
+        window.clearTimeout(clearHoverTimerRef.current);
+      }
+    };
+  }, []);
   const [followChanges, setFollowChanges] = useState(true);
   const [appFrameMode, setAppFrameMode] = useState<"desktop" | "mobile">("desktop");
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
@@ -551,7 +575,6 @@ export function SqlCanvasEngine({
 
   useLayoutEffect(() => {
     measureConnectors();
-    measureCrossZoneArrows();
     const zoneEl = dbZoneRef.current;
     const ctEl = contentRef.current;
     if (typeof ResizeObserver === "undefined") return;
@@ -562,7 +585,11 @@ export function SqlCanvasEngine({
     if (zoneEl) ro.observe(zoneEl);
     if (ctEl) ro.observe(ctEl);
     return () => ro.disconnect();
-  }, [measureConnectors, measureCrossZoneArrows, clamped, lesson.id, isFullscreen, hoveredItemId, selectedItemId]);
+  }, [measureConnectors, measureCrossZoneArrows, clamped, lesson.id, isFullscreen]);
+
+  useLayoutEffect(() => {
+    measureCrossZoneArrows();
+  }, [measureCrossZoneArrows, hoveredItemId, selectedItemId]);
 
   if (!cur) return null;
 
@@ -633,16 +660,16 @@ export function SqlCanvasEngine({
               : "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh)] overflow-hidden"
           }
         >
-          {/* Canvas Controls Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <Mark color="mint" className="!text-[10px]">
+          {/* Canvas Controls Toolbar (Fixed status slot prevents hover wrapping/jump) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 min-h-[46px]">
+            <div className="flex items-center gap-1.5 min-w-0 h-6 overflow-hidden">
+              <Mark color="mint" className="!text-[10px] shrink-0">
                 Data Flow: DB &rarr; Result &rarr; App
               </Mark>
               {cur.tables.map((t, idx) => (
                 <span
                   key={`${t.name}-leg-${idx}`}
-                  className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]"
+                  className="hidden sm:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)] shrink-0"
                 >
                   <span
                     className={`h-2 w-2 rounded-full ${
@@ -652,14 +679,13 @@ export function SqlCanvasEngine({
                   {t.name}
                 </span>
               ))}
-              {hasRowHighlight && (
-                <Mark color="coral" className="!text-[9.5px]">
+              {hasRowHighlight ? (
+                <Mark color="coral" className="!text-[9.5px] shrink-0 whitespace-nowrap">
                   4-Way Linked Hover Active
                 </Mark>
-              )}
-              {!hasRowHighlight && (
-                <span className="hidden xl:inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                  <Move className="h-3 w-3" /> Hover rows to trace · Drag to pan
+              ) : (
+                <span className="hidden xl:inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[var(--ink-3)] whitespace-nowrap truncate">
+                  <Move className="h-3 w-3 shrink-0" /> Hover rows to trace · Drag to pan
                 </span>
               )}
             </div>
@@ -768,7 +794,7 @@ export function SqlCanvasEngine({
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                 transformOrigin: "top left",
               }}
-              className="relative w-full min-w-0 space-y-3 learn-smooth"
+              className="relative w-full min-w-0 space-y-3"
             >
               {/* Cross-Zone 4-Way Hover Connector SVG Overlay */}
               {crossZoneArrows.length > 0 && (
@@ -927,10 +953,8 @@ export function SqlCanvasEngine({
                                     }}
                                     data-interactive="true"
                                     tabIndex={0}
-                                    onMouseEnter={() => setHoveredItemId(rowId)}
-                                    onMouseLeave={() =>
-                                      setHoveredItemId((curr) => (curr === rowId ? null : curr))
-                                    }
+                                    onMouseEnter={() => scheduleHoverItem(rowId)}
+                                    onMouseLeave={() => scheduleHoverItem(null)}
                                     onClick={() =>
                                       setSelectedItemId((p) => (p === rowId ? null : rowId))
                                     }
@@ -1122,10 +1146,8 @@ export function SqlCanvasEngine({
                                   }}
                                   data-interactive="true"
                                   tabIndex={0}
-                                  onMouseEnter={() => setHoveredItemId(resId)}
-                                  onMouseLeave={() =>
-                                    setHoveredItemId((curr) => (curr === resId ? null : curr))
-                                  }
+                                  onMouseEnter={() => scheduleHoverItem(resId)}
+                                  onMouseLeave={() => scheduleHoverItem(null)}
                                   onClick={() =>
                                     setSelectedItemId((p) => (p === resId ? null : resId))
                                   }
@@ -1199,10 +1221,8 @@ export function SqlCanvasEngine({
                               }}
                               type="button"
                               data-interactive="true"
-                              onMouseEnter={() => setHoveredItemId(appId)}
-                              onMouseLeave={() =>
-                                setHoveredItemId((curr) => (curr === appId ? null : curr))
-                              }
+                              onMouseEnter={() => scheduleHoverItem(appId)}
+                              onMouseLeave={() => scheduleHoverItem(null)}
                               onClick={() =>
                                 setSelectedItemId((p) => (p === appId ? null : appId))
                               }
@@ -1420,7 +1440,7 @@ export function SqlCanvasEngine({
               });
               return items;
             })()}
-            selectedId={effectiveItemId}
+            selectedId={selectedItemId}
             onSelectId={setSelectedItemId}
             promptText="Hover or tap any DB row, Query Result row, Result Set row, or App card to trace live links"
           />
@@ -1567,10 +1587,8 @@ export function SqlCanvasEngine({
                       return (
                         <tr
                           key={idx}
-                          onMouseEnter={() => setHoveredItemId(rsId)}
-                          onMouseLeave={() =>
-                            setHoveredItemId((curr) => (curr === rsId ? null : curr))
-                          }
+                          onMouseEnter={() => scheduleHoverItem(rsId)}
+                          onMouseLeave={() => scheduleHoverItem(null)}
                           onClick={() =>
                             setSelectedItemId((p) => (p === rsId ? null : rsId))
                           }

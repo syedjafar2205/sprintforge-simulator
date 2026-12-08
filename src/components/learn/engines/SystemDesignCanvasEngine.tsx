@@ -725,7 +725,7 @@ export function SystemDesignCanvasEngine({
                       : `Component status on this step: ${n.state}.`,
                 };
               })}
-              selectedId={hoveredItemId ?? selectedItemId}
+              selectedId={selectedItemId}
               onSelectId={setSelectedItemId}
               promptText="Hover or tap any server, browser, cache, or database box above to inspect its role & live traffic"
             />

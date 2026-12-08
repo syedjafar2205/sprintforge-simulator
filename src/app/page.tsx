@@ -62,8 +62,7 @@ function LobbyPageContent() {
     | null
     | "institute_login"
     | "institute_apply"
-    | "demo_real"
-    | "demo_sandbox"
+    | "demo"
     | "nav"
   >(null);
 
@@ -148,7 +147,7 @@ function LobbyPageContent() {
 
   const loadGroups = useCallback(async () => {
     try {
-      const authRes = await fetch("/api/auth");
+      const authRes = await fetch("/api/auth", { cache: "no-store" });
       const authJson = (await authRes.json()) as {
         authenticated: boolean;
         type?: "student" | "institute" | "superadmin";
@@ -184,10 +183,10 @@ function LobbyPageContent() {
           return;
         }
         const [pricingRes, grpRes, dailyRes, toolsRes] = await Promise.all([
-          fetch("/api/pricing").catch(() => null),
-          fetch("/api/groups").catch(() => null),
-          fetch("/api/daily").catch(() => null),
-          fetch("/api/tools/state").catch(() => null),
+          fetch("/api/pricing", { cache: "no-store" }).catch(() => null),
+          fetch("/api/groups", { cache: "no-store" }).catch(() => null),
+          fetch("/api/daily", { cache: "no-store" }).catch(() => null),
+          fetch("/api/tools/state", { cache: "no-store" }).catch(() => null),
         ]);
         const pricingJson =
           pricingRes && pricingRes.ok
@@ -557,26 +556,30 @@ function LobbyPageContent() {
     }
   }
 
-  async function handleDemoStudent(userId: "u-real-demo" | "u-fe-1") {
+  async function handleDemoStudent() {
     if (authBusy) return;
     setAuthError(null);
     if (!demoPassword.trim()) {
       setAuthError("Enter the Demo Password before starting Interactive Demo.");
       return;
     }
-    setAuthBusy(userId === "u-real-demo" ? "demo_real" : "demo_sandbox");
+    const enteredPassword = demoPassword;
+    setAuthBusy("demo");
     try {
       const res = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "demo_login", userId, password: demoPassword }),
+        cache: "no-store",
+        body: JSON.stringify({ action: "demo_login", password: enteredPassword }),
       });
       const data = (await res.json()) as { user?: User; error?: string };
       if (!res.ok || !data.user) {
         setAuthError(data.error ?? "Demo login failed");
+        setDemoPassword("");
         setAuthBusy(null);
         return;
       }
+      setDemoPassword("");
       localStorage.setItem("roleloop_user", JSON.stringify(data.user));
       localStorage.setItem("roleloop_last_active", String(Date.now()));
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
@@ -597,22 +600,30 @@ function LobbyPageContent() {
       setAuthBusy(null);
     } catch {
       setAuthError("Could not start demo session. Please retry.");
+      setDemoPassword("");
       setAuthBusy(null);
     }
   }
 
-  function handleSignOut() {
+  async function handleSignOut() {
+    setDemoPassword("");
     localStorage.removeItem("roleloop_user");
     localStorage.removeItem("roleloop_last_active");
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+    try {
+      await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ action: "logout" }),
+      });
+    } catch {
+      // ignore network error while logging out
+    }
     setAuthModalOpen(false);
     setShowDemoOptions(false);
     setCurrentUser(null);
-    void fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "logout" }),
-    });
+    router.refresh();
   }
 
   async function handleJoinByInvite(e: React.FormEvent) {
@@ -663,9 +674,17 @@ function LobbyPageContent() {
     }
   }
 
+  function closeAuthModal() {
+    setAuthModalOpen(false);
+    setShowDemoOptions(false);
+    setDemoPassword("");
+    setAuthError(null);
+  }
+
   function handleOpenAuthModal(opts?: OpenAuthModalOptions) {
     setAuthError(null);
     setForgotMode("none");
+    setDemoPassword("");
     if (opts?.portal === "institute") {
       setPortalMode("institute");
       setInstTab(opts.instituteTab ?? "login");
@@ -687,7 +706,7 @@ function LobbyPageContent() {
     document.body.style.overflow = "hidden";
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setAuthModalOpen(false);
+        closeAuthModal();
         setPricingModalOpen(false);
       }
     }
@@ -762,7 +781,7 @@ function LobbyPageContent() {
             aria-label="RoleLoop Account Access"
             className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4"
             onClick={(e) => {
-              if (e.target === e.currentTarget) setAuthModalOpen(false);
+              if (e.target === e.currentTarget) closeAuthModal();
             }}
           >
             <div className="w-full max-w-lg max-h-[calc(100dvh-1.25rem)] overflow-y-auto rounded-[var(--r-lg)]">
@@ -772,7 +791,7 @@ function LobbyPageContent() {
                 <RoleLoopBrand size={20} />
                 <button
                   type="button"
-                  onClick={() => setAuthModalOpen(false)}
+                  onClick={closeAuthModal}
                   aria-label="Close sign in dialog"
                   className="btn press !h-7 !w-7 !p-0"
                 >
@@ -870,7 +889,10 @@ function LobbyPageContent() {
                       <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
                         <button
                           type="button"
-                          onClick={() => setShowDemoOptions((v) => !v)}
+                          onClick={() => {
+                            setDemoPassword("");
+                            setShowDemoOptions((v) => !v);
+                          }}
                           className="text-xs font-bold text-[var(--ink-2)] underline"
                         >
                           {showDemoOptions
@@ -883,6 +905,8 @@ function LobbyPageContent() {
                               <Label htmlFor="demo-access-password">Demo Password</Label>
                               <Input
                                 id="demo-access-password"
+                                name="roleloop_demo_access_code"
+                                autoComplete="new-password"
                                 type="password"
                                 placeholder="Enter demo password"
                                 value={demoPassword}
@@ -894,31 +918,16 @@ function LobbyPageContent() {
                               variant="accent"
                               accentColor="acid"
                               disabled={Boolean(authBusy)}
-                              onClick={() => void handleDemoStudent("u-real-demo")}
+                              onClick={() => void handleDemoStudent()}
                               className="w-full"
                             >
-                              {authBusy === "demo_real" ? (
+                              {authBusy === "demo" ? (
                                 <>
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  Starting Demo 1...
+                                  Starting Interactive Demo...
                                 </>
                               ) : (
-                                "Demo 1: Real Student (Strict 14-Role Rotation)"
-                              )}
-                            </Button>
-                            <Button
-                              size="sm"
-                              disabled={Boolean(authBusy)}
-                              onClick={() => void handleDemoStudent("u-fe-1")}
-                              className="w-full"
-                            >
-                              {authBusy === "demo_sandbox" ? (
-                                <>
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  Starting Demo 2...
-                                </>
-                              ) : (
-                                "Demo 2: Full Sandbox Tester (All Roles + Next Day)"
+                                "Launch Interactive Demo (All 14 Roles + Next Day)"
                               )}
                             </Button>
                           </div>

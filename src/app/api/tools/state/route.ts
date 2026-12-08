@@ -7,10 +7,10 @@ import {
 import type { StudentToolWorkspace } from "../../../../domain/types";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
-  hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
   saveStudentToolWorkspace,
 } from "../../../../repositories/store";
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedGet = enforceStudentPlanAccess(session);
   if (blockedGet) return blockedGet;
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   }
   const scopedGateOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedGateOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedPost = enforceStudentPlanAccess(session);
   if (blockedPost) return blockedPost;
@@ -56,7 +56,6 @@ export async function POST(request: Request) {
     if (body.action === "simulate_api") {
       const proErr = enforceStudentPlanAccess(session, "pro_tools");
       if (proErr) return proErr;
-      await hydrateStoreFromPostgres();
       const ws = getStudentDailyWorkspace(session.id);
       const endpoint = (body.endpoint ?? "").trim();
       const method = body.method ?? "GET";
@@ -144,10 +143,6 @@ export async function POST(request: Request) {
       });
     }
 
-    const scopedOk2 = await hydrateStudentWorkspaceFromPostgres(session.id);
-    if (!scopedOk2) {
-      await hydrateStoreFromPostgres();
-    }
     const patch = (body.patch ?? {}) as Record<string, unknown>;
     const patchKeys = Object.keys(patch).filter((k) => patch[k] !== undefined);
     const hasProOnlyFields = patchKeys.some((k) => k !== "playgroundSnippets");

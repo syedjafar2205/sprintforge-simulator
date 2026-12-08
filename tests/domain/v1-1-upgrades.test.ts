@@ -17,11 +17,13 @@ import { ROLE_CATALOG } from "../../src/domain/roles";
 import { buildSprintDeliveryFlow } from "../../src/domain/sprint-flow";
 import type { RoleId } from "../../src/domain/types";
 import {
+  addStandup,
   approveSubtaskPeerReview,
   getPortfolioByUsername,
   getRecruiterShortlistByCode,
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
+  registerStudent,
   resetStoreForTests,
   saveStudentToolWorkspace,
 } from "../../src/repositories/store";
@@ -137,9 +139,26 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
   });
 
   it("exposes squad-scoped live artifacts safely and persists new workspace IDs", () => {
+    const peer = registerStudent({
+      name: "Priya Nair",
+      email: "priya.squad@vit.ac.in",
+      institutionCode: "VIT-2026",
+      githubUsername: "priya_squad",
+      password: "Password99",
+    });
+    addStandup({
+      sprintId: "sp-group-alpha-1",
+      userId: peer.user.id,
+      roleId: peer.assignedRole,
+      yesterday: "Completed validation contract.",
+      today: "Writing negative unit checks.",
+      blocker: "None",
+    });
     const daily = getStudentDailyWorkspace("u-fe-1");
     expect(daily.squadFlowArtifacts?.groupName).toContain("VIT Squad");
-    expect(daily.squadFlowArtifacts?.artifactsByRole?.backend?.teammateName).toBeTruthy();
+    expect(daily.squadFlowArtifacts?.artifactsByRole?.[peer.assignedRole]?.teammateName).toBe(
+      "Priya Nair"
+    );
 
     saveStudentToolWorkspace("u-fe-1", {
       bugFixSolvedIds: ["pr-bug-checkout-money"],
@@ -155,17 +174,16 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
   });
 
   it("never generates fake Saturday/Sunday Off resume bullets or weekend deliverables", () => {
-    // Advance u-real-demo across initial progress without submitting real work
-    getStudentDailyWorkspace("u-real-demo");
-    const portfolio = getPortfolioByUsername("priya_strict");
+    getStudentDailyWorkspace("u-fe-1");
+    const portfolio = getPortfolioByUsername("aarav_fe");
     expect(portfolio).not.toBeNull();
     expect(
       portfolio!.dailyDeliverables.some((d) => /saturday off|sunday off/i.test(d.title))
     ).toBe(false);
 
     const bullets = buildPortfolioResumeBullets({
-      studentName: "Priya",
-      githubUsername: "priya_strict",
+      studentName: "Aarav",
+      githubUsername: "aarav_fe",
       rolesCoveredCount: 1,
       currentProjectNumber: 1,
       reliabilityScore: 0,
@@ -231,7 +249,13 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
     expect(validRes.every((t) => t.passed)).toBe(true);
 
     // Recruiter shortlist never counts weekend off days
-    getStudentDailyWorkspace("u-fe-1");
+    registerStudent({
+      name: "Rohan VIT",
+      email: "rohan.vit@vit.ac.in",
+      institutionCode: "VIT-2026",
+      githubUsername: "rohan_vit",
+      password: "Password99",
+    });
     const shortlist = getRecruiterShortlistByCode("VIT-2026");
     expect(shortlist).not.toBeNull();
     expect(shortlist!.candidates.length).toBeGreaterThan(0);

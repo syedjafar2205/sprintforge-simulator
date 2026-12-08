@@ -95,17 +95,21 @@ export async function GET(request: Request) {
   }
   const allGroups = listGroups();
   const scopedGroups =
-    session.type === "superadmin" || !callerInstId
+    session.type === "superadmin"
       ? allGroups
-      : allGroups.filter(
-          (g) => g.institutionId === callerInstId || g.isOpenTeam
-        );
+      : callerInstId
+        ? allGroups.filter(
+            (g) => g.institutionId === callerInstId || g.isOpenTeam
+          )
+        : allGroups.filter((g) => g.isOpenTeam);
   const scopedUsers =
-    session.type === "superadmin" || !callerInstId
+    session.type === "superadmin"
       ? listUsers()
-      : listUsers().filter(
-          (u) => u.institutionId === callerInstId || u.id === session.id
-        );
+      : callerInstId
+        ? listUsers().filter(
+            (u) => u.institutionId === callerInstId || u.id === session.id
+          )
+        : listUsers().filter((u) => u.id === session.id);
   return NextResponse.json({
     groups: scopedGroups,
     users: scopedUsers.map(toPublicTeammateSummary),

@@ -20,10 +20,10 @@ import {
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
   advanceStudentDemoDay,
+  ensurePostgresSeededOnce,
   fastTrackStudentPlacement,
   flushPendingPgWrites,
   getStudentDailyWorkspace,
-  hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
   saveStudentProjectRepoSnapshot,
   selectStudentProject,
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedGet = enforceStudentPlanAccess(session);
   if (blockedGet) return blockedGet;
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(effectiveUserId);
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedPost = enforceStudentPlanAccess(session);
   if (blockedPost) return blockedPost;

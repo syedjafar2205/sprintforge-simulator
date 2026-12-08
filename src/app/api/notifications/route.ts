@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { readVerifiedSessionFromRequest } from "../../../domain/security";
 import {
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
   hydrateNotificationsFromPostgres,
-  hydrateStoreFromPostgres,
   listNotifications,
   markNotificationsRead,
 } from "../../../repositories/store";
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   }
   const ok = await hydrateNotificationsFromPostgres(session.id);
   if (!ok) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   return NextResponse.json({ notifications: listNotifications(session.id) });
 }
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   }
   const ok = await hydrateNotificationsFromPostgres(session.id);
   if (!ok) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const notifications = markNotificationsRead(session.id);
   await flushPendingPgWrites();

@@ -148,8 +148,11 @@ function CompanyToolsContent() {
   }
 
   useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    setLoadError(null);
     void Promise.all([
-      fetch("/api/daily").then(async (r) => {
+      fetch("/api/daily", { cache: "no-store", signal: controller.signal }).then(async (r) => {
         if (r.status === 401 || r.status === 403) {
           window.location.href = "/?login=required";
           return null;
@@ -163,7 +166,7 @@ function CompanyToolsContent() {
         }
         return r.json() as Promise<DailyWorkspacePayload>;
       }),
-      fetch("/api/tools/state")
+      fetch("/api/tools/state", { cache: "no-store", signal: controller.signal })
         .then((r) => (r.ok ? (r.json() as Promise<{ workspace?: StudentToolWorkspace }>) : null))
         .catch(() => null),
     ])
@@ -222,7 +225,14 @@ function CompanyToolsContent() {
             ? `Failed to load Company Tools (${err.message}).`
             : "Failed to load Company Tools."
         );
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
       });
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [requestedTool]);
 
   const { recommended: recommendedTools, explore: exploreTools } = useMemo(() => {
@@ -405,7 +415,9 @@ function CompanyToolsContent() {
   if (!ws || !activeTool) {
     return (
       <AppShell groupName="Company Tools" phaseNumber={1} sprintNumber={1}>
-        <div className="min-h-[60vh]" aria-hidden="true" />
+        <div className="min-h-[60vh] flex items-center justify-center p-6">
+          <ScreenLoaderCard label="Loading Interactive Company Tools Lab..." />
+        </div>
       </AppShell>
     );
   }

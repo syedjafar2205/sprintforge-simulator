@@ -40,6 +40,67 @@ const ROTATION_ROLES: RoleId[] = [
 export const MAX_PROJECTS = 100;
 export const SPRINTS_PER_PROJECT = 5;
 export const SPRINT_CALENDAR_DAYS = 14;
+export const DAILY_UNLOCK_HOUR_IST = 4;
+export const DAILY_UNLOCK_MINUTE_IST = 30;
+
+/**
+ * Returns the logical RoleLoop calendar date (YYYY-MM-DD), rolling over
+ * strictly at 04:30 AM IST (UTC+05:30 minus 04:30 = UTC+01:00 net boundary).
+ */
+export function getRoleloopCalendarDateIso(now: Date = new Date()): string {
+  const istOffsetMins = 5 * 60 + 30;
+  const unlockOffsetMins = DAILY_UNLOCK_HOUR_IST * 60 + DAILY_UNLOCK_MINUTE_IST;
+  const netShiftMs = (istOffsetMins - unlockOffsetMins) * 60_000;
+  return new Date(now.getTime() + netShiftMs).toISOString().slice(0, 10);
+}
+
+export function getNextUnlockDisplayLabel(): string {
+  return "04:30 AM IST";
+}
+
+function getTasksForRoleInActiveSprint(
+  progress: StudentProgress,
+  roleId: RoleId
+): DailyTask[] {
+  if (roleId === progress.roleId && progress.tasks.length > 0) {
+    return progress.tasks;
+  }
+  const archived = progress.tasksByRole?.[roleId];
+  if (
+    archived &&
+    archived.length > 0 &&
+    archived[0]?.projectNumber === progress.projectNumber &&
+    archived[0]?.sprintNumber === progress.sprintNumber
+  ) {
+    return archived;
+  }
+  return buildSprintDailyTasks(progress.projectNumber, progress.sprintNumber, roleId);
+}
+
+export function getRolesCompletedForCalendarDay(
+  progress: StudentProgress,
+  calendarDay: number
+): RoleId[] {
+  const completed: RoleId[] = [];
+  for (const rId of ROTATION_ROLES) {
+    const roleTasks =
+      rId === progress.roleId ? progress.tasks : progress.tasksByRole?.[rId];
+    if (
+      roleTasks &&
+      roleTasks.some(
+        (t) =>
+          t.calendarDay === calendarDay &&
+          !t.isWeekend &&
+          t.status === "completed" &&
+          t.projectNumber === progress.projectNumber &&
+          t.sprintNumber === progress.sprintNumber
+      )
+    ) {
+      completed.push(rId);
+    }
+  }
+  return completed;
+}
 
 /**
  * Days 6, 7 (Sat/Sun Week 1) and 13, 14 (Sat/Sun Week 2) are weekend off.
@@ -187,6 +248,16 @@ export function chooseRoleWithHybridAccess(
       "Complete Sprint 1 or upgrade to RoleLoop Pro (₹199/mo) to switch freely across all 14 IT roles."
     );
   }
+  const currentRoleTasks = progress.tasks;
+  const nextTasksByRole: Partial<Record<RoleId, DailyTask[]>> = {
+    ...(progress.tasksByRole ?? {}),
+    [progress.roleId]: currentRoleTasks,
+  };
+  const targetTasks = getTasksForRoleInActiveSprint(
+    { ...progress, tasksByRole: nextTasksByRole },
+    roleId
+  );
+  nextTasksByRole[roleId] = targetTasks;
   const covered = Array.from(
     new Set<RoleId>([...(progress.rolesExperienced ?? [progress.roleId]), roleId])
   );
@@ -194,11 +265,8 @@ export function chooseRoleWithHybridAccess(
     ...progress,
     roleId,
     rolesExperienced: covered,
-    tasks: buildSprintDailyTasks(
-      progress.projectNumber,
-      progress.sprintNumber,
-      roleId
-    ),
+    tasks: targetTasks,
+    tasksByRole: nextTasksByRole,
   };
 }
 
@@ -562,7 +630,7 @@ const ROLE_WORK_PLAYBOOK: Record<
     verifyExample: "Checked all 3 Jira Acceptance Criteria boxes cleanly after testing staging happy + failure paths.",
     starExample: "Situation: Sprint story lacked failure rules. Action: Added explicit Given/When/Then criteria in Jira for bad input & timeouts. Result: QA & Dev aligned with zero scope confusion.",
     coreExampleFn: (focus, proj) =>
-      `User Story (${proj} · ${focus}): Given an active user, When they perform ${focus}, Then system succeeds cleanly and shows confirmation.`,
+      `User Story (${proj} · ${focus}): Given an active user, When they perform ${focus}, Then system succeeds cleanly. Edge rule: reject missing/0/invalid input with a clear error message.`,
   },
   ui_ux: {
     toolName: "Figma Design & Dev Inspect",
@@ -993,10 +1061,11 @@ export function buildSprintDailyTasks(
 export function createInitialStudentProgress(
   userId: string,
   baseRoleIndex = 0,
-  todayIsoDate = new Date().toISOString().slice(0, 10),
+  todayIsoDate = getRoleloopCalendarDateIso(),
   careerTrack?: CareerTrackId
 ): StudentProgress {
   const roleId = getStartingRoleForTrack(careerTrack, baseRoleIndex);
+  const initialTasks = buildSprintDailyTasks(1, 1, roleId);
   return {
     userId,
     baseRoleIndex,
@@ -1005,7 +1074,8 @@ export function createInitialStudentProgress(
     roleId,
     sprintStartDate: todayIsoDate,
     demoDayOffset: 0,
-    tasks: buildSprintDailyTasks(1, 1, roleId),
+    tasks: initialTasks,
+    tasksByRole: { [roleId]: initialTasks },
     completedProjectsCount: 0,
     completedSprintsCount: 0,
     careerTrack,
@@ -1021,7 +1091,7 @@ function diffDays(startIso: string, endIso: string): number {
 
 export function getCurrentCalendarDay(
   progress: StudentProgress,
-  todayIsoDate = new Date().toISOString().slice(0, 10)
+  todayIsoDate = getRoleloopCalendarDateIso()
 ): number {
   const elapsed = diffDays(progress.sprintStartDate, todayIsoDate);
   return Math.min(SPRINT_CALENDAR_DAYS, 1 + elapsed + progress.demoDayOffset);
@@ -1057,7 +1127,7 @@ export function hydrateDailyTaskForDisplay(t: DailyTask): DailyTask {
  */
 export function getVisibleDailyState(
   progress: StudentProgress,
-  todayIsoDate = new Date().toISOString().slice(0, 10),
+  todayIsoDate = getRoleloopCalendarDateIso(),
   examPaused = false
 ) {
   const currentCalendarDay = getCurrentCalendarDay(progress, todayIsoDate);
@@ -1120,7 +1190,7 @@ export function submitStudentDailyWork(
   taskId: string,
   payload: Record<string, unknown>,
   ciStatus: CiStatus = "not_required",
-  todayIsoDate = new Date().toISOString().slice(0, 10),
+  todayIsoDate = getRoleloopCalendarDateIso(),
   subItemId?: string
 ): {
   progress: StudentProgress;
@@ -1133,7 +1203,7 @@ export function submitStudentDailyWork(
 
   if (task.calendarDay > currentCalendarDay) {
     throw new Error(
-      `Day ${task.calendarDay} is locked until your next day login (currently Day ${currentCalendarDay}).`
+      `Day ${task.calendarDay} is locked until 04:30 AM IST on your next day (currently Day ${currentCalendarDay}).`
     );
   }
 
@@ -1184,7 +1254,14 @@ export function submitStudentDailyWork(
 
   if (!allWorkingDone) {
     return {
-      progress: { ...progress, tasks: updatedTasks },
+      progress: {
+        ...progress,
+        tasks: updatedTasks,
+        tasksByRole: {
+          ...(progress.tasksByRole ?? {}),
+          [progress.roleId]: updatedTasks,
+        },
+      },
       evaluation,
     };
   }
@@ -1208,6 +1285,7 @@ export function submitStudentDailyWork(
       nextRoleId,
     ])
   );
+  const nextSprintTasks = buildSprintDailyTasks(nextProject, nextSprint, nextRoleId);
   const nextProgress: StudentProgress = {
     ...progress,
     projectNumber: nextProject,
@@ -1216,7 +1294,8 @@ export function submitStudentDailyWork(
     rolesExperienced: coveredRoles,
     sprintStartDate: todayIsoDate,
     demoDayOffset: 0,
-    tasks: buildSprintDailyTasks(nextProject, nextSprint, nextRoleId),
+    tasks: nextSprintTasks,
+    tasksByRole: { [nextRoleId]: nextSprintTasks },
     completedProjectsCount,
     completedSprintsCount: progress.completedSprintsCount + 1,
   };
@@ -1245,17 +1324,19 @@ export function applyPlacementFastTrack(
 ): StudentProgress {
   const effectiveProject = Math.max(progress.projectNumber, targetProjectNumber);
   const roleId = getRoleForProject(progress.baseRoleIndex, effectiveProject);
+  const nextSprintTasks = buildSprintDailyTasks(
+    effectiveProject,
+    effectiveProject > progress.projectNumber ? 1 : progress.sprintNumber,
+    roleId
+  );
   return {
     ...progress,
     projectNumber: effectiveProject,
     sprintNumber: effectiveProject > progress.projectNumber ? 1 : progress.sprintNumber,
     roleId,
     demoDayOffset: 0,
-    tasks: buildSprintDailyTasks(
-      effectiveProject,
-      effectiveProject > progress.projectNumber ? 1 : progress.sprintNumber,
-      roleId
-    ),
+    tasks: nextSprintTasks,
+    tasksByRole: { [roleId]: nextSprintTasks },
     fastTrackedFromProject: progress.fastTrackedFromProject ?? progress.projectNumber,
     placementDiagnosticScore: diagnosticScore,
     preferredTechStack: preferredTechStack ?? progress.preferredTechStack,

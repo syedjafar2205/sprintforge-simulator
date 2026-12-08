@@ -286,11 +286,18 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
     expect(attackerOAuth.id).not.toBe("u-fe-1");
     expect(attackerOAuth.email).toBe("attacker@evil.test");
 
-    // 8. Interactive Demo login enforces server-side Demo1234 password without leaking secret
+    // 8. Interactive Demo login enforces non-empty server-side password without leaking secret & ignores forged userId
+    const emptyDemoRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "demo_login",
+        password: "",
+      })
+    );
+    expect(emptyDemoRes.status).toBe(400);
+
     const badDemoRes = await postAuth(
       jsonReq("http://localhost/api/auth", {
         action: "demo_login",
-        userId: "u-real-demo",
         password: "WrongPass",
       })
     );
@@ -298,14 +305,25 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
     const badDemoJson = (await badDemoRes.json()) as { error?: string };
     expect(badDemoJson.error).not.toContain("Demo1234");
 
+    // Reserved demo email cannot reset password or re-register
+    const resetDemoRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "forgot_password_request",
+        email: "aarav@student.edu",
+      })
+    );
+    expect(resetDemoRes.status).toBe(403);
+
     const okDemoRes = await postAuth(
       jsonReq("http://localhost/api/auth", {
         action: "demo_login",
-        userId: "u-real-demo",
+        userId: "forged-admin-id",
         password: "Demo1234",
       })
     );
     expect(okDemoRes.status).toBe(200);
+    const okDemoJson = (await okDemoRes.json()) as { user?: { id: string } };
+    expect(okDemoJson.user?.id).toBe("u-fe-1");
     const setCookieHeader = okDemoRes.headers.get("set-cookie") ?? "";
     expect(setCookieHeader).toContain("roleloop_session=");
 

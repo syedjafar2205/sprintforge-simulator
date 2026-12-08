@@ -7,12 +7,12 @@ import {
 } from "../../../../domain/security";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
   getGroupWorkspace,
   getPrimaryGroupIdForStudent,
   getStudentDailyWorkspace,
   hydrateScopedMessagesFromPostgres,
-  hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
   listSquadMessages,
   postSquadMessage,
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedGet = enforceStudentPlanAccess(session);
   if (blockedGet) return blockedGet;
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedPost = enforceStudentPlanAccess(session);
   if (blockedPost) return blockedPost;

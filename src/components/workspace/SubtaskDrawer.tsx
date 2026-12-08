@@ -147,7 +147,7 @@ export function SubtaskDrawer({
   async function handleApprovePeerReview() {
     const reviewer =
       users.find((u) => u.userType === "student" && u.id !== subtask.assigneeId)
-        ?.id ?? "u-real-demo";
+        ?.id ?? "u-fe-1";
     await postSubtaskAction({
       action: "approve_peer_review",
       reviewerUserId: reviewer,

@@ -47,6 +47,7 @@ import {
   fastTrackStudentPlacement,
   getPortfolioByUsername,
   getRecruiterShortlistByCode,
+  registerStudent,
   resetStoreForTests,
   saveStudentToolWorkspace,
 } from "../../src/repositories/store";
@@ -149,7 +150,15 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
     const step2 = { ...step1, hintsUnlocked: 2 };
     expect(canUnlockSolution(step2)).toBe(true);
 
-    saveStudentToolWorkspace("u-real-demo", {
+    const realVit = registerStudent({
+      name: "Priya Nair",
+      email: "priya.vit@vit.ac.in",
+      institutionCode: "VIT-2026",
+      githubUsername: "priya_vit",
+      password: "Password99",
+    });
+
+    saveStudentToolWorkspace(realVit.user.id, {
       interviewBankAttempts: {
         "iq-py-01": {
           questionId: "iq-py-01",
@@ -170,7 +179,7 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
       },
     });
 
-    const pf = getPortfolioByUsername("priya_strict");
+    const pf = getPortfolioByUsername("priya_vit");
     expect(pf?.interviewBankStats.independentSolves).toBe(1);
     expect(pf?.interviewBankStats.guidedPracticeSolves).toBe(1);
 
@@ -187,9 +196,9 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
     expect(stats.independentSolves).toBe(1);
 
     const shortlist = getRecruiterShortlistByCode("VIT-2026");
-    const priya = shortlist?.candidates.find((c) => c.githubUsername === "priya_strict");
-    expect(priya?.independentInterviewSolves).toBe(1);
-    expect(priya?.guidedInterviewPractice).toBe(1);
+    const candidate = shortlist?.candidates.find((c) => c.githubUsername === "priya_vit");
+    expect(candidate?.independentInterviewSolves).toBe(1);
+    expect(candidate?.guidedInterviewPractice).toBe(1);
   });
 
   it("provides a complete Career Guide for all 14 IT MNC roles", () => {

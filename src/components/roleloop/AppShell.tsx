@@ -169,7 +169,7 @@ export function AppShell({
       localStorage.removeItem("roleloop_user");
       setSavedUser(null);
     }
-    void fetch("/api/notifications")
+    void fetch("/api/notifications", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { notifications?: AppNotification[] } | null) => {
         if (d) setNotifications(d.notifications ?? []);

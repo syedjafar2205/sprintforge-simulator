@@ -29,14 +29,14 @@ import {
 } from "../../src/repositories/store";
 
 describe("Store & end-to-end sprint workflow", () => {
-  it("seeds the 2 demo customers cleanly in squad workspace with Sprint 1 active", () => {
+  it("seeds 1 demo customer cleanly in squad workspace with Sprint 1 active", () => {
     resetStoreForTests();
     const ws = getGroupWorkspace("group-alpha");
     expect(ws.group.currentPhase).toBe(1);
     expect(ws.group.currentSprint).toBe(1);
     expect(ws.group.minSeats).toBe(14);
     expect(ws.group.maxSeats).toBe(14);
-    expect(ws.memberships).toHaveLength(2);
+    expect(ws.memberships).toHaveLength(1);
     expect(ws.stories.length).toBeGreaterThanOrEqual(2);
     expect(ws.subtasks.length).toBeGreaterThanOrEqual(14);
   });

@@ -39,10 +39,12 @@ import {
   hydrateUserByEmailFromPostgres,
   hydrateUserByIdFromPostgres,
   isRegisteredEmail,
+  isReservedDemoEmail,
   listInstitutions,
   listUsers,
   loginInstitute,
   loginStudent,
+  prepareRegistrationContextFromPostgres,
   registerStudent,
   resetPasswordByVerifiedEmail,
   submitInstituteApplication,
@@ -267,6 +269,12 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
+      if (!checkRateLimit(`demo-login:${ip}`, 10, 60_000)) {
+        return NextResponse.json(
+          { error: "Too many demo login attempts. Please wait 1 minute." },
+          { status: 429 }
+        );
+      }
       const demoLockKey = `demo-auth:${ip}`;
       if (await isPersistedAccountLocked(demoLockKey)) {
         return NextResponse.json(
@@ -274,9 +282,17 @@ export async function POST(request: Request) {
           { status: 429 }
         );
       }
-      const expectedDemoPass = process.env.DEMO_INTERACTION_PASSWORD ?? "Demo1234";
-      const providedDemoPass = typeof body.password === "string" ? body.password : "";
-      if (!timingSafeSecretEquals(providedDemoPass, expectedDemoPass)) {
+      const providedDemoPass = typeof body.password === "string" ? body.password.trim() : "";
+      if (!providedDemoPass) {
+        return NextResponse.json(
+          { error: "Demo access password is required." },
+          { status: 400 }
+        );
+      }
+      const expectedDemoPass = (
+        process.env.DEMO_INTERACTION_PASSWORD ?? "Demo1234"
+      ).trim();
+      if (!expectedDemoPass || !timingSafeSecretEquals(providedDemoPass, expectedDemoPass)) {
         await recordPersistedFailedLogin(demoLockKey);
         return NextResponse.json(
           { error: "Invalid demo access password." },
@@ -284,7 +300,7 @@ export async function POST(request: Request) {
         );
       }
       await clearPersistedFailedLogins(demoLockKey);
-      const targetId = body.userId === "u-real-demo" ? "u-real-demo" : "u-fe-1";
+      const targetId = "u-fe-1";
       let demo = await hydrateUserByIdFromPostgres(targetId);
       if (!demo) {
         await hydrateStoreFromPostgres();
@@ -293,7 +309,10 @@ export async function POST(request: Request) {
       if (!demo) {
         return NextResponse.json({ error: "Demo account not found" }, { status: 404 });
       }
-      const res = NextResponse.json({ user: stripPassword(demo) });
+      const res = NextResponse.json(
+        { user: stripPassword(demo) },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate, private" } }
+      );
       res.cookies.set(
         "roleloop_session",
         signSessionToken({
@@ -338,11 +357,16 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "forgot_password_request") {
-      await hydrateStoreFromPostgres();
       if (!body.email || !isValidEmailAddress(body.email)) {
         return NextResponse.json({ error: "Valid email is required" }, { status: 400 });
       }
       const cleanEmail = body.email.trim().toLowerCase();
+      if (isReservedDemoEmail(cleanEmail)) {
+        return NextResponse.json(
+          { error: "Interactive Demo accounts cannot reset password via email." },
+          { status: 403 }
+        );
+      }
       const otpEmailKey = `otp-req:${cleanEmail}`;
       if (!checkRateLimit(otpEmailKey, 3, 5 * 60_000)) {
         return NextResponse.json(
@@ -351,6 +375,12 @@ export async function POST(request: Request) {
         );
       }
       const accType = body.accountType === "institute" ? "institute" : "student";
+      await ensurePostgresSeededOnce();
+      if (accType === "student") {
+        await hydrateUserByEmailFromPostgres(cleanEmail);
+      } else {
+        await hydrateStoreFromPostgres();
+      }
 
       if (isEmailDeliveryConfigured()) {
         const otp = await issuePersistedOtp(cleanEmail, "password_reset");
@@ -394,11 +424,16 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "forgot_password_confirm") {
-      await hydrateStoreFromPostgres();
       if (!body.email || !isValidEmailAddress(body.email) || !body.otp || !body.newPassword) {
         return NextResponse.json(
           { error: "Valid email, 6-digit code, and new password are required" },
           { status: 400 }
+        );
+      }
+      if (isReservedDemoEmail(body.email)) {
+        return NextResponse.json(
+          { error: "Interactive Demo accounts cannot reset password via email." },
+          { status: 403 }
         );
       }
       if (!isStrongPassword(body.newPassword)) {
@@ -406,6 +441,13 @@ export async function POST(request: Request) {
           { error: "New password must be 8+ characters with a letter and a number." },
           { status: 400 }
         );
+      }
+      const accType = body.accountType === "institute" ? "institute" : "student";
+      await ensurePostgresSeededOnce();
+      if (accType === "student") {
+        await hydrateUserByEmailFromPostgres(body.email);
+      } else {
+        await hydrateStoreFromPostgres();
       }
       const validOtp = await verifyAndConsumePersistedOtp(
         body.email,
@@ -418,7 +460,6 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const accType = body.accountType === "institute" ? "institute" : "student";
       resetPasswordByVerifiedEmail(body.email, accType, body.newPassword);
       await flushPendingPgWrites();
       return NextResponse.json({
@@ -435,6 +476,15 @@ export async function POST(request: Request) {
         );
       }
       const cleanEmail = body.email.trim().toLowerCase();
+      if (isReservedDemoEmail(cleanEmail)) {
+        return NextResponse.json(
+          {
+            error:
+              "This email is reserved for the Interactive Demo preview. Please register with your own email address.",
+          },
+          { status: 409 }
+        );
+      }
       const suggestedDomain = detectCommonEmailDomainTypo(cleanEmail);
       if (suggestedDomain) {
         return NextResponse.json(
@@ -456,10 +506,11 @@ export async function POST(request: Request) {
           { status: 429 }
         );
       }
-      const foundExisting = await hydrateUserByEmailFromPostgres(cleanEmail);
-      if (!foundExisting) {
-        await hydrateStoreFromPostgres();
-      }
+      await prepareRegistrationContextFromPostgres({
+        email: cleanEmail,
+        institutionCode: body.institutionCode,
+        isIndividualLearner: body.isIndividualLearner,
+      });
       if (isRegisteredEmail(cleanEmail)) {
         return NextResponse.json(
           {
@@ -558,23 +609,30 @@ export async function POST(request: Request) {
       }
 
       const cleanEmail = body.email.trim().toLowerCase();
-      const foundExisting = await hydrateUserByEmailFromPostgres(cleanEmail);
-      if (!foundExisting) {
-        await hydrateStoreFromPostgres();
-      } else if (!isIndividual && body.institutionCode) {
-        await hydrateInstitutionOnlyFromPostgres(body.institutionCode);
+      if (isReservedDemoEmail(cleanEmail)) {
+        return NextResponse.json(
+          { error: "This email is reserved for Interactive Demo preview." },
+          { status: 409 }
+        );
       }
+      const regContext = await prepareRegistrationContextFromPostgres({
+        email: cleanEmail,
+        githubUsername: body.githubUsername,
+        institutionCode: requireOnboarding ? undefined : body.institutionCode,
+        isIndividualLearner: isIndividual,
+      });
 
       // Check registration eligibility & duplicate email BEFORE consuming the OTP
       validateStudentRegistrationEligibility({
         email: cleanEmail,
         institutionCode: requireOnboarding ? undefined : body.institutionCode,
         isIndividualLearner: isIndividual,
+        precomputedUsedSeats: regContext?.usedSeats,
       });
 
       const validOtp = await verifyAndConsumePersistedOtp(
         cleanEmail,
-        body.otp,
+        body.otp.trim(),
         "register_verify"
       );
       if (!validOtp) {
@@ -599,6 +657,7 @@ export async function POST(request: Request) {
         emailVerified: true,
         requirePlanSelection: requireOnboarding ? true : isIndividual,
         requireOnboarding,
+        precomputedUsedSeats: regContext?.usedSeats,
       });
       await clearPersistedFailedLogins(cleanEmail);
       await flushPendingPgWrites();
@@ -665,10 +724,7 @@ export async function POST(request: Request) {
       }
 
       await ensurePostgresSeededOnce();
-      const hydratedStudent = await hydrateStudentWorkspaceFromPostgres(session.id);
-      if (!hydratedStudent) {
-        await hydrateStoreFromPostgres();
-      }
+      await hydrateStudentWorkspaceFromPostgres(session.id);
       if (body.joiningMode === "campus" && body.institutionCode?.trim()) {
         await hydrateInstitutionOnlyFromPostgres(body.institutionCode.trim());
       }
@@ -715,10 +771,8 @@ export async function POST(request: Request) {
           { status: 429 }
         );
       }
-      const foundByEmail = await hydrateUserByEmailFromPostgres(body.email);
-      if (!foundByEmail) {
-        await hydrateStoreFromPostgres();
-      }
+      await ensurePostgresSeededOnce();
+      await hydrateUserByEmailFromPostgres(body.email);
       try {
         const user = loginStudent(body.email, body.password);
         await clearPersistedFailedLogins(body.email);

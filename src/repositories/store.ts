@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import {
   DB_EPOCH_VERSION,
+  countStudentsByInstitutionFromPostgres,
   flushPgWrites,
   hasAnySeededPostgresState,
   loadScopedGroupBundleFromPostgres,
@@ -10,12 +11,14 @@ import {
   loadScopedGroupsSummaryFromPostgres,
   loadScopedInstitutionFromPostgres,
   loadScopedInstitutionOnlyFromPostgres,
+  loadScopedInstitutionsListFromPostgres,
   loadScopedNotificationsFromPostgres,
   loadScopedPortfolioByUsernameFromPostgres,
   loadScopedStandupsFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedSubtaskContextFromPostgres,
   loadScopedUserByEmailFromPostgres,
+  loadScopedUserByGithubFromPostgres,
   loadScopedUserByIdFromPostgres,
   loadStateFromPostgresResult,
   loadTrialClaimedIpsFromPostgres,
@@ -82,8 +85,10 @@ import {
   chooseRoleWithHybridAccess,
   createInitialStudentProgress,
   getCrossFunctionalStatus,
+  getNextUnlockDisplayLabel,
   getProjectRoadmap,
   getProjectTrack,
+  getRolesCompletedForCalendarDay,
   getStartingRoleForTrack,
   getVisibleDailyState,
   hydrateDailyTaskForDisplay,
@@ -159,6 +164,7 @@ interface StoreState {
 }
 
 const LEGACY_DUMMY_SEED_IDS = new Set([
+  "u-real-demo",
   "u-ba",
   "u-po",
   "u-ux",
@@ -179,6 +185,12 @@ function pruneLegacySeedUsers(state: StoreState): StoreState {
   state.memberships = (state.memberships ?? []).filter(
     (m) => !LEGACY_DUMMY_SEED_IDS.has(m.userId)
   );
+  state.standups = (state.standups ?? []).filter(
+    (st) => !LEGACY_DUMMY_SEED_IDS.has(st.userId)
+  );
+  if (state.studentProgress && "u-real-demo" in state.studentProgress) {
+    delete state.studentProgress["u-real-demo"];
+  }
   return state;
 }
 
@@ -209,8 +221,7 @@ function createSeedState(): StoreState {
       college: "SRM Institute",
       graduationYear: 2026,
     },
-    { id: "u-fe-1", name: "Aarav Mehta (Sandbox)", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true, isSandboxTester: true },
-    { id: "u-real-demo", name: "Priya Nair (Real Student)", email: "priya.strict@vit.ac.in", userType: "student", githubUsername: "priya_strict", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: false, isSandboxTester: false },
+    { id: "u-fe-1", name: "Aarav Mehta (Interactive Demo)", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true, isSandboxTester: true },
   ];
 
   const group: Group = {
@@ -243,7 +254,6 @@ function createSeedState(): StoreState {
 
   const rolePairs: Array<[string, RoleId]> = [
     ["u-fe-1", "frontend"],
-    ["u-real-demo", "backend"],
   ];
 
   let memberships: GroupMembership[] = [];
@@ -290,16 +300,6 @@ function createSeedState(): StoreState {
   });
 
   const standups: Standup[] = [
-    {
-      id: "std-1",
-      sprintId: sprint1.id,
-      userId: "u-real-demo",
-      roleId: "backend",
-      yesterday: "Finalized SHOP-101 & SHOP-102 stock guard contract.",
-      today: "Validating negative quantity boundary assertions.",
-      blocker: "None",
-      createdAt: "2026-12-04T09:15:00Z",
-    },
     {
       id: "std-2",
       sprintId: sprint1.id,
@@ -475,6 +475,15 @@ function persistState(state: StoreState): void {
   }
 }
 
+/**
+ * Local-only fallback write helper for routes/mutations that already issue
+ * targeted row-level PostgreSQL upserts so 3,000+ users never wait on full-store diffs.
+ */
+function persistStateIfLocal(state: StoreState): void {
+  if (IS_TEST || !shouldWriteLocalDbFile(process.env.DATABASE_URL)) return;
+  persistState(state);
+}
+
 let pgHydrated = false;
 
 export async function hydrateStoreFromPostgres(): Promise<void> {
@@ -644,16 +653,55 @@ export async function hydrateUserByEmailFromPostgres(email: string): Promise<Use
   const user = await loadScopedUserByEmailFromPostgres(email);
   if (!user) return null;
   const state = getState();
-  const idx = state.users.findIndex((u) => u.id === user.id);
-  if (idx >= 0) {
-    state.users[idx] = user;
-  } else {
-    state.users.push(user);
-  if (process.env.DATABASE_URL && !IS_TEST) {
-    trackPgWrite(upsertNormalizedUser(user));
-  }
-  }
+  state.users = mergeById(state.users, [user]);
   return user;
+}
+
+/**
+ * O(1) cold-start preparation for student registration & OTP validation:
+ * checks only the institutions table, target email index, target GitHub handle index,
+ * and a fast SQL COUNT(*) for campus seats — never scanning thousands of users.
+ */
+export async function prepareRegistrationContextFromPostgres(input: {
+  email: string;
+  githubUsername?: string;
+  institutionCode?: string;
+  isIndividualLearner?: boolean;
+}): Promise<{ usedSeats?: number } | null> {
+  if (IS_TEST || !process.env.DATABASE_URL) return null;
+  await ensurePostgresSeededOnce();
+  const state = getState();
+  const [institutions, emailUser, ghUser] = await Promise.all([
+    loadScopedInstitutionsListFromPostgres(),
+    loadScopedUserByEmailFromPostgres(input.email),
+    input.githubUsername?.trim()
+      ? loadScopedUserByGithubFromPostgres(input.githubUsername.trim().replace(/^@/, ""))
+      : Promise.resolve(null),
+  ]);
+  if (institutions && institutions.length > 0) {
+    state.institutions = mergeById(state.institutions, institutions);
+  }
+  const incomingUsers = [emailUser, ghUser].filter((u): u is User => Boolean(u));
+  if (incomingUsers.length > 0) {
+    state.users = mergeById(state.users, incomingUsers);
+  }
+
+  let targetInst: Institution | undefined;
+  if (
+    input.isIndividualLearner ||
+    input.institutionCode?.trim().toUpperCase() === "OPEN-COHORT"
+  ) {
+    targetInst = ensureOpenCohortInstitution(state);
+  } else if (input.institutionCode?.trim()) {
+    const rawCode = input.institutionCode.trim().toUpperCase();
+    targetInst = state.institutions.find((i) => i.code.toUpperCase() === rawCode);
+  }
+  if (!targetInst) return {};
+  const cnt = await countStudentsByInstitutionFromPostgres(
+    targetInst.id,
+    targetInst.name
+  );
+  return typeof cnt === "number" ? { usedSeats: cnt } : {};
 }
 
 /**
@@ -804,7 +852,7 @@ export function pushNotification(
   if (process.env.DATABASE_URL && !IS_TEST) {
     trackPgWrite(upsertNormalizedNotification(notif));
   }
-  persistState(state);
+  persistStateIfLocal(state);
   return notif;
 }
 
@@ -826,7 +874,7 @@ export function markNotificationsRead(userId: string): AppNotification[] {
   if (process.env.DATABASE_URL && !IS_TEST && updatedForUser.length > 0) {
     trackPgWrite(upsertNormalizedNotificationsBatch(updatedForUser));
   }
-  persistState(state);
+  persistStateIfLocal(state);
   return listNotifications(userId);
 }
 
@@ -1052,6 +1100,11 @@ export function getStudentDailyWorkspace(userId: string) {
     crossFunctionalStatus: getCrossFunctionalStatus(progress),
     careerTrack: user.careerTrack ?? progress.careerTrack ?? "full_14_rotation",
     rolesCoveredCount: getCrossFunctionalStatus(progress).coveredCount,
+    rolesCompletedToday: getRolesCompletedForCalendarDay(
+      progress,
+      dailyState.currentCalendarDay
+    ),
+    nextUnlockLabel: getNextUnlockDisplayLabel(),
     savedProjectRepo:
       toolWorkspace?.projectRepos?.[String(progress.projectNumber)] ?? null,
     latestQualityReport: toolWorkspace?.latestQualityReport ?? null,
@@ -1127,10 +1180,8 @@ export function submitStudentDailyTask(
       `Advanced to Project ${result.advancedTo.projectNumber} · Sprint ${result.advancedTo.sprintNumber}`,
       `Your active role is now ${ROLE_CATALOG[result.advancedTo.roleId].name}.`
     );
-    persistState(state);
-  } else if (!process.env.DATABASE_URL) {
-    persistState(state);
   }
+  persistStateIfLocal(state);
   return {
     ...result,
     workspace: getStudentDailyWorkspace(userId),
@@ -1148,7 +1199,7 @@ export function advanceStudentDemoDay(userId: string) {
   );
   state.studentProgress[userId] = next;
   persistSingleStudentProgress(userId);
-  persistState(state);
+  persistStateIfLocal(state);
   return getStudentDailyWorkspace(userId);
 }
 
@@ -1166,7 +1217,7 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
   state.studentProgress[userId] = chooseRoleWithHybridAccess(progress, user, roleId);
 
   persistSingleStudentProgress(userId);
-  persistState(state);
+  persistStateIfLocal(state);
   return getStudentDailyWorkspace(userId);
 }
 
@@ -1184,16 +1235,18 @@ export function selectStudentProject(userId: string, projectNumber: number) {
   const covered = Array.from(
     new Set<RoleId>([...(progress.rolesExperienced ?? []), progress.roleId])
   );
+  const nextProjTasks = buildSprintDailyTasks(safeProject, 1, progress.roleId);
   state.studentProgress[userId] = {
     ...progress,
     projectNumber: safeProject,
     sprintNumber: 1,
     demoDayOffset: 0,
     rolesExperienced: covered,
-    tasks: buildSprintDailyTasks(safeProject, 1, progress.roleId),
+    tasks: nextProjTasks,
+    tasksByRole: { [progress.roleId]: nextProjTasks },
   };
   persistSingleStudentProgress(userId);
-  persistState(state);
+  persistStateIfLocal(state);
   return getStudentDailyWorkspace(userId);
 }
 
@@ -1225,7 +1278,7 @@ export function fastTrackStudentPlacement(
   if (process.env.DATABASE_URL && !IS_TEST) {
     trackPgWrite(upsertNormalizedUser(user));
   }
-  persistState(state);
+  persistStateIfLocal(state);
   return getStudentDailyWorkspace(userId);
 }
 
@@ -1281,16 +1334,24 @@ function resolveUniqueGithubUsername(
   excludeUserId?: string
 ): string {
   const base = sanitizeGithubHandle(preferred, fallback).slice(0, 34);
+  const baseLower = base.toLowerCase();
+  let collision = false;
+  for (let i = 0; i < users.length; i++) {
+    const u = users[i];
+    if (u.id !== excludeUserId && u.githubUsername.toLowerCase() === baseLower) {
+      collision = true;
+      break;
+    }
+  }
+  if (!collision) return base;
+
   const taken = new Set(
     users
       .filter((u) => u.id !== excludeUserId)
       .map((u) => u.githubUsername.toLowerCase())
   );
-  if (!taken.has(base.toLowerCase())) {
-    return base;
-  }
   let suffix = 2;
-  while (taken.has(`${base}_${suffix}`.toLowerCase())) {
+  while (taken.has(`${baseLower}_${suffix}`)) {
     suffix += 1;
   }
   return `${base}_${suffix}`;
@@ -1351,11 +1412,15 @@ export function validateStudentRegistrationEligibility(input: {
   email: string;
   institutionCode?: string;
   isIndividualLearner?: boolean;
+  precomputedUsedSeats?: number;
 }): { institution: Institution } {
   const state = getState();
   const cleanEmail = input.email.trim().toLowerCase();
   if (!isValidEmailAddress(cleanEmail)) {
     throw new Error("Please enter a valid email address.");
+  }
+  if (isReservedDemoEmail(cleanEmail)) {
+    throw new Error("This email is reserved for Interactive Demo preview.");
   }
 
   let institution: Institution | undefined;
@@ -1377,11 +1442,14 @@ export function validateStudentRegistrationEligibility(input: {
   }
 
   const maxSeats = institution.seatLimit ?? 500;
-  const usedSeats = state.users.filter(
-    (u) =>
-      u.userType === "student" &&
-      (u.institutionId === institution!.id || u.college === institution!.name)
-  ).length;
+  const usedSeats =
+    typeof input.precomputedUsedSeats === "number"
+      ? input.precomputedUsedSeats
+      : state.users.filter(
+          (u) =>
+            u.userType === "student" &&
+            (u.institutionId === institution!.id || u.college === institution!.name)
+        ).length;
   if (usedSeats >= maxSeats) {
     throw new Error(
       `Seat limit (${maxSeats}) reached for ${institution.name}. Ask your placement cell to upgrade seats.`
@@ -1410,6 +1478,7 @@ export interface RegisterStudentInput {
   emailVerified?: boolean;
   requirePlanSelection?: boolean;
   requireOnboarding?: boolean;
+  precomputedUsedSeats?: number;
 }
 
 export function registerStudent(
@@ -1437,6 +1506,7 @@ export function registerStudent(input: RegisterStudentInput): {
     email: input.email,
     institutionCode: input.institutionCode,
     isIndividualLearner: input.isIndividualLearner,
+    precomputedUsedSeats: input.precomputedUsedSeats,
   });
 
   const cleanEmail = input.email.trim().toLowerCase();
@@ -1493,7 +1563,7 @@ export function registerStudent(input: RegisterStudentInput): {
   if (input.requireOnboarding) {
     getOrCreateStudentProgress(user.id);
     persistSingleStudentProgress(user.id);
-    persistState(state);
+    persistStateIfLocal(state);
     return {
       user,
       institution,
@@ -1507,7 +1577,7 @@ export function registerStudent(input: RegisterStudentInput): {
     user,
     institution
   );
-  persistState(state);
+  persistStateIfLocal(state);
 
   return {
     user,
@@ -2547,6 +2617,12 @@ export function resetInstitutePasswordByAdmin(
   persistState(state);
 }
 
+export const RESERVED_DEMO_EMAIL = "aarav@student.edu";
+
+export function isReservedDemoEmail(email: string): boolean {
+  return email.trim().toLowerCase() === RESERVED_DEMO_EMAIL;
+}
+
 export function resetPasswordByVerifiedEmail(
   email: string,
   accountType: "student" | "institute",
@@ -2554,6 +2630,7 @@ export function resetPasswordByVerifiedEmail(
 ): boolean {
   const state = getState();
   const cleanEmail = email.trim().toLowerCase();
+  if (isReservedDemoEmail(cleanEmail)) return false;
   if (accountType === "student") {
     const student = state.users.find(
       (u) => u.userType === "student" && u.email.toLowerCase() === cleanEmail
@@ -2582,6 +2659,7 @@ export function flagPasswordResetRequest(
 ): void {
   const state = getState();
   const cleanEmail = email.trim().toLowerCase();
+  if (isReservedDemoEmail(cleanEmail)) return;
   if (accountType === "student") {
     const student = state.users.find(
       (u) => u.userType === "student" && u.email.toLowerCase() === cleanEmail
@@ -2758,7 +2836,7 @@ export function activateStudentFreeTrial(userId: string, clientIp?: string): Use
     "5-Day Free Trial Activated",
     "You have 5 days of Project 1 Starter access. Upgrade to RoleLoop Pro (₹199/mo) anytime for all 100 projects, 414 visual lessons & 40 coding exams."
   );
-  persistState(state);
+  persistStateIfLocal(state);
   return user;
 }
 
@@ -2803,7 +2881,7 @@ export function activateStudentProSubscription(input: {
     "RoleLoop Pro Activated (₹199/mo) ✓",
     "All 100 Projects, 14 Roles, 414 Visual Lessons, 120 Interview Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
   );
-  persistState(state);
+  persistStateIfLocal(state);
   return user;
 }
 
@@ -3118,7 +3196,7 @@ export function saveStudentToolWorkspace(
   if (process.env.DATABASE_URL && !IS_TEST) {
     trackPgWrite(upsertNormalizedToolWorkspace(next));
   }
-  persistState(state);
+  persistStateIfLocal(state);
   return next;
 }
 
@@ -3314,9 +3392,13 @@ export function loginExistingOAuthStudent(input: {
 }): User | null {
   const state = getState();
   const cleanEmail = input.email.trim().toLowerCase();
+  if (isReservedDemoEmail(cleanEmail)) {
+    return null;
+  }
   const existing = state.users.find(
     (u) =>
       u.userType === "student" &&
+      !u.isSandboxTester &&
       ((input.provider === "google" && u.googleOAuthId === input.oauthId) ||
         (input.provider === "github" && u.githubOAuthId === input.oauthId) ||
         (input.emailVerified && u.email.toLowerCase() === cleanEmail))
@@ -3340,9 +3422,13 @@ export function upsertOAuthStudent(input: {
 }): User {
   const state = getState();
   const cleanEmail = input.email.trim().toLowerCase();
+  if (isReservedDemoEmail(cleanEmail)) {
+    throw new Error("Reserved demo account cannot be modified via OAuth.");
+  }
   const existing = state.users.find(
     (u) =>
       u.userType === "student" &&
+      !u.isSandboxTester &&
       ((input.provider === "google" && u.googleOAuthId === input.oauthId) ||
         (input.provider === "github" && u.githubOAuthId === input.oauthId) ||
         (input.emailVerified && u.email.toLowerCase() === cleanEmail))
@@ -3555,19 +3641,21 @@ export function completeStudentOnboarding(
     const campusProg = getOrCreateStudentProgress(user.id);
     if (campusProg.completedSprintsCount === 0 && campusProg.completedProjectsCount === 0) {
       const startRole = getStartingRoleForTrack(chosenTrack, campusProg.baseRoleIndex);
+      const startTasks = buildSprintDailyTasks(campusProg.projectNumber, campusProg.sprintNumber, startRole);
       state.studentProgress[user.id] = {
         ...campusProg,
         careerTrack: chosenTrack,
         roleId: startRole,
         rolesExperienced: [startRole],
-        tasks: buildSprintDailyTasks(campusProg.projectNumber, campusProg.sprintNumber, startRole),
+        tasks: startTasks,
+        tasksByRole: { [startRole]: startTasks },
       };
     } else {
       campusProg.careerTrack = chosenTrack;
     }
     persistSingleUser(user);
     persistSingleStudentProgress(user.id);
-    persistState(state);
+    persistStateIfLocal(state);
     return { user, redirectTo: "/workspace" };
   }
 
@@ -3590,19 +3678,21 @@ export function completeStudentOnboarding(
   const soloProg = getOrCreateStudentProgress(user.id);
   if (soloProg.completedSprintsCount === 0 && soloProg.completedProjectsCount === 0) {
     const startRole = getStartingRoleForTrack(chosenTrack, soloProg.baseRoleIndex);
+    const startTasks = buildSprintDailyTasks(soloProg.projectNumber, soloProg.sprintNumber, startRole);
     state.studentProgress[user.id] = {
       ...soloProg,
       careerTrack: chosenTrack,
       roleId: startRole,
       rolesExperienced: [startRole],
-      tasks: buildSprintDailyTasks(soloProg.projectNumber, soloProg.sprintNumber, startRole),
+      tasks: startTasks,
+      tasksByRole: { [startRole]: startTasks },
     };
   } else {
     soloProg.careerTrack = chosenTrack;
   }
   persistSingleUser(user);
   persistSingleStudentProgress(user.id);
-  persistState(state);
+  persistStateIfLocal(state);
 
   const plan = getUserPlanStatus(user);
   const redirectTo =

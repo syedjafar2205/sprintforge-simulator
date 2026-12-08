@@ -468,7 +468,7 @@ const GIT_TRACK: VisualTrack<AppliedVisualLesson> = {
             tag: "FLOW",
             title: "2. Write Short, Clear Commit Messages Telling WHY & WHAT",
             explanation: "Instead of `fix` or `asdf`, start commits with `feat:`, `fix:`, or `test:` and describe what changed so teammates spot bugs in 2 seconds.",
-            code: `git commit -m "fix(auth): require Demo1234 password on demo preview"`,
+            code: `git commit -m "fix(auth): require password verification on demo preview"`,
             packet: "Clean Commit Log Helps Whole Team Debug Faster ✓",
             telemetry: [tm("Format", "fix(scope): ..."), tm("Readable Log", "Yes ✓"), tm("Revert Easy", "1 commit")],
             stages: [st("msg", "Clear Prefix", "feat / fix / test", "done"), st("log", "git log --oneline", "Scannable list", "active"), st("team", "Fast Review", "Approved ✓", "done")],

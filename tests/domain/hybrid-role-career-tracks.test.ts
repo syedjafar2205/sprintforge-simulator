@@ -128,11 +128,11 @@ describe("Best Hybrid Career Track & Role Switching Model", () => {
     });
     expect(onb.user.careerTrack).toBe("data_ai");
 
-    // Demo 2 / Pro student switching role & jumping directly to Project 12 from 100-Project Roadmap
-    const wsRole = switchSandboxRole("u-real-demo", "backend");
+    // Demo Sandbox / Pro student switching role & jumping directly to Project 12 from 100-Project Roadmap
+    const wsRole = switchSandboxRole("u-fe-1", "backend");
     expect(wsRole.progress.roleId).toBe("backend");
 
-    const wsProj = selectStudentProject("u-real-demo", 12);
+    const wsProj = selectStudentProject("u-fe-1", 12);
     expect(wsProj.progress.projectNumber).toBe(12);
     expect(wsProj.progress.sprintNumber).toBe(1);
     expect(wsProj.projectTrack.name.length).toBeGreaterThan(3);

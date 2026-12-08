@@ -175,6 +175,7 @@ export interface StudentProgress {
   sprintStartDate: string;
   demoDayOffset: number;
   tasks: DailyTask[];
+  tasksByRole?: Partial<Record<RoleId, DailyTask[]>>;
   completedProjectsCount: number;
   completedSprintsCount: number;
   careerTrack?: CareerTrackId;

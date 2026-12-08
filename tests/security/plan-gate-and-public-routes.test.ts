@@ -42,11 +42,11 @@ function jsonReq(url: string, body: unknown, cookie?: string) {
   });
 }
 
-describe("Strict Plan Gates, Only 2 Demo Customers, Edge Middleware, Email Providers & Public Routes", () => {
-  it("seeds ONLY the 2 demo customers (u-fe-1 and u-real-demo) plus internal mentor", () => {
+describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Providers & Public Routes", () => {
+  it("seeds ONLY 1 demo account (u-fe-1) plus internal mentor", () => {
     resetStoreForTests();
     const students = listUsers().filter((u) => u.userType === "student");
-    expect(students.map((s) => s.id).sort()).toEqual(["u-fe-1", "u-real-demo"]);
+    expect(students.map((s) => s.id)).toEqual(["u-fe-1"]);
   });
 
   it("enforces Edge middleware redirects for unbilled/expired students & Pro-only pages on free_trial", async () => {

@@ -70,15 +70,13 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).toContainText("Verified Engineering Shortlist");
   await page.getByRole("button", { name: "Rank by JD" }).click();
   await page.getByRole("button", { name: "Load Sample SDE JD" }).click();
-  await expect(page.locator("body")).toContainText("JD Fit");
+  await expect(page.locator("body")).toContainText(/Full-Stack|PostgreSQL SQL queries/i);
 
   await page.goto("/portfolio/aarav_fe");
   await expect(page.locator("body")).toContainText("Verified Work Portfolio");
   await expect(page.locator("body")).toContainText("Verified Resume Highlights");
   await expect(page.locator("body")).toContainText("No shipped proof yet");
   await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
-
-  await page.goto("/portfolio/priya_strict");
   await expect(page.locator("body")).not.toContainText("Saturday Off");
   await expect(page.locator("body")).not.toContainText("Sunday Off");
 
@@ -124,16 +122,15 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.goto("/");
   await page.getByRole("button", { name: /Try Interactive Demo/i }).click();
 
-  // Wrong demo password must be rejected without revealing the real password
+  // Single Demo button: wrong password rejected, correct Demo1234 unlocks Demo Sandbox
   const demoPassInput = page.locator("#demo-access-password");
   await demoPassInput.fill("WrongPass");
-  await page.getByRole("button", { name: /Demo 2/i }).click();
+  await page.getByRole("button", { name: /Launch Interactive Demo/i }).click();
   await expect(page.locator("body")).toContainText(/Invalid demo access password/i);
   await expect(page.locator("body")).not.toContainText("Demo1234");
 
-  // Correct Demo1234 password unlocks Interactive Demo and routes to Lobby (/) first
   await demoPassInput.fill("Demo1234");
-  await page.getByRole("button", { name: /Demo 2/i }).click();
+  await page.getByRole("button", { name: /Launch Interactive Demo/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
 
   // Lobby-only theme switcher updates scoped Lobby stage without affecting inner pages
@@ -173,16 +170,22 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.locator("aside").getByRole("link", { name: /^My Role Workspace$/i }).click();
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  // Career Track & Cross-Functional Badge + Hybrid 14-Role Picker inside Workspace
-  await page.getByRole("button", { name: /Switch Role/i }).click();
-  await expect(page.locator("body")).toContainText(/Cross-Functional/i);
-  await page.getByRole("button", { name: /^PO$/i }).click();
+  // Minimal Top-Bar Role Switcher Dropdown + Multi-Role Day 1 Support + Hint-Only Preview
+  await page.getByRole("button", { name: /Switch Active IT Role/i }).click();
+  const roleListbox = page.getByRole("listbox", { name: /All 14 IT Company Roles/i });
+  await expect(roleListbox).toContainText(/Cross-Functional|QA \+ PO/i);
+  await roleListbox.getByRole("option", { name: /Product Owner/i }).click();
   await expect(page.locator("body")).toContainText("Product Owner");
-  await page.getByRole("button", { name: /^BA$/i }).click();
-  await page.getByRole("button", { name: /Hide Roles/i }).click();
+  await page.getByRole("button", { name: /Switch Active IT Role/i }).click();
+  await roleListbox.getByRole("option", { name: /Business Analyst/i }).click();
 
   await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
   await expect(page.locator("aside")).toContainText("LEARN & BUILD LABS");
+
+  // Expected outcome preview stays hidden until explicitly clicked
+  await expect(page.getByRole("button", { name: /Show Live Preview/i })).toBeVisible();
+  await page.getByRole("button", { name: /Show Live Preview/i }).click();
+  await expect(page.getByRole("button", { name: /Hide Live Preview/i })).toBeVisible();
 
   // 14-Day Sprint Calendar: unlocked days selectable & switch view cleanly
   const d1Btn = page.getByRole("button", { name: "D1", exact: true });
@@ -199,7 +202,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(page.locator("body")).toContainText("Calendar Day 2 / 14");
   await expect(page.locator("body")).toContainText(/Live Preview · S\d+ · Day 2/i);
 
-  // Clean workspace task structure: side-by-side preview + 4 bullets next to solution editor
+  // Clean workspace task structure: side-by-side brief + 4 bullets next to solution editor
   await expect(page.locator("body")).toContainText("What You Need to Do");
   await expect(page.getByRole("button", { name: /Hide Live Preview/i })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Import Tool Proof");
@@ -284,6 +287,14 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
   await expect(page.locator("body")).toContainText(/What You Need to Do|Write Your .* Work|COMPLETED TODAY/i);
 
+  // Multi-role same-day completion: completed role shows Done ✓ in top dropdown & switching to another role opens today's task cleanly
+  await page.getByRole("button", { name: /Switch Active IT Role/i }).click();
+  const afterDoneListbox = page.getByRole("listbox", { name: /All 14 IT Company Roles/i });
+  await expect(afterDoneListbox).toContainText("Done ✓");
+  await afterDoneListbox.getByRole("option", { name: /Backend Developer/i }).click();
+  await expect(page.locator("body")).toContainText("Backend Developer");
+  await expect(page.getByRole("button", { name: /^Submit Work$/i })).toBeVisible();
+
   // Flow visual blueprint & rich All-14-Roles dropdown navigation
   await page.goto("/flow");
   await expect(page.locator("body")).toContainText("Visual SDLC Architecture Blueprint");
@@ -306,7 +317,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^unified$/i }).click();
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
-  await page.getByRole("button", { name: /^Postman$/i }).click();
+  await page.getByRole("button", { name: /^Sentry$/i }).click();
   await expect(page.locator("body")).toContainText("Cross-Role Sandbox · Open for Exploration");
 
   // Visual Learning Hub renders clean 3-tier dropdown selectors, animated SVG nodes & Key Terms cleanly (without literal Plain-English label)

@@ -10,6 +10,7 @@ import {
   listNotifications,
   listSquadMessages,
   postSquadMessage,
+  registerStudent,
   resetStoreForTests,
   resetStudentSqlSandbox,
   saveMockInterviewScore,
@@ -98,15 +99,22 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
   });
 
   it("shares multiplayer squad chat channels across squad members", () => {
+    const peer = registerStudent({
+      name: "Priya Peer",
+      email: "priya.peer@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "priya_peer",
+    });
     const gFe = getPrimaryGroupIdForStudent("u-fe-1");
-    const gBe = getPrimaryGroupIdForStudent("u-real-demo");
+    const gBe = getPrimaryGroupIdForStudent(peer.user.id);
     expect(gFe).toBe(gBe);
 
     const channel = `squad:${gFe}:shopfast-s1`;
     postSquadMessage({
       channelKey: channel,
-      userId: "u-real-demo",
-      senderName: "Priya (@priya_strict)",
+      userId: peer.user.id,
+      senderName: "Priya (@priya_peer)",
       roleBadge: "BE",
       text: "Checkout API PR is ready for QA review!",
     });

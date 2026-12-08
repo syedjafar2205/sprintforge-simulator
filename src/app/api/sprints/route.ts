@@ -10,23 +10,35 @@ import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
   canSessionAccessGroupTarget,
   closeActiveSprint,
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
   getGroupWorkspace,
+  hydrateGroupBundleFromPostgres,
   hydrateStoreFromPostgres,
+  hydrateUserByIdFromPostgres,
   listUsers,
   submitSprintDemo,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
-  const blockedGet = enforceStudentPlanAccess(session);
-  if (blockedGet) return blockedGet;
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId") ?? "group-alpha";
+  const [groupOk, scopedUser] = await Promise.all([
+    hydrateGroupBundleFromPostgres(groupId),
+    session.type === "student" ? hydrateUserByIdFromPostgres(session.id) : Promise.resolve(null),
+  ]);
+  if (!groupOk) {
+    await ensurePostgresSeededOnce();
+  }
+  if (session.type === "student" && !scopedUser && !groupOk) {
+    await hydrateStoreFromPostgres();
+  }
+  const blockedGet = enforceStudentPlanAccess(session);
+  if (blockedGet) return blockedGet;
   const caller =
     session.type === "student"
       ? listUsers().find((u) => u.id === session.id)
@@ -64,7 +76,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
@@ -93,6 +104,13 @@ export async function POST(request: Request) {
     const body = parsedReq.data;
     if (!body.groupId) {
       return NextResponse.json({ error: "groupId required" }, { status: 400 });
+    }
+    const groupOk = await hydrateGroupBundleFromPostgres(body.groupId);
+    if (session.type === "student") {
+      await hydrateUserByIdFromPostgres(session.id);
+    }
+    if (!groupOk) {
+      await ensurePostgresSeededOnce();
     }
     if (!canSessionAccessGroupTarget(session, { groupId: body.groupId })) {
       return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });

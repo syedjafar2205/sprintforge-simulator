@@ -7,9 +7,9 @@ import {
 } from "../../../../domain/security";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
   getStudentDailyWorkspace,
-  hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
   listStudentInterviewScores,
   saveMockInterviewScore,
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedGet = enforceStudentPlanAccess(session, "pro_interview");
   if (blockedGet) return blockedGet;
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedPost = enforceStudentPlanAccess(session, "pro_interview");
   if (blockedPost) return blockedPost;

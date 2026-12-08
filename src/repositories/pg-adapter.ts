@@ -128,15 +128,32 @@ function getPool(): Pool | null {
       max: getDefaultPgPoolMax(),
       idleTimeoutMillis: 15_000,
       connectionTimeoutMillis: 5_000,
+      statement_timeout: 8_000,
     });
   }
   return globalForPg.__roleloopPgPool;
 }
 
+const SCHEMA_MIGRATION_VERSION = "v3_single_demo_scoped";
+
 async function ensureTables(pool: Pool): Promise<void> {
   if (!globalForPg.__roleloopPgInit) {
-    globalForPg.__roleloopPgInit = pool
-      .query(
+    globalForPg.__roleloopPgInit = (async () => {
+      try {
+        const fastCheck = await pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_collections WHERE key = 'schemaMigrationVersion' LIMIT 1`
+        );
+        if (
+          fastCheck.rows.length > 0 &&
+          decryptAtRest<string>(fastCheck.rows[0].data) === SCHEMA_MIGRATION_VERSION
+        ) {
+          return;
+        }
+      } catch {
+        // Table or schema not initialized yet; run full DDL migration below
+      }
+
+      await pool.query(
         `CREATE TABLE IF NOT EXISTS sf_institutions (
           id TEXT PRIMARY KEY,
           data JSONB NOT NULL,
@@ -263,13 +280,25 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_sf_subtasks_assignee ON sf_subtasks(assignee_id);
         CREATE INDEX IF NOT EXISTS idx_sf_artifacts_subtask ON sf_artifacts(subtask_id);
         CREATE INDEX IF NOT EXISTS idx_sf_artifacts_submitted_by ON sf_artifacts(submitted_by);`
-      )
-      .then(() => applyOneTimeDbEpochReset(pool))
-      .then(() => backfillScopedLookupColumns(pool))
-      .catch((err) => {
-        globalForPg.__roleloopPgInit = undefined;
-        throw err;
-      });
+      );
+      await applyOneTimeDbEpochReset(pool);
+      await backfillScopedLookupColumns(pool);
+      // Non-destructive cleanup of retired second demo account (keeps all real student rows)
+      await Promise.all([
+        pool.query(`DELETE FROM sf_users WHERE id = 'u-real-demo'`),
+        pool.query(`DELETE FROM sf_student_progress WHERE user_id = 'u-real-demo'`),
+        pool.query(`DELETE FROM sf_memberships WHERE user_id = 'u-real-demo'`),
+      ]);
+      await pool.query(
+        `INSERT INTO sf_collections (key, data, updated_at)
+         VALUES ('schemaMigrationVersion', $1::jsonb, NOW())
+         ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [JSON.stringify(encryptAtRest(SCHEMA_MIGRATION_VERSION))]
+      );
+    })().catch((err) => {
+      globalForPg.__roleloopPgInit = undefined;
+      throw err;
+    });
   }
   await globalForPg.__roleloopPgInit;
 }
@@ -1989,5 +2018,67 @@ export async function upsertTrialClaimedIpsToPostgres(ips: string[]): Promise<vo
     );
   } catch {
     // Non-fatal fallback; caller holds full state copy
+  }
+}
+
+export async function loadScopedInstitutionsListFromPostgres(): Promise<Institution[] | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const res = await pool.query<{ data: unknown }>(`SELECT data FROM sf_institutions`);
+    const list = res.rows.map((r) => decryptAtRest<Institution>(r.data));
+    const hashes = getHashCache();
+    for (const inst of list) {
+      hashes.set(`inst:${inst.id}`, hashPersistedPayload(inst));
+    }
+    return list;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadScopedUserByGithubFromPostgres(
+  githubUsername: string
+): Promise<User | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const normalized = normalizeLookupText(githubUsername);
+    if (!normalized) return null;
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_users WHERE github_username = $1 LIMIT 1`,
+      [normalized]
+    );
+    if (res.rows.length === 0) return null;
+    const user = decryptAtRest<User>(res.rows[0].data);
+    getHashCache().set(`user:${user.id}`, hashPersistedPayload(user));
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+export async function countStudentsByInstitutionFromPostgres(
+  institutionId: string,
+  collegeName?: string
+): Promise<number | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const normalizedCollege = normalizeLookupText(collegeName);
+    const res = await pool.query<{ cnt: string }>(
+      `SELECT COUNT(*)::text AS cnt
+       FROM sf_users
+       WHERE (institution_id = $1 OR ($2 <> '' AND college_name = $2))
+         AND institution_id <> '__mentor__'`,
+      [institutionId, normalizedCollege]
+    );
+    const parsed = Number(res.rows[0]?.cnt ?? "0");
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return null;
   }
 }

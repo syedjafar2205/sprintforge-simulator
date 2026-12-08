@@ -8,6 +8,7 @@ import { executeSandboxSql } from "../../../../domain/sql-sandbox";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   appendStudentSqlStatements,
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
   getStudentToolWorkspace,
   hydrateStoreFromPostgres,
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   if (session.type === "student") {
     const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
     if (!scopedOk) {
-      await hydrateStoreFromPostgres();
+      await ensurePostgresSeededOnce();
     }
     const blockedSql = enforceStudentPlanAccess(session, "pro_tools");
     if (blockedSql) return blockedSql;

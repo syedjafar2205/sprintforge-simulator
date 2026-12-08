@@ -11,6 +11,7 @@ import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
   addStandup,
   canSessionAccessGroupTarget,
+  ensurePostgresSeededOnce,
   flushPendingPgWrites,
   getGroupWorkspace,
   hydrateScopedStandupsFromPostgres,
@@ -28,7 +29,11 @@ export async function GET(request: Request) {
       ? await hydrateStudentWorkspaceFromPostgres(session.id)
       : false;
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    if (session.type === "student") {
+      await ensurePostgresSeededOnce();
+    } else {
+      await hydrateStoreFromPostgres();
+    }
   }
   const blockedGet = enforceStudentPlanAccess(session);
   if (blockedGet) return blockedGet;
@@ -61,7 +66,7 @@ export async function POST(request: Request) {
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
-    await hydrateStoreFromPostgres();
+    await ensurePostgresSeededOnce();
   }
   const blockedPost = enforceStudentPlanAccess(session);
   if (blockedPost) return blockedPost;

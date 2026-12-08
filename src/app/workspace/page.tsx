@@ -26,6 +26,7 @@ import {
   getProjectWorkspaceFiles,
   isCodingRoleId,
 } from "../../domain/process-tracker";
+import { CAREER_TRACKS } from "../../domain/progression";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
 import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
@@ -40,6 +41,7 @@ import {
   SuperHintModal,
 } from "../../components/workspace/SuperHintModal";
 import type {
+  CareerTrackId,
   DailyTask,
   ProcessAuditEntry,
   ProjectRepoFile,
@@ -108,6 +110,16 @@ interface DailyWorkspacePayload {
   activeGroupId?: string;
   activeGroupName?: string;
   canChooseRole: boolean;
+  careerTrack?: CareerTrackId;
+  crossFunctionalStatus?: {
+    badgeEarned: boolean;
+    badgeLabel: string;
+    coveredCount: number;
+    hasQa: boolean;
+    hasPoOrBa: boolean;
+    recommendedNextRole: RoleId | null;
+    nudgeMessage: string;
+  };
   rolesCoveredCount: number;
   planStatus?: UserPlanStatus;
   savedProjectRepo?: ProjectRepoSnapshot | null;
@@ -669,6 +681,47 @@ function StrictRoleDailyWorkspaceContent() {
     }
   }
 
+  async function handleSelectProject(projectNumber: number) {
+    if (projectNumber === progress.projectNumber) {
+      setViewTab("daily");
+      router.replace("/workspace", { scroll: false });
+      return;
+    }
+    setBusy(true);
+    setEvalResult(null);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "select_project",
+          projectNumber,
+        }),
+      });
+      const body = (await res.json()) as {
+        workspace?: DailyWorkspacePayload;
+        error?: string;
+      };
+      if (body.workspace) {
+        setData(body.workspace);
+        syncRepoFromWorkspace(body.workspace);
+        const nextActionable =
+          body.workspace.dailyState.missedTasks[0] ??
+          (body.workspace.dailyState.todayTask?.status !== "completed"
+            ? body.workspace.dailyState.todayTask
+            : null);
+        selectTaskAndDefaultSubItem(nextActionable);
+        setViewTab("daily");
+        router.replace("/workspace", { scroll: false });
+      } else if (body.error) {
+        setBannerMsg(body.error);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <AppShell
       groupName={projectTrack.displayName}
@@ -721,7 +774,12 @@ function StrictRoleDailyWorkspaceContent() {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                  {canChooseRole && (
+                  {data.careerTrack && CAREER_TRACKS[data.careerTrack] && (
+                    <Mark color="surface" className="!text-[10px]">
+                      {CAREER_TRACKS[data.careerTrack].shortLabel}
+                    </Mark>
+                  )}
+                  {canChooseRole ? (
                     <button
                       type="button"
                       onClick={() => setShowRolePicker((v) => !v)}
@@ -729,6 +787,10 @@ function StrictRoleDailyWorkspaceContent() {
                     >
                       {showRolePicker ? "Hide Roles ▲" : "Switch Role (14) ▾"}
                     </button>
+                  ) : (
+                    <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                      Finish Sprint 1 or Pro to switch roles
+                    </span>
                   )}
                   <Link href="/flow" className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)]">
                     Delivery Flow
@@ -830,24 +892,56 @@ function StrictRoleDailyWorkspaceContent() {
               </Card>
             )}
 
-            {/* Collapsible Sandbox Tester / Specialization Role Picker */}
+            {/* Collapsible Career-Track Hybrid Role Switcher & Cross-Functional Badge */}
             {canChooseRole && showRolePicker && (
               <Card className="p-3.5 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <Label>
-                    {user.isSandboxTester
-                      ? "Sandbox Role Switcher (14 IT Roles)"
-                      : "Specialization Role Picker"}
-                  </Label>
-                  {user.isSandboxTester && (
-                    <Link
-                      href="/groups/group-alpha/workspace"
-                      className="btn press !h-7 text-[11px]"
-                    >
-                      Open Team Board &amp; Standups
-                    </Link>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Label>
+                      {user.isSandboxTester
+                        ? "Sandbox Role Switcher (14 IT Roles)"
+                        : "Switch Active IT Role (14 Roles)"}
+                    </Label>
+                    {data.crossFunctionalStatus && (
+                      <Mark
+                        color={data.crossFunctionalStatus.badgeEarned ? "acid" : "yellow"}
+                        className="!text-[10px]"
+                      >
+                        {data.crossFunctionalStatus.badgeLabel}
+                      </Mark>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {data.crossFunctionalStatus?.recommendedNextRole && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleSandboxRoleSwitch(
+                            data.crossFunctionalStatus!.recommendedNextRole!
+                          )
+                        }
+                        disabled={busy}
+                        className="btn press !h-7 text-[11px] bg-[var(--yellow)] text-[#111]"
+                      >
+                        Try Recommended:{" "}
+                        {ROLE_CATALOG[data.crossFunctionalStatus.recommendedNextRole].shortLabel}
+                      </button>
+                    )}
+                    {user.isSandboxTester && (
+                      <Link
+                        href="/groups/group-alpha/workspace"
+                        className="btn press !h-7 text-[11px]"
+                      >
+                        Open Team Board &amp; Standups
+                      </Link>
+                    )}
+                  </div>
                 </div>
+                {data.crossFunctionalStatus && (
+                  <p className="text-[11px] font-semibold text-[var(--ink-2)] rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5">
+                    {data.crossFunctionalStatus.nudgeMessage}
+                  </p>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
                   {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
                     const r = ROLE_CATALOG[rId];
@@ -1193,10 +1287,10 @@ function StrictRoleDailyWorkspaceContent() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {filteredRoadmap.map((item) => {
+                const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
                 const proRequiredForItem =
-                  !(data.planStatus ?? getUserPlanStatus(user)).canAccessAllProjects &&
-                  item.projectNumber > 1;
-                const lockedItem = item.status === "locked" || proRequiredForItem;
+                  !effectiveRoadmapPlan.canAccessAllProjects && item.projectNumber > 1;
+                const lockedItem = proRequiredForItem;
                 return (
                 <Card
                   key={item.projectNumber}
@@ -1216,14 +1310,12 @@ function StrictRoleDailyWorkspaceContent() {
                           <span className="inline-flex items-center gap-1 text-[#b91c1c]">
                             <Lock className="h-3 w-3" /> Pro Only
                           </span>
-                        ) : item.status === "locked" ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Lock className="h-3 w-3" /> Locked
-                          </span>
                         ) : item.status === "active" ? (
                           "Active Now"
-                        ) : (
+                        ) : item.status === "completed" ? (
                           "Completed ✓"
+                        ) : (
+                          "Available · 5 Sprints"
                         )}
                       </span>
                     </div>
@@ -1292,14 +1384,21 @@ function StrictRoleDailyWorkspaceContent() {
                         {expandedProjNum === item.projectNumber ? "Hide Sprints" : "5-Sprint Plan"}
                       </button>
                       {proRequiredForItem ? (
-                        <Link href="/pricing?upgrade=pro" className="font-bold underline text-[var(--accent)]">
+                        <Link href="/pricing?upgrade=pro" className="btn press !h-7 !px-2 text-[10px] font-extrabold text-[var(--accent)]">
                           Unlock Pro →
                         </Link>
-                      ) : item.status === "active" && (data.planStatus ?? getUserPlanStatus(user)).hasProAccess ? (
-                        <Link href="/flow" className="font-bold underline">
-                          Flow →
-                        </Link>
-                      ) : null}
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={item.status === "active" ? "primary" : "default"}
+                          disabled={busy}
+                          onClick={() => void handleSelectProject(item.projectNumber)}
+                          className="!h-7 !px-2.5 text-[10px] font-extrabold whitespace-nowrap"
+                        >
+                          {item.status === "active" ? "Continue Project →" : "Open Project →"}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </Card>
@@ -1782,7 +1881,7 @@ export default function StrictRoleDailyWorkspacePage() {
   return (
     <Suspense
       fallback={
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop pointer-events-none">
           <ScreenLoaderCard label="Loading your role workspace..." />
         </div>
       }

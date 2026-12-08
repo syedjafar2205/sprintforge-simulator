@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Award,
@@ -31,7 +31,7 @@ import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverla
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
 import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
-import { SESSION_AUTH_EVENT } from "../components/roleloop/SessionGuard";
+import { SESSION_AUTH_EVENT, SESSION_INVALIDATED_EVENT } from "../components/roleloop/SessionGuard";
 import {
   Button,
   Card,
@@ -44,8 +44,11 @@ import { getUserPlanStatus, type UserPlanStatus } from "../domain/plans";
 import { ROLE_CATALOG } from "../domain/roles";
 import type { Group, Institution, QualityGateReport, RoleId, User } from "../domain/types";
 
-export default function LobbyPage() {
+function LobbyPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const loginParam = searchParams.get("login");
+  const sessionParam = searchParams.get("session");
   const [groups, setGroups] = useState<Group[]>([]);
   const [demoUsers, setDemoUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -143,7 +146,7 @@ export default function LobbyPage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadGroups() {
+  const loadGroups = useCallback(async () => {
     try {
       const authRes = await fetch("/api/auth");
       const authJson = (await authRes.json()) as {
@@ -291,7 +294,38 @@ export default function LobbyPage() {
       setCurrentUser(null);
     }
     setAuthChecked(true);
-  }
+  }, [router]);
+
+  useEffect(() => {
+    if (loginParam === "required" || sessionParam === "expired") {
+      try {
+        localStorage.removeItem("roleloop_user");
+        localStorage.removeItem("roleloop_institute");
+      } catch {
+        // ignore storage errors
+      }
+      setCurrentUser(null);
+      setAuthChecked(true);
+      if (sessionParam === "expired") {
+        setSessionExpiredNotice(true);
+      }
+      if (loginParam === "required") {
+        setLoginRequiredNotice(true);
+      }
+      setAuthModalOpen(true);
+    }
+  }, [loginParam, sessionParam]);
+
+  useEffect(() => {
+    const onInvalidated = () => {
+      setCurrentUser(null);
+      setSessionExpiredNotice(true);
+      setAuthModalOpen(true);
+      router.refresh();
+    };
+    window.addEventListener(SESSION_INVALIDATED_EVENT, onInvalidated);
+    return () => window.removeEventListener(SESSION_INVALIDATED_EVENT, onInvalidated);
+  }, [router]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -368,7 +402,7 @@ export default function LobbyPage() {
       }
     }
     void loadGroups();
-  }, []);
+  }, [loadGroups]);
 
   async function handleStudentAuthComplete(
     user: User,
@@ -386,6 +420,7 @@ export default function LobbyPage() {
     if (typeof window !== "undefined" && window.location.search.includes("login=")) {
       window.history.replaceState(null, "", "/");
     }
+    router.refresh();
     if (redirectTo) {
       router.push(redirectTo);
       return;
@@ -555,6 +590,7 @@ export default function LobbyPage() {
         return;
       }
       await loadGroups();
+      router.refresh();
       setAuthModalOpen(false);
       setShowDemoOptions(false);
       setCurrentUser(data.user);
@@ -1322,7 +1358,7 @@ export default function LobbyPage() {
               ))}
             </div>
 
-            <Link href="/workspace" className="btn btn-primary press text-xs">
+            <Link href="/workspace" prefetch={false} className="btn btn-primary press text-xs">
               {lobbyProLocked ? "Open Project 1 (Days 1–5)" : "Open My Role Workspace"}
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
@@ -1353,15 +1389,15 @@ export default function LobbyPage() {
               </>
             ) : (
               <>
-                <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
+                <Link href="/workspace?tab=roadmap" prefetch={false} className="btn press !h-8 text-xs">
                   <Layers className="h-3.5 w-3.5" />
                   100 Real-World Projects
                 </Link>
-                <Link href={`/portfolio/${currentUser.githubUsername}`} className="btn press !h-8 text-xs">
+                <Link href={`/portfolio/${currentUser.githubUsername}`} prefetch={false} className="btn press !h-8 text-xs">
                   <Award className="h-3.5 w-3.5" />
                   Verified Portfolio
                 </Link>
-                <Link href="/flow" className="btn press !h-8 text-xs">
+                <Link href="/flow" prefetch={false} className="btn press !h-8 text-xs">
                   <GitBranch className="h-3.5 w-3.5" />
                   14-Role Pipeline
                 </Link>
@@ -1376,10 +1412,10 @@ export default function LobbyPage() {
               </Link>
             ) : (
               <>
-                <Link href="/tools?tool=jira" className="hover:text-[var(--ink)] underline">Jira</Link>
-                <Link href="/tools?tool=github" className="hover:text-[var(--ink)] underline">GitHub PRs</Link>
-                <Link href="/tools?tool=db" className="hover:text-[var(--ink)] underline">SQL Studio</Link>
-                <Link href="/tools?tool=postman" className="hover:text-[var(--ink)] underline">API Tester</Link>
+                <Link href="/tools?tool=jira" prefetch={false} className="hover:text-[var(--ink)] underline">Jira</Link>
+                <Link href="/tools?tool=github" prefetch={false} className="hover:text-[var(--ink)] underline">GitHub PRs</Link>
+                <Link href="/tools?tool=db" prefetch={false} className="hover:text-[var(--ink)] underline">SQL Studio</Link>
+                <Link href="/tools?tool=postman" prefetch={false} className="hover:text-[var(--ink)] underline">API Tester</Link>
               </>
             )}
           </div>
@@ -1406,7 +1442,7 @@ export default function LobbyPage() {
               <span className="font-mono text-[11px] text-[var(--ink-3)]">
                 {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 10} done
               </span>
-              <Link href="/workspace" className="font-extrabold underline text-[var(--ink)]">
+              <Link href="/workspace" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
                 Open Task &rarr;
               </Link>
             </div>
@@ -1453,10 +1489,10 @@ export default function LobbyPage() {
             <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
               {lobbyPlan.canUseCompanyTools ? (
                 <>
-                  <Link href="/tools" className="font-bold underline text-[var(--ink-2)]">
+                  <Link href="/tools" prefetch={false} className="font-bold underline text-[var(--ink-2)]">
                     Tools
                   </Link>
-                  <Link href="/workspace?tab=quality" className="font-extrabold underline text-[var(--ink)]">
+                  <Link href="/workspace?tab=quality" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
                     Open Audit Gate &rarr;
                   </Link>
                 </>
@@ -1493,11 +1529,11 @@ export default function LobbyPage() {
               </p>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
-              <Link href="/playground" className="font-extrabold underline text-[var(--ink)]">
+              <Link href="/playground" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
                 Open Browser IDE &rarr;
               </Link>
               {lobbyPlan.canUseVisualHub ? (
-                <Link href="/learn" className="font-extrabold underline text-[var(--ink)]">
+                <Link href="/learn" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
                   Visual Hub &rarr;
                 </Link>
               ) : (
@@ -1805,10 +1841,10 @@ export default function LobbyPage() {
                   </>
                 ) : (
                   <>
-                    <Link href="/workspace?tab=roadmap" className="btn press !h-8 text-xs">
+                    <Link href="/workspace?tab=roadmap" prefetch={false} className="btn press !h-8 text-xs">
                       100-Project Roadmap
                     </Link>
-                    <Link href="/flow" className="btn press !h-8 text-xs">
+                    <Link href="/flow" prefetch={false} className="btn press !h-8 text-xs">
                       Inspect Delivery Flow &rarr;
                     </Link>
                   </>
@@ -1890,10 +1926,10 @@ export default function LobbyPage() {
                   </>
                 ) : (
                   <>
-                    <Link href="/tools" className="btn press !h-8 text-xs flex-1 justify-center">
+                    <Link href="/tools" prefetch={false} className="btn press !h-8 text-xs flex-1 justify-center">
                       Company Tools Lab
                     </Link>
-                    <Link href="/learn" className="btn press !h-8 text-xs flex-1 justify-center">
+                    <Link href="/learn" prefetch={false} className="btn press !h-8 text-xs flex-1 justify-center">
                       12 Visual Tracks
                     </Link>
                   </>
@@ -1924,12 +1960,12 @@ export default function LobbyPage() {
                   Unlock All 14 Roles
                 </Link>
               ) : (
-                <Link href="/flow" className="btn press !h-8 text-xs">
+                <Link href="/flow" prefetch={false} className="btn press !h-8 text-xs">
                   <GitBranch className="h-3.5 w-3.5" />
                   See All 14 Roles
                 </Link>
               )}
-              <Link href="/workspace" className="btn btn-primary press !h-8 text-xs">
+              <Link href="/workspace" prefetch={false} className="btn btn-primary press !h-8 text-xs">
                 Open My Role Workspace
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -1967,4 +2003,12 @@ export default function LobbyPage() {
   }
 
   return lobbyView;
+}
+
+export default function LobbyPage() {
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-[var(--paper)]" aria-hidden="true" />}>
+      <LobbyPageContent />
+    </Suspense>
+  );
 }

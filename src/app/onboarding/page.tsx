@@ -9,7 +9,8 @@ import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../domain/plans";
-import type { User } from "../../domain/types";
+import { CAREER_TRACKS } from "../../domain/progression";
+import type { CareerTrackId, User } from "../../domain/types";
 
 const DEPARTMENT_OPTIONS = ["CSE", "IT", "ECE", "AI/ML", "Other"] as const;
 const GRADUATION_YEARS = [2025, 2026, 2027, 2028, 2029] as const;
@@ -24,6 +25,7 @@ export default function OnboardingPage() {
   const [selectedDeptPill, setSelectedDeptPill] = useState<string>("CSE");
   const [customDept, setCustomDept] = useState("");
   const [graduationYear, setGraduationYear] = useState<number>(2027);
+  const [careerTrack, setCareerTrack] = useState<CareerTrackId>("fullstack_backend");
   const [githubUsername, setGithubUsername] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,6 +141,7 @@ export default function OnboardingPage() {
           college: joiningMode === "solo" ? college.trim() : undefined,
           department: effectiveDepartment,
           graduationYear,
+          careerTrack,
           githubUsername: githubUsername.trim(),
         }),
       });
@@ -334,6 +337,34 @@ export default function OnboardingPage() {
                   />
                 </div>
               )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Target Career Track</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {(Object.values(CAREER_TRACKS)).map((trk) => {
+                  const selected = careerTrack === trk.id;
+                  return (
+                    <button
+                      key={trk.id}
+                      type="button"
+                      onClick={() => setCareerTrack(trk.id)}
+                      className={`p-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-[var(--acid)]/55 shadow-[var(--sh-sm)]"
+                          : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                      }`}
+                    >
+                      <span className="block text-xs font-black text-[var(--ink)]">
+                        {trk.label}
+                      </span>
+                      <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] leading-snug mt-0.5">
+                        {trk.summary}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="space-y-1.5">

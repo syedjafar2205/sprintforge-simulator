@@ -72,6 +72,13 @@ export interface RoleDefinition {
   expandedMaxSeats: number;
 }
 
+export type CareerTrackId =
+  | "fullstack_backend"
+  | "frontend_ui"
+  | "data_ai"
+  | "qa_devops_sec"
+  | "full_14_rotation";
+
 export interface User {
   id: string;
   name: string;
@@ -93,6 +100,7 @@ export interface User {
   isSandboxTester?: boolean;
   academicStage?: "foundation" | "placement";
   preferredTechStack?: string;
+  careerTrack?: CareerTrackId;
   planTier?: "free_trial" | "pro";
   planSelectionPending?: boolean;
   freeTrialUsed?: boolean;
@@ -169,6 +177,8 @@ export interface StudentProgress {
   tasks: DailyTask[];
   completedProjectsCount: number;
   completedSprintsCount: number;
+  careerTrack?: CareerTrackId;
+  rolesExperienced?: RoleId[];
   fastTrackedFromProject?: number;
   placementDiagnosticScore?: number;
   preferredTechStack?: string;

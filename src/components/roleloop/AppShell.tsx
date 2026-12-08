@@ -8,7 +8,6 @@ import { getUserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { BackButton } from "./BackButton";
 import { RoleLoopBrand } from "./RoleLoopLogo";
-import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { Label, Mark, ThemeToggle } from "./ui";
 
@@ -81,6 +80,7 @@ function SidebarNavLinks({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   onClick={() => onNavigate(item.href)}
                   className={`press flex items-center gap-2 rounded-[var(--r)] border-2 px-2.5 py-1.5 text-xs font-bold transition-all no-underline ${
                     isActive
@@ -132,7 +132,6 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
-  const { triggerScreenLoad } = useScreenTransition();
   const [savedUser, setSavedUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -342,8 +341,8 @@ export function AppShell({
                 }
                 const targetPath = href.split("?")[0];
                 if (targetPath !== pathname) {
-                  triggerScreenLoad(`Loading ${navItems.find((i) => i.href === href)?.label ?? "screen"}...`);
                   setNavigating(true);
+                  setTimeout(() => setNavigating(false), 1800);
                 }
               }}
             />

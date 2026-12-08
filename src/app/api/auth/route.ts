@@ -20,7 +20,7 @@ import {
   timingSafeSecretEquals,
 } from "../../../domain/security";
 import { getStudentSessionPlanClaim } from "../../../domain/plans";
-import type { Institution, User } from "../../../domain/types";
+import type { CareerTrackId, Institution, User } from "../../../domain/types";
 import {
   clearPersistedFailedLogins,
   isPersistedAccountLocked,
@@ -189,6 +189,7 @@ export async function POST(request: Request) {
       college?: string;
       department?: string;
       graduationYear?: number;
+      careerTrack?: CareerTrackId;
       adminEmail?: string;
       institutionName?: string;
       contactName?: string;
@@ -680,6 +681,7 @@ export async function POST(request: Request) {
         department: body.department,
         graduationYear: Number(body.graduationYear) || 2027,
         githubUsername: body.githubUsername,
+        careerTrack: body.careerTrack,
       });
       await flushPendingPgWrites();
 

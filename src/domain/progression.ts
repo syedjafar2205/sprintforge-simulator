@@ -8,8 +8,17 @@ import {
   buildExpectedResultExample,
   buildPlainEnglishTaskGuide,
 } from "./expected-vault";
+import { getUserPlanStatus } from "./plans";
 import { ROLE_CATALOG } from "./roles";
-import type { CiStatus, DailySubItem, DailyTask, RoleId, StudentProgress } from "./types";
+import type {
+  CareerTrackId,
+  CiStatus,
+  DailySubItem,
+  DailyTask,
+  RoleId,
+  StudentProgress,
+  User,
+} from "./types";
 
 const ROTATION_ROLES: RoleId[] = [
   "ba",
@@ -52,8 +61,184 @@ export function getRoleForProject(
   return ROTATION_ROLES[idx];
 }
 
+export const CAREER_TRACKS: Record<
+  CareerTrackId,
+  {
+    id: CareerTrackId;
+    label: string;
+    shortLabel: string;
+    summary: string;
+    starterRoleId: RoleId;
+    roleFocus: RoleId[];
+  }
+> = {
+  fullstack_backend: {
+    id: "fullstack_backend",
+    label: "Fullstack / Backend Track",
+    shortLabel: "Backend & APIs",
+    summary: "Starts with Backend APIs & DB schema, then bridges Frontend & DevOps.",
+    starterRoleId: "backend",
+    roleFocus: ["backend", "frontend", "data_eng", "designer", "security", "devops"],
+  },
+  frontend_ui: {
+    id: "frontend_ui",
+    label: "Frontend / UI Track",
+    shortLabel: "Frontend & UI/UX",
+    summary: "Starts with React/UI components & UX states before API & QA verification.",
+    starterRoleId: "frontend",
+    roleFocus: ["frontend", "ui_ux", "designer", "manual_qa", "auto_qa"],
+  },
+  data_ai: {
+    id: "data_ai",
+    label: "Data / AI Engineering Track",
+    shortLabel: "Data & AI",
+    summary: "Starts with SQL queries, indexes & LLM data pipelines alongside QA checks.",
+    starterRoleId: "data_eng",
+    roleFocus: ["data_eng", "backend", "auto_qa", "security"],
+  },
+  qa_devops_sec: {
+    id: "qa_devops_sec",
+    label: "QA / DevOps / Security Track",
+    shortLabel: "QA, DevOps & Sec",
+    summary: "Starts with automated Playwright/regression tests, CI pipelines & AppSec.",
+    starterRoleId: "auto_qa",
+    roleFocus: ["auto_qa", "manual_qa", "devops", "security", "test_lead", "prod_ops"],
+  },
+  full_14_rotation: {
+    id: "full_14_rotation",
+    label: "Full 14-Role Rotation (Balanced)",
+    shortLabel: "14-Role Rotation",
+    summary: "Default IT squad rotation from Business Analysis & Product through Cloud Ops.",
+    starterRoleId: "ba",
+    roleFocus: ROTATION_ROLES,
+  },
+};
+
+export function getStartingRoleForTrack(
+  careerTrack?: CareerTrackId,
+  baseRoleIndex = 0
+): RoleId {
+  if (careerTrack && careerTrack !== "full_14_rotation" && careerTrack in CAREER_TRACKS) {
+    return CAREER_TRACKS[careerTrack].starterRoleId;
+  }
+  return getRoleForProject(baseRoleIndex, 1);
+}
+
 export function canChooseRoleFreely(progress: StudentProgress): boolean {
   return progress.completedProjectsCount >= 14 || progress.projectNumber > 14;
+}
+
+export function canSwitchRoleInWorkspace(
+  progress: StudentProgress,
+  user: Pick<
+    User,
+    | "userType"
+    | "institutionId"
+    | "isSandboxTester"
+    | "academicStage"
+    | "graduationYear"
+    | "planTier"
+    | "trialEndsAt"
+    | "planSelectionPending"
+    | "freeTrialUsed"
+  >
+): boolean {
+  if (user.isSandboxTester) return true;
+  const plan = getUserPlanStatus(user);
+  if (!plan.hasProAccess) return false;
+  if (user.planTier === "pro") return true;
+  if (user.academicStage === "placement") return true;
+  if (Number.isFinite(user.graduationYear) && user.graduationYear <= 2027) return true;
+  if (
+    progress.completedProjectsCount >= 1 ||
+    progress.completedSprintsCount >= 1 ||
+    progress.projectNumber > 1 ||
+    progress.sprintNumber > 1
+  ) {
+    return true;
+  }
+  return canChooseRoleFreely(progress);
+}
+
+export function chooseRoleWithHybridAccess(
+  progress: StudentProgress,
+  user: Pick<
+    User,
+    | "userType"
+    | "institutionId"
+    | "isSandboxTester"
+    | "academicStage"
+    | "graduationYear"
+    | "planTier"
+    | "trialEndsAt"
+    | "planSelectionPending"
+    | "freeTrialUsed"
+  >,
+  roleId: RoleId
+): StudentProgress {
+  if (!canSwitchRoleInWorkspace(progress, user)) {
+    const plan = getUserPlanStatus(user);
+    if (!user.isSandboxTester && !plan.hasProAccess) {
+      throw new Error(
+        "RoleLoop Pro (₹199/mo) is required to unlock full 14-role switching."
+      );
+    }
+    throw new Error(
+      "Complete Sprint 1 or upgrade to RoleLoop Pro (₹199/mo) to switch freely across all 14 IT roles."
+    );
+  }
+  const covered = Array.from(
+    new Set<RoleId>([...(progress.rolesExperienced ?? [progress.roleId]), roleId])
+  );
+  return {
+    ...progress,
+    roleId,
+    rolesExperienced: covered,
+    tasks: buildSprintDailyTasks(
+      progress.projectNumber,
+      progress.sprintNumber,
+      roleId
+    ),
+  };
+}
+
+export function getCrossFunctionalStatus(progress: StudentProgress): {
+  badgeEarned: boolean;
+  badgeLabel: string;
+  coveredCount: number;
+  hasQa: boolean;
+  hasPoOrBa: boolean;
+  recommendedNextRole: RoleId | null;
+  nudgeMessage: string;
+} {
+  const covered = new Set<RoleId>([
+    ...(progress.rolesExperienced ?? []),
+    progress.roleId,
+  ]);
+  const hasQa =
+    covered.has("manual_qa") ||
+    covered.has("auto_qa") ||
+    covered.has("test_lead");
+  const hasPoOrBa = covered.has("po") || covered.has("ba");
+  const badgeEarned = hasQa && hasPoOrBa;
+  const recommendedNextRole: RoleId | null = !hasQa
+    ? "auto_qa"
+    : !hasPoOrBa
+      ? "po"
+      : null;
+  return {
+    badgeEarned,
+    badgeLabel: badgeEarned
+      ? "Cross-Functional Engineering Badge ✓"
+      : "Cross-Functional Badge (QA + PO)",
+    coveredCount: covered.size,
+    hasQa,
+    hasPoOrBa,
+    recommendedNextRole,
+    nudgeMessage: badgeEarned
+      ? "Earned! You verified QA edge testing & Product Owner acceptance criteria alongside core delivery."
+      : "Recommended Next Role: Finish 1 sprint in QA & 1 in PO to earn the Cross-Functional Engineering Badge.",
+  };
 }
 
 export function chooseSpecializationRole(
@@ -808,9 +993,10 @@ export function buildSprintDailyTasks(
 export function createInitialStudentProgress(
   userId: string,
   baseRoleIndex = 0,
-  todayIsoDate = new Date().toISOString().slice(0, 10)
+  todayIsoDate = new Date().toISOString().slice(0, 10),
+  careerTrack?: CareerTrackId
 ): StudentProgress {
-  const roleId = getRoleForProject(baseRoleIndex, 1);
+  const roleId = getStartingRoleForTrack(careerTrack, baseRoleIndex);
   return {
     userId,
     baseRoleIndex,
@@ -822,6 +1008,8 @@ export function createInitialStudentProgress(
     tasks: buildSprintDailyTasks(1, 1, roleId),
     completedProjectsCount: 0,
     completedSprintsCount: 0,
+    careerTrack,
+    rolesExperienced: [roleId],
   };
 }
 
@@ -1013,11 +1201,19 @@ export function submitStudentDailyWork(
   }
 
   const nextRoleId = getRoleForProject(progress.baseRoleIndex, nextProject);
+  const coveredRoles = Array.from(
+    new Set<RoleId>([
+      ...(progress.rolesExperienced ?? [progress.roleId]),
+      progress.roleId,
+      nextRoleId,
+    ])
+  );
   const nextProgress: StudentProgress = {
     ...progress,
     projectNumber: nextProject,
     sprintNumber: nextSprint,
     roleId: nextRoleId,
+    rolesExperienced: coveredRoles,
     sprintStartDate: todayIsoDate,
     demoDayOffset: 0,
     tasks: buildSprintDailyTasks(nextProject, nextSprint, nextRoleId),

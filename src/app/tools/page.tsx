@@ -28,18 +28,21 @@ import { GithubPrTool } from "../../components/tools/GithubPrTool";
 import { JiraTool } from "../../components/tools/JiraTool";
 import { PostmanTool } from "../../components/tools/PostmanTool";
 import { SentryTool } from "../../components/tools/SentryTool";
-import { canChooseRoleFreely } from "../../domain/progression";
+import {
+  ALL_COMPANY_TOOLS,
+  TOOL_GUIDES,
+  getCrossRoleToolBanner,
+  partitionToolsForRole,
+  type ToolTab,
+} from "../../domain/tools-catalog";
 import { getUserPlanStatus } from "../../domain/plans";
 import type {
   DailyTask,
   RoleDefinition,
-  RoleId,
   StudentProgress,
   StudentToolWorkspace,
   User,
 } from "../../domain/types";
-
-type ToolTab = "jira" | "github" | "figma" | "contentful" | "db" | "postman" | "sentry";
 
 interface DailyWorkspacePayload {
   user: User;
@@ -52,127 +55,6 @@ interface DailyWorkspacePayload {
     missedTasks: DailyTask[];
   };
 }
-
-const TOOL_GUIDES: Record<
-  ToolTab,
-  { name: string; whyWeUse: string; howToUse: string[]; demoLabel: string }
-> = {
-  jira: {
-    name: "Jira Task Board · Shared Work Queue",
-    whyWeUse:
-      "In real companies, everyone uses Jira as the shared whiteboard—showing what to build, the exact rules to check off, and who is blocked.",
-    howToUse: [
-      "1. Switch between Active Sprint and Backlog cards, or create a new task.",
-      "2. Tick off each checklist rule (Acceptance Criteria) as you finish it.",
-      "3. Move your card from To Do -> In Progress -> In Review -> Done and leave a short note.",
-    ],
-    demoLabel: "Try Example: Tick Checklist & Move Card",
-  },
-  github: {
-    name: "GitHub Pull Requests · Code Review & Checks",
-    whyWeUse:
-      "Before new code goes live to real users, teammates inspect changes line-by-line on GitHub and automatic tests verify nothing broke.",
-    howToUse: [
-      "1. Click through the changed files and leave a helpful review comment on any buggy line.",
-      "2. Check the automated test logs (Typecheck, Unit Tests, Lint) to make sure everything is green.",
-      "3. Click Approve PR cleanly to confirm the code is safe to merge.",
-    ],
-    demoLabel: "Try Example: Read Diff & Approve Code",
-  },
-  figma: {
-    name: "Figma Design Inspector · Screen Layouts",
-    whyWeUse:
-      "Designers build the blueprint screens first (Phone 360px, Tablet 768px, Desktop 1280px, plus Loading & Error views) so developers match exact spacing and colors.",
-    howToUse: [
-      "1. Switch between Phone 360px, Tablet, and Desktop views—and check how Error or Empty screens look.",
-      "2. Click any element on screen to read its spacing, color contrast, and disabled button state.",
-      "3. Copy clean Tailwind/CSS styling straight into Frontend code.",
-    ],
-    demoLabel: "Try Example: Check Phone Screen & Error Alert",
-  },
-  contentful: {
-    name: "Contentful Copy Editor · App Headlines & Text",
-    whyWeUse:
-      "Teams keep headlines, offers, and local translations (English/Hindi) here so Product/BA writers update wording safely without waiting for developers.",
-    howToUse: [
-      "1. Switch languages (en-IN / en-US / hi-IN) or check the required text fields.",
-      "2. Edit the banner title/button text and preview how it looks live on a mobile phone.",
-      "3. Click Publish Changes when your copy is clear.",
-    ],
-    demoLabel: "Try Example: Switch Language & Publish",
-  },
-  db: {
-    name: "SQL Database Studio · PostgreSQL Tables",
-    whyWeUse:
-      "All user orders, products, and money records live safely inside database tables—engineers run SQL queries and add Indexes so searches stay fast (<2ms).",
-    howToUse: [
-      "1. View your Tables (`products`, `orders`) and how they connect together.",
-      "2. Run simple SQL (`SELECT`, `CREATE INDEX`, `EXPLAIN ANALYZE`) cleanly inside your browser.",
-      "3. Check returned rows and speed (`latency`) to make sure there are zero slow scans.",
-    ],
-    demoLabel: "Try Example: Run Fast Indexed Query",
-  },
-  postman: {
-    name: "Postman API Tester · Send Test Requests",
-    whyWeUse:
-      "Developers and QA testers use Postman to test backend URLs directly—checking both normal requests (200 OK) and bad/empty inputs (400 Bad Request).",
-    howToUse: [
-      "1. Pick a saved URL endpoint or type your method (`GET` / `POST`) and route.",
-      "2. Edit JSON inputs (for example try `{ qty: 0 }` to test error protection!).",
-      "3. Click Send and check whether the server responds with the right status code.",
-    ],
-    demoLabel: "Try Example: Test Bad Input Protection (400)",
-  },
-  sentry: {
-    name: "Sentry Bug Monitor · Live Error Alerts",
-    whyWeUse:
-      "After an app launches, Sentry watches 24/7 for hidden user crashes—showing the exact broken file, line number, and steps the user clicked right before crashing.",
-    howToUse: [
-      "1. Click an active alert to read the exact file & line where the app crashed.",
-      "2. Check the user context (phone/desktop, slow Wi-Fi breadcrumbs, release version).",
-      "3. Verify the fix stops the error and click Resolve Issue cleanly.",
-    ],
-    demoLabel: "Try Example: Read Crash Line & Resolve Alert",
-  },
-};
-
-function getAllowedToolsForRole(roleId: RoleId, fullAccess?: boolean): ToolTab[] {
-  if (fullAccess) return ["jira", "github", "figma", "contentful", "db", "postman", "sentry"];
-  switch (roleId) {
-    case "ba":
-    case "po":
-      return ["jira", "contentful"];
-    case "ui_ux":
-      return ["figma", "jira"];
-    case "frontend":
-      return ["figma", "github", "jira", "contentful"];
-    case "designer":
-    case "backend":
-      return ["postman", "db", "github", "jira"];
-    case "data_eng":
-      return ["db", "postman", "jira"];
-    case "manual_qa":
-    case "auto_qa":
-      return ["postman", "github", "jira"];
-    case "scrum_master":
-    case "test_lead":
-      return ["jira", "sentry"];
-    case "security":
-    case "devops":
-    case "prod_ops":
-      return ["sentry", "github", "postman", "db", "jira"];
-  }
-}
-
-const TOOL_OWNER_HINT: Record<ToolTab, string> = {
-  jira: "All Roles",
-  github: "Frontend / Backend / QA / DevOps / Security",
-  figma: "UI/UX & Frontend",
-  contentful: "BA / PO / Frontend",
-  db: "Backend / Data Eng / DevOps",
-  postman: "Backend / QA / Data Eng / Ops",
-  sentry: "Scrum / Test Lead / Security / Ops",
-};
 
 function CompanyToolsContent() {
   const searchParams = useSearchParams();
@@ -246,7 +128,6 @@ function CompanyToolsContent() {
   const [bugFixSolvedIds, setBugFixSolvedIds] = useState<string[]>([]);
   const [gitMergeSolvedIds, setGitMergeSolvedIds] = useState<string[]>([]);
   const [copiedToast, setCopiedToast] = useState<string | null>(null);
-  const [restrictedNotice, setRestrictedNotice] = useState<string | null>(null);
 
   function copyWithNotice(text: string, label: string) {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -321,19 +202,11 @@ function CompanyToolsContent() {
         if (typeof st.sentryResolved === "boolean") setSentryResolved(st.sentryResolved);
       }
       setWs(data);
-      const fullAccess =
-        Boolean(data.user.isSandboxTester) || canChooseRoleFreely(data.progress);
-      const allowed = getAllowedToolsForRole(data.progress.roleId, fullAccess);
-      if (requestedTool && allowed.includes(requestedTool)) {
+      const { recommended } = partitionToolsForRole(data.progress.roleId);
+      if (requestedTool && ALL_COMPANY_TOOLS.includes(requestedTool)) {
         setActiveTool(requestedTool);
-        setRestrictedNotice(null);
       } else {
-        if (requestedTool && !allowed.includes(requestedTool)) {
-          setRestrictedNotice(
-            `Role Restriction: ${requestedTool.toUpperCase()} is locked for ${data.roleDef.name}. Only your assigned role's tools are enabled during Projects 1–14.`
-          );
-        }
-        setActiveTool(allowed[0]);
+        setActiveTool(recommended[0] ?? "jira");
       }
       setCmsHeadline(
         st?.cmsHeadline ||
@@ -352,11 +225,9 @@ function CompanyToolsContent() {
       });
   }, [requestedTool]);
 
-  const allowedTools = useMemo(() => {
-    if (!ws) return [] as ToolTab[];
-    const fullAccess =
-      Boolean(ws.user.isSandboxTester) || canChooseRoleFreely(ws.progress);
-    return getAllowedToolsForRole(ws.progress.roleId, fullAccess);
+  const { recommended: recommendedTools, explore: exploreTools } = useMemo(() => {
+    if (!ws) return { recommended: [] as ToolTab[], explore: [] as ToolTab[] };
+    return partitionToolsForRole(ws.progress.roleId);
   }, [ws]);
 
   const activeTask =
@@ -514,8 +385,9 @@ function CompanyToolsContent() {
     postman: { label: "Postman (Demo)", icon: Database },
     sentry: { label: "Sentry (Demo)", icon: Activity },
   };
-  const allToolsList: ToolTab[] = ["jira", "github", "figma", "contentful", "db", "postman", "sentry"];
-  const lockedTools = allToolsList.filter((t) => !allowedTools.includes(t));
+  const crossRoleBanner = ws && activeTool
+    ? getCrossRoleToolBanner(activeTool, ws.progress.roleId, ws.roleDef.name)
+    : null;
 
   if (loadError) {
     return (
@@ -674,8 +546,8 @@ function CompanyToolsContent() {
               </div>
             )}
 
-            {/* Tier 2: Muted Recessed Tool Selector & Concise Context Bar */}
-            <div className="space-y-2">
+            {/* Tier 2: Recommended for Today's Role + Explore All 7 Tools (Cross-Role Sandbox) */}
+            <div className="space-y-2.5">
               <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                   <label className="flex items-center gap-2 min-w-0">
@@ -691,33 +563,27 @@ function CompanyToolsContent() {
                       }}
                       className="h-8 min-w-[200px] sm:min-w-[240px] rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
                     >
-                      <optgroup label={`Unlocked for ${ws.roleDef.name}`}>
-                        {allowedTools.map((t) => (
+                      <optgroup label={`Recommended for Today's Role (${ws.roleDef.name})`}>
+                        {recommendedTools.map((t) => (
                           <option key={t} value={t}>
-                            {toolMeta[t].label}
+                            ★ {toolMeta[t].label}
                           </option>
                         ))}
                       </optgroup>
-                      {lockedTools.length > 0 && (
-                        <optgroup label="Locked (Unlock on Role Rotation)">
-                          {lockedTools.map((t) => (
-                            <option key={t} value={t} disabled>
-                              Locked · {toolMeta[t].label} ({TOOL_OWNER_HINT[t]})
+                      {exploreTools.length > 0 && (
+                        <optgroup label="Explore All Company Tools (Cross-Role Sandbox)">
+                          {exploreTools.map((t) => (
+                            <option key={t} value={t}>
+                              {toolMeta[t].label} (Explore)
                             </option>
                           ))}
                         </optgroup>
                       )}
                     </select>
                   </label>
-                  {lockedTools.length > 0 && (
-                    <span
-                      title={lockedTools.map((t) => `${toolMeta[t].label}: ${TOOL_OWNER_HINT[t]}`).join(", ")}
-                      className="hidden md:inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[var(--ink-3)]"
-                    >
-                      <Lock className="h-3 w-3 shrink-0" />
-                      {lockedTools.length} role-locked
-                    </span>
-                  )}
+                  <span className="hidden md:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-0.5 text-[10.5px] font-mono font-bold text-[var(--ink-2)]">
+                    All 7 Tools Unlocked · Cross-Role Sandbox
+                  </span>
                 </div>
 
                 <Button
@@ -732,9 +598,70 @@ function CompanyToolsContent() {
                 </Button>
               </div>
 
-              {restrictedNotice && (
-                <Card variant="accent" accentColor="coral" className="p-3 text-xs font-bold">
-                  {restrictedNotice}
+              {/* Pinned Recommended Role Tools vs Explore All Company Tools Pills */}
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] mr-1">
+                  Recommended ({ws.roleDef.shortLabel}):
+                </span>
+                {recommendedTools.map((t) => {
+                  const Icon = toolMeta[t].icon;
+                  const active = activeTool === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setActiveTool(t);
+                        setDemoNotice(null);
+                      }}
+                      className={`press inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-extrabold ${
+                        active
+                          ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
+                          : "border-[var(--line-mid)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--ink)]"
+                      }`}
+                    >
+                      <Icon className="h-3 w-3 shrink-0" />
+                      {toolMeta[t].label.replace(" (Demo)", "")}
+                    </button>
+                  );
+                })}
+                {exploreTools.length > 0 && (
+                  <>
+                    <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] ml-2 mr-1">
+                      Explore All:
+                    </span>
+                    {exploreTools.map((t) => {
+                      const Icon = toolMeta[t].icon;
+                      const active = activeTool === t;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            setActiveTool(t);
+                            setDemoNotice(null);
+                          }}
+                          className={`press inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-bold ${
+                            active
+                              ? "border-[var(--ink)] bg-[var(--cyan)] text-[#111] shadow-[var(--sh-sm)]"
+                              : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                          }`}
+                        >
+                          <Icon className="h-3 w-3 shrink-0" />
+                          {toolMeta[t].label.replace(" (Demo)", "")}
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+
+              {crossRoleBanner && !crossRoleBanner.isPrimary && (
+                <Card variant="accent" accentColor="cyan" className="p-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <strong className="font-black text-[#111]">{crossRoleBanner.title}:</strong>{" "}
+                    <span className="font-semibold text-[#111]">{crossRoleBanner.message}</span>
+                  </div>
                 </Card>
               )}
             </div>

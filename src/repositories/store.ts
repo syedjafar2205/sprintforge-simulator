@@ -74,14 +74,17 @@ import {
   type SubmissionSample,
 } from "../domain/plagiarism";
 import {
+  CAREER_TRACKS,
   advanceToNextDemoDay,
   applyPlacementFastTrack,
   buildSprintDailyTasks,
-  canChooseRoleFreely,
-  chooseSpecializationRole,
+  canSwitchRoleInWorkspace,
+  chooseRoleWithHybridAccess,
   createInitialStudentProgress,
+  getCrossFunctionalStatus,
   getProjectRoadmap,
   getProjectTrack,
+  getStartingRoleForTrack,
   getVisibleDailyState,
   hydrateDailyTaskForDisplay,
   submitStudentDailyWork,
@@ -96,6 +99,7 @@ import {
 } from "../domain/plans";
 import type {
   AppNotification,
+  CareerTrackId,
   CiStatus,
   Group,
   GroupMembership,
@@ -837,13 +841,16 @@ export function listUsers(): User[] {
 export function getOrCreateStudentProgress(userId: string): StudentProgress {
   const state = getState();
   if (!state.studentProgress[userId]) {
+    const user = state.users.find((u) => u.id === userId);
     const studentIndex = state.users
       .filter((u) => u.userType === "student")
       .findIndex((u) => u.id === userId);
     const baseRoleIndex = studentIndex >= 0 ? studentIndex % 14 : 0;
     state.studentProgress[userId] = createInitialStudentProgress(
       userId,
-      baseRoleIndex
+      baseRoleIndex,
+      undefined,
+      user?.careerTrack
     );
   }
   return state.studentProgress[userId];
@@ -1041,8 +1048,10 @@ export function getStudentDailyWorkspace(userId: string) {
     squadFlowArtifacts,
     activeGroupId,
     activeGroupName: squadFlowArtifacts.groupName ?? activeGroupObj?.name ?? "Open Cohort",
-    canChooseRole: Boolean(user.isSandboxTester) || canChooseRoleFreely(progress),
-    rolesCoveredCount: Math.min(14, progress.completedProjectsCount + 1),
+    canChooseRole: canSwitchRoleInWorkspace(progress, user),
+    crossFunctionalStatus: getCrossFunctionalStatus(progress),
+    careerTrack: user.careerTrack ?? progress.careerTrack ?? "full_14_rotation",
+    rolesCoveredCount: getCrossFunctionalStatus(progress).coveredCount,
     savedProjectRepo:
       toolWorkspace?.projectRepos?.[String(progress.projectNumber)] ?? null,
     latestQualityReport: toolWorkspace?.latestQualityReport ?? null,
@@ -1147,26 +1156,42 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
-  const plan = getUserPlanStatus(user);
-  if (!user.isSandboxTester && !plan.hasProAccess) {
-    throw new Error("RoleLoop Pro (₹199/mo) is required to unlock full 14-role specialization.");
+  const progress = getOrCreateStudentProgress(userId);
+  if (!canSwitchRoleInWorkspace(progress, user)) {
+    throw new Error(
+      "Complete Sprint 1 or upgrade to RoleLoop Pro (₹199/mo) to unlock flexible 14-role switching."
+    );
+  }
+
+  state.studentProgress[userId] = chooseRoleWithHybridAccess(progress, user, roleId);
+
+  persistSingleStudentProgress(userId);
+  persistState(state);
+  return getStudentDailyWorkspace(userId);
+}
+
+export function selectStudentProject(userId: string, projectNumber: number) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+  const safeProject = Math.max(1, Math.min(100, Math.floor(Number(projectNumber) || 1)));
+  if (safeProject > 1 && !getUserPlanStatus(user).canAccessAllProjects) {
+    throw new Error(
+      "RoleLoop Pro (₹199/mo) is required to open Projects 2–100 from the roadmap."
+    );
   }
   const progress = getOrCreateStudentProgress(userId);
-
-  if (user.isSandboxTester) {
-    state.studentProgress[userId] = {
-      ...progress,
-      roleId,
-      tasks: buildSprintDailyTasks(
-        progress.projectNumber,
-        progress.sprintNumber,
-        roleId
-      ),
-    };
-  } else {
-    state.studentProgress[userId] = chooseSpecializationRole(progress, roleId);
-  }
-
+  const covered = Array.from(
+    new Set<RoleId>([...(progress.rolesExperienced ?? []), progress.roleId])
+  );
+  state.studentProgress[userId] = {
+    ...progress,
+    projectNumber: safeProject,
+    sprintNumber: 1,
+    demoDayOffset: 0,
+    rolesExperienced: covered,
+    tasks: buildSprintDailyTasks(safeProject, 1, progress.roleId),
+  };
   persistSingleStudentProgress(userId);
   persistState(state);
   return getStudentDailyWorkspace(userId);
@@ -3428,6 +3453,7 @@ export function completeStudentOnboarding(
     department?: string;
     graduationYear: number;
     githubUsername?: string;
+    careerTrack?: CareerTrackId;
   }
 ): { user: User; redirectTo: string } {
   const state = getState();
@@ -3479,6 +3505,11 @@ export function completeStudentOnboarding(
   user.department = sanitizeText(input.department?.trim() || "CSE", 40) || "CSE";
   user.graduationYear = gradYear;
   user.academicStage = inferAcademicStage(gradYear);
+  const chosenTrack: CareerTrackId =
+    input.careerTrack && input.careerTrack in CAREER_TRACKS
+      ? input.careerTrack
+      : "full_14_rotation";
+  user.careerTrack = chosenTrack;
 
   if (input.joiningMode === "campus") {
     const rawCode = input.institutionCode?.trim() ?? "";
@@ -3521,7 +3552,19 @@ export function completeStudentOnboarding(
       assignStudentToInstitutionGroup(state, user, institution);
     }
 
-    getOrCreateStudentProgress(user.id);
+    const campusProg = getOrCreateStudentProgress(user.id);
+    if (campusProg.completedSprintsCount === 0 && campusProg.completedProjectsCount === 0) {
+      const startRole = getStartingRoleForTrack(chosenTrack, campusProg.baseRoleIndex);
+      state.studentProgress[user.id] = {
+        ...campusProg,
+        careerTrack: chosenTrack,
+        roleId: startRole,
+        rolesExperienced: [startRole],
+        tasks: buildSprintDailyTasks(campusProg.projectNumber, campusProg.sprintNumber, startRole),
+      };
+    } else {
+      campusProg.careerTrack = chosenTrack;
+    }
     persistSingleUser(user);
     persistSingleStudentProgress(user.id);
     persistState(state);
@@ -3544,7 +3587,19 @@ export function completeStudentOnboarding(
     assignStudentToInstitutionGroup(state, user, openInst);
   }
 
-  getOrCreateStudentProgress(user.id);
+  const soloProg = getOrCreateStudentProgress(user.id);
+  if (soloProg.completedSprintsCount === 0 && soloProg.completedProjectsCount === 0) {
+    const startRole = getStartingRoleForTrack(chosenTrack, soloProg.baseRoleIndex);
+    state.studentProgress[user.id] = {
+      ...soloProg,
+      careerTrack: chosenTrack,
+      roleId: startRole,
+      rolesExperienced: [startRole],
+      tasks: buildSprintDailyTasks(soloProg.projectNumber, soloProg.sprintNumber, startRole),
+    };
+  } else {
+    soloProg.careerTrack = chosenTrack;
+  }
   persistSingleUser(user);
   persistSingleStudentProgress(user.id);
   persistState(state);

@@ -9,6 +9,7 @@ import {
 
 export { IDLE_TIMEOUT_MS, shouldTriggerIdleLogout };
 export const SESSION_AUTH_EVENT = "roleloop:auth-changed";
+export const SESSION_INVALIDATED_EVENT = "roleloop:session-invalidated";
 
 const HEARTBEAT_INTERVAL_MS = 30 * 1000;
 const LAST_ACTIVE_KEY = "roleloop_last_active";
@@ -166,6 +167,7 @@ export function SessionGuard() {
       }
     };
 
+    let lastFocusVerifyTs = 0;
     const onVisibility = () => {
       if (document.visibilityState === "visible" && serverAuthenticatedRef.current) {
         const t = Date.now();
@@ -182,10 +184,29 @@ export function SessionGuard() {
         }
         lastActivityRef.current = t;
         localStorage.setItem(LAST_ACTIVE_KEY, String(t));
+        if (t - lastFocusVerifyTs >= 15_000) {
+          lastFocusVerifyTs = t;
+          void fetch("/api/auth", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : { authenticated: false }))
+            .then((d: { authenticated?: boolean }) => {
+              if (cancelled || !serverAuthenticatedRef.current) return;
+              if (!d?.authenticated) {
+                serverAuthenticatedRef.current = false;
+                localStorage.removeItem("roleloop_user");
+                localStorage.removeItem("roleloop_institute");
+                localStorage.removeItem(LAST_ACTIVE_KEY);
+                window.dispatchEvent(new Event(SESSION_INVALIDATED_EVENT));
+              }
+            })
+            .catch(() => {});
+        }
         if (t - lastServerRefreshRef.current >= HEARTBEAT_INTERVAL_MS) {
           triggerServerRefresh(t);
         }
       }
+    };
+    const onWindowFocus = () => {
+      onVisibility();
     };
 
     for (const ev of windowEvents) {
@@ -195,6 +216,7 @@ export function SessionGuard() {
       passive: true,
       capture: true,
     });
+    window.addEventListener("focus", onWindowFocus);
     document.addEventListener("visibilitychange", onVisibility);
 
     // Confirm real server auth first so signed-out visitors on "/" never hit stale localStorage logouts
@@ -257,6 +279,7 @@ export function SessionGuard() {
       window.removeEventListener("scroll", handleUserActivity, {
         capture: true,
       });
+      window.removeEventListener("focus", onWindowFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       clearInterval(idleCheckTimer);
       clearInterval(refreshTimer);

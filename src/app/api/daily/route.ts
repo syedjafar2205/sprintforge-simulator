@@ -26,6 +26,7 @@ import {
   hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
   saveStudentProjectRepoSnapshot,
+  selectStudentProject,
   submitStudentDailyTask,
   switchSandboxRole,
 } from "../../../repositories/store";
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
         | "submit"
         | "advance_demo_day"
         | "switch_sandbox_role"
+        | "select_project"
         | "placement_fast_track"
         | "save_repo_snapshot";
       userId?: string;
@@ -122,6 +124,17 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Valid roleId is required" }, { status: 400 });
       }
       const workspace = switchSandboxRole(effectiveUserId, body.roleId);
+      await flushPendingPgWrites();
+      return NextResponse.json({ workspace });
+    }
+
+    if (body.action === "select_project") {
+      const targetProj = Math.max(1, Math.min(100, Number(body.projectNumber ?? 1) || 1));
+      if (targetProj > 1) {
+        const proErr = enforceStudentPlanAccess(session, "pro_projects");
+        if (proErr) return proErr;
+      }
+      const workspace = selectStudentProject(effectiveUserId, targetProj);
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }

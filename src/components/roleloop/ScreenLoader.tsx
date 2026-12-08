@@ -11,14 +11,14 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { RouteHistoryTracker } from "./BackButton";
 import { SessionGuard } from "./SessionGuard";
 
-const MIN_LOADER_DURATION_MS = 160;
-const SAFETY_TIMEOUT_MS = 3500;
-const EXIT_TRANSITION_MS = 150;
+const MIN_LOADER_DURATION_MS = 140;
+const SAFETY_TIMEOUT_MS = 1800;
+const EXIT_TRANSITION_MS = 140;
 
 interface PendingGate {
   label?: string;
@@ -59,7 +59,10 @@ export function ScreenLoaderProvider({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const routeKey = `${pathname}?${searchParams?.toString() ?? ""}`;
   const [trackedPath, setTrackedPath] = useState(pathname);
+  const [trackedRouteKey, setTrackedRouteKey] = useState(routeKey);
   const [cycleId, setCycleId] = useState(0);
   const [minHoldActive, setMinHoldActive] = useState(true);
   const [exiting, setExiting] = useState(false);
@@ -122,6 +125,17 @@ export function ScreenLoaderProvider({
 
     return () => clearTimers();
   }, [clearTimers]);
+
+  // Clear stale blockers whenever query params or route transition finishes
+  useEffect(() => {
+    if (routeKey !== trackedRouteKey) {
+      setTrackedRouteKey(routeKey);
+      if (pathname === "/") {
+        setMinHoldActive(false);
+        setPendingGates({});
+      }
+    }
+  }, [routeKey, trackedRouteKey, pathname]);
 
   // Trigger whenever the route pathname changes
   useEffect(() => {
@@ -212,10 +226,10 @@ export function ScreenLoaderProvider({
           key={cycleId}
           role="status"
           aria-live="polite"
-          className={`fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop ${
+          className={`fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop pointer-events-none ${
             exiting && !shouldHoldOpen
-              ? "opacity-0 scale-[0.985] pointer-events-none"
-              : "opacity-100 scale-100 pointer-events-auto"
+              ? "opacity-0 scale-[0.985]"
+              : "opacity-100 scale-100"
           }`}
         >
           <ScreenLoaderCard label={activeLabel} />

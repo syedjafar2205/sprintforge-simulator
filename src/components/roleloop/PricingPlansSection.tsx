@@ -136,6 +136,7 @@ export function PricingPlansSection({
       if (json.user) {
         try {
           localStorage.setItem("roleloop_user", JSON.stringify(json.user));
+          window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
         } catch {
           // ignore storage errors
         }

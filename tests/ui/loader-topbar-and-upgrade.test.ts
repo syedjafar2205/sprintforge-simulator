@@ -3,6 +3,7 @@ import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { resolveAppShellPlanState } from "../../src/components/roleloop/AppShell";
 import { PricingPlansSection } from "../../src/components/roleloop/PricingPlansSection";
 import * as ScreenLoaderMod from "../../src/components/roleloop/ScreenLoader";
 import type { User } from "../../src/domain/types";
@@ -126,5 +127,19 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(workspaceSrc).not.toContain("<ScreenLoaderCard");
     expect(groupWorkspaceSrc).not.toContain("<ScreenLoaderCard");
     expect(loadingSrc).not.toContain("<ScreenLoaderCard");
+
+    // AppShell must lock Pro-only sidebar items immediately from frame 1 (even before localStorage sync) for unhydrated/free users and unlock for Pro/Demo
+    expect(resolveAppShellPlanState(null).isProLocked).toBe(true);
+    expect(resolveAppShellPlanState(makeStudent({ planTier: "free_trial" })).isProLocked).toBe(true);
+    expect(
+      resolveAppShellPlanState(
+        makeStudent({ planTier: "pro", proActivatedAt: new Date().toISOString() })
+      ).isProLocked
+    ).toBe(false);
+    expect(
+      resolveAppShellPlanState(
+        makeStudent({ id: "u-fe-1", isSandboxTester: true, planTier: "pro" })
+      ).isProLocked
+    ).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
+import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
 import { runHiddenUnitTestsAsync, type TestCaseResult } from "../../domain/code-runner";
@@ -336,6 +337,14 @@ function StrictRoleDailyWorkspaceContent() {
       if (json.user?.profileCompleted === false) {
         router.replace("/onboarding");
         return;
+      }
+      if (json.user) {
+        try {
+          localStorage.setItem("roleloop_user", JSON.stringify(json.user));
+          window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+        } catch {
+          // ignore storage errors
+        }
       }
       setData(json);
       syncRepoFromWorkspace(json);
@@ -779,6 +788,7 @@ function StrictRoleDailyWorkspaceContent() {
       activeRoleLabel={roleDef.name}
       activeRoleColor={roleDef.color}
       portfolioUsername={user.githubUsername}
+      currentUser={user}
       headerRight={
         user.isDemoAdvanceEnabled ? (
           <Button

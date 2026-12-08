@@ -430,6 +430,7 @@ function CompanyToolsContent() {
         activeRoleLabel={ws.roleDef.name}
         activeRoleColor={ws.roleDef.color}
         portfolioUsername={ws.user.githubUsername}
+        currentUser={ws.user}
       >
         <div className="max-w-2xl mx-auto py-8">
           <Card variant="accent" accentColor="yellow" className="p-6 sm:p-8 space-y-4">
@@ -469,6 +470,7 @@ function CompanyToolsContent() {
       activeRoleLabel={ws?.roleDef.name}
       activeRoleColor={ws?.roleDef.color}
       portfolioUsername={ws?.user.githubUsername ?? "aarav_fe"}
+      currentUser={ws?.user}
     >
       <div className="space-y-5">
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">

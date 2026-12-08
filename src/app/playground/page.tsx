@@ -16,6 +16,7 @@ import { AppShell } from "../../components/roleloop/AppShell";
 import { CodeEditorBox } from "../../components/roleloop/CodeEditorBox";
 import { InterviewBankPanel } from "../../components/playground/InterviewBankPanel";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import {
   buildUiPreviewSrcdoc,
@@ -171,6 +172,7 @@ export default function ZeroInstallPlaygroundPage() {
   const [runCount, setRunCount] = useState(0);
   const [pastedChars, setPastedChars] = useState(0);
   const [userIdScope, setUserIdScope] = useState("anon");
+  const [playgroundUser, setPlaygroundUser] = useState<User | null>(null);
   const [proExamsAllowed, setProExamsAllowed] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -206,7 +208,14 @@ export default function ZeroInstallPlaygroundPage() {
         const uid = dailyData?.user?.id || "anon";
         setUserIdScope(uid);
         if (dailyData?.user) {
+          setPlaygroundUser(dailyData.user);
           setProExamsAllowed(getUserPlanStatus(dailyData.user).canUseExamsAndQuestions);
+          try {
+            localStorage.setItem("roleloop_user", JSON.stringify(dailyData.user));
+            window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+          } catch {
+            // ignore storage errors
+          }
         }
 
         try {
@@ -492,7 +501,12 @@ export default function ZeroInstallPlaygroundPage() {
   );
 
   return (
-    <AppShell groupName="Coding Playground" phaseNumber={1} sprintNumber={1}>
+    <AppShell
+      groupName="Coding Playground"
+      phaseNumber={1}
+      sprintNumber={1}
+      currentUser={playgroundUser}
+    >
       <div className="space-y-4">
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">

@@ -204,6 +204,7 @@ export default function SprintDeliveryFlowPage() {
       activeRoleLabel={`${data.roleDef.name} · Step ${studentStep.stepNumber}/14`}
       activeRoleColor={data.roleDef.color}
       portfolioUsername={data.user.githubUsername}
+      currentUser={data.user}
     >
       <div className="space-y-4">
         {/* Clean Minimal Page Header */}

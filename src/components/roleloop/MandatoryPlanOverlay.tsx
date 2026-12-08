@@ -36,20 +36,32 @@ function DefaultBlurredLobbyBackdrop({ user }: { user?: User | null }) {
             </span>
             <span className="text-xs font-extrabold">ShopFast Commerce</span>
           </div>
-          {["Lobby", "My Role Workspace", "Delivery Flow", "100-Project Roadmap", "Visual Learning Hub", "Coding Playground", "Company Tools", "Plan & Billing"].map(
-            (label, idx) => (
-              <div
-                key={label}
-                className={`rounded-[var(--r)] px-2.5 py-2 border ${
-                  idx === 0
-                    ? "border-[var(--ink)] bg-[var(--paper)]"
-                    : "border-transparent text-[var(--ink-2)]"
-                }`}
-              >
-                {label}
-              </div>
-            )
-          )}
+          {[
+            { label: "Lobby", pro: false },
+            { label: "My Role Workspace", pro: false },
+            { label: "Delivery Flow", pro: true },
+            { label: "100-Project Roadmap", pro: true },
+            { label: "Visual Learning Hub", pro: true },
+            { label: "Coding Playground", pro: false },
+            { label: "Company Tools", pro: true },
+            { label: "Plan & Billing", pro: false },
+          ].map((item, idx) => (
+            <div
+              key={item.label}
+              className={`rounded-[var(--r)] px-2.5 py-2 border flex items-center justify-between gap-2 ${
+                idx === 0
+                  ? "border-[var(--ink)] bg-[var(--paper)]"
+                  : "border-transparent text-[var(--ink-2)]"
+              }`}
+            >
+              <span>{item.label}</span>
+              {item.pro && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#111]">
+                  Pro
+                </span>
+              )}
+            </div>
+          ))}
         </div>
       </aside>
 

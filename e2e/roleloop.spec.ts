@@ -466,8 +466,8 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   }
 
   // Rapidly switching tabs never overlaps two loader overlays at once & deterministic Back returns cleanly
-  await page.locator("aside").first().getByRole("link", { name: /Company Tools/i }).click();
-  await page.locator("aside").first().getByRole("link", { name: /Delivery Flow/i }).click();
+  await page.locator("aside").first().getByRole("link", { name: /^Company Tools$/i }).click({ noWaitAfter: true });
+  await page.locator("aside").first().getByRole("link", { name: /^Delivery Flow$/i }).click();
   const visibleLoaders = await page.locator('[role="status"]').filter({ hasText: /Loading/i }).count();
   expect(visibleLoaders).toBeLessThanOrEqual(1);
   await page.waitForURL(/\/flow/);
@@ -584,6 +584,16 @@ test("Student email OTP verification registration and password-only login work e
   // Choose 1-time 5-day Free Trial -> unlocks Workspace with Backend Track starter role (Pro-gated role switching)
   await page.getByRole("button", { name: /Start 5-Day Free Trial/i }).click();
   await page.waitForURL(/\/workspace/);
+  // Clear localStorage like a fresh OAuth landing and reload /workspace -> locks MUST still render immediately from frame 1!
+  await page.evaluate(() => localStorage.removeItem("roleloop_user"));
+  await page.reload();
+  await page.waitForURL(/\/workspace/);
+  await expect(page.locator("aside")).toContainText("14-Role Pipeline Locked");
+  await expect(page.locator("aside")).toContainText("Projects 2–100 Locked");
+  await expect(page.locator("aside")).toContainText("Recruiter Proof Locked");
+  await expect(page.locator("aside")).toContainText("414 Lessons Locked");
+  await expect(page.locator("aside")).toContainText("Tools Lab Locked");
+  await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro/i);
   await expect(page.locator("body")).toContainText("Backend Developer");
   await expect(page.locator("body")).toContainText("Finish Sprint 1 or Pro to switch roles");
   await expect(page.locator("body")).toContainText("Daily Work");

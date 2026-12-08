@@ -1307,6 +1307,7 @@ function LobbyPageContent() {
       activeRoleLabel={assignedRoleDef ? `${assignedRoleDef.name} (Assigned)` : undefined}
       activeRoleColor={assignedRoleDef?.color}
       portfolioUsername={currentUser.githubUsername}
+      currentUser={currentUser}
       headerRight={
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Mark color="mint" className="hidden sm:inline-flex !text-[11px] !py-1 !px-2.5">

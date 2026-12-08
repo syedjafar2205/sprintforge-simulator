@@ -187,6 +187,7 @@ export default function PricingPage() {
         activeRoleLabel={pricingCtx?.planStatus.badgeLabel ?? "Plans & Billing"}
         activeRoleColor="yellow"
         portfolioUsername={user?.githubUsername}
+        currentUser={user}
       >
         {pageBody}
       </AppShell>

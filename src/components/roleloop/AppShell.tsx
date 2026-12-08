@@ -24,6 +24,32 @@ function getMainProjectName(raw: string): string {
   return mainName || strippedPrefix || raw;
 }
 
+let appShellMountedOnce = false;
+
+function readCachedUserAfterHydration(): User | null {
+  if (!appShellMountedOnce || typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("roleloop_user");
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveAppShellPlanState(user: User | null | undefined): {
+  planStatus: UserPlanStatus | null;
+  isProLocked: boolean;
+} {
+  if (!user) {
+    return { planStatus: null, isProLocked: true };
+  }
+  const planStatus = getUserPlanStatus(user);
+  return {
+    planStatus,
+    isProLocked: !planStatus.hasProAccess,
+  };
+}
+
 export interface AppShellProps {
   groupId?: string;
   groupName?: string;
@@ -32,6 +58,7 @@ export interface AppShellProps {
   activeRoleLabel?: string;
   activeRoleColor?: string;
   portfolioUsername?: string;
+  currentUser?: User | null;
   headerRight?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -141,12 +168,15 @@ export function AppShell({
   activeRoleLabel,
   activeRoleColor = "yellow",
   portfolioUsername = "aarav_fe",
+  currentUser,
   headerRight,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
   const { triggerScreenLoad } = useScreenTransition();
-  const [savedUser, setSavedUser] = useState<User | null>(null);
+  const [savedUser, setSavedUser] = useState<User | null>(() =>
+    readCachedUserAfterHydration()
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [navigating, setNavigating] = useState(false);
@@ -211,8 +241,19 @@ export function AppShell({
   }
 
   useEffect(() => {
+    appShellMountedOnce = true;
     setNavigating(false);
+    let cancelled = false;
     const syncSavedUser = () => {
+      if (currentUser) {
+        setSavedUser(currentUser);
+        try {
+          localStorage.setItem("roleloop_user", JSON.stringify(currentUser));
+        } catch {
+          // ignore storage errors
+        }
+        return;
+      }
       try {
         const saved = localStorage.getItem("roleloop_user");
         const parsed = saved ? (JSON.parse(saved) as User) : null;
@@ -224,16 +265,50 @@ export function AppShell({
     };
     syncSavedUser();
     window.addEventListener(SESSION_AUTH_EVENT, syncSavedUser);
+
+    if (!currentUser) {
+      void fetch("/api/auth", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            authData: {
+              authenticated?: boolean;
+              type?: string;
+              user?: User;
+            } | null
+          ) => {
+            if (cancelled || !authData) return;
+            if (authData.authenticated && authData.type === "student" && authData.user) {
+              setSavedUser(authData.user);
+              try {
+                localStorage.setItem("roleloop_user", JSON.stringify(authData.user));
+              } catch {
+                // ignore storage errors
+              }
+            } else if (authData.authenticated === false) {
+              try {
+                localStorage.removeItem("roleloop_user");
+              } catch {
+                // ignore storage errors
+              }
+              setSavedUser(null);
+            }
+          }
+        )
+        .catch(() => {});
+    }
+
     void fetch("/api/notifications", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { notifications?: AppNotification[] } | null) => {
-        if (d) setNotifications(d.notifications ?? []);
+        if (!cancelled && d) setNotifications(d.notifications ?? []);
       })
       .catch(() => {});
     return () => {
+      cancelled = true;
       window.removeEventListener(SESSION_AUTH_EVENT, syncSavedUser);
     };
-  }, [pathname]);
+  }, [pathname, currentUser]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -266,13 +341,15 @@ export function AppShell({
     window.location.href = "/";
   }
 
+  const effectiveUser = currentUser ?? savedUser;
+
   const effectivePortfolioUsername =
     portfolioUsername !== "aarav_fe"
       ? portfolioUsername
-      : savedUser?.githubUsername ?? portfolioUsername;
+      : effectiveUser?.githubUsername ?? portfolioUsername;
 
-  const savedPlanStatus = savedUser ? getUserPlanStatus(savedUser) : null;
-  const isProLocked = Boolean(savedPlanStatus && !savedPlanStatus.hasProAccess);
+  const { planStatus: savedPlanStatus, isProLocked } =
+    resolveAppShellPlanState(effectiveUser);
 
   const navItems: NavItem[] = [
     { href: "/", label: "Lobby", icon: Layers, color: "yellow", section: "HOME" },
@@ -528,7 +605,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 relative">
-            {savedUser && savedUser.userType === "student" && (
+            {effectiveUser && effectiveUser.userType === "student" && (
               savedPlanStatus?.tier === "pro" ? (
                 <Link
                   href="/pricing"

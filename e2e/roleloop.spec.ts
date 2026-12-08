@@ -11,11 +11,20 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText("Simple Student-Friendly Pricing");
   await expect(page.locator("body")).not.toContainText("Pricing (₹199/mo)");
 
-  // Sign In popup blurs the background cleanly
+  // Sign In popup blurs the background cleanly, prevents dual outer scrollbars & keeps Institute aligned cleanly
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
   const authDialog = page.getByRole("dialog", { name: /RoleLoop Account Access/i });
   await expect(authDialog).toBeVisible();
   await expect(authDialog).toHaveClass(/backdrop-blur/);
+  const bodyOverflowWhenOpen = await page.evaluate(
+    () => document.documentElement.style.overflow
+  );
+  expect(bodyOverflowWhenOpen).toBe("hidden");
+  await authDialog.getByRole("button", { name: /^Institute$/i }).click();
+  await expect(authDialog.getByRole("button", { name: /Apply for Campus Pilot/i })).toHaveCount(0);
+  await expect(authDialog.getByRole("button", { name: /^Apply Pilot$/i })).toBeVisible();
+  await expect(authDialog.getByRole("button", { name: /^Log in$/i })).toBeVisible();
+  await authDialog.getByRole("button", { name: /^Student$/i }).click();
   await page.getByRole("button", { name: /Close sign in dialog/i }).click();
   await expect(authDialog).toHaveCount(0);
 
@@ -230,12 +239,25 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: "Squad Chat" }).click();
   await expect(page.locator("body")).toContainText("Teammate Code & Task Reviews");
 
-  // Code Audit & CI Gate Tab + Process Tracking (while still on /workspace)
+  // Code Audit & CI Gate Tab + Process Tracking (honest Pending before deliverable submission -> Passed 5/5 after!)
   await page.getByRole("button", { name: /2\. Code Audit & CI Gate/i }).click();
   await expect(page.locator("body")).toContainText("End-to-End Engineering Lifecycle");
   await expect(page.locator("body")).toContainText("Maintainability");
-  await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
+  await expect(page.locator("body")).not.toContainText("5 / 5 Complete");
+  await page.getByRole("link", { name: /Back to Daily Work|Back to Code Editor/i }).click();
   await expect(page.locator("body")).toContainText(/What You Need to Do|Write Your .* Work/i);
+  await page.getByRole("button", { name: /Super Hint/i }).click();
+  const demoExample = await page.locator('[role="dialog"] pre').innerText();
+  await page.getByRole("button", { name: /Close Super Hint/i }).click();
+  await page.locator("#daily-notes").fill(demoExample);
+  await page.getByRole("button", { name: /^Submit Work$/i }).click();
+  await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
+  await page.getByRole("button", { name: /2\. Code Audit & CI Gate/i }).click();
+  await expect(page.locator("body")).toContainText("Code Quality Gate");
+  await expect(page.locator("body")).toContainText(/Passed/i);
+  await expect(page.locator("body")).toContainText("5 / 5 Complete");
+  await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
+  await expect(page.locator("body")).toContainText(/What You Need to Do|Write Your .* Work|COMPLETED TODAY/i);
 
   // Flow visual blueprint & rich All-14-Roles dropdown navigation
   await page.goto("/flow");
@@ -275,8 +297,15 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^Back$/i }).first().click();
   await page.waitForURL(/\/learn/);
 
-  // Coding Playground uses clean classic dropdowns & Coding Exam supports Java cleanly
+  // Coding Qs displays Live Console Output box (with stdout + case trace) right after running code & Coding Exam supports Java cleanly
   await page.goto("/playground");
+  await page.getByLabel("Practice Workspace").selectOption("bank");
+  await page.locator("textarea").first().fill(
+    "def solve(nums, target):\n    seen = {}\n    print('checking target =', target)\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i\n    return []"
+  );
+  await page.getByRole("button", { name: /Run & Verify Tests/i }).click();
+  await expect(page.locator("body")).toContainText("Live Console Output");
+  await expect(page.locator("body")).toContainText("checking target =");
   await page.getByLabel("Practice Workspace").selectOption("exam");
   await page.getByLabel("Exam Language Filter").selectOption("java");
   await expect(page.locator("body")).toContainText("Two-Sum Order Pairs (Java)");

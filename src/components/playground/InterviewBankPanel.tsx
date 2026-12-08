@@ -3,12 +3,14 @@
 import React, { useMemo, useState } from "react";
 import {
   CheckCircle2,
+  Copy,
   Eye,
   Lightbulb,
   Lock,
   Play,
   RotateCcw,
   Sparkles,
+  Terminal,
 } from "lucide-react";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
@@ -64,6 +66,13 @@ export function InterviewBankPanel({
     summary: string;
     details: string[];
   } | null>(null);
+  const [consoleState, setConsoleState] = useState<{
+    ok: boolean;
+    durationMs?: number;
+    stdout?: string;
+    traceLines: string[];
+  } | null>(null);
+  const [copiedConsole, setCopiedConsole] = useState(false);
   const [dryRunStep, setDryRunStep] = useState(0);
 
   const attempt = attempts[activeQ.id];
@@ -112,6 +121,7 @@ export function InterviewBankPanel({
     if (first) {
       setSelectedId(first.id);
       setCheckResult(null);
+      setConsoleState(null);
       setDryRunStep(0);
     }
   }
@@ -119,6 +129,7 @@ export function InterviewBankPanel({
   async function handleRunCheck() {
     setRunning(true);
     setCheckResult(null);
+    const t0 = performance.now();
     const nextRunCount = (attempt?.attemptsRun ?? 0) + 1;
     try {
       if (activeQ.lang === "python") {
@@ -134,9 +145,14 @@ export function InterviewBankPanel({
         };
         const script = buildOaJudgeScript(oaAdapter, currentCode);
         const pyRes = await runPythonInPyodide(script);
+        const elapsedMs = Math.round(performance.now() - t0);
         const parsed = parseOaJudgeOutput(pyRes.output);
         if (parsed.found) {
           const passed = parsed.allPassed;
+          const traceLines = (parsed.caseLogs ?? []).map(
+            (c) =>
+              `${c.passed ? "PASS" : "FAIL"} ${c.label}: solve(${c.inputSummary}) => actual=${c.actualSummary} (expected=${c.expectedSummary})`
+          );
           setCheckResult({
             passed,
             summary: `${parsed.passed}/${parsed.total} Python Test Cases Passed`,
@@ -144,6 +160,15 @@ export function InterviewBankPanel({
               parsed.firstFailure ??
                 "All visible + hidden edge-case assertions succeeded in Pyodide WASM.",
             ],
+          });
+          setConsoleState({
+            ok: passed,
+            durationMs: elapsedMs,
+            stdout: parsed.stdout,
+            traceLines:
+              traceLines.length > 0
+                ? traceLines
+                : [`Evaluated ${parsed.total} Python test assertions (${parsed.passed} passed)`],
           });
           saveAttemptPatch({
             attemptsRun: nextRunCount,
@@ -158,6 +183,12 @@ export function InterviewBankPanel({
             summary: "Python Runtime / Syntax Error",
             details: [pyRes.output || "Check indentation and `solve(...)` return value."],
           });
+          setConsoleState({
+            ok: false,
+            durationMs: elapsedMs,
+            stdout: pyRes.output || "Execution stopped with runtime/syntax error.",
+            traceLines: [],
+          });
           saveAttemptPatch({ attemptsRun: nextRunCount, lastCode: currentCode });
         }
         return;
@@ -165,7 +196,14 @@ export function InterviewBankPanel({
 
       if (activeQ.lang === "sql") {
         const res = evaluateSqlInterviewAttempt(activeQ, currentCode);
+        const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
         setCheckResult(res);
+        setConsoleState({
+          ok: res.passed,
+          durationMs: elapsedMs,
+          stdout: `Query scanned against RoleLoop SQL rules for ${activeQ.title}`,
+          traceLines: [res.summary, ...res.details],
+        });
         saveAttemptPatch({
           attemptsRun: nextRunCount,
           lastCode: currentCode,
@@ -177,7 +215,14 @@ export function InterviewBankPanel({
       }
 
       const javaRes = evaluateJavaInterviewAttempt(activeQ, currentCode);
+      const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
       setCheckResult(javaRes);
+      setConsoleState({
+        ok: javaRes.passed,
+        durationMs: elapsedMs,
+        stdout: `Analyzed Java structure, edge guards & pattern checks for ${activeQ.title}`,
+        traceLines: [javaRes.summary, ...javaRes.details],
+      });
       saveAttemptPatch({
         attemptsRun: nextRunCount,
         lastCode: currentCode,
@@ -283,6 +328,7 @@ export function InterviewBankPanel({
               onChange={(e) => {
                 setSelectedId(e.target.value);
                 setCheckResult(null);
+                setConsoleState(null);
                 setDryRunStep(0);
               }}
               aria-label="Select interview question"
@@ -346,6 +392,7 @@ export function InterviewBankPanel({
               onClick={() => {
                 setDrafts((d) => ({ ...d, [activeQ.id]: activeQ.starterCode }));
                 setCheckResult(null);
+                setConsoleState(null);
               }}
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -422,6 +469,72 @@ export function InterviewBankPanel({
               </ul>
             </Card>
           )}
+
+          {/* Dedicated Live Console Output for Coding Questions */}
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[#141413] text-[#E5E7EB] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#1E1E1C] border-b border-[#333]">
+              <div className="flex items-center gap-2">
+                <Terminal className="h-3.5 w-3.5 text-[#C8F558]" />
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-white">
+                  Live Console Output
+                </span>
+                {consoleState?.durationMs !== undefined && (
+                  <span className="rounded bg-[#2B2B28] px-1.5 py-0.5 font-mono text-[10px] text-[#FADD7C]">
+                    {consoleState.durationMs}ms
+                  </span>
+                )}
+              </div>
+              {consoleState && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fullText = [
+                        consoleState.stdout ? `STDOUT:\n${consoleState.stdout}` : "",
+                        ...consoleState.traceLines,
+                      ]
+                        .filter(Boolean)
+                        .join("\n");
+                      void navigator.clipboard?.writeText(fullText);
+                      setCopiedConsole(true);
+                      setTimeout(() => setCopiedConsole(false), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-[#444] bg-[#262624] px-2 py-0.5 text-[10px] font-bold text-[#E5E7EB] hover:bg-[#333]"
+                  >
+                    <Copy className="h-3 w-3" />
+                    {copiedConsole ? "Copied!" : "Copy"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConsoleState(null)}
+                    className="rounded border border-[#444] bg-[#262624] px-2 py-0.5 text-[10px] font-bold text-[#E5E7EB] hover:bg-[#333]"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
+            <pre
+              className={`p-3 text-[11px] font-mono min-h-[120px] max-h-[260px] overflow-auto whitespace-pre-wrap leading-relaxed ${
+                consoleState === null
+                  ? "text-[#9CA3AF]"
+                  : consoleState.ok
+                    ? "text-[#6EE7B7]"
+                    : "text-[#FCA5A5]"
+              }`}
+            >
+              {consoleState === null
+                ? 'Click "Run & Verify Tests" (or Ctrl+Enter inside editor) to inspect console stdout and test trace outputs.'
+                : [
+                    consoleState.stdout ? `--- stdout / print() ---\n${consoleState.stdout}` : "",
+                    consoleState.traceLines.length > 0
+                      ? `--- execution trace ---\n${consoleState.traceLines.join("\n")}`
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n")}
+            </pre>
+          </div>
         </Card>
 
         {/* Right: Progressive Attempt -> Hint 1 -> Hint 2 -> Complete Solution Gate */}

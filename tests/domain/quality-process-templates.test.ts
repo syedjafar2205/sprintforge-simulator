@@ -203,6 +203,50 @@ describe("Real SDLC Process Tracker & Project Repo Evolution", () => {
     expect(initialStages[0].status).toBe("active");
     expect(initialStages.slice(1).every((s) => s.status === "pending")).toBe(true);
   });
+
+  it("never reports Quality Gate as Done on Pending Review even when day is completed, and adapts copy for non-coding roles", () => {
+    const starterFiles = getProjectWorkspaceFiles({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "po",
+      projectSlug: "shopfast",
+      projectName: "ShopFast Storefront",
+    });
+    const pendingReport = analyzeCodeQuality(starterFiles);
+
+    const beforeScan = computeProcessStages({
+      isCodingRole: false,
+      hasStartedNotes: true,
+      hasEditedIde: false,
+      qualityReport: pendingReport,
+      allTestsPassed: false,
+      hasPrOrCommit: false,
+      isDayCompleted: true,
+    });
+
+    expect(beforeScan[1].label).toBe("Draft Deliverable");
+    expect(beforeScan[2].label).toBe("Validate Deliverable");
+    expect(beforeScan[3].status).not.toBe("done");
+    expect(beforeScan[4].status).not.toBe("done");
+
+    const passedReport = analyzeCodeQuality(starterFiles, {
+      testResults: [
+        { name: "Deliverable Audit", passed: true },
+        { name: "Starter Repo Scan", passed: true },
+      ],
+    });
+    const afterScan = computeProcessStages({
+      isCodingRole: false,
+      hasStartedNotes: true,
+      hasEditedIde: true,
+      qualityReport: passedReport,
+      allTestsPassed: true,
+      hasPrOrCommit: false,
+      isDayCompleted: true,
+    });
+
+    expect(afterScan.every((s) => s.status === "done")).toBe(true);
+  });
 });
 
 describe("13 VS Code Templates Hub & Genuine In-Browser Engines", () => {

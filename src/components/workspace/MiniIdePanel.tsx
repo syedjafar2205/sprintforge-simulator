@@ -143,7 +143,11 @@ export function MiniIdePanel({
   initialSavedFiles?: ProjectRepoFile[];
   onSyncToSubmission?: (code: string, prUrl?: string) => void;
   onActiveCodeChange?: (code: string) => void;
-  onTestsUpdated?: (allPassed: boolean, summary: string) => void;
+  onTestsUpdated?: (
+    allPassed: boolean,
+    summary: string,
+    results?: TestCaseResult[]
+  ) => void;
   onQualityUpdated?: (
     report: QualityGateReport,
     files: ProjectRepoFile[],
@@ -403,7 +407,7 @@ export function MiniIdePanel({
       setTestResults(results);
       const passedCount = results.filter((r) => r.passed).length;
       const summary = `${passedCount}/${results.length} Browser Unit Tests Passed`;
-      onTestsUpdated?.(passedCount === results.length, summary);
+      onTestsUpdated?.(passedCount === results.length, summary, results);
       const updatedReport = analyzeCodeQuality(files, {
         testResults: results,
         previousIssueCount: previousIssueCountRef.current,

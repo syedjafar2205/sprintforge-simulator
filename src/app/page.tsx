@@ -645,6 +645,10 @@ export default function LobbyPage() {
 
   useEffect(() => {
     if (!authModalOpen && !pricingModalOpen) return;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setAuthModalOpen(false);
@@ -652,7 +656,11 @@ export default function LobbyPage() {
       }
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [authModalOpen, pricingModalOpen]);
 
   const websiteJsonLd = {
@@ -716,21 +724,21 @@ export default function LobbyPage() {
             role="dialog"
             aria-modal="true"
             aria-label="RoleLoop Account Access"
-            className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-3 sm:p-6 overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4"
             onClick={(e) => {
               if (e.target === e.currentTarget) setAuthModalOpen(false);
             }}
           >
-            <div className="w-full max-w-lg my-auto">
-            {/* Auth Card: 2 Options (Student | Institute) */}
-            <Card className="p-5 sm:p-7 space-y-5 shadow-[var(--sh-xl)]">
+            <div className="w-full max-w-lg max-h-[calc(100dvh-1.25rem)] overflow-y-auto rounded-[var(--r-lg)]">
+            {/* Auth Card: Aligned Student | Institute Portals */}
+            <Card className="p-4 sm:p-5 space-y-3 shadow-[var(--sh-xl)]">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
-                <RoleLoopBrand size={22} />
+                <RoleLoopBrand size={20} />
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(false)}
                   aria-label="Close sign in dialog"
-                  className="btn press !h-8 !w-8 !p-0"
+                  className="btn press !h-7 !w-7 !p-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -739,16 +747,16 @@ export default function LobbyPage() {
                 <Card
                   variant="accent"
                   accentColor="yellow"
-                  className="p-3 text-xs font-extrabold"
+                  className="p-2.5 text-[11px] font-extrabold leading-snug"
                 >
-                  Session Expired — You were automatically logged off after 5 minutes of inactivity. Please sign in again.
+                  Session Expired — Logged off after 5 minutes of inactivity. Please sign in again.
                 </Card>
               )}
               {loginRequiredNotice && (
                 <Card
                   variant="accent"
                   accentColor="coral"
-                  className="p-3 text-xs font-extrabold"
+                  className="p-2.5 text-[11px] font-extrabold leading-snug"
                 >
                   Authentication Required — Please sign in to access RoleLoop.
                 </Card>
@@ -765,32 +773,36 @@ export default function LobbyPage() {
                 />
               ) : (
                 <>
-                  {/* 2-Option Selector: Student vs Institute */}
+                  {/* 2-Option Portal Selector: Student vs Institute */}
                   <div className="grid grid-cols-2 gap-2">
                     <Button
+                      size="sm"
                       variant={portalMode === "student" ? "primary" : "default"}
                       onClick={() => {
                         setPortalMode("student");
                         setAuthError(null);
                       }}
+                      className="justify-center !h-9 text-xs"
                     >
-                      <GraduationCap className="h-4 w-4" />
+                      <GraduationCap className="h-3.5 w-3.5" />
                       Student
                     </Button>
                     <Button
+                      size="sm"
                       variant={portalMode === "institute" ? "primary" : "default"}
                       onClick={() => {
                         setPortalMode("institute");
                         setAuthError(null);
                       }}
+                      className="justify-center !h-9 text-xs"
                     >
-                      <Building2 className="h-4 w-4" />
+                      <Building2 className="h-3.5 w-3.5" />
                       Institute
                     </Button>
                   </div>
 
                   {portalMode === "student" ? (
-                    <div className="space-y-4">
+                    <div className="space-y-2.5">
                       <StudentAuthCard
                         mode={studentAuthTab}
                         onModeChange={(m) => {
@@ -819,7 +831,7 @@ export default function LobbyPage() {
                         }
                       />
 
-                      <div className="pt-3 border-t border-[var(--line-soft)] space-y-2">
+                      <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
                         <button
                           type="button"
                           onClick={() => setShowDemoOptions((v) => !v)}
@@ -830,7 +842,7 @@ export default function LobbyPage() {
                             : "Evaluator / College Preview? Try Interactive Demo →"}
                         </button>
                         {showDemoOptions && (
-                          <div className="space-y-2 pt-1">
+                          <div className="space-y-1.5 pt-1">
                             <div className="space-y-1">
                               <Label htmlFor="demo-access-password">Demo Password</Label>
                               <Input
@@ -873,46 +885,54 @@ export default function LobbyPage() {
                                 "Demo 2: Full Sandbox Tester (All Roles + Next Day)"
                               )}
                             </Button>
-                            <p className="text-[10px] font-medium text-[var(--ink-3)]">
-                              Demo Student previews only—all registered Students &amp; Institutions require verified password + encrypted session auth.
-                            </p>
                           </div>
                         )}
                       </div>
                     </div>
                   ) : (
-                <div className="space-y-4">
-                  <div className="flex gap-2 border-b border-[var(--line-soft)] pb-3">
-                    <Button
-                      size="sm"
-                      variant={instTab === "login" ? "primary" : "default"}
-                      onClick={() => {
-                        setInstTab("login");
-                        setAuthError(null);
-                        setApplySuccess(null);
-                      }}
-                      className="flex-1"
-                    >
-                      Sign In
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={instTab === "apply" ? "primary" : "default"}
-                      onClick={() => {
-                        setInstTab("apply");
-                        setAuthError(null);
-                        setApplySuccess(null);
-                      }}
-                      className="flex-1"
-                    >
-                      Apply for Campus Pilot
-                    </Button>
+                <Card className="p-4 sm:p-5 bg-[var(--surface)] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-[var(--line-soft)]">
+                    <p className="headline text-base sm:text-lg text-[var(--ink)]">
+                      {instTab === "login" ? "Institute Hub login" : "Apply for Campus Pilot"}
+                    </p>
+                    <div className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInstTab("login");
+                          setAuthError(null);
+                          setApplySuccess(null);
+                        }}
+                        className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+                          instTab === "login"
+                            ? "bg-[var(--ink)] text-[var(--surface)]"
+                            : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        Log in
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInstTab("apply");
+                          setAuthError(null);
+                          setApplySuccess(null);
+                        }}
+                        className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+                          instTab === "apply"
+                            ? "bg-[var(--ink)] text-[var(--surface)]"
+                            : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        Apply Pilot
+                      </button>
+                    </div>
                   </div>
 
                   {instTab === "login" ? (
-                    <form onSubmit={handleInstituteLogin} className="space-y-3">
+                    <form onSubmit={handleInstituteLogin} className="space-y-2.5">
                       {savedLoginInfo.instEmail && (
-                        <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
                           <span className="font-bold truncate">
                             Saved Login: {savedLoginInfo.instCode} · {savedLoginInfo.instEmail}
                           </span>
@@ -999,7 +1019,6 @@ export default function LobbyPage() {
                         type="submit"
                         variant="accent"
                         accentColor="lavender"
-                        size="lg"
                         disabled={Boolean(authBusy)}
                         className="w-full"
                       >
@@ -1112,7 +1131,6 @@ export default function LobbyPage() {
                         type="submit"
                         variant="accent"
                         accentColor="acid"
-                        size="lg"
                         disabled={Boolean(authBusy)}
                         className="w-full"
                       >
@@ -1130,12 +1148,12 @@ export default function LobbyPage() {
                       </Button>
                     </form>
                   )}
-                </div>
+                </Card>
               )}
                 </>
               )}
 
-              <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-3)]">
+              <div className="pt-2.5 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-3)]">
                 <div className="flex flex-wrap gap-3">
                   <Link href="/terms" className="hover:underline">
                     Terms of Service
@@ -1162,12 +1180,12 @@ export default function LobbyPage() {
               role="dialog"
               aria-modal="true"
               aria-label="RoleLoop Pricing Plans"
-              className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-3 sm:p-6 overflow-y-auto"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4"
               onClick={(e) => {
                 if (e.target === e.currentTarget) setPricingModalOpen(false);
               }}
             >
-              <div className="w-full max-w-5xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-6 shadow-[var(--sh-xl)] space-y-4 my-auto">
+              <div className="w-full max-w-5xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-6 shadow-[var(--sh-xl)] space-y-4">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
                     Choose Your RoleLoop Plan

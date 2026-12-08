@@ -259,20 +259,14 @@ export function StudentAuthCard({
 
   return (
     <div className="space-y-3">
-      <div className="text-center space-y-1">
-        <h2 className="headline text-2xl sm:text-3xl tracking-tight text-[var(--ink)]">
-          {mode === "register" ? "Join on RoleLoop" : "Sign in to RoleLoop"}
-        </h2>
-      </div>
-
-      <Card className="p-5 sm:p-6 bg-[var(--surface)] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card className="p-4 sm:p-5 bg-[var(--surface)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-[var(--line-soft)]">
           <p className="headline text-base sm:text-lg text-[var(--ink)]">
             {mode === "register"
               ? signupStep === "otp"
                 ? "Verify your email"
-                : "Let's create your account"
-              : "Welcome back, engineer"}
+                : "Create student account"
+              : "Student sign in"}
           </p>
           <div className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 gap-0.5">
             <button
@@ -309,11 +303,11 @@ export function StudentAuthCard({
 
         {signupStep === "credentials" && (
           <>
-            <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => handleOAuthClick("google")}
-                className="btn press w-full justify-center bg-[var(--ink)] text-[var(--surface)] hover:opacity-95 text-xs sm:text-sm py-2.5"
+                className="btn press w-full justify-center bg-[var(--ink)] text-[var(--surface)] hover:opacity-95 text-xs py-2"
               >
                 <GoogleGlyph />
                 Continue with Google
@@ -321,17 +315,17 @@ export function StudentAuthCard({
               <button
                 type="button"
                 onClick={() => handleOAuthClick("github")}
-                className="btn press w-full justify-center bg-[var(--surface)] text-[var(--ink)] text-xs sm:text-sm py-2.5"
+                className="btn press w-full justify-center bg-[var(--surface)] text-[var(--ink)] text-xs py-2"
               >
                 <GitHubGlyph />
                 Continue with GitHub
               </button>
             </div>
 
-            <div className="flex items-center gap-3 py-0.5">
+            <div className="flex items-center gap-3">
               <div className="h-[1.5px] flex-1 bg-[var(--line-soft)]" />
               <span className="text-[11px] font-extrabold text-[var(--ink-3)]">
-                Or
+                Or with email
               </span>
               <div className="h-[1.5px] flex-1 bg-[var(--line-soft)]" />
             </div>
@@ -340,7 +334,7 @@ export function StudentAuthCard({
 
         {mode === "register" ? (
           signupStep === "credentials" ? (
-            <form onSubmit={handleSignupStep1} className="space-y-3">
+            <form onSubmit={handleSignupStep1} className="space-y-2.5">
               <div className="space-y-1">
                 <Label htmlFor="signup-email">Email</Label>
                 <Input
@@ -375,7 +369,6 @@ export function StudentAuthCard({
                 type="submit"
                 variant="accent"
                 accentColor="blue"
-                size="lg"
                 disabled={Boolean(busy)}
                 className="w-full justify-center"
               >
@@ -446,7 +439,6 @@ export function StudentAuthCard({
                 type="submit"
                 variant="accent"
                 accentColor="blue"
-                size="lg"
                 disabled={Boolean(busy)}
                 className="w-full justify-center"
               >
@@ -477,9 +469,9 @@ export function StudentAuthCard({
             </form>
           )
         ) : (
-          <form onSubmit={handleLoginSubmit} className="space-y-3">
+          <form onSubmit={handleLoginSubmit} className="space-y-2.5">
             {savedStudentEmail && (
-              <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
                 <span className="font-bold truncate">
                   Saved Login: {savedStudentEmail}
                 </span>
@@ -560,7 +552,6 @@ export function StudentAuthCard({
               type="submit"
               variant="accent"
               accentColor="blue"
-              size="lg"
               disabled={Boolean(busy)}
               className="w-full justify-center"
             >

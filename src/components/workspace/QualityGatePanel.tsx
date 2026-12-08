@@ -30,6 +30,9 @@ export function QualityGatePanel({
   sprintNumber,
   roleName,
   canViewFullGate = true,
+  isCodingRole = true,
+  rescanning = false,
+  failedCheckReason = null,
   onRescan,
   onOpenFileInIde,
 }: {
@@ -40,6 +43,9 @@ export function QualityGatePanel({
   sprintNumber: number;
   roleName: string;
   canViewFullGate?: boolean;
+  isCodingRole?: boolean;
+  rescanning?: boolean;
+  failedCheckReason?: string | null;
   onRescan?: () => void;
   onOpenFileInIde?: (filePath: string) => void;
 }) {
@@ -167,26 +173,31 @@ export function QualityGatePanel({
               </div>
               <p className="text-xs text-[var(--ink-2)] mt-0.5">
                 {isPassed
-                  ? "No security risks found and unit tests pass cleanly."
+                  ? isCodingRole
+                    ? "No security risks found and unit tests pass cleanly."
+                    : "Deliverable verified and starter repository passed all static security checks."
                   : isFailed
-                    ? "Fix flagged issues or improve failing unit tests before submitting."
-                    : "Edit your starter code and click Run Unit Tests in the editor to complete verification."}
+                    ? failedCheckReason ||
+                      "Fix flagged issues or improve failing checks before submitting."
+                    : isCodingRole
+                      ? "Edit your starter code and click Run Unit Tests in the editor to complete verification."
+                      : "Submit your role deliverable in Daily Work or click Re-Scan Repo to verify checks."}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {onRescan && (
-              <Button size="sm" variant="primary" onClick={onRescan}>
-                <RefreshCw className="h-3.5 w-3.5" />
-                Re-Scan Repo
+              <Button size="sm" variant="primary" onClick={onRescan} disabled={rescanning}>
+                <RefreshCw className={`h-3.5 w-3.5 ${rescanning ? "animate-spin" : ""}`} />
+                {rescanning ? "Scanning..." : "Re-Scan Repo"}
               </Button>
             )}
             <Link
               href={`/workspace`}
               className="btn press !h-8 text-xs"
             >
-              Back to Code Editor
+              {isCodingRole ? "Back to Code Editor" : "Back to Daily Work"}
             </Link>
           </div>
         </div>

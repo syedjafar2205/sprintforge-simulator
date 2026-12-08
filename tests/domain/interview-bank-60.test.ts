@@ -15,7 +15,9 @@ import {
   getInterviewBankStats,
 } from "../../src/domain/interview-bank-60";
 import {
+  OA_CHALLENGES,
   buildOaJudgeScript,
+  judgeSqlOaChallenge,
   parseOaJudgeOutput,
   type OaChallenge,
 } from "../../src/domain/oa-judge";
@@ -278,5 +280,37 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
       expect(tasks[0].subItems).toHaveLength(4);
       expect(tasks[0].subItems[0].steps.some((s) => s.includes("Open Sprint Tool"))).toBe(true);
     }
+  });
+
+  it("captures stdout logs and per-test caseLogs in OA judge output across coding & SQL checks", () => {
+    const parsed = parseOaJudgeOutput(
+      [
+        "debug pair=(0,1)",
+        '__OA_RESULT__:{"passed":2,"total":2,"allPassed":true,"caseLogs":[{"label":"Sample 1","passed":true,"hidden":false,"inputSummary":"[[2,7,11,15],9]","expectedSummary":"[0,1]","actualSummary":"[0,1]"},{"label":"Hidden 1","passed":true,"hidden":true,"inputSummary":"[hidden edge-case input]","expectedSummary":"Matched hidden check","actualSummary":"Matched hidden check"}]}',
+      ].join("\n")
+    );
+    expect(parsed.found).toBe(true);
+    expect(parsed.allPassed).toBe(true);
+    expect(parsed.stdout).toBe("debug pair=(0,1)");
+    expect(parsed.caseLogs).toHaveLength(2);
+    expect(parsed.caseLogs?.[1].hidden).toBe(true);
+
+    const jsChallenge: OaChallenge = {
+      id: "test-js-logs",
+      title: "Add Two",
+      lang: "js",
+      difficulty: "Easy",
+      prompt: "Return a + b",
+      starterCode: "function solve(a, b) { return a + b; }",
+      referenceSolution: "function solve(a, b) { return a + b; }",
+      cases: [{ label: "Sample 1", argsJson: "[2, 3]", expectedJson: "5", hidden: false }],
+    };
+    const harness = buildOaJudgeScript(jsChallenge, jsChallenge.referenceSolution);
+    expect(harness).toContain("caseLogs: __caseLogs");
+
+    const sqlChallenge = OA_CHALLENGES.find((c) => c.lang === "sql")!;
+    const sqlRes = judgeSqlOaChallenge(sqlChallenge, sqlChallenge.referenceSolution);
+    expect(sqlRes.allPassed).toBe(true);
+    expect(sqlRes.caseLogs && sqlRes.caseLogs.length).toBeGreaterThan(0);
   });
 });

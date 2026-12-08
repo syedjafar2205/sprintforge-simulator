@@ -131,6 +131,16 @@ export function getProjectWorkspaceFiles(params: {
   return merged;
 }
 
+export function isCodingRoleId(roleId: RoleId): boolean {
+  return (
+    roleId === "frontend" ||
+    roleId === "backend" ||
+    roleId === "data_eng" ||
+    roleId === "auto_qa" ||
+    roleId === "devops"
+  );
+}
+
 export function computeProcessStages(params: {
   hasStartedNotes: boolean;
   hasEditedIde: boolean;
@@ -138,6 +148,7 @@ export function computeProcessStages(params: {
   allTestsPassed: boolean;
   hasPrOrCommit: boolean;
   isDayCompleted: boolean;
+  isCodingRole?: boolean;
 }): ProcessStageState[] {
   const {
     hasStartedNotes,
@@ -146,16 +157,22 @@ export function computeProcessStages(params: {
     allTestsPassed,
     hasPrOrCommit,
     isDayCompleted,
+    isCodingRole = true,
   } = params;
 
+  const isCoding = isCodingRole !== false;
   const planDone = hasStartedNotes || hasEditedIde || isDayCompleted;
-  const codingDone = hasEditedIde || isDayCompleted;
-  const testsPassed = allTestsPassed || isDayCompleted;
+  const codingDone = isCoding
+    ? hasEditedIde || isDayCompleted
+    : hasStartedNotes || hasEditedIde || isDayCompleted;
   const gateBlocked = qualityReport?.status === "Failed";
+  const testsVerified = allTestsPassed || qualityReport?.status === "Passed";
+  const testsDone = isCoding
+    ? (testsVerified && codingDone) || hasPrOrCommit
+    : testsVerified && (codingDone || isDayCompleted);
   const gatePassed =
-    isDayCompleted ||
-    (codingDone && testsPassed && qualityReport?.status === "Passed");
-  const testsDone = (allTestsPassed && codingDone) || hasPrOrCommit || isDayCompleted;
+    qualityReport?.status === "Passed" && (codingDone || isDayCompleted);
+  const deliverDone = isDayCompleted && gatePassed;
 
   return [
     {
@@ -167,23 +184,47 @@ export function computeProcessStages(params: {
     },
     {
       id: "implement",
-      label: "Write Solution",
-      description: "Implement and save your fix in the workspace editor",
+      label: isCoding ? "Write Solution" : "Draft Deliverable",
+      description: isCoding
+        ? "Implement and save your fix in the workspace editor"
+        : "Prepare your role deliverable and acceptance notes",
       status: codingDone ? "done" : planDone ? "active" : "pending",
-      detail: codingDone ? "Code edited & saved" : "Edit solution files",
+      detail: codingDone
+        ? isCoding
+          ? "Code edited & saved"
+          : "Deliverable drafted"
+        : isCoding
+          ? "Edit solution files"
+          : "Draft role notes",
     },
     {
       id: "test_review",
-      label: "Run Unit Tests",
-      description: "Verify happy path and edge-case checks pass",
-      status: testsDone ? "done" : codingDone && !gateBlocked ? "active" : "pending",
-      detail: allTestsPassed
-        ? "All tests passed"
-        : hasPrOrCommit
-          ? "Ready for review"
+      label: isCoding ? "Run Unit Tests" : "Validate Deliverable",
+      description: isCoding
+        ? "Verify happy path and edge-case checks pass"
+        : "Verify deliverable meets sprint acceptance rules",
+      status: testsDone
+        ? "done"
+        : gateBlocked && codingDone
+          ? "blocked"
           : codingDone
-            ? "Click Run Unit Tests"
-            : "Write code first",
+            ? "active"
+            : "pending",
+      detail: testsVerified
+        ? isCoding
+          ? "All tests passed"
+          : "Deliverable verified"
+        : gateBlocked
+          ? `Needs fix (${qualityReport?.coveragePct ?? 0}% verified)`
+          : hasPrOrCommit
+            ? "Ready for review"
+            : codingDone
+              ? isCoding
+                ? "Click Run Unit Tests"
+                : "Click Re-Scan Repo to verify"
+              : isCoding
+                ? "Write code first"
+                : "Draft deliverable first",
     },
     {
       id: "quality_gate",
@@ -197,7 +238,9 @@ export function computeProcessStages(params: {
             ? "active"
             : "pending",
       detail: !codingDone
-        ? "Waiting for code changes"
+        ? isCoding
+          ? "Waiting for code changes"
+          : "Waiting for deliverable"
         : qualityReport
           ? `${qualityReport.status} (${qualityReport.coveragePct}% tested)`
           : "Click Re-Scan Repo",
@@ -206,8 +249,8 @@ export function computeProcessStages(params: {
       id: "deliver",
       label: "Submit Delivery",
       description: "Submit verified work to update your portfolio",
-      status: isDayCompleted ? "done" : testsDone && gatePassed ? "active" : "pending",
-      detail: isDayCompleted
+      status: deliverDone ? "done" : testsDone && gatePassed ? "active" : "pending",
+      detail: deliverDone
         ? "Verified in portfolio ✓"
         : gatePassed && testsDone
           ? "Click Submit Work"

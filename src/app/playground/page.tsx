@@ -325,13 +325,26 @@ export default function ZeroInstallPlaygroundPage() {
           }
         }
         setOaOutcome(outcome);
+        const traceText = (outcome.caseLogs ?? [])
+          .map(
+            (c) =>
+              `${c.passed ? "PASS" : "FAIL"} ${c.label}: (${c.inputSummary}) -> actual=${c.actualSummary} (expected=${c.expectedSummary})`
+          )
+          .join("\n");
+        const headerLine = outcome.allPassed
+          ? `PASSED ALL ${outcome.passed}/${outcome.total} SAMPLE & HIDDEN TESTS ✓`
+          : `${outcome.passed}/${outcome.total} Tests Passed · ${
+              outcome.firstFailure ?? "Check edge cases"
+            }`;
         setOutput({
           ok: outcome.allPassed,
-          text: outcome.allPassed
-            ? `PASSED ALL ${outcome.passed}/${outcome.total} SAMPLE & HIDDEN TESTS ✓`
-            : `${outcome.passed}/${outcome.total} Tests Passed · ${
-                outcome.firstFailure ?? "Check edge cases"
-              }`,
+          text: [
+            headerLine,
+            outcome.stdout ? `--- stdout ---\n${outcome.stdout}` : "",
+            traceText ? `--- test trace ---\n${traceText}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
         });
         if (outcome.found) {
           const nextEntry: OaChallengeResult = {

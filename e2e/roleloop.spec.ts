@@ -573,11 +573,15 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
-  // Qualifier Test: 10 Indian MNC mocks (15 Aptitude + 15 Coding), live timer, submit scorecard & explanation review
+  // Qualifier Test: 10 Indian MNC mocks (15 Aptitude + 15 Coding), weekly IST auto-drop & archive, live timer, submit scorecard & explanation review
   await page.goto("/qualifier");
   await expect(page.locator("body")).toContainText("Qualifier Test — Indian IT MNC Placement Mocks");
+  await expect(page.locator("body")).toContainText("Weekly Auto-Drop");
   await expect(page.locator("body")).toContainText("Qualifier Mock #1");
   await expect(page.locator("body")).toContainText("Qualifier Mock #10");
+  await page.getByRole("button", { name: /Demo: Preview Week #/i }).click();
+  await expect(page.locator("body")).toContainText(/Week #\d+ · Qualifier Mock #1/i);
+  await page.getByRole("button", { name: /^Week #1/i }).click();
   await page.getByRole("button", { name: /Start Qualifier Test/i }).first().click();
   await expect(page.locator("body")).toContainText("Section A · Aptitude");
   await expect(page.getByLabel("Exam countdown timer")).toBeVisible();

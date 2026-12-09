@@ -338,12 +338,13 @@ export async function POST(request: Request) {
 
     if (patch.qualifierAttempts && typeof patch.qualifierAttempts === "object") {
       const cleanQualifierMap: NonNullable<StudentToolWorkspace["qualifierAttempts"]> = {};
-      for (const [k, raw] of Object.entries(patch.qualifierAttempts).slice(0, 12)) {
+      for (const [k, raw] of Object.entries(patch.qualifierAttempts).slice(0, 120)) {
         const cleanKey = sanitizeText(k, 40);
         if (!cleanKey || !raw || typeof raw !== "object") continue;
         const r = raw as unknown as Record<string, unknown>;
         const mockNum = Math.max(1, Math.min(10, Math.round(Number(r.mockNumber ?? 1))));
-        if (mockNum > 1 || cleanKey !== "qualifier-mock-1") {
+        const isFreeStarterKey = /^(?:w\d+-)?qualifier-mock-1$/.test(cleanKey);
+        if (mockNum > 1 || !isFreeStarterKey) {
           const proErr = enforceStudentPlanAccess(session, "pro_tools");
           if (proErr) return proErr;
         }

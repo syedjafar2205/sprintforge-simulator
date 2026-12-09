@@ -19,7 +19,10 @@ import { AppShell } from "../../components/roleloop/AppShell";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../domain/plans";
-import { QUALIFIER_MOCKS } from "../../domain/qualifier-tests";
+import {
+  getQualifierMocksForWeek,
+  getQualifierWeekInfo,
+} from "../../domain/qualifier-weekly";
 import {
   evaluateQualifierAnswers,
   type QualifierMockSpec,
@@ -41,8 +44,19 @@ export default function QualifierTestPage() {
   const [attempts, setAttempts] = useState<Record<string, QualifierAttempt>>({});
   const [loaded, setLoaded] = useState(false);
 
+  const initialWeek = useMemo(() => getQualifierWeekInfo().currentWeek, []);
+  const [selectedWeek, setSelectedWeek] = useState<number>(initialWeek);
+  const [demoUnlockedMaxWeek, setDemoUnlockedMaxWeek] = useState<number>(initialWeek);
+  const [clockTickMs, setClockTickMs] = useState<number>(() => Date.now());
+
+  const weekInfo = useMemo(() => getQualifierWeekInfo(clockTickMs), [clockTickMs]);
+  const weeklyMocks = useMemo(
+    () => getQualifierMocksForWeek(selectedWeek),
+    [selectedWeek]
+  );
+
   const [view, setView] = useState<QualifierView>("list");
-  const [activeMockId, setActiveMockId] = useState<string>(QUALIFIER_MOCKS[0]!.id);
+  const [activeMockId, setActiveMockId] = useState<string>(weeklyMocks[0]!.id);
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [markedIds, setMarkedIds] = useState<Record<string, boolean>>({});
@@ -98,9 +112,15 @@ export default function QualifierTestPage() {
   const planStatus = useMemo(() => (user ? getUserPlanStatus(user) : null), [user]);
   const canUseAllMocks = Boolean(planStatus?.hasProAccess);
 
+  useEffect(() => {
+    if (view !== "list") return;
+    const id = window.setInterval(() => setClockTickMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [view]);
+
   const activeMock = useMemo<QualifierMockSpec>(
-    () => QUALIFIER_MOCKS.find((m) => m.id === activeMockId) ?? QUALIFIER_MOCKS[0]!,
-    [activeMockId]
+    () => weeklyMocks.find((m) => m.id === activeMockId) ?? weeklyMocks[0]!,
+    [weeklyMocks, activeMockId]
   );
 
   const handleSubmitExam = useCallback(() => {
@@ -183,12 +203,12 @@ export default function QualifierTestPage() {
   }
 
   const completedCount = useMemo(
-    () => QUALIFIER_MOCKS.filter((m) => Boolean(attempts[m.id])).length,
-    [attempts]
+    () => weeklyMocks.filter((m) => Boolean(attempts[m.id])).length,
+    [weeklyMocks, attempts]
   );
   const qualifiedCount = useMemo(
-    () => QUALIFIER_MOCKS.filter((m) => attempts[m.id]?.qualified).length,
-    [attempts]
+    () => weeklyMocks.filter((m) => attempts[m.id]?.qualified).length,
+    [weeklyMocks, attempts]
   );
 
   const currentQuestion = activeMock.questions[qIdx] ?? activeMock.questions[0]!;
@@ -261,9 +281,72 @@ export default function QualifierTestPage() {
               </div>
             </div>
 
+            {/* Weekly Auto-Refresh Status & Archive Switcher */}
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--ink)]">
+                  <span className="h-2 w-2 rounded-full bg-[#16a34a] animate-pulse shrink-0" />
+                  Weekly Auto-Drop · Week #{selectedWeek}
+                  {selectedWeek === weekInfo.currentWeek ? " (Live Now)" : " (Archive)"}
+                </span>
+                <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
+                  · Fresh 300 MNC Qs every Monday 04:00 AM IST (Next in {weekInfo.countdownLabel})
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {Array.from(
+                  {
+                    length: Math.max(
+                      1,
+                      user?.isSandboxTester
+                        ? Math.max(weekInfo.currentWeek, demoUnlockedMaxWeek)
+                        : weekInfo.currentWeek
+                    ),
+                  },
+                  (_, i) => i + 1
+                ).map((wk) => (
+                  <button
+                    key={wk}
+                    type="button"
+                    onClick={() => {
+                      setSelectedWeek(wk);
+                      const targetMocks = getQualifierMocksForWeek(wk);
+                      setActiveMockId(targetMocks[0]!.id);
+                    }}
+                    className={`rounded-[var(--r-sm)] border px-2.5 py-1 font-mono text-[11px] font-extrabold transition-colors cursor-pointer ${
+                      selectedWeek === wk
+                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                        : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
+                    }`}
+                  >
+                    Week #{wk}
+                    {wk === weekInfo.currentWeek ? " ●" : ""}
+                  </button>
+                ))}
+                {user?.isSandboxTester && demoUnlockedMaxWeek < weekInfo.currentWeek + 3 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    accentColor="yellow"
+                    onClick={() => {
+                      const nextW = demoUnlockedMaxWeek + 1;
+                      setDemoUnlockedMaxWeek(nextW);
+                      setSelectedWeek(nextW);
+                      setActiveMockId(getQualifierMocksForWeek(nextW)[0]!.id);
+                    }}
+                    className="!h-7 !px-2.5 text-[11px]"
+                  >
+                    Demo: Preview Week #{demoUnlockedMaxWeek + 1} &rarr;
+                  </Button>
+                )}
+              </div>
+            </div>
+
             {/* 10 Mock Tests Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {QUALIFIER_MOCKS.map((mock) => {
+              {weeklyMocks.map((mock) => {
                 const locked = !mock.isFreeStarter && !canUseAllMocks;
                 const saved = attempts[mock.id];
                 const aptCount = mock.questions.filter((q) => q.section === "aptitude").length;

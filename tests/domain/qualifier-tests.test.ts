@@ -9,6 +9,10 @@ import {
   QUALIFIER_MOCKS,
   getQualifierMockById,
 } from "../../src/domain/qualifier-tests";
+import {
+  getQualifierMocksForWeek,
+  getQualifierWeekInfo,
+} from "../../src/domain/qualifier-weekly";
 import { evaluateQualifierAnswers } from "../../src/domain/qualifier-types";
 
 function jsonReq(url: string, body: unknown, cookie?: string) {
@@ -178,5 +182,46 @@ describe("Qualifier Test — 10 Indian MNC Mock Tests (300 MCQs: 15 Aptitude + 1
       )
     );
     expect(saveMock2Res.status).toBe(403);
+  });
+
+  it("rotates fresh verified 300-question sets weekly at Monday 04:00 AM IST cleanly at ₹0 cost", async () => {
+    const mon0359Ist = new Date("2026-12-14T03:59:00+05:30").getTime();
+    const mon0400Ist = new Date("2026-12-14T04:00:00+05:30").getTime();
+    expect(getQualifierWeekInfo(mon0359Ist).currentWeek).toBe(1);
+    expect(getQualifierWeekInfo(mon0400Ist).currentWeek).toBe(2);
+
+    for (const wk of [1, 2, 3]) {
+      const weekMocks = getQualifierMocksForWeek(wk);
+      expect(weekMocks).toHaveLength(10);
+      const seenIds = new Set<string>();
+      const seenPrompts = new Set<string>();
+
+      for (let i = 0; i < weekMocks.length; i++) {
+        const m = weekMocks[i]!;
+        expect(m.mockNumber).toBe(i + 1);
+        expect(m.questions).toHaveLength(30);
+        expect(m.questions.filter((q) => q.section === "aptitude")).toHaveLength(15);
+        expect(m.questions.filter((q) => q.section === "coding")).toHaveLength(15);
+        for (const q of m.questions) {
+          expect(seenIds.has(q.id), `wk${wk}:${q.id}`).toBe(false);
+          seenIds.add(q.id);
+          const pk = `${q.prompt}\n${q.codeSnippet ?? ""}`;
+          expect(seenPrompts.has(pk), `wk${wk}:${q.id}:${q.prompt}`).toBe(false);
+          seenPrompts.add(pk);
+          expect(new Set(q.options).size).toBe(4);
+          expect(q.answerIndex).toBeGreaterThanOrEqual(0);
+          expect(q.answerIndex).toBeLessThanOrEqual(3);
+        }
+      }
+      expect(seenIds.size).toBe(300);
+    }
+
+    // Week 2 and Week 3 questions genuinely differ from Week 1
+    const w1Q1 = getQualifierMocksForWeek(1)[0]!.questions[0]!;
+    const w2Q1 = getQualifierMocksForWeek(2)[0]!.questions[0]!;
+    const w3Q1 = getQualifierMocksForWeek(3)[0]!.questions[0]!;
+    expect(w2Q1.id).not.toBe(w1Q1.id);
+    expect(w2Q1.prompt).not.toBe(w1Q1.prompt);
+    expect(w3Q1.prompt).not.toBe(w2Q1.prompt);
   });
 });

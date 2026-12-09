@@ -34,7 +34,7 @@ const MOCK_METADATA: Array<{
     mockNumber: 1,
     title: "Qualifier Mock #1 · All-MNC Foundation",
     companyPattern: "TCS NQT + Infosys + Wipro Mix",
-    subtitle: "Free campus qualifier mixing high-frequency arithmetic, output tracing, SQL & OOPs.",
+    subtitle: "Campus placement qualifier mixing high-frequency arithmetic, output tracing, SQL & OOPs.",
   },
   {
     mockNumber: 2,
@@ -103,7 +103,7 @@ export const QUALIFIER_MOCKS: QualifierMockSpec[] = MOCK_METADATA.map((meta) => 
     subtitle: meta.subtitle,
     durationMinutes: QUALIFIER_DURATION_MINUTES,
     passingScore: QUALIFIER_PASSING_SCORE,
-    isFreeStarter: meta.mockNumber === 1,
+    isFreeStarter: false,
     questions: [...apt, ...coding],
   };
 });

@@ -192,10 +192,33 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       path.join(root, "src/components/roleloop/PlainEnglishDictionary.tsx"),
       "utf8"
     );
+    const portfolioActionsSrc = fs.readFileSync(
+      path.join(root, "src/components/portfolio/PortfolioActions.tsx"),
+      "utf8"
+    );
+    const toolsPageSrc = fs.readFileSync(
+      path.join(root, "src/app/tools/page.tsx"),
+      "utf8"
+    );
+    const flowDiagramSrc = fs.readFileSync(
+      path.join(root, "src/components/flow/FlowBlueprintDiagram.tsx"),
+      "utf8"
+    );
+    const tourBtnSrc = fs.readFileSync(
+      path.join(root, "src/components/roleloop/LobbyWalkthrough.tsx"),
+      "utf8"
+    );
     expect(workspaceSrc).toContain("Almost there! Check these 1");
     expect(workspaceSrc).toContain("Done for today!");
-    expect(workspaceSrc).toContain("PlainEnglishHeaderButton");
-    expect(dictSrc).toContain("What do these words mean?");
+    expect(workspaceSrc).toContain("AI & 2026");
+    expect(workspaceSrc).not.toContain("PlainEnglishHeaderButton");
+    expect(dictSrc).not.toContain("What do these words mean?");
+    expect(dictSrc).not.toContain("Hinglish");
+    expect(portfolioActionsSrc).not.toContain("Copy Recruiter Link");
+    expect(portfolioActionsSrc).not.toContain("Save / Print PDF Certificate");
+    expect(toolsPageSrc).not.toContain("Recommended (");
+    expect(flowDiagramSrc).toContain("displayedStages");
+    expect(tourBtnSrc).toContain("btn-tour-blink");
     expect(workspaceSrc).toContain("Explore Other Roles");
     expect(launchSrc).toContain("whitespace-pre-wrap");
     expect(launchSrc).toContain("Try RoleLoop in 30 Seconds");

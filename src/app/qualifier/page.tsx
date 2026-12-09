@@ -184,7 +184,7 @@ export default function QualifierTestPage() {
   }, [view, secondsLeft, handleSubmitExam]);
 
   function startMockTest(mock: QualifierMockSpec) {
-    if (!mock.isFreeStarter && !canUseAllMocks) return;
+    if (!canUseAllMocks) return;
     setActiveMockId(mock.id);
     setAnswers({});
     setMarkedIds({});
@@ -275,7 +275,7 @@ export default function QualifierTestPage() {
                 {!canUseAllMocks && (
                   <Link href="/pricing?upgrade=pro" className="btn btn-primary press text-xs !h-10">
                     <Sparkles className="h-3.5 w-3.5" />
-                    Unlock Mocks 2–10 (₹199/mo)
+                    Unlock Qualifier Tests (₹199/mo)
                   </Link>
                 )}
               </div>
@@ -347,16 +347,16 @@ export default function QualifierTestPage() {
             {/* 10 Mock Tests Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {weeklyMocks.map((mock) => {
-                const locked = !mock.isFreeStarter && !canUseAllMocks;
+                const locked = !canUseAllMocks;
                 const saved = attempts[mock.id];
                 const aptCount = mock.questions.filter((q) => q.section === "aptitude").length;
                 const codeCount = mock.questions.filter((q) => q.section === "coding").length;
                 return (
                   <Card
                     key={mock.id}
-                    variant={saved?.qualified ? "accent" : mock.isFreeStarter ? "accent" : "default"}
+                    variant={saved?.qualified ? "accent" : "default"}
                     accentColor={
-                      saved?.qualified ? "mint" : mock.isFreeStarter ? "yellow" : "surface"
+                      saved?.qualified ? "mint" : "surface"
                     }
                     className={`p-4 flex flex-col justify-between gap-3 ${
                       locked ? "opacity-90" : ""
@@ -364,10 +364,8 @@ export default function QualifierTestPage() {
                   >
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Mark color={mock.isFreeStarter ? "acid" : "surface"} className="!text-[10px]">
-                          {mock.isFreeStarter
-                            ? "MOCK #1 · FREE STARTER"
-                            : `MOCK #${mock.mockNumber} · ${mock.companyPattern}`}
+                        <Mark color="surface" className="!text-[10px]">
+                          {`MOCK #${mock.mockNumber} · ${mock.companyPattern}`}
                         </Mark>
                         {saved ? (
                           <Mark

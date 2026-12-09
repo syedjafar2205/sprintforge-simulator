@@ -137,7 +137,7 @@ export default async function PortfolioPage({
                 )}
               </div>
               <h1 className="headline text-2xl sm:text-3xl truncate">
-                {portfolio.user.name}
+                {portfolio.user.name.replace(/\s*\(Interactive Demo\)/gi, "").trim()}
               </h1>
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
                 @{portfolio.user.githubUsername} · {portfolio.user.college}
@@ -156,12 +156,12 @@ export default async function PortfolioPage({
               <Label>
                 {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
                   ? "Reliability Score"
-                  : "Current Track"}
+                  : "Active Project"}
               </Label>
               <p className="display text-2xl sm:text-3xl mt-1">
                 {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
                   ? `${portfolio.reliabilityScore}%`
-                  : `P${portfolio.currentProjectNumber}/100`}
+                  : `Project #${portfolio.currentProjectNumber}`}
               </p>
             </div>
           </div>

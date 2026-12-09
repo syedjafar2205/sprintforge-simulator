@@ -13,7 +13,7 @@ import {
 
 describe("LobbyWalkthrough & All Page Walkthrough configurations", () => {
   it("defines sequential unique steps covering Lobby, Workspace, Learn, Playground, Flow, Tools, and Portfolio targets", () => {
-    expect(LOBBY_WALKTHROUGH_STEPS.length).toBe(8);
+    expect(LOBBY_WALKTHROUGH_STEPS.length).toBe(7);
     expect(WORKSPACE_WALKTHROUGH_STEPS.length).toBe(5);
     expect(LEARN_WALKTHROUGH_STEPS.length).toBe(4);
     expect(PLAYGROUND_WALKTHROUGH_STEPS.length).toBe(3);

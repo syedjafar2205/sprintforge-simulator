@@ -12,6 +12,7 @@ export function FlowBlueprintDiagram({
   activeRoleId,
   studentRoleId,
   onSelectStage,
+  onClearStage,
   onSelectRole,
 }: {
   stages: SprintFlowStageMeta[];
@@ -20,20 +21,61 @@ export function FlowBlueprintDiagram({
   activeRoleId: string;
   studentRoleId: string;
   onSelectStage: (stageNumber: 1 | 2 | 3 | 4 | 5) => void;
+  onClearStage?: () => void;
   onSelectRole?: (roleId: string) => void;
 }) {
+  const displayedStages =
+    activeStageNumber === 0
+      ? stages
+      : stages.filter((st) => st.stageNumber === activeStageNumber);
+
   return (
     <Card className="p-4 sm:p-5 bg-[var(--surface)] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label>Visual SDLC Architecture Blueprint · End-to-End Handoff Flow</Label>
-        <span className="text-[11px] font-mono text-[var(--ink-2)]">
-          Click any stage or role pill below to inspect its live workflow
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onClearStage && (
+            <button
+              type="button"
+              onClick={onClearStage}
+              className={`rounded-[var(--r-sm)] border px-2 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer ${
+                activeStageNumber === 0
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+              }`}
+            >
+              All 5 Stages
+            </button>
+          )}
+          {stages.map((st) => {
+            const active = activeStageNumber === st.stageNumber;
+            return (
+              <button
+                key={st.stageNumber}
+                type="button"
+                onClick={() => onSelectStage(st.stageNumber)}
+                className={`rounded-[var(--r-sm)] border px-2 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer ${
+                  active
+                    ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
+                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {st.shortLabel}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Connected 5-Stage Visual Diagram with Clickable 14 Role Chips */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-stretch">
-        {stages.map((st, idx) => {
+      {/* Focused Stage View (shows ONLY selected stage when filtered, or all 5 stages when All 5 Stages is active) */}
+      <div
+        className={
+          displayedStages.length === 1
+            ? "grid grid-cols-1 gap-2.5 items-stretch"
+            : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-stretch"
+        }
+      >
+        {displayedStages.map((st, idx) => {
           const stageRoles = steps.filter((s) => s.stageNumber === st.stageNumber);
           const containsSelected = stageRoles.some((r) => r.roleId === activeRoleId);
           const containsStudent = stageRoles.some((r) => r.roleId === studentRoleId);
@@ -98,7 +140,7 @@ export function FlowBlueprintDiagram({
                 </div>
               </div>
 
-              {idx < stages.length - 1 && (
+              {idx < displayedStages.length - 1 && (
                 <div className="hidden lg:flex items-center justify-center shrink-0 text-[var(--ink-2)]">
                   <ArrowRight className="h-4 w-4" />
                 </div>

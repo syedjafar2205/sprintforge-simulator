@@ -180,6 +180,13 @@ function SidebarNavLinks({
   );
 }
 
+function getFallbackRouteForPath(pathname: string): string {
+  if (pathname.startsWith("/flow") || pathname.startsWith("/tools")) {
+    return "/workspace";
+  }
+  return "/";
+}
+
 export function AppShell({
   groupId = "group-alpha",
   groupName = "Squad Alpha · ShopFast",
@@ -452,13 +459,13 @@ export function AppShell({
       badge: isProLocked ? "Sample Preview" : undefined,
     },
     {
-      href: "/qualifier",
+      href: isProLocked ? "/qualifier" : "/qualifier",
       label: "Qualifier Test",
       icon: ClipboardCheck,
       color: "mint",
       section: "MY WORK & REPORTS",
-      locked: false,
-      badge: isProLocked ? "Mock #1 Free · 2–10 Pro" : "10 MNC Mocks · 300 Qs",
+      locked: isProLocked,
+      badge: isProLocked ? "Pro · 10 MNC Mocks" : "10 MNC Mocks · 300 Qs",
     },
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
@@ -666,7 +673,7 @@ export function AppShell({
             )}
             {pathname !== "/" && (
               <BackButton
-                fallbackHref={pathname === "/workspace" ? "/" : "/workspace"}
+                fallbackHref={getFallbackRouteForPath(pathname)}
                 label="Back"
                 hideLabelOnMobile
               />
@@ -755,12 +762,12 @@ export function AppShell({
                 )}
               </div>
             )}
-            <ThemeToggle className="!h-9 sm:!h-10 !px-3 text-[13px]" />
+            <ThemeToggle className="!h-8 sm:!h-10 !px-2 sm:!px-3 text-xs sm:text-[13px]" />
             {pathname !== "/" && (
               <button
                 type="button"
                 onClick={() => void handleUniversalSignOut()}
-                className="btn press !h-9 sm:!h-10 !px-2.5 sm:!px-3 text-[13px] font-bold"
+                className="btn press !h-8 sm:!h-10 !px-2 sm:!px-3 text-xs sm:text-[13px] font-bold"
                 title="Sign Out"
                 aria-label="Sign Out"
               >

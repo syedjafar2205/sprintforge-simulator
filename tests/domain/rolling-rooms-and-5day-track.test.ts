@@ -124,11 +124,12 @@ describe("5-Day Express Projects (1-4), Option A Fast-Track & Mobile Briefs", ()
     expect(expressP5.every((t) => !t.isWeekend)).toBe(true);
   });
 
-  it("provides hinglishMeaning on every PlainEnglishTerm entry", () => {
+  it("provides plain simpleMeaning and everydayExample on every glossary term with zero Hinglish wording", () => {
     expect(PLAIN_ENGLISH_GLOSSARY.length).toBeGreaterThan(10);
     for (const term of PLAIN_ENGLISH_GLOSSARY) {
-      expect(typeof term.hinglishMeaning).toBe("string");
-      expect((term.hinglishMeaning ?? "").trim().length).toBeGreaterThan(8);
+      expect(term.simpleMeaning.trim().length).toBeGreaterThan(8);
+      expect(term.everydayExample.trim().length).toBeGreaterThan(8);
+      expect("hinglishMeaning" in term).toBe(false);
     }
   });
 });

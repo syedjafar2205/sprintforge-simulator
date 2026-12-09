@@ -25,10 +25,10 @@ import {
   LobbyWalkthrough,
   WORKSPACE_WALKTHROUGH_STEPS,
 } from "../../components/roleloop/LobbyWalkthrough";
-import { PlainEnglishHeaderButton } from "../../components/roleloop/PlainEnglishDictionary";
 import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
+import { isAi2026Project } from "../../domain/projects-100";
 import { ROLE_CATALOG } from "../../domain/roles";
 import { runHiddenUnitTestsAsync, type TestCaseResult } from "../../domain/code-runner";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
@@ -211,7 +211,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [squadSubtasks, setSquadSubtasks] = useState<Subtask[]>([]);
   const [squadUsers, setSquadUsers] = useState<User[]>([]);
   const [tierFilter, setTierFilter] = useState<
-    "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
+    "all" | "AI & 2026" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
   const [projectSearch, setProjectSearch] = useState("");
   const [showAllProjects, setShowAllProjects] = useState(false);
@@ -450,7 +450,11 @@ function StrictRoleDailyWorkspaceContent() {
     dailyState.completedTasks.length === 0;
   const projectQuery = projectSearch.trim().toLowerCase();
   const filteredRoadmap = roadmap.filter((r) => {
-    if (tierFilter !== "all" && r.difficulty !== tierFilter) return false;
+    if (tierFilter === "AI & 2026") {
+      if (!isAi2026Project(r)) return false;
+    } else if (tierFilter !== "all" && r.difficulty !== tierFilter) {
+      return false;
+    }
     if (!projectQuery) return true;
     return (
       r.name.toLowerCase().includes(projectQuery) ||
@@ -998,7 +1002,6 @@ function StrictRoleDailyWorkspaceContent() {
                   </Mark>
                 </div>
                 <div className="flex flex-wrap lg:flex-nowrap items-center justify-start lg:justify-end gap-x-2 gap-y-1.5 text-[11px] shrink-0">
-                  <PlainEnglishHeaderButton />
                   <LobbyTourButton
                     onClick={() => setWsTourOpen(true)}
                     ariaLabel="Start Workspace Walkthrough"
@@ -1551,7 +1554,7 @@ function StrictRoleDailyWorkspaceContent() {
                   </h1>
                 </div>
                 <div className="flex flex-wrap gap-1.5 shrink-0">
-                  {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
+                  {(["all", "AI & 2026", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
                     (tier) => (
                       <Button
                         key={tier}

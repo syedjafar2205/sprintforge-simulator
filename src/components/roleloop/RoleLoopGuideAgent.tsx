@@ -46,7 +46,6 @@ export function RoleLoopGuideAgent({
   const [pos, setPos] = useState<FloatingPos>(DEFAULT_POS);
   const [query, setQuery] = useState("");
   const [thinking, setThinking] = useState(false);
-  const [showHinglish, setShowHinglish] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>(() => [
     {
       id: "welcome",
@@ -229,15 +228,6 @@ export function RoleLoopGuideAgent({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() => setShowHinglish((v) => !v)}
-                className={`rounded-[var(--r-sm)] border border-[#111] px-2 py-0.5 text-[10px] font-extrabold cursor-pointer ${
-                  showHinglish ? "bg-[#111] text-white" : "bg-white text-[#111]"
-                }`}
-              >
-                {showHinglish ? "Hinglish: ON" : "Hinglish"}
-              </button>
-              <button
-                type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close Help Guide"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] border border-[#111] bg-white text-[#111] cursor-pointer"
@@ -286,11 +276,6 @@ export function RoleLoopGuideAgent({
                       <li key={st}>{st}</li>
                     ))}
                   </ul>
-                  {showHinglish && turn.reply.hinglishTip && (
-                    <p className="rounded-[var(--r-sm)] border-l-2 border-[var(--ink)] bg-[var(--yellow)]/25 px-2 py-1 text-[11px] font-bold text-[var(--ink)]">
-                      Hinglish: {turn.reply.hinglishTip}
-                    </p>
-                  )}
                   {turn.reply.actions && turn.reply.actions.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {turn.reply.actions.map((act) =>

@@ -61,11 +61,11 @@ describe("RoleLoop conversational Help Agent engine & API", () => {
     }
   });
 
-  it("answers navigation, glossary, and fallback queries in plain English with Hinglish tips", () => {
+  it("answers navigation, glossary, and fallback queries in clear English without Hinglish", () => {
     const day1 = answerHelpQuestion("How do I start Day 1?", "/");
     expect(day1.title).toContain("Day 1");
     expect(day1.steps.length).toBeGreaterThanOrEqual(3);
-    expect(day1.hinglishTip).toBeTruthy();
+    expect("hinglishTip" in day1).toBe(false);
     expect(day1.actions?.some((a) => a.href === "/learn")).toBe(true);
 
     const submitReply = answerHelpQuestion("How do I submit Day 1?", "/");

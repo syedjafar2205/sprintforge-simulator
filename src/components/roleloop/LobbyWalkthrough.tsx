@@ -16,17 +16,9 @@ export interface WalkthroughStep {
 
 export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
-    id: "header-helpers",
-    targetSelector: '[data-tour="tour-header-helpers"]',
-    badge: "1 · Beginner Helpers",
-    title: "Plain-English Dictionary",
-    description:
-      'Unsure what terms like API, SQL, or Sprint mean? Tap "What do these words mean?" anytime for simple everyday examples.',
-  },
-  {
     id: "open-workspace",
     targetSelector: '[data-tour="tour-open-workspace"]',
-    badge: "2 · Main Coding Desk",
+    badge: "1 · Main Coding Desk",
     title: "Open My Role Workspace",
     description:
       "Tap here whenever you are ready to solve today's 15-minute task, edit code in your browser, and run automated checks for your role.",
@@ -34,7 +26,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "start-steps",
     targetSelector: '[data-tour="tour-start-steps"]',
-    badge: "3 · Day 1 Path",
+    badge: "2 · Day 1 Path",
     title: "Follow 3 Short Steps (1 → 2 → 3)",
     description:
       "Start with Step 1 (3-min visual lesson), try 5-line beginner code in Step 2 (Coding Playground), then finish Step 3 (today's short project task).",
@@ -42,7 +34,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "portfolio-pro",
     targetSelector: '[data-tour="tour-portfolio-pro"]',
-    badge: "4 · End Goal & Pro",
+    badge: "3 · End Goal & Pro",
     title: "Sample Portfolio & Pro Access",
     description:
       "Preview what your verified resume link looks like once Project 1 is done, or unlock Tracks 2–12 and all 100 company projects with Pro.",
@@ -50,7 +42,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "daily-mission",
     targetSelector: '[data-tour="tour-daily-mission"]',
-    badge: "5 · Daily Progress",
+    badge: "4 · Daily Progress",
     title: "Your 5-Day Express Mission (D1–D5)",
     description:
       "Project 1 finishes in 5 short days (~15–20 mins/day). Track your D1 to D5 progress here and continue today's ticket with one click.",
@@ -59,7 +51,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     id: "daily-squad",
     targetSelector: '[data-tour="tour-daily-squad"]',
     fallbackSelector: '[data-tour="tour-squad-panel"]',
-    badge: "6 · Team Practice",
+    badge: "5 · Team Practice",
     title: "14-Slot Daily Squad Room",
     description:
       'Tap "Auto-Join Best Room" to enter an active 14-seat squad immediately. AI teammates cover open seats so you can code right away without waiting.',
@@ -67,7 +59,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "squad-tabs",
     targetSelector: '[data-tour="tour-squad-tabs"]',
-    badge: "7 · Room Modes",
+    badge: "6 · Room Modes",
     title: "Open Rooms, College Code & Private",
     description:
       'Switch tabs to join public "Open Rooms", enter your teacher\'s "College Code" batch, or create an invite-only "Private" friend squad.',
@@ -76,7 +68,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     id: "sidebar-nav",
     targetSelector: 'aside [data-tour="tour-sidebar-nav"]',
     fallbackSelector: 'header button[aria-label="Open navigation"]',
-    badge: "8 · Navigation Menu",
+    badge: "7 · Navigation Menu",
     title: "Sidebar & More Company Tools",
     description:
       'Use this sidebar anytime to move between Visual Learning Hub, Coding Playground, My Role Workspace, Verified Portfolio, or expand More Company Tools.',
@@ -106,7 +98,7 @@ export const WORKSPACE_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "3 · Read Brief",
     title: "Understand Today's Short Task",
     description:
-      'Read the short problem summary and steps here. Stuck on a term or code structure? Tap "Super Hint" or "What do these words mean?" anytime.',
+      'Read the short problem summary and steps here. Stuck on code structure or edge cases? Tap "Super Hint" anytime for a guided example.',
   },
   {
     id: "ws-editor",
@@ -233,10 +225,10 @@ export const PORTFOLIO_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "pf-actions",
     targetSelector: '[data-tour="pf-actions"]',
-    badge: "1 · Share & Export",
-    title: "Copy Link, Resume Bullets & PDF",
+    badge: "1 · Resume Export",
+    title: "Copy ATS Resume Bullets",
     description:
-      "Copy your verified portfolio link for recruiters, copy ATS-ready resume bullets, or save a printable PDF proof sheet.",
+      "Copy ATS-ready resume bullets directly from the top of your verified portfolio anytime.",
   },
   {
     id: "pf-proof",
@@ -606,9 +598,13 @@ export function LobbyTourButton({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`btn press !h-8 !px-2.5 text-xs whitespace-nowrap ${className}`}
+      className={`btn btn-tour-blink press !h-8 !px-2.5 text-xs font-black bg-[var(--yellow)] text-[#111] whitespace-nowrap relative ${className}`}
     >
-      <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+      <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#dc2626] opacity-85" />
+        <span className="relative inline-flex rounded-full h-2 w-2 bg-[#dc2626]" />
+      </span>
+      <Compass className="h-3.5 w-3.5 shrink-0 text-[#111]" />
       <span>{label}</span>
     </button>
   );

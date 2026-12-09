@@ -275,108 +275,132 @@ export default function SprintDeliveryFlowPage() {
         </div>
 
         <div data-tour="flow-content">
-        {viewMode === "products" ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {PRODUCT_CATALOG_GUIDES.map((prod, idx) => {
-              const isCurrent = prod.id === data.projectTrack.id;
-              return (
-                <Card
-                  key={prod.id}
-                  variant="accent"
-                  accentColor={isCurrent ? "yellow" : "surface"}
-                  className="p-4 sm:p-5 space-y-3 flex flex-col justify-between"
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Mark color={isCurrent ? "acid" : "surface"}>
-                        Product {idx + 1}/10 · {prod.domain}
-                      </Mark>
-                      {isCurrent && <Mark color="blue">Your Active Product</Mark>}
-                    </div>
-                    <h2 className="headline text-lg sm:text-xl">{prod.name}</h2>
-                    <p className="text-xs sm:text-[13px] font-medium text-[var(--ink)] leading-relaxed">
-                      {prod.simpleSummary}
-                    </p>
-                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-xs space-y-1">
-                      <p>
-                        <strong>Who Uses It:</strong> {prod.whoUsesIt}
-                      </p>
-                      <p>
-                        <strong>Basic &rarr; Advanced Growth:</strong> {prod.basicToAdvancedPath}
-                      </p>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[10px]">How It Works Step-by-Step:</Label>
-                      <ol className="list-decimal pl-4 text-xs space-y-0.5 text-[var(--ink-2)]">
-                        {prod.howItWorks.map((stepTxt) => (
-                          <li key={stepTxt}>{stepTxt}</li>
-                        ))}
-                      </ol>
-                    </div>
-                  </div>
-                  <div className="pt-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="primary"
-                      onClick={() => {
-                        setPreviewProductId(prod.id);
-                        setViewMode("pipeline");
-                      }}
-                      className="w-full justify-center"
-                    >
-                      See All 14 Team Roles Build {prod.name} &rarr;
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        ) : viewMode === "roles" ? (() => {
-          const guide = ROLE_CAREER_GUIDES[activeStep.roleId];
+        {viewMode === "products" ? (() => {
+          const isCurrent = activeProductGuide.id === data.projectTrack.id;
+          const idx = Math.max(
+            0,
+            PRODUCT_CATALOG_GUIDES.findIndex((p) => p.id === activeProductGuide.id)
+          );
           return (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <div className="lg:col-span-5 min-w-0 space-y-2">
-                <Card className="p-3.5 sm:p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label>All 14 IT MNC Roles (Click to Explore)</Label>
-                    <Mark color="surface">14/14 Roles</Mark>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-                    {steps.map((step) => {
-                      const isSel = activeStep.roleId === step.roleId;
-                      const isMine = step.relationToStudent === "current";
-                      const g = ROLE_CAREER_GUIDES[step.roleId];
-                      return (
-                        <button
-                          key={step.roleId}
-                          type="button"
-                          onClick={() => setSelectedRoleId(step.roleId)}
-                          className={`w-full text-left rounded-[var(--r)] border-2 p-2.5 sm:p-3 transition-all ${
-                            isSel
-                              ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh)] ring-2 ring-[var(--accent)]"
-                              : isMine
-                                ? "border-[var(--ink)] bg-[var(--yellow)]/30 hover:bg-[var(--surface)]"
-                                : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-xs sm:text-sm truncate">
-                              {step.stepNumber}. {step.roleDef.name}
-                            </span>
-                            <Mark color={step.roleDef.color}>{step.roleDef.shortLabel}</Mark>
-                          </div>
-                          <p className="text-[11px] text-[var(--ink-2)] mt-1 line-clamp-1">
-                            {g.headline}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Card>
+            <div className="space-y-4">
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-[var(--sh-sm)]">
+                <label className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[var(--ink)] min-w-0 flex-1">
+                  <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] shrink-0">
+                    Select Product:
+                  </span>
+                  <select
+                    aria-label="Choose a company product"
+                    value={activeProductGuide.id}
+                    onChange={(e) => setPreviewProductId(e.target.value)}
+                    className="h-9 min-w-[210px] flex-1 sm:max-w-sm rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                  >
+                    {PRODUCT_CATALOG_GUIDES.map((p, pIdx) => (
+                      <option key={p.id} value={p.id}>
+                        {pIdx + 1}/10 · {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] shrink-0">
+                  Showing selected product ({idx + 1} of {PRODUCT_CATALOG_GUIDES.length})
+                </span>
               </div>
 
-              <div className="lg:col-span-7 min-w-0 lg:sticky lg:top-[76px]">
+              <Card
+                variant="accent"
+                accentColor={isCurrent ? "yellow" : "surface"}
+                className="p-4 sm:p-6 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Mark color={isCurrent ? "acid" : "surface"}>
+                    Product {idx + 1}/10 · {activeProductGuide.domain}
+                  </Mark>
+                  {isCurrent && <Mark color="blue">Your Active Product</Mark>}
+                </div>
+                <h2 className="headline text-lg sm:text-2xl">{activeProductGuide.name}</h2>
+                <p className="text-xs sm:text-sm font-medium text-[var(--ink)] leading-relaxed">
+                  {activeProductGuide.simpleSummary}
+                </p>
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs space-y-1.5">
+                  <p>
+                    <strong>Who Uses It:</strong> {activeProductGuide.whoUsesIt}
+                  </p>
+                  <p>
+                    <strong>Basic &rarr; Advanced Growth:</strong>{" "}
+                    {activeProductGuide.basicToAdvancedPath}
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px]">How It Works Step-by-Step:</Label>
+                  <ol className="list-decimal pl-4 text-xs space-y-1 text-[var(--ink-2)]">
+                    {activeProductGuide.howItWorks.map((stepTxt) => (
+                      <li key={stepTxt}>{stepTxt}</li>
+                    ))}
+                  </ol>
+                </div>
+                <div className="pt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setPreviewProductId(activeProductGuide.id);
+                      setViewMode("pipeline");
+                    }}
+                    className="w-full sm:w-auto justify-center"
+                  >
+                    See 14-Role Delivery Flow for {activeProductGuide.name} &rarr;
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          );
+        })() : viewMode === "roles" ? (() => {
+          const guide = ROLE_CAREER_GUIDES[activeStep.roleId];
+          return (
+            <div className="space-y-4">
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-[var(--sh-sm)]">
+                <label className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[var(--ink)] min-w-0 flex-1">
+                  <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] shrink-0">
+                    Select Role:
+                  </span>
+                  <select
+                    aria-label="Choose a company role"
+                    value={activeStep.roleId}
+                    onChange={(e) => setSelectedRoleId(e.target.value as RoleId)}
+                    className="h-9 min-w-[210px] flex-1 sm:max-w-sm rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                  >
+                    {steps.map((step) => (
+                      <option key={step.roleId} value={step.roleId}>
+                        {step.stepNumber}/14 · {step.roleDef.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    size="sm"
+                    disabled={activeStep.stepNumber <= 1}
+                    onClick={() => stepRelative(-1)}
+                    className="!h-8 !px-2.5 text-[11px]"
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                    Prev Role
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={activeStep.stepNumber >= 14}
+                    onClick={() => stepRelative(1)}
+                    className="!h-8 !px-2.5 text-[11px]"
+                  >
+                    Next Role
+                    <ArrowRight className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="min-w-0">
                 <Card variant="accent" accentColor="surface" className="p-4 sm:p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Mark color="yellow">
@@ -499,7 +523,7 @@ export default function SprintDeliveryFlowPage() {
                 <div
                   role="listbox"
                   aria-label="Company Products"
-                  className="absolute left-0 top-[calc(100%+8px)] w-[300px] sm:w-[340px] max-h-[340px] overflow-y-auto rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-1.5 shadow-[var(--sh-lg)] z-50 space-y-1"
+                  className="absolute left-0 top-[calc(100%+8px)] w-[min(320px,calc(100vw-2.5rem))] sm:w-[340px] max-h-[340px] overflow-y-auto rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-1.5 shadow-[var(--sh-lg)] z-50 space-y-1"
                 >
                   {PRODUCT_CATALOG_GUIDES.map((p, idx) => {
                     const selected = p.id === activeProductGuide.id;
@@ -566,7 +590,7 @@ export default function SprintDeliveryFlowPage() {
                 <div
                   role="listbox"
                   aria-label="All 14 Company Roles"
-                  className="absolute left-0 top-[calc(100%+8px)] w-[310px] sm:w-[360px] max-h-[380px] overflow-y-auto rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-1.5 shadow-[var(--sh-lg)] z-50 space-y-1"
+                  className="absolute left-0 sm:left-0 top-[calc(100%+8px)] w-[min(320px,calc(100vw-2.5rem))] sm:w-[360px] max-h-[380px] overflow-y-auto rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-1.5 shadow-[var(--sh-lg)] z-50 space-y-1"
                 >
                   <div className="px-2 py-1 flex items-center justify-between border-b border-[var(--line-soft)] mb-1">
                     <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-2)]">
@@ -630,16 +654,6 @@ export default function SprintDeliveryFlowPage() {
                 </div>
               )}
             </div>
-
-            {stageFilter !== 0 && (
-              <button
-                type="button"
-                onClick={() => setStageFilter(0)}
-                className="rounded-full border border-[var(--ink)] bg-[var(--paper-2)] px-2.5 py-1 text-[10px] font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/40"
-              >
-                Stage {stageFilter} Filter · Reset &times;
-              </button>
-            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -689,9 +703,13 @@ export default function SprintDeliveryFlowPage() {
             const first = steps.find((s) => s.stageNumber === stNum);
             if (first) setSelectedRoleId(first.roleId);
           }}
+          onClearStage={() => setStageFilter(0)}
           onSelectRole={(roleId) => {
             setSelectedRoleId(roleId as RoleId);
-            setStageFilter(0);
+            const target = steps.find((s) => s.roleId === roleId);
+            if (target && stageFilter !== 0) {
+              setStageFilter(target.stageNumber);
+            }
           }}
         />
 

@@ -39,7 +39,7 @@ describe("Qualifier Test — 10 Indian MNC Mock Tests (300 MCQs: 15 Aptitude + 1
     for (let i = 0; i < QUALIFIER_MOCKS.length; i++) {
       const mock = QUALIFIER_MOCKS[i]!;
       expect(mock.mockNumber).toBe(i + 1);
-      expect(mock.isFreeStarter).toBe(i === 0);
+      expect(mock.isFreeStarter).toBe(false);
       expect(mock.questions).toHaveLength(30);
 
       const apt = mock.questions.filter((q) => q.section === "aptitude");
@@ -93,7 +93,7 @@ describe("Qualifier Test — 10 Indian MNC Mock Tests (300 MCQs: 15 Aptitude + 1
     expect(failEval.qualified).toBe(false);
   });
 
-  it("allows Free Starter students to save Qualifier Mock #1 while gating Mocks #2-#10 behind Pro", async () => {
+  it("gates ALL 10 Qualifier Mocks (1-10) strictly behind Pro access", async () => {
     const email = `qualifier_free_${Date.now()}@testmail.in`;
     const otpRes = await postAuth(
       jsonReq("http://localhost/api/auth", {
@@ -154,7 +154,7 @@ describe("Qualifier Test — 10 Indian MNC Mock Tests (300 MCQs: 15 Aptitude + 1
         trialCookie
       )
     );
-    expect(saveMock1Res.status).toBe(200);
+    expect(saveMock1Res.status).toBe(403);
 
     const saveMock2Res = await postToolsState(
       jsonReq(

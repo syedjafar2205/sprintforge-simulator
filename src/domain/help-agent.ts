@@ -17,7 +17,6 @@ export interface HelpUserContext {
 export interface HelpReply {
   title: string;
   steps: string[];
-  hinglishTip?: string;
   actions?: HelpActionLink[];
   mode?: "llm" | "smart_local";
 }
@@ -33,7 +32,6 @@ interface HelpKnowledgeEntry {
   keywords: string[];
   title: string;
   steps: string[];
-  hinglishTip: string;
   actions?: HelpActionLink[];
   boostPaths?: string[];
 }
@@ -184,8 +182,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Open Visual Learning Hub and watch Lesson 1 (3 short animated steps, ~3 minutes).",
       "3. Open My Role Workspace, edit the starter code, tap Run Unit Tests, and click Submit Work.",
     ],
-    hinglishTip:
-      "Sabse pehle Project #1 choose karo, Visual Learning Hub mein 3-min animation dekho, aur Workspace mein code run karke Submit Work dabao!",
     actions: [
       { label: "Watch Visual Lesson 1", href: "/learn" },
       { label: "Open Workspace", href: "/workspace" },
@@ -202,8 +198,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Track 1 (SQL & Databases — 57 lessons) is 100% FREE from Day 1.",
       "3. Tracks 2–12 (Java, Python, System Design, React, DevOps, ML, LLM) unlock with RoleLoop Pro (₹199/mo).",
     ],
-    hinglishTip:
-      "Upar yellow 'Browse Topics' button dabao saare modules dekhne ke liye. Track 1 (SQL) bilkul free hai; baaki 11 tracks Pro (₹199/mo) mein khulte hain.",
     actions: [
       { label: "Open Visual Learning Hub", href: "/learn" },
       { label: "See Pro Plan (₹199/mo)", action: "open_pricing" },
@@ -220,8 +214,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Edit the code inside the dark editor on the right and tap 'Run Code' or 'Run Unit Tests'.",
       "3. Once tests look good, click 'Submit Work' below the editor to save your progress and mark Day 1 complete.",
     ],
-    hinglishTip:
-      "Left side mein task padho, right side editor mein code likho, aur 'Run Unit Tests' check karke neeche 'Submit Work' dabao.",
     actions: [{ label: "Go to My Role Workspace", href: "/workspace" }],
   },
   {
@@ -235,8 +227,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Read the step-by-step fix and working example inside Super Hint — it explains the exact edge case your code missed.",
       "3. Update your code in the editor, tap 'Run Unit Tests', and submit again.",
     ],
-    hinglishTip:
-      "Agar check fail ho raha hai toh upar yellow 'Super Hint' button dabao — usmein exact reason aur working example mil jayega.",
     actions: [{ label: "Open Workspace", href: "/workspace" }],
   },
   {
@@ -250,8 +240,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. On Free Starter, you work through Days 1–5 on your chosen role (and unlock multi-role switching after Sprint 1 or with Pro).",
       "3. With RoleLoop Pro or a Campus code, you can switch across all 14 IT team roles anytime.",
     ],
-    hinglishTip:
-      "Workspace ke upar 'Explore Other Roles' button se aap roles dekh aur switch kar sakte ho. Pro ya Campus account mein saare 14 roles open rehte hain.",
     actions: [
       { label: "Open Workspace", href: "/workspace" },
       { label: "See 14-Role Delivery Flow", href: "/flow" },
@@ -268,8 +256,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Right after passing today's task, click 'Unlock Day N+1 Now' when available for self-paced advance — otherwise Day 2 unlocks at 04:00 AM IST.",
       "3. While waiting, you can practice free snippets in Coding Playground or watch Visual Lessons.",
     ],
-    hinglishTip:
-      "Aaj ka task pass hone ke baad agar fast-track unlock button dikhe toh turant next day khol sakte ho, warna kal subah 4 AM IST par unlock hoga.",
     actions: [
       { label: "Practice in Playground", href: "/playground" },
       { label: "Watch Visual Lessons", href: "/learn" },
@@ -286,8 +272,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. It scans your code for security issues, unhandled errors, and test pass status.",
       "3. Run unit tests in Daily Work first, then click 'Re-run Audit Scan' to confirm Grade A before shipping.",
     ],
-    hinglishTip:
-      "Workspace ke second tab '2. Code Audit & CI Gate' mein aapke code ka security aur quality check hota hai.",
     actions: [{ label: "Open Code Audit Tab", href: "/workspace?tab=quality" }],
   },
   {
@@ -301,8 +285,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Open 'Squad Chat' to discuss blockers or review teammate tasks.",
       "3. Note: Team Standup, Squad Chat, and Mock Interview unlock with RoleLoop Pro (₹199/mo).",
     ],
-    hinglishTip:
-      "Standup aur Squad Chat tabs Pro (₹199/mo) mein unlock hote hain taaki aap apni 14-member squad ke saath daily progress share kar sako.",
     actions: [
       { label: "Open Standup Tab", href: "/workspace?tab=standups" },
       { label: "Upgrade to Pro (₹199/mo)", action: "open_pricing" },
@@ -319,8 +301,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. In Coding Playground, switch 'Practice Workspace' to 'Coding Qs · Interview Bank' for 120 auto-tested Java, Python & SQL questions.",
       "3. Both unlock with RoleLoop Pro (₹199/mo) or a Campus license.",
     ],
-    hinglishTip:
-      "Workspace mein 'Mock Interview' tab aur Playground mein '120 Coding Qs' placement preparation ke liye Pro plan mein milte hain.",
     actions: [
       { label: "Open Coding Playground", href: "/playground" },
       { label: "See Pro Plan", action: "open_pricing" },
@@ -337,8 +317,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Pick your language (Java 17, Python 3.12, JS/TS, SQL, or HTML/CSS) — all 5 consoles are 100% FREE.",
       "3. Tap one of the 'First 5-Line Programs' buttons for an instant starter, then tap 'Run Code' to see live output.",
     ],
-    hinglishTip:
-      "Coding Playground mein Java, Python, JS, SQL ya HTML select karke 'First 5-Line Programs' button dabao aur turant 'Run Code' check karo.",
     actions: [{ label: "Open Coding Playground", href: "/playground" }],
   },
   {
@@ -352,8 +330,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Free Starter lets you browse all 40 exams & 120 questions.",
       "3. Upgrade to RoleLoop Pro (₹199/mo) to run hidden test cases and save verified exam scores to your portfolio.",
     ],
-    hinglishTip:
-      "Coding Playground ke dropdown se 40 Exams aur 120 Interview Qs browse kar sakte ho — test evaluation Pro (₹199/mo) se unlock hoti hai.",
     actions: [
       { label: "Browse Exams & Qs", href: "/playground" },
       { label: "Unlock Pro (₹199/mo)", action: "open_pricing" },
@@ -370,8 +346,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Tap 'Auto-Join Best Room' in Lobby to enter an open squad right away — AI coworkers cover any empty seats so you never wait.",
       "3. Want to code with classmates? Switch to the 'College Code' tab or create a Private squad (Pro).",
     ],
-    hinglishTip:
-      "Lobby mein 'Auto-Join Best Room' dabao — khali seats AI coworkers fill karte hain taaki aap bina wait kiye Day 1 start kar sako.",
     actions: [{ label: "Go to Lobby", href: "/" }],
   },
   {
@@ -384,8 +358,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "• PRO (₹199/mo): All 100 real projects, all 14 IT roles, all 12 Visual Tracks (414 lessons), 40 Coding Exams, 120 Interview Qs, Company Tools, and your live Verified Portfolio.",
       "• Tap 'Switch to Pro' in the top bar anytime to pay safely via Razorpay (UPI/Card).",
     ],
-    hinglishTip:
-      "Free Starter mein Project #1 (5 din), 57 SQL visual lessons, aur Coding Playground milta hai. ₹199/mo Pro se saare 100 projects, 414 lessons, aur Exams khulte hain.",
     actions: [{ label: "View Plans & Upgrade", action: "open_pricing" }],
   },
   {
@@ -398,8 +370,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Enter the Campus Event Code shared by your teacher/coordinator (e.g. VIT-2026) during onboarding or on the Plan screen to bypass the shared-Wi-Fi limit free.",
       "3. If your college isn't listed yet, upgrade to Pro (₹199/mo) or email support@roleloop.in.",
     ],
-    hinglishTip:
-      "College Wi-Fi par IP limit aaye toh coordinator ka diya Campus Event Code enter karo — limit turant bypass ho jayegi.",
     actions: [
       { label: "View Plan Screen", href: "/pricing" },
       { label: "Message Support", action: "open_support" },
@@ -407,17 +377,15 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
   },
   {
     id: "portfolio-cert",
-    phrases: ["verified portfolio", "resume bullets", "pdf certificate", "recruiter link"],
-    keywords: ["portfolio", "cert", "recruiter", "badge", "shipped", "ats", "jd"],
+    phrases: ["verified portfolio", "resume bullets", "ats resume"],
+    keywords: ["portfolio", "badge", "shipped", "ats", "jd"],
     boostPaths: ["/portfolio"],
-    title: "Verified Portfolio, ATS Resume & PDF Certificate",
+    title: "Verified Portfolio & ATS Resume Bullets",
     steps: [
       "1. Open 'Verified Portfolio' in the left sidebar anytime.",
-      "2. Use 'Copy Recruiter Link', 'Copy ATS Resume Bullets', or 'Save / Print PDF Certificate' at the top of your portfolio.",
-      "3. On Day 5 completion, you also unlock a Shareable Shipped Badge card.",
+      "2. Use 'Copy ATS Resume Bullets' or run the JD Matcher inside your portfolio.",
+      "3. Cohort Recruiter Shortlist links are managed directly by colleges inside the Institute Portal.",
     ],
-    hinglishTip:
-      "Left sidebar mein 'Verified Portfolio' kholke aap apna recruiter link copy kar sakte ho aur Day 5 complete hone par PDF certificate print/save kar sakte ho.",
     actions: [{ label: "Open Verified Portfolio", href: "/portfolio/priya_strict" }],
   },
   {
@@ -430,8 +398,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Click 'More Company Tools (4)' at the bottom of the menu to open Delivery Flow, 100-Project Roadmap, Company Tools, and Plan & Billing.",
       "3. On mobile phones, tap the menu button (≡) at the top left to open the sidebar.",
     ],
-    hinglishTip:
-      "Left menu mein 'More Company Tools' kholne par 100-Project Roadmap, Delivery Flow, Company Tools aur Billing milte hain.",
     actions: [
       { label: "100-Project Roadmap", href: "/workspace?tab=roadmap" },
       { label: "14-Role Delivery Flow", href: "/flow" },
@@ -448,8 +414,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Tap 'Smart Editor' on desktop for VS Code-style syntax highlighting, or 'Expand Editor' above the task to make the coding window full width.",
       "3. Want a clean start? Click 'Reset' inside the top-right bar of the editor.",
     ],
-    hinglishTip:
-      "Aapka code automatically save hota rehta hai. Editor bada karne ke liye 'Expand Editor' aur wapas shuru karne ke liye 'Reset' dabao.",
     actions: [{ label: "Open Workspace", href: "/workspace" }],
   },
   {
@@ -462,8 +426,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. You can still reference Super Hint or notes — just type your solution cleanly in your own words inside the editor.",
       "3. Clean typing metrics boost your Reliability & Anti-Cheat verification badge for placements.",
     ],
-    hinglishTip:
-      "Recruiters ko asli coding proof dikhane ke liye RoleLoop copy-paste check karta hai — code khud type karne se aapka trust score high rehta hai.",
   },
   {
     id: "mobile-phone",
@@ -475,8 +437,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Tap the top-left ≡ menu icon to open navigation anytime.",
       "3. You can drag this 'Ask Help' button to any corner that keeps your code clearly visible.",
     ],
-    hinglishTip:
-      "Phone par Workspace mein 'Ticket' aur 'Code & Output' toggle use karo, aur is 'Ask Help' button ko drag karke side mein rakh sakte ho.",
   },
   {
     id: "auth-login",
@@ -488,8 +448,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Beginners don't need GitHub — RoleLoop automatically generates a clean handle from your name/email.",
       "3. Forgot your password? Use the Reset Password option on the Sign In popup.",
     ],
-    hinglishTip:
-      "Login karne ke liye Google Sign-In ya Email + Password use karo. GitHub account zaroori nahi hai!",
     actions: [{ label: "Contact Support", action: "open_support" }],
   },
   {
@@ -502,8 +460,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Open 'Verified Portfolio' to paste a real company's Job Description into the JD Matcher and export ATS resume bullets.",
       "3. Partner colleges share Recruiter Shortlist boards ranking students by verified project proof & exam scores.",
     ],
-    hinglishTip:
-      "5-din ke projects complete karke Verified Portfolio mein resume bullets aur JD Matcher use karo — isse placement interviews mein solid proof milta hai.",
     actions: [{ label: "Preview Verified Portfolio", href: "/portfolio/priya_strict" }],
   },
   {
@@ -516,8 +472,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "2. Python & JS/TS: Run live in your browser with zero setup (Python takes ~2 seconds on first load while WebAssembly boots).",
       "3. Java 17: Needs a `public class Main` and `public static void main(String[] args)` method — tap a 5-line starter in Playground to see the exact template!",
     ],
-    hinglishTip:
-      "SQL, Python aur JS seedha browser mein chalte hain. Java run karne ke liye Playground ka 5-line template use karo.",
     actions: [
       { label: "Open Coding Playground", href: "/playground" },
       { label: "Watch Track 1 SQL Visuals", href: "/learn" },
@@ -532,8 +486,6 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "1. Look for the 'Tour' button with a compass icon in the header bar of Lobby, Visual Hub, Playground, Workspace, Delivery Flow, Company Tools, and Portfolio.",
       "2. Clicking 'Tour' spotlights each main button step by step so you always know what to click next.",
     ],
-    hinglishTip:
-      "Har page ke top bar mein 'Tour' button hai — use dabake aap har button ka matlab step-by-step dekh sakte ho.",
   },
 ];
 
@@ -637,10 +589,8 @@ export function answerHelpQuestion(
       title: `Hi${firstName ? ` ${firstName}` : ""}! Ask Anything About RoleLoop`,
       steps: [
         `You're currently on ${pageName}${ctx?.activeRoleName ? ` (${ctx.activeRoleName})` : ""}.`,
-        "Ask me things like: 'How do I submit Day 1?', 'What is an API?', 'Why is Java locked?', or 'How do I download my certificate?'.",
+        "Ask me things like: 'How do I submit Day 1?', 'What is an API?', 'Why is Java locked?', or 'What is Pro vs Free?'.",
       ],
-      hinglishTip:
-        "Yahan kuch bhi pooch sakte ho — jaise Day 1 kaise submit karein, SQL/API kya hota hai, ya certificate kaise milega.",
       mode: "smart_local",
     };
   }
@@ -660,7 +610,6 @@ export function answerHelpQuestion(
         contextLine,
         "Try asking: 'How do I submit Day 1?', 'What is free vs ₹199 Pro?', or 'What does API mean?'.",
       ],
-      hinglishTip: `Namaste${firstName ? ` ${firstName}` : ""}! Aap abhi ${pageName} par ho — batao kis step mein madad chahiye?`,
       actions: [
         { label: "How do I start Day 1?", suggestQuery: "How do I start Day 1?" },
         { label: "What is free vs Pro?", suggestQuery: "What is free vs Pro?" },
@@ -673,12 +622,10 @@ export function answerHelpQuestion(
     return {
       title: "I'm Your RoleLoop Help Guide",
       steps: [
-        "1. Navigation Help: Ask where any feature lives (Topics, 40 Exams, 120 Qs, Squad Rooms, Roadmap, Certificate).",
+        "1. Navigation Help: Ask where any feature lives (Topics, 40 Exams, 120 Qs, Squad Rooms, Roadmap, Qualifier Test).",
         "2. Task Troubleshooting: Ask how to run unit tests, unlock Day 2, use Super Hint, or fix Java/Python/SQL setup.",
-        "3. Plain-English Tech Terms: Ask 'What is SQL?', 'What is HTTP 400?', or 'What is a PR?' (with Hinglish tips too!).",
+        "3. Plain-English Tech Terms: Ask 'What is SQL?', 'What is HTTP 400?', or 'What is a PR?' for simple everyday examples.",
       ],
-      hinglishTip:
-        "Main aapko har button samjha sakta hoon — code run/submit karne se leke Pro features, certificate aur simple tech definitions tak.",
       actions: [
         { label: "Show me Day 1 steps", suggestQuery: "How do I start Day 1?" },
         { label: "Watch Visual Lesson 1", href: "/learn" },
@@ -693,7 +640,6 @@ export function answerHelpQuestion(
       steps: [
         `Whenever you're stuck on ${pageName} or want a quick explanation, just tap 'Ask Help' again.`,
       ],
-      hinglishTip: "Kabhi bhi koi confusion ho toh wapas 'Ask Help' open kar lena. All the best!",
       mode: "smart_local",
     };
   }
@@ -734,7 +680,6 @@ export function answerHelpQuestion(
     return {
       title: top.title,
       steps: top.steps,
-      hinglishTip: top.hinglishTip,
       actions: top.actions,
       mode: "smart_local",
     };
@@ -758,7 +703,6 @@ export function answerHelpQuestion(
         glossaryHit.simpleMeaning,
         `Everyday example: ${glossaryHit.everydayExample}`,
       ],
-      hinglishTip: glossaryHit.hinglishMeaning,
       actions: [
         { label: "Watch Visual Lessons", href: "/learn" },
         { label: "Back to Workspace", href: "/workspace" },
@@ -779,8 +723,6 @@ export function answerHelpQuestion(
         `I found these related guides for your question on ${pageName}:`,
         ...scored.slice(0, 2).map((s, idx) => `${idx + 1}. ${s.entry.title}: ${s.entry.steps[0]}`),
       ],
-      hinglishTip:
-        "Inmein se jo topic aapke sawal se match karta hai uspe tap karo, ya Support team ko message bhej sakte ho.",
       actions: [
         ...topSuggestions,
         { label: "Message Support Team", action: "open_support" },
@@ -793,11 +735,9 @@ export function answerHelpQuestion(
     title: `Need More Specific Help on ${pageName}?`,
     steps: [
       `I couldn't match "${rawQuery.trim().slice(0, 40)}" to a built-in RoleLoop guide yet.`,
-      "Try asking about: Day 1 start, Topics, Run Unit Tests, Super Hint, Day 2 unlock, 14 Roles, ₹199 Pro, or Certificates.",
+      "Try asking about: Day 1 start, Topics, Run Unit Tests, Super Hint, Day 2 unlock, 14 Roles, Qualifier Test, or ₹199 Pro.",
       "Or tap 'Message Support Team' below and we'll reply directly.",
     ],
-    hinglishTip:
-      "Aap Day 1, Topics, Code Submit, Day 2 unlock, Pro Plan ya Certificate ke baare mein pooch sakte ho — ya seedha Support ko message karo.",
     actions: [
       { label: "Show me Day 1 steps", suggestQuery: "How do I start Day 1?" },
       { label: "Message Support Team", action: "open_support" },

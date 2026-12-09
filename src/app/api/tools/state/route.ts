@@ -343,11 +343,8 @@ export async function POST(request: Request) {
         if (!cleanKey || !raw || typeof raw !== "object") continue;
         const r = raw as unknown as Record<string, unknown>;
         const mockNum = Math.max(1, Math.min(10, Math.round(Number(r.mockNumber ?? 1))));
-        const isFreeStarterKey = /^(?:w\d+-)?qualifier-mock-1$/.test(cleanKey);
-        if (mockNum > 1 || !isFreeStarterKey) {
-          const proErr = enforceStudentPlanAccess(session, "pro_tools");
-          if (proErr) return proErr;
-        }
+        const proErr = enforceStudentPlanAccess(session, "pro_tools");
+        if (proErr) return proErr;
         const cleanAnswers: Record<string, number> = {};
         if (r.answers && typeof r.answers === "object") {
           for (const [qId, optVal] of Object.entries(r.answers as Record<string, unknown>).slice(0, 30)) {

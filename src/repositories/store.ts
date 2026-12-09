@@ -231,7 +231,7 @@ function createSeedState(): StoreState {
       college: "SRM Institute",
       graduationYear: 2026,
     },
-    { id: "u-fe-1", name: "Aarav Mehta (Interactive Demo)", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true, isSandboxTester: true },
+    { id: "u-fe-1", name: "Aarav Mehta", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true, isSandboxTester: true },
   ];
 
   const group: Group = {

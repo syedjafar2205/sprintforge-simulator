@@ -402,10 +402,9 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(page.locator("body")).toContainText("Almost there! Check these 1–2 points");
   await expect(page.locator("body")).not.toContainText("Not Matched With Expected Result (");
 
-  // Plain-English header glossary popup opens cleanly on Workspace header
-  await page.getByRole("button", { name: /What do these words mean\?/i }).click();
-  await expect(page.getByRole("dialog", { name: /What do these words mean\?/i })).toBeVisible();
-  await page.getByRole("button", { name: /Close simple words dictionary/i }).click();
+  // "What do these words mean?" & Hinglish controls remain removed across the app
+  await expect(page.getByRole("button", { name: /What do these words mean\?/i })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(/Hinglish/i);
 
   await page.getByRole("button", { name: /Super Hint/i }).click();
   await expect(page.locator("body")).toContainText("Expected Result Example");

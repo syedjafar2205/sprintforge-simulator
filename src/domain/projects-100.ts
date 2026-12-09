@@ -45,13 +45,13 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "supportai",
-    name: "DocuTruth RAG: Customer Support Hallucination Checker",
-    subtitle: "Stop support chatbots from making up fake refund or return promises",
-    domain: "AI Safety & Document QA",
-    skillFocus: "Sentence chunking, clickable source links & honest 'I don't know' fallback",
-    scenario: "A customer asks if an opened charger can be returned after 30 days. Instead of guessing or inventing a policy, your workflow forces the assistant to quote exact lines from the real help center—and safely escalate when no rule matches.",
-    deliverable: "Policy quote checker + clickable source verification card.",
-    stack: ["Python", "Embeddings", "React"],
+    name: "DocuTruth RAG: Hallucination & Citation Guardrail Assistant",
+    subtitle: "Force AI chatbots to quote verified policy lines instead of guessing",
+    domain: "2026 AI Safety & RAG",
+    skillFocus: "Semantic chunking, grounded citations & honest 'I don't know' fallback",
+    scenario: "A customer asks if an opened charger can be returned after 30 days. Instead of guessing or inventing a policy, your RAG pipeline forces the LLM to quote exact policy lines—and safely escalate when no source matches.",
+    deliverable: "Grounded citation checker + clickable source verification card.",
+    stack: ["AI / RAG", "Python", "Embeddings"],
   },
   {
     trackId: "medibook",
@@ -85,13 +85,13 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "talentllm",
-    name: "FairHire Screen: Blind Skill & Evidence Resume Extractor",
-    subtitle: "Hide personal bias clues so candidates get shortlisted purely on proven skills",
-    domain: "AI Hiring Fairness",
-    skillFocus: "Privacy redaction, skill evidence matching & clear score breakdown",
-    scenario: "Recruiters want to review applicants fairly without seeing names, photos, or college brand biases. You build a cleaner screen that masks personal identifiers while highlighting tested skills and real completed projects.",
-    deliverable: "Personal-info redactor + transparent skill-match scorecard.",
-    stack: ["Python", "NLP", "Privacy Filters"],
+    name: "FairHire AI Screen: Blind Skill & Evidence Resume Extractor",
+    subtitle: "Mask bias signals and rank candidates using verified project proof",
+    domain: "2026 AI Hiring & Evals",
+    skillFocus: "DPDP PII redaction, LLM evidence scoring & transparent rubric",
+    scenario: "Recruiters want to shortlist candidates fairly without name, gender, or college brand bias. You build an AI extractor that masks personal identifiers and scores verified skills and shipped projects.",
+    deliverable: "DPDP PII redactor + auditable AI skill-match scorecard.",
+    stack: ["AI Evals", "Python", "Privacy Filters"],
   },
   {
     trackId: "fleetops",
@@ -177,13 +177,13 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "supportai",
-    name: "ClinicVoice Scribe: Multilingual Intake Form Normalizer",
-    subtitle: "Structure messy patient symptom notes into clean FHIR JSON",
-    domain: "HealthTech Automation",
-    skillFocus: "Strict schema validation, dosage bounds & doctor confirm UI",
-    scenario: "Turn bilingual patient notes into structured allergies and dosage lists while requiring doctor sign-off on high risks.",
-    deliverable: "Structured form validator + safety flag reviewer.",
-    stack: ["TypeScript", "Zod", "Healthcare UX"],
+    name: "ClinicVoice AI Scribe: Multilingual Voice-to-FHIR Intake Engine",
+    subtitle: "Convert messy regional voice/text symptom notes into validated clinical JSON",
+    domain: "2026 Multimodal Health AI",
+    skillFocus: "Structured LLM outputs, Zod schema bounds & doctor confirm guard",
+    scenario: "Turn bilingual patient notes into structured allergies and dosage JSON while forcing explicit doctor sign-off on high-risk dosages.",
+    deliverable: "Structured AI intake validator + dosage safety reviewer.",
+    stack: ["Voice AI", "Structured JSON", "TypeScript"],
   },
   {
     trackId: "medibook",
@@ -217,13 +217,13 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "shieldml",
-    name: "DeepCheck Caller: Synthetic Voice & Urgent Wire Risk Scorer",
-    subtitle: "Add family/finance out-of-band verify prompts on risky wires",
-    domain: "Fraud Prevention",
-    skillFocus: "Friction triggers on new beneficiaries + callback verify workflow",
-    scenario: "Pause unusual urgent vendor bank updates with a mandatory second-channel verification code.",
-    deliverable: "Cooling-off state machine + verification audit record.",
-    stack: ["TypeScript", "Security UX", "PostgreSQL"],
+    name: "Deepfake VoiceGuard: Synthetic Audio & Urgent Wire Fraud Shield",
+    subtitle: "Pause suspicious AI-cloned voice requests with out-of-band verify codes",
+    domain: "2026 AI Fraud Defense",
+    skillFocus: "Deepfake anomaly triggers, cooling-off timers & dual-channel verify",
+    scenario: "Protect finance teams and families from AI voice-cloning scams by forcing second-channel OTP confirmation on urgent beneficiary transfers.",
+    deliverable: "Risk cooling-off state machine + verification audit log.",
+    stack: ["AI Safety", "TypeScript", "PostgreSQL"],
   },
   {
     trackId: "shopfast",
@@ -277,13 +277,13 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "supportai",
-    name: "SpecDiff Reviewer: Catch Breaking OpenAPI & Schema Drift in PRs",
-    subtitle: "Block silent API field renames before mobile apps crash",
-    domain: "Developer Productivity",
-    skillFocus: "AST/JSON Schema diffing, semver impact rules & PR comment output",
-    scenario: "Flag removed fields or narrowed types in pull requests before an updated backend breaks older iOS/Android builds.",
-    deliverable: "Breaking-change JSON analyzer + CI status check.",
-    stack: ["TypeScript", "OpenAPI", "CI Checks"],
+    name: "MCP ToolGuard: Safe AI Agent Tool-Schema & Permission Gateway",
+    subtitle: "Validate AI agent tool calls & block unsafe API mutations in CI/runtime",
+    domain: "2026 Agentic AI Engineering",
+    skillFocus: "MCP JSON schema checks, human-approval gates & OpenAPI drift guards",
+    scenario: "Stop autonomous AI coding or support agents from invoking destructive delete endpoints or passing malformed tool parameters in production.",
+    deliverable: "MCP tool-call validator + permission gate policy check.",
+    stack: ["AI Agents / MCP", "OpenAPI", "TypeScript"],
   },
   {
     trackId: "fintrack",
@@ -337,13 +337,13 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "docvault",
-    name: "SecretSweep Pre-Push: Leak Scanner for API Keys & .env Files",
-    subtitle: "Stop Cloud, Payment & DB passwords before they enter git history",
-    domain: "DevSecOps",
-    skillFocus: "Entropy + signature rules, safe redaction & clear remediation",
-    scenario: "Detect accidentally committed cloud credentials inside developer diffs with helpful one-line env replacement hints.",
-    deliverable: "High-precision secret scanner + redacted report view.",
-    stack: ["Security Rules", "TypeScript", "CLI/Web"],
+    name: "SecretSweep & AI PR Gate: Block Leaked Keys & Hallucinated Packages",
+    subtitle: "Stop API secrets & fake AI-suggested npm/PyPI dependencies before merge",
+    domain: "2026 DevSecOps & AI Safety",
+    skillFocus: "Secret entropy scan, slopsquatting package check & clean auto-redaction",
+    scenario: "Detect accidentally committed cloud tokens and non-existent 'hallucinated' packages suggested by AI coding tools before they enter git history.",
+    deliverable: "Pre-push secret & slopsquatting scanner + remediation UI.",
+    stack: ["AI DevSecOps", "TypeScript", "Security Rules"],
   },
   {
     trackId: "shieldml",
@@ -709,13 +709,13 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "talentllm",
-    name: "RubricCalibrator: Align Peer Code Reviews to Concrete Evidence",
-    subtitle: "Require line-level test/security checks before merge approval",
-    domain: "Engineering Quality Culture",
-    skillFocus: "Structured PR gates, cyclomatic threshold & constructive feedback",
-    scenario: "Replace vague 'LGTM' rubber-stamps with automated security, null-safety and edge-test checks before merges.",
-    deliverable: "PR gate rule evaluator + actionable review summary.",
-    stack: ["Code Quality", "Static Analysis", "CI"],
+    name: "AgentEval Copilot: Score AI Agent Tool Decisions & Quality in CI",
+    subtitle: "Verify AI assistant reasoning traces, safety checks & latency before merge",
+    domain: "2026 AI Engineering Culture",
+    skillFocus: "Structured rubric assertions, trajectory evals & regression gates",
+    scenario: "Replace guesswork prompt tuning with automated tool-call accuracy, safety, and latency assertions on every pull request.",
+    deliverable: "Agent trajectory evaluator + CI pass/fail report.",
+    stack: ["AI Evals", "LLM Agents", "CI"],
   },
   {
     trackId: "fintrack",
@@ -1045,6 +1045,21 @@ function getTierPrefix(projectNumber: number): {
     return { difficulty: "Advanced", prefix: "Scale & Security" };
   }
   return { difficulty: "Production", prefix: "Production SRE" };
+}
+
+export function isAi2026Project(spec: {
+  domain?: string;
+  name?: string;
+  techStack?: string[];
+  coreLearning?: string;
+}): boolean {
+  const hay = [
+    spec.domain ?? "",
+    spec.name ?? "",
+    spec.coreLearning ?? "",
+    ...(spec.techStack ?? []),
+  ].join(" ");
+  return /\b(ai|llm|rag|mcp|agent|embeddings|mlops|ml|deepfake|voice|2026)\b/i.test(hay);
 }
 
 export function getDetailedProjectSpec(projectNumber: number): DetailedProjectSpec {

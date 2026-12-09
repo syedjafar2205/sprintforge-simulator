@@ -28,7 +28,6 @@ import { StudentAuthCard } from "../components/auth/StudentAuthCard";
 import { AppShell } from "../components/roleloop/AppShell";
 import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverlay";
 import { LobbyTourButton, LobbyWalkthrough } from "../components/roleloop/LobbyWalkthrough";
-import { PlainEnglishHeaderButton } from "../components/roleloop/PlainEnglishDictionary";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
 import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
@@ -1550,10 +1549,6 @@ function LobbyPageContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div data-tour="tour-header-helpers" className="flex flex-wrap items-center gap-2">
-              <PlainEnglishHeaderButton />
-            </div>
-
             <LobbyTourButton onClick={() => setWalkthroughOpen(true)} />
 
             <Link

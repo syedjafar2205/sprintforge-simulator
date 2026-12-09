@@ -41,6 +41,25 @@ export function RouteHistoryTracker() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      try {
+        const dest = `${window.location.pathname || "/"}${window.location.search || ""}`;
+        const stack = readStack();
+        const existingIdx = stack.lastIndexOf(dest);
+        if (existingIdx >= 0) {
+          writeStack(stack.slice(0, existingIdx + 1));
+        }
+        window.sessionStorage.setItem(NAV_POPPING_KEY, "1");
+      } catch {
+        // ignore storage failures
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
     if (typeof window === "undefined" || !pathname) return;
     const qs = searchParams?.toString() ?? "";
     const fullUrl = qs ? `${pathname}?${qs}` : pathname;
@@ -79,8 +98,8 @@ export interface BackButtonProps {
 
 /**
  * Deterministic Back button wired to RoleLoop's global in-app route stack:
- * always returns cleanly to the exact previous screen visited inside the app,
- * falling back to `fallbackHref` only on direct deep-link entry.
+ * always returns cleanly to the exact previous distinct screen visited inside
+ * the app, falling back to `fallbackHref` on direct entry or shallow stacks.
  */
 export function BackButton({
   fallbackHref = "/",
@@ -106,13 +125,12 @@ export function BackButton({
         let target = trimmed.pop();
         while (
           target &&
-          trimmed.length > 0 &&
-          target.split("?")[0] === currentPathname &&
-          target === currentFull
+          (target === currentFull ||
+            (trimmed.length > 0 && target.split("?")[0] === currentPathname))
         ) {
           target = trimmed.pop();
         }
-        if (target && target !== currentFull) {
+        if (target && target !== currentFull && target.split("?")[0] !== currentPathname) {
           writeStack([...trimmed, target]);
           window.sessionStorage.setItem(NAV_POPPING_KEY, "1");
           router.push(target);
@@ -120,6 +138,13 @@ export function BackButton({
         }
       } catch {
         // Fall through to deterministic fallback route
+      }
+    }
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(NAV_POPPING_KEY, "1");
+      } catch {
+        // ignore storage errors
       }
     }
     router.push(fallbackHref);

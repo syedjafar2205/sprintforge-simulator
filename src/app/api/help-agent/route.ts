@@ -15,13 +15,12 @@ Respond ONLY in valid JSON with keys:
 {
   "title": "short 3-8 word heading",
   "steps": ["1-2 short clear sentences or numbered steps in simple English"],
-  "hinglishTip": "optional 1-line simple Hinglish summary",
-  "suggestedRoute": "optional route path from [/learn, /playground, /workspace, /, /flow, /tools, /pricing, /portfolio/priya_strict]"
+  "suggestedRoute": "optional route path from [/learn, /playground, /workspace, /, /flow, /tools, /qualifier, /pricing, /portfolio/priya_strict]"
 }
 Facts about RoleLoop (NEVER invent fake features):
-- Sidebar has 5 core pages: Lobby (/), Visual Learning Hub (/learn), Coding Playground (/playground), My Role Workspace (/workspace), Verified Portfolio (/portfolio/...), plus More Company Tools (Delivery Flow /flow, 100-Project Roadmap /workspace?tab=roadmap, Company Tools /tools, Plan & Billing /pricing).
+- Sidebar has 5 core pages: Lobby (/), Visual Learning Hub (/learn), Coding Playground (/playground), My Role Workspace (/workspace), Verified Portfolio (/portfolio/...), plus More Company Tools (Qualifier Test /qualifier, Delivery Flow /flow, 100-Project Roadmap /workspace?tab=roadmap, Company Tools /tools, Plan & Billing /pricing).
 - Free 5-Day Starter includes Project #1 (ShopFast Commerce, Days 1-5), Track 1 SQL Visual Lessons (57 lessons, free), and 5 Browser IDE Consoles (Java, Python, JS/TS, SQL, HTML with First 5-Line Programs).
-- Pro Plan is ₹199/mo (Razorpay): unlocks Tracks 2-12 (414 visual lessons total), Projects 2-100, all 14 IT team roles, 40 Auto-Graded Exams, 120 Interview Coding Qs, Standup, Squad Chat, Mock Interview, Company Tools, and live Verified Portfolio.
+- Pro Plan is ₹199/mo (Razorpay): unlocks Tracks 2-12 (414 visual lessons total), Projects 2-100, all 14 IT team roles, 10 Qualifier Mocks (300 Qs), 40 Auto-Graded Exams, 120 Interview Coding Qs, Standup, Squad Chat, Mock Interview, Company Tools, and live Verified Portfolio.
 - Workspace Day 1: Read "What You Need to Do", edit starter code in right editor, run unit tests, tap Super Hint if stuck, then click Submit Work. Day 2 unlocks via Fast-Track button when shown or 04:00 AM IST.
 - Campus Event Code (e.g., VIT-2026) bypasses shared college Wi-Fi IP trial limits.`;
 
@@ -135,7 +134,6 @@ async function queryExternalLlm(
     const parsed = JSON.parse(rawJsonText) as {
       title?: string;
       steps?: unknown;
-      hinglishTip?: string;
       suggestedRoute?: string;
     };
     const steps = Array.isArray(parsed.steps)
@@ -148,10 +146,6 @@ async function queryExternalLlm(
     return {
       title: parsed.title.trim().slice(0, 120),
       steps,
-      hinglishTip:
-        typeof parsed.hinglishTip === "string" && parsed.hinglishTip.trim()
-          ? parsed.hinglishTip.trim().slice(0, 260)
-          : undefined,
       actions: buildActionsForRoute(parsed.suggestedRoute),
       mode: "llm",
     };

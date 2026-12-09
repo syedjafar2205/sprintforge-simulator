@@ -18,7 +18,6 @@ import {
   Table2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
-import { BackButton } from "../../components/roleloop/BackButton";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -524,11 +523,6 @@ function CompanyToolsContent() {
             >
               Review in Academy
             </Link>
-            <BackButton
-              fallbackHref="/workspace"
-              label="Back"
-              variant="primary"
-            />
           </div>
         </div>
 
@@ -569,11 +563,11 @@ function CompanyToolsContent() {
               </div>
             )}
 
-            {/* Tier 2: Recommended for Today's Role + Explore All 7 Tools (Cross-Role Sandbox) */}
+            {/* Single Clean Company Tool Dropdown (No Duplicate Pill Rows) */}
             <div data-tour="tools-picker" className="space-y-2.5">
-              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                  <label className="flex items-center gap-2 min-w-0">
+              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+                  <label className="flex flex-wrap items-center gap-2 min-w-0 flex-1 sm:flex-initial">
                     <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] shrink-0">
                       Company Tool
                     </span>
@@ -584,7 +578,7 @@ function CompanyToolsContent() {
                         setActiveTool(e.target.value as ToolTab);
                         setDemoNotice(null);
                       }}
-                      className="h-8 min-w-[200px] sm:min-w-[240px] rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                      className="h-9 min-w-[190px] w-full sm:w-auto sm:min-w-[240px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
                     >
                       <optgroup label={`Recommended for Today's Role (${ws.roleDef.name})`}>
                         {recommendedTools.map((t) => (
@@ -605,7 +599,7 @@ function CompanyToolsContent() {
                     </select>
                   </label>
                   <span className="hidden md:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-0.5 text-[10.5px] font-mono font-bold text-[var(--ink-2)]">
-                    All 7 Tools Unlocked · Cross-Role Sandbox
+                    Cross-Role Sandbox
                   </span>
                 </div>
 
@@ -614,69 +608,11 @@ function CompanyToolsContent() {
                   variant="accent"
                   accentColor="yellow"
                   onClick={handleRunToolDemo}
-                  className="!h-8 shrink-0 text-xs"
+                  className="!h-9 shrink-0 text-xs"
                 >
                   <Play className="h-3.5 w-3.5" />
                   {guide.demoLabel}
                 </Button>
-              </div>
-
-              {/* Pinned Recommended Role Tools vs Explore All Company Tools Pills */}
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] mr-1">
-                  Recommended ({ws.roleDef.shortLabel}):
-                </span>
-                {recommendedTools.map((t) => {
-                  const Icon = toolMeta[t].icon;
-                  const active = activeTool === t;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => {
-                        setActiveTool(t);
-                        setDemoNotice(null);
-                      }}
-                      className={`press inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-extrabold ${
-                        active
-                          ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
-                          : "border-[var(--line-mid)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--ink)]"
-                      }`}
-                    >
-                      <Icon className="h-3 w-3 shrink-0" />
-                      {toolMeta[t].label.replace(" (Demo)", "")}
-                    </button>
-                  );
-                })}
-                {exploreTools.length > 0 && (
-                  <>
-                    <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] ml-2 mr-1">
-                      Explore All:
-                    </span>
-                    {exploreTools.map((t) => {
-                      const Icon = toolMeta[t].icon;
-                      const active = activeTool === t;
-                      return (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => {
-                            setActiveTool(t);
-                            setDemoNotice(null);
-                          }}
-                          className={`press inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-bold ${
-                            active
-                              ? "border-[var(--ink)] bg-[var(--cyan)] text-[#111] shadow-[var(--sh-sm)]"
-                              : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
-                          }`}
-                        >
-                          <Icon className="h-3 w-3 shrink-0" />
-                          {toolMeta[t].label.replace(" (Demo)", "")}
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
               </div>
 
               {crossRoleBanner && !crossRoleBanner.isPrimary && (

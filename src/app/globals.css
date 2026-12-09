@@ -236,6 +236,27 @@ html[data-theme=dark] .card-accent {
   }
 }
 
+@keyframes roleloop-tour-pulse {
+  0%, 100% {
+    box-shadow: 0 2px 0 var(--ink), 0 0 0 0 rgba(250, 204, 21, 0.7);
+    transform: translateY(0);
+  }
+  50% {
+    box-shadow: 0 2px 0 var(--ink), 0 0 0 5px rgba(250, 204, 21, 0);
+    transform: translateY(-1px);
+  }
+}
+
+.btn-tour-blink {
+  animation: roleloop-tour-pulse 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-tour-blink {
+    animation: none;
+  }
+}
+
 /* Typography & Labels */
 .label {
   display: inline-block;

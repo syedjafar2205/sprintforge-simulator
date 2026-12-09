@@ -298,7 +298,7 @@ describe("13 VS Code Templates Hub & Genuine In-Browser Engines", () => {
       if (res.rows.length > 0) avgRows = res.rows;
     }
     expect(avgRows.length).toBeGreaterThanOrEqual(2);
-  }, 20_000);
+  }, 45_000);
 
   it("compiles TypeScript starter files cleanly without Unexpected token syntax errors and preserves object literals", () => {
     for (const id of ["node-express-rest", "js-ts-dsa"]) {

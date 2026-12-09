@@ -16,10 +16,10 @@ import { Loader2 } from "lucide-react";
 import { RouteHistoryTracker } from "./BackButton";
 import { SessionGuard } from "./SessionGuard";
 
-const MIN_LOADER_DURATION_MS = 120;
-const OVERLAY_DEBOUNCE_MS = 320;
+const MIN_LOADER_DURATION_MS = 50;
+const OVERLAY_DEBOUNCE_MS = 750;
 const SAFETY_TIMEOUT_MS = 5000;
-const EXIT_TRANSITION_MS = 140;
+const EXIT_TRANSITION_MS = 120;
 
 export function shouldResetPendingGatesOnRouteChange(args: {
   nextPathname: string;

@@ -17,7 +17,7 @@ const PRIVACY_SECTIONS = [
     subsections: [
       {
         heading: "Student Account & Verification Information",
-        text: "When you register on RoleLoop, we collect your name, username handle, verified email address, password hash (scrypt salted digest), college/organization label, academic department, graduation year, and optional public GitHub handle.",
+        text: "When you register on RoleLoop, we collect your name, RoleLoop username handle, verified email address, password hash (scrypt salted digest), college/organization label, academic department, and graduation year.",
       },
       {
         heading: "Learning, Code & Workspace Telemetry",

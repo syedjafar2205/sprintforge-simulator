@@ -2,11 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
+import { Building2, CheckCircle2, Clock, KeyRound, Loader2, LogOut, Plus, RotateCcw, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { BackButton } from "../../components/roleloop/BackButton";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
-import { useScreenReady } from "../../components/roleloop/ScreenLoader";
-import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
+import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
+import { Button, Card, Input, Label, Mark } from "../../components/roleloop/ui";
 
 interface AdminInstitutionRow {
   id: string;
@@ -61,7 +61,9 @@ export default function SuperAdminPage() {
   const [adminReady, setAdminReady] = useState(false);
 
   useScreenReady(adminReady, "Verifying Super-Admin console...");
+  const { triggerScreenLoad } = useScreenTransition();
   const [secret, setSecret] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [authErr, setAuthErr] = useState<string | null>(null);
 
   // Per-application editable code & seat overrides
@@ -80,6 +82,8 @@ export default function SuperAdminPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [resetInstId, setResetInstId] = useState<string | null>(null);
   const [resetInstPassword, setResetInstPassword] = useState("");
+  const [confirmRemoveInstId, setConfirmRemoveInstId] = useState<string | null>(null);
+  const [removingInstId, setRemovingInstId] = useState<string | null>(null);
   const [confirmDay1Reset, setConfirmDay1Reset] = useState(false);
   const [resettingDay1, setResettingDay1] = useState(false);
   const [grantEmail, setGrantEmail] = useState("");
@@ -140,19 +144,57 @@ export default function SuperAdminPage() {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (authBusy) return;
     setAuthErr(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "login_superadmin", secret }),
-    });
-    if (!res.ok) {
-      const d = (await res.json()) as { error?: string };
-      setAuthErr(d.error ?? "Invalid Super-Admin key");
-      return;
+    setAuthBusy(true);
+    triggerScreenLoad("Validating Super-Admin secret...");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login_superadmin", secret }),
+      });
+      if (!res.ok) {
+        const d = (await res.json()) as { error?: string };
+        setAuthErr(d.error ?? "Invalid Super-Admin key");
+        return;
+      }
+      setSecret("");
+      await loadOverview();
+    } finally {
+      setAuthBusy(false);
     }
-    setSecret("");
-    await loadOverview();
+  }
+
+  async function handleRemoveInstitution(instId: string, instName: string) {
+    if (removingInstId) return;
+    setRemovingInstId(instId);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "remove_institution",
+          institutionId: instId,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        removedName?: string;
+        overview?: AdminOverview;
+        error?: string;
+      };
+      if (!res.ok) {
+        setNotice(json.error ?? "Failed to remove institution");
+        return;
+      }
+      if (json.overview) setOverview(json.overview);
+      setConfirmRemoveInstId(null);
+      setNotice(`Removed institution: ${json.removedName ?? instName}.`);
+    } finally {
+      setRemovingInstId(null);
+    }
   }
 
   async function handleCreateCollege(e: React.FormEvent) {
@@ -324,30 +366,31 @@ export default function SuperAdminPage() {
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
+        className="sticky top-0 z-40 border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]"
       >
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
-          <Link
-            href="/"
-            className="flex items-center no-underline shrink-0"
-            aria-label="RoleLoop Home"
-          >
-            <RoleLoopBrand size={24} />
-          </Link>
-          <Mark color="coral" className="hidden sm:inline-flex truncate">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Company Super-Admin
-          </Mark>
-        </div>
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {authorized && (
-            <Button size="sm" onClick={() => void handleLogout()} aria-label="Sign Out">
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">Sign Out</span>
-            </Button>
-          )}
-          <ThemeToggle />
+        <div className="max-w-6xl w-full mx-auto flex flex-nowrap items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 h-[56px]">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
+            <Link
+              href="/"
+              className="flex items-center no-underline shrink-0"
+              aria-label="RoleLoop Home"
+            >
+              <RoleLoopBrand size={24} />
+            </Link>
+            <Mark color="coral" className="hidden sm:inline-flex truncate">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Company Super-Admin
+            </Mark>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {authorized && (
+              <Button size="sm" onClick={() => void handleLogout()} aria-label="Sign Out">
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                <span>Sign Out</span>
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -368,6 +411,8 @@ export default function SuperAdminPage() {
             <form onSubmit={handleLogin} className="space-y-3">
               <Input
                 type="password"
+                autoComplete="off"
+                data-lpignore="true"
                 placeholder="Enter Super-Admin secret key..."
                 value={secret}
                 onChange={(e) => setSecret(e.target.value)}
@@ -376,8 +421,15 @@ export default function SuperAdminPage() {
               {authErr && (
                 <p className="text-xs font-bold text-[var(--danger)]">{authErr}</p>
               )}
-              <Button type="submit" variant="primary" className="w-full">
-                Unlock Super-Admin Console
+              <Button type="submit" variant="primary" disabled={authBusy} className="w-full justify-center">
+                {authBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Validating...
+                  </>
+                ) : (
+                  "Unlock Super-Admin Console"
+                )}
               </Button>
             </form>
           </Card>
@@ -571,8 +623,10 @@ export default function SuperAdminPage() {
                   <Label>Admin Password</Label>
                   <Input
                     type="password"
+                    autoComplete="off"
+                    data-lpignore="true"
                     minLength={8}
-                    placeholder="Set institute password"
+                    placeholder="Create password"
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
                     required
@@ -631,7 +685,9 @@ export default function SuperAdminPage() {
                       <div className="flex gap-1.5 pt-1">
                         <Input
                           type="password"
-                          placeholder="New admin password (8+ chars, A1)..."
+                          autoComplete="off"
+                          data-lpignore="true"
+                          placeholder="Enter new password"
                           value={resetInstPassword}
                           onChange={(e) => setResetInstPassword(e.target.value)}
                           className="!h-8 text-xs"
@@ -645,7 +701,7 @@ export default function SuperAdminPage() {
                         </Button>
                       </div>
                     ) : (
-                      <div className="pt-1">
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
                         <Button
                           size="sm"
                           onClick={() => {
@@ -656,6 +712,37 @@ export default function SuperAdminPage() {
                           <KeyRound className="h-3.5 w-3.5" />
                           Reset Admin Password
                         </Button>
+                        {inst.code !== "OPEN-COHORT" &&
+                          (confirmRemoveInstId === inst.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() => setConfirmRemoveInstId(null)}
+                                disabled={removingInstId === inst.id}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="accent"
+                                accentColor="coral"
+                                disabled={removingInstId === inst.id}
+                                onClick={() => void handleRemoveInstitution(inst.id, inst.name)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                {removingInstId === inst.id ? "Removing..." : "Confirm Remove"}
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              size="sm"
+                              onClick={() => setConfirmRemoveInstId(inst.id)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remove
+                            </Button>
+                          ))}
                       </div>
                     )}
                   </Card>

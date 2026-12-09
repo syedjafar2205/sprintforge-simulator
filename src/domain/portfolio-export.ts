@@ -6,6 +6,10 @@ export interface PortfolioBulletInput {
   reliabilityScore: number;
   interviewAverageScore: number | null;
   oaPassedCount?: number;
+  independentSolves?: number;
+  masteredTopicIds?: string[];
+  qualifierAttemptedCount?: number;
+  qualifierQualifiedCount?: number;
   projectName?: string;
   projectDomain?: string;
   techStack?: string[];
@@ -55,10 +59,14 @@ export function buildPortfolioResumeBullets(
   const realDeliverables = input.dailyDeliverables.filter(
     (d) => d.title.trim() && !/^(saturday|sunday)\s+off$/i.test(d.title.trim())
   );
+  const masteredIds = input.masteredTopicIds ?? [];
   const hasRealWork =
     realDeliverables.length > 0 ||
     input.completedSubtasks.length > 0 ||
     (input.oaPassedCount ?? 0) > 0 ||
+    (input.independentSolves ?? 0) > 0 ||
+    masteredIds.length > 0 ||
+    (input.qualifierAttemptedCount ?? 0) > 0 ||
     input.interviewAverageScore !== null;
 
   if (!hasRealWork) {
@@ -126,6 +134,33 @@ export function buildPortfolioResumeBullets(
     );
   }
 
+  if (masteredIds.length > 0) {
+    const trackTags = Array.from(
+      new Set(
+        masteredIds.map((id) => {
+          if (id.startsWith("sql")) return "SQL & Indexing";
+          if (id.startsWith("sd-") || id.startsWith("sys")) return "System Design";
+          if (id.startsWith("algo")) return "Java & DSA";
+          if (id.startsWith("py")) return "Python";
+          if (id.startsWith("js") || id.startsWith("react") || id.startsWith("ts")) return "JS & React";
+          if (id.startsWith("be") || id.startsWith("api")) return "Backend APIs";
+          if (id.startsWith("qa") || id.startsWith("sec")) return "QA & Security";
+          if (id.startsWith("dev") || id.startsWith("git")) return "Git & DevOps";
+          return "Core Engineering";
+        })
+      )
+    ).slice(0, 4);
+    bullets.push(
+      `Mastered ${masteredIds.length} interactive visual engineering lessons (${trackTags.join(", ")}) with hands-on sandbox execution.`
+    );
+  }
+
+  if ((input.qualifierAttemptedCount ?? 0) > 0) {
+    bullets.push(
+      `Completed ${input.qualifierAttemptedCount} placement Qualifier mock exam(s) (${input.qualifierQualifiedCount ?? 0} qualified) across aptitude, SQL, and coding traps.`
+    );
+  }
+
   if (input.interviewAverageScore !== null) {
     bullets.push(
       `Achieved ${input.interviewAverageScore}% average score across structured technical and architectural STAR design reviews.`
@@ -133,4 +168,73 @@ export function buildPortfolioResumeBullets(
   }
 
   return bullets;
+}
+
+export interface AtsScoreBreakdown {
+  totalPoints: number;
+  learningsPoints: number;
+  deliveryPoints: number;
+  codingPoints: number;
+  assessmentPoints: number;
+  tierLabel: string;
+  masteredLessonsCount: number;
+}
+
+export function computeVerifiedAtsScore(input: {
+  masteredTopicIds?: string[];
+  dailyDeliverablesCount: number;
+  completedSubtasksCount: number;
+  rolesCoveredCount: number;
+  qualityPassed?: boolean;
+  oaPassedCount?: number;
+  independentSolves?: number;
+  interviewAverageScore?: number | null;
+  qualifierAttemptedCount?: number;
+  qualifierQualifiedCount?: number;
+}): AtsScoreBreakdown {
+  const mastered = input.masteredTopicIds ?? [];
+  const trackPrefixes = new Set(mastered.map((id) => id.split(/[-_]/)[0] || "core"));
+  const learningsPoints = Math.min(
+    25,
+    mastered.length * 2 + (trackPrefixes.size >= 3 ? 5 : 0)
+  );
+  const deliveryPoints = Math.min(
+    35,
+    input.dailyDeliverablesCount * 4 +
+      input.completedSubtasksCount * 5 +
+      (input.qualityPassed ? 8 : 0) +
+      (input.rolesCoveredCount >= 3 ? 5 : 0)
+  );
+  const codingPoints = Math.min(
+    20,
+    (input.oaPassedCount ?? 0) * 4 + (input.independentSolves ?? 0) * 2
+  );
+  const assessmentPoints = Math.min(
+    20,
+    Math.round(((input.interviewAverageScore ?? 0) / 100) * 12) +
+      (input.qualifierQualifiedCount ?? 0) * 4 +
+      ((input.qualifierAttemptedCount ?? 0) > 0 ? 4 : 0)
+  );
+  const totalPoints = Math.min(
+    100,
+    learningsPoints + deliveryPoints + codingPoints + assessmentPoints
+  );
+  const tierLabel =
+    totalPoints >= 80
+      ? "Interview Ready"
+      : totalPoints >= 50
+        ? "Strong Builder"
+        : totalPoints >= 20
+          ? "Rising Apprentice"
+          : "Getting Started";
+
+  return {
+    totalPoints,
+    learningsPoints,
+    deliveryPoints,
+    codingPoints,
+    assessmentPoints,
+    tierLabel,
+    masteredLessonsCount: mastered.length,
+  };
 }

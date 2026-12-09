@@ -14,9 +14,12 @@ import {
   activateStudentFreeTrial,
   activateStudentProSubscription,
   bulkRegisterStudentsFromCsv,
+  createCommercialInstitution,
   getStudentPlanContext,
   grantProAccessByEmail,
+  listInstitutions,
   registerStudent,
+  removeInstitutionByAdmin,
   resetStoreForTests,
   submitStudentDailyTask,
   switchSandboxRole,
@@ -226,13 +229,11 @@ describe("Pricing Plans, Billing Gate, 5-Day Trial Lock & Razorpay Pro Activatio
     expect(s1Status.canUseStarterVisualTrack).toBe(true);
     expect(s1Status.canUseVisualHub).toBe(false);
 
-    // Without Campus Event code, s2 on the same Wi-Fi IP is blocked
-    expect(() => activateStudentFreeTrial(s2.user.id, sharedWifiIp)).toThrow(/IP address/i);
-
-    // With an active Campus Event / Demo Code (e.g. VIT-2026), s2 activates cleanly on the same IP!
-    const exempted = activateStudentFreeTrial(s2.user.id, sharedWifiIp, "VIT-2026");
-    expect(exempted.planSelectionPending).toBe(false);
-    expect(getUserPlanStatus(exempted).canUseStarterVisualTrack).toBe(true);
+    // Multiple free accounts on the same IP activate cleanly with zero IP restriction
+    activateStudentFreeTrial(s2.user.id, sharedWifiIp);
+    const s2Status = getUserPlanStatus(s2.user);
+    expect(s2Status.canUseStarterVisualTrack).toBe(true);
+    expect(s2.user.planSelectionPending).toBe(false);
 
     // GitHub-optional 2-column CSV bulk upload auto-generates unique RoleLoop usernames
     const csvRes = bulkRegisterStudentsFromCsv(
@@ -272,5 +273,31 @@ describe("Pricing Plans, Billing Gate, 5-Day Trial Lock & Razorpay Pro Activatio
     await expect(
       grantProAccessByEmail({ email: "nobody_registered@gmail.com", durationDays: 30 })
     ).rejects.toThrow(/No registered student/i);
+  });
+
+  it("allows SuperAdmin to remove custom institutions while protecting OPEN-COHORT", () => {
+    resetStoreForTests();
+    const created = createCommercialInstitution({
+      name: "Test Tech College",
+      code: "TTC-2026",
+      adminEmail: "admin@ttc.edu",
+      city: "Pune",
+      seatLimit: 100,
+    });
+    const student = registerStudent({
+      name: "TTC Student",
+      email: "student@ttc.edu",
+      institutionCode: "TTC-2026",
+      password: "Strong@Pass99",
+      emailVerified: true,
+    });
+
+    expect(() => removeInstitutionByAdmin("inst-open-cohort")).toThrow(/Open Cohort/i);
+
+    const res = removeInstitutionByAdmin(created.id);
+    expect(res.removedId).toBe(created.id);
+    expect(res.reassignedStudents).toBeGreaterThanOrEqual(1);
+    expect(listInstitutions().some((i) => i.id === created.id)).toBe(false);
+    expect(student.user.institutionId).toBe("inst-open-cohort");
   });
 });

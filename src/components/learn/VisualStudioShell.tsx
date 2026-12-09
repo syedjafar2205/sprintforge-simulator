@@ -55,7 +55,7 @@ const TRACK_SHORT_LABELS: Record<VisualTrackId, string> = {
   web: "HTML & CSS",
   backend: "Backend APIs",
   js_react: "JS & React",
-  git: "Git & GitHub",
+  git: "Git & Team Repo",
   qa_security: "QA & Security",
   devops: "DevOps",
   ml: "ML",

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { ROLE_CATALOG } from "../../../domain/roles";
 import {
-  checkRateLimit,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import type { RoleId } from "../../../domain/types";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
-  if (!checkRateLimit(`standups-post:${session.id}`, 60, 60_000)) {
+  if (!(await checkDistributedRateLimit(`standups-post:${session.id}`, 60, 60_000))) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }

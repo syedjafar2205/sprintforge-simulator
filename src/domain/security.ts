@@ -93,9 +93,16 @@ export type SessionPrincipalType = "student" | "institute" | "superadmin";
 
 export const DEFAULT_SESSION_TTL_MS = 5 * 60 * 1000; // 5-minute inactivity timeout
 
+export const PASSWORD_POLICY_ERROR =
+  "Password must be at least 8 characters and include 1 letter, 1 uppercase letter, and 1 special character.";
+
 export function isStrongPassword(password: string): boolean {
   if (!password || password.length < 8 || password.length > 128) return false;
-  return /[a-zA-Z]/.test(password) && /[0-9]/.test(password);
+  return (
+    /[a-zA-Z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /[^a-zA-Z0-9\s]/.test(password)
+  );
 }
 
 export function timingSafeSecretEquals(input: string, expected: string): boolean {

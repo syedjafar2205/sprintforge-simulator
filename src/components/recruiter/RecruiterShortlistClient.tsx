@@ -162,7 +162,7 @@ export function RecruiterShortlistClient({
   function handleExportCsv() {
     const headers = [
       "Name",
-      "GitHub Username",
+      "RoleLoop Username",
       "Hiring Stage",
       "Role",
       "Project Progress",

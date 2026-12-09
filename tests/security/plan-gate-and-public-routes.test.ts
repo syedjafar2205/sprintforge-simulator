@@ -479,9 +479,10 @@ describe("Strict Plan Gates, Zero Seeded Students, Edge Middleware, Email Provid
     const status2Json = (await status2.json()) as {
       planStatus: { ipTrialExceeded?: boolean; eligibleForFreeTrial: boolean };
     };
-    expect(status2Json.planStatus.ipTrialExceeded).toBe(true);
-    expect(status2Json.planStatus.eligibleForFreeTrial).toBe(false);
+    expect(status2Json.planStatus.ipTrialExceeded).toBeUndefined();
+    expect(status2Json.planStatus.eligibleForFreeTrial).toBe(true);
 
+    // Second student on same IP activates Free Starter seamlessly (no IP restriction), while Project 2 remains gated
     const claim2 = await postPricing(
       new Request("http://localhost/api/pricing", {
         method: "POST",
@@ -493,10 +494,7 @@ describe("Strict Plan Gates, Zero Seeded Students, Edge Middleware, Email Provid
         body: JSON.stringify({ action: "activate_free_trial" }),
       })
     );
-    expect(claim2.status).toBe(403);
-    const claim2Json = (await claim2.json()) as { code?: string; error?: string };
-    expect(claim2Json.code).toBe("IP_TRIAL_EXCEEDED");
-    expect(claim2Json.error).toContain("IP address");
+    expect(claim2.status).toBe(200);
 
     const daily1 = await getDaily(
       new Request("http://localhost/api/daily", { headers: { cookie: cookie1 } })

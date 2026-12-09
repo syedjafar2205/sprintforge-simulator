@@ -361,7 +361,7 @@ export function QualityGatePanel({
                         onClick={() => onOpenFileInIde(issue.filePath)}
                         className="!h-7 text-[11px]"
                       >
-                        Fix in VS Code &rarr;
+                        Fix in RoleLoop Studio &rarr;
                       </Button>
                     )}
                   </div>

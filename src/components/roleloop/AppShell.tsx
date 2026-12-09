@@ -363,10 +363,38 @@ export function AppShell({
         .catch(() => {});
     }
 
+    const nowMs = Date.now();
+    try {
+      const cachedRaw = window.sessionStorage.getItem("roleloop_notifs_cache");
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as { ts: number; items: AppNotification[] };
+        if (nowMs - parsed.ts < 15_000) {
+          setNotifications(parsed.items ?? []);
+          return () => {
+            cancelled = true;
+            window.removeEventListener(SESSION_AUTH_EVENT, syncSavedUser);
+          };
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     void fetch("/api/notifications", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { notifications?: AppNotification[] } | null) => {
-        if (!cancelled && d) setNotifications(d.notifications ?? []);
+        if (!cancelled && d) {
+          const items = d.notifications ?? [];
+          setNotifications(items);
+          try {
+            window.sessionStorage.setItem(
+              "roleloop_notifs_cache",
+              JSON.stringify({ ts: Date.now(), items })
+            );
+          } catch {
+            // ignore storage errors
+          }
+        }
       })
       .catch(() => {});
     return () => {
@@ -580,7 +608,7 @@ export function AppShell({
                   if (targetPath !== pathname) {
                     setNavigating(true);
                     triggerScreenLoad();
-                    setTimeout(() => setNavigating(false), 1800);
+                    setTimeout(() => setNavigating(false), 600);
                   }
                 }}
               />

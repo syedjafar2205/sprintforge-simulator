@@ -281,7 +281,7 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
           department: "CSE",
           graduationYear: 2027,
           githubUsername: "hybrid_google_27",
-          password: "RoleLoop123",
+          password: "RoleLoop@123",
           skillLevel: "zero",
         },
         gCookie
@@ -295,7 +295,7 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
       jsonReq("http://localhost/api/auth", {
         action: "login_student",
         email: gUser.email,
-        password: "RoleLoop123",
+        password: "RoleLoop@123",
       })
     );
     expect(passLoginRes.status).toBe(200);

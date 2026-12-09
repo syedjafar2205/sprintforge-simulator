@@ -39,6 +39,10 @@ export default async function PortfolioPage({
         reliabilityScore: portfolio.reliabilityScore,
         interviewAverageScore: portfolio.interviewAverageScore,
         oaPassedCount: portfolio.oaPassedCount,
+        independentSolves: portfolio.interviewBankStats.independentSolves,
+        masteredTopicIds: portfolio.masteredTopicIds,
+        qualifierAttemptedCount: portfolio.qualifierAttemptedCount,
+        qualifierQualifiedCount: portfolio.qualifierQualifiedCount,
         projectName: projectSpec?.name,
         projectDomain: projectSpec?.domain,
         techStack: projectSpec?.techStack,
@@ -181,6 +185,7 @@ export default async function PortfolioPage({
           independentSolves={portfolio.interviewBankStats.independentSolves}
           guidedPracticeSolves={portfolio.interviewBankStats.guidedPracticeSolves}
           totalBankQuestions={portfolio.interviewBankStats.totalQuestions}
+          atsScore={portfolio.atsScore}
           projectTitle={projectSpec?.name}
           projectDomain={projectSpec?.domain}
           techStack={projectSpec?.techStack}

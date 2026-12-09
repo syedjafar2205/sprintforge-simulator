@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import {
-  checkRateLimit,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
 } from "../../../../domain/security";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import { executeSandboxSql } from "../../../../domain/sql-sandbox";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
-  if (!checkRateLimit(`sql:${session.id}`, 120, 60_000)) {
+  if (!(await checkDistributedRateLimit(`sql:${session.id}`, 120, 60_000))) {
     return NextResponse.json(
       { ok: false, error: "Rate limit exceeded. Please wait a moment." },
       { status: 429 }

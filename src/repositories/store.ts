@@ -4,6 +4,7 @@ import path from "path";
 import {
   DB_EPOCH_VERSION,
   countStudentsByInstitutionFromPostgres,
+  deleteInstitutionFromPostgres,
   deleteNormalizedMembership,
   flushPgWrites,
   hasAnySeededPostgresState,
@@ -45,6 +46,9 @@ import {
   type ScopedGroupBundle,
 } from "./pg-adapter";
 import {
+  computeVerifiedAtsScore,
+} from "../domain/portfolio-export";
+import {
   clearFailedLogins,
   decryptAtRest,
   encryptAtRest,
@@ -54,6 +58,7 @@ import {
   isSafeHttpsUrl,
   isStrongPassword,
   isValidEmailAddress,
+  PASSWORD_POLICY_ERROR,
   recordFailedLogin,
   sanitizeText,
   verifyPassword,
@@ -3508,6 +3513,33 @@ function buildSamplePriyaStrictPortfolio(state: StoreState) {
       totalQuestions: INTERVIEW_BANK_60.length,
     },
     latestQualityReport: sampleQualityReport,
+    masteredTopicIds: [
+      "sql-01-select",
+      "sql-04-indexes",
+      "java-01-arrays",
+      "sd-01-caching",
+      "be-01-rest",
+    ],
+    qualifierAttemptedCount: 2,
+    qualifierQualifiedCount: 2,
+    atsScore: computeVerifiedAtsScore({
+      masteredTopicIds: [
+        "sql-01-select",
+        "sql-04-indexes",
+        "java-01-arrays",
+        "sd-01-caching",
+        "be-01-rest",
+      ],
+      dailyDeliverablesCount: sampleDailyDeliverables.length,
+      completedSubtasksCount: sampleSubtasks.length,
+      rolesCoveredCount: 4,
+      qualityPassed: true,
+      oaPassedCount: 6,
+      independentSolves: 18,
+      interviewAverageScore: 94,
+      qualifierAttemptedCount: 2,
+      qualifierQualifiedCount: 2,
+    }),
     reliabilityScore: 98,
     verificationHash: "PROOF-PRIYA98VIT",
   };
@@ -3610,6 +3642,25 @@ export function getPortfolioByUsername(githubUsername: string) {
   delete (publicUser as Partial<User>).passwordHash;
   publicUser.email = "";
 
+  const toolWs = state.toolWorkspaces?.[user.id];
+  const masteredTopicIds = toolWs?.masteredTopicIds ?? [];
+  const qualifierAttempts = Object.values(toolWs?.qualifierAttempts ?? {});
+  const qualifierAttemptedCount = qualifierAttempts.length;
+  const qualifierQualifiedCount = qualifierAttempts.filter((a) => a.qualified).length;
+  const latestQualityReport = toolWs?.latestQualityReport ?? null;
+  const atsScore = computeVerifiedAtsScore({
+    masteredTopicIds,
+    dailyDeliverablesCount: dailyDeliverables.length,
+    completedSubtasksCount: completedSubtasks.length,
+    rolesCoveredCount: prog ? Math.min(14, Math.max(1, prog.projectNumber)) : 1,
+    qualityPassed: latestQualityReport?.status === "Passed",
+    oaPassedCount,
+    independentSolves: interviewBankStats.independentSolves,
+    interviewAverageScore,
+    qualifierAttemptedCount,
+    qualifierQualifiedCount,
+  });
+
   return {
     user: publicUser,
     groups,
@@ -3628,7 +3679,11 @@ export function getPortfolioByUsername(githubUsername: string) {
     interviewAverageScore,
     oaPassedCount,
     interviewBankStats,
-    latestQualityReport: state.toolWorkspaces?.[user.id]?.latestQualityReport ?? null,
+    latestQualityReport,
+    masteredTopicIds,
+    qualifierAttemptedCount,
+    qualifierQualifiedCount,
+    atsScore,
     reliabilityScore,
     verificationHash,
   };
@@ -3787,26 +3842,14 @@ export async function hydrateTrialIpsFromPostgres(): Promise<void> {
   }
 }
 
-export function hasIpClaimedFreeTrial(clientIp?: string): boolean {
-  if (!clientIp) return false;
-  const state = getState();
-  const ipHash = hashClientIp(clientIp);
-  return (state.trialClaimedIps ?? []).includes(ipHash);
+export function hasIpClaimedFreeTrial(_clientIp?: string): boolean {
+  return false;
 }
 
-export function getStudentPlanContext(userId?: string, clientIp?: string) {
+export function getStudentPlanContext(userId?: string, _clientIp?: string) {
   const state = getState();
   const user = userId ? state.users.find((u) => u.id === userId) ?? null : null;
   const planStatus = { ...getUserPlanStatus(user) };
-  if (
-    clientIp &&
-    hasIpClaimedFreeTrial(clientIp) &&
-    !planStatus.hasProAccess &&
-    !planStatus.freeTrialUsed
-  ) {
-    planStatus.eligibleForFreeTrial = false;
-    planStatus.ipTrialExceeded = true;
-  }
   return {
     authenticated: Boolean(user),
     planStatus,
@@ -3897,11 +3940,6 @@ export function activateStudentFreeTrial(
       `Campus Event Code "${trimmedCampusCode}" was not recognized. Ask your coordinator or leave blank.`
     );
   }
-  if (!campusExempt && clientIp && hasIpClaimedFreeTrial(clientIp)) {
-    throw new Error(
-      "Free trial limit exceeded for your IP address. No more free accounts are available — please purchase RoleLoop Pro (₹199/mo)."
-    );
-  }
 
   const nowIso = new Date().toISOString();
   user.planTier = "free_trial";
@@ -3911,17 +3949,6 @@ export function activateStudentFreeTrial(
   user.trialEndsAt = new Date(
     Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000
   ).toISOString();
-
-  if (!campusExempt && clientIp) {
-    const ipHash = hashClientIp(clientIp);
-    const prevIps = state.trialClaimedIps ?? [];
-    if (!prevIps.includes(ipHash)) {
-      state.trialClaimedIps = [...prevIps.slice(-4999), ipHash];
-      if (process.env.DATABASE_URL && !IS_TEST) {
-        trackPgWrite(upsertTrialClaimedIpsToPostgres(state.trialClaimedIps));
-      }
-    }
-  }
 
   if (process.env.DATABASE_URL && !IS_TEST) {
     trackPgWrite(upsertNormalizedUser(user));
@@ -4749,9 +4776,7 @@ export function completeStudentOnboarding(
 
   if (input.password && input.password.trim() && !user.passwordHash) {
     if (!isStrongPassword(input.password)) {
-      throw new Error(
-        "Password must be at least 8 characters and include a letter and a number."
-      );
+      throw new Error(PASSWORD_POLICY_ERROR);
     }
     user.passwordHash = hashPassword(input.password);
   }
@@ -4997,5 +5022,50 @@ export async function grantProAccessByEmail(input: {
     durationDays: days,
     proActivatedAt,
     proExpiresAt,
+  };
+}
+
+export function removeInstitutionByAdmin(institutionId: string): {
+  removedId: string;
+  removedName: string;
+  removedCode: string;
+  reassignedStudents: number;
+} {
+  const state = getState();
+  const cleanId = institutionId.trim();
+  if (cleanId === "inst-open-cohort" || cleanId.toUpperCase() === "OPEN-COHORT") {
+    throw new Error("Open Cohort cannot be removed because individual students depend on it.");
+  }
+  const inst = state.institutions.find((i) => i.id === cleanId);
+  if (!inst) {
+    throw new Error("Institution not found.");
+  }
+  if (inst.id === "inst-open-cohort" || inst.code.toUpperCase() === "OPEN-COHORT") {
+    throw new Error("Open Cohort cannot be removed because individual students depend on it.");
+  }
+
+  ensureOpenCohortInstitution(state);
+  let reassignedStudents = 0;
+  for (const user of state.users) {
+    if (user.userType === "student" && user.institutionId === inst.id) {
+      user.institutionId = "inst-open-cohort";
+      reassignedStudents += 1;
+      if (process.env.DATABASE_URL && !IS_TEST) {
+        trackPgWrite(upsertNormalizedUser(user));
+      }
+    }
+  }
+
+  state.institutions = state.institutions.filter((i) => i.id !== inst.id);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(deleteInstitutionFromPostgres(inst.id));
+  }
+  persistStateIfLocal(state);
+
+  return {
+    removedId: inst.id,
+    removedName: inst.name,
+    removedCode: inst.code,
+    reassignedStudents,
   };
 }

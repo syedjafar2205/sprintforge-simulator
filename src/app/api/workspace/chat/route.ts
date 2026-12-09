@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { buildAiTeamChatReplies } from "../../../../domain/ai-teammates";
 import {
-  checkRateLimit,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   ensurePostgresSeededOnce,
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
-  if (!checkRateLimit(`chat-post:${session.id}`, 60, 60_000)) {
+  if (!(await checkDistributedRateLimit(`chat-post:${session.id}`, 60, 60_000))) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }
@@ -88,6 +89,8 @@ export async function POST(request: Request) {
       channelKey?: string;
       text?: string;
       autoReplyType?: "review" | "qa" | "blocker";
+      taskTitle?: string;
+      includeBotReply?: boolean;
     }>(request, 32_768);
     if (!parsedReq.ok) {
       return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
@@ -110,37 +113,32 @@ export async function POST(request: Request) {
       text,
     });
 
+    const shouldBotReply =
+      Boolean(body.autoReplyType) || body.includeBotReply !== false;
     let replyMsg = null;
-    if (body.autoReplyType === "review") {
-      replyMsg = postSquadMessage({
-        channelKey: channel,
-        userId: "bot-lead",
-        senderName: "Arjun · Senior Tech Lead",
-        roleBadge: "LEAD",
-        badgeColor: "blue",
-        text: `Reviewed! Ensure your edge-case guard handles null/0 inputs cleanly and include Expected vs Actual proof in Task 3.`,
-        isAutoReply: true,
+    if (shouldBotReply) {
+      const botReplies = buildAiTeamChatReplies({
+        text,
+        autoReplyType: body.autoReplyType,
+        projectName: ws.projectTrack.name,
+        roleName: ws.roleDef.name,
+        taskTitle: sanitizeText(
+          body.taskTitle ?? ws.dailyState.todayTask?.title ?? ws.projectTrack.name,
+          120
+        ),
+        calendarDay: ws.dailyState.currentCalendarDay,
       });
-    } else if (body.autoReplyType === "qa") {
-      replyMsg = postSquadMessage({
-        channelKey: channel,
-        userId: "bot-qa",
-        senderName: "Meera · QA Engineer",
-        roleBadge: "QA",
-        badgeColor: "coral",
-        text: `Verified boundary suite for ${ws.projectTrack.name}: confirm HTTP 400 / disabled UI state appears on invalid inputs.`,
-        isAutoReply: true,
-      });
-    } else if (body.autoReplyType === "blocker") {
-      replyMsg = postSquadMessage({
-        channelKey: channel,
-        userId: "bot-pm",
-        senderName: "Priya · Product Manager",
-        roleBadge: "PM",
-        badgeColor: "yellow",
-        text: `Thanks for flagging early! Review your Role Tools tab for the spec and document the tradeoff in your STAR reflection.`,
-        isAutoReply: true,
-      });
+      for (const r of botReplies) {
+        replyMsg = postSquadMessage({
+          channelKey: channel,
+          userId: r.userId,
+          senderName: r.senderName,
+          roleBadge: r.roleBadge,
+          badgeColor: r.badgeColor,
+          text: r.text,
+          isAutoReply: true,
+        });
+      }
     }
 
     await flushPendingPgWrites();

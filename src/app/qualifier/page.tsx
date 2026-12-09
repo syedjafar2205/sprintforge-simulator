@@ -248,11 +248,11 @@ export default function QualifierTestPage() {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Mark color="mint">Placement Readiness Series</Mark>
-                  <Mark color="yellow">10 Mocks · 300 Real MNC Qs</Mark>
+                  <Mark color="yellow">10 Mocks · 300 Placement Qs</Mark>
                 </div>
                 <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
                   <ClipboardCheck className="h-5 w-5 shrink-0" />
-                  Qualifier Test — Indian IT MNC Placement Mocks
+                  Qualifier Test — Campus &amp; Industry Placement Mocks
                 </h1>
                 <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl">
                   Real campus qualifier pattern: <strong>30 MCQs per test</strong> (
@@ -289,7 +289,7 @@ export default function QualifierTestPage() {
                   {selectedWeek === weekInfo.currentWeek ? " (Live Now)" : " (Archive)"}
                 </span>
                 <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
-                  · Fresh 300 MNC Qs every Monday 04:00 AM IST (Next in {weekInfo.countdownLabel})
+                  · Fresh 300 Placement Qs every Monday 04:00 AM IST (Next in {weekInfo.countdownLabel})
                 </span>
               </div>
 

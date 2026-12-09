@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button, Card, Input, Label, Mark } from "../roleloop/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
+import type { AtsScoreBreakdown } from "../../domain/portfolio-export";
 import type { RoleId } from "../../domain/types";
 
 export interface PortfolioDeliverableItem {
@@ -68,6 +69,7 @@ export interface PortfolioInteractiveHubProps {
   independentSolves: number;
   guidedPracticeSolves: number;
   totalBankQuestions: number;
+  atsScore?: AtsScoreBreakdown;
   projectTitle?: string;
   projectDomain?: string;
   techStack?: string[];
@@ -177,6 +179,7 @@ export function PortfolioInteractiveHub({
   independentSolves,
   guidedPracticeSolves,
   totalBankQuestions,
+  atsScore,
   projectTitle,
   projectDomain,
   techStack,
@@ -241,10 +244,48 @@ export function PortfolioInteractiveHub({
 
   const totalDeliverableCount = dailyDeliverables.length + completedSubtasks.length;
   const hasRealActivity =
-    totalDeliverableCount > 0 || oaPassedCount > 0 || interviewScores.length > 0 || independentSolves > 0;
+    totalDeliverableCount > 0 ||
+    oaPassedCount > 0 ||
+    interviewScores.length > 0 ||
+    independentSolves > 0 ||
+    (atsScore?.masteredLessonsCount ?? 0) > 0;
 
   return (
     <div className="space-y-4">
+      {atsScore && (
+        <Card className="p-4 border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-sm)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <Label className="!text-[10px]">RoleLoop Verified ATS Score</Label>
+              <p className="headline text-xl sm:text-2xl mt-0.5">
+                {atsScore.totalPoints} <span className="text-xs font-bold text-[var(--ink-2)]">/ 100 pts</span>
+              </p>
+            </div>
+            <Mark color={atsScore.totalPoints >= 50 ? "acid" : "yellow"}>
+              {atsScore.tierLabel} · {atsScore.masteredLessonsCount} Visual Lessons Mastered
+            </Mark>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-2">
+              <p className="font-mono text-[9.5px] font-bold uppercase text-[var(--ink-3)]">Learnings</p>
+              <p className="font-extrabold text-[var(--ink)]">{atsScore.learningsPoints} / 25 pts</p>
+            </div>
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-2">
+              <p className="font-mono text-[9.5px] font-bold uppercase text-[var(--ink-3)]">Shipping &amp; CI</p>
+              <p className="font-extrabold text-[var(--ink)]">{atsScore.deliveryPoints} / 35 pts</p>
+            </div>
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-2">
+              <p className="font-mono text-[9.5px] font-bold uppercase text-[var(--ink-3)]">Coding &amp; OA</p>
+              <p className="font-extrabold text-[var(--ink)]">{atsScore.codingPoints} / 20 pts</p>
+            </div>
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-2">
+              <p className="font-mono text-[9.5px] font-bold uppercase text-[var(--ink-3)]">Mocks &amp; Interviews</p>
+              <p className="font-extrabold text-[var(--ink)]">{atsScore.assessmentPoints} / 20 pts</p>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* Themed RoleLoop Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--blue)] bg-[var(--blue)]/14 shadow-[var(--sh-sm)]">

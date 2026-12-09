@@ -869,7 +869,9 @@ export default function InstituteDashboardPage() {
                     <div className="flex gap-1.5">
                       <Input
                         type="password"
-                        placeholder="New password (8+ chars, A1)..."
+                        autoComplete="off"
+                        data-lpignore="true"
+                        placeholder="Enter new password"
                         value={resetPasswordText}
                         onChange={(e) => setResetPasswordText(e.target.value)}
                         className="!h-8 text-xs"

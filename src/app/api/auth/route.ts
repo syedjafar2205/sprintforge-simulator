@@ -13,6 +13,7 @@ import {
   isHttpsRequest,
   isStrongPassword,
   isValidEmailAddress,
+  PASSWORD_POLICY_ERROR,
   parseBoundedJson,
   PER_ACCOUNT_AUTH_LIMIT,
   readVerifiedSessionFromRequest,
@@ -104,7 +105,7 @@ export async function GET(request: Request) {
 
   if (session.type === "student") {
     let user = await hydrateUserByIdFromPostgres(session.id);
-    if (!user) {
+    if (!user && !process.env.DATABASE_URL) {
       await hydrateStoreFromPostgres();
       user = listUsers().find((u) => u.id === session.id) ?? null;
     }
@@ -129,7 +130,7 @@ export async function GET(request: Request) {
 
   if (session.type === "institute") {
     let institution = await hydrateInstitutionOnlyFromPostgres(session.id);
-    if (!institution) {
+    if (!institution && !process.env.DATABASE_URL) {
       await hydrateStoreFromPostgres();
       institution = listInstitutions().find((i) => i.id === session.id) ?? null;
     }
@@ -392,7 +393,7 @@ export async function POST(request: Request) {
       }
       if (!isStrongPassword(body.newPassword)) {
         return NextResponse.json(
-          { error: "New password must be 8+ characters with a letter and a number." },
+          { error: PASSWORD_POLICY_ERROR },
           { status: 400 }
         );
       }
@@ -495,9 +496,10 @@ export async function POST(request: Request) {
       }
 
       const allowLocalPreview =
-        process.env.NODE_ENV !== "production" ||
-        (process.env.ROLELOOP_E2E_LOCAL_MAILBOX === "1" &&
-          isLocalhostRequest(request));
+        process.env.VERCEL_ENV !== "production" &&
+        (process.env.NODE_ENV !== "production" ||
+          (process.env.ROLELOOP_E2E_LOCAL_MAILBOX === "1" &&
+            isLocalhostRequest(request)));
 
       if (!allowLocalPreview) {
         return NextResponse.json(
@@ -546,8 +548,7 @@ export async function POST(request: Request) {
       if (!body.password || !isStrongPassword(body.password)) {
         return NextResponse.json(
           {
-            error:
-              "Password must be at least 8 characters and contain at least one letter and one number.",
+            error: PASSWORD_POLICY_ERROR,
           },
           { status: 400 }
         );
@@ -755,8 +756,7 @@ export async function POST(request: Request) {
       if (!body.password || !isStrongPassword(body.password)) {
         return NextResponse.json(
           {
-            error:
-              "Admin password must be at least 8 characters and include a letter and a number.",
+            error: PASSWORD_POLICY_ERROR,
           },
           { status: 400 }
         );

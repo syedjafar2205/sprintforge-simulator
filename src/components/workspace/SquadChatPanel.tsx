@@ -73,7 +73,7 @@ export function SquadChatPanel({
       sender: "Meera · QA Engineer",
       role: "QA",
       badgeColor: "coral",
-      text: `I'll verify your ${roleName} deliverable in Postman/UI as soon as you submit today's 4 tasks.`,
+      text: `I'll verify your ${roleName} deliverable in API Sandbox / UI as soon as you submit today's tasks.`,
       time: "10:05 AM",
     },
   ];
@@ -85,7 +85,7 @@ export function SquadChatPanel({
   const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const [askBotOnSend, setAskBotOnSend] = useState(false);
+  const [askBotOnSend, setAskBotOnSend] = useState(true);
 
   async function syncChat() {
     try {
@@ -137,7 +137,13 @@ export function SquadChatPanel({
       const res = await fetch("/api/workspace/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channelKey, text: clean, autoReplyType }),
+        body: JSON.stringify({
+          channelKey,
+          text: clean,
+          autoReplyType,
+          taskTitle,
+          includeBotReply: askBotOnSend,
+        }),
       });
       if (res.ok) {
         const d = (await res.json()) as { messages?: SquadMessage[] };
@@ -251,7 +257,7 @@ export function SquadChatPanel({
           <Input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Message your real squadmates or tag a mentor..."
+            placeholder="Chat with your AI squadmates (@Arjun, @Meera, @Priya) or classmates..."
             className="text-xs"
           />
           <Button type="submit" variant="primary" size="sm" disabled={sending}>
@@ -259,14 +265,30 @@ export function SquadChatPanel({
             Send
           </Button>
         </div>
-        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-2)] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={askBotOnSend}
-            onChange={(e) => setAskBotOnSend(e.target.checked)}
-          />
-          Include automated Senior Tech Lead feedback reply
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-2)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={askBotOnSend}
+              onChange={(e) => setAskBotOnSend(e.target.checked)}
+            />
+            AI squadmates reply live in discussion thread
+          </label>
+          <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
+            {["@Arjun", "@Meera", "@Ananya", "@Priya"].map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() =>
+                  setDraft((prev) => (prev.includes(tag) ? prev : `${tag} ${prev}`.trimStart()))
+                }
+                className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-1.5 py-0.5 font-bold text-[var(--ink-2)] hover:border-[var(--ink)]"
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        </div>
       </form>
     </Card>
   );

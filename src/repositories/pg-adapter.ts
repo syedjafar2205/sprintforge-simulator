@@ -2229,3 +2229,16 @@ export async function checkAndIncrementPgRateLimit(
     return null;
   }
 }
+
+export async function deleteInstitutionFromPostgres(
+  institutionId: string
+): Promise<void> {
+  const pool = getPool();
+  if (!pool || !institutionId) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(`DELETE FROM sf_institutions WHERE id = $1`, [institutionId]);
+  } catch (err) {
+    console.warn("deleteInstitutionFromPostgres skipped:", err);
+  }
+}

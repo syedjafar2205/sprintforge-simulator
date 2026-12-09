@@ -279,7 +279,7 @@ export function SubtaskDrawer({
             <form onSubmit={handleSubmitDeliverable} className="space-y-3">
               {isPrRole && (
                 <div className="space-y-1">
-                  <Label htmlFor="pr-url">GitHub Pull Request URL</Label>
+                  <Label htmlFor="pr-url">RoleLoop Pull Request URL</Label>
                   <Input
                     id="pr-url"
                     value={prUrl}

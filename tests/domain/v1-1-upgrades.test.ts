@@ -7,7 +7,14 @@ import {
 } from "../../src/domain/git-sandbox";
 import { analyzeJdMatch } from "../../src/domain/jd-matcher";
 import { runHiddenUnitTestsAsync } from "../../src/domain/code-runner";
-import { buildPortfolioResumeBullets } from "../../src/domain/portfolio-export";
+import {
+  buildPortfolioResumeBullets,
+  computeVerifiedAtsScore,
+} from "../../src/domain/portfolio-export";
+import {
+  buildAiTeamChatReplies,
+  buildAiTeammateStandups,
+} from "../../src/domain/ai-teammates";
 import {
   PR_BUG_REVIEW_CHALLENGES,
   verifyPrBugFix,
@@ -215,6 +222,58 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
       verificationHash: "PROOF-NONE",
     });
     expect(bullets).toEqual([]);
+
+    const ats = computeVerifiedAtsScore({
+      masteredTopicIds: ["sql-01-select", "java-01-arrays", "sd-01-cache"],
+      dailyDeliverablesCount: 2,
+      completedSubtasksCount: 1,
+      rolesCoveredCount: 3,
+      qualityPassed: true,
+      oaPassedCount: 2,
+      independentSolves: 3,
+      interviewAverageScore: 90,
+      qualifierAttemptedCount: 1,
+      qualifierQualifiedCount: 1,
+    });
+    expect(ats.totalPoints).toBeGreaterThanOrEqual(70);
+    expect(ats.learningsPoints).toBe(11);
+
+    const learningBullets = buildPortfolioResumeBullets({
+      studentName: "Riya",
+      githubUsername: "riya_dev",
+      rolesCoveredCount: 1,
+      currentProjectNumber: 1,
+      reliabilityScore: 0,
+      interviewAverageScore: null,
+      oaPassedCount: 0,
+      masteredTopicIds: ["sql-01-select", "sd-01-cache"],
+      qualifierAttemptedCount: 1,
+      qualifierQualifiedCount: 1,
+      dailyDeliverables: [],
+      completedSubtasks: [],
+      verificationHash: "PROOF-LRN",
+    });
+    expect(learningBullets.some((b) => b.includes("visual engineering lessons"))).toBe(true);
+    expect(learningBullets.some((b) => b.includes("Qualifier"))).toBe(true);
+
+    const standups = buildAiTeammateStandups({
+      projectName: "ShopFast Commerce",
+      projectNumber: 1,
+      sprintNumber: 1,
+      activeRoleId: "backend",
+    });
+    expect(standups.length).toBeGreaterThanOrEqual(3);
+    expect(standups.every((s) => s.roleId !== "backend")).toBe(true);
+
+    const chatReplies = buildAiTeamChatReplies({
+      text: "@Meera please help test 400 validation",
+      projectName: "ShopFast Commerce",
+      roleName: "Backend Developer",
+      taskTitle: "Checkout Validation",
+      calendarDay: 1,
+    });
+    expect(chatReplies).toHaveLength(1);
+    expect(chatReplies[0].roleBadge).toBe("QA");
   });
 
   it("rotates non-repeating Mock Interview question sets and provides visual flow examples", () => {

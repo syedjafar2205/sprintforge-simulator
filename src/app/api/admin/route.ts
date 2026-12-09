@@ -5,6 +5,7 @@ import {
 } from "../../../domain/email";
 import {
   isStrongPassword,
+  PASSWORD_POLICY_ERROR,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
@@ -17,6 +18,7 @@ import {
   grantProAccessByEmail,
   hydrateStoreFromPostgres,
   rejectInstituteApplication,
+  removeInstitutionByAdmin,
   resetAllCustomersToFreshDay1,
   resetInstitutePasswordByAdmin,
 } from "../../../repositories/store";
@@ -49,6 +51,7 @@ export async function POST(request: Request) {
         | "approve_application"
         | "reject_application"
         | "reset_institute_password"
+        | "remove_institution"
         | "reset_all_customers_day1"
         | "grant_pro_access";
       email?: string;
@@ -95,7 +98,7 @@ export async function POST(request: Request) {
     if (body.action === "reset_institute_password") {
       if (!body.institutionId || !body.newPassword || !isStrongPassword(body.newPassword)) {
         return NextResponse.json(
-          { error: "Institution ID and strong password (min 8 chars, letter + number) are required" },
+          { error: PASSWORD_POLICY_ERROR },
           { status: 400 }
         );
       }
@@ -103,6 +106,22 @@ export async function POST(request: Request) {
       await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
+        overview: getSuperAdminOverview(),
+      });
+    }
+
+    if (body.action === "remove_institution") {
+      if (!body.institutionId) {
+        return NextResponse.json(
+          { error: "institutionId is required" },
+          { status: 400 }
+        );
+      }
+      const removed = removeInstitutionByAdmin(body.institutionId);
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ok: true,
+        ...removed,
         overview: getSuperAdminOverview(),
       });
     }

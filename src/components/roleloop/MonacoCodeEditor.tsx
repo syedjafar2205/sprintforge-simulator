@@ -47,7 +47,7 @@ export function MonacoCodeEditor({
   onRun,
   height = 300,
   issues = [],
-  ariaLabel = "VS Code editor",
+  ariaLabel = "RoleLoop code editor",
   forcePlainFallback = false,
 }: {
   id?: string;

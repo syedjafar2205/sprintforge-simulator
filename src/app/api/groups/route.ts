@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { ROLE_CATALOG } from "../../../domain/roles";
 import {
-  checkRateLimit,
   isSafeHttpsUrl,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import type { CareerTrackId, RoleId, User } from "../../../domain/types";
 import { CAREER_TRACKS } from "../../../domain/progression";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
@@ -132,7 +132,7 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
-  if (!checkRateLimit(`groups-post:${session.id}`, 60, 60_000)) {
+  if (!(await checkDistributedRateLimit(`groups-post:${session.id}`, 60, 60_000))) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }
@@ -170,8 +170,14 @@ export async function POST(request: Request) {
 
     if (body.action === "join" && body.groupId) {
       const ok = await hydrateGroupBundleFromPostgres(body.groupId);
-      if (!ok) await hydrateStoreFromPostgres();
-    } else if (body.action === "join_by_invite") {
+      if (!ok && !process.env.DATABASE_URL) await hydrateStoreFromPostgres();
+    } else if (
+      body.action === "join_by_invite" ||
+      body.action === "quick_match" ||
+      body.action === "select_role" ||
+      body.action === "merge_room" ||
+      body.action === "cheer"
+    ) {
       const ok = await hydrateGroupsSummaryFromPostgres();
       if (!ok) await hydrateStoreFromPostgres();
     } else {
@@ -283,7 +289,7 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "join_by_invite") {
-      if (!checkRateLimit(`invite-lookup:${session.id}`, 30, 60_000)) {
+      if (!(await checkDistributedRateLimit(`invite-lookup:${session.id}`, 30, 60_000))) {
         return NextResponse.json(
           { error: "Too many invite lookups. Please wait a minute." },
           { status: 429 }

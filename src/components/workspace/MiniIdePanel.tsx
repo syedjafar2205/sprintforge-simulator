@@ -513,11 +513,11 @@ export function MiniIdePanel({
         ]);
         return;
       }
-      const prUrl = `https://github.com/roleloop/${projectSlug}/pull/143`;
+      const prUrl = `https://roleloop.in/repo/${projectSlug}/pr/143`;
       setTerminalLog((p) => [
         ...p,
         `$ ${raw}`,
-        `remote: Create a pull request for '${branch}' on GitHub:`,
+        `remote: Pull request created for '${branch}' in RoleLoop Repo:`,
         `remote:   ${prUrl}`,
       ]);
       if (onSyncToSubmission) {
@@ -540,7 +540,7 @@ export function MiniIdePanel({
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <FileCode2 className="h-4 w-4 text-[#3794FF] shrink-0" />
           <span className="font-bold text-white whitespace-nowrap">
-            {compactFileTabs ? "Code Input & Runner" : "RoleLoop VS Code Studio"}
+            {compactFileTabs ? "Code Input & Runner" : "RoleLoop Studio"}
           </span>
           {!compactFileTabs && (
             <span className="inline-flex items-center gap-1 rounded bg-[#333] px-2 py-0.5 text-[10px] font-mono text-[#4EC9B0]">
@@ -612,10 +612,10 @@ export function MiniIdePanel({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hidden sm:inline-flex items-center gap-1 rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold no-underline"
-                title="Open heavy project in GitHub Codespaces (Free student quota)"
+                title="Open project in RoleLoop Cloud Workspace"
               >
                 <ExternalLink className="h-3 w-3" />
-                Codespaces
+                Cloud Studio
               </a>
             </>
           )}

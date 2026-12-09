@@ -397,9 +397,9 @@ export function LineCodeCard({
                 onLineHover ? "cursor-pointer" : ""
               } ${
                 isDirectlyHovered
-                  ? "bg-[#3554f5]/35 border-l-4 border-[#7cdbe4] text-white font-semibold"
+                  ? "bg-[#3554f5]/35 border-l-4 border-[#7cdbe4] text-white"
                   : isLinkedHover
-                    ? "bg-[#3554f5]/25 border-l-4 border-[#fadd7c] text-white font-semibold"
+                    ? "bg-[#3554f5]/25 border-l-4 border-[#fadd7c] text-white"
                     : isActive
                       ? "bg-[#e8694e]/22 border-l-4 border-[#e8694e] text-[#fff7e6] font-semibold"
                       : "border-l-4 border-transparent text-[#d6d1c6] hover:bg-white/[0.04]"
@@ -1491,9 +1491,9 @@ export function AlgoCanvasEngine({
                     onMouseEnter={() => row.itemId && scheduleHoverItem(row.itemId)}
                     onMouseLeave={() => row.itemId && scheduleHoverItem(null)}
                     onClick={() => row.itemId && toggleItemSelection(row.itemId)}
-                    className={`flex items-center justify-between gap-2 rounded-[var(--r-sm)] border px-2 py-1 text-left font-mono text-[10.5px] transition-all ${
+                    className={`flex items-center justify-between gap-2 rounded-[var(--r-sm)] border px-2 py-1 text-left font-mono text-[10.5px] transition-colors ${
                       isRowActive
-                        ? "border-[#2645e8] bg-[#2645e8]/15 text-[var(--ink)] shadow-[var(--sh-sm)]"
+                        ? "border-[#2645e8] bg-[#2645e8]/15 text-[var(--ink)]"
                         : row.tone === "match"
                           ? "border-[var(--ink)]/40 bg-[var(--acid)]/35 text-[var(--ink)] hover:border-[var(--ink)]"
                           : row.tone === "active"
@@ -1501,7 +1501,7 @@ export function AlgoCanvasEngine({
                             : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0 pointer-events-none">
                       <span className="rounded bg-[var(--ink)] px-1.5 py-0.5 text-[9.5px] font-black text-[var(--surface)] shrink-0 tabular-nums">
                         {row.badge}
                       </span>

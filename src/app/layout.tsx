@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import React, { Suspense } from "react";
 import { ScreenLoaderProvider } from "../components/roleloop/ScreenLoader";
+import { PwaInstallPrompt } from "../components/roleloop/PwaInstallPrompt";
 import GlobalLoading from "./loading";
 import "./globals.css";
 
@@ -35,6 +36,11 @@ export const metadata: Metadata = {
     apple: "/apple-icon",
   },
   manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "RoleLoop",
+  },
   alternates: {
     canonical: "https://www.roleloop.in/",
   },
@@ -90,6 +96,7 @@ export default function RootLayout({
         <Suspense fallback={<GlobalLoading />}>
           <ScreenLoaderProvider>{children}</ScreenLoaderProvider>
         </Suspense>
+        <PwaInstallPrompt />
       </body>
     </html>
   );

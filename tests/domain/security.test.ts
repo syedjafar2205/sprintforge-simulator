@@ -110,7 +110,9 @@ describe("Application security hardening", () => {
   it("enforces strong passwords and constant-time secret comparison", () => {
     expect(isStrongPassword("short1")).toBe(false);
     expect(isStrongPassword("alllettersonly")).toBe(false);
-    expect(isStrongPassword("StrongPass99")).toBe(true);
+    expect(isStrongPassword("StrongPass99")).toBe(false);
+    expect(isStrongPassword("lower@case1")).toBe(false);
+    expect(isStrongPassword("Strong@Pass99")).toBe(true);
 
     expect(timingSafeSecretEquals("my-admin-key", "my-admin-key")).toBe(true);
     expect(timingSafeSecretEquals("my-admin-key", "wrong-key")).toBe(false);

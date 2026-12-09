@@ -517,7 +517,10 @@ export default function OnboardingPage() {
                 <Input
                   id="onb-password"
                   type="password"
-                  placeholder="Create a RoleLoop password (min 8 chars, 1 letter + 1 number)"
+                  autoComplete="off"
+                  data-lpignore="true"
+                  data-form-type="other"
+                  placeholder="Create password (optional)"
                   value={roleloopPassword}
                   onChange={(e) => setRoleloopPassword(e.target.value)}
                 />

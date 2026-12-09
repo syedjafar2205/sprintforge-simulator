@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   Cpu,
@@ -45,7 +45,7 @@ const DOMAIN_BADGES: Record<AppliedVisualLesson["domainKind"], { label: string; 
   backend: { label: "Backend API Request Flow", color: "orange" },
   js_react: { label: "Browser JS & React Flow", color: "lavender" },
   web: { label: "HTML, CSS & Responsive UI Flow", color: "pink" },
-  git: { label: "Git & GitHub Team Workflow", color: "mint" },
+  git: { label: "Git & Team Repo Workflow", color: "mint" },
   qa_security: { label: "QA Testing & App Security", color: "coral" },
   devops: { label: "Deploy & Server Pipeline", color: "acid" },
   tools: { label: "Engineering Team Flow", color: "yellow" },
@@ -73,6 +73,30 @@ export function AppliedTechCanvasEngine({
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
+  const clearHoverTimerRef = useRef<number | null>(null);
+
+  const scheduleHoverItem = useCallback((nextId: string | null) => {
+    if (clearHoverTimerRef.current !== null) {
+      window.clearTimeout(clearHoverTimerRef.current);
+      clearHoverTimerRef.current = null;
+    }
+    if (nextId !== null) {
+      setHoveredItemId(nextId);
+    } else {
+      clearHoverTimerRef.current = window.setTimeout(() => {
+        setHoveredItemId(null);
+        clearHoverTimerRef.current = null;
+      }, 65);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clearHoverTimerRef.current !== null) {
+        window.clearTimeout(clearHoverTimerRef.current);
+      }
+    };
+  }, []);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
@@ -202,10 +226,8 @@ export function AppliedTechCanvasEngine({
                       <React.Fragment key={`${st.id}-${idx}`}>
                         <button
                           type="button"
-                          onMouseEnter={() => setHoveredItemId(itemId)}
-                          onMouseLeave={() =>
-                            setHoveredItemId((curr) => (curr === itemId ? null : curr))
-                          }
+                          onMouseEnter={() => scheduleHoverItem(itemId)}
+                          onMouseLeave={() => scheduleHoverItem(null)}
                           onClick={() =>
                             setSelectedItemId((p) => (p === itemId ? null : itemId))
                           }
@@ -218,18 +240,18 @@ export function AppliedTechCanvasEngine({
                         >
                           {/* Top Floating Dark Status Pill */}
                           {st.badge && (
-                            <span className="inline-block rounded-md bg-[#242424] text-white px-2.5 py-0.5 font-mono text-[10px] font-black whitespace-nowrap shadow-sm">
+                            <span className="pointer-events-none inline-block rounded-md bg-[#242424] text-white px-2.5 py-0.5 font-mono text-[10px] font-black whitespace-nowrap shadow-sm">
                               {st.badge}
                             </span>
                           )}
 
                           {/* Active-Only Animated SVG Icon */}
-                          <div className="relative z-10 flex items-center justify-center h-10 shrink-0">
+                          <div className="pointer-events-none relative z-10 flex items-center justify-center h-10 shrink-0">
                             <PipelineNodeSvgIcon iconId={iconId} cardTone={st.state} />
                           </div>
 
                           {/* Title & Monospace Subtitle */}
-                          <div className="relative z-10 w-full min-w-0 space-y-1">
+                          <div className="pointer-events-none relative z-10 w-full min-w-0 space-y-1">
                             <p className="text-[12px] font-extrabold leading-snug break-words">
                               {st.label}
                             </p>

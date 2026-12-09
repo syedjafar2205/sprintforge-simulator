@@ -87,13 +87,12 @@ export function PricingPlansSection({
       !effectiveStatus.trialExpired
   );
   const isTrialExpired = Boolean(isSignedInStudent && effectiveStatus?.trialExpired);
-  const isIpExceeded = Boolean(isSignedInStudent && effectiveStatus?.ipTrialExceeded);
+  const isIpExceeded = false;
   const freeTrialDisallowed = Boolean(
     isSignedInStudent &&
       effectiveStatus &&
       (effectiveStatus.freeTrialUsed ||
         effectiveStatus.trialExpired ||
-        effectiveStatus.ipTrialExceeded ||
         !effectiveStatus.eligibleForFreeTrial)
   );
 
@@ -380,9 +379,7 @@ export function PricingPlansSection({
                 ? "Trial Expired"
                 : isTrialActive
                   ? `${effectiveStatus?.trialDaysLeft ?? 5}d Left`
-                  : isIpExceeded
-                    ? "IP Limit Reached"
-                    : freePlan.pill}
+                  : freePlan.pill}
             </span>
           </div>
 
@@ -608,7 +605,7 @@ export function PricingPlansSection({
                   <CreditCard className="h-3.5 w-3.5" />
                   {razorpayConfigured
                     ? "Instant activation via Razorpay (UPI, Card, NetBanking)"
-                    : "Razorpay keys pending in Vercel Environment Variables"}
+                    : "Payment checkout pending server gateway setup"}
                 </p>
                 {!isSignedInStudent && (
                   <Label className="block text-center !text-[10px] text-[var(--ink-3)]">

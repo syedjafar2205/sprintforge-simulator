@@ -1434,6 +1434,9 @@ function StrictRoleDailyWorkspaceContent() {
           <StandupPanel
             groupId={activeGroupId}
             groupName={data.activeGroupName ?? "Your Team"}
+            projectName={projectTrack.name}
+            projectNumber={progress.projectNumber}
+            sprintNumber={progress.sprintNumber}
             sprintId={activeSprintId}
             standups={standups}
             users={squadUsers}

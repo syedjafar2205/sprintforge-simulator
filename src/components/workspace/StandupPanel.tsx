@@ -7,12 +7,16 @@ import {
   startVisibilityAwarePoll,
   WORKSPACE_POLL_INTERVAL_MS,
 } from "../../lib/visibility-polling";
+import { buildAiTeammateStandups } from "../../domain/ai-teammates";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId, Standup, User } from "../../domain/types";
 
 interface StandupPanelProps {
   groupId?: string;
   groupName?: string;
+  projectName?: string;
+  projectNumber?: number;
+  sprintNumber?: number;
   sprintId: string;
   standups: Standup[];
   users: User[];
@@ -24,6 +28,9 @@ interface StandupPanelProps {
 export function StandupPanel({
   groupId = "group-alpha",
   groupName = "Your Team",
+  projectName = "Active Project",
+  projectNumber = 1,
+  sprintNumber = 1,
   sprintId,
   standups,
   users,
@@ -94,6 +101,15 @@ export function StandupPanel({
     }
   }
 
+  const aiStandups = buildAiTeammateStandups({
+    projectName,
+    projectNumber,
+    sprintNumber,
+    activeRoleId,
+    takenHumanRoles: liveStandups.map((s) => s.roleId),
+  });
+  const totalStandupCount = liveStandups.length + aiStandups.length;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <Card className="p-5 space-y-4 h-fit">
@@ -149,7 +165,7 @@ export function StandupPanel({
       <div className="lg:col-span-2 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Label>Squad Standup Feed ({liveStandups.length})</Label>
+            <Label>Squad Standup Feed ({totalStandupCount})</Label>
             <Mark color="cyan" className="text-[10px]">
               <Users className="h-3 w-3" />
               {groupName}
@@ -166,51 +182,82 @@ export function StandupPanel({
             {syncing ? "Syncing..." : "Sync Team"}
           </Button>
         </div>
-        {liveStandups.length === 0 ? (
-          <Card className="p-4 text-xs text-[var(--ink-2)]">
-            No standup updates posted in {groupName} yet. Submit your 30-second check-in on the left!
-          </Card>
-        ) : (
-          liveStandups.map((st) => {
-          const user = users.find((u) => u.id === st.userId);
-          const role = ROLE_CATALOG[st.roleId];
-          return (
-            <Card key={st.id} className="p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Mark color={role.color}>{role.shortLabel}</Mark>
-                  <span className="text-sm font-extrabold">
-                    {user?.name ?? st.userId}
-                  </span>
+        {(() => {
+          const mergedStandups: Array<{
+            id: string;
+            displayName: string;
+            roleId: RoleId;
+            yesterday: string;
+            today: string;
+            blocker: string;
+            isAiBot?: boolean;
+            dateLabel: string;
+          }> = [
+            ...liveStandups.map((st) => {
+              const user = users.find((u) => u.id === st.userId);
+              return {
+                id: st.id,
+                displayName: user?.name ?? st.userId,
+                roleId: st.roleId,
+                yesterday: st.yesterday,
+                today: st.today,
+                blocker: st.blocker,
+                isAiBot: false,
+                dateLabel: new Date(st.createdAt).toLocaleDateString(),
+              };
+            }),
+            ...aiStandups.map((ai) => ({
+              id: ai.id,
+              displayName: ai.teammateName,
+              roleId: ai.roleId,
+              yesterday: ai.yesterday,
+              today: ai.today,
+              blocker: ai.blocker,
+              isAiBot: true,
+              dateLabel: "Today",
+            })),
+          ];
+
+          return mergedStandups.map((st) => {
+            const role = ROLE_CATALOG[st.roleId];
+            return (
+              <Card key={st.id} className="p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Mark color={role.color}>{role.shortLabel}</Mark>
+                    {st.isAiBot && (
+                      <Mark color="surface" className="!text-[9.5px]">
+                        AI Room Seat
+                      </Mark>
+                    )}
+                    <span className="text-sm font-extrabold">{st.displayName}</span>
+                  </div>
+                  <span className="label text-[10px]">{st.dateLabel}</span>
                 </div>
-                <span className="label text-[10px]">
-                  {new Date(st.createdAt).toLocaleDateString()}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
-                <div>
-                  <span className="label block text-[10px]">Yesterday</span>
-                  <p className="mt-0.5">{st.yesterday}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
+                  <div>
+                    <span className="label block text-[10px]">Yesterday</span>
+                    <p className="mt-0.5">{st.yesterday}</p>
+                  </div>
+                  <div>
+                    <span className="label block text-[10px]">Today</span>
+                    <p className="mt-0.5">{st.today}</p>
+                  </div>
+                  <div>
+                    <span className="label block text-[10px]">Blocker</span>
+                    <p
+                      className={`mt-0.5 font-bold ${
+                        st.blocker !== "None" ? "text-[var(--danger)]" : ""
+                      }`}
+                    >
+                      {st.blocker}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <span className="label block text-[10px]">Today</span>
-                  <p className="mt-0.5">{st.today}</p>
-                </div>
-                <div>
-                  <span className="label block text-[10px]">Blocker</span>
-                  <p
-                    className={`mt-0.5 font-bold ${
-                      st.blocker !== "None" ? "text-[var(--danger)]" : ""
-                    }`}
-                  >
-                    {st.blocker}
-                  </p>
-                </div>
-              </div>
-            </Card>
-          );
-        })
-        )}
+              </Card>
+            );
+          });
+        })()}
       </div>
     </div>
   );

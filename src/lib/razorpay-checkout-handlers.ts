@@ -137,20 +137,20 @@ export async function handleCreateOrderRequest(
     );
   }
 
-  const rawAmount =
-    body.amount !== undefined
-      ? Number(body.amount)
-      : PRICING_PLANS.pro.priceInr * 100;
+  const requiredProPaise = PRICING_PLANS.pro.priceInr * 100;
+  const requestedAmount =
+    body.amount !== undefined ? Number(body.amount) : requiredProPaise;
   if (
-    !Number.isFinite(rawAmount) ||
-    !Number.isInteger(rawAmount) ||
-    rawAmount < MIN_RAZORPAY_AMOUNT_PAISE
+    !Number.isFinite(requestedAmount) ||
+    !Number.isInteger(requestedAmount) ||
+    requestedAmount !== requiredProPaise
   ) {
     return NextResponse.json(
-      { error: `Invalid amount. Minimum payable amount is ${MIN_RAZORPAY_AMOUNT_PAISE} paise.` },
+      { error: `Invalid order amount. RoleLoop Pro requires exact payment of ₹${PRICING_PLANS.pro.priceInr}.` },
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
+  const rawAmount = requiredProPaise;
 
   const currency = body.currency === "INR" || !body.currency ? "INR" : null;
   if (!currency) {

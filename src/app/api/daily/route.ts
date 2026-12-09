@@ -11,13 +11,13 @@ import type {
   RoleId,
 } from "../../../domain/types";
 import {
-  checkRateLimit,
   isSafeHttpsUrl,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeSubmissionPayload,
   sanitizeText,
 } from "../../../domain/security";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
   ensurePostgresSeededOnce,
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     );
   }
   const effectiveUserId = session.id;
-  if (!checkRateLimit(`daily:${effectiveUserId}`, 120, 60_000)) {
+  if (!(await checkDistributedRateLimit(`daily:${effectiveUserId}`, 120, 60_000))) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a moment." },
       { status: 429 }

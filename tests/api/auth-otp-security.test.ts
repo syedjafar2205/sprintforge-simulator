@@ -78,14 +78,26 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
     );
     expect(crossPurposeRes.status).toBe(400);
 
-    // 4. Typo in institution code must NOT burn the valid OTP
-    const badCodeRes = await postAuth(
+    // 4. Typo in institution code must NOT burn the valid OTP (and password requires uppercase + special char)
+    const weakPassRes = await postAuth(
       jsonReq("http://localhost/api/auth", {
         action: "register_student",
         name: "Ananya Rao",
         email,
         otp: code,
         password: "StrongPass99",
+        isIndividualLearner: true,
+      })
+    );
+    expect(weakPassRes.status).toBe(400);
+
+    const badCodeRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "register_student",
+        name: "Ananya Rao",
+        email,
+        otp: code,
+        password: "Strong@Pass99",
         institutionCode: "WRONG-CODE",
         isIndividualLearner: false,
       })
@@ -99,7 +111,7 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
         name: "Ananya Rao",
         email,
         otp: code,
-        password: "StrongPass99",
+        password: "Strong@Pass99",
         isIndividualLearner: true,
       })
     );
@@ -130,7 +142,7 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
         name: "Ananya Rao",
         email,
         otp: code,
-        password: "StrongPass99",
+        password: "Strong@Pass99",
         isIndividualLearner: true,
       })
     );
@@ -141,7 +153,7 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
       jsonReq("http://localhost/api/auth", {
         action: "login_student",
         email,
-        password: "WrongPass99",
+        password: "Wrong@Pass99",
       })
     );
     expect(wrongLoginRes.status).toBe(400);
@@ -150,7 +162,7 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
       jsonReq("http://localhost/api/auth", {
         action: "login_student",
         email,
-        password: "StrongPass99",
+        password: "Strong@Pass99",
       })
     );
     expect(loginRes.status).toBe(200);
@@ -337,7 +349,7 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
         name: "Kiran Verma",
         email,
         otp: otpJson.devPreviewCode,
-        password: "StrongPass99",
+        password: "Strong@Pass99",
         isIndividualLearner: true,
       })
     );

@@ -1137,6 +1137,8 @@ function LobbyPageContent() {
                         <Input
                           id="inst-pass"
                           type="password"
+                          autoComplete="off"
+                          data-lpignore="true"
                           placeholder="Enter institute admin password"
                           value={instPassword}
                           onChange={(e) => setInstPassword(e.target.value)}
@@ -1250,8 +1252,11 @@ function LobbyPageContent() {
                           <Input
                             id="app-pass"
                             type="password"
+                            autoComplete="off"
+                            data-lpignore="true"
+                            data-form-type="other"
                             minLength={8}
-                            placeholder="Min 8 chars (letter + digit)"
+                            placeholder="Create password"
                             value={instPassword}
                             onChange={(e) => setInstPassword(e.target.value)}
                             required

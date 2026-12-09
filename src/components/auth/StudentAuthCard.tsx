@@ -361,8 +361,11 @@ export function StudentAuthCard({
                 <Input
                   id="signup-password"
                   type="password"
+                  autoComplete="off"
+                  data-lpignore="true"
+                  data-form-type="other"
                   minLength={8}
-                  placeholder="Min 8 chars (letter + number)"
+                  placeholder="Create password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -536,6 +539,8 @@ export function StudentAuthCard({
               <Input
                 id="login-pass"
                 type="password"
+                autoComplete="off"
+                data-lpignore="true"
                 placeholder="Enter password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

@@ -53,7 +53,7 @@ const TERMS_SECTIONS = [
     num: "05",
     title: "Simulated Workspaces & Demo Tooling",
     body: [
-      "Inside RoleLoop's workplace simulation and Company Tools Lab, learners interact with educational sandbox tools labeled explicitly as demo environments (including Jira Demo, Figma Demo, GitHub PR simulator, SQL Studio, API Tester, Sentry Demo, and Contentful Demo). These sandboxes exist strictly to teach industry workflows.",
+      "Inside RoleLoop's workplace simulation and Company Tools Lab, learners interact with RoleLoop's own educational sandbox tools (RoleLoop Sprint Board, RoleLoop UI Spec, RoleLoop PR Gate, SQL Lab, API Sandbox, Bug Monitor, and Copy Studio). These sandboxes exist strictly to teach industry workflows.",
       "Automated test verdicts, Super Hints, Quality Gate approvals, and mock interview scoring provide structured educational feedback and do not constitute formal academic credit or an employment guarantee.",
     ],
   },

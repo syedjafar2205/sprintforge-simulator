@@ -136,7 +136,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Register a real student via OTP + Individual Solo onboarding (starts Free Starter)
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(proEmail);
-  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   const otpProm = page.waitForResponse(
     (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
   );
@@ -185,6 +185,10 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await adminPage.locator("#admin-grant-pro-days").selectOption("365");
   await adminPage.getByRole("button", { name: /Grant Full Pro Access/i }).click();
   await expect(adminPage.locator("body")).toContainText(/Granted RoleLoop Pro/i);
+  const adminOverflow = await adminPage.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(adminOverflow).toBe(false);
   await adminCtx.close();
 
   // Sign out & sign back in so the student session refreshes to Pro
@@ -192,7 +196,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page).toHaveURL("/");
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(proEmail);
-  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
   await expect(page.locator("header")).toContainText(/Pro Active/i);
@@ -211,6 +215,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.locator("aside").getByRole("link", { name: /Verified Portfolio/i }).click();
   await page.waitForURL(/\/portfolio\//);
   await expect(page.locator("body")).toContainText("Verified Resume Highlights");
+  await expect(page.locator("body")).toContainText("RoleLoop Verified ATS Score");
   await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
   await expect(page.locator("body")).not.toContainText("IT MNC roles");
   await expect(page.locator("body")).not.toContainText("browser-executed");
@@ -400,7 +405,9 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /New Questions/i }).click();
   await expect(page.locator("body")).toContainText("Round #2");
 
-  // Squad Chat + Peer Review cards
+  // AI Team Standup + Squad Chat + Peer Review cards
+  await page.getByRole("button", { name: /Standup/i }).click();
+  await expect(page.locator("body")).toContainText("AI Room Seat");
   await page.getByRole("button", { name: "Squad Chat" }).click();
   await expect(page.locator("body")).toContainText("Teammate Code & Task Reviews");
 
@@ -543,9 +550,9 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
-  // Qualifier Test: 10 Indian MNC mocks (15 Aptitude + 15 Coding), weekly IST auto-drop, live timer, submit scorecard & explanation review
+  // Qualifier Test: 10 Campus & Industry mocks (15 Aptitude + 15 Coding), weekly IST auto-drop, live timer, submit scorecard & explanation review
   await page.goto("/qualifier");
-  await expect(page.locator("body")).toContainText("Qualifier Test — Indian IT MNC Placement Mocks");
+  await expect(page.locator("body")).toContainText("Qualifier Test — Campus & Industry Placement Mocks");
   await expect(page.locator("body")).toContainText("Weekly Auto-Drop");
   await expect(page.locator("body")).toContainText("Qualifier Mock #1");
   await expect(page.locator("body")).toContainText("Qualifier Mock #10");
@@ -625,7 +632,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await expect(page.getByRole("button", { name: /Continue with GitHub/i })).toHaveCount(0);
   await page.getByLabel("Email", { exact: true }).fill(testEmail);
-  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
 
   // Trigger email verification OTP from Step 1 Continue
   const otpResponsePromise = page.waitForResponse(
@@ -774,14 +781,14 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.getByRole("dialog", { name: /Upgrade to RoleLoop Pro/i })).toBeVisible();
   await page.getByRole("button", { name: /Close upgrade popup/i }).click();
 
-  // Sign out cleanly, register a 2nd account from the SAME loopback IP -> Free Starter MUST be blocked by IP Trial Limit!
+  // Sign out cleanly, register a 2nd account from the SAME IP -> Free Starter succeeds with zero IP restriction!
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page).toHaveURL("/");
   const secondEmail = `neha_ip_e2e_${Date.now()}@testmail.in`;
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(secondEmail);
-  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   const otp2Prom = page.waitForResponse(
     (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
   );
@@ -794,23 +801,20 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Full Name").fill("Neha Sharma");
   await page.getByLabel(/College \/ University Name/i).fill("SRM Institute");
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
-  await page.waitForURL(/\/pricing/);
-  await expect(page.locator("body")).toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);
-  const ipBlockedRes = await page.request.post("/api/pricing", {
-    data: { action: "activate_free_trial" },
-  });
-  expect(ipBlockedRes.status()).toBe(403);
-  // Entering an active Campus Event Code (VIT-2026) bypasses shared auditorium Wi-Fi IP block cleanly!
-  await page.getByLabel("Campus Event Code").fill("VIT-2026");
-  await page.getByRole("button", { name: /Start Day 1 Free/i }).click();
   await page.waitForURL(/\/($|learn|workspace)/);
+  await expect(page.locator("body")).not.toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);
+  await expect(page.locator("body")).toContainText(/Free Trial · 5d Left/i);
+  const nehaTour = page.getByRole("dialog", { name: /RoleLoop Lobby Walkthrough/i });
+  if (await nehaTour.isVisible()) {
+    await nehaTour.getByRole("button", { name: /^Skip Tour$/i }).click();
+  }
   await page.getByRole("button", { name: /Sign Out/i }).first().click();
 
   // Sign back in as first student via password-only login -> lands cleanly in Lobby!
   await expect(page).toHaveURL("/");
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(testEmail);
-  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
   await expect(page.locator("body")).toContainText(/Welcome back|Your Squad & Projects/i);

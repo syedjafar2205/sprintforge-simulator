@@ -203,8 +203,11 @@ export function ResetPasswordCard({
                 <Input
                   id="reset-new-password"
                   type="password"
+                  autoComplete="off"
+                  data-lpignore="true"
+                  data-form-type="other"
                   minLength={8}
-                  placeholder="Min 8 chars (letter + number)"
+                  placeholder="Enter new password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required

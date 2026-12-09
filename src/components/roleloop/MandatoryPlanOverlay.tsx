@@ -117,7 +117,7 @@ export function MandatoryPlanOverlay({
   backgroundContent,
 }: MandatoryPlanOverlayProps) {
   const isExpired = Boolean(planStatus.trialExpired);
-  const isIpBlocked = Boolean(planStatus.ipTrialExceeded);
+  const isIpBlocked = false;
 
   async function handleSignOut() {
     try {

@@ -144,6 +144,46 @@ interface DailyWorkspacePayload {
   latestQualityReport?: QualityGateReport | null;
 }
 
+const WORKSPACE_CACHE_KEY = "roleloop_workspace_cache_v1";
+
+function readCachedWorkspacePayload(): DailyWorkspacePayload | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const rawUser = window.localStorage.getItem("roleloop_user");
+    const rawCache = window.sessionStorage.getItem(WORKSPACE_CACHE_KEY);
+    if (!rawUser || !rawCache) return null;
+    const savedUser = JSON.parse(rawUser) as { id?: string };
+    const cached = JSON.parse(rawCache) as { userId?: string; payload?: DailyWorkspacePayload };
+    if (savedUser?.id && cached?.userId === savedUser.id && cached.payload) {
+      return cached.payload;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedWorkspacePayload(payload: DailyWorkspacePayload) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      WORKSPACE_CACHE_KEY,
+      JSON.stringify({ userId: payload.user?.id, payload })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearCachedWorkspacePayload() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(WORKSPACE_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function pickActionableTask(ws: DailyWorkspacePayload): DailyTask | null {
   return (
     ws.dailyState.missedTasks[0] ??
@@ -337,6 +377,7 @@ function StrictRoleDailyWorkspaceContent() {
         signal: controller.signal,
       });
       if (res.status === 402) {
+        clearCachedWorkspacePayload();
         try {
           const authRes = await fetch("/api/auth", { cache: "no-store" });
           if (authRes.ok) {
@@ -355,6 +396,7 @@ function StrictRoleDailyWorkspaceContent() {
         return;
       }
       if (res.status === 401 || res.status === 403) {
+        clearCachedWorkspacePayload();
         localStorage.removeItem("roleloop_user");
         router.replace("/?login=required");
         return;
@@ -365,6 +407,7 @@ function StrictRoleDailyWorkspaceContent() {
       }
       const json = (await res.json()) as DailyWorkspacePayload;
       if (json.user?.profileCompleted === false) {
+        clearCachedWorkspacePayload();
         router.replace("/onboarding");
         return;
       }
@@ -376,6 +419,7 @@ function StrictRoleDailyWorkspaceContent() {
           // ignore storage errors
         }
       }
+      writeCachedWorkspacePayload(json);
       setData(json);
       syncRepoFromWorkspace(json);
       selectTaskAndDefaultSubItem(pickActionableTask(json));
@@ -414,8 +458,14 @@ function StrictRoleDailyWorkspaceContent() {
   }, [router, selectTaskAndDefaultSubItem, syncRepoFromWorkspace]);
 
   useEffect(() => {
+    const cached = readCachedWorkspacePayload();
+    if (cached) {
+      setData((prev) => prev ?? cached);
+      syncRepoFromWorkspace(cached);
+      setSelectedTask((prev) => prev ?? pickActionableTask(cached));
+    }
     void loadWorkspace();
-  }, [loadWorkspace]);
+  }, [loadWorkspace, syncRepoFromWorkspace]);
 
   if (loadError) {
     return (
@@ -431,7 +481,17 @@ function StrictRoleDailyWorkspaceContent() {
   }
 
   if (!data) {
-    return <div className="min-h-dvh bg-[var(--paper)]" aria-busy="true" />;
+    return (
+      <AppShell groupName="My Role Workspace" phaseNumber={1} sprintNumber={1}>
+        <div className="space-y-4" aria-busy="true">
+          <div className="h-24 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] animate-pulse" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-5 h-80 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] animate-pulse" />
+            <div className="lg:col-span-7 h-80 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] animate-pulse" />
+          </div>
+        </div>
+      </AppShell>
+    );
   }
 
   const {
@@ -2507,7 +2567,16 @@ function StrictRoleDailyWorkspaceContent() {
 
 export default function StrictRoleDailyWorkspacePage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-[var(--paper)]" aria-busy="true" />}>
+    <Suspense
+      fallback={
+        <div className="min-h-dvh bg-[var(--paper)] flex items-center justify-center p-6" aria-busy="true">
+          <div className="w-full max-w-4xl space-y-4">
+            <div className="h-20 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] animate-pulse" />
+            <div className="h-72 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] animate-pulse" />
+          </div>
+        </div>
+      }
+    >
       <StrictRoleDailyWorkspaceContent />
     </Suspense>
   );

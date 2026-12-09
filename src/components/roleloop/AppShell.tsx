@@ -123,10 +123,10 @@ function SidebarNavLinks({
         href={item.href}
         prefetch={false}
         onClick={() => onNavigate(item.href)}
-        className={`press flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-1.5 text-[13.5px] font-bold transition-colors no-underline ${
+        className={`flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-1.5 text-[13.5px] font-bold transition-colors no-underline ${
           isActive
             ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
-            : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)]"
+            : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)] hover:shadow-[var(--sh-sm)]"
         }`}
       >
         <span
@@ -425,6 +425,12 @@ export function AppShell({
     localStorage.removeItem("roleloop_user");
     localStorage.removeItem("roleloop_institute");
     localStorage.removeItem("roleloop_last_active");
+    try {
+      window.sessionStorage.removeItem("roleloop_workspace_cache_v1");
+      window.sessionStorage.removeItem("roleloop_notifs_cache");
+    } catch {
+      // ignore storage errors
+    }
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
     await fetch("/api/auth", {
       method: "POST",
@@ -487,13 +493,13 @@ export function AppShell({
       badge: isProLocked ? "Sample Preview" : undefined,
     },
     {
-      href: isProLocked ? "/qualifier" : "/qualifier",
+      href: "/qualifier",
       label: "Qualifier Test",
       icon: ClipboardCheck,
       color: "mint",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
-      badge: isProLocked ? "Pro · 10 MNC Mocks" : "10 MNC Mocks · 300 Qs",
+      badge: undefined,
     },
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
@@ -625,7 +631,7 @@ export function AppShell({
             setMobileOpen(false);
             setHelpModalOpen(true);
           }}
-          className="press w-full flex items-center justify-between gap-2.5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-2 text-left shadow-[2px_2px_0_var(--ink)] transition-transform cursor-pointer"
+          className="w-full flex items-center justify-between gap-2.5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-2 text-left shadow-[2px_2px_0_var(--ink)] hover:bg-[var(--yellow)]/90 transition-colors cursor-pointer"
           aria-label="Need Help? Open Contact Support dialog"
         >
           <span className="flex items-center gap-2.5 min-w-0">

@@ -12,49 +12,36 @@ export function FlowBlueprintDiagram({
   activeRoleId,
   studentRoleId,
   onSelectStage,
-  onClearStage,
   onSelectRole,
 }: {
   stages: SprintFlowStageMeta[];
   steps: SprintFlowStep[];
-  activeStageNumber: 0 | 1 | 2 | 3 | 4 | 5;
+  activeStageNumber: 1 | 2 | 3 | 4 | 5;
   activeRoleId: string;
   studentRoleId: string;
   onSelectStage: (stageNumber: 1 | 2 | 3 | 4 | 5) => void;
-  onClearStage?: () => void;
   onSelectRole?: (roleId: string) => void;
 }) {
-  const displayedStages =
-    activeStageNumber === 0
-      ? stages
-      : stages.filter((st) => st.stageNumber === activeStageNumber);
+  const effectiveStage = stages.some((st) => st.stageNumber === activeStageNumber)
+    ? activeStageNumber
+    : 1;
+  const displayedStages = stages.filter((st) => st.stageNumber === effectiveStage);
 
   return (
     <Card className="p-4 sm:p-5 bg-[var(--surface)] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label>Visual SDLC Architecture Blueprint · End-to-End Handoff Flow</Label>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {onClearStage && (
-            <button
-              type="button"
-              onClick={onClearStage}
-              className={`rounded-[var(--r-sm)] border px-2 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer ${
-                activeStageNumber === 0
-                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
-                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
-              }`}
-            >
-              All 5 Stages
-            </button>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Delivery stages 1 to 5">
           {stages.map((st) => {
-            const active = activeStageNumber === st.stageNumber;
+            const active = effectiveStage === st.stageNumber;
             return (
               <button
                 key={st.stageNumber}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => onSelectStage(st.stageNumber)}
-                className={`rounded-[var(--r-sm)] border px-2 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer ${
+                className={`rounded-[var(--r-sm)] border px-2.5 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer ${
                   active
                     ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
@@ -67,14 +54,8 @@ export function FlowBlueprintDiagram({
         </div>
       </div>
 
-      {/* Focused Stage View (shows ONLY selected stage when filtered, or all 5 stages when All 5 Stages is active) */}
-      <div
-        className={
-          displayedStages.length === 1
-            ? "grid grid-cols-1 gap-2.5 items-stretch"
-            : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-stretch"
-        }
-      >
+      {/* Focused Stage-Wise View (only the selected Stage 1..5 is displayed at a time) */}
+      <div className="grid grid-cols-1 gap-2.5 items-stretch">
         {displayedStages.map((st, idx) => {
           const stageRoles = steps.filter((s) => s.stageNumber === st.stageNumber);
           const containsSelected = stageRoles.some((r) => r.roleId === activeRoleId);

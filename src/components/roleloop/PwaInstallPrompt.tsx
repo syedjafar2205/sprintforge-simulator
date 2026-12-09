@@ -9,7 +9,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISS_STORAGE_KEY = "roleloop_pwa_prompt_dismissed_at";
-const DISMISS_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] =
@@ -41,10 +41,19 @@ export function PwaInstallPrompt() {
     }
 
     const ua = window.navigator.userAgent || "";
-    const isIos = /iPhone|iPad|iPod/i.test(ua);
+    const isIos =
+      /iPhone|iPad|iPod/i.test(ua) ||
+      (/Macintosh/i.test(ua) && (window.navigator.maxTouchPoints ?? 0) > 1);
     const isAndroid = /Android/i.test(ua);
+    const isDesktopOs = /Windows NT|Win32|Win64|WOW64|X11|Linux x86_64|CrOS/i.test(ua);
+
+    // Strictly target Android & iOS mobile/tablet devices only — never Windows/macOS/Linux desktops
+    if ((!isAndroid && !isIos) || (isDesktopOs && !isAndroid && !isIos)) {
+      return;
+    }
 
     const onBeforeInstall = (e: Event) => {
+      if (!isAndroid) return;
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
       setPlatformMode("android");

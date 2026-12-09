@@ -50,13 +50,14 @@ interface DailyWorkspaceFlowPayload {
 export default function SprintDeliveryFlowPage() {
   const [data, setData] = useState<DailyWorkspaceFlowPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [stageFilter, setStageFilter] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
+  const [stageFilter, setStageFilter] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedRoleId, setSelectedRoleId] = useState<RoleId | null>(null);
   const [viewMode, setViewMode] = useState<"pipeline" | "roles" | "products">("pipeline");
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
   const [openDropdown, setOpenDropdown] = useState<null | "product" | "role">(null);
   const [flowTourOpen, setFlowTourOpen] = useState(false);
   const dropdownBarRef = useRef<HTMLDivElement>(null);
+  const didSyncInitialStageRef = useRef(false);
 
   useScreenReady(Boolean(data || loadError), "Loading Sprint Delivery Flow...");
 
@@ -160,12 +161,16 @@ export default function SprintDeliveryFlowPage() {
   const activeLiveArtifact = activeStep ? squadArtifactsMap[activeStep.roleId] : undefined;
 
   const visibleStages = useMemo(
-    () =>
-      stageFilter === 0
-        ? SPRINT_FLOW_STAGES
-        : SPRINT_FLOW_STAGES.filter((st) => st.stageNumber === stageFilter),
+    () => SPRINT_FLOW_STAGES.filter((st) => st.stageNumber === stageFilter),
     [stageFilter]
   );
+
+  useEffect(() => {
+    if (!didSyncInitialStageRef.current && studentStep) {
+      didSyncInitialStageRef.current = true;
+      setStageFilter(studentStep.stageNumber);
+    }
+  }, [studentStep]);
 
   function stepRelative(delta: -1 | 1) {
     if (!activeStep || steps.length === 0) return;
@@ -173,9 +178,7 @@ export default function SprintDeliveryFlowPage() {
     const target = steps[nextIdx];
     if (target) {
       setSelectedRoleId(target.roleId);
-      if (stageFilter !== 0 && target.stageNumber !== stageFilter) {
-        setStageFilter(target.stageNumber);
-      }
+      setStageFilter(target.stageNumber);
     }
   }
 
@@ -596,16 +599,9 @@ export default function SprintDeliveryFlowPage() {
                     <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-2)]">
                       All 14 Delivery Roles
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStageFilter(0);
-                        setOpenDropdown(null);
-                      }}
-                      className="text-[10px] font-extrabold text-[var(--accent)] hover:underline"
-                    >
-                      Show All 14 Steps
-                    </button>
+                    <span className="text-[10px] font-bold text-[var(--ink-3)]">
+                      Stage {stageFilter} of 5 active
+                    </span>
                   </div>
                   {steps.map((st) => {
                     const isCurrent = st.roleId === activeStep.roleId;
@@ -618,7 +614,7 @@ export default function SprintDeliveryFlowPage() {
                         aria-selected={isCurrent}
                         onClick={() => {
                           setSelectedRoleId(st.roleId);
-                          setStageFilter(0);
+                          setStageFilter(st.stageNumber);
                           setOpenDropdown(null);
                         }}
                         className={`w-full text-left rounded-[var(--r-sm)] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors ${
@@ -660,7 +656,7 @@ export default function SprintDeliveryFlowPage() {
             <Button
               size="sm"
               onClick={() => {
-                setStageFilter(0);
+                setStageFilter(studentStep.stageNumber);
                 setSelectedRoleId(studentStep.roleId);
               }}
               className="!h-8 !px-2.5 text-[11px]"
@@ -691,7 +687,7 @@ export default function SprintDeliveryFlowPage() {
           </div>
         </div>
 
-        {/* Interactive 5-Stage Visual SDLC Architecture Blueprint with Clickable 14 Role Pills */}
+        {/* Interactive Stage-Wise SDLC Architecture Blueprint with Clickable Stage Role Pills */}
         <FlowBlueprintDiagram
           stages={SPRINT_FLOW_STAGES}
           steps={steps}
@@ -703,11 +699,10 @@ export default function SprintDeliveryFlowPage() {
             const first = steps.find((s) => s.stageNumber === stNum);
             if (first) setSelectedRoleId(first.roleId);
           }}
-          onClearStage={() => setStageFilter(0)}
           onSelectRole={(roleId) => {
             setSelectedRoleId(roleId as RoleId);
             const target = steps.find((s) => s.roleId === roleId);
-            if (target && stageFilter !== 0) {
+            if (target) {
               setStageFilter(target.stageNumber);
             }
           }}
@@ -927,7 +922,7 @@ export default function SprintDeliveryFlowPage() {
                     <Button
                       size="sm"
                       onClick={() => {
-                        setStageFilter(0);
+                        setStageFilter(studentStep.stageNumber);
                         setSelectedRoleId(studentStep.roleId);
                       }}
                       className="!h-9 text-xs justify-center"

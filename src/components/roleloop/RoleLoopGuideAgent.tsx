@@ -5,9 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowRight,
+  Check,
+  Copy,
   GripHorizontal,
   HelpCircle,
+  Maximize2,
   MessageCircleQuestion,
+  Minimize2,
+  RotateCcw,
   Send,
   Sparkles,
   X,
@@ -43,6 +48,8 @@ export function RoleLoopGuideAgent({
 }) {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pos, setPos] = useState<FloatingPos>(DEFAULT_POS);
   const [query, setQuery] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -211,26 +218,62 @@ export function RoleLoopGuideAgent({
           role="dialog"
           aria-modal="false"
           aria-label="RoleLoop Help Assistant"
-          className="fixed bottom-[72px] right-3 sm:right-4 w-[min(370px,calc(100vw-24px))] max-h-[75dvh] flex flex-col rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden"
+          className={`fixed bottom-[72px] right-3 sm:right-4 flex flex-col rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[width,height] duration-150 ${
+            expanded
+              ? "w-[min(560px,calc(100vw-24px))] h-[min(78dvh,640px)]"
+              : "w-[min(390px,calc(100vw-24px))] max-h-[74dvh]"
+          }`}
         >
           <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--yellow)] px-3.5 py-2.5 text-[#111]">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="h-4 w-4 shrink-0" />
               <div className="min-w-0">
-                <p className="text-xs font-black leading-tight truncate">
-                  RoleLoop Help Guide
+                <p className="text-xs font-black leading-tight truncate flex items-center gap-1.5">
+                  <span>RoleLoop AI Copilot</span>
+                  <span className="rounded bg-white/80 border border-[#111] px-1 py-0.5 text-[9px] font-mono uppercase">
+                    Free
+                  </span>
                 </p>
                 <p className="text-[10px] font-bold opacity-80 truncate">
-                  Simple answers &amp; step-by-step navigation
+                  Instant guidance &amp; step-by-step navigation
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  setTurns([
+                    {
+                      id: `welcome-${Date.now()}`,
+                      reply: answerHelpQuestion("hi", pathname, userContext),
+                    },
+                  ])
+                }
+                aria-label="Reset conversation"
+                title="New chat"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] border border-[#111] bg-white text-[#111] cursor-pointer hover:bg-[#f4f4f0]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpanded((e) => !e)}
+                aria-label={expanded ? "Shrink Help Guide" : "Expand Help Guide"}
+                title={expanded ? "Compact view" : "Expand popup"}
+                className="hidden sm:inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] border border-[#111] bg-white text-[#111] cursor-pointer hover:bg-[#f4f4f0]"
+              >
+                {expanded ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close Help Guide"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] border border-[#111] bg-white text-[#111] cursor-pointer"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] border border-[#111] bg-white text-[#111] cursor-pointer hover:bg-[#f4f4f0]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -268,9 +311,28 @@ export function RoleLoopGuideAgent({
                 )}
 
                 <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-3 space-y-2 shadow-[var(--sh-sm)]">
-                  <p className="text-xs font-extrabold text-[var(--ink)]">
-                    {turn.reply.title}
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-extrabold text-[var(--ink)]">
+                      {turn.reply.title}
+                    </p>
+                    <button
+                      type="button"
+                      aria-label="Copy answer"
+                      onClick={() => {
+                        const fullText = `${turn.reply.title}\n${turn.reply.steps.join("\n")}`;
+                        navigator.clipboard?.writeText(fullText).catch(() => {});
+                        setCopiedId(turn.id);
+                        window.setTimeout(() => setCopiedId(null), 1500);
+                      }}
+                      className="shrink-0 rounded p-1 text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      {copiedId === turn.id ? (
+                        <Check className="h-3 w-3 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                    </button>
+                  </div>
                   <ul className="space-y-1 text-[11.5px] font-medium text-[var(--ink-2)] leading-relaxed">
                     {turn.reply.steps.map((st) => (
                       <li key={st}>{st}</li>

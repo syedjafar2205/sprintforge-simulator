@@ -453,9 +453,18 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("body")).toContainText("Backend Developer");
   await expect(page.getByRole("button", { name: /^Submit Work$/i })).toBeVisible();
 
-  // Flow visual blueprint & rich All-14-Roles dropdown navigation
+  // Flow stage-wise blueprint (1 to 5 only, no "All 5 Stages") & rich All-14-Roles dropdown navigation
+  await expect(page.locator("aside")).not.toContainText("10 MNC Mocks");
+  await expect(page.locator("aside")).not.toContainText("300 Qs");
+  await expect(page.getByText("Get the RoleLoop Mobile App")).toHaveCount(0);
   await page.goto("/flow");
   await expect(page.locator("body")).toContainText("Visual SDLC Architecture Blueprint");
+  await expect(page.getByRole("button", { name: /All 5 Stages/i })).toHaveCount(0);
+  const stageTabs = page.getByRole("tablist", { name: /Delivery stages 1 to 5/i }).getByRole("tab");
+  await expect(stageTabs).toHaveCount(5);
+  await stageTabs.nth(1).click();
+  await expect(page.locator("body")).toContainText("Stage 2 · Screen Design, API & Data");
+  await expect(page.locator("body")).not.toContainText("Stage 1 · Plan");
   const roleComboBtn = page.getByRole("button", { name: /Jump to any of the 14 company roles/i });
   await expect(roleComboBtn).toBeVisible();
   await roleComboBtn.click();

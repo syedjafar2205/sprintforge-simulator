@@ -16,6 +16,7 @@ import {
   answerHelpQuestion,
   getQuickHelpChipsForPath,
   type HelpReply,
+  type HelpUserContext,
 } from "../../domain/help-agent";
 
 interface ChatTurn {
@@ -32,9 +33,11 @@ interface FloatingPos {
 const DEFAULT_POS: FloatingPos = { right: 16, bottom: 16 };
 
 export function RoleLoopGuideAgent({
+  userContext,
   onOpenSupport,
   onOpenPricing,
 }: {
+  userContext?: HelpUserContext;
   onOpenSupport: () => void;
   onOpenPricing: () => void;
 }) {
@@ -42,11 +45,12 @@ export function RoleLoopGuideAgent({
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<FloatingPos>(DEFAULT_POS);
   const [query, setQuery] = useState("");
+  const [thinking, setThinking] = useState(false);
   const [showHinglish, setShowHinglish] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>(() => [
     {
       id: "welcome",
-      reply: answerHelpQuestion("start day 1", "/"),
+      reply: answerHelpQuestion("hi", pathname, userContext),
     },
   ]);
 
@@ -99,7 +103,7 @@ export function RoleLoopGuideAgent({
     if (open && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [turns, open]);
+  }, [turns, thinking, open]);
 
   function clampPosition(right: number, bottom: number): FloatingPos {
     if (typeof window === "undefined") return DEFAULT_POS;
@@ -154,19 +158,48 @@ export function RoleLoopGuideAgent({
     }
   }
 
-  function askQuestion(text: string) {
+  async function askQuestion(text: string) {
     const clean = text.trim();
-    if (!clean) return;
-    const reply = answerHelpQuestion(clean, pathname);
-    setTurns((prev) => [
-      ...prev.slice(-7),
-      {
-        id: `${Date.now()}-${prev.length}`,
-        question: clean,
-        reply,
-      },
-    ]);
+    if (!clean || thinking) return;
+    const turnId = `${Date.now()}-${turns.length}`;
+    const instantLocal = answerHelpQuestion(clean, pathname, userContext);
+
     setQuery("");
+    setThinking(true);
+    try {
+      const res = await fetch("/api/help-agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: clean,
+          pathname,
+          context: userContext,
+          history: turns
+            .filter((t) => t.question)
+            .slice(-2)
+            .map((t) => ({ question: t.question, title: t.reply.title })),
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { reply?: HelpReply };
+        if (json.reply) {
+          setTurns((prev) => [
+            ...prev.slice(-8),
+            { id: turnId, question: clean, reply: json.reply! },
+          ]);
+          return;
+        }
+      }
+    } catch {
+      // Offline / fallback uses local smart engine cleanly
+    } finally {
+      setThinking(false);
+    }
+
+    setTurns((prev) => [
+      ...prev.slice(-8),
+      { id: turnId, question: clean, reply: instantLocal },
+    ]);
   }
 
   return (
@@ -220,8 +253,9 @@ export function RoleLoopGuideAgent({
               <button
                 key={chip.label}
                 type="button"
-                onClick={() => askQuestion(chip.query)}
-                className="rounded-full border border-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--yellow)] hover:text-[#111] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] transition-colors cursor-pointer"
+                disabled={thinking}
+                onClick={() => void askQuestion(chip.query)}
+                className="rounded-full border border-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--yellow)] hover:text-[#111] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 {chip.label}
               </button>
@@ -276,6 +310,10 @@ export function RoleLoopGuideAgent({
                             key={act.label}
                             type="button"
                             onClick={() => {
+                              if (act.suggestQuery) {
+                                void askQuestion(act.suggestQuery);
+                                return;
+                              }
                               setOpen(false);
                               if (act.action === "open_support") onOpenSupport();
                               else if (act.action === "open_pricing") onOpenPricing();
@@ -291,13 +329,19 @@ export function RoleLoopGuideAgent({
                 </div>
               </div>
             ))}
+
+            {thinking && (
+              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-xs font-bold text-[var(--ink-2)] animate-pulse">
+                Thinking...
+              </div>
+            )}
           </div>
 
           {/* Ask Form */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              askQuestion(query);
+              void askQuestion(query);
             }}
             className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] p-2.5 flex items-center gap-1.5"
           >
@@ -305,14 +349,15 @@ export function RoleLoopGuideAgent({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ask anything (e.g. How to submit Day 1?)"
+              placeholder="Ask anything (e.g. hi, SQL, Day 1, Pro...)"
               aria-label="Ask RoleLoop Help Guide"
               className="flex-1 min-w-0 h-9 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none"
             />
             <button
               type="submit"
+              disabled={thinking}
               aria-label="Send question"
-              className="btn btn-primary press !h-9 !px-3 text-xs shrink-0"
+              className="btn btn-primary press !h-9 !px-3 text-xs shrink-0 disabled:opacity-60"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

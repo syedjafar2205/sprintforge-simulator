@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { POST as postHelpAgent } from "../../src/app/api/help-agent/route";
 import {
   answerHelpQuestion,
   getQuickHelpChipsForPath,
 } from "../../src/domain/help-agent";
+import { signSessionToken } from "../../src/domain/security";
 
-describe("RoleLoop zero-cost moving Help Agent knowledge engine", () => {
+describe("RoleLoop conversational Help Agent engine & API", () => {
   it("returns page-aware quick chips for key student routes", () => {
     expect(getQuickHelpChipsForPath("/learn").map((c) => c.label)).toContain(
       "Where are all topics?"
@@ -20,6 +22,45 @@ describe("RoleLoop zero-cost moving Help Agent knowledge engine", () => {
     );
   });
 
+  it("handles greetings, capability questions, and thanks with live context instead of repeating one fallback", () => {
+    const hi = answerHelpQuestion("hi", "/workspace", {
+      studentName: "Priya Sharma",
+      activeRoleName: "Backend Developer",
+      projectNumber: 1,
+    });
+    expect(hi.title).toContain("Priya");
+    expect(hi.title).toContain("My Role Workspace");
+    expect(hi.steps[0]).toContain("Backend Developer");
+
+    const cap = answerHelpQuestion("what can you do?", "/");
+    expect(cap.title).toContain("RoleLoop Help Guide");
+
+    const thx = answerHelpQuestion("thanks!", "/learn");
+    expect(thx.title.toLowerCase()).toContain("welcome");
+  });
+
+  it("matches synonyms, casual phrasing, and never duplicates trailing arrows inside action labels", () => {
+    const proPrice = answerHelpQuestion("how much cost pro upgrade", "/");
+    expect(proPrice.title).toContain("199");
+    for (const act of proPrice.actions ?? []) {
+      expect(act.label).not.toContain("→");
+    }
+
+    const ciAudit = answerHelpQuestion("where is code audit ci gate", "/workspace");
+    expect(ciAudit.title).toContain("Code Audit");
+
+    const exams = answerHelpQuestion("where are the 40 exams and 120 questions", "/workspace");
+    expect(exams.title).toContain("Exams");
+
+    const wifi = answerHelpQuestion("college wifi free limit blocked", "/pricing");
+    expect(wifi.title.toLowerCase()).toContain("campus");
+
+    const day1 = answerHelpQuestion("How do I start Day 1?", "/");
+    for (const act of day1.actions ?? []) {
+      expect(act.label).not.toContain("→");
+    }
+  });
+
   it("answers navigation, glossary, and fallback queries in plain English with Hinglish tips", () => {
     const day1 = answerHelpQuestion("How do I start Day 1?", "/");
     expect(day1.title).toContain("Day 1");
@@ -31,8 +72,44 @@ describe("RoleLoop zero-cost moving Help Agent knowledge engine", () => {
     expect(submitReply.title).toContain("Workspace");
     expect(submitReply.steps.join(" ")).toContain("Submit Work");
 
-    const unknownReply = answerHelpQuestion("zxqv unknown query 999", "/workspace");
+    const unknownReply = answerHelpQuestion("zxqv blarggibberish 999", "/workspace");
     expect(unknownReply.title).toContain("Workspace");
     expect(unknownReply.actions?.some((a) => a.action === "open_support")).toBe(true);
+  });
+
+  it("enforces authentication on POST /api/help-agent and returns context-aware local replies when no LLM key is configured", async () => {
+    const unauthRes = await postHelpAgent(
+      new Request("http://localhost/api/help-agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "hi", pathname: "/workspace" }),
+      })
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const token = signSessionToken({
+      id: "student_help_test_1",
+      type: "student",
+      planState: "free",
+    });
+
+    const authRes = await postHelpAgent(
+      new Request("http://localhost/api/help-agent", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `roleloop_session=${encodeURIComponent(token)}`,
+        },
+        body: JSON.stringify({
+          message: "hi",
+          pathname: "/workspace",
+          context: { studentName: "Aarav", activeRoleName: "Backend Developer", projectNumber: 1 },
+        }),
+      })
+    );
+    expect(authRes.status).toBe(200);
+    const data = (await authRes.json()) as { reply?: { title?: string; mode?: string } };
+    expect(data.reply?.title).toContain("Aarav");
+    expect(data.reply?.mode).toBe("smart_local");
   });
 });

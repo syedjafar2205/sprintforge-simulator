@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Award,
-  BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -30,7 +29,7 @@ import { PlainEnglishHeaderButton } from "../../components/roleloop/PlainEnglish
 import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
-import { ROLE_CATALOG, getLearnLinkForRole } from "../../domain/roles";
+import { ROLE_CATALOG } from "../../domain/roles";
 import { runHiddenUnitTestsAsync, type TestCaseResult } from "../../domain/code-runner";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import {
@@ -1989,23 +1988,6 @@ function StrictRoleDailyWorkspaceContent() {
                   <Award className="h-3 w-3" />
                   Shipped Badge
                 </button>
-              )}
-              {(data.planStatus ?? getUserPlanStatus(user)).canUseVisualHub ? (
-                <Link
-                  href={getLearnLinkForRole(progress.roleId)}
-                  className="btn press !h-7 !px-2 text-[11px]"
-                >
-                  <BookOpen className="h-3 w-3" />
-                  {roleDef.shortLabel} Visual Guide
-                </Link>
-              ) : (
-                <Link
-                  href="/pricing?upgrade=pro"
-                  className="btn press !h-7 !px-2 text-[11px]"
-                >
-                  <Lock className="h-3 w-3" />
-                  Visual Guide (Pro)
-                </Link>
               )}
               {showCodeOrSqlEditor && (
                 <Button

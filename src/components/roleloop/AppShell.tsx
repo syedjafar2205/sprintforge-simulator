@@ -873,6 +873,12 @@ export function AppShell({
         </div>
       )}
       <RoleLoopGuideAgent
+        userContext={{
+          studentName: effectiveUser?.name,
+          activeRoleName: activeRoleLabel,
+          projectNumber: phaseNumber,
+          isPro: !isProLocked,
+        }}
         onOpenSupport={() => setHelpModalOpen(true)}
         onOpenPricing={() => void openUpgradeModal()}
       />

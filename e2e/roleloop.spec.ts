@@ -156,9 +156,9 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   // First-time interactive Lobby walkthrough auto-opens, steps through Next, and dismisses cleanly via Skip Tour
   const tourDialog = page.getByRole("dialog", { name: /RoleLoop Lobby Walkthrough/i });
   await expect(tourDialog).toBeVisible();
-  await expect(tourDialog).toContainText("Step 1 of 8");
+  await expect(tourDialog).toContainText("Step 1 of 7");
   await tourDialog.getByRole("button", { name: /^Next$/i }).click();
-  await expect(tourDialog).toContainText("Step 2 of 8");
+  await expect(tourDialog).toContainText("Step 2 of 7");
   await tourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(tourDialog).toHaveCount(0);
 
@@ -485,9 +485,9 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(roleOptions).toHaveCount(14);
   await page.keyboard.press("Escape");
 
-  // Tools + GitHub Git & Merge Lab + Cross-Role Sandbox (ALL 7 tools unlocked with Recommended vs Explore All)
+  // Tools + GitHub Git & Merge Lab + Cross-Role Sandbox (single clean dropdown across all 7 tools)
   await page.goto("/tools?tool=github");
-  await expect(page.locator("body")).toContainText("All 7 Tools Unlocked · Cross-Role Sandbox");
+  await expect(page.locator("body")).toContainText("Cross-Role Sandbox");
   const disabledToolOpts = await page.getByLabel("Select company tool").locator("option[disabled]").count();
   expect(disabledToolOpts).toBe(0);
   await expect(page.locator("body")).toContainText("Files changed");
@@ -497,7 +497,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^unified$/i }).click();
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
-  await page.getByRole("button", { name: /^Bug Monitor$/i }).click();
+  await page.getByLabel("Select company tool").selectOption("sentry");
   await expect(page.locator("body")).toContainText("Cross-Role Sandbox · Open for Exploration");
 
   // Visual Learning Hub highlights Browse Topics + Tour and renders animated SVG nodes cleanly

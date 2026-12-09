@@ -238,12 +238,10 @@ html[data-theme=dark] .card-accent {
 
 @keyframes roleloop-tour-pulse {
   0%, 100% {
-    box-shadow: 0 2px 0 var(--ink), 0 0 0 0 rgba(250, 204, 21, 0.7);
-    transform: translateY(0);
+    box-shadow: 0 2px 0 var(--ink), 0 0 0 0 rgba(250, 204, 21, 0.75);
   }
   50% {
     box-shadow: 0 2px 0 var(--ink), 0 0 0 5px rgba(250, 204, 21, 0);
-    transform: translateY(-1px);
   }
 }
 

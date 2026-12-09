@@ -236,6 +236,7 @@ export default function ZeroInstallPlaygroundPage() {
     html: STARTERS.html.code,
   });
   const [running, setRunning] = useState(false);
+  const [runningStatus, setRunningStatus] = useState<string | null>(null);
   const [output, setOutput] = useState<{ ok: boolean; text: string; durationMs?: number } | null>(null);
   const [stdinInput, setStdinInput] = useState("");
   const [copiedOutput, setCopiedOutput] = useState(false);
@@ -399,6 +400,16 @@ export default function ZeroInstallPlaygroundPage() {
 
   async function handleRun() {
     setRunning(true);
+    const activeExecLang = oaMode ? activeChallenge.lang : lang;
+    setRunningStatus(
+      activeExecLang === "python"
+        ? "Downloading/starting Python 3.12 WebAssembly runtime (first run ~4s, cached afterward)..."
+        : activeExecLang === "sql"
+          ? "Starting PostgreSQL/SQL WebAssembly engine in browser..."
+          : activeExecLang === "java"
+            ? "Running Java 17 sandbox..."
+            : "Running code in isolated Web Worker..."
+    );
     setRunCount((c) => c + 1);
     setOaOutcome(null);
     try {
@@ -530,6 +541,7 @@ export default function ZeroInstallPlaygroundPage() {
       setOutput({ ok: pyRes.ok, text: pyRes.output, durationMs: pyRes.durationMs });
     } finally {
       setRunning(false);
+      setRunningStatus(null);
     }
   }
 
@@ -1057,10 +1069,16 @@ export default function ZeroInstallPlaygroundPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Label>Live Console Output</Label>
-                    {output?.durationMs !== undefined && (
-                      <Mark color="surface" className="text-[10px] font-mono">
-                        {output.durationMs}ms
+                    {running ? (
+                      <Mark color="yellow" className="text-[10px] font-mono">
+                        Running...
                       </Mark>
+                    ) : (
+                      output?.durationMs !== undefined && (
+                        <Mark color="surface" className="text-[10px] font-mono">
+                          {output.durationMs}ms
+                        </Mark>
+                      )
                     )}
                   </div>
                   {output && (
@@ -1091,16 +1109,20 @@ export default function ZeroInstallPlaygroundPage() {
                 </div>
                 <pre
                   className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 text-xs font-mono min-h-[220px] max-h-[360px] overflow-auto whitespace-pre-wrap ${
-                    output === null
-                      ? "bg-[#1B1B1A] text-[#9CA3AF]"
-                      : output.ok
-                        ? "bg-[#102218] text-[#6EE7B7]"
-                        : "bg-[#2C1215] text-[#FCA5A5]"
+                    running
+                      ? "bg-[#1B1B1A] text-[#FDE68A]"
+                      : output === null
+                        ? "bg-[#1B1B1A] text-[#9CA3AF]"
+                        : output.ok
+                          ? "bg-[#102218] text-[#6EE7B7]"
+                          : "bg-[#2C1215] text-[#FCA5A5]"
                   }`}
                 >
-                  {output
-                    ? output.text
-                    : `Tap "Run Code" to execute this program right in your browser with zero setup.`}
+                  {running
+                    ? (runningStatus ?? "Executing in browser...")
+                    : output
+                      ? output.text
+                      : `Tap "Run Code" to execute this program right in your browser with zero setup.`}
                 </pre>
               </Card>
             )}

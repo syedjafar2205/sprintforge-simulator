@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "This reads like it's built for college TPOs running campus batch audits, not an off-campus developer like me trying to get interviews on LinkedIn. Even at $5 a year, an unfamiliar verified transcript won't impress recruiters unless companies actually hire from it.",
+  "objection": "All the real proof—verified transcripts and ATS exports—sits behind a college 'Cohort Pass' with no clear solo off-campus team flow, and a zero-install browser IDE with anti-cheat tracking feels risky on patchy Wi-Fi and cheap laptops.",
+  "would_change_my_mind": "An explicit solo off-campus cohort option with real peer accountability and proof of actual tech companies actively hiring from the shortlist portal.",
+  "price_too_cheap": 3,
+  "price_cheap": 8,
+  "price_expensive": 20,
+  "price_too_expensive": 45
+}

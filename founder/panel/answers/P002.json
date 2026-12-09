@@ -1,0 +1,13 @@
+{
+  "id": "P002",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Students here get screened out in online DSA rounds, not team PR workflows, and after watching Crio and Coding Ninjas fail to move placement numbers, I won't spend department budget when LeetCode and GitHub are free.",
+  "objection": "Recruiters visiting Tier-2 and Tier-3 campuses test DSA speed in coding rounds and rarely look at third-party certificates, so paying $5 per student for 200-500 kids feels like another edtech promise that won't hold up.",
+  "would_change_my_mind": "Seeing actual campus recruiters confirm they shortlist from RoleLoop plus our 50-student free pilot measurably lifting OA clearance rates over campus Wi-Fi.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 12
+}

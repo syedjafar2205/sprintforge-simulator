@@ -1,0 +1,13 @@
+{
+  "id": "P016",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I barely have time left after internal exams, attendance, and daily LeetCode practice, and I do not buy that recruiters care about a simulator certificate over coding test scores and GitHub repos. I would try the free Open Teams option at most, not pay upfront.",
+  "objection": "Do real tech recruiters actually trust a RoleLoop portfolio over GitHub and coding tests, or is this just another certificate that gets ignored in off-campus applications?",
+  "would_change_my_mind": "Seeing named tech companies actually hiring off-campus candidates through the RoleLoop Recruiter Shortlist link or letting it skip an initial screening round.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 5,
+  "price_too_expensive": 8
+}

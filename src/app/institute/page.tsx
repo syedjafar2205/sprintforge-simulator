@@ -413,6 +413,14 @@ export default function InstituteDashboardPage() {
           )}
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <Link
+            href={`/recruiter/${encodeURIComponent(data?.institution.code ?? "VIT-2026")}?stage=1`}
+            target="_blank"
+            className="btn press !h-9 !px-2 sm:!px-2.5 text-xs bg-[var(--yellow)] text-[#111] shrink-0"
+          >
+            <span className="hidden md:inline">Live Stage Screen</span>
+            <span className="md:hidden">Stage</span>
+          </Link>
           <Button
             size="sm"
             variant="accent"

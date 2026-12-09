@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Even with exam pauses, committing to daily deliverables across a two-week sprint feels like another streak I will abandon once internal labs and mid-sems pile up. Since there is a free trial on Open Teams, I would not pay $8 upfront before seeing if I can even finish one sprint on hostel Wi-Fi.",
+  "objection": "I am skeptical that campus placement recruiters actually value a certificate or transcript from a roleloop.vercel.app simulator, and a browser IDE with daily tasks sounds rough on slow college lab laptops.",
+  "would_change_my_mind": "Seeing my college placement cell or placed seniors vouch that recruiters genuinely use the shortlist link, plus async weekend checkpoints instead of daily deliverables.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 12,
+  "price_too_expensive": 20
+}

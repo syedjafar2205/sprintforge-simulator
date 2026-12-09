@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Layers,
   Loader2,
+  Lock,
   Play,
   Search,
   X,
@@ -696,7 +697,11 @@ export function VisualStudioShell({
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#111]">
-                {fullHubAllowed ? "Visual Learning Hub · 12 Tracks" : "Track 1 Free · SQL & Databases"}
+                {fullHubAllowed
+                  ? "Visual Learning Hub · 12 Tracks"
+                  : trackId === "sql"
+                    ? "Track 1 Free · SQL & Databases"
+                    : "Locked Pro Track · Preview"}
               </span>
               <Mark color={activeMeta.color} className="!text-[10px]">
                 {activeMeta.name}
@@ -728,12 +733,12 @@ export function VisualStudioShell({
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto max-w-full">
             <Button
               type="button"
               size="sm"
               onClick={() => setCourseDrawerOpen(true)}
-              className="!h-8 !px-2.5 text-xs whitespace-nowrap"
+              className="!h-8 !px-2 sm:!px-2.5 text-xs whitespace-nowrap"
             >
               <Layers className="h-3.5 w-3.5 shrink-0" />
               <span>Topics</span>
@@ -743,17 +748,18 @@ export function VisualStudioShell({
               size="sm"
               variant="default"
               onClick={() => setCheatsheetOpen(true)}
-              className="!h-8 !px-2.5 text-xs whitespace-nowrap"
+              className="!h-8 !px-2 sm:!px-2.5 text-xs whitespace-nowrap"
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0" />
               <span>Cheatsheet</span>
             </Button>
             <Link
               href="/playground"
-              className="btn btn-primary press !h-8 !px-2.5 text-xs whitespace-nowrap"
+              className="btn btn-primary press !h-8 !px-2 sm:!px-2.5 text-xs whitespace-nowrap"
             >
               <Play className="h-3.5 w-3.5 shrink-0" />
-              <span>Practice Coding</span>
+              <span className="hidden min-[400px]:inline">Practice Coding</span>
+              <span className="min-[400px]:hidden">Code</span>
             </Link>
           </div>
         </div>
@@ -882,6 +888,36 @@ export function VisualStudioShell({
                 Back to Free Track 1 (SQL DB)
               </Button>
             </div>
+
+            {activeTrack && activeTrack.modules.length > 0 && (
+              <div className="pt-3 border-t border-[var(--line-soft)] space-y-2.5">
+                <p className="font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                  Course Syllabus Preview ({activeTrack.modules.length} Modules · {activeMeta.lessonCount} Lessons — Locked on Free)
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[360px] overflow-y-auto pr-1">
+                  {activeTrack.modules.map((mod) => (
+                    <a
+                      key={mod.moduleNumber}
+                      href="/pricing?upgrade=pro"
+                      className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                          M{mod.moduleNumber} · {mod.title}
+                        </p>
+                        <p className="text-[11px] font-medium text-[var(--ink-2)] truncate">
+                          {mod.lessons.slice(0, 3).map((l) => l.title).join(" · ")}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                        <Lock className="h-3 w-3" />
+                        Pro
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : activeTrack && activeModule && activeLesson ? (
           <>
@@ -1025,6 +1061,7 @@ export function VisualStudioShell({
         completedIds={completedIds}
         totalCompletedCount={completedIds.length}
         totalCatalogLessons={TOTAL_VISUAL_LESSONS}
+        lockedPro={!fullHubAllowed && trackId !== "sql"}
         onSelectLesson={handleSelectLesson}
       />
 

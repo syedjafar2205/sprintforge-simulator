@@ -38,6 +38,7 @@ export default async function RecruiterShortlistPage({
       institutionCode={shortlist.institutionCode}
       city={shortlist.city}
       candidates={shortlist.candidates}
+      liveRoomsSummary={shortlist.liveRoomsSummary}
     />
   );
 }

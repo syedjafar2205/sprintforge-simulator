@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Even at ₹425 a year, I haven't seen a single company or recruiter on LinkedIn or my campus WhatsApp groups say they shortlist from a RoleLoop transcript. With placements coming up, I'd rather put my hours into DSA and OA prep that companies actually screen with.",
+  "objection": "There are no named hiring partners or proof that recruiters recognize this certificate, and a cohort-style platform feels pointless if my TPO isn't using it and HRs ignore the link.",
+  "would_change_my_mind": "Real proof that specific companies hiring at Tier-2/3 campuses actively shortlist candidates from the RoleLoop portal or waive an initial screening round for it.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 15,
+  "price_too_expensive": 25
+}

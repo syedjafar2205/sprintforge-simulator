@@ -4,6 +4,7 @@ import path from "path";
 import {
   DB_EPOCH_VERSION,
   countStudentsByInstitutionFromPostgres,
+  deleteNormalizedMembership,
   flushPgWrites,
   hasAnySeededPostgresState,
   loadScopedGroupBundleFromPostgres,
@@ -24,6 +25,7 @@ import {
   loadTrialClaimedIpsFromPostgres,
   saveStateToPostgres,
   saveStudentProgressRow,
+  truncateAllTablesForFreshReset,
   upsertNormalizedArtifact,
   upsertNormalizedGroup,
   upsertNormalizedInstitution,
@@ -79,6 +81,8 @@ import {
 } from "../domain/plagiarism";
 import {
   CAREER_TRACKS,
+  EXPRESS_SPRINT_DAYS,
+  FOUNDATION_EXPRESS_PROJECTS,
   advanceToNextDemoDay,
   applyPlacementFastTrack,
   buildSprintDailyTasks,
@@ -86,14 +90,17 @@ import {
   chooseRoleWithHybridAccess,
   createInitialStudentProgress,
   getCrossFunctionalStatus,
+  getEffectivePaceMode,
   getNextUnlockDisplayLabel,
   getProjectRoadmap,
   getProjectTrack,
+  getRoleloopCalendarDateIso,
   getRolesCompletedForCalendarDay,
   getStartingRoleForTrack,
   getVisibleDailyState,
   hydrateDailyTaskForDisplay,
   submitStudentDailyWork,
+  unlockBonusDayForStudent,
 } from "../domain/progression";
 import { INTERVIEW_BANK_60, getInterviewBankStats } from "../domain/interview-bank-60";
 import { inferAcademicStage } from "../domain/placement-diagnostic";
@@ -115,6 +122,7 @@ import type {
   InterviewRequest,
   InterviewScoreRecord,
   MentorFeedback,
+  PaceMode,
   ProcessAuditEntry,
   ProcessStageState,
   ProjectRepoFile,
@@ -827,6 +835,44 @@ function getState(): StoreState {
   return globalForStore.__sprintSimStore;
 }
 
+export async function resetAllCustomersToFreshDay1(): Promise<{
+  wipedCustomersCount: number;
+  demoDay: number;
+}> {
+  const prevState = getState();
+  const wipedCustomersCount = prevState.users.filter(
+    (u) => u.userType === "student" && u.id !== "u-fe-1"
+  ).length;
+
+  const fresh = createSeedState();
+  const todayIso = getRoleloopCalendarDateIso();
+  const demoProgress = createInitialStudentProgress(
+    "u-fe-1",
+    0,
+    todayIso,
+    "fullstack_backend",
+    "express_5d"
+  );
+  fresh.studentProgress["u-fe-1"] = demoProgress;
+
+  globalForStore.__sprintSimStore = fresh;
+  invalidateInstitutionIntegrityCache();
+  const openInst = ensureOpenCohortInstitution(fresh);
+  ensureRollingPublicRooms(fresh, openInst.id, 1);
+
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    await truncateAllTablesForFreshReset();
+    pgHydrated = true;
+    await saveStateToPostgres(fresh);
+  }
+  persistState(fresh);
+
+  return {
+    wipedCustomersCount,
+    demoDay: 1,
+  };
+}
+
 export function resetStoreForTests(): void {
   globalForStore.__sprintSimStore = createSeedState();
   globalForStore.__roleloopIntegrityCache?.clear();
@@ -904,6 +950,28 @@ export function getOrCreateStudentProgress(userId: string): StudentProgress {
       undefined,
       user?.careerTrack
     );
+  } else {
+    const cur = state.studentProgress[userId];
+    if (
+      cur.projectNumber <= FOUNDATION_EXPRESS_PROJECTS &&
+      !cur.paceMode &&
+      cur.completedSprintsCount === 0 &&
+      cur.tasks.length > EXPRESS_SPRINT_DAYS &&
+      !cur.tasks.some((t) => !t.isWeekend && t.status === "completed")
+    ) {
+      const upgraded = buildSprintDailyTasks(
+        cur.projectNumber,
+        cur.sprintNumber,
+        cur.roleId,
+        "express_5d"
+      );
+      state.studentProgress[userId] = {
+        ...cur,
+        paceMode: "express_5d",
+        tasks: upgraded,
+        tasksByRole: { ...(cur.tasksByRole ?? {}), [cur.roleId]: upgraded },
+      };
+    }
   }
   return state.studentProgress[userId];
 }
@@ -1083,6 +1151,7 @@ export function getStudentDailyWorkspace(userId: string) {
   const activeGroupId = getPrimaryGroupIdForStudent(userId);
   const activeGroupObj = state.groups.find((g) => g.id === activeGroupId);
   const toolWorkspace = state.toolWorkspaces?.[userId];
+  const rollingRoomSummary = getActiveRollingRoomSummaryForStudent(userId);
 
   return {
     user,
@@ -1100,6 +1169,7 @@ export function getStudentDailyWorkspace(userId: string) {
     squadFlowArtifacts,
     activeGroupId,
     activeGroupName: squadFlowArtifacts.groupName ?? activeGroupObj?.name ?? "Open Cohort",
+    rollingRoomSummary,
     canChooseRole: canSwitchRoleInWorkspace(progress, user),
     crossFunctionalStatus: getCrossFunctionalStatus(progress),
     careerTrack: user.careerTrack ?? progress.careerTrack ?? "full_14_rotation",
@@ -1157,6 +1227,9 @@ export function submitStudentDailyTask(
       );
     }
   }
+  const completedProject1TasksSnapshot = progress.tasks.map((t) =>
+    t.id === taskId ? { ...t, status: "completed" as const, submittedPayload: payload } : t
+  );
   const result = submitStudentDailyWork(
     progress,
     taskId,
@@ -1168,17 +1241,39 @@ export function submitStudentDailyTask(
   if (result.advancedTo && result.advancedTo.projectNumber > 1 && studentUser) {
     const currentPlan = getUserPlanStatus(studentUser);
     if (!currentPlan.hasProAccess) {
-      result.progress.projectNumber = 1;
-      result.progress.sprintNumber = 5;
+      result.progress = {
+        ...progress,
+        projectNumber: 1,
+        sprintNumber: 1,
+        tasks: completedProject1TasksSnapshot,
+        tasksByRole: {
+          ...(progress.tasksByRole ?? {}),
+          [progress.roleId]: completedProject1TasksSnapshot,
+        },
+        completedProjectsCount: Math.max(1, progress.completedProjectsCount + 1),
+        completedSprintsCount: progress.completedSprintsCount + 1,
+      };
       pushNotification(
         userId,
         "Project 1 Complete — Upgrade for Projects 2–100",
-        "Your 5-day Free Starter includes Project 1. Upgrade to RoleLoop Pro (₹199/mo) to unlock Projects 2–100 & all 14 roles!"
+        "You shipped Project #1! Upgrade to RoleLoop Pro (₹199/mo) to unlock Projects 2–100 & all 14 roles."
       );
     }
   }
   state.studentProgress[userId] = result.progress;
   persistSingleStudentProgress(userId);
+  // Touch lastActiveAt on public rolling room membership so active learners are never ghost-reclaimed
+  const rollingMem = state.memberships.find((m) => {
+    if (m.userId !== userId) return false;
+    const g = state.groups.find((grp) => grp.id === m.groupId);
+    return Boolean(g?.isRollingPublicRoom);
+  });
+  if (rollingMem) {
+    rollingMem.lastActiveAt = new Date().toISOString();
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      trackPgWrite(upsertNormalizedMembership(rollingMem));
+    }
+  }
   const instId =
     studentUser?.institutionId ??
     state.institutions.find((i) => i.name === studentUser?.college)?.id;
@@ -1195,6 +1290,58 @@ export function submitStudentDailyTask(
     ...result,
     workspace: getStudentDailyWorkspace(userId),
   };
+}
+
+export function unlockBonusDayInStore(userId: string) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+  const progress = getOrCreateStudentProgress(userId);
+  const next = unlockBonusDayForStudent(progress);
+  state.studentProgress[userId] = next;
+  persistSingleStudentProgress(userId);
+  const rollingMem = state.memberships.find((m) => {
+    if (m.userId !== userId) return false;
+    const g = state.groups.find((grp) => grp.id === m.groupId);
+    return Boolean(g?.isRollingPublicRoom);
+  });
+  if (rollingMem) {
+    rollingMem.lastActiveAt = new Date().toISOString();
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      trackPgWrite(upsertNormalizedMembership(rollingMem));
+    }
+  }
+  persistStateIfLocal(state);
+  return getStudentDailyWorkspace(userId);
+}
+
+export function setStudentPaceModeInStore(userId: string, paceMode: PaceMode) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+  const progress = getOrCreateStudentProgress(userId);
+  const plan = getUserPlanStatus(user);
+  if (progress.projectNumber > FOUNDATION_EXPRESS_PROJECTS && !plan.hasProAccess) {
+    throw new Error("RoleLoop Pro (₹199/mo) is required to switch sprint depth on Projects 5–100.");
+  }
+  const resolvedPace =
+    progress.projectNumber <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : paceMode;
+  const anyDone = progress.tasks.some((t) => !t.isWeekend && t.status === "completed");
+  const nextTasks = anyDone
+    ? progress.tasks
+    : buildSprintDailyTasks(progress.projectNumber, progress.sprintNumber, progress.roleId, resolvedPace);
+  state.studentProgress[userId] = {
+    ...progress,
+    paceMode: resolvedPace,
+    tasks: nextTasks,
+    tasksByRole: {
+      ...(progress.tasksByRole ?? {}),
+      [progress.roleId]: nextTasks,
+    },
+  };
+  persistSingleStudentProgress(userId);
+  persistStateIfLocal(state);
+  return getStudentDailyWorkspace(userId);
 }
 
 export function advanceStudentDemoDay(userId: string) {
@@ -1244,16 +1391,25 @@ export function selectStudentProject(userId: string, projectNumber: number) {
   const covered = Array.from(
     new Set<RoleId>([...(progress.rolesExperienced ?? []), progress.roleId])
   );
-  const nextProjTasks = buildSprintDailyTasks(safeProject, 1, progress.roleId);
+  const nextProjTasks = buildSprintDailyTasks(
+    safeProject,
+    1,
+    progress.roleId,
+    safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode
+  );
   state.studentProgress[userId] = {
     ...progress,
     projectNumber: safeProject,
     sprintNumber: 1,
     demoDayOffset: 0,
+    paceMode:
+      safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode,
     rolesExperienced: covered,
     tasks: nextProjTasks,
     tasksByRole: { [progress.roleId]: nextProjTasks },
   };
+  user.projectSelected = true;
+  persistSingleUser(user);
   persistSingleStudentProgress(userId);
   persistStateIfLocal(state);
   return getStudentDailyWorkspace(userId);
@@ -1488,6 +1644,8 @@ export interface RegisterStudentInput {
   requirePlanSelection?: boolean;
   requireOnboarding?: boolean;
   precomputedUsedSeats?: number;
+  careerTrack?: CareerTrackId;
+  skillLevel?: "zero" | "basics";
 }
 
 export function registerStudent(
@@ -1554,10 +1712,14 @@ export function registerStudent(input: RegisterStudentInput): {
     department: sanitizeText(input.department?.trim() || "CSE", 40) || "CSE",
     graduationYear: Number(input.graduationYear) || 2027,
     academicStage: inferAcademicStage(Number(input.graduationYear) || 2027),
+    careerTrack: input.careerTrack,
+    skillLevel: input.skillLevel,
     passwordHash: input.password ? hashPassword(input.password) : undefined,
     emailVerified: Boolean(input.emailVerified),
     emailVerifiedAt: input.emailVerified ? nowIso : undefined,
     profileCompleted: !input.requireOnboarding,
+    projectSelected: !input.requireOnboarding,
+    roleSelected: !input.requireOnboarding,
     planTier: isFreeTrialSignup ? "free_trial" : "pro",
     planSelectionPending: needsSelection,
     freeTrialUsed: isFreeTrialSignup ? !needsSelection : false,
@@ -2071,12 +2233,532 @@ export function getGroupWorkspace(groupId: string) {
   };
 }
 
+export const ROLLING_ROOM_OVERFLOW_THRESHOLD = 10;
+export const GHOST_RECLAIM_HOURS = 36;
+export const LOW_POPULATION_MERGE_THRESHOLD = 7;
+
+export const TRACK_ROLE_PRIORITY: Record<CareerTrackId, RoleId[]> = {
+  fullstack_backend: [
+    "backend", "frontend", "data_eng", "designer", "security", "devops",
+    "auto_qa", "manual_qa", "ba", "po", "ui_ux", "scrum_master", "test_lead", "prod_ops",
+  ],
+  frontend_ui: [
+    "frontend", "ui_ux", "designer", "manual_qa", "auto_qa", "backend",
+    "po", "ba", "data_eng", "scrum_master", "test_lead", "security", "devops", "prod_ops",
+  ],
+  data_ai: [
+    "data_eng", "backend", "security", "auto_qa", "designer", "frontend",
+    "devops", "manual_qa", "ba", "po", "ui_ux", "scrum_master", "test_lead", "prod_ops",
+  ],
+  qa_devops_sec: [
+    "auto_qa", "manual_qa", "devops", "security", "test_lead", "prod_ops",
+    "backend", "frontend", "data_eng", "designer", "scrum_master", "ba", "po", "ui_ux",
+  ],
+  full_14_rotation: [
+    "ba", "po", "ui_ux", "designer", "scrum_master", "frontend", "backend",
+    "data_eng", "security", "manual_qa", "auto_qa", "test_lead", "devops", "prod_ops",
+  ],
+};
+
+export interface RoomRosterSlot {
+  roleId: RoleId;
+  roleName: string;
+  shortLabel: string;
+  userId?: string;
+  teammateName: string;
+  githubUsername?: string;
+  isBot: boolean;
+  status: "ready" | "active" | "shipped";
+  completedDays: number;
+  totalDays: number;
+  lastActiveAt?: string;
+}
+
+export interface RollingRoomSummary {
+  group: Group;
+  roomNumber: number;
+  humanSeats: number;
+  aiSeats: number;
+  maxSeats: number;
+  isFull: boolean;
+  cheersCount: number;
+  rosterSlots: RoomRosterSlot[];
+  lowPopulationCanMerge: boolean;
+}
+
+export function buildRoomRosterSlots(groupId: string): RoomRosterSlot[] {
+  const state = getState();
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group) return [];
+  const roomMembers = state.memberships.filter(
+    (m) => m.groupId === groupId && m.phaseNumber === group.currentPhase
+  );
+  const roles = Object.values(ROLE_CATALOG);
+  return roles.map((roleDef) => {
+    const member = roomMembers.find((m) => m.roleId === roleDef.id);
+    if (!member) {
+      return {
+        roleId: roleDef.id,
+        roleName: roleDef.name,
+        shortLabel: roleDef.shortLabel,
+        teammateName: `🤖 AI ${roleDef.shortLabel}`,
+        isBot: true,
+        status: "ready" as const,
+        completedDays: 0,
+        totalDays: EXPRESS_SPRINT_DAYS,
+      };
+    }
+    const user = state.users.find((u) => u.id === member.userId);
+    const prog = state.studentProgress[member.userId];
+    const workTasks = (prog?.tasks ?? []).filter((t) => !t.isWeekend);
+    const completedDays = workTasks.filter((t) => t.status === "completed").length;
+    const totalDays = workTasks.length || EXPRESS_SPRINT_DAYS;
+    const status =
+      completedDays >= totalDays
+        ? ("shipped" as const)
+        : completedDays > 0
+          ? ("active" as const)
+          : ("ready" as const);
+    return {
+      roleId: roleDef.id,
+      roleName: roleDef.name,
+      shortLabel: roleDef.shortLabel,
+      userId: member.userId,
+      teammateName: user?.name ?? "Student",
+      githubUsername: user?.githubUsername,
+      isBot: false,
+      status,
+      completedDays,
+      totalDays,
+      lastActiveAt: member.lastActiveAt ?? member.joinedAt,
+    };
+  });
+}
+
+function summarizeRollingRoom(state: StoreState, group: Group): RollingRoomSummary {
+  const humanSeats = state.memberships.filter(
+    (m) => m.groupId === group.id && m.phaseNumber === group.currentPhase
+  ).length;
+  const maxSeats = group.maxSeats || 14;
+  const aiSeats = Math.max(0, maxSeats - humanSeats);
+  return {
+    group,
+    roomNumber: group.roomNumber ?? 1,
+    humanSeats,
+    aiSeats,
+    maxSeats,
+    isFull: humanSeats >= maxSeats,
+    cheersCount: group.cheersCount ?? 0,
+    rosterSlots: buildRoomRosterSlots(group.id),
+    lowPopulationCanMerge: false,
+  };
+}
+
+function ensureRollingPublicRooms(
+  state: StoreState,
+  institutionId: string,
+  projectNumber = 1
+): Group[] {
+  const inst = state.institutions.find((i) => i.id === institutionId);
+  const instCodePrefix = inst?.code && inst.code !== "OPEN-COHORT"
+    ? `${inst.code.split("-")[0]} `
+    : "";
+  const scopedRolling = state.groups.filter(
+    (g) => g.isRollingPublicRoom && g.institutionId === institutionId
+  );
+  const openRooms = scopedRolling.filter((g) => {
+    const seats = state.memberships.filter(
+      (m) => m.groupId === g.id && m.phaseNumber === g.currentPhase
+    ).length;
+    return seats < (g.maxSeats || 14);
+  });
+
+  const highestRoomNumber = scopedRolling.reduce(
+    (max, g) => Math.max(max, g.roomNumber ?? 0),
+    0
+  );
+  const allOpenAboveThreshold =
+    openRooms.length > 0 &&
+    openRooms.every((g) => {
+      const seats = state.memberships.filter(
+        (m) => m.groupId === g.id && m.phaseNumber === g.currentPhase
+      ).length;
+      return seats >= ROLLING_ROOM_OVERFLOW_THRESHOLD;
+    });
+
+  if (openRooms.length === 0 || allOpenAboveThreshold) {
+    const nextNum = highestRoomNumber + 1;
+    const track = getProjectTrack(projectNumber);
+    const { group } = createGroup({
+      name: `${instCodePrefix}Room #${nextNum} · ${track.name}`,
+      mentorId: "mentor-1",
+      institutionId,
+      githubRepoUrl: `https://github.com/roleloop-templates/${track.repoSlug}-room-${nextNum}`,
+      isOpenTeam: true,
+      isRollingPublicRoom: true,
+      roomNumber: nextNum,
+      batchDateIso: getRoleloopCalendarDateIso(),
+      projectNumber,
+    });
+    openRooms.push(group);
+  }
+
+  return openRooms;
+}
+
+export function reclaimInactiveRoomSeats(
+  now: Date = new Date()
+): { reclaimedCount: number; reclaimedUserIds: string[] } {
+  const state = getState();
+  const cutoffMs = now.getTime() - GHOST_RECLAIM_HOURS * 3_600_000;
+  const rollingIds = new Set(
+    state.groups.filter((g) => g.isRollingPublicRoom).map((g) => g.id)
+  );
+  const toRemoveIds = new Set<string>();
+  const reclaimedUserIds: string[] = [];
+
+  for (const m of state.memberships) {
+    if (!rollingIds.has(m.groupId)) continue;
+    const activeIso = m.lastActiveAt ?? m.joinedAt;
+    const activeMs = Date.parse(activeIso);
+    if (Number.isFinite(activeMs) && activeMs <= cutoffMs) {
+      toRemoveIds.add(m.id);
+      reclaimedUserIds.push(m.userId);
+    }
+  }
+
+  if (toRemoveIds.size > 0) {
+    state.memberships = state.memberships.filter((m) => !toRemoveIds.has(m.id));
+    for (const removedId of toRemoveIds) {
+      if (process.env.DATABASE_URL && !IS_TEST) {
+        trackPgWrite(deleteNormalizedMembership(removedId));
+      }
+    }
+    persistStateIfLocal(state);
+  }
+
+  return {
+    reclaimedCount: toRemoveIds.size,
+    reclaimedUserIds,
+  };
+}
+
+export function getRollingRoomsDirectory(institutionId = "inst-open-cohort") {
+  reclaimInactiveRoomSeats();
+  const state = getState();
+  const rollingRooms = state.groups.filter(
+    (g) => g.isRollingPublicRoom && (!institutionId || g.institutionId === institutionId)
+  );
+  ensureRollingPublicRooms(state, institutionId);
+  const refreshedRolling = state.groups.filter(
+    (g) => g.isRollingPublicRoom && (!institutionId || g.institutionId === institutionId)
+  );
+  const summaries = refreshedRolling.map((g) => summarizeRollingRoom(state, g));
+  const openRooms = summaries
+    .filter((r) => !r.isFull)
+    .sort((a, b) => b.humanSeats - a.humanSeats || a.roomNumber - b.roomNumber);
+  const inMatchRooms = summaries.filter((r) => r.isFull);
+  const activeHumansTotal = summaries.reduce((acc, r) => acc + r.humanSeats, 0);
+  void rollingRooms;
+
+  return {
+    openRooms,
+    inMatchCount: inMatchRooms.length,
+    totalRoomsCount: summaries.length,
+    activeHumansTotal,
+    rooms: [...openRooms, ...inMatchRooms].slice(0, 12),
+  };
+}
+
+export function getActiveRollingRoomSummaryForStudent(
+  userId: string
+): RollingRoomSummary | null {
+  const state = getState();
+  const membership = state.memberships.find((m) => {
+    if (m.userId !== userId) return false;
+    const grp = state.groups.find((g) => g.id === m.groupId);
+    return Boolean(grp?.isRollingPublicRoom);
+  });
+  if (!membership) return null;
+  const group = state.groups.find((g) => g.id === membership.groupId);
+  if (!group) return null;
+
+  const summary = summarizeRollingRoom(state, group);
+  const otherFullerOpenRoomExists = state.groups.some((g) => {
+    if (!g.isRollingPublicRoom || g.id === group.id || g.institutionId !== group.institutionId) {
+      return false;
+    }
+    const seats = state.memberships.filter(
+      (m) => m.groupId === g.id && m.phaseNumber === g.currentPhase
+    ).length;
+    return seats > summary.humanSeats && seats < (g.maxSeats || 14);
+  });
+
+  return {
+    ...summary,
+    lowPopulationCanMerge:
+      summary.humanSeats < LOW_POPULATION_MERGE_THRESHOLD && otherFullerOpenRoomExists,
+  };
+}
+
+export function quickMatchStudentToRollingRoom(
+  userId: string,
+  preferredTrack?: CareerTrackId,
+  now: Date = new Date()
+) {
+  reclaimInactiveRoomSeats(now);
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId && u.userType === "student");
+  if (!user) throw new Error(`Student ${userId} not found`);
+
+  const progress = getOrCreateStudentProgress(userId);
+  const track: CareerTrackId =
+    preferredTrack ?? user.careerTrack ?? progress.careerTrack ?? "fullstack_backend";
+  const institutionId =
+    user.institutionId ?? ensureOpenCohortInstitution(state).id;
+
+  // Already seated in a rolling public room for this institution? Keep active seat & touch activity!
+  const existingMem = state.memberships.find((m) => {
+    if (m.userId !== userId) return false;
+    const g = state.groups.find((grp) => grp.id === m.groupId);
+    return Boolean(g?.isRollingPublicRoom && g.institutionId === institutionId);
+  });
+  if (existingMem) {
+    existingMem.lastActiveAt = now.toISOString();
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      trackPgWrite(upsertNormalizedMembership(existingMem));
+    }
+    const group = state.groups.find((g) => g.id === existingMem.groupId)!;
+    ensureRollingPublicRooms(state, institutionId, progress.projectNumber);
+    return {
+      group,
+      membership: existingMem,
+      assignedRole: existingMem.roleId,
+      isNewJoin: false,
+      room: summarizeRollingRoom(state, group),
+    };
+  }
+
+  // Remove stale rolling memberships from a different institution if student switched campus/solo
+  const prevRollingMems = state.memberships.filter((m) => {
+    if (m.userId !== userId) return false;
+    const g = state.groups.find((grp) => grp.id === m.groupId);
+    return Boolean(g?.isRollingPublicRoom);
+  });
+  if (prevRollingMems.length > 0) {
+    const removeIds = new Set(prevRollingMems.map((m) => m.id));
+    state.memberships = state.memberships.filter((m) => !removeIds.has(m.id));
+    for (const id of removeIds) {
+      if (process.env.DATABASE_URL && !IS_TEST) {
+        trackPgWrite(deleteNormalizedMembership(id));
+      }
+    }
+  }
+
+  const openRooms = ensureRollingPublicRooms(
+    state,
+    institutionId,
+    progress.projectNumber
+  ).sort((a, b) => {
+    const sa = state.memberships.filter(
+      (m) => m.groupId === a.id && m.phaseNumber === a.currentPhase
+    ).length;
+    const sb = state.memberships.filter(
+      (m) => m.groupId === b.id && m.phaseNumber === b.currentPhase
+    ).length;
+    return sb - sa || (a.roomNumber ?? 0) - (b.roomNumber ?? 0);
+  });
+
+  const priorityList = TRACK_ROLE_PRIORITY[track] ?? TRACK_ROLE_PRIORITY.full_14_rotation;
+  let chosenGroup: Group | null = null;
+  let chosenRole: RoleId = priorityList[0];
+
+  for (const candidate of openRooms) {
+    const mems = state.memberships.filter(
+      (m) => m.groupId === candidate.id && m.phaseNumber === candidate.currentPhase
+    );
+    const taken = new Set(mems.map((m) => m.roleId));
+    const openPriorityRole = priorityList.find((r) => !taken.has(r));
+    if (openPriorityRole && mems.length < (candidate.maxSeats || 14)) {
+      chosenGroup = candidate;
+      chosenRole = openPriorityRole;
+      break;
+    }
+  }
+
+  if (!chosenGroup) {
+    const freshOpen = ensureRollingPublicRooms(state, institutionId, progress.projectNumber);
+    chosenGroup = freshOpen[freshOpen.length - 1];
+    chosenRole = priorityList[0];
+  }
+
+  const membership = joinGroupWithRole(chosenGroup.id, userId, chosenRole);
+  membership.lastActiveAt = now.toISOString();
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedMembership(membership));
+  }
+
+  // Trigger overflow check so hitting 10/14 immediately spawns Room #(N+1)
+  ensureRollingPublicRooms(state, institutionId, progress.projectNumber);
+
+  // Sync starter role cleanly ONLY if the student has not completed any tasks yet
+  const hasAnyDoneTask = progress.tasks.some((t) => !t.isWeekend && t.status === "completed");
+  if (!hasAnyDoneTask && progress.completedSprintsCount === 0 && progress.completedProjectsCount === 0) {
+    const resolvedPace = getEffectivePaceMode(progress.projectNumber, progress.paceMode);
+    const syncedTasks = buildSprintDailyTasks(
+      progress.projectNumber,
+      progress.sprintNumber,
+      chosenRole,
+      resolvedPace
+    );
+    state.studentProgress[userId] = {
+      ...progress,
+      careerTrack: track,
+      roleId: chosenRole,
+      rolesExperienced: [chosenRole],
+      tasks: syncedTasks,
+      tasksByRole: { ...(progress.tasksByRole ?? {}), [chosenRole]: syncedTasks },
+    };
+    persistSingleStudentProgress(userId);
+  }
+
+  pushNotification(
+    userId,
+    `Joined ${chosenGroup.name}`,
+    `Quick Matched into ${ROLE_CATALOG[chosenRole].name} seat (${chosenGroup.maxSeats}-slot Daily Room).`
+  );
+  user.roleSelected = true;
+  persistSingleUser(user);
+  persistStateIfLocal(state);
+
+  return {
+    group: chosenGroup,
+    membership,
+    assignedRole: chosenRole,
+    isNewJoin: true,
+    room: summarizeRollingRoom(state, chosenGroup),
+  };
+}
+
+export function mergeStudentToActiveRoom(
+  userId: string,
+  now: Date = new Date()
+): {
+  merged: boolean;
+  reason?: string;
+  group: Group;
+  room: RollingRoomSummary;
+} {
+  reclaimInactiveRoomSeats(now);
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId && u.userType === "student");
+  if (!user) throw new Error(`Student ${userId} not found`);
+
+  const currentMem = state.memberships.find((m) => {
+    if (m.userId !== userId) return false;
+    const g = state.groups.find((grp) => grp.id === m.groupId);
+    return Boolean(g?.isRollingPublicRoom);
+  });
+  if (!currentMem) {
+    const matched = quickMatchStudentToRollingRoom(userId, user.careerTrack, now);
+    return {
+      merged: true,
+      group: matched.group,
+      room: matched.room,
+    };
+  }
+
+  const currentGroup = state.groups.find((g) => g.id === currentMem.groupId)!;
+  const currentSeats = state.memberships.filter(
+    (m) => m.groupId === currentGroup.id && m.phaseNumber === currentGroup.currentPhase
+  ).length;
+  if (currentSeats >= LOW_POPULATION_MERGE_THRESHOLD) {
+    return {
+      merged: false,
+      reason: "Your room already has 7+ active human teammates.",
+      group: currentGroup,
+      room: summarizeRollingRoom(state, currentGroup),
+    };
+  }
+
+  const fullerTarget = state.groups
+    .filter((g) => g.isRollingPublicRoom && g.id !== currentGroup.id && g.institutionId === currentGroup.institutionId)
+    .map((g) => ({
+      group: g,
+      seats: state.memberships.filter(
+        (m) => m.groupId === g.id && m.phaseNumber === g.currentPhase
+      ).length,
+    }))
+    .filter((item) => item.seats > currentSeats && item.seats < (item.group.maxSeats || 14))
+    .sort((a, b) => b.seats - a.seats)[0];
+
+  if (!fullerTarget) {
+    return {
+      merged: false,
+      reason: "No fuller open room is waiting right now — invite teammates or keep coding!",
+      group: currentGroup,
+      room: summarizeRollingRoom(state, currentGroup),
+    };
+  }
+
+  state.memberships = state.memberships.filter((m) => m.id !== currentMem.id);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(deleteNormalizedMembership(currentMem.id));
+  }
+
+  const progress = getOrCreateStudentProgress(userId);
+  const track = user.careerTrack ?? progress.careerTrack ?? "fullstack_backend";
+  const priorityList = TRACK_ROLE_PRIORITY[track] ?? TRACK_ROLE_PRIORITY.full_14_rotation;
+  const targetTaken = new Set(
+    state.memberships
+      .filter((m) => m.groupId === fullerTarget.group.id && m.phaseNumber === fullerTarget.group.currentPhase)
+      .map((m) => m.roleId)
+  );
+  const bestRole = priorityList.find((r) => !targetTaken.has(r)) ?? "frontend";
+  const joined = joinGroupWithRole(fullerTarget.group.id, userId, bestRole);
+  joined.lastActiveAt = now.toISOString();
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedMembership(joined));
+  }
+  persistStateIfLocal(state);
+
+  return {
+    merged: true,
+    group: fullerTarget.group,
+    room: summarizeRollingRoom(state, fullerTarget.group),
+  };
+}
+
+export function cheerRollingRoom(groupId: string, userId: string): Group {
+  const state = getState();
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group) throw new Error(`Room ${groupId} not found`);
+  group.cheersCount = (group.cheersCount ?? 0) + 1;
+  group.lastCheerAt = new Date().toISOString();
+  const mem = state.memberships.find((m) => m.groupId === groupId && m.userId === userId);
+  if (mem) {
+    mem.lastActiveAt = group.lastCheerAt;
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      trackPgWrite(upsertNormalizedMembership(mem));
+    }
+  }
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedGroup(group));
+  }
+  persistStateIfLocal(state);
+  return group;
+}
+
 export function createGroup(input: {
   name: string;
   mentorId: string;
   githubRepoUrl: string;
   institutionId?: string;
   isOpenTeam?: boolean;
+  isRollingPublicRoom?: boolean;
+  roomNumber?: number;
+  batchDateIso?: string;
+  projectNumber?: number;
 }): { group: Group; activeSprint: Sprint } {
   const state = getState();
   const id = `group-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -2099,6 +2781,11 @@ export function createGroup(input: {
     currentSprint: 1,
     minSeats: 14,
     maxSeats: 14,
+    isRollingPublicRoom: input.isRollingPublicRoom,
+    roomNumber: input.roomNumber,
+    batchDateIso: input.batchDateIso,
+    projectNumber: input.projectNumber,
+    cheersCount: input.isRollingPublicRoom ? 0 : undefined,
   };
 
   const bp = getSprintBlueprint(1);
@@ -2129,6 +2816,136 @@ export function createGroup(input: {
   return { group, activeSprint: sprint };
 }
 
+export function selectStudentRoleAndJoinRoom(
+  userId: string,
+  roleId: RoleId,
+  now: Date = new Date()
+) {
+  if (!(roleId in ROLE_CATALOG)) {
+    throw new Error(`Invalid role "${roleId}"`);
+  }
+  reclaimInactiveRoomSeats(now);
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId && u.userType === "student");
+  if (!user) throw new Error(`Student ${userId} not found`);
+
+  const progress = getOrCreateStudentProgress(userId);
+  const institutionId =
+    user.institutionId ?? ensureOpenCohortInstitution(state).id;
+
+  const hasAnyDoneTask = progress.tasks.some(
+    (t) => !t.isWeekend && t.status === "completed"
+  );
+
+  // If beginner hasn't completed tasks yet, release any unfilled rolling room seat before re-seating
+  if (!hasAnyDoneTask && progress.completedSprintsCount === 0 && progress.completedProjectsCount === 0) {
+    const oldRollingMems = state.memberships.filter((m) => {
+      if (m.userId !== userId) return false;
+      const g = state.groups.find((grp) => grp.id === m.groupId);
+      return Boolean(g?.isRollingPublicRoom);
+    });
+    if (oldRollingMems.length > 0) {
+      const removeIds = new Set(oldRollingMems.map((m) => m.id));
+      state.memberships = state.memberships.filter((m) => !removeIds.has(m.id));
+      for (const id of removeIds) {
+        if (process.env.DATABASE_URL && !IS_TEST) {
+          trackPgWrite(deleteNormalizedMembership(id));
+        }
+      }
+    }
+  }
+
+  const openRooms = ensureRollingPublicRooms(
+    state,
+    institutionId,
+    progress.projectNumber
+  ).sort((a, b) => {
+    const sa = state.memberships.filter(
+      (m) => m.groupId === a.id && m.phaseNumber === a.currentPhase
+    ).length;
+    const sb = state.memberships.filter(
+      (m) => m.groupId === b.id && m.phaseNumber === b.currentPhase
+    ).length;
+    return sb - sa || (a.roomNumber ?? 0) - (b.roomNumber ?? 0);
+  });
+
+  let chosenGroup: Group | null = null;
+  for (const candidate of openRooms) {
+    const mems = state.memberships.filter(
+      (m) => m.groupId === candidate.id && m.phaseNumber === candidate.currentPhase
+    );
+    const taken = new Set(mems.map((m) => m.roleId));
+    if (!taken.has(roleId) && mems.length < (candidate.maxSeats || 14)) {
+      chosenGroup = candidate;
+      break;
+    }
+  }
+
+  if (!chosenGroup) {
+    const nextRoomNum =
+      Math.max(
+        0,
+        ...state.groups
+          .filter((g) => g.institutionId === institutionId && g.isRollingPublicRoom)
+          .map((g) => g.roomNumber ?? 1)
+      ) + 1;
+    const projTrack = getProjectTrack(progress.projectNumber);
+    const { group } = createGroup({
+      name: `Room #${nextRoomNum} · ${projTrack.name}`,
+      mentorId: "mentor-1",
+      institutionId,
+      githubRepoUrl: `https://github.com/roleloop-templates/${projTrack.repoSlug}-room-${nextRoomNum}`,
+      isOpenTeam: true,
+      isRollingPublicRoom: true,
+      roomNumber: nextRoomNum,
+    });
+    chosenGroup = group;
+  }
+
+  const membership = joinGroupWithRole(chosenGroup.id, userId, roleId);
+  membership.lastActiveAt = now.toISOString();
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(upsertNormalizedMembership(membership));
+  }
+
+  ensureRollingPublicRooms(state, institutionId, progress.projectNumber);
+
+  if (!hasAnyDoneTask && progress.completedSprintsCount === 0 && progress.completedProjectsCount === 0) {
+    const resolvedPace = getEffectivePaceMode(progress.projectNumber, progress.paceMode);
+    const syncedTasks = buildSprintDailyTasks(
+      progress.projectNumber,
+      progress.sprintNumber,
+      roleId,
+      resolvedPace
+    );
+    state.studentProgress[userId] = {
+      ...progress,
+      roleId,
+      rolesExperienced: [roleId],
+      tasks: syncedTasks,
+      tasksByRole: { ...(progress.tasksByRole ?? {}), [roleId]: syncedTasks },
+    };
+    persistSingleStudentProgress(userId);
+  }
+
+  user.roleSelected = true;
+  persistSingleUser(user);
+  pushNotification(
+    userId,
+    `Role Selected: ${ROLE_CATALOG[roleId].name}`,
+    `You claimed the ${ROLE_CATALOG[roleId].name} seat inside ${chosenGroup.name}.`
+  );
+  persistStateIfLocal(state);
+
+  return {
+    group: chosenGroup,
+    membership,
+    assignedRole: roleId,
+    room: summarizeRollingRoom(state, chosenGroup),
+    workspace: getStudentDailyWorkspace(userId),
+  };
+}
+
 export function joinGroupWithRole(
   groupId: string,
   userId: string,
@@ -2150,6 +2967,26 @@ export function joinGroupWithRole(
   state.memberships.push(membership);
   if (process.env.DATABASE_URL && !IS_TEST) {
     trackPgWrite(upsertNormalizedMembership(membership));
+  }
+
+  const memberUser = state.users.find((u) => u.id === userId && u.userType === "student");
+  if (memberUser) {
+    memberUser.roleSelected = true;
+    persistSingleUser(memberUser);
+    const prog = getOrCreateStudentProgress(userId);
+    const hasDone = prog.tasks.some((t) => !t.isWeekend && t.status === "completed");
+    if (!hasDone && prog.completedSprintsCount === 0 && prog.completedProjectsCount === 0 && prog.roleId !== roleId) {
+      const resolvedPace = getEffectivePaceMode(prog.projectNumber, prog.paceMode);
+      const syncedTasks = buildSprintDailyTasks(prog.projectNumber, prog.sprintNumber, roleId, resolvedPace);
+      state.studentProgress[userId] = {
+        ...prog,
+        roleId,
+        rolesExperienced: [roleId],
+        tasks: syncedTasks,
+        tasksByRole: { ...(prog.tasksByRole ?? {}), [roleId]: syncedTasks },
+      };
+      persistSingleStudentProgress(userId);
+    }
   }
 
   // Assign unassigned subtasks in active sprint for this role
@@ -3347,10 +4184,17 @@ export interface RecruiterShortlistCandidate {
 }
 
 export function getRecruiterShortlistByCode(code: string): {
+  institutionId: string;
   institutionName: string;
   institutionCode: string;
   city: string;
   candidates: RecruiterShortlistCandidate[];
+  liveRoomsSummary: {
+    openRoomsCount: number;
+    inMatchCount: number;
+    activeHumansTotal: number;
+    totalRoomsCount: number;
+  };
 } | null {
   const state = getState();
   const cleanCode = code.trim().toUpperCase();
@@ -3415,11 +4259,19 @@ export function getRecruiterShortlistByCode(code: string): {
       b.reliabilityScore - a.reliabilityScore
   );
 
+  const dir = getRollingRoomsDirectory(inst.id);
   return {
+    institutionId: inst.id,
     institutionName: inst.name,
     institutionCode: inst.code,
     city: inst.city,
     candidates,
+    liveRoomsSummary: {
+      openRoomsCount: dir.openRooms.length,
+      inMatchCount: dir.inMatchCount,
+      activeHumansTotal: dir.activeHumansTotal,
+      totalRoomsCount: dir.totalRoomsCount,
+    },
   };
 }
 
@@ -3787,6 +4639,8 @@ export function upsertOAuthStudent(input: {
     emailVerified: Boolean(input.emailVerified),
     emailVerifiedAt: input.emailVerified ? new Date().toISOString() : undefined,
     profileCompleted: false,
+    projectSelected: false,
+    roleSelected: false,
     college: openInst.name,
     institutionId: openInst.id,
     department: "CSE",
@@ -3948,25 +4802,24 @@ export function completeStudentOnboarding(
     user.planTier = "pro";
     user.planSelectionPending = false;
     user.profileCompleted = true;
-
-    const alreadyInInstGroup = state.memberships.some((m) => {
-      if (m.userId !== user.id) return false;
-      const g = state.groups.find((grp) => grp.id === m.groupId);
-      return g?.institutionId === institution.id;
-    });
-    if (!alreadyInInstGroup) {
-      assignStudentToInstitutionGroup(state, user, institution);
-    }
+    user.projectSelected = false;
+    user.roleSelected = false;
 
     const campusProg = getOrCreateStudentProgress(user.id);
     if (campusProg.completedSprintsCount === 0 && campusProg.completedProjectsCount === 0) {
       const startRole = getStartingRoleForTrack(chosenTrack, campusProg.baseRoleIndex);
-      const startTasks = buildSprintDailyTasks(campusProg.projectNumber, campusProg.sprintNumber, startRole);
+      const startTasks = buildSprintDailyTasks(
+        campusProg.projectNumber,
+        campusProg.sprintNumber,
+        startRole,
+        "express_5d"
+      );
       state.studentProgress[user.id] = {
         ...campusProg,
         careerTrack: chosenTrack,
         roleId: startRole,
         rolesExperienced: [startRole],
+        paceMode: "express_5d",
         tasks: startTasks,
         tasksByRole: { [startRole]: startTasks },
       };
@@ -3976,7 +4829,7 @@ export function completeStudentOnboarding(
     persistSingleUser(user);
     persistSingleStudentProgress(user.id);
     persistStateIfLocal(state);
-    return { user, redirectTo: "/workspace" };
+    return { user, redirectTo: "/" };
   }
 
   const openInst = ensureOpenCohortInstitution(state);
@@ -3984,26 +4837,29 @@ export function completeStudentOnboarding(
   user.college =
     sanitizeText(input.college?.trim() || "", 120) || openInst.name;
   user.profileCompleted = true;
+  user.projectSelected = false;
+  user.roleSelected = false;
 
   if (user.planTier !== "pro" && !user.trialStartedAt) {
     user.planTier = "free_trial";
     user.planSelectionPending = true;
   }
 
-  const hasAnyGroup = state.memberships.some((m) => m.userId === user.id);
-  if (!hasAnyGroup) {
-    assignStudentToInstitutionGroup(state, user, openInst);
-  }
-
   const soloProg = getOrCreateStudentProgress(user.id);
   if (soloProg.completedSprintsCount === 0 && soloProg.completedProjectsCount === 0) {
     const startRole = getStartingRoleForTrack(chosenTrack, soloProg.baseRoleIndex);
-    const startTasks = buildSprintDailyTasks(soloProg.projectNumber, soloProg.sprintNumber, startRole);
+    const startTasks = buildSprintDailyTasks(
+      soloProg.projectNumber,
+      soloProg.sprintNumber,
+      startRole,
+      "express_5d"
+    );
     state.studentProgress[user.id] = {
       ...soloProg,
       careerTrack: chosenTrack,
       roleId: startRole,
       rolesExperienced: [startRole],
+      paceMode: "express_5d",
       tasks: startTasks,
       tasksByRole: { [startRole]: startTasks },
     };

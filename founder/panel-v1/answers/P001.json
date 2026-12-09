@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "The anti-plagiarism check and multi-role sprint idea hits a real gap, especially since everyone copies the same clone projects, but I am not paying upfront for a new vercel.app site when there is a free Open Teams trial and zero proof recruiters trust its transcripts.",
+  "objection": "Even with plagiarism alerts, I doubt random solo teammates will stay accountable for two full weeks, and off-campus hiring managers usually ignore unfamiliar platform certificates.",
+  "would_change_my_mind": "Seeing real off-campus recruiters actively hiring from the shortlist link and completing a free Open Teams sprint where teammates actually show up every day.",
+  "price_too_cheap": 2,
+  "price_cheap": 6,
+  "price_expensive": 12,
+  "price_too_expensive": 20
+}

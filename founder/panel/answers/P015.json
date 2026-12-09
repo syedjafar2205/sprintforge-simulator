@@ -1,0 +1,13 @@
+{
+  "id": "P015",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I've seen too many students and colleges get burned by Crio and Coding Ninjas while GitHub and free tutorials cost nothing. Spending $500 to $2,500 out of a $5,000 dept budget on an unproven dashboard and certificate isn't something I can justify right now.",
+  "objection": "Why pay at all when recruiters mostly care about OA scores and real interviews rather than another platform's PDF certificate or shortlist portal, and getting HOD approval for a paid batch tool is tough when GitHub is free.",
+  "would_change_my_mind": "Proof that real recruiters actually hire from the Recruiter Shortlist Portal at comparable Tier-2/3 colleges, plus running the free 50-student audit smoothly on our campus lab Wi-Fi.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 6
+}

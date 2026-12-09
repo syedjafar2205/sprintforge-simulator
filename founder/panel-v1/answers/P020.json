@@ -1,0 +1,13 @@
+{
+  "id": "P020",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "We already run Superset, HackerRank, and free Forage modules, so I cannot justify spending a big chunk of my $5,000 dept budget on another platform that still needs me to onboard 200+ students between internal exams.",
+  "objection": "Even with holiday pauses, rolling out a new tool across a whole batch always creates faculty follow-up headaches, and I have no proof recruiters will actually click a RoleLoop shortlist link from a vercel.app domain.",
+  "would_change_my_mind": "One-click bulk student onboarding with zero faculty setup and proof that local IT recruiters actually interview students via the shared shortlist link.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

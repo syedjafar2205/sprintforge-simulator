@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Even at ₹425 a year, I wouldn't pay for a RoleLoop Cohort Pass myself when I can already build projects on GitHub, Forage, and YouTube for free. Until I see real companies on our placement drive actually shortlisting from RoleLoop transcripts, it feels like another certificate nobody checks.",
+  "objection": "There is no proof that recruiters hiring from Tier-2/3 campuses care about a RoleLoop cryptographic transcript, and a browser IDE running on slow college lab PCs over spotty campus Wi-Fi often lags or disconnects mid-task.",
+  "would_change_my_mind": "My college TPO adopts the free 50-student pilot first and at least two real visiting recruiters confirm they use the RoleLoop Shortlist Portal to interview students.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

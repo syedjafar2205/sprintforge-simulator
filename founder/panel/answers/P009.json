@@ -1,0 +1,13 @@
+{
+  "id": "P009",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Our campus recruiters filter students on CGPA and DSA coding tests, so spending department budget on engineering sprint workflows feels secondary to drilling LeetCode and OA problems. Getting college management approval for an unproven tool also takes more than a month, even with a free audit.",
+  "objection": "Recruiters visiting our campus care about DSA/OA test scores rather than a new startup's sprint transcript, and a browser IDE still struggles on slow college lab PCs and choppy hostel Wi-Fi.",
+  "would_change_my_mind": "Proof from partner recruiters that they actually shortlist off RoleLoop transcripts alongside a live test showing the browser IDE runs smoothly on 4GB RAM lab machines over weak Wi-Fi.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

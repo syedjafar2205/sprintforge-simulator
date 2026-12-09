@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CheckCircle2, Lock, RotateCw, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, RotateCw, Users } from "lucide-react";
 import { AppShell } from "../../../../components/roleloop/AppShell";
 import { useScreenReady } from "../../../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../../../components/roleloop/ui";
@@ -21,21 +22,34 @@ export default function RoleRotationPage() {
 
   const [data, setData] = useState<WorkspacePayload | null>(null);
   const [rolesLoaded, setRolesLoaded] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState<string>("u-fe-1");
+  const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [claimingSuccess, setClaimingSuccess] = useState(false);
 
   useScreenReady(rolesLoaded, "Loading squad role matrix...");
 
   async function loadData() {
     try {
-      const res = await fetch(`/api/groups?groupId=${encodeURIComponent(groupId)}`);
+      const [res, authRes] = await Promise.all([
+        fetch(`/api/groups?groupId=${encodeURIComponent(groupId)}`),
+        fetch("/api/auth", { cache: "no-store" }),
+      ]);
       if (res.status === 401 || res.status === 403) {
         window.location.href = "/?login=required";
         return;
       }
+      const authJson = authRes.ok
+        ? ((await authRes.json()) as { user?: User })
+        : null;
       if (res.ok) {
         const json = (await res.json()) as WorkspacePayload;
         setData(json);
+        setSelectedUserId((prev) => {
+          if (prev) return prev;
+          if (authJson?.user?.id) return authJson.user.id;
+          const firstStudent = (json.users ?? []).find((u) => u.userType === "student");
+          return firstStudent?.id ?? "u-fe-1";
+        });
       }
     } finally {
       setRolesLoaded(true);
@@ -84,7 +98,8 @@ export default function RoleRotationPage() {
       setStatusMsg(body.error ?? "Could not assign role");
       return;
     }
-    setStatusMsg(`Assigned ${ROLE_CATALOG[roleId].name} for Phase ${data?.group.currentPhase}!`);
+    setStatusMsg(`Selected ${ROLE_CATALOG[roleId].name} for Phase ${data?.group.currentPhase}!`);
+    setClaimingSuccess(true);
     await loadData();
   }
 
@@ -139,8 +154,14 @@ export default function RoleRotationPage() {
         </Card>
 
         {statusMsg && (
-          <Card variant="accent" accentColor="acid" className="p-3 text-sm font-bold">
-            {statusMsg}
+          <Card variant="accent" accentColor="acid" className="p-3 text-sm font-bold flex flex-wrap items-center justify-between gap-2">
+            <span>{statusMsg}</span>
+            {claimingSuccess && (
+              <Link href="/workspace" className="btn btn-primary press !h-8 text-xs shrink-0">
+                Open My Role Workspace
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </Card>
         )}
 

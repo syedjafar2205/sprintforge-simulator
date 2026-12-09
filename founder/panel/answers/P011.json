@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Even at $5 a year, I have seen too many paid platforms like Crio and Coding Ninjas fail to get students hired while GitHub and tutorials are free. Nothing here shows that actual recruiters recognize a RoleLoop verified transcript or shortlist from it.",
+  "objection": "Recruiters don't know what RoleLoop is, and there are no named hiring partners or proof that off-campus candidates get interviews from this instead of a regular GitHub profile.",
+  "would_change_my_mind": "Show real hiring partners actively shortlisting from RoleLoop transcripts or verifiable off-campus interview outcomes from students like me.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 10,
+  "price_too_expensive": 20
+}

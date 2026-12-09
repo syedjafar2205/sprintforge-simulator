@@ -336,14 +336,19 @@ export function LaunchExperience({
         ref={navRef}
         className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)]/92 backdrop-blur-md pt-[env(safe-area-inset-top)]"
       >
-        <div className="max-w-[1440px] mx-auto w-full h-[70px] sm:h-[74px] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 relative">
-          {/* Brand Logo (~18% enlarged) */}
+        <div className="max-w-[1440px] mx-auto w-full h-[64px] sm:h-[74px] px-2.5 min-[400px]:px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-4 relative">
+          {/* Brand Logo (~18% enlarged on sm+) */}
           <Link
             href="/"
             className="flex items-center no-underline shrink-0"
             aria-label="RoleLoop Home"
           >
-            <RoleLoopBrand size={32} />
+            <span className="inline-flex sm:hidden">
+              <RoleLoopBrand size={24} compact />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <RoleLoopBrand size={32} />
+            </span>
           </Link>
 
           {/* Center Navigation Pill Capsule (+15-20% size & hover micro-motion) */}
@@ -389,14 +394,14 @@ export function LaunchExperience({
                         icon: Layers,
                         color: "var(--yellow)",
                         title: "14-Role Engineering Simulator",
-                        desc: "Rotate from Product Spec & UI to APIs, QA, and SRE",
+                        desc: "Pick your live project & role after a guided tour across 14 squad seats",
                         action: () => jumpToSection("workflow"),
                       },
                       {
                         icon: Code2,
                         color: "var(--mint)",
-                        title: "100 Real-World Projects",
-                        desc: "Commerce, FinTech ledger, Health & high-concurrency queues",
+                        title: "100 Real-World Projects (5-Day Express)",
+                        desc: "Ship Project #1 in 5 days, then master FinTech, Health & Cloud scale",
                         action: () => jumpToSection("projects"),
                       },
                       {
@@ -605,26 +610,26 @@ export function LaunchExperience({
             </button>
           </nav>
 
-          {/* Right Action Cluster (~18% enlarged) */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right Action Cluster (~18% enlarged on sm+, compact on 360px mobile) */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <Button
               type="button"
               variant="primary"
               size="md"
               onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
-              className="!h-10 sm:!h-11 px-5 text-sm !rounded-full"
+              className="!h-9 sm:!h-11 !px-3 sm:!px-5 text-xs sm:text-sm !rounded-full whitespace-nowrap"
             >
               Sign In
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </Button>
-            <ThemeToggle className="!h-10 sm:!h-11 !px-3.5 text-sm !rounded-full" />
+            <ThemeToggle className="!h-9 sm:!h-11 !px-2 sm:!px-3.5 text-xs sm:text-sm !rounded-full" />
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="btn press md:hidden !h-10 !w-10 !p-0 !rounded-full"
+              className="btn press md:hidden !h-9 !w-9 sm:!h-10 sm:!w-10 !p-0 !rounded-full shrink-0"
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {mobileMenuOpen ? <X className="h-4.5 w-4.5 sm:h-5 sm:w-5" /> : <Menu className="h-4.5 w-4.5 sm:h-5 sm:w-5" />}
             </button>
           </div>
         </div>
@@ -728,12 +733,12 @@ export function LaunchExperience({
                 </h1>
 
                 <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-xl">
-                  Start from zero and master real software delivery inside a zero-install browser IDE—pull requests, SQL sandboxes, automated code audits, and verified portfolio proof.
+                  Pick your live project and role after a guided walkthrough, learn visually first, and ship real code inside 14-slot squads—with pull requests, SQL sandboxes, automated audits, and verified portfolio proof.
                 </p>
 
                 <p className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-1.5 text-xs sm:text-[13px] font-extrabold text-[var(--ink)]">
                   <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
-                  Zero coding experience needed for Day 1 — Track 1 Visual Lessons are free.
+                  Zero coding experience needed for Day 1 — Track 1 (57 SQL lessons) &amp; Project 1 Day 1–5 are free.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -1111,12 +1116,12 @@ export function LaunchExperience({
             <div id="projects" className="rl-reveal grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-20">
               <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[#1f1e1b] text-[#f5f2ea] p-6 sm:p-8 shadow-[var(--sh-lg)] flex flex-col justify-between gap-6">
                 <div className="space-y-3">
-                  <Mark color="yellow">100 Projects · 14 Roles</Mark>
+                  <Mark color="yellow">100 Projects · 5-Day Express Track</Mark>
                   <h3 className="headline text-2xl sm:text-3xl text-white">
-                    Built for real production delivery, never cloned tutorials.
+                    Choose your live project &amp; role, then ship real deliverables in 5 short days.
                   </h3>
                   <p className="text-sm text-[#d4cfc4] leading-relaxed">
-                    Progress from Foundation projects into scale architectures across Product Spec, Frontend, Backend APIs, Data, Security, QA &amp; SRE—all wired inside one workspace.
+                    Start with Project 1 (5 days · 15–20 mins/day) inside our 30-Day Placement Track, then browse all 100 industry projects across Frontend, Backend APIs, SQL, Security, QA &amp; SRE.
                   </p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1133,12 +1138,12 @@ export function LaunchExperience({
 
               <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-lg)] flex flex-col justify-between gap-6">
                 <div className="space-y-3">
-                  <Mark color="mint">Batch Mode &amp; Recruiter Portal</Mark>
+                  <Mark color="mint">Batch Mode, Auditorium Stage &amp; Recruiter Portal</Mark>
                   <h3 className="headline text-2xl sm:text-3xl text-[var(--ink)]">
-                    Cohort anti-cheat audits and instant HR shortlists.
+                    Cohort anti-cheat audits, live stage counters, and instant HR shortlists.
                   </h3>
                   <p className="text-sm text-[var(--ink-2)] leading-relaxed">
-                    Colleges onboard 50 to 2,000+ students in minutes with one-click Exam Holiday Pause, &gt;=85% copy-paste detection, and live JD-ranked candidate portals.
+                    Colleges onboard 50 to 2,000+ students with Campus-NAT safety, one-click Exam Holiday Pause, live Auditorium Stage Mode during seminars, &gt;=85% copy-paste detection, and JD-ranked shortlists.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -1147,6 +1152,12 @@ export function LaunchExperience({
                     className="btn press bg-[var(--canvas)] !h-10 px-4 text-xs sm:text-sm font-extrabold"
                   >
                     View Sample Recruiter Shortlist &rarr;
+                  </Link>
+                  <Link
+                    href="/recruiter/VIT-2026?stage=1"
+                    className="btn press bg-[var(--yellow)] text-[#111] !h-10 px-4 text-xs sm:text-sm font-extrabold"
+                  >
+                    Live Auditorium Stage Mode &rarr;
                   </Link>
                   <button
                     type="button"
@@ -1271,6 +1282,85 @@ export function LaunchExperience({
                 </div>
               </div>
             </div>
+
+            {/* Row C: 14-Slot Daily Squad Rooms, Guided Walkthrough & Day-5 Verified Ship */}
+            <div className="rl-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-6 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Mark color="yellow" className="!text-[10.5px]">
+                    Room #104 · 11/14 Joined
+                  </Mark>
+                  <span className="font-mono text-[11px] font-extrabold text-[var(--ink-2)]">
+                    3 AI Co-Workers Ready
+                  </span>
+                </div>
+
+                {/* 14-Seat Visual Occupancy Graphic */}
+                <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-extrabold">
+                    <span>Rolling 14-Slot Daily Squad</span>
+                    <span className="font-mono text-[var(--success)]">Zero Waiting ✓</span>
+                  </div>
+                  <div
+                    className="grid gap-1"
+                    style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}
+                    aria-hidden="true"
+                  >
+                    {Array.from({ length: 14 }).map((_, i) => (
+                      <span
+                        key={i}
+                        className={`h-2.5 rounded-full border ${
+                          i < 11
+                            ? "border-[var(--ink)] bg-[var(--acid)]"
+                            : "border-[var(--ink)] bg-[var(--yellow)]"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Guided Walkthrough Steps Visual */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {[
+                    { n: "1", title: "Tour & Pick Project", bg: "var(--yellow)" },
+                    { n: "2", title: "Visual + Playground", bg: "var(--acid)" },
+                    { n: "3", title: "Ship Day 1–5", bg: "var(--mint)" },
+                  ].map((s) => (
+                    <div
+                      key={s.n}
+                      className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2.5 space-y-1"
+                    >
+                      <span
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--ink)] font-mono text-[11px] font-black text-[#111]"
+                        style={{ backgroundColor: s.bg }}
+                      >
+                        {s.n}
+                      </span>
+                      <p className="text-[11px] font-extrabold text-[var(--ink)] leading-tight">
+                        {s.title}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181817] text-[#f5f2ea] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold">5/5 Days Complete → Shareable SVG Badge &amp; HR Script</span>
+                  <span className="font-mono text-[10px] font-black rounded bg-[var(--acid)] text-[#111] px-2 py-0.5 shrink-0">
+                    DAY 5 SHIP
+                  </span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 space-y-3 lg:pl-4">
+                <Label>Guided From Minute One</Label>
+                <h2 className="headline text-2xl sm:text-4xl">
+                  Interactive walkthroughs, 14-slot squads &amp; AI teammates.
+                </h2>
+                <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
+                  New learners get a spotlight tour of every Lobby and Workspace tool, then choose their own live project and role. Empty squad seats run deterministic AI peers so you start Day 1 immediately—and earn your first shipped project badge by Day 5.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1288,7 +1378,7 @@ export function LaunchExperience({
                 </h2>
               </div>
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
-                60 placement coding exams, 414 step-by-step animated lessons, and real browser PostgreSQL + Python execution.
+                40 auto-graded coding exams, 120 interview coding questions, 414 step-by-step animated lessons (Track 1 SQL Free), and real browser PostgreSQL + Python execution.
               </p>
             </div>
 

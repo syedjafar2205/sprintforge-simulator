@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Even at ~₹425 a year, I'm applying off-campus where I can already build projects on GitHub and learn for free on Forage and YouTube instead of paying for a college-focused Cohort Pass. I don't think recruiters actually care about another platform's PDF certificate or transcript enough for me to spend money here.",
+  "objection": "A zero-install browser IDE usually crawls or drops work on slow hostel Wi-Fi and budget lab laptops, and the whole pitch feels built for college TPOs rather than a solo recent grad.",
+  "would_change_my_mind": "Proof that real off-campus recruiters actively shortlist from RoleLoop transcripts, and a solo track with lightweight low-bandwidth support that doesn't freeze on slow Wi-Fi.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

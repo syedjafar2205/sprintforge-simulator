@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I have seen too many paid platforms like Crio and Coding Ninjas promise job readiness while recruiters still ignore their certificates, and there is no proof here that hiring managers recognize a RoleLoop transcript. When GitHub projects and free tutorials cost nothing, I am not paying even ₹680 without seeing real off-campus hires from that shortlist link.",
+  "objection": "No named hiring partners or verifiable evidence that recruiters actually shortlist or interview candidates based on a RoleLoop portfolio transcript or PDF certificate.",
+  "would_change_my_mind": "Showing real off-campus hiring partners actively recruiting from the RoleLoop shortlist link and verifiable stories of graduates landing interviews because of it.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 12,
+  "price_too_expensive": 20
+}

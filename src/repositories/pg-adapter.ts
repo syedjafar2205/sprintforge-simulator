@@ -319,16 +319,7 @@ function normalizeLookupText(val: string | undefined): string {
   return (val ?? "").trim().toLowerCase();
 }
 
-async function applyOneTimeDbEpochReset(pool: Pool): Promise<void> {
-  if (process.env.VITEST) return;
-  const epochRes = await pool.query<{ data: unknown }>(
-    `SELECT data FROM sf_collections WHERE key = 'dbEpoch' LIMIT 1`
-  );
-  const existingEpoch =
-    epochRes.rows.length > 0 ? decryptAtRest<string>(epochRes.rows[0].data) : null;
-  if (existingEpoch === DB_EPOCH_VERSION) {
-    return;
-  }
+async function truncateAllStateTables(pool: Pool): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -366,6 +357,26 @@ async function applyOneTimeDbEpochReset(pool: Pool): Promise<void> {
   } finally {
     client.release();
   }
+}
+
+export async function truncateAllTablesForFreshReset(): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  await ensureTables(pool);
+  await truncateAllStateTables(pool);
+}
+
+async function applyOneTimeDbEpochReset(pool: Pool): Promise<void> {
+  if (process.env.VITEST) return;
+  const epochRes = await pool.query<{ data: unknown }>(
+    `SELECT data FROM sf_collections WHERE key = 'dbEpoch' LIMIT 1`
+  );
+  const existingEpoch =
+    epochRes.rows.length > 0 ? decryptAtRest<string>(epochRes.rows[0].data) : null;
+  if (existingEpoch === DB_EPOCH_VERSION) {
+    return;
+  }
+  await truncateAllStateTables(pool);
 }
 
 function resolveUserLookupCols(user: User, instByName?: ReadonlyMap<string, string>) {
@@ -638,6 +649,18 @@ export async function upsertNormalizedMembership(mem: GroupMembership): Promise<
        ON CONFLICT (id) DO UPDATE SET group_id = EXCLUDED.group_id, user_id = EXCLUDED.user_id, data = EXCLUDED.data, updated_at = NOW()`,
       [mem.id, mem.groupId, mem.userId, JSON.stringify(encryptAtRest(mem))]
     );
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function deleteNormalizedMembership(membershipId: string): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(`DELETE FROM sf_memberships WHERE id = $1`, [membershipId]);
+    getHashCache().delete(`mem:${membershipId}`);
   } catch {
     // Non-fatal
   }

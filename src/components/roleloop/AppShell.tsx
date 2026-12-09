@@ -522,13 +522,13 @@ export function AppShell({
       badge: isProLocked ? "14-Role Pipeline Locked" : undefined,
     },
     {
-      href: isProLocked ? "/pricing?upgrade=pro" : "/workspace?tab=roadmap",
+      href: "/workspace?tab=roadmap",
       label: "100-Project Roadmap",
       icon: Map,
       color: "orange",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
-      badge: isProLocked ? "Projects 2–100 Locked" : undefined,
+      badge: isProLocked ? "Project 1 Free · 2–100 🔒 Pro" : undefined,
     },
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
@@ -620,7 +620,11 @@ export function AppShell({
             </div>
           </div>
 
-          <nav className="space-y-1.5" aria-label="Main navigation">
+          <nav
+            data-tour="tour-sidebar-nav"
+            className="space-y-1.5"
+            aria-label="Main navigation"
+          >
             <Suspense fallback={null}>
               <SidebarNavLinks
                 navItems={navItems}
@@ -707,16 +711,16 @@ export function AppShell({
         )}
         {/* Sticky Responsive Header (56px single row across Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
         >
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="btn press lg:hidden !h-9 sm:!h-10 !px-2.5 sm:!px-3 shrink-0"
+              className="btn press lg:hidden !h-8 sm:!h-10 !px-2 sm:!px-3 shrink-0"
               aria-label="Open navigation"
             >
-              <Menu className="h-4.5 w-4.5" />
+              <Menu className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </button>
             {sidebarHidden && (
               <button
@@ -742,8 +746,8 @@ export function AppShell({
               aria-label="RoleLoop Home"
             >
               <RoleLoopBrand
-                size={26}
-                compact={false}
+                size={22}
+                compact
                 hideWordmarkOnXs
               />
             </Link>
@@ -760,7 +764,7 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 relative">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 relative">
             {effectiveUser && effectiveUser.userType === "student" && (
               savedPlanStatus?.tier === "pro" ? (
                 <Link
@@ -775,16 +779,16 @@ export function AppShell({
                   type="button"
                   onClick={() => void openUpgradeModal()}
                   aria-label="Switch to Pro Paid Plan"
-                  className="press inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1.5 text-[12px] font-black text-[#111] whitespace-nowrap shrink-0 !h-9 sm:!h-10 hover:opacity-95"
+                  className="press inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2 sm:px-2.5 py-1 text-[11px] sm:text-[12px] font-black text-[#111] whitespace-nowrap shrink-0 !h-8 sm:!h-10 hover:opacity-95"
                 >
-                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                   {savedPlanStatus?.tier === "free_trial" && (
-                    <span className="hidden md:inline">
+                    <span className="hidden lg:inline">
                       {savedPlanStatus.trialDaysLeft}d Trial ·
                     </span>
                   )}
-                  <span className="hidden min-[430px]:inline">Switch to Pro</span>
-                  <span className="min-[430px]:hidden">Pro</span>
+                  <span className="hidden min-[440px]:inline">Switch to Pro</span>
+                  <span className="min-[440px]:hidden">Pro</span>
                 </button>
               )
             )}
@@ -792,7 +796,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => void handleToggleNotif()}
-              className="btn press !h-9 sm:!h-10 !px-2.5 sm:!px-3 relative"
+              className="btn press !h-8 sm:!h-10 !px-2 sm:!px-3 relative"
               aria-label="Notifications"
             >
               <Bell className="h-4.5 w-4.5" />

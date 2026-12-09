@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { POST as postAdmin } from "../../src/app/api/admin/route";
+import { signSessionToken } from "../../src/domain/security";
 import {
   addMentorFeedback,
+  listUsers,
   addStandup,
   approveInstituteApplication,
   approveSubtaskPeerReview,
@@ -290,5 +293,48 @@ describe("Store & end-to-end sprint workflow", () => {
         password: "VitAdminPass99",
       }).id
     ).toBe("inst-vit");
+  });
+
+  it("enforces superadmin auth on /api/admin reset_all_customers_day1 and wipes registered accounts cleanly to Day 1", async () => {
+    resetStoreForTests();
+    const { user: tempStudent } = registerStudent({
+      name: "Temp Pitch Student",
+      email: "temp.pitch@test.in",
+      isIndividualLearner: true,
+    });
+    expect(listUsers().some((u) => u.id === tempStudent.id)).toBe(true);
+
+    const unauthRes = await postAdmin(
+      new Request("http://localhost/api/admin", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "reset_all_customers_day1" }),
+      })
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const adminCookie = `roleloop_session=${signSessionToken({ id: "superadmin", type: "superadmin" })}`;
+    const resetRes = await postAdmin(
+      new Request("http://localhost/api/admin", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: adminCookie },
+        body: JSON.stringify({ action: "reset_all_customers_day1" }),
+      })
+    );
+    expect(resetRes.status).toBe(200);
+    const json = (await resetRes.json()) as {
+      ok?: boolean;
+      wipedCustomersCount?: number;
+      demoDay?: number;
+    };
+    expect(json.ok).toBe(true);
+    expect(json.demoDay).toBe(1);
+    expect(json.wipedCustomersCount).toBeGreaterThanOrEqual(1);
+    expect(listUsers().some((u) => u.id === tempStudent.id)).toBe(false);
+
+    const demoWs = getStudentDailyWorkspace("u-fe-1");
+    expect(demoWs.progress.projectNumber).toBe(1);
+    expect(demoWs.dailyState.currentCalendarDay).toBe(1);
+    expect(demoWs.dailyState.completedTasks).toHaveLength(0);
   });
 });

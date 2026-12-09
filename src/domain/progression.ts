@@ -15,6 +15,7 @@ import type {
   CiStatus,
   DailySubItem,
   DailyTask,
+  PaceMode,
   RoleId,
   StudentProgress,
   User,
@@ -38,10 +39,35 @@ const ROTATION_ROLES: RoleId[] = [
 ];
 
 export const MAX_PROJECTS = 100;
+export const FOUNDATION_EXPRESS_PROJECTS = 4;
+export const EXPRESS_SPRINT_DAYS = 5;
 export const SPRINTS_PER_PROJECT = 5;
 export const SPRINT_CALENDAR_DAYS = 14;
 export const DAILY_UNLOCK_HOUR_IST = 4;
 export const DAILY_UNLOCK_MINUTE_IST = 0;
+
+export function getEffectivePaceMode(
+  projectNumber: number,
+  explicitPaceMode?: PaceMode
+): PaceMode {
+  if (explicitPaceMode) return explicitPaceMode;
+  return projectNumber <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : "full_sprint";
+}
+
+export function isExpressProgress(
+  progress: Pick<StudentProgress, "projectNumber" | "paceMode" | "tasks">
+): boolean {
+  if (progress.paceMode === "express_5d") return true;
+  if (progress.paceMode === "full_sprint") return false;
+  if (
+    progress.tasks &&
+    progress.tasks.length > 0 &&
+    progress.tasks.length <= EXPRESS_SPRINT_DAYS
+  ) {
+    return true;
+  }
+  return progress.projectNumber <= FOUNDATION_EXPRESS_PROJECTS;
+}
 
 /**
  * Returns the logical RoleLoop calendar date (YYYY-MM-DD), rolling over
@@ -74,7 +100,8 @@ function getTasksForRoleInActiveSprint(
   ) {
     return archived;
   }
-  return buildSprintDailyTasks(progress.projectNumber, progress.sprintNumber, roleId);
+  const targetPace = isExpressProgress(progress) ? "express_5d" : "full_sprint";
+  return buildSprintDailyTasks(progress.projectNumber, progress.sprintNumber, roleId, targetPace);
 }
 
 export function getRolesCompletedForCalendarDay(
@@ -318,13 +345,16 @@ export function chooseSpecializationRole(
       `Role choice is locked until you complete all 14 roles (Projects 1–14). Currently on Project ${progress.projectNumber}/14.`
     );
   }
+  const paceMode = getEffectivePaceMode(progress.projectNumber, progress.paceMode);
   return {
     ...progress,
     roleId,
+    paceMode,
     tasks: buildSprintDailyTasks(
       progress.projectNumber,
       progress.sprintNumber,
-      roleId
+      roleId,
+      paceMode
     ),
   };
 }
@@ -980,18 +1010,65 @@ export function resolveRichTaskDetails(params: {
 }
 
 /**
- * Builds the 14-calendar-day schedule (10 working days, Sat/Sun off)
- * strictly for the student's assigned role, with unique Sprint/Project progression.
+ * Builds either a 5-day continuous Express project schedule (D1..D5, Projects 1-4 & Fast Pro tracks)
+ * or a 14-calendar-day schedule (10 working days, Sat/Sun off) for deep multi-sprint projects.
  */
 export function buildSprintDailyTasks(
   projectNumber: number,
   sprintNumber: number,
-  roleId: RoleId
+  roleId: RoleId,
+  paceMode?: PaceMode
 ): DailyTask[] {
   const track = getProjectTrack(projectNumber);
   const roleDef = ROLE_CATALOG[roleId];
   const tasks: DailyTask[] = [];
   const meta = ROLE_WORK_PLAYBOOK[roleId];
+  const resolvedPace = getEffectivePaceMode(projectNumber, paceMode);
+
+  if (resolvedPace === "express_5d") {
+    for (let day = 1; day <= EXPRESS_SPRINT_DAYS; day++) {
+      const focus = getUniqueDailyFocus(roleId, projectNumber, sprintNumber, day);
+      const taskId = `dt-p${projectNumber}-s${sprintNumber}-d${day}-${roleId}`;
+      const guide = buildPlainEnglishTaskGuide({
+        projectNumber,
+        sprintNumber,
+        workingDay: day,
+        roleId,
+        focus,
+        trackName: track.name,
+        scenario: track.realWorldScenario,
+        coreLearning: track.coreLearning,
+        friendlyToolLabel: meta.toolName,
+      });
+
+      tasks.push({
+        id: taskId,
+        projectNumber,
+        sprintNumber,
+        calendarDay: day,
+        workingDayNumber: day,
+        isWeekend: false,
+        roleId,
+        title: `Day ${day}: ${focus}`,
+        description: `${track.name} · 5-Day Express (Project ${projectNumber}/${projectNumber <= FOUNDATION_EXPRESS_PROJECTS ? FOUNDATION_EXPRESS_PROJECTS : MAX_PROJECTS}) · Role: ${roleDef.name}.`,
+        coreLearning: track.coreLearning,
+        plainEnglishSummary: guide.plainEnglishSummary,
+        learnings: buildDailyLearnings(roleId, focus, track.difficulty, day, track.name),
+        bulletPoints: guide.bulletPoints,
+        expectedResultExample: buildExpectedResultExample(
+          projectNumber,
+          roleId,
+          focus,
+          track.name,
+          sprintNumber,
+          day
+        ),
+        subItems: buildDailySubItems(taskId, roleId, focus, track.name, track.realWorldScenario),
+        status: "pending",
+      });
+    }
+    return tasks;
+  }
 
   let workingDay = 0;
   for (let calDay = 1; calDay <= SPRINT_CALENDAR_DAYS; calDay++) {
@@ -1062,10 +1139,12 @@ export function createInitialStudentProgress(
   userId: string,
   baseRoleIndex = 0,
   todayIsoDate = getRoleloopCalendarDateIso(),
-  careerTrack?: CareerTrackId
+  careerTrack?: CareerTrackId,
+  paceMode?: PaceMode
 ): StudentProgress {
   const roleId = getStartingRoleForTrack(careerTrack, baseRoleIndex);
-  const initialTasks = buildSprintDailyTasks(1, 1, roleId);
+  const resolvedPace = getEffectivePaceMode(1, paceMode);
+  const initialTasks = buildSprintDailyTasks(1, 1, roleId, resolvedPace);
   return {
     userId,
     baseRoleIndex,
@@ -1080,6 +1159,9 @@ export function createInitialStudentProgress(
     completedSprintsCount: 0,
     careerTrack,
     rolesExperienced: [roleId],
+    paceMode: resolvedPace,
+    roomPaceBadge: "cohort_5d",
+    bonusUnlocksUsedToday: 0,
   };
 }
 
@@ -1094,7 +1176,10 @@ export function getCurrentCalendarDay(
   todayIsoDate = getRoleloopCalendarDateIso()
 ): number {
   const elapsed = diffDays(progress.sprintStartDate, todayIsoDate);
-  return Math.min(SPRINT_CALENDAR_DAYS, 1 + elapsed + progress.demoDayOffset);
+  const maxCalDays = isExpressProgress(progress)
+    ? EXPRESS_SPRINT_DAYS
+    : SPRINT_CALENDAR_DAYS;
+  return Math.min(maxCalDays, 1 + elapsed + (progress.demoDayOffset ?? 0));
 }
 
 export function hydrateDailyTaskForDisplay(t: DailyTask): DailyTask {
@@ -1111,7 +1196,10 @@ export function hydrateDailyTaskForDisplay(t: DailyTask): DailyTask {
   return {
     ...t,
     title: rich.title,
-    description: `${track.name} · Sprint ${t.sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}.`,
+    description:
+      t.projectNumber <= FOUNDATION_EXPRESS_PROJECTS
+        ? `${track.name} · 5-Day Express (Project ${t.projectNumber}/${FOUNDATION_EXPRESS_PROJECTS}) · Role: ${roleDef.name}.`
+        : `${track.name} · Sprint ${t.sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}.`,
     coreLearning: rich.coreLearning,
     plainEnglishSummary: rich.plainEnglishSummary,
     bulletPoints: rich.bulletPoints,
@@ -1121,15 +1209,16 @@ export function hydrateDailyTaskForDisplay(t: DailyTask): DailyTask {
 
 /**
  * Computes what the student sees on today's login:
- * - Today's task (or Weekend Off)
+ * - Today's task (or Weekend Off in full_sprint mode)
  * - Missed/incomplete tasks from previous days (so they can catch up)
- * - Future days remain locked (count only, never accessible early)
+ * - Future days remain locked (count only, never accessible early unless Option A +1 unlock is used)
  */
 export function getVisibleDailyState(
   progress: StudentProgress,
   todayIsoDate = getRoleloopCalendarDateIso(),
   examPaused = false
 ) {
+  const expressMode = isExpressProgress(progress);
   const currentCalendarDay = getCurrentCalendarDay(progress, todayIsoDate);
   const hydratedTasks = progress.tasks.map(hydrateDailyTaskForDisplay);
   const workingTasks = hydratedTasks.filter((t) => !t.isWeekend);
@@ -1143,13 +1232,24 @@ export function getVisibleDailyState(
   const todayEntry = hydratedTasks.find(
     (t) => t.calendarDay === currentCalendarDay
   );
-  const isTodayWeekend = isWeekendCalendarDay(currentCalendarDay);
+  const isTodayWeekend = expressMode ? false : isWeekendCalendarDay(currentCalendarDay);
   const todayTask = !isTodayWeekend && todayEntry ? todayEntry : null;
 
   const completedTasks = workingTasks.filter((t) => t.status === "completed");
   const lockedCount = workingTasks.filter(
     (t) => t.calendarDay > currentCalendarDay
   ).length;
+
+  const bonusUsedToday =
+    progress.bonusUnlockDate === todayIsoDate
+      ? (progress.bonusUnlocksUsedToday ?? 0)
+      : 0;
+  const maxCalDays = expressMode ? EXPRESS_SPRINT_DAYS : SPRINT_CALENDAR_DAYS;
+  const canUnlockBonusDayToday =
+    !examPaused &&
+    Boolean(todayTask && todayTask.status === "completed") &&
+    currentCalendarDay < maxCalDays &&
+    bonusUsedToday < 1;
 
   return {
     currentCalendarDay,
@@ -1160,6 +1260,63 @@ export function getVisibleDailyState(
     completedTasks,
     lockedCount,
     totalWorkingDays: workingTasks.length,
+    paceMode: expressMode ? ("express_5d" as const) : ("full_sprint" as const),
+    canUnlockBonusDayToday,
+    bonusUnlocksRemainingToday: Math.max(0, 1 - bonusUsedToday),
+    roomPaceBadge: progress.roomPaceBadge ?? "cohort_5d",
+  };
+}
+
+/**
+ * Option A Smart Fast-Track: Lets eager students unlock at most +1 bonus day per
+ * RoleLoop calendar day (04:00 AM IST boundary) ONLY after today's task passes.
+ */
+export function unlockBonusDayForStudent(
+  progress: StudentProgress,
+  todayIsoDate = getRoleloopCalendarDateIso()
+): StudentProgress {
+  const expressMode = isExpressProgress(progress);
+  const currentCalendarDay = getCurrentCalendarDay(progress, todayIsoDate);
+  const maxCalDays = expressMode ? EXPRESS_SPRINT_DAYS : SPRINT_CALENDAR_DAYS;
+  const currentTask = progress.tasks.find(
+    (t) => t.calendarDay === currentCalendarDay
+  );
+
+  if (!currentTask || (!currentTask.isWeekend && currentTask.status !== "completed")) {
+    throw new Error(
+      "Complete today's active task before unlocking your next day."
+    );
+  }
+  if (currentCalendarDay >= maxCalDays) {
+    throw new Error("All days in this project sprint are already unlocked.");
+  }
+
+  const usedToday =
+    progress.bonusUnlockDate === todayIsoDate
+      ? (progress.bonusUnlocksUsedToday ?? 0)
+      : 0;
+  if (usedToday >= 1) {
+    throw new Error(
+      "Daily Fast-Track limit reached (+1 bonus day per calendar day). Next day opens at 04:00 AM IST."
+    );
+  }
+
+  let stepOffset = 1;
+  if (!expressMode) {
+    while (
+      currentCalendarDay + stepOffset < maxCalDays &&
+      isWeekendCalendarDay(currentCalendarDay + stepOffset)
+    ) {
+      stepOffset += 1;
+    }
+  }
+
+  return {
+    ...progress,
+    demoDayOffset: (progress.demoDayOffset ?? 0) + stepOffset,
+    bonusUnlockDate: todayIsoDate,
+    bonusUnlocksUsedToday: usedToday + 1,
+    roomPaceBadge: "express_self_paced",
   };
 }
 
@@ -1266,16 +1423,28 @@ export function submitStudentDailyWork(
     };
   }
 
-  // Sprint completed! Advance to next Sprint (1..5) or next Project (1..100) + auto role switch
+  // Sprint/Project completed! In Express 5-day mode, 5 working days complete the entire project cleanly!
+  const wasExpress = isExpressProgress(progress);
   let nextProject = progress.projectNumber;
   let nextSprint = progress.sprintNumber + 1;
   let completedProjectsCount = progress.completedProjectsCount;
 
-  if (nextSprint > SPRINTS_PER_PROJECT) {
+  if (wasExpress || nextSprint > SPRINTS_PER_PROJECT) {
     completedProjectsCount += 1;
     nextProject = Math.min(MAX_PROJECTS, progress.projectNumber + 1);
     nextSprint = 1;
   }
+
+  const nextPaceMode: PaceMode =
+    nextProject === progress.projectNumber
+      ? getEffectivePaceMode(nextProject, progress.paceMode)
+      : nextProject <= FOUNDATION_EXPRESS_PROJECTS
+        ? progress.paceMode === "full_sprint"
+          ? "full_sprint"
+          : "express_5d"
+        : progress.projectNumber >= FOUNDATION_EXPRESS_PROJECTS + 1
+          ? getEffectivePaceMode(nextProject, progress.paceMode)
+          : "full_sprint";
 
   const nextRoleId = getRoleForProject(progress.baseRoleIndex, nextProject);
   const coveredRoles = Array.from(
@@ -1285,7 +1454,12 @@ export function submitStudentDailyWork(
       nextRoleId,
     ])
   );
-  const nextSprintTasks = buildSprintDailyTasks(nextProject, nextSprint, nextRoleId);
+  const nextSprintTasks = buildSprintDailyTasks(
+    nextProject,
+    nextSprint,
+    nextRoleId,
+    nextPaceMode
+  );
   const nextProgress: StudentProgress = {
     ...progress,
     projectNumber: nextProject,
@@ -1298,6 +1472,9 @@ export function submitStudentDailyWork(
     tasksByRole: { [nextRoleId]: nextSprintTasks },
     completedProjectsCount,
     completedSprintsCount: progress.completedSprintsCount + 1,
+    paceMode: nextPaceMode,
+    bonusUnlockDate: undefined,
+    bonusUnlocksUsedToday: 0,
   };
 
   return {
@@ -1324,10 +1501,12 @@ export function applyPlacementFastTrack(
 ): StudentProgress {
   const effectiveProject = Math.max(progress.projectNumber, targetProjectNumber);
   const roleId = getRoleForProject(progress.baseRoleIndex, effectiveProject);
+  const nextPaceMode = getEffectivePaceMode(effectiveProject, progress.paceMode);
   const nextSprintTasks = buildSprintDailyTasks(
     effectiveProject,
     effectiveProject > progress.projectNumber ? 1 : progress.sprintNumber,
-    roleId
+    roleId,
+    nextPaceMode
   );
   return {
     ...progress,
@@ -1340,5 +1519,6 @@ export function applyPlacementFastTrack(
     fastTrackedFromProject: progress.fastTrackedFromProject ?? progress.projectNumber,
     placementDiagnosticScore: diagnosticScore,
     preferredTechStack: preferredTechStack ?? progress.preferredTechStack,
+    paceMode: nextPaceMode,
   };
 }

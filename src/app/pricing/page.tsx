@@ -222,7 +222,7 @@ export default function PricingPage() {
             </Link>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <Link href="/" className="btn btn-primary press !h-8 text-xs">
+            <Link href="/?login=required" className="btn btn-primary press !h-8 text-xs">
               Sign In / Register
             </Link>
             <ThemeToggle />

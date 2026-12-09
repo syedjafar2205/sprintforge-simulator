@@ -3,6 +3,7 @@ import { verifyPublicGithubPrUrl } from "../../../domain/github-verify";
 import { ROLE_CATALOG } from "../../../domain/roles";
 import type {
   CiStatus,
+  PaceMode,
   ProcessAuditEntry,
   ProcessStageState,
   ProjectRepoFile,
@@ -27,8 +28,10 @@ import {
   hydrateStudentWorkspaceFromPostgres,
   saveStudentProjectRepoSnapshot,
   selectStudentProject,
+  setStudentPaceModeInStore,
   submitStudentDailyTask,
   switchSandboxRole,
+  unlockBonusDayInStore,
 } from "../../../repositories/store";
 
 const ALLOWED_CI_STATUS = new Set<CiStatus>([
@@ -94,10 +97,13 @@ export async function POST(request: Request) {
       action:
         | "submit"
         | "advance_demo_day"
+        | "unlock_bonus_day"
+        | "set_pace_mode"
         | "switch_sandbox_role"
         | "select_project"
         | "placement_fast_track"
         | "save_repo_snapshot";
+      paceMode?: PaceMode;
       userId?: string;
       taskId?: string;
       subItemId?: string;
@@ -141,6 +147,29 @@ export async function POST(request: Request) {
 
     if (body.action === "advance_demo_day") {
       const workspace = advanceStudentDemoDay(effectiveUserId);
+      await flushPendingPgWrites();
+      return NextResponse.json({ workspace });
+    }
+
+    if (body.action === "unlock_bonus_day") {
+      const workspace = unlockBonusDayInStore(effectiveUserId);
+      await flushPendingPgWrites();
+      return NextResponse.json({ workspace });
+    }
+
+    if (body.action === "set_pace_mode") {
+      if (body.paceMode !== "express_5d" && body.paceMode !== "full_sprint") {
+        return NextResponse.json(
+          { error: "paceMode must be express_5d or full_sprint" },
+          { status: 400 }
+        );
+      }
+      const wsBefore = getStudentDailyWorkspace(effectiveUserId);
+      if (wsBefore.progress.projectNumber > 4) {
+        const proErr = enforceStudentPlanAccess(session, "pro_projects");
+        if (proErr) return proErr;
+      }
+      const workspace = setStudentPaceModeInStore(effectiveUserId, body.paceMode);
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }

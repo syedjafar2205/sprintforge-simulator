@@ -178,7 +178,7 @@ describe("Milestone B reliability, auth gates, idle session & support mailbox ro
       friendlyToolLabel: "API Tester (Demo)",
     });
     expect(guide.plainEnglishSummary).toContain("Real Problem to Solve");
-    expect(guide.bulletPoints).toHaveLength(4);
+    expect(guide.bulletPoints).toHaveLength(3);
     expect(guide.bulletPoints[0]).toContain("Step 1");
   });
 });

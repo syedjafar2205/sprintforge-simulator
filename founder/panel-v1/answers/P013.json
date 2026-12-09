@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "An unproven tool on a vercel.app domain gives me zero proof that visiting IT recruiters actually care about or shortlist from its transcript, and I cannot justify spending a big chunk of my $6,000 department budget on another certificate students just put on LinkedIn without getting interviews.",
+  "objection": "Even with an 85% duplicate-code alert, batch students will still find ways to copy with AI or go inactive mid-sprint while recruiters ignore the shortlist link completely.",
+  "would_change_my_mind": "Show me verified placement results where named campus-hiring companies actually shortlisted and interviewed Tier-2/3 students directly from a RoleLoop link, plus a free one-semester pilot for one batch.",
+  "price_too_cheap": 2,
+  "price_cheap": 4,
+  "price_expensive": 8,
+  "price_too_expensive": 12
+}

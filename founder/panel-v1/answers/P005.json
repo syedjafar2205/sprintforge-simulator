@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I compare every rupee against free Forage, YouTube, and GitHub, so I'm not paying ₹680 a year when there's a free Open Teams tier and I don't trust that team sprints won't fall apart. Batch students copy code or disappear mid-sprint, and I'd rather put my time into free GitHub projects recruiters already understand.",
+  "objection": "Batch students copy code or disappear mid-sprint, ruining team projects, and I have no proof campus recruiters actually care about a RoleLoop certificate or shortlist link.",
+  "would_change_my_mind": "Confirmed proof from real campus recruiters or my college placement cell that RoleLoop transcripts get candidates shortlisted, plus safeguards so flaky teammates don't tank my project.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 10,
+  "price_too_expensive": 15
+}

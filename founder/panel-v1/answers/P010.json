@@ -1,0 +1,13 @@
+{
+  "id": "P010",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I actually like learning inside a browser IDE with structured SDLC sprints instead of passive videos, and $8 a year is cheap, but I've watched peers pay for Crio and Coding Ninjas and still struggle in placements. With GitHub and tutorials free—plus a free Open Teams trial—I wouldn't pay upfront for a new .vercel.app tool without proof that recruiters care about its transcript.",
+  "objection": "Why pay at all for another simulator certificate and ATS bullets when established paid platforms failed people and free GitHub projects actually show my code?",
+  "would_change_my_mind": "Verifiable placement results from Tier-2/3 students or my college TPO adopting it after testing the free tier smoothly on our lab PCs.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 12,
+  "price_too_expensive": 20
+}

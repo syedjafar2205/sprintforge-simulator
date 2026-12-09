@@ -213,13 +213,17 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
         planTier?: string;
         planSelectionPending?: boolean;
         profileCompleted?: boolean;
+        roleSelected?: boolean;
+        projectSelected?: boolean;
       };
     };
-    expect(campusJson.redirectTo).toBe("/workspace");
+    expect(campusJson.redirectTo).toBe("/");
     expect(campusJson.user.institutionId).toBe("inst-vit");
     expect(campusJson.user.planTier).toBe("pro");
     expect(campusJson.user.planSelectionPending).toBe(false);
     expect(campusJson.user.profileCompleted).toBe(true);
+    expect(campusJson.user.roleSelected).toBe(false);
+    expect(campusJson.user.projectSelected).toBe(false);
 
     // Unlocked immediately for campus student
     const unlockedDaily = await getDaily(

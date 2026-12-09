@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "My students clear campus drives by grinding DSA and aptitude OAs on HackerRank and LeetCode, not by doing sprint workflows or PRs. We already have Superset, HackerRank, and free Forage or YouTube, so paying ₹425 per student for another platform doesn't fix our real placement bottleneck.",
+  "objection": "A browser IDE and engineering sprints feel risky on our budget lab PCs over campus Wi-Fi, and I doubt visiting recruiters will bother checking an unfamiliar RoleLoop shortlist portal instead of their usual OA scores.",
+  "would_change_my_mind": "Proof from peer Tier-2/3 colleges that the 280 CS/OA topics measurably raise company OA pass rates on low-spec lab PCs and that recruiters actively hire from the shortlist portal.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 5,
+  "price_too_expensive": 8
+}

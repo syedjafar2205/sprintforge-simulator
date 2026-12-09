@@ -129,18 +129,18 @@ export function StepTimelineBar({
         </span>
       </div>
 
-      <div className="flex items-start gap-1.5 overflow-x-auto pb-1">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-start gap-1.5 pb-1">
         {steps.map((s, idx) => {
           const active = idx === clamped;
           const done = idx < clamped;
           const shortTitle =
             s.title.length > 26 ? `${s.title.slice(0, 24).trimEnd()}…` : s.title;
           return (
-            <div key={`${idx}-${s.tag}-${s.title}`} className="flex items-start shrink-0">
+            <div key={`${idx}-${s.tag}-${s.title}`} className="flex items-start min-w-0 sm:shrink-0">
               <button
                 type="button"
                 onClick={() => onStepChange(idx)}
-                className={`group flex flex-col items-center gap-1 rounded-[var(--r-sm)] px-2 py-1 text-center transition-all min-w-[96px] max-w-[138px] ${
+                className={`group flex flex-col items-center gap-1 rounded-[var(--r-sm)] px-2 py-1 text-center transition-all w-full sm:w-auto sm:min-w-[96px] sm:max-w-[138px] ${
                   active
                     ? "bg-[var(--yellow)]/35 ring-2 ring-[var(--ink)]"
                     : "hover:bg-[var(--paper-2)]"

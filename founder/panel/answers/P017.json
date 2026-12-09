@@ -1,0 +1,13 @@
+{
+  "id": "P017",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "The $5 per student price and anti-cheat dashboard fit what our placement cell needs, especially to stop cloned repos, but I cannot commit a 100 to 500 student budget in month one for an unproven platform. I would run the free 14-day audit first, and college admin approval plus proof that real campus recruiters care about these transcripts would take longer than a month.",
+  "objection": "Even with >=85% copied-code alerts, students today just type or paste ChatGPT solutions into a browser IDE, and I have no proof that visiting IT recruiters will even open an unfamiliar shortlist portal over their usual OA tools.",
+  "would_change_my_mind": "Case studies from two similar Tier-2/3 colleges showing recruiters actually shortlisted students from the portal and that the IDE flags AI-pasted code, plus a clean vendor quote I can take to my HOD after the 14-day audit.",
+  "price_too_cheap": 1,
+  "price_cheap": 4,
+  "price_expensive": 10,
+  "price_too_expensive": 18
+}

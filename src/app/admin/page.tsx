@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, ShieldCheck, XCircle } from "lucide-react";
+import { Building2, CheckCircle2, Clock, KeyRound, LogOut, Plus, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
 import { BackButton } from "../../components/roleloop/BackButton";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
@@ -80,6 +80,8 @@ export default function SuperAdminPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [resetInstId, setResetInstId] = useState<string | null>(null);
   const [resetInstPassword, setResetInstPassword] = useState("");
+  const [confirmDay1Reset, setConfirmDay1Reset] = useState(false);
+  const [resettingDay1, setResettingDay1] = useState(false);
 
   async function handleResetInstitutePassword(instId: string) {
     if (!resetInstPassword.trim()) return;
@@ -229,6 +231,36 @@ export default function SuperAdminPage() {
     const json = (await res.json()) as { overview?: AdminOverview };
     if (res.ok && json.overview) {
       setOverview(json.overview);
+    }
+  }
+
+  async function handleResetAllCustomersDay1() {
+    if (resettingDay1) return;
+    setResettingDay1(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_all_customers_day1" }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        wipedCustomersCount?: number;
+        overview?: AdminOverview;
+        error?: string;
+      };
+      if (!res.ok) {
+        setNotice(json.error ?? "Failed to reset environment");
+        return;
+      }
+      if (json.overview) setOverview(json.overview);
+      setConfirmDay1Reset(false);
+      setNotice(
+        `Reset complete: cleared ${json.wipedCustomersCount ?? 0} test/registered accounts and reset demo state to Project 1 · Day 1.`
+      );
+    } finally {
+      setResettingDay1(false);
     }
   }
 
@@ -587,6 +619,54 @@ export default function SuperAdminPage() {
                 ))}
               </div>
             </section>
+
+            {/* Environment Reset to Clean Day-1 State */}
+            <Card variant="accent" accentColor="coral" className="p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <Label className="flex items-center gap-1.5">
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Fresh College Pitch / Clean Day-1 Reset
+                  </Label>
+                  <h2 className="headline text-lg">
+                    Wipe Test &amp; Registered Accounts to Clean Day-1 State
+                  </h2>
+                  <p className="text-xs text-[var(--ink-2)]">
+                    Clears all registered test/customer accounts, trial IP locks, and rolling squads, and resets Interactive Demo back to Project 1 · Day 1.
+                  </p>
+                </div>
+                {confirmDay1Reset ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      size="sm"
+                      onClick={() => setConfirmDay1Reset(false)}
+                      disabled={resettingDay1}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={resettingDay1}
+                      onClick={() => void handleResetAllCustomersDay1()}
+                    >
+                      {resettingDay1 ? "Resetting..." : "Confirm Wipe & Reset to Day 1"}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="accent"
+                    accentColor="yellow"
+                    onClick={() => setConfirmDay1Reset(true)}
+                    className="shrink-0"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset All to Day 1
+                  </Button>
+                )}
+              </div>
+            </Card>
           </>
         )}
       </main>

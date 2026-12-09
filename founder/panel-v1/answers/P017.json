@@ -1,0 +1,13 @@
+{
+  "id": "P017",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "The duplicate-code alerts and exam holiday pauses speak directly to our placement headaches, but I wouldn't buy a batch pass for 100-500 students off a new Vercel site without testing it first and getting department approval.",
+  "objection": "An 85% duplicate-code alert catches exact clones, but it doesn't reassure me that students won't still paste AI-generated code or disappear mid-sprint and leave one teammate doing all the work—plus ~$8 per student across a full batch is a big slice of our $9,000 annual tool budget without proven outcomes.",
+  "would_change_my_mind": "Running a free 2-week campus pilot with one small student batch where I can see individual accountability tracking, reliable anti-cheat catching beyond simple clones, and proper institutional billing for department sign-off.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 9,
+  "price_too_expensive": 14
+}

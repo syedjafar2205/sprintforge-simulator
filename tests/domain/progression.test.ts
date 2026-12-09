@@ -21,7 +21,7 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
     expect(isWeekendCalendarDay(5)).toBe(false);
     expect(isWeekendCalendarDay(8)).toBe(false);
 
-    const progress = createInitialStudentProgress("u-1", 0, "2026-12-01");
+    const progress = createInitialStudentProgress("u-1", 0, "2026-12-01", undefined, "full_sprint");
     expect(progress.projectNumber).toBe(1);
     expect(progress.sprintNumber).toBe(1);
     expect(progress.tasks.filter((t) => !t.isWeekend)).toHaveLength(10);
@@ -35,7 +35,7 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
   });
 
   it("locks future days and surfaces missed days on next-day login", () => {
-    const progress = createInitialStudentProgress("u-1", 0, "2026-12-01");
+    const progress = createInitialStudentProgress("u-1", 0, "2026-12-01", undefined, "full_sprint");
 
     // On Day 1 (2026-12-01): only Day 1 is accessible; Day 2+ are locked
     const day1State = getVisibleDailyState(progress, "2026-12-01");
@@ -52,7 +52,7 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
   });
 
   it("blocks future-day submission and advances sprint/project + auto-switches role", () => {
-    let progress = createInitialStudentProgress("u-1", 0, "2026-12-01");
+    let progress = createInitialStudentProgress("u-1", 0, "2026-12-01", undefined, "full_sprint");
     const day2Task = progress.tasks.find((t) => t.calendarDay === 2)!;
 
     // Cannot submit Day 2 on Day 1
@@ -133,8 +133,8 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
     expect(switched.roleId).toBe("security");
   });
 
-  it("generates unique daily tasks, matching 4 bullets, and distinct expected results across all 5 sprints", () => {
-    let progress = createInitialStudentProgress("u-uniq", 0, "2026-12-01");
+  it("generates unique daily tasks, matching 3 concise bullets, and distinct expected results across all 5 sprints", () => {
+    let progress = createInitialStudentProgress("u-uniq", 0, "2026-12-01", undefined, "full_sprint");
     const seenTitles = new Set<string>();
     const seenExpected = new Set<string>();
 
@@ -179,7 +179,7 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
     const codeRoleIds = new Set(["frontend", "backend", "data_eng", "auto_qa", "devops"]);
 
     for (let projectOffset = 0; projectOffset < 14; projectOffset++) {
-      let progress = createInitialStudentProgress(`u-all-${projectOffset}`, projectOffset, "2026-12-01");
+      let progress = createInitialStudentProgress(`u-all-${projectOffset}`, projectOffset, "2026-12-01", undefined, "full_sprint");
       coveredRoles.add(progress.roleId);
 
       for (let sprint = 1; sprint <= 5; sprint++) {

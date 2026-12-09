@@ -1,0 +1,86 @@
+{
+ "n": 20,
+ "seed": 42,
+ "customer": {
+  "business": "RoleLoop (roleloop.vercel.app)",
+  "target": "Indian Tier-2/3 engineering college Placement Officers (TPOs) & CS/IT students preparing for software placements (USD equivalent figures at 1 USD ≈ ₹85 INR)",
+  "where": "India Tier-2/3 engineering colleges and online across India",
+  "age": [
+   19,
+   44
+  ],
+  "segments": [
+   {
+    "name": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+    "share": 0.4,
+    "income": [
+     4000,
+     14000
+    ]
+   },
+   {
+    "name": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+    "share": 0.4,
+    "income": [
+     1000,
+     4500
+    ]
+   },
+   {
+    "name": "Self-Taught / Recent Graduate Job Seeker (off-campus developer role seeker; annual income shown)",
+    "share": 0.2,
+    "income": [
+     2500,
+     7500
+    ]
+   }
+  ],
+  "behaviours": [
+   {
+    "name": "Placement-ROI sceptic",
+    "share": 0.25,
+    "how": "Only buys if recruiters visibly recognize the output or hiring partners shortlist from it."
+   },
+   {
+    "name": "DSA / LeetCode loyalist",
+    "share": 0.2,
+    "how": "Believes coding tests and DSA problems clear interviews faster than team workflows."
+   },
+   {
+    "name": "Budget-tight deal hunter",
+    "share": 0.2,
+    "how": "Compares every rupee against free Forage/YouTube/GitHub and refuses expensive bootcamps."
+   },
+   {
+    "name": "Anti-cheat & accountability seeker",
+    "share": 0.15,
+    "how": "Frustrated by copy-pasted clone projects and wants real verifiable team accountability."
+   },
+   {
+    "name": "Overloaded semester juggler",
+    "share": 0.1,
+    "how": "Drops tools within two weeks if onboarding takes setup or clashes with university exams."
+   },
+   {
+    "name": "Hands-on builder",
+    "share": 0.1,
+    "how": "Learns best inside a browser IDE and likes structured SDLC deliverables over passive videos."
+   }
+  ],
+  "objections": [
+   "Do real tech recruiters actually trust a RoleLoop portfolio over GitHub and coding tests?",
+   "Why spend weeks in BA, PO, or QA roles when companies mostly screen for DSA and coding?",
+   "Batch students copy code or disappear mid-sprint, ruining team projects.",
+   "We already have Superset, HackerRank, or free Forage/YouTube — why add another platform?",
+   "College lab laptops and hostel Wi-Fi are slow and exam schedules break daily streaks.",
+   "Why pay at all when Crio/Coding Ninjas failed people and GitHub + tutorials are free?"
+  ],
+  "habits": [
+   "you check LinkedIn and college WhatsApp placement groups every day",
+   "you use budget college lab PCs or a shared laptop over campus Wi-Fi",
+   "you juggle university internal exams and attendance rules alongside placement prep",
+   "you have seen friends copy identical full-stack clone repos before campus drives"
+  ]
+ },
+ "pitch": "RoleLoop (roleloop.vercel.app) — Verified Multi-Role Engineering Sprint Simulator.\nStudents work in 14 real IT roles (BA, PO, UX, Architect, Scrum, Frontend, Backend, Data, Security, QA, DevOps, Ops) across 2-week browser sprints with Python/JS/SQL IDEs, 280 study topics, and daily deliverables — producing a verifiable portfolio transcript, PDF certificate, and ATS resume bullets.\nColleges get an Institute dashboard with >=85% duplicate-code plagiarism alerts, Semester Exam Holiday Pauses, campus-Wi-Fi support, and a shared Recruiter Shortlist link.\nTesting Annual Seat Pass pricing (~$8 USD / ~₹680 per student per year for college cohorts or solo annual track; free basic trial available on Open Teams) — tell us what this is actually worth to you in USD/year in your four price answers.\nSign up online or request a Campus Cohort Pilot at roleloop.vercel.app."
+}

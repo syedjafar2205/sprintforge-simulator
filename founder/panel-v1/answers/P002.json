@@ -1,0 +1,13 @@
+{
+  "id": "P002",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "Campus drives at our college filter 90% of students out in the first DSA and aptitude coding rounds, so spending $8 per student from a tight department budget on agile role simulations doesn't move our placement numbers. Students can build team projects on GitHub for free instead of paying for another platform after seeing Coding Ninjas and Crio overpromise.",
+  "objection": "Even with plagiarism alerts and holiday pauses, recruiters visiting Tier-2/3 campuses test Data Structures, Algorithms, and basic SQL/coding speed—nobody shortlists freshers because they practiced being a Scrum Master or Product Owner in a browser simulator.",
+  "would_change_my_mind": "Verifiable placement proof from similar Tier-2/3 colleges showing companies actively interviewing and hiring directly from the RoleLoop Recruiter Shortlist link instead of only relying on DSA screening tests.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 6
+}

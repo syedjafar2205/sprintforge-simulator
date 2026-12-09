@@ -110,7 +110,11 @@ export async function POST(request: Request) {
       await flushPendingPgWrites();
       const planClaim = getStudentSessionPlanClaim(updatedUser);
       const targetRedirect =
-        updatedUser.skillLevel === "zero" ? "/learn" : "/workspace";
+        updatedUser.roleSelected === false
+          ? "/"
+          : updatedUser.skillLevel === "zero"
+            ? "/learn"
+            : "/workspace";
       const res = NextResponse.json(
         {
           ok: true,

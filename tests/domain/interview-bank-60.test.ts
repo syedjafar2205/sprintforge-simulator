@@ -283,11 +283,13 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
 
     const roles = Object.keys(ROLE_CATALOG) as RoleId[];
     for (const rid of roles) {
-      const tasks = buildSprintDailyTasks(1, 1, rid).filter((t) => !t.isWeekend);
-      expect(tasks.length).toBe(10);
-      expect(tasks[0].learnings[0]).toContain("In Simple Words");
-      expect(tasks[0].subItems).toHaveLength(4);
-      expect(tasks[0].subItems[0].steps.some((s) => s.includes("Open Sprint Tool"))).toBe(true);
+      const expressTasks = buildSprintDailyTasks(1, 1, rid).filter((t) => !t.isWeekend);
+      expect(expressTasks.length).toBe(5);
+      const fullTasks = buildSprintDailyTasks(5, 1, rid, "full_sprint").filter((t) => !t.isWeekend);
+      expect(fullTasks.length).toBe(10);
+      expect(expressTasks[0].learnings[0]).toContain("In Simple Words");
+      expect(expressTasks[0].subItems).toHaveLength(4);
+      expect(expressTasks[0].subItems[0].steps.some((s) => s.includes("Open Sprint Tool"))).toBe(true);
     }
   });
 

@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Campus recruiters visiting our college run their own coding tests and look at GitHub, not a RoleLoop transcript they have never heard of. Across a batch of 300 students, $5 a head eats too much of my tight department budget when Forage and GitHub are free.",
+  "objection": "Do real tech recruiters and campus hiring teams actually trust and shortlist from a RoleLoop portal over standard OA coding tests and GitHub?",
+  "would_change_my_mind": "Real campus hiring companies or trusted TPOs in my college placement WhatsApp groups confirming that recruiters actively shortlist from RoleLoop.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 6
+}

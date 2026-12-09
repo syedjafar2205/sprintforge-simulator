@@ -8,6 +8,7 @@ import {
   Code2,
   Copy,
   Eye,
+  Lock,
   Play,
   RotateCcw,
   Trash2,
@@ -32,6 +33,7 @@ import {
   parseOaJudgeOutput,
   type OaJudgeOutcome,
 } from "../../domain/oa-judge";
+import { INTERVIEW_BANK_ALL } from "../../domain/interview-bank-60";
 import type { InterviewBankAttempt, OaChallengeResult, User } from "../../domain/types";
 import { getUserPlanStatus } from "../../domain/plans";
 
@@ -682,37 +684,94 @@ export default function ZeroInstallPlaygroundPage() {
         </div>
 
         {!proExamsAllowed && (bankMode || oaMode) ? (
-          <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
-            <div className="flex flex-wrap items-center gap-2">
-              <Mark color="yellow">RoleLoop Pro Feature</Mark>
-              <Mark color="coral">
-                <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
-              </Mark>
-            </div>
-            <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
-              Unlock 120 Interview Coding Questions &amp; 40 Auto-Graded Exams
-            </h2>
-            <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
-              All 5 Browser IDE consoles (Java 17, Python 3.12, JS/TS, SQL &amp; HTML/CSS) stay
-              free on your 5-Day Starter plan. Upgrade to RoleLoop Pro for{" "}
-              <strong>₹199/mo</strong> to unlock auto-graded coding exams, 120 interview problems,
-              414 Visual Lessons, and all 100 projects.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
-                Unlock Everything for ₹199/mo →
-              </Link>
-              <Button
-                type="button"
-                onClick={() => {
-                  setBankMode(false);
-                  setOaMode(false);
-                }}
-              >
-                Use Free Browser IDE Consoles
-              </Button>
-            </div>
-          </Card>
+          <div className="space-y-4">
+            <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
+              <div className="flex flex-wrap items-center gap-2">
+                <Mark color="yellow">RoleLoop Pro Feature</Mark>
+                <Mark color="coral">
+                  <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
+                </Mark>
+              </div>
+              <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
+                Unlock 120 Interview Coding Questions &amp; 40 Auto-Graded Exams
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
+                All 5 Browser IDE consoles (Java 17, Python 3.12, JS/TS, SQL &amp; HTML/CSS) stay
+                free on your 5-Day Starter plan. Browse every exam &amp; interview problem below — click any locked item to unlock for{" "}
+                <strong>₹199/mo</strong>.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
+                  Unlock Everything for ₹199/mo →
+                </Link>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setBankMode(false);
+                    setOaMode(false);
+                  }}
+                >
+                  Use Free Browser IDE Consoles
+                </Button>
+              </div>
+            </Card>
+
+            <Card className="p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>
+                  {oaMode
+                    ? `All ${OA_CHALLENGES.length} Auto-Graded Coding Exams (Locked on Free)`
+                    : `All ${INTERVIEW_BANK_ALL.length} Interview Coding Questions (Locked on Free)`}
+                </Label>
+                <Link href="/pricing?upgrade=pro" className="text-xs font-extrabold text-[var(--accent)] underline">
+                  Upgrade to Unlock All →
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+                {oaMode
+                  ? OA_CHALLENGES.map((ex, idx) => (
+                      <Link
+                        key={ex.id}
+                        href="/pricing?upgrade=pro"
+                        className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                            Exam #{idx + 1} · {ex.lang.toUpperCase()} · {ex.difficulty}
+                          </span>
+                          <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                            {ex.title}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                          <Lock className="h-3 w-3" />
+                          Pro
+                        </span>
+                      </Link>
+                    ))
+                  : INTERVIEW_BANK_ALL.map((q) => (
+                      <Link
+                        key={q.id}
+                        href="/pricing?upgrade=pro"
+                        className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                            Q#{q.number} · {q.lang.toUpperCase()} · {q.difficulty}
+                          </span>
+                          <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                            {q.title}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                          <Lock className="h-3 w-3" />
+                          Pro
+                        </span>
+                      </Link>
+                    ))}
+              </div>
+            </Card>
+          </div>
         ) : bankMode ? (
           <InterviewBankPanel
             attempts={interviewBankAttempts}

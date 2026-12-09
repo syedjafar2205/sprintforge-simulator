@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "We already juggle Superset, HackerRank, LeetCode, and free Forage modules, and recruiters barely look past CGPA and OA scores as it is. Until I see actual hiring partners shortlisting from a RoleLoop transcript, paying even $5 feels like collecting another certificate nobody opens.",
+  "objection": "No recruiter or campus drive has ever asked for a RoleLoop verified transcript, so I have no proof it actually gets my resume shortlisted.",
+  "would_change_my_mind": "Seeing real companies on LinkedIn or our college placement WhatsApp group explicitly shortlisting candidates or waiving first-round OAs based on RoleLoop transcripts.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 15,
+  "price_too_expensive": 30
+}

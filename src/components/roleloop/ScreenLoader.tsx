@@ -16,7 +16,8 @@ import { Loader2 } from "lucide-react";
 import { RouteHistoryTracker } from "./BackButton";
 import { SessionGuard } from "./SessionGuard";
 
-const MIN_LOADER_DURATION_MS = 140;
+const MIN_LOADER_DURATION_MS = 120;
+const OVERLAY_DEBOUNCE_MS = 320;
 const SAFETY_TIMEOUT_MS = 5000;
 const EXIT_TRANSITION_MS = 140;
 
@@ -77,13 +78,14 @@ export function ScreenLoaderProvider({
   const [trackedPath, setTrackedPath] = useState(pathname);
   const [trackedRouteKey, setTrackedRouteKey] = useState(routeKey);
   const [cycleId, setCycleId] = useState(0);
-  const [minHoldActive, setMinHoldActive] = useState(true);
+  const [minHoldActive, setMinHoldActive] = useState(false);
   const [exiting, setExiting] = useState(false);
-  const [mountedOverlay, setMountedOverlay] = useState(true);
+  const [mountedOverlay, setMountedOverlay] = useState(false);
   const [overrideLabel, setOverrideLabel] = useState<string | undefined>(undefined);
   const [pendingGates, setPendingGates] = useState<Record<string, PendingGate>>({});
 
   const minTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCycleStartRef = useRef<number>(Date.now());
@@ -92,6 +94,10 @@ export function ScreenLoaderProvider({
     if (minTimerRef.current) {
       clearTimeout(minTimerRef.current);
       minTimerRef.current = null;
+    }
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
     if (exitTimerRef.current) {
       clearTimeout(exitTimerRef.current);
@@ -109,7 +115,6 @@ export function ScreenLoaderProvider({
       lastCycleStartRef.current = Date.now();
       setMinHoldActive(true);
       setExiting(false);
-      setMountedOverlay(true);
       if (label) setOverrideLabel(label);
       setCycleId((c) => c + 1);
 
@@ -125,12 +130,8 @@ export function ScreenLoaderProvider({
     [clearTimers]
   );
 
-  // Initial mount load cycle
+  // Initial mount safety cleanup without blocking render with a flash
   useEffect(() => {
-    minTimerRef.current = setTimeout(() => {
-      setMinHoldActive(false);
-    }, MIN_LOADER_DURATION_MS);
-
     safetyTimerRef.current = setTimeout(() => {
       setMinHoldActive(false);
       setPendingGates({});
@@ -204,18 +205,32 @@ export function ScreenLoaderProvider({
         clearTimeout(exitTimerRef.current);
         exitTimerRef.current = null;
       }
-      setMountedOverlay(true);
       setExiting(false);
+      if (!mountedOverlay && !debounceTimerRef.current) {
+        debounceTimerRef.current = setTimeout(() => {
+          debounceTimerRef.current = null;
+          setMountedOverlay(true);
+        }, OVERLAY_DEBOUNCE_MS);
+      }
       return;
     }
 
-    setExiting(true);
-    exitTimerRef.current = setTimeout(() => {
-      setMountedOverlay(false);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (mountedOverlay) {
+      setExiting(true);
+      exitTimerRef.current = setTimeout(() => {
+        setMountedOverlay(false);
+        setExiting(false);
+        setOverrideLabel(undefined);
+      }, EXIT_TRANSITION_MS);
+    } else {
       setExiting(false);
       setOverrideLabel(undefined);
-    }, EXIT_TRANSITION_MS);
-  }, [shouldHoldOpen]);
+    }
+  }, [shouldHoldOpen, mountedOverlay]);
 
   const activeLabel =
     gateEntries.find((g) => Boolean(g.label))?.label ??
@@ -231,7 +246,7 @@ export function ScreenLoaderProvider({
     [startLoadCycle, setGateState, removeGate]
   );
 
-  const showOverlay = shouldHoldOpen || mountedOverlay;
+  const showOverlay = mountedOverlay;
 
   return (
     <ScreenLoaderContext.Provider value={ctxValue}>
@@ -240,6 +255,14 @@ export function ScreenLoaderProvider({
       </Suspense>
       <SessionGuard />
       <div aria-busy={shouldHoldOpen}>{children}</div>
+      {shouldHoldOpen && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 z-[120] h-[3px] pointer-events-none overflow-hidden bg-transparent"
+        >
+          <div className="screen-loader-progress" />
+        </div>
+      )}
       {showOverlay && (
         <div
           role="status"

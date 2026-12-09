@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Even at ~$8 a year, I have seen too many batchmates waste money on Crio and Coding Ninjas only for recruiters to ignore their certificates. I like building in a browser IDE, so I might check the free Open Teams trial, but I would rather ship real projects on GitHub for free than pay for another placement badge.",
+  "objection": "Why pay at all when Crio and Coding Ninjas failed people, GitHub plus free tutorials are free, and no campus recruiter I know actually shortlists off a simulator's PDF certificate?",
+  "would_change_my_mind": "Verifiable proof that real companies visiting Tier-2/3 colleges actually use the RoleLoop shortlist link to interview and hire students.",
+  "price_too_cheap": 2,
+  "price_cheap": 6,
+  "price_expensive": 15,
+  "price_too_expensive": 30
+}

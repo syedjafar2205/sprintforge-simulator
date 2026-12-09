@@ -1,0 +1,13 @@
+{
+  "id": "P015",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I have seen too many students and colleges burn money on Crio and Coding Ninjas only to end up with the same unplaced resumes, so I am not spending department budget on an unproven .vercel.app platform right now. Even if the plagiarism alerts sound useful, I can push students onto GitHub for free until I see proof this actually stops copy-pasting and gets recruiters to care.",
+  "objection": "Why pay per student when bigger edtech names already failed our batches, and how do I know any real recruiter will trust a RoleLoop transcript or that students won't just paste AI code into the browser IDE?",
+  "would_change_my_mind": "Running a free 2-week trial sprint with 30 of my students where the >=85% plagiarism check genuinely flags AI and clone code, plus seeing real companies on our placement panel accept the Recruiter Shortlist link.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

@@ -91,7 +91,8 @@ function isPublicApi(pathname: string, method: string): boolean {
     (pathname === "/api/health" && method === "GET") ||
     pathname === "/api/webhooks/github" ||
     pathname === "/api/webhooks/razorpay" ||
-    (pathname === "/api/recruiter" && method === "POST")
+    (pathname === "/api/recruiter" && method === "POST") ||
+    (pathname.startsWith("/api/recruiter/") && method === "GET")
   );
 }
 

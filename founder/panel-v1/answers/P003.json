@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Campus drives at my college filter first on DSA and coding tests, not 2-week BA or Scrum simulations. Without real companies visibly shortlisting from RoleLoop, paying for another certificate on a vercel.app site feels like wasted prep time.",
+  "objection": "There is no proof that actual hiring partners recognize this transcript or shortlist students directly from that shared recruiter link.",
+  "would_change_my_mind": "Seeing real off-campus or campus hiring partners listed on the page who actually interview or shortlist students based on the RoleLoop transcript.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 10,
+  "price_too_expensive": 15
+}

@@ -16,6 +16,7 @@ import {
   getSuperAdminOverview,
   hydrateStoreFromPostgres,
   rejectInstituteApplication,
+  resetAllCustomersToFreshDay1,
   resetInstitutePasswordByAdmin,
 } from "../../../repositories/store";
 
@@ -46,7 +47,8 @@ export async function POST(request: Request) {
         | "create_institution"
         | "approve_application"
         | "reject_application"
-        | "reset_institute_password";
+        | "reset_institute_password"
+        | "reset_all_customers_day1";
       applicationId?: string;
       institutionId?: string;
       newPassword?: string;
@@ -62,6 +64,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
     }
     const body = parsedReq.data;
+
+    if (body.action === "reset_all_customers_day1") {
+      const result = await resetAllCustomersToFreshDay1();
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ok: true,
+        ...result,
+        overview: getSuperAdminOverview(),
+      });
+    }
 
     if (body.action === "reset_institute_password") {
       if (!body.institutionId || !body.newPassword || !isStrongPassword(body.newPassword)) {

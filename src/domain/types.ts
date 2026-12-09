@@ -89,6 +89,8 @@ export interface User {
   githubVerified?: boolean;
   googleOAuthId?: string;
   profileCompleted?: boolean;
+  projectSelected?: boolean;
+  roleSelected?: boolean;
   college: string;
   institutionId?: string;
   department?: string;
@@ -168,6 +170,9 @@ export interface DailyTask {
   submittedPayload?: Record<string, unknown>;
 }
 
+export type PaceMode = "express_5d" | "full_sprint";
+export type RoomPaceBadge = "cohort_5d" | "express_self_paced";
+
 export interface StudentProgress {
   userId: string;
   baseRoleIndex: number;
@@ -185,6 +190,10 @@ export interface StudentProgress {
   fastTrackedFromProject?: number;
   placementDiagnosticScore?: number;
   preferredTechStack?: string;
+  paceMode?: PaceMode;
+  bonusUnlockDate?: string;
+  bonusUnlocksUsedToday?: number;
+  roomPaceBadge?: RoomPaceBadge;
 }
 
 export interface Group {
@@ -199,6 +208,12 @@ export interface Group {
   currentSprint: number;
   minSeats: number;
   maxSeats: number;
+  isRollingPublicRoom?: boolean;
+  roomNumber?: number;
+  batchDateIso?: string;
+  projectNumber?: number;
+  cheersCount?: number;
+  lastCheerAt?: string;
 }
 
 export interface GroupMembership {
@@ -208,6 +223,8 @@ export interface GroupMembership {
   phaseNumber: number;
   roleId: RoleId;
   joinedAt: string;
+  lastActiveAt?: string;
+  reclaimedAt?: string;
 }
 
 export interface RoleAvailability {

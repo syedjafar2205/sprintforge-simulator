@@ -1,0 +1,13 @@
+{
+  "id": "P020",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "We already use Superset, HackerRank, and free Forage or YouTube resources, and between internal exams and attendance rules I do not have the bandwidth to roll out another platform. Even with a free 14-day pilot, getting 50 students onboarded and chasing HOD approval for a new tool is more friction than I can take on this semester.",
+  "objection": "Campus recruiters already look at HackerRank scores and Superset profiles, so I doubt hiring managers will value a RoleLoop transcript enough to justify managing yet another dashboard.",
+  "would_change_my_mind": "If a couple of our regular campus recruiters asked for RoleLoop verified transcripts directly, or if it plugged straight into Superset with zero student onboarding setup from my side.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

@@ -27,6 +27,7 @@ export default function OnboardingPage() {
   const [customDept, setCustomDept] = useState("");
   const [graduationYear, setGraduationYear] = useState<number>(2027);
   const [careerTrack, setCareerTrack] = useState<CareerTrackId>("fullstack_backend");
+  const [showCustomTracks, setShowCustomTracks] = useState(false);
   const [githubUsername, setGithubUsername] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [needsPassword, setNeedsPassword] = useState(false);
@@ -173,10 +174,7 @@ export default function OnboardingPage() {
         // ignore storage errors
       }
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
-      const nextTarget =
-        joiningMode === "campus" && skillLevel === "zero"
-          ? "/learn"
-          : (data.redirectTo ?? "/pricing?onboarding=1");
+      const nextTarget = data.redirectTo ?? "/pricing?onboarding=1";
       router.push(nextTarget);
     } catch {
       setError("Network error while saving your profile. Please retry.");
@@ -392,33 +390,59 @@ export default function OnboardingPage() {
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Target Career Track</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {(Object.values(CAREER_TRACKS)).map((trk) => {
-                  const selected = careerTrack === trk.id;
-                  return (
-                    <button
-                      key={trk.id}
-                      type="button"
-                      onClick={() => setCareerTrack(trk.id)}
-                      className={`p-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                        selected
-                          ? "bg-[var(--acid)]/55 shadow-[var(--sh-sm)]"
-                          : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
-                      }`}
-                    >
-                      <span className="block text-xs font-black text-[var(--ink)]">
-                        {trk.label}
-                      </span>
-                      <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] leading-snug mt-0.5">
-                        {trk.summary}
-                      </span>
-                    </button>
-                  );
-                })}
+            {skillLevel === "zero" && !showCustomTracks ? (
+              <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)]/25 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-extrabold text-[var(--ink)]">
+                  Auto-matched: Starter Builder Seat (5-Day Track) + Room Quick Match
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomTracks(true)}
+                  className="text-[11px] font-bold underline text-[var(--ink)] shrink-0"
+                >
+                  Pick custom track
+                </button>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Target Career Track</Label>
+                  {skillLevel === "zero" && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomTracks(false)}
+                      className="text-[11px] font-bold underline text-[var(--ink-2)]"
+                    >
+                      Use recommended starter
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {(Object.values(CAREER_TRACKS)).map((trk) => {
+                    const selected = careerTrack === trk.id;
+                    return (
+                      <button
+                        key={trk.id}
+                        type="button"
+                        onClick={() => setCareerTrack(trk.id)}
+                        className={`p-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
+                          selected
+                            ? "bg-[var(--acid)]/55 shadow-[var(--sh-sm)]"
+                            : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                        }`}
+                      >
+                        <span className="block text-xs font-black text-[var(--ink)]">
+                          {trk.label}
+                        </span>
+                        <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] leading-snug mt-0.5">
+                          {trk.summary}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label>Graduation Year</Label>

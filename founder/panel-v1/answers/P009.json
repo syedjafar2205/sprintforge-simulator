@@ -1,0 +1,13 @@
+{
+  "id": "P009",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "Most of our Tier-2/3 students get eliminated in Round 1 DSA and online coding tests, so spending $8 per student out of a $9,000 annual dept budget on a 14-role Scrum and sprint simulator doesn't solve our main placement bottleneck. The plagiarism alerts and exam holiday pauses address real college headaches, but I'd rather put that money toward LeetCode-style OA prep.",
+  "objection": "Running 2-week browser IDE sprints for 100-500 students feels too heavy for slow lab PCs and patchy hostel Wi-Fi, and recruiters visiting our campus still filter primarily by coding test scores rather than sprint transcripts.",
+  "would_change_my_mind": "Proven Round 1 coding/OA conversion from a free campus pilot—or bundling strong timed DSA assessment prep alongside the verified projects at around $3-$4 per student per year.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 5,
+  "price_too_expensive": 8
+}

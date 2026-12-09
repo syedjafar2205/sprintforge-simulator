@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "Campus recruiters visiting our college screen students on aptitude and DSA coding tests, not Scrum or multi-role sprint simulations. Since we already use Superset, HackerRank, and free Forage or YouTube, adding a $8-per-student platform doesn't address our real placement bottleneck.",
+  "objection": "Hiring managers don't recognize RoleLoop certificates or shortlist links yet, and spending department budget on team workflow practice pulls lab hours away from the LeetCode and DSA prep that actually clears Day-1 rounds.",
+  "would_change_my_mind": "If IT companies hiring from our campus accepted RoleLoop sprint transcripts to fast-track students past initial screening rounds.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 5,
+  "price_too_expensive": 8
+}

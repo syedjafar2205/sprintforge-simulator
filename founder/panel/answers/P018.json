@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Even at $5 a year, I've watched seniors burn money on Crio and Coding Ninjas when GitHub and free CS resources already exist. Plus, the verified transcript and recruiter portal only matter if my college TPO and actual hiring managers care about a RoleLoop badge.",
+  "objection": "Why pay for another placement platform's certificate and batch dashboard when recruiters don't know RoleLoop yet and I can build real repos and PRs on GitHub for free?",
+  "would_change_my_mind": "If I tried the free solo sandbox sprint and saw genuine browser-IDE SDLC workflows alongside proof that real companies actually shortlist from RoleLoop's portal.",
+  "price_too_cheap": 1,
+  "price_cheap": 5,
+  "price_expensive": 15,
+  "price_too_expensive": 30
+}

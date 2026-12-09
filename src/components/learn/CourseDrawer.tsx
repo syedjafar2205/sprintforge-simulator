@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, Circle, Layers, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Circle, Layers, Lock, X } from "lucide-react";
 import type { AnyVisualLesson, VisualTrack } from "../../domain/visual-syllabus/types";
 import { Button, Label, Mark } from "../roleloop/ui";
 
@@ -14,6 +14,7 @@ export interface CourseDrawerProps {
   completedIds: string[];
   totalCompletedCount: number;
   totalCatalogLessons: number;
+  lockedPro?: boolean;
   onSelectLesson: (moduleIdx: number, lessonIdx: number) => void;
 }
 
@@ -30,6 +31,7 @@ export function CourseDrawer({
   completedIds,
   totalCompletedCount,
   totalCatalogLessons,
+  lockedPro = false,
   onSelectLesson,
 }: CourseDrawerProps) {
   const [expandedModuleIdx, setExpandedModuleIdx] = useState<number | null>(activeModuleIdx);
@@ -176,6 +178,10 @@ export function CourseDrawer({
                             key={lesson.id}
                             type="button"
                             onClick={() => {
+                              if (lockedPro) {
+                                window.location.href = "/pricing?upgrade=pro";
+                                return;
+                              }
                               onSelectLesson(mIdx, lIdx);
                               onClose();
                             }}
@@ -186,7 +192,9 @@ export function CourseDrawer({
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
-                              {isDone ? (
+                              {lockedPro ? (
+                                <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)]" />
+                              ) : isDone ? (
                                 <CheckCircle2
                                   className={`h-3.5 w-3.5 shrink-0 ${
                                     isActive ? "text-[#12804a]" : "text-[var(--success)]"
@@ -199,12 +207,14 @@ export function CourseDrawer({
                             </div>
                             <span
                               className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${
-                                isActive
-                                  ? "bg-[#111]/10 text-[#111]"
-                                  : "bg-[var(--paper-2)] text-[var(--ink-3)]"
+                                lockedPro
+                                  ? "bg-[var(--yellow)] border border-[var(--ink)] text-[#111]"
+                                  : isActive
+                                    ? "bg-[#111]/10 text-[#111]"
+                                    : "bg-[var(--paper-2)] text-[var(--ink-3)]"
                               }`}
                             >
-                              {lesson.steps.length}s
+                              {lockedPro ? "🔒 Pro" : `${lesson.steps.length}s`}
                             </span>
                           </button>
                         );

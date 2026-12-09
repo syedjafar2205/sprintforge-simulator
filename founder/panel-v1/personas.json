@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Finn",
+  "age": 35,
+  "segment": "Self-Taught / Recent Graduate Job Seeker (off-campus developer role seeker; annual income shown)",
+  "income": 6000,
+  "behaviour": "Anti-cheat & accountability seeker",
+  "behaviour_how": "Frustrated by copy-pasted clone projects and wants real verifiable team accountability.",
+  "objection": "College lab laptops and hostel Wi-Fi are slow and exam schedules break daily streaks.",
+  "habit": "you check LinkedIn and college WhatsApp placement groups every day"
+ },
+ {
+  "id": "P002",
+  "name": "Callum",
+  "age": 39,
+  "segment": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+  "income": 7000,
+  "behaviour": "DSA / LeetCode loyalist",
+  "behaviour_how": "Believes coding tests and DSA problems clear interviews faster than team workflows.",
+  "objection": "Why pay at all when Crio/Coding Ninjas failed people and GitHub + tutorials are free?",
+  "habit": "you use budget college lab PCs or a shared laptop over campus Wi-Fi"
+ },
+ {
+  "id": "P003",
+  "name": "Lina",
+  "age": 23,
+  "segment": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+  "income": 2000,
+  "behaviour": "Placement-ROI sceptic",
+  "behaviour_how": "Only buys if recruiters visibly recognize the output or hiring partners shortlist from it.",
+  "objection": "Why spend weeks in BA, PO, or QA roles when companies mostly screen for DSA and coding?",
+  "habit": "you check LinkedIn and college WhatsApp placement groups every day"
+ },
+ {
+  "id": "P004",
+  "name": "Hana",
+  "age": 38,
+  "segment": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+  "income": 7000,
+  "behaviour": "Budget-tight deal hunter",
+  "behaviour_how": "Compares every rupee against free Forage/YouTube/GitHub and refuses expensive bootcamps.",
+  "objection": "Do real tech recruiters actually trust a RoleLoop portfolio over GitHub and coding tests?",
+  "habit": "you check LinkedIn and college WhatsApp placement groups every day"
+ },
+ {
+  "id": "P005",
+  "name": "Aisha",
+  "age": 30,
+  "segment": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+  "income": 4000,
+  "behaviour": "Budget-tight deal hunter",
+  "behaviour_how": "Compares every rupee against free Forage/YouTube/GitHub and refuses expensive bootcamps.",
+  "objection": "Batch students copy code or disappear mid-sprint, ruining team projects.",
+  "habit": "you use budget college lab PCs or a shared laptop over campus Wi-Fi"
+ },
+ {
+  "id": "P006",
+  "name": "Sana",
+  "age": 20,
+  "segment": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+  "income": 2000,
+  "behaviour": "Overloaded semester juggler",
+  "behaviour_how": "Drops tools within two weeks if onboarding takes setup or clashes with university exams.",
+  "objection": "College lab laptops and hostel Wi-Fi are slow and exam schedules break daily streaks.",
+  "habit": "you check LinkedIn and college WhatsApp placement groups every day"
+ },
+ {
+  "id": "P007",
+  "name": "Ezra",
+  "age": 21,
+  "segment": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+  "income": 4000,
+  "behaviour": "Placement-ROI sceptic",
+  "behaviour_how": "Only buys if recruiters visibly recognize the output or hiring partners shortlist from it.",
+  "objection": "Do real tech recruiters actually trust a RoleLoop portfolio over GitHub and coding tests?",
+  "habit": "you use budget college lab PCs or a shared laptop over campus Wi-Fi"
+ },
+ {
+  "id": "P008",
+  "name": "Owen",
+  "age": 23,
+  "segment": "Self-Taught / Recent Graduate Job Seeker (off-campus developer role seeker; annual income shown)",
+  "income": 6000,
+  "behaviour": "Budget-tight deal hunter",
+  "behaviour_how": "Compares every rupee against free Forage/YouTube/GitHub and refuses expensive bootcamps.",
+  "objection": "College lab laptops and hostel Wi-Fi are slow and exam schedules break daily streaks.",
+  "habit": "you use budget college lab PCs or a shared laptop over campus Wi-Fi"
+ },
+ {
+  "id": "P009",
+  "name": "Jordan",
+  "age": 27,
+  "segment": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+  "income": 9000,
+  "behaviour": "DSA / LeetCode loyalist",
+  "behaviour_how": "Believes coding tests and DSA problems clear interviews faster than team workflows.",
+  "objection": "College lab laptops and hostel Wi-Fi are slow and exam schedules break daily streaks.",
+  "habit": "you have seen friends copy identical full-stack clone repos before campus drives"
+ },
+ {
+  "id": "P010",
+  "name": "Farah",
+  "age": 25,
+  "segment": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+  "income": 4000,
+  "behaviour": "Hands-on builder",
+  "behaviour_how": "Learns best inside a browser IDE and likes structured SDLC deliverables over passive videos.",
+  "objection": "Why pay at all when Crio/Coding Ninjas failed people and GitHub + tutorials are free?",
+  "habit": "you use budget college lab PCs or a shared laptop over campus Wi-Fi"
+ },
+ {
+  "id": "P011",
+  "name": "Rosa",
+  "age": 41,
+  "segment": "Self-Taught / Recent Graduate Job Seeker (off-campus developer role seeker; annual income shown)",
+  "income": 4000,
+  "behaviour": "Placement-ROI sceptic",
+  "behaviour_how": "Only buys if recruiters visibly recognize the output or hiring partners shortlist from it.",
+  "objection": "Why pay at all when Crio/Coding Ninjas failed people and GitHub + tutorials are free?",
+  "habit": "you juggle university internal exams and attendance rules alongside placement prep"
+ },
+ {
+  "id": "P012",
+  "name": "Sara",
+  "age": 33,
+  "segment": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+  "income": 4000,
+  "behaviour": "Placement-ROI sceptic",
+  "behaviour_how": "Only buys if recruiters visibly recognize the output or hiring partners shortlist from it.",
+  "objection": "We already have Superset, HackerRank, or free Forage/YouTube — why add another platform?",
+  "habit": "you check LinkedIn and college WhatsApp placement groups every day"
+ },
+ {
+  "id": "P013",
+  "name": "Sienna",
+  "age": 26,
+  "segment": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+  "income": 6000,
+  "behaviour": "Placement-ROI sceptic",
+  "behaviour_how": "Only buys if recruiters visibly recognize the output or hiring partners shortlist from it.",
+  "objection": "Batch students copy code or disappear mid-sprint, ruining team projects.",
+  "habit": "you check LinkedIn and college WhatsApp placement groups every day"
+ },
+ {
+  "id": "P014",
+  "name": "Luca",
+  "age": 37,
+  "segment": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+  "income": 3000,
+  "behaviour": "Budget-tight deal hunter",
+  "behaviour_how": "Compares every rupee against free Forage/YouTube/GitHub and refuses expensive bootcamps.",
+  "objection": "College lab laptops and hostel Wi-Fi are slow and exam schedules break daily streaks.",
+  "habit": "you use budget college lab PCs or a shared laptop over campus Wi-Fi"
+ },
+ {
+  "id": "P015",
+  "name": "Oscar",
+  "age": 19,
+  "segment": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+  "income": 5000,
+  "behaviour": "Anti-cheat & accountability seeker",
+  "behaviour_how": "Frustrated by copy-pasted clone projects and wants real verifiable team accountability.",
+  "objection": "Why pay at all when Crio/Coding Ninjas failed people and GitHub + tutorials are free?",
+  "habit": "you check LinkedIn and college WhatsApp placement groups every day"
+ },
+ {
+  "id": "P016",
+  "name": "Rohan",
+  "age": 26,
+  "segment": "Self-Taught / Recent Graduate Job Seeker (off-campus developer role seeker; annual income shown)",
+  "income": 3000,
+  "behaviour": "DSA / LeetCode loyalist",
+  "behaviour_how": "Believes coding tests and DSA problems clear interviews faster than team workflows.",
+  "objection": "Do real tech recruiters actually trust a RoleLoop portfolio over GitHub and coding tests?",
+  "habit": "you juggle university internal exams and attendance rules alongside placement prep"
+ },
+ {
+  "id": "P017",
+  "name": "Maya",
+  "age": 21,
+  "segment": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+  "income": 9000,
+  "behaviour": "Anti-cheat & accountability seeker",
+  "behaviour_how": "Frustrated by copy-pasted clone projects and wants real verifiable team accountability.",
+  "objection": "Batch students copy code or disappear mid-sprint, ruining team projects.",
+  "habit": "you have seen friends copy identical full-stack clone repos before campus drives"
+ },
+ {
+  "id": "P018",
+  "name": "Pablo",
+  "age": 25,
+  "segment": "CS/IT College Student (3rd/4th year Tier-2/3 campus placement seeker; annual internship/family discretionary budget shown)",
+  "income": 3000,
+  "behaviour": "Hands-on builder",
+  "behaviour_how": "Learns best inside a browser IDE and likes structured SDLC deliverables over passive videos.",
+  "objection": "Why pay at all when Crio/Coding Ninjas failed people and GitHub + tutorials are free?",
+  "habit": "you have seen friends copy identical full-stack clone repos before campus drives"
+ },
+ {
+  "id": "P019",
+  "name": "Marco",
+  "age": 26,
+  "segment": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+  "income": 12000,
+  "behaviour": "DSA / LeetCode loyalist",
+  "behaviour_how": "Believes coding tests and DSA problems clear interviews faster than team workflows.",
+  "objection": "We already have Superset, HackerRank, or free Forage/YouTube — why add another platform?",
+  "habit": "you use budget college lab PCs or a shared laptop over campus Wi-Fi"
+ },
+ {
+  "id": "P020",
+  "name": "Jasper",
+  "age": 22,
+  "segment": "Tier-2/3 College TPO / Placement Faculty (B2B batch buyer deciding for 100-500 students; annual dept tool budget shown as income)",
+  "income": 5000,
+  "behaviour": "Overloaded semester juggler",
+  "behaviour_how": "Drops tools within two weeks if onboarding takes setup or clashes with university exams.",
+  "objection": "We already have Superset, HackerRank, or free Forage/YouTube — why add another platform?",
+  "habit": "you juggle university internal exams and attendance rules alongside placement prep"
+ }
+]

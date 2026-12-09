@@ -28,6 +28,7 @@ import { ResetPasswordCard } from "../components/auth/ResetPasswordCard";
 import { StudentAuthCard } from "../components/auth/StudentAuthCard";
 import { AppShell } from "../components/roleloop/AppShell";
 import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverlay";
+import { LobbyTourButton, LobbyWalkthrough } from "../components/roleloop/LobbyWalkthrough";
 import { PlainEnglishHeaderButton } from "../components/roleloop/PlainEnglishDictionary";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
@@ -75,6 +76,7 @@ function LobbyPageContent() {
   const [saveInstLogin, setSaveInstLogin] = useState(false);
   const [lobbyTheme, setLobbyTheme] = useState<"blueprint" | "emerald" | "cobalt" | "sunset">("blueprint");
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [pendingPlanCtx, setPendingPlanCtx] = useState<{
     planStatus: UserPlanStatus;
     razorpayConfigured?: boolean;
@@ -145,6 +147,21 @@ function LobbyPageContent() {
   );
   const [isOpenTeam, setIsOpenTeam] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [quickMatchBusy, setQuickMatchBusy] = useState(false);
+  const [selectingRoleId, setSelectingRoleId] = useState<RoleId | null>(null);
+  const [selectingProjectNum, setSelectingProjectNum] = useState<number | null>(null);
+  const [rollingRooms, setRollingRooms] = useState<{
+    openRooms: Array<{
+      group: Group;
+      roomNumber: number;
+      humanSeats: number;
+      aiSeats: number;
+      maxSeats: number;
+      cheersCount: number;
+    }>;
+    inMatchCount: number;
+    activeHumansTotal: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadGroups = useCallback(async () => {
@@ -182,7 +199,7 @@ function LobbyPageContent() {
       setGithubOAuthEnabled(Boolean(authJson.githubOAuthEnabled));
       setGoogleOAuthEnabled(Boolean(authJson.googleOAuthEnabled));
 
-      if (!authJson.authenticated) {
+      if (!authJson.authenticated || loginParam === "required" || sessionParam === "expired") {
         localStorage.removeItem("roleloop_user");
         localStorage.removeItem("roleloop_institute");
         setCurrentUser(null);
@@ -238,9 +255,27 @@ function LobbyPageContent() {
         }
 
         if (grpRes && grpRes.ok) {
-          const data = (await grpRes.json()) as { groups: Group[]; users: User[] };
+          const data = (await grpRes.json()) as {
+            groups: Group[];
+            users: User[];
+            rollingRooms?: {
+              openRooms: Array<{
+                group: Group;
+                roomNumber: number;
+                humanSeats: number;
+                aiSeats: number;
+                maxSeats: number;
+                cheersCount: number;
+              }>;
+              inMatchCount: number;
+              activeHumansTotal: number;
+            };
+          };
           setGroups(data.groups ?? []);
           setDemoUsers(data.users ?? []);
+          if (data.rollingRooms) {
+            setRollingRooms(data.rollingRooms);
+          }
         }
 
         if (dailyRes && dailyRes.ok) {
@@ -670,6 +705,117 @@ function LobbyPageContent() {
     router.push(`/groups/${data.group.id}/roles`);
   }
 
+  async function handleQuickMatch() {
+    if (quickMatchBusy) return;
+    setQuickMatchBusy(true);
+    setError(null);
+    try {
+      const planIsFree = currentUser
+        ? !getUserPlanStatus(currentUser).hasProAccess
+        : true;
+      let nextProjectSelected = Boolean(currentUser?.projectSelected);
+      if (planIsFree && currentUser?.projectSelected === false) {
+        const projRes = await fetch("/api/daily", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "select_project", projectNumber: 1 }),
+        });
+        if (projRes.ok) {
+          nextProjectSelected = true;
+        }
+      }
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "quick_match" }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Quick Match failed");
+      }
+      if (currentUser) {
+        const updated = {
+          ...currentUser,
+          roleSelected: true,
+          ...(nextProjectSelected ? { projectSelected: true } : {}),
+        };
+        setCurrentUser(updated);
+        try {
+          localStorage.setItem("roleloop_user", JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+      }
+      router.push("/workspace");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Quick Match failed");
+    } finally {
+      setQuickMatchBusy(false);
+    }
+  }
+
+  async function handleSelectStarterProject(projectNumber: number) {
+    if (selectingProjectNum !== null) return;
+    setSelectingProjectNum(projectNumber);
+    setError(null);
+    try {
+      const res = await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "select_project", projectNumber }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Could not select project");
+      }
+      if (currentUser) {
+        const updated = { ...currentUser, projectSelected: true };
+        setCurrentUser(updated);
+        try {
+          localStorage.setItem("roleloop_user", JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+      }
+      await loadGroups();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not select project");
+    } finally {
+      setSelectingProjectNum(null);
+    }
+  }
+
+  async function handleSelectStarterRole(roleId: RoleId) {
+    if (selectingRoleId) return;
+    setSelectingRoleId(roleId);
+    setError(null);
+    try {
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "select_role", roleId }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Could not select role");
+      }
+      if (currentUser) {
+        const updated = { ...currentUser, roleSelected: true };
+        setCurrentUser(updated);
+        try {
+          localStorage.setItem("roleloop_user", JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+      }
+      await loadGroups();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not select role");
+    } finally {
+      setSelectingRoleId(null);
+    }
+  }
+
   async function handleCreateGroup(e: React.FormEvent) {
     e.preventDefault();
     if (!groupName.trim()) return;
@@ -724,6 +870,51 @@ function LobbyPageContent() {
       setShowDemoOptions(Boolean(opts?.openDemo));
     }
     setAuthModalOpen(true);
+  }
+
+  const currentTourDoneKey = currentUser
+    ? `roleloop_lobby_tour_v1_done_${currentUser.id}`
+    : null;
+  const activeLobbyPlan = currentUser
+    ? pendingPlanCtx?.planStatus ?? getUserPlanStatus(currentUser)
+    : null;
+
+  useEffect(() => {
+    if (
+      !authChecked ||
+      !currentUser ||
+      !currentTourDoneKey ||
+      !activeLobbyPlan ||
+      currentUser.profileCompleted === false ||
+      activeLobbyPlan.planSelectionPending ||
+      activeLobbyPlan.trialExpired
+    ) {
+      return;
+    }
+    try {
+      if (localStorage.getItem(currentTourDoneKey) === "1") return;
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setWalkthroughOpen(true);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [
+    authChecked,
+    currentUser,
+    currentTourDoneKey,
+    activeLobbyPlan,
+  ]);
+
+  function handleCloseWalkthrough() {
+    setWalkthroughOpen(false);
+    if (!currentTourDoneKey) return;
+    try {
+      localStorage.setItem(currentTourDoneKey, "1");
+    } catch {
+      // ignore storage error
+    }
   }
 
   useEffect(() => {
@@ -1274,16 +1465,28 @@ function LobbyPageContent() {
 
   const openTeams = groups.filter((g) => g.isOpenTeam);
   const collegeTeams = groups.filter((g) => !g.isOpenTeam);
-  const hasAssignedRole = Boolean(assignedInfo || activeDailyRole);
+  const needsProjectSelection =
+    currentUser.projectSelected === false && (lobbyStats?.completedCount ?? 0) === 0;
+  const needsRoleSelection = currentUser.roleSelected === false && !assignedInfo;
+  const hasAssignedRole = !needsRoleSelection && Boolean(assignedInfo || activeDailyRole);
   const showSquadSwitcher =
     Boolean(currentUser.isSandboxTester) ||
     Boolean(activeDailyRole?.canChooseRole) ||
     !hasAssignedRole;
-  const assignedRoleDef = assignedInfo
-    ? ROLE_CATALOG[assignedInfo.roleId]
-    : activeDailyRole
-      ? ROLE_CATALOG[activeDailyRole.roleId]
-      : null;
+  const assignedRoleDef = needsRoleSelection
+    ? null
+    : assignedInfo
+      ? ROLE_CATALOG[assignedInfo.roleId]
+      : activeDailyRole
+        ? ROLE_CATALOG[activeDailyRole.roleId]
+        : null;
+  const starterRoleChoices: RoleId[] = [
+    "frontend",
+    "backend",
+    "data_eng",
+    "auto_qa",
+    "ui_ux",
+  ];
 
   const lobbyPlan = pendingPlanCtx?.planStatus ?? getUserPlanStatus(currentUser);
   const lobbyProLocked = !lobbyPlan.hasProAccess;
@@ -1315,9 +1518,10 @@ function LobbyPageContent() {
       portfolioUsername={currentUser.githubUsername}
       currentUser={currentUser}
       headerRight={
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <Mark color="mint" className="hidden sm:inline-flex !text-[11px] !py-1 !px-2.5">
-            <UserCheck className="h-3 w-3 shrink-0" />@{currentUser.githubUsername}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <Mark color="mint" className="hidden lg:inline-flex !text-[11px] !py-1 !px-2.5 max-w-[140px]">
+            <UserCheck className="h-3 w-3 shrink-0" />
+            <span className="truncate">@{currentUser.githubUsername}</span>
           </Mark>
           <Button size="sm" onClick={handleSignOut} className="!h-8 sm:!h-9 !px-2 sm:!px-2.5">
             <LogOut className="h-3.5 w-3.5 shrink-0" />
@@ -1337,9 +1541,13 @@ function LobbyPageContent() {
               <span className="font-mono font-bold text-[var(--ink-2)]">
                 {currentUser.name} · {currentUser.college}
               </span>
-              {assignedRoleDef && (
+              {assignedRoleDef ? (
                 <Mark color={assignedRoleDef.color} className="!text-[10px]">
                   {assignedRoleDef.name}
+                </Mark>
+              ) : (
+                <Mark color="yellow" className="!text-[10px]">
+                  Role Not Selected Yet
                 </Mark>
               )}
               <Mark color={lobbyProLocked ? "yellow" : "acid"} className="!text-[10px]">
@@ -1354,375 +1562,473 @@ function LobbyPageContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <PlainEnglishHeaderButton />
+            <div data-tour="tour-header-helpers" className="flex flex-wrap items-center gap-2">
+              <PlainEnglishHeaderButton />
 
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setThemeMenuOpen((v) => !v)}
-                aria-expanded={themeMenuOpen}
-                aria-label="Lobby visual themes"
-                className="btn press !h-8 !px-2.5 text-xs whitespace-nowrap"
-              >
-                <Palette className="h-3.5 w-3.5 text-[var(--ink-3)]" />
-                <span>Theme</span>
-              </button>
-              {themeMenuOpen && (
-                <div className="absolute right-0 top-full mt-1.5 z-40 w-44 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-lg)] space-y-1">
-                  {lobbyThemeOptions.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        selectLobbyTheme(opt.id);
-                        setThemeMenuOpen(false);
-                      }}
-                      aria-pressed={lobbyTheme === opt.id}
-                      className={`w-full flex items-center gap-2 rounded-[var(--r-sm)] px-2.5 py-1.5 text-xs font-extrabold text-left transition-colors ${
-                        lobbyTheme === opt.id
-                          ? "bg-[var(--ink)] text-[var(--surface)]"
-                          : "text-[var(--ink)] hover:bg-[var(--paper-2)]"
-                      }`}
-                    >
-                      <span
-                        className="h-2.5 w-2.5 rounded-full border border-black/30 shrink-0"
-                        style={{ backgroundColor: opt.swatch }}
-                      />
-                      <span>{opt.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setThemeMenuOpen((v) => !v)}
+                  aria-expanded={themeMenuOpen}
+                  aria-label="Lobby visual themes"
+                  className="btn press !h-8 !px-2.5 text-xs whitespace-nowrap"
+                >
+                  <Palette className="h-3.5 w-3.5 text-[var(--ink-3)]" />
+                  <span>Theme</span>
+                </button>
+                {themeMenuOpen && (
+                  <div className="absolute right-0 top-full mt-1.5 z-40 w-44 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-lg)] space-y-1">
+                    {lobbyThemeOptions.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          selectLobbyTheme(opt.id);
+                          setThemeMenuOpen(false);
+                        }}
+                        aria-pressed={lobbyTheme === opt.id}
+                        className={`w-full flex items-center gap-2 rounded-[var(--r-sm)] px-2.5 py-1.5 text-xs font-extrabold text-left transition-colors ${
+                          lobbyTheme === opt.id
+                            ? "bg-[var(--ink)] text-[var(--surface)]"
+                            : "text-[var(--ink)] hover:bg-[var(--paper-2)]"
+                        }`}
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full border border-black/30 shrink-0"
+                          style={{ backgroundColor: opt.swatch }}
+                        />
+                        <span>{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
-            <Link href="/workspace" prefetch={false} className="btn btn-primary press text-xs">
-              {lobbyProLocked ? "Open Project 1 (Days 1–5)" : "Open My Role Workspace"}
+            <LobbyTourButton onClick={() => setWalkthroughOpen(true)} />
+
+            <Link
+              href="/workspace"
+              prefetch={false}
+              data-tour="tour-open-workspace"
+              className="btn btn-primary press text-xs"
+            >
+              Open My Role Workspace
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
           </div>
         </div>
 
-        {/* One Clear Beginner Day-1 Guide + Clean Single Upgrade Strip */}
-        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2.5">
+        {/* Tier 2: Clean Numbered 3-Step Getting Started Bar */}
+        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Mark color="yellow">Start Here (Day 1)</Mark>
-              <span className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
-                1. Visual Lesson &rarr; 2. Practice &rarr; 3. Solve Day 1
+              <span className="text-xs sm:text-sm font-bold text-[var(--ink-2)]">
+                Follow 3 short steps (~20 mins total)
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div data-tour="tour-portfolio-pro" className="flex flex-wrap items-center gap-2">
               <Link
                 href={lobbyProLocked ? "/portfolio/priya_strict" : `/portfolio/${currentUser.githubUsername}`}
                 prefetch={false}
                 className="btn press !h-8 text-xs"
               >
                 <Award className="h-3.5 w-3.5" />
-                {lobbyProLocked ? "Preview Sample Portfolio" : "Verified Portfolio"}
+                {lobbyProLocked ? "Sample Portfolio" : "Verified Portfolio"}
               </Link>
               {lobbyProLocked && (
                 <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 text-xs">
                   <Lock className="h-3.5 w-3.5" />
-                  Unlock All 100 Projects (₹199/mo)
+                  Unlock Pro (₹199/mo)
                 </Link>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div data-tour="tour-start-steps" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <Link
               href="/learn"
               prefetch={false}
-              className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/40 no-underline flex items-center justify-between gap-2"
+              className="group rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] hover:bg-[var(--yellow)]/30 p-3 no-underline transition-all flex items-center gap-3"
             >
-              <span>1. Watch Visual Lesson 1 (Free)</span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] font-mono text-xs font-black flex items-center justify-center shrink-0">
+                1
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                  Watch Visual Lesson
+                </p>
+                <p className="text-[11px] font-medium text-[var(--ink-2)] truncate">
+                  {lobbyProLocked ? "57 SQL visuals free · 3 mins" : "414 interactive visuals · 3 mins"}
+                </p>
+              </div>
+              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-3)] group-hover:text-[var(--ink)] shrink-0" />
             </Link>
+
             <Link
               href="/playground"
               prefetch={false}
-              className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/40 no-underline flex items-center justify-between gap-2"
+              className="group rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] hover:bg-[var(--acid)]/30 p-3 no-underline transition-all flex items-center gap-3"
             >
-              <span>2. Run 5-Line Practice Code</span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] font-mono text-xs font-black flex items-center justify-center shrink-0">
+                2
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                  Try 5-Line Practice
+                </p>
+                <p className="text-[11px] font-medium text-[var(--ink-2)] truncate">
+                  Run Java, Python, JS or SQL
+                </p>
+              </div>
+              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-3)] group-hover:text-[var(--ink)] shrink-0" />
             </Link>
+
             <Link
               href="/workspace"
               prefetch={false}
-              className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/40 no-underline flex items-center justify-between gap-2"
+              className="group rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] hover:bg-[var(--blue)]/20 p-3 no-underline transition-all flex items-center gap-3"
             >
-              <span>3. Solve Day 1 Task</span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Tier 3: High-Contrast Crisp Content Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <Label>Today&apos;s Task</Label>
-                <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] whitespace-nowrap">
-                  {lobbyProLocked ? "Days 1–5 Active" : `Day ${lobbyStats?.currentCalendarDay ?? 1}/14`}
-                </span>
-              </div>
-              <p className="font-extrabold text-sm">
-                Project {lobbyStats?.projectNumber ?? 1}/100 · Sprint {lobbyStats?.sprintNumber ?? 1}/5
-              </p>
-              <p className="text-xs text-[var(--ink-2)] line-clamp-2">
-                {lobbyStats?.todayTitle ?? "Open your workspace to inspect today's ticket."}
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
-              <span className="font-mono text-[11px] text-[var(--ink-3)]">
-                {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 10} done
+              <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--blue)] text-white font-mono text-xs font-black flex items-center justify-center shrink-0">
+                3
               </span>
-              <Link href="/workspace" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
-                Open Task &rarr;
-              </Link>
-            </div>
-          </div>
-
-          <div className={`rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3 ${lobbyProLocked ? "opacity-90" : ""}`}>
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <Label>Code Audit &amp; CI Gate</Label>
-                {lobbyProLocked ? (
-                  <Mark color="yellow" className="!text-[10px] whitespace-nowrap">
-                    <Lock className="h-3 w-3 mr-1 inline" />Pro Only
-                  </Mark>
-                ) : (
-                  <Mark
-                    color={
-                      lobbyStats?.qualityReport?.status === "Failed"
-                        ? "coral"
-                        : lobbyStats?.qualityReport?.status === "Passed"
-                          ? "acid"
-                          : "surface"
-                    }
-                    className="!text-[10px] whitespace-nowrap"
-                  >
-                    {lobbyStats?.qualityReport ? lobbyStats.qualityReport.status : "Pending Review"}
-                  </Mark>
-                )}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                  Solve Day {lobbyStats?.currentCalendarDay ?? 1} Task
+                </p>
+                <p className="text-[11px] font-medium text-[var(--ink-2)] truncate">
+                  15-min project fix &amp; submit
+                </p>
               </div>
-              <p className="font-extrabold text-sm">
-                {lobbyProLocked
-                  ? "Locked in 5-Day Starter Plan"
-                  : lobbyStats?.qualityReport && lobbyStats.qualityReport.coveragePct > 0
-                    ? `Security ${lobbyStats.qualityReport.securityGrade} · ${lobbyStats.qualityReport.coveragePct}% Tested`
-                    : "Run code & tests to verify quality"}
-              </p>
-              <p className="text-xs text-[var(--ink-2)]">
-                {lobbyProLocked
-                  ? "Upgrade to Pro to unlock Sprint Board, PR Gate, SQL Studio & automated quality audits."
-                  : lobbyStats?.qualityReport?.issues.length
-                    ? `${lobbyStats.qualityReport.issues.length} item(s) to fix`
-                    : "Sprint Board, PR Gate, SQL & CI checks."}
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
-              {lobbyPlan.canUseCompanyTools ? (
-                <>
-                  <Link href="/tools" prefetch={false} className="font-bold underline text-[var(--ink-2)]">
-                    Tools
-                  </Link>
-                  <Link href="/workspace?tab=quality" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
-                    Open Audit Gate &rarr;
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <span className="font-mono text-[10px] text-[var(--ink-3)] flex items-center gap-1">
-                    <Lock className="h-3 w-3" /> Pro Feature
-                  </span>
-                  <Link href="/pricing?upgrade=pro" className="font-extrabold underline text-[var(--accent)]">
-                    Unlock Pro &rarr;
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <Label>Visual Learning &amp; Prep</Label>
-                <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] whitespace-nowrap">
-                  {lobbyProLocked ? "Browser IDE Free" : "12 Tracks"}
-                </span>
-              </div>
-              <p className="font-extrabold text-sm">
-                {lobbyProLocked
-                  ? "5 Free Browser Consoles Unlocked"
-                  : "Zero-to-Advanced Guides & Exams"}
-              </p>
-              <p className="text-xs text-[var(--ink-2)]">
-                {lobbyProLocked
-                  ? "Practice Java, Python, JS/TS, SQL & HTML in Playground. Visual Hub & 40 Exams unlock in Pro."
-                  : "414 interactive lessons, browser playground, 120 interview Qs & 40 timed exams."}
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
-              <Link href="/playground" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
-                Open Browser IDE &rarr;
-              </Link>
-              {lobbyPlan.canUseVisualHub || lobbyPlan.canUseStarterVisualTrack ? (
-                <Link href="/learn" prefetch={false} className="font-extrabold underline text-[var(--ink)]">
-                  {lobbyPlan.canUseVisualHub ? "Visual Hub →" : "Track 1 Free →"}
-                </Link>
-              ) : (
-                <Link href="/pricing?upgrade=pro" className="font-bold underline text-[var(--ink-3)] inline-flex items-center gap-1">
-                  <Lock className="h-3 w-3" />
-                  Visual Hub (Pro)
-                </Link>
-              )}
-            </div>
+              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-3)] group-hover:text-[var(--ink)] shrink-0" />
+            </Link>
           </div>
         </div>
 
-        {/* Auto-Assigned Squad Banner (after Student Registration) */}
-        {assignedInfo && (
-          <Card variant="accent" accentColor="acid" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <Label>Auto-Assigned Squad &amp; Unique Project (7–8 Members)</Label>
-              <h2 className="headline text-xl">
-                {assignedInfo.group.name} · Role:{" "}
-                {ROLE_CATALOG[assignedInfo.roleId].name}
-              </h2>
-              <p className="text-xs text-[var(--ink-2)]">
-                Repo: {assignedInfo.group.githubRepoUrl}
-              </p>
-            </div>
-            <Link
-              href={`/groups/${assignedInfo.group.id}/workspace?role=${assignedInfo.roleId}`}
-              className="btn btn-primary press shrink-0"
-            >
-              Start My Sprint
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Card>
-        )}
+        {/* Tier 3: Balanced 2-Column Split — Today's Mission (Left) + Daily Squad Rooms (Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div
+            data-tour="tour-daily-mission"
+            className="lg:col-span-5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>Your Daily Mission</Label>
+                <Mark color="yellow" className="!text-[10px] whitespace-nowrap">
+                  {(lobbyStats?.totalWorkingDays ?? 5) <= 5
+                    ? `Day ${lobbyStats?.currentCalendarDay ?? 1} of ${lobbyStats?.totalWorkingDays ?? 5} · Express`
+                    : `Day ${lobbyStats?.currentCalendarDay ?? 1} of ${lobbyStats?.totalWorkingDays ?? 10}`}
+                </Mark>
+              </div>
 
-        {/* Only show Squad/Role Switcher for unassigned users or Sandbox Testers */}
-        {showSquadSwitcher && (
-          <Card className="p-5 lg:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--line-soft)]">
-            <div>
-              <Label>Get Started</Label>
-              <h2 className="headline text-xl mt-0.5">
-                Choose How to Join a Squad
-              </h2>
+              <div>
+                <h2 className="headline text-lg sm:text-xl leading-snug">
+                  {(lobbyStats?.projectNumber ?? 1) <= 4
+                    ? `Project ${lobbyStats?.projectNumber ?? 1} of 4 · 30-Day Placement Track`
+                    : `Project ${lobbyStats?.projectNumber ?? 1}/100 · Sprint ${lobbyStats?.sprintNumber ?? 1}/5`}
+                </h2>
+                <p className="text-xs text-[var(--ink-2)] mt-1">
+                  Complete all {lobbyStats?.totalWorkingDays ?? 5} short days to ship your verified badge.
+                </p>
+              </div>
+
+              {/* Visual 5-Day Mini Journey */}
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-[var(--ink-2)]">
+                  <span>Project Progress</span>
+                  <span className="font-mono">
+                    {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 5} Days Done
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[1, 2, 3, 4, 5].map((dayNum) => {
+                    const curDay = lobbyStats?.currentCalendarDay ?? 1;
+                    const doneCount = lobbyStats?.completedCount ?? 0;
+                    const isDone = dayNum <= doneCount;
+                    const isCurrent = dayNum === curDay && !isDone;
+                    return (
+                      <div
+                        key={dayNum}
+                        className={`rounded-[var(--r-sm)] border px-1.5 py-1.5 text-center font-mono text-[10px] font-extrabold ${
+                          isDone
+                            ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
+                            : isCurrent
+                              ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                              : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)]"
+                        }`}
+                      >
+                        D{dayNum}{isDone ? " ✓" : isCurrent ? " •" : ""}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {needsProjectSelection ? (
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
+                      Step 1 · Select Live Project First
+                    </span>
+                    <Link
+                      href="/workspace?tab=roadmap"
+                      className="text-[10px] font-extrabold text-[var(--accent)] underline"
+                    >
+                      All 100 Projects →
+                    </Link>
+                  </div>
+                  <p className="text-xs font-medium text-[var(--ink-2)]">
+                    {lobbyProLocked
+                      ? "Start Project #1 Free now, or unlock all 100 live projects with Pro (₹199/mo):"
+                      : "All 100 live projects are unlocked on your plan. Pick one to launch Day 1:"}
+                  </p>
+                  <div className="space-y-1.5">
+                    {[
+                      { num: 1, name: "Project 1 · ShopFast Commerce", locked: false },
+                      { num: 2, name: "Project 2 · FinTrack UPI Ledger", locked: lobbyProLocked },
+                      { num: 3, name: "Project 3 · MediBook Health", locked: lobbyProLocked },
+                    ].map((proj) =>
+                      proj.locked ? (
+                        <Link
+                          key={proj.num}
+                          href="/pricing?upgrade=pro"
+                          className="w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-2 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/25 no-underline"
+                        >
+                          <span className="truncate">{proj.name}</span>
+                          <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                            <Lock className="h-3 w-3" />
+                            Pro
+                          </span>
+                        </Link>
+                      ) : (
+                        <button
+                          key={proj.num}
+                          type="button"
+                          disabled={selectingProjectNum !== null}
+                          onClick={() => void handleSelectStarterProject(proj.num)}
+                          className="btn btn-primary press w-full justify-between !h-9 !px-3 text-xs"
+                        >
+                          <span className="truncate">
+                            {selectingProjectNum === proj.num ? "Starting..." : proj.name}
+                          </span>
+                          <span className="font-mono text-[10px] shrink-0">
+                            {proj.num === 1 && lobbyProLocked ? "FREE · Start →" : "Select →"}
+                          </span>
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+              ) : needsRoleSelection ? (
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
+                      Step 2 · Pick Your Starting Role
+                    </span>
+                    <span className="text-[10px] font-bold text-[var(--ink-2)]">
+                      Not auto-assigned
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-[var(--ink-2)]">
+                    Choose the role you want to practice first (or explore all 14 inside Room #1):
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {starterRoleChoices.map((rId) => {
+                      const def = ROLE_CATALOG[rId];
+                      const busyThis = selectingRoleId === rId;
+                      return (
+                        <button
+                          key={rId}
+                          type="button"
+                          disabled={selectingRoleId !== null}
+                          onClick={() => void handleSelectStarterRole(rId)}
+                          className="btn press !h-7 !px-2.5 text-[11px] font-extrabold bg-[var(--surface)]"
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full border border-[var(--ink)] shrink-0"
+                            style={{ backgroundColor: `var(--${def.color})` }}
+                          />
+                          <span>{busyThis ? "Joining..." : def.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-1">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-[var(--ink-3)]">
+                    Up Next (~15 mins)
+                  </span>
+                  <p className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-snug">
+                    {lobbyStats?.todayTitle ?? "Open your workspace to inspect and solve today's ticket."}
+                  </p>
+                </div>
+              )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant={startTab === "open" ? "primary" : "default"}
-                onClick={() => setStartTab("open")}
+
+            {needsProjectSelection ? (
+              <Link
+                href="/workspace"
+                prefetch={false}
+                className="btn press w-full justify-center text-xs sm:text-sm bg-[var(--surface)]"
               >
-                <Users className="h-3.5 w-3.5" />
-                Open Teams ({openTeams.length})
-              </Button>
+                Or Browse All 100 Live Projects in Workspace
+                <ArrowRight className="h-4 w-4 shrink-0" />
+              </Link>
+            ) : needsRoleSelection ? (
               <Button
-                size="sm"
-                variant={startTab === "invite" ? "primary" : "default"}
-                onClick={() => setStartTab("invite")}
+                type="button"
+                variant="accent"
+                accentColor="yellow"
+                disabled={quickMatchBusy || selectingRoleId !== null}
+                onClick={() => void handleQuickMatch()}
+                className="w-full justify-center text-xs sm:text-sm"
               >
-                <KeyRound className="h-3.5 w-3.5" />
-                College Invite
+                {quickMatchBusy ? "Picking Best Room..." : "⚡ Auto-Pick Recommended Role & Join Room"}
               </Button>
-              <Button
-                size="sm"
-                variant={startTab === "create" ? "primary" : "default"}
-                onClick={() => setStartTab("create")}
+            ) : (
+              <Link
+                href="/workspace"
+                prefetch={false}
+                className="btn btn-primary press w-full justify-center text-xs sm:text-sm"
               >
-                <Plus className="h-3.5 w-3.5" />
-                Create Squad
-              </Button>
-            </div>
+                Continue Day {lobbyStats?.currentCalendarDay ?? 1} in Workspace
+                <ArrowRight className="h-4 w-4 shrink-0" />
+              </Link>
+            )}
           </div>
 
-          {startTab === "open" && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-              <div className="lg:col-span-6 space-y-3">
-                {openTeams.map((g) => (
-                  <div
-                    key={g.id}
-                    className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 space-y-3"
+          <Card
+            data-tour="tour-squad-panel"
+            className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line-soft)]">
+                <div>
+                  <Label>Multiplayer Squads</Label>
+                  <h2 className="headline text-lg sm:text-xl mt-0.5">
+                    Daily Squad Room
+                  </h2>
+                </div>
+                <div data-tour="tour-squad-tabs" className="flex flex-wrap gap-1.5">
+                  <Button
+                    size="sm"
+                    variant={startTab === "open" ? "primary" : "default"}
+                    onClick={() => setStartTab("open")}
                   >
-                    <div className="flex items-center justify-between">
-                      <Mark color="acid">Open Seats</Mark>
-                      <span className="label text-[10px]">
-                        Phase {g.currentPhase} · Sprint {g.currentSprint}
-                      </span>
-                    </div>
-                    <h3 className="text-base font-extrabold">{g.name}</h3>
-                    <p className="text-xs text-[var(--ink-2)]">
-                      Collaborate inside Sprint Board tickets, PR reviews, live SQL sandboxes &amp; automated Quality Gates.
-                    </p>
-                    <div className="flex gap-2">
-                      <Link
-                        href={`/groups/${g.id}/roles`}
-                        className="btn btn-primary press flex-1 text-xs"
-                      >
-                        Pick Role &amp; Join
-                      </Link>
-                      <Link
-                        href={`/groups/${g.id}/workspace`}
-                        className="btn press flex-1 text-xs"
-                      >
-                        Preview Board
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="lg:col-span-6 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 flex flex-col justify-between gap-3">
-                <div className="space-y-2">
-                  <Label>Real-Time Workplace Simulation</Label>
-                  <h3 className="text-base font-extrabold">
-                    Your 14-Role Delivery Environment
-                  </h3>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
-                      <p className="font-extrabold">1. Plan &amp; Design</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">BA specs, Sprint rules &amp; UI specs</p>
-                    </div>
-                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
-                      <p className="font-extrabold">2. Build &amp; PRs</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">Code solution, PR diffs &amp; API tests</p>
-                    </div>
-                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
-                      <p className="font-extrabold">3. Quality &amp; QA</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">Security scans, edge cases &amp; E2E</p>
-                    </div>
-                    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5">
-                      <p className="font-extrabold">4. Live Proof</p>
-                      <p className="text-[11px] text-[var(--ink-2)]">Error checks &amp; recruiter-ready portfolio</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {lobbyProLocked ? (
-                    <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs">
-                      <Lock className="h-3.5 w-3.5" />
-                      Unlock Flow &amp; Tools (Pro)
-                    </Link>
-                  ) : (
-                    <>
-                      <Link href="/flow" className="btn press !h-8 text-xs">
-                        Explore Delivery Flow &rarr;
-                      </Link>
-                      <Link href="/tools" className="btn press !h-8 text-xs">
-                        Open Company Tools
-                      </Link>
-                    </>
-                  )}
+                    <Users className="h-3.5 w-3.5" />
+                    Open Rooms ({rollingRooms?.openRooms.length ?? openTeams.length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={startTab === "invite" ? "primary" : "default"}
+                    onClick={() => setStartTab("invite")}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    College Code
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={startTab === "create" ? "primary" : "default"}
+                    onClick={() => setStartTab("create")}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Private {lobbyProLocked ? "(Pro)" : ""}
+                  </Button>
                 </div>
               </div>
-            </div>
-          )}
+
+              {startTab === "open" && (
+                <div data-tour="tour-daily-squad" className="space-y-3">
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Mark color="acid" className="!text-[10px]">
+                          🔥 {rollingRooms?.inMatchCount ?? 0} Full Squads · {rollingRooms?.activeHumansTotal ?? 0} Coding Today
+                        </Mark>
+                      </div>
+                      <p className="text-xs font-semibold text-[var(--ink-2)]">
+                        {needsProjectSelection
+                          ? lobbyProLocked
+                            ? "Pick Project #1 on the left first — or tap Auto-Join to start Project #1 + join a squad in one click."
+                            : "Pick your live project on the left first, or choose a squad room below."
+                          : "Tap once to join the fullest open room. AI teammates cover empty seats so you never wait."}
+                      </p>
+                    </div>
+                    <Button
+                      variant="accent"
+                      accentColor="yellow"
+                      size="sm"
+                      disabled={quickMatchBusy}
+                      onClick={() => void handleQuickMatch()}
+                      className="shrink-0 justify-center whitespace-nowrap"
+                    >
+                      {quickMatchBusy ? "Matching..." : "⚡ Auto-Join Best Room →"}
+                    </Button>
+                  </div>
+
+                  <div
+                    className={`grid gap-3 ${
+                      (rollingRooms?.openRooms ?? []).slice(0, 2).length <= 1
+                        ? "grid-cols-1"
+                        : "grid-cols-1 sm:grid-cols-2"
+                    }`}
+                  >
+                    {(rollingRooms?.openRooms ?? []).slice(0, 2).map((room) => (
+                      <div
+                        key={room.group.id}
+                        className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <Mark color="yellow" className="!text-[10px]">
+                              Room #{room.roomNumber} · {room.humanSeats}/{room.maxSeats} Joined
+                            </Mark>
+                            <span className="font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                              {room.aiSeats} AI Ready
+                            </span>
+                          </div>
+                          <h3 className="text-xs sm:text-sm font-extrabold text-[var(--ink)] line-clamp-2">
+                            {room.group.name}
+                          </h3>
+                          {/* Visual 14-Seat Mini Bar */}
+                          <div
+                            className="grid gap-1"
+                            style={{ gridTemplateColumns: `repeat(${room.maxSeats}, minmax(0, 1fr))` }}
+                            aria-label={`${room.humanSeats} of ${room.maxSeats} seats filled`}
+                          >
+                            {Array.from({ length: room.maxSeats }).map((_, idx) => (
+                              <span
+                                key={idx}
+                                className={`h-2 rounded-full border ${
+                                  idx < room.humanSeats
+                                    ? "border-[var(--ink)] bg-[var(--acid)]"
+                                    : "border-[var(--line-mid)] bg-[var(--surface)]"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Link
+                            href={`/groups/${room.group.id}/roles`}
+                            className="btn btn-primary press flex-1 text-xs !h-8"
+                          >
+                            Pick My Seat
+                          </Link>
+                          <Link
+                            href={`/groups/${room.group.id}/workspace`}
+                            className="btn press flex-1 text-xs !h-8"
+                          >
+                            View Squad
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
           {startTab === "invite" && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -1775,255 +2081,81 @@ function LobbyPageContent() {
           )}
 
           {startTab === "create" && (
-            <form
-              onSubmit={handleCreateGroup}
-              className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
-            >
-              <div className="space-y-1">
-                <Label htmlFor="squad-name">Squad Name</Label>
-                <Input
-                  id="squad-name"
-                  placeholder="e.g., CSE 2027 · Squad Gamma"
-                  value={groupName}
-                  onChange={(e) => setGroupName(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="repo-url">Starter Repository URL</Label>
-                <Input
-                  id="repo-url"
-                  value={repoUrl}
-                  onChange={(e) => setRepoUrl(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isOpenTeam}
-                    onChange={(e) => setIsOpenTeam(e.target.checked)}
-                  />
-                  Open Team
-                </label>
-                <Button
-                  type="submit"
-                  variant="accent"
-                  accentColor="acid"
-                  disabled={creating}
-                  className="flex-1"
-                >
-                  <Plus className="h-4 w-4" />
-                  {creating ? "Creating..." : "Create"}
-                </Button>
-              </div>
-              {error && (
-                <p className="text-xs font-bold text-[var(--danger)] md:col-span-3">
-                  {error}
-                </p>
-              )}
-            </form>
-          )}
-        </Card>
-        )}
-
-        {/* Active Sprint & Live Tool Board for Assigned Students (Zero Dead Whitespace) */}
-        {!showSquadSwitcher && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <Card className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label>Active Project Scope &amp; Pipeline</Label>
-                  <Mark color={lobbyProLocked ? "yellow" : "blue"} className="!text-[10px]">
-                    {lobbyProLocked
-                      ? "Free Starter · Project 1 (Days 1–5)"
-                      : `${lobbyStats?.rolesCoveredCount ?? 1}/14 Roles Covered`}
-                  </Mark>
+            lobbyProLocked ? (
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <p className="font-extrabold text-sm text-[var(--ink)]">
+                    Private Friend Squads require RoleLoop Pro (₹199/mo)
+                  </p>
+                  <p className="text-[var(--ink-2)] mt-0.5">
+                    Public Daily Rooms are free! Upgrade anytime to create private invite-only hostel/friend squads.
+                  </p>
                 </div>
-                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                  {lobbyStats?.coreLearning ??
-                    "Execute real engineering tickets step by step across Sprint Board, PR Gate, SQL Studio, and Code Audit & CI checks."}
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
-                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
-                    <p className="font-extrabold">1. Plan &amp; Spec</p>
-                    <p className="text-[11px] text-[var(--ink-2)]">Sprint &amp; UI Specs</p>
-                  </div>
-                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
-                    <p className="font-extrabold">2. Build &amp; PRs</p>
-                    <p className="text-[11px] text-[var(--ink-2)]">Code, SQL &amp; APIs</p>
-                  </div>
-                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
-                    <p className="font-extrabold">3. Code Audit</p>
-                    <p className="text-[11px] text-[var(--ink-2)]">Security &amp; CI Gate</p>
-                  </div>
-                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
-                    <p className="font-extrabold">4. Ship Proof</p>
-                    <p className="text-[11px] text-[var(--ink-2)]">Verified Portfolio</p>
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line-soft)]">
-                {lobbyProLocked ? (
-                  <>
-                    <Link href="/workspace" className="btn btn-primary press !h-8 text-xs">
-                      Continue Project 1 &rarr;
-                    </Link>
-                    <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs">
-                      <Lock className="h-3.5 w-3.5" />
-                      Unlock All 100 Projects (Pro)
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link href="/workspace?tab=roadmap" prefetch={false} className="btn press !h-8 text-xs">
-                      100-Project Roadmap
-                    </Link>
-                    <Link href="/flow" prefetch={false} className="btn press !h-8 text-xs">
-                      Inspect Delivery Flow &rarr;
-                    </Link>
-                  </>
-                )}
-              </div>
-            </Card>
-
-            <Card variant="flat" className="lg:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-4 bg-[var(--paper-2)]">
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label>Workplace Live Sync</Label>
-                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                    Sprint {lobbyStats?.sprintNumber ?? 1}/5
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <Link
-                    href={lobbyProLocked ? "/pricing?upgrade=pro" : "/tools?tool=jira"}
-                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
-                  >
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
-                      Sprint Board
-                      {lobbyProLocked && <Lock className="h-3 w-3" />}
-                    </span>
-                    <span className="font-extrabold text-[var(--ink)]">
-                      {lobbyProLocked ? "Pro Only" : lobbyStats?.jiraCol ?? "IN PROGRESS"}
-                    </span>
-                  </Link>
-                  <Link
-                    href={lobbyProLocked ? "/pricing?upgrade=pro" : "/tools?tool=github"}
-                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
-                  >
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
-                      PR Gate
-                      {lobbyProLocked && <Lock className="h-3 w-3" />}
-                    </span>
-                    <span className="font-extrabold text-[var(--ink)]">
-                      {lobbyProLocked ? "Pro Only" : lobbyStats?.prStatus ?? "In Review"}
-                    </span>
-                  </Link>
-                  <Link
-                    href={lobbyProLocked ? "/pricing?upgrade=pro" : "/tools?tool=db"}
-                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
-                  >
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
-                      SQL Studio
-                      {lobbyProLocked && <Lock className="h-3 w-3" />}
-                    </span>
-                    <span className="font-extrabold text-[var(--ink)]">
-                      {lobbyProLocked ? "Pro Only" : `${lobbyStats?.sqlCount ?? 0} Queries`}
-                    </span>
-                  </Link>
-                  <Link
-                    href={lobbyProLocked ? "/pricing?upgrade=pro" : `/portfolio/${currentUser.githubUsername}`}
-                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] p-2.5 hover:border-[var(--ink)] no-underline"
-                  >
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] flex items-center justify-between">
-                      Verified Progress
-                      {lobbyProLocked && <Lock className="h-3 w-3" />}
-                    </span>
-                    <span className="font-extrabold text-[var(--ink)]">
-                      {lobbyProLocked
-                        ? "Pro Only"
-                        : `${lobbyStats?.completedCount ?? 0}/${lobbyStats?.totalWorkingDays ?? 10} Done`}
-                    </span>
-                  </Link>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2 pt-1 border-t border-[var(--line-soft)]">
-                {lobbyProLocked ? (
-                  <>
-                    <Link href="/playground" className="btn press !h-8 text-xs flex-1 justify-center">
-                      Free Browser IDE
-                    </Link>
-                    <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 text-xs flex-1 justify-center">
-                      <Lock className="h-3.5 w-3.5" />
-                      Unlock Pro Suite
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link href="/tools" prefetch={false} className="btn press !h-8 text-xs flex-1 justify-center">
-                      Company Tools Lab
-                    </Link>
-                    <Link href="/learn" prefetch={false} className="btn press !h-8 text-xs flex-1 justify-center">
-                      12 Visual Tracks
-                    </Link>
-                  </>
-                )}
-              </div>
-            </Card>
-          </div>
-        )}
-
-        {/* Balanced Team Overview Footer Card */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-          <div className="md:col-span-8 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--canvas)] p-4 flex flex-col justify-between gap-3">
-            <div className="space-y-1">
-              <Label>How Your Simulated Company Works</Label>
-              <h2 className="headline text-lg sm:text-xl">
-                {lobbyProLocked
-                  ? "Start with Project 1 · Upgrade anytime for all 14 IT roles"
-                  : "Rotate across 14 real IT jobs — one project & sprint at a time"}
-              </h2>
-              <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                Practice inside Sprint Board, PR Gate, SQL Studio, UI Specs &amp; Error Monitor, verify solutions with real tests, and build recruiter proof automatically.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {lobbyProLocked ? (
-                <Link href="/pricing?upgrade=pro" className="btn press !h-8 text-xs">
+                <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
                   <Lock className="h-3.5 w-3.5" />
-                  Unlock All 14 Roles
+                  Unlock Private Squads
                 </Link>
-              ) : (
-                <Link href="/flow" prefetch={false} className="btn press !h-8 text-xs">
-                  <GitBranch className="h-3.5 w-3.5" />
-                  See All 14 Roles
-                </Link>
-              )}
-              <Link href="/workspace" prefetch={false} className="btn btn-primary press !h-8 text-xs">
-                Open My Role Workspace
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleCreateGroup}
+                className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
+              >
+                <div className="space-y-1">
+                  <Label htmlFor="squad-name">Squad Name</Label>
+                  <Input
+                    id="squad-name"
+                    placeholder="e.g., CSE 2027 · Squad Gamma"
+                    value={groupName}
+                    onChange={(e) => setGroupName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="repo-url">Starter Repository URL</Label>
+                  <Input
+                    id="repo-url"
+                    value={repoUrl}
+                    onChange={(e) => setRepoUrl(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isOpenTeam}
+                      onChange={(e) => setIsOpenTeam(e.target.checked)}
+                    />
+                    Open Team
+                  </label>
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    accentColor="acid"
+                    disabled={creating}
+                    className="flex-1"
+                  >
+                    <Plus className="h-4 w-4" />
+                    {creating ? "Creating..." : "Create"}
+                  </Button>
+                </div>
+                {error && (
+                  <p className="text-xs font-bold text-[var(--danger)] md:col-span-3">
+                    {error}
+                  </p>
+                )}
+              </form>
+            )
+          )}
             </div>
-          </div>
-
-          <div className="md:col-span-4 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 flex flex-col justify-between gap-3">
-            <div className="space-y-1">
-              <Label>Plan &amp; Billing</Label>
-              <p className="font-extrabold text-sm">
-                {lobbyPlan.badgeLabel}
-              </p>
-              <p className="text-xs text-[var(--ink-2)]">
-                Manage your trial, upgrade to RoleLoop Pro, or check active limits.
-              </p>
-            </div>
-            <Link href="/pricing" className="btn press !h-8 text-xs justify-center">
-              Manage Plan &amp; Billing &rarr;
-            </Link>
-          </div>
+        </Card>
         </div>
       </div>
+      <LobbyWalkthrough
+        open={walkthroughOpen}
+        onClose={() => handleCloseWalkthrough()}
+      />
     </AppShell>
   );
 

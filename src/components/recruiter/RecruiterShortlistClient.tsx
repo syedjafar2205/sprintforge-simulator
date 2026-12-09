@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Award, Download, ExternalLink, Mail, Search, Send, ShieldCheck, Target, X } from "lucide-react";
+import { Award, Check, Copy, Download, ExternalLink, Mail, Radio, Search, Send, ShieldCheck, Target, X } from "lucide-react";
 import { BackButton } from "../roleloop/BackButton";
 import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../roleloop/ui";
@@ -20,13 +20,73 @@ export function RecruiterShortlistClient({
   institutionName,
   institutionCode,
   city,
-  candidates,
+  candidates: initialCandidates,
+  liveRoomsSummary: initialLiveRoomsSummary,
 }: {
   institutionName: string;
   institutionCode: string;
   city: string;
   candidates: RecruiterShortlistCandidate[];
+  liveRoomsSummary?: {
+    openRoomsCount: number;
+    inMatchCount: number;
+    activeHumansTotal: number;
+    totalRoomsCount: number;
+  };
 }) {
+  const [candidates, setCandidates] = useState<RecruiterShortlistCandidate[]>(initialCandidates);
+  const [liveRoomsSummary, setLiveRoomsSummary] = useState(initialLiveRoomsSummary);
+  const [stageMode, setStageMode] = useState(false);
+  const [copiedJoinUrl, setCopiedJoinUrl] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("stage") === "1") {
+      setStageMode(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!stageMode) return;
+    let active = true;
+    const refreshLive = async () => {
+      try {
+        const res = await fetch(`/api/recruiter/${encodeURIComponent(institutionCode)}`, {
+          cache: "no-store",
+        });
+        if (!res.ok || !active) return;
+        const json = (await res.json()) as {
+          candidates?: RecruiterShortlistCandidate[];
+          liveRoomsSummary?: typeof initialLiveRoomsSummary;
+        };
+        if (json.candidates) setCandidates(json.candidates);
+        if (json.liveRoomsSummary) setLiveRoomsSummary(json.liveRoomsSummary);
+      } catch {
+        // non-fatal poll failure
+      }
+    };
+    const id = window.setInterval(() => {
+      void refreshLive();
+    }, 6000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [stageMode, institutionCode]);
+
+  const totalCompletedTasks = useMemo(
+    () => candidates.reduce((sum, c) => sum + c.completedTasksCount, 0),
+    [candidates]
+  );
+
+  function handleCopyStageJoinLink() {
+    if (typeof window === "undefined") return;
+    const url = `${window.location.origin}/?campus=${encodeURIComponent(institutionCode)}`;
+    navigator.clipboard?.writeText(url).catch(() => null);
+    setCopiedJoinUrl(true);
+    window.setTimeout(() => setCopiedJoinUrl(false), 1800);
+  }
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [minReliability, setMinReliability] = useState<number>(0);
   const [search, setSearch] = useState("");
@@ -187,6 +247,15 @@ export function RecruiterShortlistClient({
             </Mark>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              variant={stageMode ? "primary" : "default"}
+              onClick={() => setStageMode((v) => !v)}
+              className="!h-9 text-xs"
+            >
+              <Radio className={`h-3.5 w-3.5 ${stageMode ? "animate-pulse" : ""}`} />
+              <span>{stageMode ? "Stage Live ✓" : "Auditorium Stage Mode"}</span>
+            </Button>
             <ThemeToggle />
           </div>
         </div>
@@ -198,6 +267,11 @@ export function RecruiterShortlistClient({
             <Mark color="surface">{institutionCode}</Mark>
             <Mark color="mint">{city}</Mark>
             <Mark color="lavender">{candidates.length} Verified Candidates</Mark>
+            {liveRoomsSummary && (
+              <Mark color="acid">
+                🔥 {liveRoomsSummary.openRoomsCount} Open Rooms · {liveRoomsSummary.inMatchCount} Full Squads (14/14) · {liveRoomsSummary.activeHumansTotal} Coding Live
+              </Mark>
+            )}
           </div>
           <h1 className="display text-3xl sm:text-4xl">
             {institutionName} — Verified Engineering Shortlist
@@ -207,6 +281,72 @@ export function RecruiterShortlistClient({
             with verified code, edge-case handling, and peer/automated checks.
           </p>
         </Card>
+
+        {stageMode && (
+          <Card variant="accent" accentColor="acid" className="p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Mark color="surface" className="!text-[10px]">
+                    LIVE AUDITORIUM STAGE · AUTO-REFRESHES EVERY 6S
+                  </Mark>
+                </div>
+                <h2 className="headline text-2xl sm:text-3xl mt-1">
+                  Join Campus Code: <span className="font-mono underline">{institutionCode}</span>
+                </h2>
+                <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] mt-0.5">
+                  Students: Open <strong>roleloop.in</strong> → Sign up → Enter Campus Code{" "}
+                  <strong>{institutionCode}</strong> to join today&apos;s live 14-slot squad rooms.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="accent"
+                accentColor="yellow"
+                onClick={handleCopyStageJoinLink}
+                className="shrink-0"
+              >
+                {copiedJoinUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedJoinUrl ? "Stage Join Link Copied!" : "Copy Student Join Link"}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3">
+                <p className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                  Coding Live
+                </p>
+                <p className="headline text-2xl sm:text-3xl text-[var(--ink)]">
+                  {liveRoomsSummary?.activeHumansTotal ?? candidates.length}
+                </p>
+              </div>
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3">
+                <p className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                  Open 14-Slot Rooms
+                </p>
+                <p className="headline text-2xl sm:text-3xl text-[var(--ink)]">
+                  {liveRoomsSummary?.openRoomsCount ?? 1}
+                </p>
+              </div>
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3">
+                <p className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                  Full 14/14 Squads
+                </p>
+                <p className="headline text-2xl sm:text-3xl text-[var(--ink)]">
+                  {liveRoomsSummary?.inMatchCount ?? 0}
+                </p>
+              </div>
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3">
+                <p className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                  Deliverables Shipped
+                </p>
+                <p className="headline text-2xl sm:text-3xl text-[var(--ink)]">
+                  {totalCompletedTasks}
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
 
         {notice && (
           <Card variant="accent" accentColor="acid" className="p-3 text-xs font-extrabold">

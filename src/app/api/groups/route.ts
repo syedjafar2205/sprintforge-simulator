@@ -7,14 +7,19 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
-import type { RoleId, User } from "../../../domain/types";
+import type { CareerTrackId, RoleId, User } from "../../../domain/types";
+import { CAREER_TRACKS } from "../../../domain/progression";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
+  buildRoomRosterSlots,
   canSessionAccessGroupTarget,
+  cheerRollingRoom,
   createGroup,
   findGroupByInviteCode,
   flushPendingPgWrites,
   getGroupWorkspace,
+  getRollingRoomsDirectory,
+  getStudentDailyWorkspace,
   hydrateGroupBundleFromPostgres,
   hydrateGroupsSummaryFromPostgres,
   hydrateStoreFromPostgres,
@@ -22,6 +27,9 @@ import {
   joinGroupWithRole,
   listGroups,
   listUsers,
+  mergeStudentToActiveRoom,
+  quickMatchStudentToRollingRoom,
+  selectStudentRoleAndJoinRoom,
 } from "../../../repositories/store";
 
 function toPublicTeammateSummary(u: User) {
@@ -84,6 +92,7 @@ export async function GET(request: Request) {
       }
       return NextResponse.json({
         ...ws,
+        rosterSlots: buildRoomRosterSlots(groupId),
         users: ws.users.map(toPublicTeammateSummary),
       });
     } catch (err) {
@@ -110,9 +119,11 @@ export async function GET(request: Request) {
             (u) => u.institutionId === callerInstId || u.id === session.id
           )
         : listUsers().filter((u) => u.id === session.id);
+  const rollingRooms = getRollingRoomsDirectory(callerInstId || "inst-open-cohort");
   return NextResponse.json({
     groups: scopedGroups,
     users: scopedUsers.map(toPublicTeammateSummary),
+    rollingRooms,
   });
 }
 
@@ -134,7 +145,14 @@ export async function POST(request: Request) {
   if (blockedPost) return blockedPost;
   try {
     const parsedReq = await parseBoundedJson<{
-      action: "create" | "join" | "join_by_invite";
+      action:
+        | "create"
+        | "join"
+        | "join_by_invite"
+        | "quick_match"
+        | "select_role"
+        | "merge_room"
+        | "cheer";
       name?: string;
       mentorId?: string;
       githubRepoUrl?: string;
@@ -143,6 +161,7 @@ export async function POST(request: Request) {
       groupId?: string;
       userId?: string;
       roleId?: RoleId;
+      preferredTrack?: CareerTrackId;
     }>(request, 32_768);
     if (!parsedReq.ok) {
       return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
@@ -164,7 +183,78 @@ export async function POST(request: Request) {
         ? listUsers().find((u) => u.id === session.id)
         : null;
 
+    if (body.action === "quick_match") {
+      if (session.type !== "student") {
+        return NextResponse.json(
+          { error: "Student session required for Quick Match" },
+          { status: 403 }
+        );
+      }
+      const track =
+        body.preferredTrack && body.preferredTrack in CAREER_TRACKS
+          ? body.preferredTrack
+          : undefined;
+      const matched = quickMatchStudentToRollingRoom(session.id, track);
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ...matched,
+        workspace: getStudentDailyWorkspace(session.id),
+      });
+    }
+
+    if (body.action === "select_role") {
+      if (session.type !== "student") {
+        return NextResponse.json(
+          { error: "Student session required to select a role" },
+          { status: 403 }
+        );
+      }
+      if (!body.roleId || !(body.roleId in ROLE_CATALOG)) {
+        return NextResponse.json(
+          { error: "Please choose a valid engineering role" },
+          { status: 400 }
+        );
+      }
+      const matched = selectStudentRoleAndJoinRoom(session.id, body.roleId);
+      await flushPendingPgWrites();
+      return NextResponse.json(matched);
+    }
+
+    if (body.action === "merge_room") {
+      if (session.type !== "student") {
+        return NextResponse.json(
+          { error: "Student session required for room merge" },
+          { status: 403 }
+        );
+      }
+      const res = mergeStudentToActiveRoom(session.id);
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ...res,
+        workspace: getStudentDailyWorkspace(session.id),
+      });
+    }
+
+    if (body.action === "cheer") {
+      if (!body.groupId) {
+        return NextResponse.json({ error: "groupId is required" }, { status: 400 });
+      }
+      if (!canSessionAccessGroupTarget(session, { groupId: body.groupId })) {
+        return NextResponse.json(
+          { error: "Access denied for this room" },
+          { status: 403 }
+        );
+      }
+      const group = cheerRollingRoom(body.groupId, session.id);
+      await flushPendingPgWrites();
+      return NextResponse.json({ group });
+    }
+
     if (body.action === "create") {
+      if (session.type === "student" && body.isOpenTeam === false) {
+        const proErr = enforceStudentPlanAccess(session, "pro_projects");
+        if (proErr) return proErr;
+      }
       if (!body.name?.trim()) {
         return NextResponse.json({ error: "name is required" }, { status: 400 });
       }

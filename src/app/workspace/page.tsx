@@ -4,6 +4,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  Award,
   BookOpen,
   Check,
   CheckCircle2,
@@ -16,8 +17,14 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
+import {
+  LobbyTourButton,
+  LobbyWalkthrough,
+  WORKSPACE_WALKTHROUGH_STEPS,
+} from "../../components/roleloop/LobbyWalkthrough";
 import { PlainEnglishHeaderButton } from "../../components/roleloop/PlainEnglishDictionary";
 import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
@@ -39,6 +46,8 @@ import { PeerReviewsCard } from "../../components/workspace/PeerReviewsCard";
 import { PlacementFastTrackCard } from "../../components/workspace/PlacementFastTrackCard";
 import { QualityGatePanel } from "../../components/workspace/QualityGatePanel";
 import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
+import { SquadPulseBar, type RollingRoomSummaryView } from "../../components/workspace/SquadPulseBar";
+import { ShippedProjectCardModal } from "../../components/portfolio/ShippedProjectCardModal";
 import { StandupPanel } from "../../components/workspace/StandupPanel";
 import {
   ExpectedOutcomeAnimation,
@@ -100,7 +109,12 @@ interface DailyWorkspacePayload {
     completedTasks: DailyTask[];
     lockedCount: number;
     totalWorkingDays: number;
+    paceMode?: "express_5d" | "full_sprint";
+    canUnlockBonusDayToday?: boolean;
+    bonusUnlocksRemainingToday?: number;
+    roomPaceBadge?: "cohort_5d" | "express_self_paced";
   };
+  rollingRoomSummary?: RollingRoomSummaryView | null;
   examHoliday?: { paused: boolean; reason: string; pausedAt?: string } | null;
   roadmap: RoadmapItem[];
   liveEvent: {
@@ -241,8 +255,43 @@ function StrictRoleDailyWorkspaceContent() {
   const [showFastTrack, setShowFastTrack] = useState(false);
   const [showRolePicker, setShowRolePicker] = useState(false);
   const [superHintOpen, setSuperHintOpen] = useState(false);
+  const [shippedModalOpen, setShippedModalOpen] = useState(false);
+  const [shippedProjectNum, setShippedProjectNum] = useState<number | null>(null);
+  const [fastTrackBusy, setFastTrackBusy] = useState(false);
   const [viewMode, setViewMode] = useState<"simple" | "full">("simple");
+  const [wsTourOpen, setWsTourOpen] = useState(false);
   const roleDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!data?.user?.id || viewTab !== "daily") return;
+    const projectPending =
+      data.user.projectSelected === false &&
+      data.progress.completedProjectsCount === 0 &&
+      data.dailyState.completedTasks.length === 0;
+    if (projectPending) return;
+    const todayIncomplete =
+      data.dailyState.todayTask && data.dailyState.todayTask.status !== "completed";
+    if (!todayIncomplete) return;
+    const wsTourKey = `roleloop_ws_tour_v1_done_${data.user.id}`;
+    try {
+      if (localStorage.getItem(wsTourKey) === "1") return;
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => setWsTourOpen(true), 350);
+    return () => window.clearTimeout(timer);
+  }, [data, viewTab]);
+
+  function handleCloseWsTour() {
+    setWsTourOpen(false);
+    const uid = data?.user?.id;
+    if (!uid) return;
+    try {
+      localStorage.setItem(`roleloop_ws_tour_v1_done_${uid}`, "1");
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   useEffect(() => {
     const syncViewMode = () => {
@@ -430,6 +479,10 @@ function StrictRoleDailyWorkspaceContent() {
     canChooseRole,
     rolesCoveredCount,
   } = data;
+  const needsProjectSelection =
+    user.projectSelected === false &&
+    progress.completedProjectsCount === 0 &&
+    dailyState.completedTasks.length === 0;
   const filteredRoadmap =
     tierFilter === "all"
       ? roadmap
@@ -453,14 +506,13 @@ function StrictRoleDailyWorkspaceContent() {
         : `Write or paste your ${roleDef.name} solution clearly here...`;
 
   const taskBullets: string[] =
-    selectedTask?.bulletPoints && selectedTask.bulletPoints.length >= 4
-      ? selectedTask.bulletPoints.slice(0, 4)
+    selectedTask?.bulletPoints && selectedTask.bulletPoints.length >= 3
+      ? selectedTask.bulletPoints.slice(0, 3)
       : selectedTask
         ? [
-            `Goal: Complete "${selectedTask.title.replace(/^Day \d+:\s*/i, "")}" for ${projectTrack.name} as the ${roleDef.name}.`,
-            `Safety Check: Handle blank inputs, invalid/zero values, and error cases cleanly so users never hit silent crashes.`,
-            `Try the Tool: Open ${getFriendlyToolLabel(progress.roleId)} above to test real screens, APIs, or queries first.`,
-            `Write & Submit: Write or paste your solution below covering both normal success and error cases.`,
+            `Step 1: Solve "${selectedTask.title.replace(/^Day \d+:\s*/i, "")}" inside ${projectTrack.name.split(" ")[0]}.`,
+            `Step 2: Reject empty, zero, or invalid inputs safely without crashes.`,
+            `Step 3: Test normal and error cases in your tool first.`,
           ]
         : [];
 
@@ -672,6 +724,13 @@ function StrictRoleDailyWorkspaceContent() {
           setPastedChars(0);
           setTypedChars(0);
           setIdeSyncCount(0);
+          if (
+            body.workspace.progress.completedProjectsCount > progress.completedProjectsCount ||
+            (body.advancedTo && body.advancedTo.projectNumber > progress.projectNumber)
+          ) {
+            setShippedProjectNum(progress.projectNumber);
+            setShippedModalOpen(true);
+          }
           const nextActionable =
             body.workspace.dailyState.missedTasks[0] ??
             (body.workspace.dailyState.todayTask?.status !== "completed"
@@ -684,6 +743,107 @@ function StrictRoleDailyWorkspaceContent() {
       }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleUnlockBonusDay() {
+    if (fastTrackBusy) return;
+    setFastTrackBusy(true);
+    setBannerMsg(null);
+    setEvalResult(null);
+    try {
+      const res = await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unlock_bonus_day" }),
+      });
+      const body = (await res.json()) as {
+        workspace?: DailyWorkspacePayload;
+        error?: string;
+      };
+      if (!res.ok || !body.workspace) {
+        setBannerMsg(body.error ?? "Could not unlock bonus day right now.");
+        return;
+      }
+      setData(body.workspace);
+      syncRepoFromWorkspace(body.workspace);
+      selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
+      setBannerMsg(
+        `⚡ Fast-Track activated! Day ${body.workspace.dailyState.currentCalendarDay} is now unlocked (+1 bonus day used today).`
+      );
+    } finally {
+      setFastTrackBusy(false);
+    }
+  }
+
+  async function handleTogglePaceMode(nextMode: "express_5d" | "full_sprint") {
+    setBusy(true);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_pace_mode", paceMode: nextMode }),
+      });
+      const body = (await res.json()) as {
+        workspace?: DailyWorkspacePayload;
+        error?: string;
+      };
+      if (body.workspace) {
+        setData(body.workspace);
+        syncRepoFromWorkspace(body.workspace);
+        selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
+      } else if (body.error) {
+        setBannerMsg(body.error);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCheerRoom(groupId: string) {
+    const res = await fetch("/api/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "cheer", groupId }),
+    });
+    if (res.ok) {
+      await loadWorkspace();
+    }
+  }
+
+  async function handleMergeRoom() {
+    const res = await fetch("/api/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "merge_room" }),
+    });
+    const body = (await res.json()) as {
+      merged?: boolean;
+      reason?: string;
+      workspace?: DailyWorkspacePayload;
+    };
+    if (body.workspace) {
+      setData(body.workspace);
+      if (body.merged) {
+        setBannerMsg("Merged smoothly into a more active 14-slot room!");
+      } else if (body.reason) {
+        setBannerMsg(body.reason);
+      }
+    }
+  }
+
+  async function handleQuickMatchRoom() {
+    const res = await fetch("/api/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "quick_match" }),
+    });
+    const body = (await res.json()) as { workspace?: DailyWorkspacePayload };
+    if (body.workspace) {
+      setData(body.workspace);
+      syncRepoFromWorkspace(body.workspace);
+      selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
     }
   }
 
@@ -759,7 +919,7 @@ function StrictRoleDailyWorkspaceContent() {
   }
 
   async function handleSelectProject(projectNumber: number) {
-    if (projectNumber === progress.projectNumber) {
+    if (projectNumber === progress.projectNumber && user.projectSelected !== false) {
       setViewTab("daily");
       router.replace("/workspace", { scroll: false });
       return;
@@ -782,6 +942,14 @@ function StrictRoleDailyWorkspaceContent() {
         error?: string;
       };
       if (body.workspace) {
+        if (body.workspace.user) {
+          try {
+            localStorage.setItem("roleloop_user", JSON.stringify(body.workspace.user));
+            window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+          } catch {
+            // ignore storage errors
+          }
+        }
         setData(body.workspace);
         syncRepoFromWorkspace(body.workspace);
         setNotes("");
@@ -836,18 +1004,30 @@ function StrictRoleDailyWorkspaceContent() {
 
             {/* Tier 1: Distinct Top Project Header & Navigation Tabs */}
             <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs min-w-0">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-xs min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-                  <Mark color="surface" className="shrink-0 whitespace-nowrap">
-                    {viewMode === "simple"
-                      ? `Project ${progress.projectNumber}`
-                      : `Project ${progress.projectNumber}/100`}
+                  <Mark color="surface" className="max-w-full whitespace-normal sm:whitespace-nowrap leading-snug">
+                    {viewMode === "simple" && progress.projectNumber <= 4
+                      ? `Project ${progress.projectNumber} of 4 · 30-Day Path`
+                      : viewMode === "simple"
+                        ? `Project ${progress.projectNumber}`
+                        : `Project ${progress.projectNumber}/100`}
                   </Mark>
                   {viewMode === "full" && (
                     <Mark color="yellow" className="shrink-0 whitespace-nowrap">
-                      Sprint {progress.sprintNumber}/5
+                      {dailyState.paceMode === "express_5d"
+                        ? "5-Day Express"
+                        : `Sprint ${progress.sprintNumber}/5`}
                     </Mark>
                   )}
+                  <Mark
+                    color={dailyState.roomPaceBadge === "express_self_paced" ? "lavender" : "mint"}
+                    className="!text-[10px] shrink-0 whitespace-nowrap hidden sm:inline-flex"
+                  >
+                    {dailyState.roomPaceBadge === "express_self_paced"
+                      ? "Express Self-Paced"
+                      : "Cohort Pace"}
+                  </Mark>
                   <Mark
                     color={roleDef.color}
                     title={roleDef.name}
@@ -871,154 +1051,190 @@ function StrictRoleDailyWorkspaceContent() {
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-2 gap-y-1 text-[11px] shrink-0">
+                <div className="flex flex-wrap items-center justify-start lg:justify-end gap-x-2 gap-y-1.5 text-[11px] shrink-0">
                   <PlainEnglishHeaderButton />
+                  <LobbyTourButton
+                    onClick={() => setWsTourOpen(true)}
+                    ariaLabel="Start Workspace Walkthrough"
+                  />
                   {data.careerTrack && CAREER_TRACKS[data.careerTrack] && viewMode === "full" && (
                     <Mark color="surface" className="!text-[10px] hidden xl:inline-flex shrink-0 whitespace-nowrap">
                       {CAREER_TRACKS[data.careerTrack].shortLabel}
                     </Mark>
                   )}
-                  {canChooseRole ? (
-                    <div ref={roleDropdownRef} className="relative shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setShowRolePicker((v) => !v)}
-                        aria-haspopup="listbox"
-                        aria-expanded={showRolePicker}
-                        aria-label="Explore Other Roles"
-                        disabled={busy}
-                        className="press inline-flex items-center gap-1.5 whitespace-nowrap !h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--surface)] shadow-[var(--sh-sm)] disabled:opacity-80"
-                      >
-                        <span className="inline-flex h-3 w-3 items-center justify-center shrink-0">
-                          {switchingRoleId ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <span
-                              className="h-2 w-2 rounded-full border border-[var(--ink)]"
-                              style={{ backgroundColor: `var(--${roleDef.color})` }}
-                            />
-                          )}
-                        </span>
-                        <span>Explore Other Roles</span>
-                        {viewMode === "full" && (
-                          <span className="font-mono text-[10px] tabular-nums text-[var(--ink-2)]">
-                            ({data.rolesCompletedToday?.length ?? 0}/14)
-                          </span>
+                  <div ref={roleDropdownRef} className="relative shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowRolePicker((v) => !v)}
+                      aria-haspopup="listbox"
+                      aria-expanded={showRolePicker}
+                      aria-label="Explore Other Roles"
+                      disabled={busy}
+                      className="press inline-flex items-center gap-1.5 whitespace-nowrap !h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--surface)] shadow-[var(--sh-sm)] disabled:opacity-80"
+                    >
+                      <span className="inline-flex h-3 w-3 items-center justify-center shrink-0">
+                        {switchingRoleId ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <span
+                            className="h-2 w-2 rounded-full border border-[var(--ink)]"
+                            style={{ backgroundColor: `var(--${roleDef.color})` }}
+                          />
                         )}
-                        <ChevronDown
-                          className={`h-3.5 w-3.5 shrink-0 transition-transform ${
-                            showRolePicker ? "rotate-180" : ""
-                          }`}
-                        />
-                      </button>
+                      </span>
+                      <span>Explore Other Roles</span>
+                      {!canChooseRole && <Lock className="h-3 w-3 text-[var(--ink-3)] shrink-0" />}
+                      {viewMode === "full" && (
+                        <span className="font-mono text-[10px] tabular-nums text-[var(--ink-2)]">
+                          ({data.rolesCompletedToday?.length ?? 0}/14)
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                          showRolePicker ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
 
-                      {showRolePicker && (
-                        <div
-                          role="listbox"
-                          aria-label="All 14 IT Company Roles"
-                          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-40 w-[285px] sm:w-[330px] rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] overflow-hidden"
-                        >
-                          <div className="border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink)]">
-                                Switch Active IT Role (14)
-                              </span>
-                              {data.crossFunctionalStatus && (
-                                <Mark
-                                  color={data.crossFunctionalStatus.badgeEarned ? "acid" : "yellow"}
-                                  className="!text-[9px]"
-                                >
-                                  {data.crossFunctionalStatus.badgeEarned
-                                    ? "Cross-Functional ✓"
-                                    : "QA + PO Goal"}
-                                </Mark>
-                              )}
-                            </div>
-                            <p className="text-[10px] font-semibold text-[var(--ink-2)] leading-snug">
-                              Complete multiple roles on Day {dailyState.currentCalendarDay}. Day{" "}
-                              {Math.min(14, dailyState.currentCalendarDay + 1)} unlocks at{" "}
-                              {data.nextUnlockLabel ?? "04:00 AM IST"}.
-                            </p>
-                            {data.crossFunctionalStatus?.recommendedNextRole && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleSandboxRoleSwitch(
-                                    data.crossFunctionalStatus!.recommendedNextRole!
-                                  )
-                                }
-                                disabled={busy}
-                                className="press w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-left text-[10.5px] font-extrabold text-[#111]"
+                    {showRolePicker && (
+                      <div
+                        role="listbox"
+                        aria-label="All 14 IT Company Roles"
+                        className="absolute left-0 lg:left-auto lg:right-0 top-full mt-1.5 z-40 w-[min(320px,calc(100vw-2rem))] sm:w-[330px] rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] overflow-hidden"
+                      >
+                        <div className="border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink)]">
+                              {canChooseRole ? "Switch Active IT Role (14)" : "All 14 IT Roles · Finish Sprint 1 or Pro"}
+                            </span>
+                            {data.crossFunctionalStatus && (
+                              <Mark
+                                color={data.crossFunctionalStatus.badgeEarned ? "acid" : "yellow"}
+                                className="!text-[9px]"
                               >
-                                Try Recommended:{" "}
-                                {ROLE_CATALOG[data.crossFunctionalStatus.recommendedNextRole].name} →
-                              </button>
+                                {data.crossFunctionalStatus.badgeEarned
+                                  ? "Cross-Functional ✓"
+                                  : "QA + PO Goal"}
+                              </Mark>
                             )}
                           </div>
-
-                          <div className="max-h-[280px] overflow-y-auto divide-y divide-[var(--line-soft)]">
-                            {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
-                              const r = ROLE_CATALOG[rId];
-                              const active = progress.roleId === rId;
-                              const doneToday = Boolean(
-                                data.rolesCompletedToday?.includes(rId)
-                              );
-                              return (
-                                <button
-                                  key={rId}
-                                  type="button"
-                                  role="option"
-                                  aria-selected={active}
-                                  disabled={busy}
-                                  onClick={() => void handleSandboxRoleSwitch(rId)}
-                                  className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
-                                    active
-                                      ? "bg-[var(--paper-2)] font-extrabold"
-                                      : "bg-[var(--surface)] hover:bg-[var(--paper)] font-semibold"
-                                  }`}
-                                >
-                                  <span className="flex items-center gap-2 min-w-0">
-                                    <span
-                                      className="h-2.5 w-2.5 rounded-full border border-[var(--ink)] shrink-0"
-                                      style={{ backgroundColor: `var(--${r.color})` }}
-                                    />
-                                    <span className="truncate text-xs text-[var(--ink)]">
-                                      {r.name}
-                                    </span>
-                                  </span>
-                                  <span className="flex items-center gap-1 shrink-0">
-                                    {doneToday && (
-                                      <span className="rounded bg-[var(--acid)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#111]">
-                                        Done ✓
-                                      </span>
-                                    )}
-                                    {active && (
-                                      <Check className="h-3.5 w-3.5 text-[var(--ink)]" />
-                                    )}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {user.isSandboxTester && (
-                            <div className="border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1.5">
+                          {!canChooseRole ? (
+                            <div className="space-y-1.5">
+                              <p className="text-[10px] font-semibold text-[var(--ink-2)] leading-snug">
+                                Finish Sprint 1 or Pro to switch roles anytime during Day 1.
+                              </p>
                               <Link
-                                href="/groups/group-alpha/workspace"
-                                className="text-[10.5px] font-extrabold underline text-[var(--ink)]"
+                                href="/pricing?upgrade=pro"
+                                className="btn btn-primary press w-full !h-7 text-[10.5px] justify-center"
                               >
-                                Open Team Board &amp; Standups →
+                                Unlock All 14 Roles (₹199/mo) →
                               </Link>
                             </div>
+                          ) : (
+                            <>
+                              <p className="text-[10px] font-semibold text-[var(--ink-2)] leading-snug">
+                                Complete multiple roles on Day {dailyState.currentCalendarDay}. Day{" "}
+                                {Math.min(14, dailyState.currentCalendarDay + 1)} unlocks at{" "}
+                                {data.nextUnlockLabel ?? "04:00 AM IST"}.
+                              </p>
+                              {data.crossFunctionalStatus?.recommendedNextRole && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleSandboxRoleSwitch(
+                                      data.crossFunctionalStatus!.recommendedNextRole!
+                                    )
+                                  }
+                                  disabled={busy}
+                                  className="press w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-left text-[10.5px] font-extrabold text-[#111]"
+                                >
+                                  Try Recommended:{" "}
+                                  {ROLE_CATALOG[data.crossFunctionalStatus.recommendedNextRole].name} →
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                      Finish Sprint 1 or Pro to switch roles
-                    </span>
-                  )}
+
+                        <div className="max-h-[280px] overflow-y-auto divide-y divide-[var(--line-soft)]">
+                          {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
+                            const r = ROLE_CATALOG[rId];
+                            const active = progress.roleId === rId;
+                            const doneToday = Boolean(
+                              data.rolesCompletedToday?.includes(rId)
+                            );
+                            const roleLocked = !canChooseRole && !active;
+                            return roleLocked ? (
+                              <Link
+                                key={rId}
+                                href="/pricing?upgrade=pro"
+                                className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 bg-[var(--surface)] hover:bg-[var(--yellow)]/20 font-semibold no-underline"
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className="h-2.5 w-2.5 rounded-full border border-[var(--ink)] shrink-0"
+                                    style={{ backgroundColor: `var(--${r.color})` }}
+                                  />
+                                  <span className="truncate text-xs text-[var(--ink)]">
+                                    {r.name}
+                                  </span>
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#111] shrink-0">
+                                  <Lock className="h-2.5 w-2.5" />
+                                  Pro
+                                </span>
+                              </Link>
+                            ) : (
+                              <button
+                                key={rId}
+                                type="button"
+                                role="option"
+                                aria-selected={active}
+                                disabled={busy}
+                                onClick={() => void handleSandboxRoleSwitch(rId)}
+                                className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
+                                  active
+                                    ? "bg-[var(--paper-2)] font-extrabold"
+                                    : "bg-[var(--surface)] hover:bg-[var(--paper)] font-semibold"
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className="h-2.5 w-2.5 rounded-full border border-[var(--ink)] shrink-0"
+                                    style={{ backgroundColor: `var(--${r.color})` }}
+                                  />
+                                  <span className="truncate text-xs text-[var(--ink)]">
+                                    {r.name}
+                                  </span>
+                                </span>
+                                <span className="flex items-center gap-1 shrink-0">
+                                  {doneToday && (
+                                    <span className="rounded bg-[var(--acid)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#111]">
+                                      Done ✓
+                                    </span>
+                                  )}
+                                  {active && (
+                                    <Check className="h-3.5 w-3.5 text-[var(--ink)]" />
+                                  )}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {user.isSandboxTester && (
+                          <div className="border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1.5">
+                            <Link
+                              href="/groups/group-alpha/workspace"
+                              className="text-[10.5px] font-extrabold underline text-[var(--ink)]"
+                            >
+                              Open Team Board &amp; Standups →
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                   <Link
                     href="/flow"
                     className="font-bold underline text-[var(--ink-2)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
@@ -1059,8 +1275,8 @@ function StrictRoleDailyWorkspaceContent() {
                   }}
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden truncate">2. Code Audit</span>
-                  <span className="hidden sm:inline truncate">2. Code Audit &amp; CI Gate</span>
+                  <span className="lg:hidden truncate">2. Code Audit</span>
+                  <span className="hidden lg:inline truncate">2. Code Audit &amp; CI Gate</span>
                 </Button>
                 <Button
                   size="sm"
@@ -1558,15 +1774,132 @@ function StrictRoleDailyWorkspaceContent() {
               })}
             </div>
           </div>
+        ) : needsProjectSelection ? (
+          <div className="space-y-4">
+            <Card variant="accent" accentColor="yellow" className="p-4 sm:p-6 space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <Mark color="surface" className="!text-[10px]">
+                    Step 1 of Day 1 · Select Your Live Project First
+                  </Mark>
+                  <h1 className="headline text-xl sm:text-2xl text-[var(--ink)]">
+                    Choose a Live Project to Start Day 1
+                  </h1>
+                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+                    {(data.planStatus ?? getUserPlanStatus(user)).hasProAccess
+                      ? "All 100 live engineering projects are unlocked on your plan. Pick any project below to launch Day 1 with your step-by-step walkthrough & visual guidance!"
+                      : "All 100 live engineering projects are visible below. Start Project #1 Free now, or unlock Projects 2–100 anytime with RoleLoop Pro (₹199/mo)."}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5 shrink-0">
+                  {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
+                    (tier) => (
+                      <Button
+                        key={tier}
+                        size="sm"
+                        variant={tierFilter === tier ? "primary" : "default"}
+                        onClick={() => setTierFilter(tier)}
+                        className="justify-center !h-8 !px-2.5 text-[11px] sm:text-xs whitespace-nowrap"
+                      >
+                        {tier === "all" ? "All 100" : tier}
+                      </Button>
+                    )
+                  )}
+                </div>
+              </div>
+            </Card>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[780px] overflow-y-auto pr-1">
+              {filteredRoadmap.map((item) => {
+                const effectivePlan = data.planStatus ?? getUserPlanStatus(user);
+                const lockedProj =
+                  !effectivePlan.canAccessAllProjects && item.projectNumber > 1;
+                return (
+                  <Card
+                    key={item.projectNumber}
+                    variant={item.projectNumber === 1 ? "accent" : "default"}
+                    accentColor={item.projectNumber === 1 ? "acid" : "surface"}
+                    className="p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Mark color={item.projectNumber === 1 ? "yellow" : "surface"} className="!text-[10px]">
+                          Project {item.projectNumber} · {item.difficulty}
+                        </Mark>
+                        {lockedProj ? (
+                          <Mark color="coral" className="!text-[10px]">
+                            <Lock className="h-3 w-3 shrink-0" />
+                            Pro
+                          </Mark>
+                        ) : (
+                          <Mark color="mint" className="!text-[10px]">
+                            Free Day 1
+                          </Mark>
+                        )}
+                      </div>
+                      <h2 className="text-sm sm:text-base font-extrabold leading-snug text-[var(--ink)]">
+                        {item.name}
+                      </h2>
+                      <p className="text-xs text-[var(--ink-2)] line-clamp-2">
+                        {item.coreLearning || item.keyDeliverable || "Real-world team scenario with interactive checks."}
+                      </p>
+                    </div>
+                    {lockedProj ? (
+                      <Link
+                        href="/pricing?upgrade=pro"
+                        className="btn press w-full justify-center text-xs !h-9 bg-[var(--yellow)] text-[#111]"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        Unlock Pro (₹199/mo) to Select →
+                      </Link>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={busy}
+                        onClick={() => void handleSelectProject(item.projectNumber)}
+                        className="w-full justify-center text-xs !h-9"
+                      >
+                        {busy
+                          ? "Launching Day 1..."
+                          : `Select Project #${item.projectNumber} & Start Day 1 →`}
+                      </Button>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
         ) : (
         <div className="space-y-3">
+          {user.roleSelected === false && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-extrabold text-[var(--ink)]">
+                You haven&apos;t locked in your role yet — pick any role inside the Lobby or Squad Room!
+              </span>
+              <Link href="/" className="btn btn-primary press !h-7 !px-2.5 text-[11px] shrink-0">
+                Choose My Role in Lobby →
+              </Link>
+            </div>
+          )}
+          <SquadPulseBar
+            roomSummary={data.rollingRoomSummary}
+            currentUserId={user.id}
+            onCheer={handleCheerRoom}
+            onMergeRoom={handleMergeRoom}
+            onQuickMatch={handleQuickMatchRoom}
+          />
+
           {/* Tier 2: Muted Recessed Day Strip & Tool Shortcuts */}
           <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
               <span className="font-extrabold text-[var(--ink)] mr-1 whitespace-nowrap">
                 {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
               </span>
-              {[1, 2, 3, 4, 5, 8, 9, 10, 11, 12].map((d) => {
+              {(dailyState.paceMode === "express_5d"
+                ? [1, 2, 3, 4, 5]
+                : [1, 2, 3, 4, 5, 8, 9, 10, 11, 12]
+              ).map((d) => {
                 const freeStarterRestricted =
                   !(data.planStatus ?? getUserPlanStatus(user)).hasProAccess &&
                   (progress.projectNumber > 1 || d > 5);
@@ -1625,6 +1958,33 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {progress.completedProjectsCount >= 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShippedProjectNum(Math.max(1, progress.completedProjectsCount));
+                    setShippedModalOpen(true);
+                  }}
+                  className="btn press !h-7 !px-2 text-[11px] bg-[var(--acid)]/45"
+                >
+                  <Award className="h-3 w-3" />
+                  Shipped Badge
+                </button>
+              )}
+              {progress.projectNumber >= 5 && (data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void handleTogglePaceMode(
+                      dailyState.paceMode === "express_5d" ? "full_sprint" : "express_5d"
+                    )
+                  }
+                  className="btn press !h-7 !px-2 text-[11px]"
+                >
+                  {dailyState.paceMode === "express_5d" ? "Switch 10d Full" : "Switch 5d Express"}
+                </button>
+              )}
               {(data.planStatus ?? getUserPlanStatus(user)).canUseCompanyTools ? (
                 <Link
                   href={`/tools?tool=${getPrimaryToolForRole(progress.roleId)}`}
@@ -1682,6 +2042,27 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
           </div>
 
+          {dailyState.canUnlockBonusDayToday && selectedTask !== null && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)]/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-extrabold text-[var(--ink)]">
+                Day {dailyState.currentCalendarDay} passed! Want to push ahead (+1 bonus day allowed today)?
+              </span>
+              <Button
+                size="sm"
+                variant="accent"
+                accentColor="yellow"
+                disabled={fastTrackBusy}
+                onClick={() => void handleUnlockBonusDay()}
+                className="!h-7 !px-2.5 text-[11px] shrink-0"
+              >
+                <Zap className="h-3 w-3" />
+                {fastTrackBusy
+                  ? "Unlocking..."
+                  : `⚡ Unlock Day ${dailyState.currentCalendarDay + 1} Now`}
+              </Button>
+            </div>
+          )}
+
           {dailyState.isTodayWeekend && (
             <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-xs font-bold">
               Weekend Off (Sat/Sun) — Select any unlocked day chip above (D1–D12) to review or catch up.
@@ -1696,7 +2077,9 @@ function StrictRoleDailyWorkspaceContent() {
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Mark color={roleDef.color}>{roleDef.name}</Mark>
-                    <Mark color="surface">Calendar Day {selectedTask.calendarDay} / 14</Mark>
+                    <Mark color="surface">
+                      Day {selectedTask.calendarDay} / {dailyState.totalWorkingDays}
+                    </Mark>
                     <Mark
                       color={
                         selectedTask.status === "completed"
@@ -1794,7 +2177,10 @@ function StrictRoleDailyWorkspaceContent() {
                   } ${mobilePane === "ide" ? "hidden lg:block" : "block"} space-y-3 min-w-0`}
                 >
                   {/* Clean 4-Bullet Task Brief */}
-                  <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 space-y-2">
+                  <div
+                    data-tour="ws-brief"
+                    className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 space-y-2"
+                  >
                     <Label>What You Need to Do</Label>
                     <p className="text-xs text-[var(--ink-2)] leading-relaxed">
                       {selectedTask.plainEnglishSummary || selectedTask.description}
@@ -1911,6 +2297,7 @@ function StrictRoleDailyWorkspaceContent() {
                         <Label htmlFor="daily-notes">{editorLabel}</Label>
                       </div>
 
+                      <div data-tour="ws-editor">
                       {showCodeOrSqlEditor ? (
                         <MiniIdePanel
                           editorId="daily-notes"
@@ -1991,11 +2378,13 @@ function StrictRoleDailyWorkspaceContent() {
                           className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
                         />
                       )}
+                      </div>
 
                       <Button
                         type="submit"
                         variant="primary"
                         size="lg"
+                        data-tour="ws-submit"
                         disabled={busy}
                         className="w-full"
                       >
@@ -2030,6 +2419,21 @@ function StrictRoleDailyWorkspaceContent() {
                   : "Sprint complete! Keep building your streak below."}
               </p>
               <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                {dailyState.canUnlockBonusDayToday && (
+                  <Button
+                    size="sm"
+                    variant="accent"
+                    accentColor="yellow"
+                    disabled={fastTrackBusy}
+                    onClick={() => void handleUnlockBonusDay()}
+                    className="text-xs"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    {fastTrackBusy
+                      ? "Unlocking..."
+                      : `⚡ Unlock Day ${dailyState.currentCalendarDay + 1} Now`}
+                  </Button>
+                )}
                 <Link href="/learn" prefetch={false} className="btn btn-primary press text-xs">
                   Try Next Visual Lesson →
                 </Link>
@@ -2043,6 +2447,18 @@ function StrictRoleDailyWorkspaceContent() {
         )}
       </div>
 
+      <ShippedProjectCardModal
+        open={shippedModalOpen}
+        onClose={() => setShippedModalOpen(false)}
+        studentName={user.name}
+        githubUsername={user.githubUsername}
+        projectNumber={shippedProjectNum ?? Math.max(1, progress.completedProjectsCount)}
+        projectName={projectTrack.name}
+        roleName={roleDef.name}
+        roomNumber={data.rollingRoomSummary?.roomNumber}
+        hasProAccess={Boolean((data.planStatus ?? getUserPlanStatus(user)).hasProAccess)}
+      />
+
       <SuperHintModal
         open={superHintOpen}
         onClose={() => setSuperHintOpen(false)}
@@ -2054,6 +2470,13 @@ function StrictRoleDailyWorkspaceContent() {
         sprintNumber={progress.sprintNumber}
         activeSubItem={primarySubItem}
         expectedResultExample={expectedResultText}
+      />
+
+      <LobbyWalkthrough
+        open={wsTourOpen}
+        steps={WORKSPACE_WALKTHROUGH_STEPS}
+        dialogLabel="Workspace Walkthrough"
+        onClose={() => handleCloseWsTour()}
       />
     </AppShell>
   );

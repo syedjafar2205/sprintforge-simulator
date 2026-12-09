@@ -1,0 +1,13 @@
+{
+  "id": "P007",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Even at $5 a year, I don't want to sink hours into a new platform when the pitch lists zero actual companies or hiring partners that shortlist from RoleLoop. Most campus recruiters here still screen with standard OA coding tests and look at GitHub, not a third-party cryptographic transcript they've never heard of.",
+  "objection": "Do real tech recruiters actually recognize and shortlist from RoleLoop, or is this just another fancy certificate that gets ignored in campus placements?",
+  "would_change_my_mind": "Showing named tech companies or campus hiring partners actively shortlisting candidates through the RoleLoop Recruiter Shortlist Portal.",
+  "price_too_cheap": 1,
+  "price_cheap": 4,
+  "price_expensive": 12,
+  "price_too_expensive": 25
+}

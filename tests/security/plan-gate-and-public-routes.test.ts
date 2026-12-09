@@ -533,11 +533,15 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
     const daily1Json = (await daily1.json()) as {
       progress: { tasks: Array<{ id: string; calendarDay: number }> };
     };
-    const day8Task = daily1Json.progress.tasks.find((t) => t.calendarDay === 8);
-    expect(day8Task).toBeDefined();
-    expect(() =>
-      submitStudentDailyTask(first.user.id, day8Task!.id, { notes: "Attempt past day 5" })
-    ).toThrow(/first 5 days of Project 1/i);
+    expect(daily1Json.progress.tasks).toHaveLength(5);
+    const jumpProj2Res = await postDaily(
+      new Request("http://localhost/api/daily", {
+        method: "POST",
+        headers: { cookie: cookie1, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "select_project", projectNumber: 2 }),
+      })
+    );
+    expect(jumpProj2Res.status).toBe(403);
   });
 
   it("allows Razorpay authentication popups via COOP same-origin-allow-popups and CSP frame-src", async () => {

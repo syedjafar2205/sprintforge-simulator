@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "This reads like a batch tool meant for my college TPO to buy, and I would only test the free solo sprint rather than paying upfront for another transcript recruiters do not ask for yet.",
+  "objection": "Browser IDEs lag and disconnect on slow hostel Wi-Fi and old lab laptops, and between semester exams and OA prep I do not know if real recruiters actually care about a RoleLoop certificate.",
+  "would_change_my_mind": "If my college TPO adopted it for campus drives or I saw real companies shortlisting candidates from RoleLoop transcripts.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 12,
+  "price_too_expensive": 25
+}

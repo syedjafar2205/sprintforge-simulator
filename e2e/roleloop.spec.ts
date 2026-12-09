@@ -153,6 +153,15 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Launch Interactive Demo/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
 
+  // First-time interactive Lobby walkthrough auto-opens, steps through Next, and dismisses cleanly via Skip Tour
+  const tourDialog = page.getByRole("dialog", { name: /RoleLoop Lobby Walkthrough/i });
+  await expect(tourDialog).toBeVisible();
+  await expect(tourDialog).toContainText("Step 1 of 8");
+  await tourDialog.getByRole("button", { name: /^Next$/i }).click();
+  await expect(tourDialog).toContainText("Step 2 of 8");
+  await tourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(tourDialog).toHaveCount(0);
+
   // Lobby-only theme switcher (tucked inside compact Theme menu) updates scoped Lobby stage
   const lobbyStage = page.locator("[data-lobby-theme]");
   await expect(lobbyStage).toBeVisible();
@@ -197,6 +206,13 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.locator("aside").getByRole("link", { name: /^My Role Workspace$/i }).click();
   await expect(page.locator("body")).toContainText("Daily Work");
+
+  // Dismiss 3-step Workspace Walkthrough when auto-shown on first visit
+  const wsTourDialog = page.getByRole("dialog", { name: /Workspace Walkthrough/i });
+  if ((await wsTourDialog.count()) > 0) {
+    await wsTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+    await expect(wsTourDialog).toHaveCount(0);
+  }
 
   // Minimal Top-Bar Role Switcher Dropdown, Role Loader, Fixed Top-Bar Alignment & Multi-Role Day 1
   const switchRoleBtn = page.getByRole("button", { name: /Explore Other Roles/i });
@@ -348,7 +364,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Show Live Preview/i }).click();
   await expect(page.getByRole("button", { name: /Hide Live Preview/i })).toBeVisible();
 
-  // 14-Day Sprint Calendar: unlocked days selectable & switch view cleanly
+  // 5-Day Express Sprint Calendar: unlocked days selectable & switch view cleanly
   const d1Btn = page.getByRole("button", { name: "D1", exact: true });
   const d2Btn = page.getByRole("button", { name: "D2", exact: true });
   await expect(d1Btn).toBeEnabled();
@@ -357,11 +373,14 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   }
   await expect(d2Btn).toBeEnabled();
   await d1Btn.click();
-  await expect(page.locator("body")).toContainText("Calendar Day 1 / 14");
+  await expect(page.locator("body")).toContainText(/Day 1 \/ (5|10)/);
   await expect(page.locator("body")).toContainText(/Live Preview · S\d+ · Day 1/i);
   await d2Btn.click();
-  await expect(page.locator("body")).toContainText("Calendar Day 2 / 14");
+  await expect(page.locator("body")).toContainText(/Day 2 \/ (5|10)/);
   await expect(page.locator("body")).toContainText(/Live Preview · S\d+ · Day 2/i);
+
+  // Rolling SquadPulseBar & Hinglish Tip glossary toggle work cleanly
+  await expect(page.getByRole("button", { name: /⚡ Quick Match Room/i }).or(page.getByRole("button", { name: /14 Seats/i }))).toBeVisible();
 
   // Clean workspace task structure: side-by-side brief + 4 bullets next to solution editor
   await expect(page.locator("body")).toContainText("What You Need to Do");
@@ -638,6 +657,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Riya Nair");
   await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
+  await page.getByRole("button", { name: /Pick custom track/i }).click();
   await page.getByRole("button", { name: /Fullstack \/ Backend Track/i }).click();
   await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
@@ -650,14 +670,28 @@ test("Student email OTP verification registration and password-only login work e
   const blockedDailyBeforePlan = await page.request.get("/api/daily");
   expect(blockedDailyBeforePlan.status()).toBe(402);
 
-  // Starting from Zero launches directly into Visual Track 1 FREE (/learn) with Start Day 1 Free →
+  // Start Day 1 Free → lands on Lobby (/) with Role Not Selected Yet + Lobby Walkthrough before role selection
   await page.getByRole("button", { name: /Start Day 1 Free/i }).click();
-  await page.waitForURL(/\/learn/);
+  await page.waitForURL(/\/$/);
+  await expect(page.locator("body")).toContainText("Role Not Selected Yet");
+  const studentTour = page.getByRole("dialog", { name: /RoleLoop Lobby Walkthrough/i });
+  await expect(studentTour).toBeVisible();
+  await studentTour.getByRole("button", { name: /^Skip Tour$/i }).click();
+
+  // Select live Project #1 first, then starting role inside Lobby after walkthrough
+  await page.getByRole("button", { name: /Project 1/i }).click();
+  await expect(page.locator("body")).toContainText(/Step 2 · Pick Your Starting Role/i);
+  await page.getByRole("button", { name: /^Backend Developer$/i }).click();
+  await expect(page.getByRole("link", { name: /Continue Day 1 in Workspace/i })).toBeVisible();
+
+  // Track 1 Visual Learning Hub is FREE for Free Starter while Track 2 (Java) is visible with Pro lock
+  await page.goto("/learn");
   await expect(page.locator("body")).toContainText(/Track 1 Free|SQL & Databases/i);
   await expect(page.locator(".pipe-node, svg").first()).toBeVisible();
-  // Switching to Track 2 (Java) on Free Starter shows Pro lock cleanly without losing access to Track 1
+  // Switching to Track 2 (Java) on Free Starter shows Pro lock + visible syllabus without losing access to Track 1
   await page.getByLabel("Select tech to learn").selectOption("java");
   await expect(page.locator("body")).toContainText("Unlock All 12 Tracks for ₹199/mo");
+  await expect(page.locator("body")).toContainText(/Course Syllabus Preview/i);
   await page.getByRole("button", { name: /Back to Free Track 1/i }).click();
   await expect(page.locator("body")).toContainText("Track 1 Free");
 
@@ -666,10 +700,15 @@ test("Student email OTP verification registration and password-only login work e
   await page.evaluate(() => localStorage.removeItem("roleloop_user"));
   await page.reload();
   await page.waitForURL(/\/workspace/);
+  const freshWsTour = page.getByRole("dialog", { name: /Workspace Walkthrough/i });
+  await expect(freshWsTour).toBeVisible();
+  await freshWsTour.getByRole("button", { name: /^Next$/i }).click();
+  await expect(freshWsTour).toContainText("Step 2 of 3");
+  await freshWsTour.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(page.locator("aside")).toContainText("Simple View");
   await page.locator("aside").getByRole("button", { name: /^Full Company View$/i }).click();
   await expect(page.locator("aside")).toContainText("14-Role Pipeline Locked");
-  await expect(page.locator("aside")).toContainText("Projects 2–100 Locked");
+  await expect(page.locator("aside")).toContainText(/Project 1 Free.*2–100/i);
   await expect(page.locator("aside")).toContainText("Track 1 Free");
   await expect(page.locator("aside")).toContainText("Tools Lab Locked");
   await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro/i);

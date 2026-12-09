@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Forage, YouTube, and GitHub are completely free, so I'm not paying ₹680 upfront when I don't know if off-campus recruiters actually value a certificate from a vercel.app simulator. I'd only poke around the free Open Teams trial first to see if the browser IDE even runs smoothly on slow campus Wi-Fi.",
+  "objection": "Even with holiday pauses and campus-Wi-Fi claims, daily browser-IDE deliverables feel fragile on a shared laptop over weak hostel Wi-Fi, and I doubt hiring managers trust a RoleLoop transcript the way they trust real GitHub repos.",
+  "would_change_my_mind": "Verified proof that real off-campus recruiters actively hire from RoleLoop transcripts, after I've tested the free Open Teams tier without my browser lagging out.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 10,
+  "price_too_expensive": 18
+}

@@ -84,7 +84,7 @@ export function JiraTool({
     },
     {
       key: "SHOP-99",
-      title: "Configure CI GitHub Actions typecheck + vitest pipeline",
+      title: "Configure CI pipeline typecheck + vitest gate",
       type: "Task",
       col: "done",
       priority: "P2 Medium",
@@ -135,10 +135,10 @@ export function JiraTool({
       className="rounded-lg overflow-hidden border border-[#DFE1E6] shadow-md bg-[#F4F5F7] text-[#172B4D] font-sans"
       style={{ colorScheme: "light" }}
     >
-      {/* Top Jira Cloud Navbar */}
+      {/* Top Sprint Board Navbar */}
       <div className="bg-[#0052CC] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <span className="font-bold tracking-tight text-sm">Jira Software</span>
+          <span className="font-bold tracking-tight text-sm">Sprint Board</span>
           <span className="opacity-70">/</span>
           <span>{projectName}</span>
           <span className="bg-white/20 px-2 py-0.5 rounded">Sprint {sprintNumber}</span>
@@ -237,7 +237,7 @@ export function JiraTool({
           <input
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="Describe new Jira ticket..."
+            placeholder="Describe new sprint ticket..."
             className="flex-1 min-w-[200px] rounded border border-[#DFE1E6] bg-white px-2.5 py-1"
             required
           />

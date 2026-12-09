@@ -1175,73 +1175,98 @@ function StrictRoleDailyWorkspaceContent() {
                 </div>
               </div>
 
-              <div data-tour="ws-tabs" className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                <Button
-                  size="sm"
-                  variant={viewTab === "daily" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap"
-                  onClick={() => {
-                    setViewTab("daily");
-                    router.replace("/workspace", { scroll: false });
-                  }}
-                >
-                  1. Daily Work
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewTab === "quality" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 !px-2 sm:!px-3 text-[11px] sm:text-xs"
-                  onClick={() => {
-                    setViewTab("quality");
-                    router.replace("/workspace?tab=quality", { scroll: false });
-                  }}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  <span className="lg:hidden truncate">2. Code Audit</span>
-                  <span className="hidden lg:inline truncate">2. Code Audit &amp; CI Gate</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewTab === "standups" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap"
-                  onClick={() => {
-                    setViewTab("standups");
-                    router.replace("/workspace?tab=standups", { scroll: false });
-                  }}
-                >
-                  {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
-                    <Lock className="h-3 w-3 shrink-0" />
-                  )}
-                  Standup ({standups.length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewTab === "chat" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap"
-                  onClick={() => {
-                    setViewTab("chat");
-                    router.replace("/workspace?tab=chat", { scroll: false });
-                  }}
-                >
-                  {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
-                    <Lock className="h-3 w-3 shrink-0" />
-                  )}
-                  Squad Chat
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewTab === "interview" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap col-span-2 sm:col-span-1"
-                  onClick={() => {
-                    setViewTab("interview");
-                    router.replace("/workspace?tab=interview", { scroll: false });
-                  }}
-                >
-                  {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
-                    <Lock className="h-3 w-3 shrink-0" />
-                  )}
-                  Mock Interview
-                </Button>
+              <div data-tour="ws-tabs" className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line-soft)]">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <Button
+                    size="sm"
+                    variant={viewTab === "daily" ? "primary" : "default"}
+                    className="!h-8 !px-3 text-[11px] sm:text-xs whitespace-nowrap"
+                    onClick={() => {
+                      setViewTab("daily");
+                      router.replace("/workspace", { scroll: false });
+                    }}
+                  >
+                    1. Daily Work
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={viewTab === "quality" ? "primary" : "default"}
+                    className="!h-8 !px-3 text-[11px] sm:text-xs whitespace-nowrap"
+                    onClick={() => {
+                      setViewTab("quality");
+                      router.replace("/workspace?tab=quality", { scroll: false });
+                    }}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                    <span className="sm:hidden truncate">2. Code Audit</span>
+                    <span className="hidden sm:inline truncate">2. Code Audit &amp; CI Gate</span>
+                  </Button>
+                  <span className="hidden sm:inline-block h-5 w-px bg-[var(--line-mid)] mx-0.5" aria-hidden="true" />
+                  <Button
+                    size="sm"
+                    variant={viewTab === "standups" ? "primary" : "default"}
+                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap"
+                    onClick={() => {
+                      setViewTab("standups");
+                      router.replace("/workspace?tab=standups", { scroll: false });
+                    }}
+                  >
+                    {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
+                      <Lock className="h-3 w-3 shrink-0" />
+                    )}
+                    Standup ({standups.length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={viewTab === "chat" ? "primary" : "default"}
+                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap"
+                    onClick={() => {
+                      setViewTab("chat");
+                      router.replace("/workspace?tab=chat", { scroll: false });
+                    }}
+                  >
+                    {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
+                      <Lock className="h-3 w-3 shrink-0" />
+                    )}
+                    Squad Chat
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={viewTab === "interview" ? "primary" : "default"}
+                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap"
+                    onClick={() => {
+                      setViewTab("interview");
+                      router.replace("/workspace?tab=interview", { scroll: false });
+                    }}
+                  >
+                    {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
+                      <Lock className="h-3 w-3 shrink-0" />
+                    )}
+                    Mock Interview
+                  </Button>
+                </div>
+
+                {viewTab === "daily" && showCodeOrSqlEditor && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={fullIdeMode ? "primary" : "default"}
+                    onClick={() => setFullIdeMode((v) => !v)}
+                    className="hidden lg:inline-flex !h-8 !px-2.5 text-[11px] shrink-0"
+                  >
+                    {fullIdeMode ? (
+                      <>
+                        <Minimize2 className="h-3 w-3" />
+                        Split View
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="h-3 w-3" />
+                        Expand Editor
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -1543,6 +1568,84 @@ function StrictRoleDailyWorkspaceContent() {
               </Card>
             </div>
 
+            {/* Visual Animated 30-Day Placement Path (Projects 1 -> 4) */}
+            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] space-y-3 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Mark color="yellow" className="!text-[10px]">
+                    30-Day Placement Track
+                  </Mark>
+                  <span className="text-xs font-extrabold text-[var(--ink)]">
+                    Core Path: Ship Projects #1 &rarr; #4 First
+                  </span>
+                </div>
+                <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                  5 Days / Project · Step-by-Step Progression
+                </span>
+              </div>
+
+              <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {roadmap.slice(0, 4).map((milestone, idx) => {
+                  const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
+                  const isLockedMilestone =
+                    !effectiveRoadmapPlan.canAccessAllProjects && milestone.projectNumber > 1;
+                  const isActive = milestone.status === "active";
+                  const isDone = milestone.status === "completed";
+                  return (
+                    <button
+                      key={milestone.projectNumber}
+                      type="button"
+                      disabled={busy || isLockedMilestone}
+                      onClick={() => {
+                        if (!isLockedMilestone) {
+                          void handleSelectProject(milestone.projectNumber);
+                        }
+                      }}
+                      className={`group relative text-left rounded-[var(--r)] border-2 p-3 transition-all duration-200 ${
+                        isActive
+                          ? "border-[var(--ink)] bg-[var(--yellow)]/30 shadow-[var(--sh)] -translate-y-0.5"
+                          : isDone
+                            ? "border-[var(--ink)] bg-[var(--mint)]/30 hover:-translate-y-0.5"
+                            : isLockedMilestone
+                              ? "border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] opacity-75 cursor-not-allowed"
+                              : "border-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--surface)] hover:-translate-y-0.5"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black">
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full border border-[var(--ink)] ${
+                              isActive
+                                ? "bg-[var(--blue)] animate-pulse ring-4 ring-[var(--blue)]/25"
+                                : isDone
+                                  ? "bg-[var(--acid)]"
+                                  : "bg-[var(--surface)]"
+                            }`}
+                          />
+                          PROJECT #{idx + 1}
+                        </span>
+                        <span className="font-mono text-[9.5px] font-bold text-[var(--ink-2)]">
+                          {isDone
+                            ? "Shipped ✓"
+                            : isActive
+                              ? "Active ●"
+                              : isLockedMilestone
+                                ? "Pro"
+                                : "Ready →"}
+                        </span>
+                      </div>
+                      <p className="text-xs font-extrabold text-[var(--ink)] line-clamp-1">
+                        {milestone.name.split(":")[0]}
+                      </p>
+                      <p className="text-[10.5px] font-medium text-[var(--ink-2)] line-clamp-1 mt-0.5">
+                        {milestone.domain}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="relative">
               <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -1561,13 +1664,14 @@ function StrictRoleDailyWorkspaceContent() {
                 const proRequiredForItem =
                   !effectiveRoadmapPlan.canAccessAllProjects && item.projectNumber > 1;
                 const lockedItem = proRequiredForItem;
+                const isExpanded = expandedProjNum === item.projectNumber;
                 return (
                 <Card
                   key={item.projectNumber}
                   variant={item.status === "active" ? "accent" : "flat"}
                   accentColor={item.status === "active" ? "surface" : undefined}
-                  className={`p-4 flex flex-col justify-between gap-3 ${
-                    item.status === "active" ? "border-2 border-[var(--ink)] bg-[var(--surface)]" : ""
+                  className={`p-3.5 flex flex-col justify-between gap-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--sh)] ${
+                    item.status === "active" ? "border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-sm)]" : ""
                   } ${lockedItem ? "opacity-85" : ""}`}
                 >
                   <div className="space-y-2">
@@ -1581,40 +1685,29 @@ function StrictRoleDailyWorkspaceContent() {
                             <Lock className="h-3 w-3" /> Pro Only
                           </span>
                         ) : item.status === "active" ? (
-                          "Active Now"
+                          <span className="inline-flex items-center gap-1 text-[var(--blue)] font-extrabold">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--blue)] animate-pulse" />
+                            Active Now
+                          </span>
                         ) : item.status === "completed" ? (
                           "Completed ✓"
                         ) : (
-                          "Available · 5 Sprints"
+                          "Available · 5 Days"
                         )}
                       </span>
                     </div>
                     <div>
-                      <p className="text-[11px] font-mono font-bold text-[var(--ink-3)]">
+                      <p className="text-[10.5px] font-mono font-bold text-[var(--ink-3)]">
                         {item.domain}
                       </p>
                       <h3 className="text-sm font-extrabold leading-snug">{item.name}</h3>
                     </div>
-                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed line-clamp-2">
                       {item.featureScope}
-                    </p>
-                    <p className="text-[11px] text-[var(--ink-2)] leading-snug pt-1 border-t border-[var(--line-soft)]">
-                      {item.coreLearning && (
-                        <>
-                          <strong className="text-[var(--ink)]">Builds:</strong>{" "}
-                          {item.coreLearning.replace(/^(Foundation|Applied Feature|Scale & Security|Production SRE):\s*/i, "")}
-                          {item.keyDeliverable ? " · " : ""}
-                        </>
-                      )}
-                      {item.keyDeliverable && (
-                        <>
-                          <strong className="text-[var(--ink)]">Ship:</strong> {item.keyDeliverable}
-                        </>
-                      )}
                     </p>
                     {(item.techStack?.length ?? 0) > 0 && (
                       <div className="flex flex-wrap gap-1">
-                        {item.techStack!.map((tech) => (
+                        {item.techStack!.slice(0, 3).map((tech) => (
                           <span
                             key={tech}
                             className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-1.5 py-0.5 text-[10px] font-mono font-bold"
@@ -1624,9 +1717,25 @@ function StrictRoleDailyWorkspaceContent() {
                         ))}
                       </div>
                     )}
-                    {expandedProjNum === item.projectNumber && (
-                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1 text-[11px]">
-                        <p className="font-extrabold text-[var(--ink)]">
+                    {isExpanded && (
+                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1.5 text-[11px]">
+                        {(item.coreLearning || item.keyDeliverable) && (
+                          <p className="text-[var(--ink-2)] leading-snug">
+                            {item.coreLearning && (
+                              <>
+                                <strong className="text-[var(--ink)]">Builds:</strong>{" "}
+                                {item.coreLearning.replace(/^(Foundation|Applied Feature|Scale & Security|Production SRE):\s*/i, "")}
+                                {item.keyDeliverable ? " · " : ""}
+                              </>
+                            )}
+                            {item.keyDeliverable && (
+                              <>
+                                <strong className="text-[var(--ink)]">Ship:</strong> {item.keyDeliverable}
+                              </>
+                            )}
+                          </p>
+                        )}
+                        <p className="font-extrabold text-[var(--ink)] pt-1 border-t border-[var(--line-soft)]">
                           5-Sprint Breakdown ({item.assignedRoleName})
                         </p>
                         <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-2)]">
@@ -1640,19 +1749,18 @@ function StrictRoleDailyWorkspaceContent() {
                     )}
                   </div>
                   <div className="pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
-                    <span>Role: {item.assignedRoleName}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedProjNum((prev) =>
+                          prev === item.projectNumber ? null : item.projectNumber
+                        )
+                      }
+                      className="font-bold text-[var(--accent)] underline"
+                    >
+                      {isExpanded ? "Hide Details" : "View Details & Plan"}
+                    </button>
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedProjNum((prev) =>
-                            prev === item.projectNumber ? null : item.projectNumber
-                          )
-                        }
-                        className="font-bold text-[var(--accent)] underline"
-                      >
-                        {expandedProjNum === item.projectNumber ? "Hide Sprints" : "5-Sprint Plan"}
-                      </button>
                       {proRequiredForItem ? (
                         <Link href="/pricing?upgrade=pro" className="btn press !h-7 !px-2 text-[10px] font-extrabold text-[var(--accent)]">
                           Unlock Pro →
@@ -1989,27 +2097,6 @@ function StrictRoleDailyWorkspaceContent() {
                   Shipped Badge
                 </button>
               )}
-              {showCodeOrSqlEditor && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={fullIdeMode ? "primary" : "default"}
-                  onClick={() => setFullIdeMode((v) => !v)}
-                  className="hidden lg:inline-flex !h-7 !px-2 text-[11px]"
-                >
-                  {fullIdeMode ? (
-                    <>
-                      <Minimize2 className="h-3 w-3" />
-                      Split View
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="h-3 w-3" />
-                      Expand Editor
-                    </>
-                  )}
-                </Button>
-              )}
             </div>
           </div>
 
@@ -2047,7 +2134,6 @@ function StrictRoleDailyWorkspaceContent() {
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Mark color={roleDef.color}>{roleDef.name}</Mark>
                     <Mark color="surface">
                       Day {selectedTask.calendarDay} / {dailyState.totalWorkingDays}
                     </Mark>

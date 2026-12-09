@@ -99,10 +99,10 @@ export function FigmaTool({
       className="rounded-lg overflow-hidden border border-[#2C2C2C] bg-[#1E1E1E] text-white font-sans text-xs"
       style={{ colorScheme: "dark" }}
     >
-      {/* Figma Dev Mode Toolbar */}
+      {/* UI Spec Dev Mode Toolbar */}
       <div className="bg-[#2C2C2C] px-4 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#3E3E3E]">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-[#A259FF]">Figma</span>
+          <span className="font-bold text-[#A259FF]">UI Spec</span>
           <span className="text-[#AAA]">/</span>
           <span className="font-semibold">{projectName} · Checkout Spec</span>
           <span className="rounded bg-[#0FA958]/20 text-[#0FA958] px-1.5 py-0.5 text-[10px] font-bold">

@@ -93,7 +93,7 @@ export default function PricingPage() {
   }
 
   const pageBody = (
-    <div className="max-w-6xl w-full mx-auto space-y-6">
+    <div className="max-w-5xl w-full mx-auto space-y-3">
       {pricingCtx?.authenticated && (
         <Card
           variant="accent"
@@ -104,51 +104,47 @@ export default function PricingPage() {
                 ? "yellow"
                 : "mint"
           }
-          className="p-4 flex flex-wrap items-center justify-between gap-3"
+          className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2"
         >
-          <div className="space-y-0.5">
-            <Label>
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Label className="!text-[10px] shrink-0">
               {pricingCtx.planStatus.proExpired
-                ? "Monthly Pro Pass Ended · Renewal Required"
+                ? "Pro Ended"
                 : pricingCtx.planStatus.trialExpired
-                  ? "5-Day Free Trial Ended · Payment Required"
+                  ? "Trial Ended"
                   : pricingCtx.planStatus.planSelectionPending
-                    ? "Step 2 of 2 · Choose Your Plan"
-                    : "Account & Billing"}
+                    ? "Step 2 of 2"
+                    : "Plan"}
             </Label>
-            <p className="headline text-base sm:text-lg">
+            <p className="headline text-sm sm:text-base truncate">
               {pricingCtx.planStatus.badgeLabel}
               {user?.name ? ` · ${user.name}` : ""}
             </p>
             {pricingCtx.planStatus.proExpired ? (
-              <p className="text-xs font-semibold text-[var(--ink)]">
-                Your 30-day RoleLoop Pro pass has ended. Renew below (₹199/mo) to restore full 100-project &amp; Visual Learning access.
-              </p>
-            ) : (
-              pricingCtx.planStatus.trialExpired && (
-                <p className="text-xs font-semibold text-[var(--ink)]">
-                  Your 5-day free trial is over. You are not eligible for ₹0 again—choose RoleLoop Pro (₹199/mo) to restore access.
-                </p>
-              )
-            )}
-            {pricingCtx.planStatus.planSelectionPending && (
-              <p className="text-xs font-semibold text-[var(--ink)]">
-                Activate your 1-time 5-day Free Trial or upgrade to Pro (₹199/mo) below to unlock your Workspace.
-              </p>
-            )}
+              <span className="text-[11px] font-semibold text-[var(--ink)]">
+                · Renew Pro (₹199/mo) below
+              </span>
+            ) : pricingCtx.planStatus.trialExpired ? (
+              <span className="text-[11px] font-semibold text-[var(--ink)]">
+                · Choose RoleLoop Pro (₹199/mo) to restore access
+              </span>
+            ) : pricingCtx.planStatus.planSelectionPending ? (
+              <span className="text-[11px] font-semibold text-[var(--ink)]">
+                · Choose Free Starter or Pro below
+              </span>
+            ) : null}
           </div>
           {!planLocked && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  window.location.href = "/workspace";
-                }}
-              >
-                Go to My Role Workspace
-              </Button>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="!h-7 !px-2.5 text-[11px] shrink-0"
+              onClick={() => {
+                window.location.href = "/workspace";
+              }}
+            >
+              Go to Workspace &rarr;
+            </Button>
           )}
         </Card>
       )}
@@ -158,37 +154,20 @@ export default function PricingPage() {
         planStatus={pricingCtx?.planStatus ?? null}
         razorpayConfigured={pricingCtx?.razorpayConfigured ?? true}
         highlightPro={upgradeHighlighted}
+        compactHeader
         onStartFreeTrial={() => {
           router.push("/?mode=register");
         }}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-        <Card className="p-4 space-y-1.5">
-          <Label>How Does Free Starter Work?</Label>
-          <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-            Every new student gets <strong>1 one-time 5-day Free Trial</strong> inside{" "}
-            <strong>Project 1</strong> (`Java, Python, JS/TS, SQL, HTML`) with no card required. After 5 days, Pro is required.
-          </p>
-        </Card>
-        <Card className="p-4 space-y-1.5">
-          <Label>What Unlocks With ₹199/mo Pro?</Label>
-          <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-            Instant access to all <strong>100 projects</strong>, <strong>14 IT roles</strong>, all{" "}
-            <strong>414 visual lessons</strong>, <strong>120 interview Qs</strong>,{" "}
-            <strong>40 exams</strong>, tools lab, and your verified public portfolio.
-          </p>
-        </Card>
-        <Card className="p-4 space-y-1.5">
-          <Label>Hiring for a College / Placement Batch?</Label>
-          <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-            Placement cells can onboard 100–2,000+ students with verified Recruiter Shortlist access via the{" "}
-            <Link href="/?portal=institute" className="font-bold underline text-[var(--accent)]">
-              Institute Portal
-            </Link>
-            .
-          </p>
-        </Card>
+      <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-2)]">
+        <span>
+          <strong className="text-[var(--ink)]">Starter:</strong> 5 days free inside Project 1 (no card required).{" "}
+          <strong className="text-[var(--ink)]">Pro (₹199/mo):</strong> 100 projects, 14 roles, 414 visuals &amp; verified portfolio.
+        </span>
+        <Link href="/?portal=institute" className="font-bold underline text-[var(--accent)] shrink-0">
+          Onboarding a College Batch (100–2,000+ students)? Institute Portal &rarr;
+        </Link>
       </div>
     </div>
   );
@@ -230,7 +209,7 @@ export default function PricingPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-4">
         {pageBody}
       </main>
     </div>

@@ -498,7 +498,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^unified$/i }).click();
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
-  await page.getByRole("button", { name: /^Sentry$/i }).click();
+  await page.getByRole("button", { name: /^Bug Monitor$/i }).click();
   await expect(page.locator("body")).toContainText("Cross-Role Sandbox · Open for Exploration");
 
   // Visual Learning Hub highlights Browse Topics + Tour and renders animated SVG nodes cleanly

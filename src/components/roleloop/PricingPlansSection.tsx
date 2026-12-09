@@ -335,19 +335,23 @@ export function PricingPlansSection({
   const proPlan = PRICING_PLANS.pro;
 
   return (
-    <div className={compactHeader ? "space-y-3" : "space-y-5"}>
-      <div className={compactHeader ? "space-y-1" : "text-center max-w-2xl mx-auto space-y-2"}>
-        <div className={compactHeader ? "flex items-center gap-2" : "flex justify-center"}>
+    <div className={compactHeader ? "space-y-2.5" : "space-y-5"}>
+      <div className={compactHeader ? "flex flex-wrap items-center justify-between gap-2" : "text-center max-w-2xl mx-auto space-y-2"}>
+        <div className={compactHeader ? "flex items-center gap-2 flex-wrap" : "flex justify-center"}>
           <Mark color="yellow">Plan &amp; Billing</Mark>
+          {compactHeader && (
+            <h2 className="headline text-lg sm:text-xl">
+              Simple Student-Friendly Pricing
+            </h2>
+          )}
         </div>
-        <h2
-          className={`headline ${compactHeader ? "text-xl sm:text-2xl" : "text-2xl sm:text-4xl"}`}
-        >
-          Simple Student-Friendly Pricing
-        </h2>
-        <p className="text-xs sm:text-sm text-[var(--ink-2)]">
-          Try free once for 5 days inside Project 1 + Browser IDE, or unlock all 100
-          real-company sprints, 14 IT roles, Visual Learning Hub &amp; coding exams for under ₹7/day.
+        {!compactHeader && (
+          <h2 className="headline text-2xl sm:text-4xl">
+            Simple Student-Friendly Pricing
+          </h2>
+        )}
+        <p className={compactHeader ? "text-[11px] sm:text-xs text-[var(--ink-2)]" : "text-xs sm:text-sm text-[var(--ink-2)]"}>
+          Start 5 days free in Project 1, or unlock all 100 projects, 14 roles, 414 visuals &amp; exams for under ₹7/day.
         </p>
       </div>
 
@@ -369,10 +373,10 @@ export function PricingPlansSection({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
         {/* Plan 1: 5-Day Free Trial */}
         <Card className="p-0 overflow-hidden flex flex-col bg-[var(--surface)]">
-          <div className="px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--paper)] flex items-center justify-between gap-2">
+          <div className={compactHeader ? "px-4 py-2 border-b-2 border-[var(--ink)] bg-[var(--paper)] flex items-center justify-between gap-2" : "px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--paper)] flex items-center justify-between gap-2"}>
             <div className="flex items-center gap-2">
               <span className="h-4 w-4 rounded-full border-2 border-[var(--ink)] inline-flex items-center justify-center">
                 {isTrialActive && <span className="h-2 w-2 rounded-full bg-[var(--ink)]" />}
@@ -390,22 +394,24 @@ export function PricingPlansSection({
             </span>
           </div>
 
-          <div className={compactHeader ? "p-4 flex-1 flex flex-col justify-between gap-3" : "p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5"}>
-            <div className={compactHeader ? "space-y-2.5" : "space-y-4"}>
-              <div className={compactHeader ? "text-center space-y-0.5 pb-2 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
-                <p className="text-xs font-bold text-[var(--ink-2)]">{freePlan.subHeading}</p>
-                <p className="headline text-3xl sm:text-4xl font-extrabold">
+          <div className={compactHeader ? "p-3.5 flex-1 flex flex-col justify-between gap-2.5" : "p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5"}>
+            <div className={compactHeader ? "space-y-2" : "space-y-4"}>
+              <div className={compactHeader ? "flex items-baseline justify-between gap-2 pb-1.5 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
+                <p className={compactHeader ? "text-xs font-extrabold text-[var(--ink-2)]" : "text-xs font-bold text-[var(--ink-2)]"}>{freePlan.subHeading}</p>
+                <p className={compactHeader ? "headline text-2xl font-extrabold" : "headline text-3xl sm:text-4xl font-extrabold"}>
                   ₹{freePlan.priceInr}
-                  <span className="text-sm font-bold text-[var(--ink-3)] ml-1">
+                  <span className="text-xs font-bold text-[var(--ink-3)] ml-1">
                     {freePlan.periodLabel}
                   </span>
                 </p>
-                <p className="text-[11px] font-medium text-[var(--ink-3)]">
-                  {freePlan.billingNote}
-                </p>
+                {!compactHeader && (
+                  <p className="text-[11px] font-medium text-[var(--ink-3)]">
+                    {freePlan.billingNote}
+                  </p>
+                )}
               </div>
 
-              <ul className={compactHeader ? "space-y-1.5 text-xs" : "space-y-2.5 text-xs sm:text-[13px]"}>
+              <ul className={compactHeader ? "space-y-1 text-[11px] leading-snug" : "space-y-2.5 text-xs sm:text-[13px]"}>
                 {freePlan.features.map((feat) => (
                   <li key={feat.text} className="flex items-start gap-2">
                     {feat.included ? (
@@ -538,7 +544,7 @@ export function PricingPlansSection({
             highlightPro ? "ring-4 ring-[var(--accent)]/35" : ""
           }`}
         >
-          <div className="px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-between gap-2 text-[#181816]">
+          <div className={compactHeader ? "px-4 py-2 border-b-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-between gap-2 text-[#181816]" : "px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-between gap-2 text-[#181816]"}>
             <div className="flex items-center gap-2">
               <span className="h-4 w-4 rounded-full border-2 border-[#181816] inline-flex items-center justify-center bg-white">
                 <span className="h-2 w-2 rounded-full bg-[#2645e8]" />
@@ -550,29 +556,31 @@ export function PricingPlansSection({
             </span>
           </div>
 
-          <div className={compactHeader ? "p-4 flex-1 flex flex-col justify-between gap-3" : "p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5"}>
-            <div className={compactHeader ? "space-y-2.5" : "space-y-4"}>
-              <div className={compactHeader ? "text-center space-y-1 pb-2 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
-                <div className="flex items-center justify-center gap-2 flex-wrap">
-                  <span className="text-sm font-bold line-through text-[#c22b1e]">
+          <div className={compactHeader ? "p-3.5 flex-1 flex flex-col justify-between gap-2.5" : "p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5"}>
+            <div className={compactHeader ? "space-y-2" : "space-y-4"}>
+              <div className={compactHeader ? "flex items-center justify-between gap-2 pb-1.5 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
+                <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                  <span className="text-xs font-bold line-through text-[#c22b1e]">
                     ₹{proPlan.originalPriceInr}
                   </span>
-                  <Mark color="coral" className="!text-[10px]">
+                  <Mark color="coral" className="!text-[9.5px]">
                     {proPlan.offerTag}
                   </Mark>
                 </div>
-                <p className="headline text-4xl sm:text-5xl font-extrabold text-[var(--ink)]">
+                <p className={compactHeader ? "headline text-2xl sm:text-3xl font-extrabold text-[var(--ink)]" : "headline text-4xl sm:text-5xl font-extrabold text-[var(--ink)]"}>
                   ₹{proPlan.priceInr}
-                  <span className="text-sm font-bold text-[var(--ink-2)] ml-1">
+                  <span className="text-xs font-bold text-[var(--ink-2)] ml-1">
                     {proPlan.periodLabel}
                   </span>
                 </p>
-                <p className="text-[11px] font-medium text-[var(--ink-2)]">
-                  {proPlan.billingNote}
-                </p>
+                {!compactHeader && (
+                  <p className="text-[11px] font-medium text-[var(--ink-2)]">
+                    {proPlan.billingNote}
+                  </p>
+                )}
               </div>
 
-              <ul className={compactHeader ? "space-y-1.5 text-xs" : "space-y-2.5 text-xs sm:text-[13px]"}>
+              <ul className={compactHeader ? "space-y-1 text-[11px] leading-snug" : "space-y-2.5 text-xs sm:text-[13px]"}>
                 {proPlan.features.map((feat) => (
                   <li key={feat.text} className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)] mt-0.5" />

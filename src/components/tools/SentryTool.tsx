@@ -30,7 +30,7 @@ export function SentryTool({
 
   const issues = [
     {
-      id: "SENTRY-408",
+      id: "BUG-408",
       level: "FATAL" as const,
       title: "TypeError: Cannot read properties of null (reading 'pricePaise')",
       where: `checkout.ts:28 in calculateCartTotal`,
@@ -39,7 +39,7 @@ export function SentryTool({
       regressionStub: `it("handles null or empty cart items safely", () => {\n  const res = calculateCartTotal([{ pricePaise: 49900, qty: 1 }, null as never]);\n  expect(res.ok).toBe(false);\n});`,
     },
     {
-      id: "SENTRY-391",
+      id: "BUG-391",
       level: "WARNING" as const,
       title: "RateLimitWarning: Shared Campus NAT burst approached threshold",
       where: `middleware.ts:71 in checkRateLimit`,
@@ -65,7 +65,7 @@ export function SentryTool({
       <div className="bg-[#2B2240] border-b border-[#3F335B] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-[#F26D5B]" />
-          <span className="font-bold text-sm">Sentry Issue Monitor</span>
+          <span className="font-bold text-sm">Bug Monitor</span>
           <span className="rounded bg-[#3F335B] px-2 py-0.5 text-[10px] font-mono">
             {projectId}-production · release v2.4.1
           </span>
@@ -75,7 +75,7 @@ export function SentryTool({
           <select
             value={severityFilter}
             onChange={(e) => setSeverityFilter(e.target.value as "ALL" | "FATAL" | "WARNING")}
-            aria-label="Filter Sentry severity"
+            aria-label="Filter alert severity"
             className="rounded bg-[#1F1A2E] border border-[#4C3F6B] px-2 py-1 text-[11px] font-semibold"
           >
             <option value="ALL">All Levels</option>
@@ -243,7 +243,7 @@ export function SentryTool({
                 "12:04:10 navigation  /workspace -> /checkout",
                 "12:04:12 ui.click    button#apply-coupon (code: 'EXPIRED')",
                 "12:04:13 fetch.post  /api/checkout -> returned partial null item",
-                "12:04:13 exception   Unhandled null dereference caught by Sentry SDK",
+                "12:04:13 exception   Unhandled null dereference caught by Error Monitor SDK",
               ].map((b) => (
                 <div
                   key={b}

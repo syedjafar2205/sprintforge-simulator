@@ -17,7 +17,6 @@ import {
   Wrench,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
-import { BackButton } from "../../components/roleloop/BackButton";
 import {
   FLOW_WALKTHROUGH_STEPS,
   LobbyTourButton,
@@ -214,13 +213,10 @@ export default function SprintDeliveryFlowPage() {
     >
       <div className="space-y-4">
         {/* Clean Minimal Page Header */}
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold text-[var(--ink-2)]">
               <span>Project {data.progress.projectNumber}/100 · Sprint {data.progress.sprintNumber}/5</span>
-              <Mark color="yellow">
-                Your Seat: {studentStep.stepNumber}/14 ({studentStep.roleDef.name})
-              </Mark>
               {liveArtifactsCount > 0 && (
                 <Mark color="mint">
                   Live Proof: {liveArtifactsCount}/14
@@ -275,7 +271,6 @@ export default function SprintDeliveryFlowPage() {
               onClick={() => setFlowTourOpen(true)}
               ariaLabel="Start Delivery Flow Tour"
             />
-            <BackButton fallbackHref="/workspace" label="Back" variant="default" />
           </div>
         </div>
 

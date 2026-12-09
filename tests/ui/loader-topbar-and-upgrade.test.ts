@@ -235,7 +235,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(authGoogleOnly).toContain("Continue with Google");
     expect(authGoogleOnly).not.toContain("Continue with GitHub");
 
-    // Upgraded A-to-Z SqlCanvasEngine renders 4-way row-to-card badge, Follow toggle, Replay, Runs As, and Next Lesson button
+    // Upgraded A-to-Z SqlCanvasEngine renders 4-way row-to-card badge, Replay, Play, and Next Lesson button (without Follow/Zoom/Fit clutter)
     const firstSqlLesson = SQL_VISUAL_TRACK.modules[0]!.lessons[0]!;
     const sqlHtml = renderToStaticMarkup(
       React.createElement(SqlCanvasEngine, {
@@ -252,10 +252,11 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     );
     expect(sqlHtml).toContain("rows →");
     expect(sqlHtml).toContain("cards");
-    expect(sqlHtml).toContain("Follow");
+    expect(sqlHtml).not.toContain("Follow");
+    expect(sqlHtml).not.toContain("Fit ·");
     expect(sqlHtml).toContain("Next: Tables, rows &amp; columns");
 
-    // Upgraded A-to-Z AlgoCanvasEngine renders Vertical Stack Tower, Linked List Heap Memory, Connected Rail & Zoom/Replay
+    // Upgraded A-to-Z AlgoCanvasEngine renders Vertical Stack Tower, Linked List Heap Memory, Connected Rail & Replay (without Follow/Zoom/Fit clutter)
     const recursionLesson = ALGO_VISUAL_TRACK.modules[0]!.lessons.find(
       (l) => l.id === "algo-recursion"
     )!;
@@ -277,7 +278,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(recursionHtml).toContain("Algo Lab Stage");
     expect(recursionHtml).toContain("CALL STACK (LIFO)");
     expect(recursionHtml).toContain("In this lesson");
-    expect(recursionHtml).toContain("Follow");
+    expect(recursionHtml).not.toContain("Follow");
 
     const linkedListLesson = ALGO_VISUAL_TRACK.modules[2]!.lessons[0]!;
     const linkedHtml = renderToStaticMarkup(

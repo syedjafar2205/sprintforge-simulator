@@ -137,10 +137,10 @@ export function PostmanTool({
       className="rounded-lg overflow-hidden border border-[#2E2E2E] bg-[#1C1C1C] text-[#EBEBEB] text-xs shadow-md"
       style={{ colorScheme: "dark" }}
     >
-      {/* Top Postman Header */}
+      {/* Top API Sandbox Header */}
       <div className="bg-[#252526] border-b border-[#383838] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="font-bold text-sm text-[#FF6C37]">Postman</span>
+          <span className="font-bold text-sm text-[#FF6C37]">API Sandbox</span>
           <span className="rounded bg-[#333] px-2 py-0.5 text-[10px] font-mono text-[#A7F3D0]">
             Env: {projectId}-staging
           </span>

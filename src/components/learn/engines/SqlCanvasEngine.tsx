@@ -13,7 +13,6 @@ import React, {
 import {
   AlertTriangle,
   ArrowRight,
-  Compass,
   Database,
   GitCommitHorizontal,
   Layers,
@@ -23,8 +22,6 @@ import {
   RotateCcw,
   Table2,
   Terminal,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import type {
   SqlBTreeView,
@@ -308,21 +305,9 @@ export function SqlCanvasEngine({
       }
     };
   }, []);
-  const [followChanges, setFollowChanges] = useState(true);
   const [appFrameMode, setAppFrameMode] = useState<"desktop" | "mobile">("desktop");
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
 
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const dragOriginRef = useRef<{
-    startX: number;
-    startY: number;
-    panX: number;
-    panY: number;
-  } | null>(null);
-
-  const viewportRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const dbZoneRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
@@ -331,73 +316,14 @@ export function SqlCanvasEngine({
   const [connectorPaths, setConnectorPaths] = useState<ComputedConnectorPath[]>([]);
   const [crossZoneArrows, setCrossZoneArrows] = useState<CrossZoneArrowPath[]>([]);
 
-  const clampPan = useCallback((nextX: number, nextY: number, z: number) => {
-    const vp = viewportRef.current;
-    const ct = contentRef.current;
-    if (!vp || !ct) {
-      return {
-        x: Math.max(-48, Math.min(48, nextX)),
-        y: Math.max(-48, Math.min(48, nextY)),
-      };
-    }
-    const vpW = vp.clientWidth;
-    const vpH = vp.clientHeight;
-    const scaledW = ct.scrollWidth * z;
-    const scaledH = ct.scrollHeight * z;
-    const minX = Math.min(-24, vpW - scaledW - 24);
-    const maxX = 24;
-    const minY = Math.min(-24, vpH - scaledH - 24);
-    const maxY = 24;
-    return {
-      x: Math.max(minX, Math.min(maxX, nextX)),
-      y: Math.max(minY, Math.min(maxY, nextY)),
-    };
-  }, []);
-
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
   const cur = lesson.steps[clamped];
 
-  const fitCanvas = useCallback(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  }, []);
-
-  useEffect(() => {
-    fitCanvas();
-    setSelectedItemId(null);
-    setHoveredItemId(null);
-  }, [lesson.id, fitCanvas]);
-
   useEffect(() => {
     setSelectedItemId(null);
     setHoveredItemId(null);
-    if (followChanges) {
-      setPan((prev) => clampPan(prev.x === 0 ? 0 : prev.x * 0.5, 0, zoom));
-    }
-  }, [clamped, followChanges, clampPan, zoom]);
-
-  // 'F' shortcut fits the SQL canvas
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        fitCanvas();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [fitCanvas]);
+  }, [lesson.id, clamped]);
 
   const measureConnectors = useCallback(() => {
     const zoneEl = dbZoneRef.current;
@@ -408,7 +334,7 @@ export function SqlCanvasEngine({
     }
 
     const zoneRect = zoneEl.getBoundingClientRect();
-    const scale = zoom || 1;
+    const scale = 1;
     const nextPaths: ComputedConnectorPath[] = [];
 
     list.forEach((conn, idx) => {
@@ -468,7 +394,7 @@ export function SqlCanvasEngine({
         ? prev
         : nextPaths
     );
-  }, [cur, zoom]);
+  }, [cur]);
 
   const rowLinks = useMemo(() => (cur ? buildSqlRowLinks(cur) : []), [cur]);
   const effectiveItemId = hoveredItemId ?? selectedItemId;
@@ -505,7 +431,7 @@ export function SqlCanvasEngine({
       return;
     }
     const ctRect = ctEl.getBoundingClientRect();
-    const scale = zoom || 1;
+    const scale = 1;
     const nextArrows: CrossZoneArrowPath[] = [];
 
     const resEl =
@@ -570,7 +496,7 @@ export function SqlCanvasEngine({
         ? prev
         : nextArrows
     );
-  }, [activeLink, zoom]);
+  }, [activeLink]);
 
   useLayoutEffect(() => {
     measureConnectors();
@@ -616,40 +542,9 @@ export function SqlCanvasEngine({
     return "neutral";
   });
 
-  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    const target = e.target as HTMLElement;
-    if (target.closest("button, a, input, select, [data-interactive], tbody tr")) return;
-    setDragging(true);
-    dragOriginRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      panX: pan.x,
-      panY: pan.y,
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-
-  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragging || !dragOriginRef.current) return;
-    const nextX = dragOriginRef.current.panX + (e.clientX - dragOriginRef.current.startX);
-    const nextY = dragOriginRef.current.panY + (e.clientY - dragOriginRef.current.startY);
-    setPan(clampPan(nextX, nextY, zoom));
-  }
-
-  function handlePointerUp(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragging) return;
-    setDragging(false);
-    dragOriginRef.current = null;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore if already released
-    }
-  }
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      {/* Left 7 Columns: Pan & Zoom 3-Zone SQL Canvas + Bottom Step Bar */}
+      {/* Left 7 Columns: 3-Zone SQL Canvas + Bottom Step Bar */}
       <div className="lg:col-span-7 min-w-0 space-y-3">
         <div
           ref={stageWrapperRef}
@@ -689,54 +584,6 @@ export function SqlCanvasEngine({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setFollowChanges((v) => !v)}
-                aria-pressed={followChanges}
-                title="Auto-center viewport on step change"
-                className={`!h-7 !px-2 !text-[10.5px] ${
-                  followChanges ? "bg-[var(--yellow)]/60 border-[var(--ink)] font-extrabold" : ""
-                }`}
-              >
-                <Compass className="h-3 w-3" />
-                <span className="hidden sm:inline">Follow</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  const nextZ = Math.max(0.7, Number((zoom - 0.15).toFixed(2)));
-                  setZoom(nextZ);
-                  setPan((prev) => clampPan(prev.x, prev.y, nextZ));
-                }}
-                aria-label="Zoom out"
-                className="!h-7 !px-2 !text-[11px]"
-              >
-                <ZoomOut className="h-3 w-3" />
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={fitCanvas}
-                title="Fit diagram to screen"
-                className="!h-7 !px-2 !text-[11px] font-mono"
-              >
-                Fit · {Math.round(zoom * 100)}%
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  const nextZ = Math.min(1.65, Number((zoom + 0.15).toFixed(2)));
-                  setZoom(nextZ);
-                  setPan((prev) => clampPan(prev.x, prev.y, nextZ));
-                }}
-                aria-label="Zoom in"
-                className="!h-7 !px-2 !text-[11px]"
-              >
-                <ZoomIn className="h-3 w-3" />
-              </Button>
-              <Button
-                type="button"
-                size="sm"
                 onClick={onReplay}
                 aria-label="Replay step"
                 title="Replay step"
@@ -765,17 +612,9 @@ export function SqlCanvasEngine({
             </div>
           </div>
 
-          {/* Interactive Pan & Zoom Viewport */}
+          {/* Interactive 3-Zone Visual Viewport */}
           <div
-            ref={viewportRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onDoubleClick={fitCanvas}
-            className={`relative overflow-hidden bg-[var(--paper)] p-3 sm:p-4 select-none touch-pan-y ${
-              dragging ? "cursor-grabbing" : "cursor-grab"
-            }`}
+            className="relative overflow-hidden bg-[var(--paper)] p-3 sm:p-4 select-none"
             style={{
               backgroundImage:
                 "radial-gradient(var(--line-soft) 1.2px, transparent 1.2px)",
@@ -785,10 +624,6 @@ export function SqlCanvasEngine({
             <div
               ref={contentRef}
               key={`${lesson.id}-${replayNonce}`}
-              style={{
-                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-                transformOrigin: "top left",
-              }}
               className="relative w-full min-w-0 space-y-3"
             >
               {/* Cross-Zone 4-Way Hover Connector SVG Overlay */}

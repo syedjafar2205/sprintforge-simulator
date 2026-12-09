@@ -6,7 +6,6 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import {
   Check,
   Copy,
-  Maximize,
   Maximize2,
   Minimize2,
   Pause,
@@ -14,8 +13,6 @@ import {
   RotateCcw,
   Terminal,
   X,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import type {
   AlgoArrayCell,
@@ -841,8 +838,6 @@ export function AlgoCanvasEngine({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [hoveredCodeLine, setHoveredCodeLine] = useState<number | null>(null);
-  const [stageZoom, setStageZoom] = useState<number>(1);
-  const [followActive, setFollowActive] = useState<boolean>(true);
   const clearHoverTimerRef = useRef<number | null>(null);
 
   const scheduleHoverItem = useCallback((nextId: string | null) => {
@@ -1062,18 +1057,6 @@ export function AlgoCanvasEngine({
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setFollowActive((f) => !f)}
-                className={`inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-1 font-mono text-[10px] font-black transition-colors ${
-                  followActive
-                    ? "bg-[var(--acid)] text-[#111]"
-                    : "bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--hover)]"
-                }`}
-                title="Auto-focus active step element"
-              >
-                Follow
-              </button>
               <Button
                 type="button"
                 size="sm"
@@ -1090,38 +1073,6 @@ export function AlgoCanvasEngine({
                 playCompleted={playCompleted}
                 onPlayAction={onToggleAutoplay}
               />
-              <div className="hidden sm:inline-flex items-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setStageZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}
-                  className="px-1.5 py-1 text-[var(--ink)] hover:bg-[var(--hover)]"
-                  aria-label="Zoom out"
-                  title="Zoom out"
-                >
-                  <ZoomOut className="h-3 w-3" />
-                </button>
-                <span className="border-x border-[var(--line-mid)] px-1.5 font-mono text-[9.5px] font-black tabular-nums text-[var(--ink-2)]">
-                  {Math.round(stageZoom * 100)}%
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setStageZoom((z) => Math.min(1.45, +(z + 0.15).toFixed(2)))}
-                  className="px-1.5 py-1 text-[var(--ink)] hover:bg-[var(--hover)]"
-                  aria-label="Zoom in"
-                  title="Zoom in"
-                >
-                  <ZoomIn className="h-3 w-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStageZoom(1)}
-                  className="border-l border-[var(--line-mid)] px-1.5 py-1 text-[var(--ink)] hover:bg-[var(--hover)]"
-                  aria-label="Reset zoom"
-                  title="Reset zoom (Fit)"
-                >
-                  <Maximize className="h-3 w-3" />
-                </button>
-              </div>
               <Button
                 type="button"
                 size="sm"
@@ -1168,10 +1119,7 @@ export function AlgoCanvasEngine({
             key={`${lesson.id}-${replayNonce}`}
             className="bg-[var(--paper)] p-2 sm:p-3 overflow-auto"
           >
-            <div
-              className="mx-auto transition-transform duration-200 origin-top"
-              style={stageZoom !== 1 ? { transform: `scale(${stageZoom})` } : undefined}
-            >
+            <div className="mx-auto">
               <svg
                 viewBox={`0 0 640 ${svgHeight}`}
                 className="w-full h-auto block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]"
@@ -1301,7 +1249,7 @@ export function AlgoCanvasEngine({
                       shadowFilterId,
                       highlightedIds,
                       focusActiveInSvg,
-                      followActive,
+                      true,
                       scheduleHoverItem,
                       toggleItemSelection
                     );
@@ -1318,7 +1266,7 @@ export function AlgoCanvasEngine({
                       arrowId,
                       highlightedIds,
                       focusActiveInSvg,
-                      followActive,
+                      true,
                       scheduleHoverItem,
                       toggleItemSelection
                     );

@@ -393,13 +393,13 @@ function CompanyToolsContent() {
   }
 
   const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType }> = {
-    jira: { label: "Jira (Demo)", icon: Kanban },
-    github: { label: "GitHub (Demo)", icon: GitBranch },
-    figma: { label: "Figma (Demo)", icon: Figma },
-    contentful: { label: "Contentful (Demo)", icon: FileText },
-    db: { label: "DB Studio (Demo)", icon: Table2 },
-    postman: { label: "Postman (Demo)", icon: Database },
-    sentry: { label: "Sentry (Demo)", icon: Activity },
+    jira: { label: "Sprint Board", icon: Kanban },
+    github: { label: "PR Gate", icon: GitBranch },
+    figma: { label: "UI Spec", icon: Figma },
+    contentful: { label: "Copy Studio", icon: FileText },
+    db: { label: "DB Studio", icon: Table2 },
+    postman: { label: "API Sandbox", icon: Database },
+    sentry: { label: "Bug Monitor", icon: Activity },
   };
   const crossRoleBanner = ws && activeTool
     ? getCrossRoleToolBanner(activeTool, ws.progress.roleId, ws.roleDef.name)

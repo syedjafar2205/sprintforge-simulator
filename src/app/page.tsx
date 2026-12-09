@@ -1568,12 +1568,12 @@ function LobbyPageContent() {
           </div>
         </div>
 
-        {/* Tier 2: Clean Numbered 3-Step Getting Started Bar */}
-        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3">
+        {/* Tier 2: Highlighted Numbered 3-Step Getting Started Bar */}
+        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--blue)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Mark color="yellow">Start Here (Day 1)</Mark>
-              <span className="text-xs sm:text-sm font-bold text-[var(--ink-2)]">
+              <span className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
                 {needsProjectSelection
                   ? "Pick Project #1 below (or watch Visual Lesson 1 first — 3 mins)"
                   : needsRoleSelection
@@ -1603,26 +1603,27 @@ function LobbyPageContent() {
             <Link
               href="/learn"
               prefetch={false}
-              className="group rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] hover:bg-[var(--yellow)]/30 p-3 no-underline transition-all flex items-center gap-3"
+              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 hover:bg-[var(--yellow)]/45 hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
             >
               <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] font-mono text-xs font-black flex items-center justify-center shrink-0">
                 1
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-extrabold text-[var(--ink)] truncate">
-                  Watch Visual Lesson
+                <p className="text-xs font-extrabold text-[var(--ink)] truncate flex items-center gap-1.5">
+                  <span>Watch Visual Lesson</span>
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--blue)] animate-pulse shrink-0" />
                 </p>
-                <p className="text-[11px] font-medium text-[var(--ink-2)] truncate">
+                <p className="text-[11px] font-semibold text-[var(--ink-2)] truncate">
                   {lobbyProLocked ? "57 SQL visuals free · 3 mins" : "414 interactive visuals · 3 mins"}
                 </p>
               </div>
-              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-3)] group-hover:text-[var(--ink)] shrink-0" />
+              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
             </Link>
 
             <Link
               href="/playground"
               prefetch={false}
-              className="group rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] hover:bg-[var(--acid)]/30 p-3 no-underline transition-all flex items-center gap-3"
+              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] hover:bg-[var(--acid)]/30 hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
             >
               <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] font-mono text-xs font-black flex items-center justify-center shrink-0">
                 2
@@ -1635,13 +1636,13 @@ function LobbyPageContent() {
                   Run Java, Python, JS or SQL
                 </p>
               </div>
-              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-3)] group-hover:text-[var(--ink)] shrink-0" />
+              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
             </Link>
 
             <Link
               href="/workspace"
               prefetch={false}
-              className="group rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] hover:bg-[var(--blue)]/20 p-3 no-underline transition-all flex items-center gap-3"
+              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--blue)]/10 hover:bg-[var(--blue)]/20 hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
             >
               <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--blue)] text-white font-mono text-xs font-black flex items-center justify-center shrink-0">
                 3
@@ -1654,7 +1655,7 @@ function LobbyPageContent() {
                   15-min project fix &amp; submit
                 </p>
               </div>
-              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-3)] group-hover:text-[var(--ink)] shrink-0" />
+              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
             </Link>
           </div>
         </div>
@@ -1809,14 +1810,22 @@ function LobbyPageContent() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-1">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-[var(--ink-3)]">
-                    Up Next (~15 mins)
-                  </span>
-                  <p className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-snug">
+                <Link
+                  href="/workspace"
+                  prefetch={false}
+                  className="group block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 hover:bg-[var(--yellow)]/45 p-3 space-y-1.5 no-underline transition-all shadow-[var(--sh-sm)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink)]">
+                      <span className="h-2 w-2 rounded-full bg-[var(--blue)] animate-pulse" />
+                      Up Next (~15 mins) · Click to Open
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </div>
+                  <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)] leading-snug">
                     {lobbyStats?.todayTitle ?? "Open your workspace to inspect and solve today's ticket."}
                   </p>
-                </div>
+                </Link>
               )}
             </div>
 

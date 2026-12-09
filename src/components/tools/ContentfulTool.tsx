@@ -67,7 +67,7 @@ export function ContentfulTool({
     >
       <div className="bg-[#192532] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-bold text-sm text-[#4B9EFF]">Contentful CMS</span>
+          <span className="font-bold text-sm text-[#4B9EFF]">Copy Studio</span>
           <span className="text-[#8E9AA8]">/</span>
           <select
             value={entryType}

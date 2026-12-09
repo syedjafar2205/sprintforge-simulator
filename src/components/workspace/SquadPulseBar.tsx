@@ -100,19 +100,19 @@ export function SquadPulseBar({
   }
 
   return (
-    <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] space-y-2">
+    <div className="rounded-[var(--r)] border border-[var(--ink)] bg-[var(--surface)] px-3 py-1.5 shadow-[var(--sh-sm)] space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <Mark color={roomSummary.isFull ? "acid" : "yellow"} className="!text-[10px] shrink-0">
             Room #{roomSummary.roomNumber} · {roomSummary.humanSeats}/{roomSummary.maxSeats} Humans
           </Mark>
           <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)] whitespace-nowrap">
-            + {roomSummary.aiSeats} 🤖 AI
+            + {roomSummary.aiSeats} AI
           </span>
-          <span className="text-[11px] font-semibold text-[var(--ink-2)] truncate max-w-[260px] sm:max-w-none">
+          <span className="hidden sm:inline text-[11px] font-semibold text-[var(--ink-2)] truncate max-w-[260px] md:max-w-none">
             {peerHighlight
               ? `✓ ${peerHighlight.teammateName} (${peerHighlight.shortLabel}) shipped ${peerHighlight.completedDays}d`
-              : "🤖 AI teammates ready while classmates drop in"}
+              : "· AI teammates ready"}
           </span>
         </div>
 

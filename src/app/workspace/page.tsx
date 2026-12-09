@@ -166,15 +166,15 @@ function getPrimaryToolForRole(roleId: RoleId): string {
 function getFriendlyToolLabel(roleId: RoleId): string {
   switch (getPrimaryToolForRole(roleId)) {
     case "figma":
-      return "Design Board (Figma)";
+      return "UI Spec";
     case "db":
-      return "Database Studio";
+      return "SQL Lab";
     case "postman":
-      return "API Tester (Postman)";
+      return "API Sandbox";
     case "sentry":
-      return "Health & Error Monitor";
+      return "Bug Monitor";
     default:
-      return "Team Task Board (Jira)";
+      return "Sprint Board";
   }
 }
 
@@ -837,7 +837,7 @@ function StrictRoleDailyWorkspaceContent() {
             {/* Tier 1: Distinct Top Project Header & Navigation Tabs */}
             <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                   <Mark color="surface" className="shrink-0 whitespace-nowrap">
                     {viewMode === "simple"
                       ? `Project ${progress.projectNumber}`
@@ -851,7 +851,7 @@ function StrictRoleDailyWorkspaceContent() {
                   <Mark
                     color={roleDef.color}
                     title={roleDef.name}
-                    className="shrink-0 whitespace-nowrap sm:max-w-[210px] justify-center truncate text-center"
+                    className="max-w-full justify-center truncate text-center"
                   >
                     {viewMode === "simple"
                       ? `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`
@@ -1052,14 +1052,15 @@ function StrictRoleDailyWorkspaceContent() {
                 <Button
                   size="sm"
                   variant={viewTab === "quality" ? "primary" : "default"}
-                  className="w-full justify-center !h-8 text-[11px] sm:text-xs whitespace-nowrap"
+                  className="w-full justify-center !h-8 !px-2 sm:!px-3 text-[11px] sm:text-xs"
                   onClick={() => {
                     setViewTab("quality");
                     router.replace("/workspace?tab=quality", { scroll: false });
                   }}
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  2. Code Audit &amp; CI Gate
+                  <span className="sm:hidden truncate">2. Code Audit</span>
+                  <span className="hidden sm:inline truncate">2. Code Audit &amp; CI Gate</span>
                 </Button>
                 <Button
                   size="sm"

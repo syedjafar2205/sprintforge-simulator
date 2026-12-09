@@ -500,6 +500,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await trackSelect.selectOption("java");
   await expect(page.locator("body")).toContainText("Algo Lab Stage");
   await expect(page.locator("body")).toContainText(/In this lesson/i);
+  await expect(page.locator("body")).not.toContainText("CTE / Window Function");
   const algoDiagram = page.locator("svg[aria-label*='Algorithm visual diagram']");
   const firstAlgoBtn = algoDiagram.locator("[role='button']").first();
   await firstAlgoBtn.hover();
@@ -587,6 +588,17 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
   await expect(page.locator("body")).toContainText(/Create your free student account/i);
+
+  // Logged-out /pricing & /help mobile 390px checks (no phantom 5d Left badge & zero overflow)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pricing");
+  await expect(page.locator("body")).toContainText("5-Day Free Access");
+  await expect(page.locator("body")).not.toContainText("5d Left");
+  await page.goto("/help");
+  const helpOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(helpOverflow).toBe(false);
 });
 
 test("Student email OTP verification registration and password-only login work end-to-end", async ({

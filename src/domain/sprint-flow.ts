@@ -234,7 +234,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
   {
     roleId: "ba",
     stageNumber: 1,
-    toolLabel: "Jira & Business Rules",
+    toolLabel: "Sprint Board & Rules",
     toolHref: "/tools?tool=jira",
     receivesFrom: "Everyday business goal and user problems from the product stakeholders",
     artifactBuilder: (p, d, s) =>
@@ -250,7 +250,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
   {
     roleId: "po",
     stageNumber: 1,
-    toolLabel: "Task Board (Jira)",
+    toolLabel: "Sprint Board",
     toolHref: "/tools?tool=jira",
     receivesFrom: "Business Analyst (Step 1): signed-off business rules & scope boundaries",
     artifactBuilder: (p, _d, s) =>
@@ -282,7 +282,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
   {
     roleId: "ui_ux",
     stageNumber: 2,
-    toolLabel: "Design Board (Figma)",
+    toolLabel: "UI Spec",
     toolHref: "/tools?tool=figma",
     receivesFrom: "Product Owner (Step 2): ticket checklist & user journey",
     artifactBuilder: (p, _d, s) =>
@@ -330,7 +330,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
   {
     roleId: "backend",
     stageNumber: 3,
-    toolLabel: "API Tester & GitHub PR",
+    toolLabel: "API Sandbox & PR Gate",
     toolHref: "/tools?tool=github",
     receivesFrom: "Data Engineer (Step 6) + Solution Designer (Step 5): tables & API blueprint",
     artifactBuilder: (p, _d, s) =>
@@ -346,7 +346,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
   {
     roleId: "frontend",
     stageNumber: 3,
-    toolLabel: "Figma & GitHub PR",
+    toolLabel: "UI Spec & PR Gate",
     toolHref: "/tools?tool=github",
     receivesFrom: "UI/UX (Step 4) + Backend (Step 7): design screens & live server APIs",
     artifactBuilder: (p, _d, s) =>
@@ -378,7 +378,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
   {
     roleId: "manual_qa",
     stageNumber: 4,
-    toolLabel: "API Tester & Bug Board",
+    toolLabel: "API Sandbox & Bug Board",
     toolHref: "/tools?tool=postman",
     receivesFrom: "Frontend, Backend & Security (Steps 7–9): working staging build",
     artifactBuilder: (p, _d, s) =>
@@ -446,13 +446,13 @@ const FLOW_ORDER: FlowRoleSpec[] = [
     toolHref: "/tools?tool=sentry",
     receivesFrom: "DevOps (Step 13): live running website & health URL",
     artifactBuilder: (p, _d, s) =>
-      `24/7 health monitoring, live crash logs (Sentry), and step-by-step recovery guide for ${p} Sprint ${s}.`,
+      `24/7 health monitoring, live bug traces (Bug Monitor), and step-by-step recovery guide for ${p} Sprint ${s}.`,
     handsOffTo: "Product Owner & Business Analyst (Step 1) with real user insights for the next Sprint!",
     riskIfSkipped: "Server crashes sit unnoticed for hours until angry users flood support.",
     diagramNodes: ["Health Check 200", "Watch Live Errors", "Fix & Improve"],
     exampleBuilder: () => ({
       label: "Live Support Check Steps",
-      snippet: `Step 1: Verify /api/health says 200 OK.\nStep 2: Watch Sentry errors—if crashes jump, roll back cleanly and trace the exact line.`,
+      snippet: `Step 1: Verify /api/health says 200 OK.\nStep 2: Watch Bug Monitor — if crashes jump, roll back cleanly and trace the exact line.`,
     }),
   },
 ];

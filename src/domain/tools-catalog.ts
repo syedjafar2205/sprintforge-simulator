@@ -34,9 +34,9 @@ export const TOOL_GUIDES: Record<
   { name: string; whyWeUse: string; howToUse: string[]; demoLabel: string }
 > = {
   jira: {
-    name: "Jira Task Board · Shared Work Queue",
+    name: "Sprint Board · Shared Work Queue",
     whyWeUse:
-      "In real companies, everyone uses Jira as the shared whiteboard—showing what to build, the exact rules to check off, and who is blocked.",
+      "In real companies, everyone uses the Sprint Board as a shared whiteboard—showing what to build, the exact rules to check off, and who is blocked.",
     howToUse: [
       "1. Switch between Active Sprint and Backlog cards, or create a new task.",
       "2. Tick off each checklist rule (Acceptance Criteria) as you finish it.",
@@ -45,9 +45,9 @@ export const TOOL_GUIDES: Record<
     demoLabel: "Try Example: Tick Checklist & Move Card",
   },
   github: {
-    name: "GitHub Pull Requests · Code Review & Checks",
+    name: "PR Gate · Code Review & Checks",
     whyWeUse:
-      "Before new code goes live to real users, teammates inspect changes line-by-line on GitHub and automatic tests verify nothing broke.",
+      "Before new code goes live to real users, teammates inspect changes line-by-line in the PR Gate and automatic checks verify nothing broke.",
     howToUse: [
       "1. Click through the changed files and leave a helpful review comment on any buggy line.",
       "2. Check the automated test logs (Typecheck, Unit Tests, Lint) to make sure everything is green.",
@@ -56,7 +56,7 @@ export const TOOL_GUIDES: Record<
     demoLabel: "Try Example: Read Diff & Approve Code",
   },
   figma: {
-    name: "Figma Design Inspector · Screen Layouts",
+    name: "UI Spec · Screen Layouts",
     whyWeUse:
       "Designers build the blueprint screens first (Phone 360px, Tablet 768px, Desktop 1280px, plus Loading & Error views) so developers match exact spacing and colors.",
     howToUse: [
@@ -67,7 +67,7 @@ export const TOOL_GUIDES: Record<
     demoLabel: "Try Example: Check Phone Screen & Error Alert",
   },
   contentful: {
-    name: "Contentful Copy Editor · App Headlines & Text",
+    name: "Copy Studio · App Headlines & Text",
     whyWeUse:
       "Teams keep headlines, offers, and local translations (English/Hindi) here so Product/BA writers update wording safely without waiting for developers.",
     howToUse: [
@@ -78,7 +78,7 @@ export const TOOL_GUIDES: Record<
     demoLabel: "Try Example: Switch Language & Publish",
   },
   db: {
-    name: "SQL Database Studio · PostgreSQL Tables",
+    name: "SQL Lab · PostgreSQL Tables",
     whyWeUse:
       "All user orders, products, and money records live safely inside database tables—engineers run SQL queries and add Indexes so searches stay fast (<2ms).",
     howToUse: [
@@ -89,9 +89,9 @@ export const TOOL_GUIDES: Record<
     demoLabel: "Try Example: Run Fast Indexed Query",
   },
   postman: {
-    name: "Postman API Tester · Send Test Requests",
+    name: "API Sandbox · Send Test Requests",
     whyWeUse:
-      "Developers and QA testers use Postman to test backend URLs directly—checking both normal requests (200 OK) and bad/empty inputs (400 Bad Request).",
+      "Developers and QA testers use the API Sandbox to test backend URLs directly—checking both normal requests (200 OK) and bad/empty inputs (400 Bad Request).",
     howToUse: [
       "1. Pick a saved URL endpoint or type your method (`GET` / `POST`) and route.",
       "2. Edit JSON inputs (for example try `{ qty: 0 }` to test error protection!).",
@@ -100,9 +100,9 @@ export const TOOL_GUIDES: Record<
     demoLabel: "Try Example: Test Bad Input Protection (400)",
   },
   sentry: {
-    name: "Sentry Bug Monitor · Live Error Alerts",
+    name: "Bug Monitor · Live Error Alerts",
     whyWeUse:
-      "After an app launches, Sentry watches 24/7 for hidden user crashes—showing the exact broken file, line number, and steps the user clicked right before crashing.",
+      "After an app launches, Bug Monitor watches 24/7 for hidden user crashes—showing the exact broken file, line number, and steps the user clicked right before crashing.",
     howToUse: [
       "1. Click an active alert to read the exact file & line where the app crashed.",
       "2. Check the user context (phone/desktop, slow Wi-Fi breadcrumbs, release version).",

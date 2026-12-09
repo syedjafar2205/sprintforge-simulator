@@ -26,10 +26,10 @@ export function PublicPageChrome({
     <div className="min-h-screen flex flex-col bg-[var(--paper)] text-[var(--ink)]">
       {/* Shared RoleLoop Sticky Navigation */}
       <header className="sticky top-0 z-40 border-b border-[var(--line-soft)] bg-[var(--paper)]/92 backdrop-blur-md">
-        <div className="mx-auto max-w-[1220px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
+        <div className="mx-auto max-w-[1220px] px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <Link href="/" aria-label="RoleLoop Home" className="shrink-0">
-              <RoleLoopBrand size={30} />
+              <RoleLoopBrand size={26} />
             </Link>
 
             <nav
@@ -55,17 +55,18 @@ export function PublicPageChrome({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               href="/"
-              className="btn press !h-9 !px-3.5 text-xs font-bold inline-flex items-center gap-1.5 no-underline !rounded-full"
+              aria-label="Back to Home"
+              className="btn press !h-9 !px-2.5 sm:!px-3.5 text-xs font-bold inline-flex items-center gap-1.5 no-underline !rounded-full"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Home
+              <span className="hidden sm:inline">Home</span>
             </Link>
             <Link
               href="/?login=required"
-              className="btn btn-primary press !h-9 !px-4 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline !rounded-full"
+              className="btn btn-primary press !h-9 !px-3 sm:!px-4 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline !rounded-full whitespace-nowrap"
             >
               Sign In
               <ArrowRight className="h-3.5 w-3.5" />
@@ -75,8 +76,8 @@ export function PublicPageChrome({
         </div>
       </header>
 
-      {/* Mobile Nav Pill Bar */}
-      <div className="lg:hidden border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-4 py-2 overflow-x-auto">
+      {/* Mobile Nav Pill Bar (clean horizontal swipe without visible scrollbar chrome) */}
+      <div className="lg:hidden border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex items-center gap-2 w-max">
           {NAV_LINKS.map((item) => {
             const active = activePath === item.href;

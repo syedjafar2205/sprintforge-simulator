@@ -62,6 +62,8 @@ export default function PricingPage() {
               router.replace("/onboarding");
               return;
             }
+          } else if (authData && !authData.authenticated) {
+            setUser(null);
           }
           if (d) setPricingCtx(d);
         }

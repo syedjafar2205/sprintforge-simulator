@@ -35,7 +35,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Process Mapping (BPMN / Swimlane Flows)",
       "Edge-Case & Validation Rule Writing",
     ],
-    toolsUsed: ["Jira / Confluence", "SQL Explorer", "Whimsical / Draw.io"],
+    toolsUsed: ["Sprint Board & Spec Notes", "SQL Lab", "Architecture Flowcharts"],
     interviewFocus: [
       "Walk through how you broke a vague client request into concrete requirements & edge cases.",
       "Write a SQL query to validate why weekly conversion dropped after a checkout change.",
@@ -64,7 +64,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Funnel Telemetry & Experimentation Metrics",
       "Cross-Functional Trade-Off Communication",
     ],
-    toolsUsed: ["Jira Backlog", "Mixpanel / Amplitude", "Figma Reviews"],
+    toolsUsed: ["Sprint Board Backlog", "Funnel Analytics", "UI Spec Reviews"],
     interviewFocus: [
       "What metric defines success for a checkout coupon feature, and what guardrail metrics watch for abuse?",
       "Design a prioritization decision when capacity only fits 2 out of 5 urgent requests.",
@@ -93,7 +93,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Interactive Prototypes & Micro-Copy",
       "Empty, Skeleton, Offline & Error State Design",
     ],
-    toolsUsed: ["Figma Wireframes", "Design Tokens Inspector", "Browser Responsive Mode"],
+    toolsUsed: ["UI Spec Wireframes", "Design Tokens Inspector", "Browser Responsive Mode"],
     interviewFocus: [
       "Critique a slow mobile checkout screen and redesign it to prevent double submissions.",
       "How do you hand off design tokens and error states cleanly to Frontend engineers?",
@@ -122,7 +122,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Caching, Queues, Idempotency & CAP Trade-offs",
       "Database Sharding, Replication & Failure Modes",
     ],
-    toolsUsed: ["OpenAPI / Swagger", "Postman Collections", "Sequence & C4 Diagrams"],
+    toolsUsed: ["OpenAPI / Swagger", "API Sandbox Collections", "Sequence & C4 Diagrams"],
     interviewFocus: [
       "Design a flash-sale checkout API that prevents overselling and duplicate charges under 5k RPS.",
       "When would you choose cursor pagination over OFFSET, and async queues over synchronous REST?",
@@ -151,7 +151,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Risk Management & Release Coordination",
       "Psychological Safety & Retro Facilitation",
     ],
-    toolsUsed: ["Jira Sprint Board", "Standup & Blocker Tracker", "GitHub Insights"],
+    toolsUsed: ["Sprint Board", "Standup & Blocker Tracker", "PR Gate Metrics"],
     interviewFocus: [
       "QA is blocked on Day 4 of a 5-day sprint because Backend PRs aren't merged—how do you intervene?",
       "What is the difference between Velocity and Throughput, and how can teams game story points?",
@@ -180,7 +180,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Web Performance (Bundle Splitting, CLS/INP) & A11y",
       "Client Security (XSS/CSRF), Testing & Git Workflows",
     ],
-    toolsUsed: ["React / Next.js / TypeScript", "Browser DevTools", "GitHub PRs & Playwright"],
+    toolsUsed: ["React / Next.js / TypeScript", "Browser DevTools", "PR Gate & Playwright"],
     interviewFocus: [
       "Explain React reconciliation, stale closure bugs in `useEffect`, and debounced search race conditions.",
       "How do you eliminate layout shifts and slash a bloated 300kB route bundle cleanly?",
@@ -209,7 +209,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Auth (JWT/Sessions/RBAC), Rate Limiting & Idempotency",
       "Clean Layered Architecture, Testing & Observability",
     ],
-    toolsUsed: ["Java/Python/Node IDE", "Postman / Swagger", "GitHub PR Review & SQL Sandbox"],
+    toolsUsed: ["Java/Python/Node IDE", "API Sandbox / Swagger", "PR Gate & SQL Lab"],
     interviewFocus: [
       "How do you prevent double-spending or overselling when 500 concurrent requests hit `/checkout`?",
       "Design an idempotent webhook processor and retry/DLQ mechanism at ₹0 extra infrastructure failure.",
@@ -267,7 +267,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Secure Coding Review & Dependency / Secret Scanning",
       "Rate Limiting, Input Validation & Security Headers (CSP)",
     ],
-    toolsUsed: ["Code Security Audit", "Postman Tamper Checks", "Sentry & Auth Logs"],
+    toolsUsed: ["Code Security Audit", "API Sandbox Tamper Checks", "Bug Monitor & Auth Logs"],
     interviewFocus: [
       "Spot IDOR, SQL injection, and leaked secrets in a real pull request diff.",
       "Contrast XSS vs CSRF and explain which cookie flags & headers stop each.",
@@ -293,10 +293,10 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
     mustLearnSkills: [
       "Boundary Value Analysis & Equivalence Partitioning",
       "Browser DevTools (Network Throttling, Console, Responsive)",
-      "API Testing with Postman / Status Code Verification",
+      "API Testing with API Sandbox / Status Code Verification",
       "Crisp Reproducible Bug Reporting & Risk Triage",
     ],
-    toolsUsed: ["Browser DevTools", "Postman API Checks", "Jira Bug Workflow"],
+    toolsUsed: ["Browser DevTools", "API Sandbox Checks", "Sprint Board Defect Flow"],
     interviewFocus: [
       "Give 10 edge-case test scenarios for a promo-code & UPI checkout page beyond happy path.",
       "How do you report a flaky race condition bug so Backend engineers can reproduce it in 5 minutes?",
@@ -309,7 +309,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
   auto_qa: {
     roleId: "auto_qa",
     stageGroup: "4. Security & Quality",
-    headline: "Turns critical user journeys into fast, zero-flake automated tests running on every GitHub commit.",
+    headline: "Turns critical user journeys into fast, zero-flake automated tests running on every CI commit.",
     dayToDay: [
       "Build Playwright end-to-end and Vitest API/unit suites asserting visible accessibility states and real network calls.",
       "Design deterministic test data factories cleanly so parallel CI jobs never collide.",
@@ -325,7 +325,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Flakiness Elimination, Mocking vs Real DB Tests",
       "CI/CD Test Sharding & Trace Artifact Debugging",
     ],
-    toolsUsed: ["Playwright E2E", "Vitest / Pytest", "GitHub Actions CI"],
+    toolsUsed: ["Playwright E2E", "Vitest / Pytest", "CI Gate Pipeline"],
     interviewFocus: [
       "Why are `getByRole` / `getByLabel` locators vastly more reliable than XPath/CSS selectors?",
       "A test passes locally 100% but fails 20% in CI—list your systematic debugging checklist.",
@@ -354,7 +354,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Quality Metrics (Escaped Defects, Flake Rate, MTTR)",
       "Cross-Team Stakeholder Sign-Off Communication",
     ],
-    toolsUsed: ["QA Sign-Off Board", "GitHub CI Reports", "Jira Defect Dashboards"],
+    toolsUsed: ["QA Sign-Off Board", "CI Gate Reports", "Sprint Defect Dashboards"],
     interviewFocus: [
       "Two hours before release you find a P1 bug affecting 5% of users—walk through your Go/No-Go framework.",
       "How do you reduce manual regression time without increasing production escaped defects?",
@@ -380,10 +380,10 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
     mustLearnSkills: [
       "Linux Internals, Networking (DNS/TLS/Nginx) & Bash",
       "Docker Multi-Stage Builds & Kubernetes Readiness",
-      "CI/CD Pipelines (GitHub Actions) & Env Secrets",
+      "CI/CD Pipelines & Env Secrets",
       "Zero-Downtime Rollouts (Blue/Green, Canary) & IaC",
     ],
-    toolsUsed: ["GitHub Actions CI", "Docker & Linux CLI", "Nginx / Container Host"],
+    toolsUsed: ["CI Gate Pipeline", "Docker & Linux CLI", "Nginx / Container Host"],
     interviewFocus: [
       "Walk step-by-step through what happens when a container receives `SIGTERM` during rolling deploy.",
       "Design a zero-downtime deployment pipeline with automated healthcheck rollback.",
@@ -412,7 +412,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Linux / DB / Network Troubleshooting Under Pressure",
       "Incident Response & Blameless Postmortems",
     ],
-    toolsUsed: ["Sentry Telemetry", "Healthcheck & Log Stream", "Runbook & Rollback Console"],
+    toolsUsed: ["Bug Monitor Telemetry", "Healthcheck & Log Stream", "Runbook & Rollback Console"],
     interviewFocus: [
       "5xx errors suddenly spike to 12% right after Friday deploy—walk through your exact first 5 minutes.",
       "Why are averages misleading compared to P95/P99 latency and error budgets?",

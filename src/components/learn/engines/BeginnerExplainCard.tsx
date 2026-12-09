@@ -12,7 +12,7 @@ interface GlossaryRule {
 const BEGINNER_GLOSSARY: GlossaryRule[] = [
   {
     term: "Variable",
-    pattern: /\b(variable|variables|label|box|let |const )\b/i,
+    pattern: /\b(variable|variables)\b|\b(let|const)\s+[a-zA-Z_]/i,
     meaning: "A named storage box (e.g. `price = 200`) so your program remembers values and reuses them later.",
   },
   {
@@ -47,17 +47,17 @@ const BEGINNER_GLOSSARY: GlossaryRule[] = [
   },
   {
     term: "SQL Table & JOIN",
-    pattern: /\b(join|foreign key|primary key|postgres|table|select |where )\b/i,
+    pattern: /\b(inner\s+join|left\s+join|right\s+join|full\s+join|foreign\s+key|primary\s+key|postgresql?|sql\s+table)\b|\b(SELECT\s+[\w*,]+\s+FROM|JOIN\s+\w+\s+ON)\b/i,
     meaning: "Like matching two Excel sheets side by side (e.g., Orders + Products) using a shared ID column.",
   },
   {
     term: "Index / B-Tree",
-    pattern: /\b(index|b-?tree|seq scan|explain)\b/i,
+    pattern: /\b(b-?tree|seq scan|explain\s+analyze|database\s+index|create\s+index)\b/i,
     meaning: "Like an A-Z index at the back of a textbook: lets the database jump straight to a row in ~1ms instead of scanning every page.",
   },
   {
     term: "CTE / Window Function",
-    pattern: /\b(cte|with |window|over\(|partition)\b/i,
+    pattern: /\b(ctes?|window\s+functions?|over\s*\(|partition\s+by)\b|\bWITH\s+[a-zA-Z_][a-zA-Z0-9_]*\s+AS\s*\(/,
     meaning: "`WITH` saves a neat step-by-step sub-table; `OVER()` calculates ranks or totals without hiding individual rows.",
   },
   {

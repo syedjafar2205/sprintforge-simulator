@@ -443,8 +443,8 @@ function CompanyToolsContent() {
             </h1>
             <p className="text-sm font-medium text-[#2b2a27] leading-relaxed">
               Your 5-day Free Starter trial includes Project 1 Workspace and the Basic Browser IDE.
-              Upgrade to RoleLoop Pro (₹199/mo) for full interactive access to Jira Demo, GitHub
-              PRs, Figma Inspector, Contentful, SQL Database Studio, Postman API Tester, and Sentry.
+              Upgrade to RoleLoop Pro (₹199/mo) for full interactive access to Sprint Board,
+              PR Gate, UI Spec, Copy Studio, SQL Lab, API Sandbox, and Bug Monitor.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link href="/pricing?upgrade=pro" className="btn btn-primary press text-xs font-extrabold no-underline">

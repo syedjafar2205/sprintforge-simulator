@@ -12,6 +12,8 @@ import { StudentAuthCard } from "../../src/components/auth/StudentAuthCard";
 import { SqlCanvasEngine } from "../../src/components/learn/engines/SqlCanvasEngine";
 import { AlgoCanvasEngine } from "../../src/components/learn/engines/AlgoCanvasEngine";
 import { SystemDesignCanvasEngine } from "../../src/components/learn/engines/SystemDesignCanvasEngine";
+import { BeginnerExplainCard } from "../../src/components/learn/engines/BeginnerExplainCard";
+import { getUserPlanStatus } from "../../src/domain/plans";
 import { SQL_VISUAL_TRACK } from "../../src/domain/visual-syllabus/sql";
 import { ALGO_VISUAL_TRACK } from "../../src/domain/visual-syllabus/algo";
 import { SYSDESIGN_VISUAL_TRACK } from "../../src/domain/visual-syllabus/sysdesign";
@@ -309,5 +311,41 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(sdHtml).toContain("STEP 1 /");
     expect(sdHtml).toContain("What changed");
     expect(sdHtml).not.toContain("Hover or tap any server");
+
+    // Logged-out /pricing must render Start Day 1 Free & 5-Day Free Access, NOT 5d Left or Continue Project 1 Trial
+    const loggedOutPricingHtml = renderToStaticMarkup(
+      React.createElement(PricingPlansSection, {
+        currentUser: null,
+        planStatus: getUserPlanStatus(null),
+      })
+    );
+    expect(loggedOutPricingHtml).toContain("5-Day Free Access");
+    expect(loggedOutPricingHtml).toContain("Start Day 1 Free");
+    expect(loggedOutPricingHtml).not.toContain("5d Left");
+    expect(loggedOutPricingHtml).not.toContain("Continue Project 1 Trial");
+
+    // BeginnerExplainCard on Java Lesson 1 with plain English "with" must NOT trigger SQL CTE / Window Function
+    const javaExplainHtml = renderToStaticMarkup(
+      React.createElement(BeginnerExplainCard, {
+        searchSource: "Variables store values with a fixed kind like int count = 5; String name = \"Aarav\";",
+      })
+    );
+    expect(javaExplainHtml).toContain("Variable");
+    expect(javaExplainHtml).not.toContain("CTE / Window Function");
+
+    // Dark-mode Need Help? text stays #111 & header wordmark hides cleanly on mobile xs
+    const appShellRaw = fs.readFileSync(
+      path.join(process.cwd(), "src/components/roleloop/AppShell.tsx"),
+      "utf8"
+    );
+    expect(appShellRaw).toContain("text-[#111]\">Need Help?");
+    expect(appShellRaw).toContain("hideWordmarkOnXs");
+
+    const publicChromeRaw = fs.readFileSync(
+      path.join(process.cwd(), "src/components/landing/PublicPageChrome.tsx"),
+      "utf8"
+    );
+    expect(publicChromeRaw).toContain("hidden sm:inline\">Home");
+    expect(publicChromeRaw).toContain("[scrollbar-width:none]");
   });
 });

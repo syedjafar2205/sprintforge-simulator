@@ -143,10 +143,16 @@ export function extractMatchingTerms(
   text: string,
   maxItems = 4
 ): PlainEnglishTerm[] {
-  const lower = text.toLowerCase();
   const hits: PlainEnglishTerm[] = [];
   for (const entry of PLAIN_ENGLISH_GLOSSARY) {
-    if (entry.matchWords.some((w) => lower.includes(w))) {
+    const matched = entry.matchWords.some((w) => {
+      const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = /^[a-z0-9_/\-\s]+$/i.test(w)
+        ? new RegExp(`\\b${escaped}\\b`, "i")
+        : new RegExp(escaped, "i");
+      return re.test(text);
+    });
+    if (matched) {
       hits.push(entry);
       if (hits.length >= maxItems) break;
     }

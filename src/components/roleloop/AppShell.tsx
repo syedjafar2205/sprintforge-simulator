@@ -663,7 +663,7 @@ export function AppShell({
               <span className="rl-help-dot-ring absolute inset-0 rounded-full bg-emerald-600" />
               <span className="rl-help-dot relative h-2.5 w-2.5 rounded-full bg-emerald-600" />
             </span>
-            <span className="truncate text-[13px] font-black text-[var(--ink)]">Need Help?</span>
+            <span className="truncate text-[13px] font-black text-[#111]">Need Help?</span>
           </span>
           <span className="shrink-0 rounded-md border border-[var(--ink)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
             Contact
@@ -707,9 +707,9 @@ export function AppShell({
         )}
         {/* Sticky Responsive Header (56px single row across Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-2.5 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
         >
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -744,7 +744,7 @@ export function AppShell({
               <RoleLoopBrand
                 size={26}
                 compact={false}
-                hideWordmarkOnXs={Boolean(headerRight)}
+                hideWordmarkOnXs
               />
             </Link>
             {activeRoleLabel && (

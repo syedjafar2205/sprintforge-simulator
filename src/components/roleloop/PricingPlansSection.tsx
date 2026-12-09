@@ -76,20 +76,23 @@ export function PricingPlansSection({
   const isSignedInStudent = Boolean(currentUser && currentUser.userType === "student");
   const isDemoPreview = Boolean(effectiveStatus?.tier === "demo");
   const isProActive = Boolean(
-    effectiveStatus &&
+    (isSignedInStudent || isDemoPreview) &&
+      effectiveStatus &&
       effectiveStatus.tier === "pro" &&
       effectiveStatus.hasProAccess
   );
   const isTrialActive = Boolean(
-    effectiveStatus &&
+    isSignedInStudent &&
+      effectiveStatus &&
       effectiveStatus.tier === "free_trial" &&
       !effectiveStatus.planSelectionPending &&
       !effectiveStatus.trialExpired
   );
-  const isTrialExpired = Boolean(effectiveStatus?.trialExpired);
-  const isIpExceeded = Boolean(effectiveStatus?.ipTrialExceeded);
+  const isTrialExpired = Boolean(isSignedInStudent && effectiveStatus?.trialExpired);
+  const isIpExceeded = Boolean(isSignedInStudent && effectiveStatus?.ipTrialExceeded);
   const freeTrialDisallowed = Boolean(
-    effectiveStatus &&
+    isSignedInStudent &&
+      effectiveStatus &&
       (effectiveStatus.freeTrialUsed ||
         effectiveStatus.trialExpired ||
         effectiveStatus.ipTrialExceeded ||

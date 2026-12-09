@@ -62,7 +62,6 @@ function LobbyPageContent() {
     | null
     | "institute_login"
     | "institute_apply"
-    | "demo"
     | "nav"
   >(null);
 
@@ -83,10 +82,7 @@ function LobbyPageContent() {
     instEmail?: string;
   }>({});
 
-  // Student email / Demo preview fields
   const [studentEmail, setStudentEmail] = useState("");
-  const [showDemoOptions, setShowDemoOptions] = useState(false);
-  const [demoPassword, setDemoPassword] = useState("");
 
   // Institute Login / Campus Pilot Application fields
   const [instTab, setInstTab] = useState<"login" | "apply">("login");
@@ -476,7 +472,6 @@ function LobbyPageContent() {
     }
     await loadGroups();
     setAuthModalOpen(false);
-    setShowDemoOptions(false);
     setCurrentUser(user);
   }
 
@@ -606,57 +601,7 @@ function LobbyPageContent() {
     }
   }
 
-  async function handleDemoStudent() {
-    if (authBusy) return;
-    setAuthError(null);
-    if (!demoPassword.trim()) {
-      setAuthError("Enter the Demo Password before starting Interactive Demo.");
-      return;
-    }
-    const enteredPassword = demoPassword;
-    setAuthBusy("demo");
-    try {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify({ action: "demo_login", password: enteredPassword }),
-      });
-      const data = (await res.json()) as { user?: User; error?: string };
-      if (!res.ok || !data.user) {
-        setAuthError(data.error ?? "Demo login failed");
-        setDemoPassword("");
-        setAuthBusy(null);
-        return;
-      }
-      setDemoPassword("");
-      localStorage.setItem("roleloop_user", JSON.stringify(data.user));
-      localStorage.setItem("roleloop_last_active", String(Date.now()));
-      window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
-      if (typeof window !== "undefined" && window.location.search.includes("login=")) {
-        window.history.replaceState(null, "", "/");
-      }
-      const loginPlan = getUserPlanStatus(data.user);
-      if (loginPlan.planSelectionPending || loginPlan.trialExpired) {
-        router.push("/pricing?onboarding=1");
-        setAuthBusy(null);
-        return;
-      }
-      await loadGroups();
-      router.refresh();
-      setAuthModalOpen(false);
-      setShowDemoOptions(false);
-      setCurrentUser(data.user);
-      setAuthBusy(null);
-    } catch {
-      setAuthError("Could not start demo session. Please retry.");
-      setDemoPassword("");
-      setAuthBusy(null);
-    }
-  }
-
   async function handleSignOut() {
-    setDemoPassword("");
     localStorage.removeItem("roleloop_user");
     localStorage.removeItem("roleloop_last_active");
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
@@ -671,7 +616,6 @@ function LobbyPageContent() {
       // ignore network error while logging out
     }
     setAuthModalOpen(false);
-    setShowDemoOptions(false);
     setCurrentUser(null);
     router.refresh();
   }
@@ -837,24 +781,19 @@ function LobbyPageContent() {
 
   function closeAuthModal() {
     setAuthModalOpen(false);
-    setShowDemoOptions(false);
-    setDemoPassword("");
     setAuthError(null);
   }
 
   function handleOpenAuthModal(opts?: OpenAuthModalOptions) {
     setAuthError(null);
     setForgotMode("none");
-    setDemoPassword("");
     if (opts?.portal === "institute") {
       setPortalMode("institute");
       setInstTab(opts.instituteTab ?? "login");
-      setShowDemoOptions(false);
     } else {
       setPortalMode("student");
       const nextStudentTab = opts?.studentTab ?? "login";
       setStudentAuthTab(nextStudentTab);
-      setShowDemoOptions(Boolean(opts?.openDemo));
     }
     setAuthModalOpen(true);
   }
@@ -1090,54 +1029,6 @@ function LobbyPageContent() {
                           )
                         }
                       />
-
-                      <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDemoPassword("");
-                            setShowDemoOptions((v) => !v);
-                          }}
-                          className="text-xs font-bold text-[var(--ink-2)] underline"
-                        >
-                          {showDemoOptions
-                            ? "Hide Evaluator Demo"
-                            : "Evaluator / Admin Demo →"}
-                        </button>
-                        {showDemoOptions && (
-                          <div className="space-y-1.5 pt-1">
-                            <div className="space-y-1">
-                              <Label htmlFor="demo-access-password">Demo Password</Label>
-                              <Input
-                                id="demo-access-password"
-                                name="roleloop_demo_access_code"
-                                autoComplete="new-password"
-                                type="password"
-                                placeholder="Enter demo password"
-                                value={demoPassword}
-                                onChange={(e) => setDemoPassword(e.target.value)}
-                              />
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="accent"
-                              accentColor="acid"
-                              disabled={Boolean(authBusy)}
-                              onClick={() => void handleDemoStudent()}
-                              className="w-full"
-                            >
-                              {authBusy === "demo" ? (
-                                <>
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  Starting Interactive Demo...
-                                </>
-                              ) : (
-                                "Launch Interactive Demo (All 14 Roles + Next Day)"
-                              )}
-                            </Button>
-                          </div>
-                        )}
-                      </div>
                     </div>
                   ) : (
                 <Card className="p-4 sm:p-5 bg-[var(--surface)] space-y-3">
@@ -1472,7 +1363,6 @@ function LobbyPageContent() {
   const needsRoleSelection = currentUser.roleSelected === false && !assignedInfo;
   const hasAssignedRole = !needsRoleSelection && Boolean(assignedInfo || activeDailyRole);
   const showSquadSwitcher =
-    Boolean(currentUser.isSandboxTester) ||
     Boolean(activeDailyRole?.canChooseRole) ||
     !hasAssignedRole;
   const assignedRoleDef = needsRoleSelection

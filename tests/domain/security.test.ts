@@ -40,6 +40,7 @@ import {
   getPortfolioByUsername,
   loginInstitute,
   loginStudent,
+  registerStudent,
   resetStoreForTests,
 } from "../../src/repositories/store";
 
@@ -201,16 +202,25 @@ describe("Application security hardening", () => {
   });
 
   it("enforces cross-tenant group and subtask isolation against IDOR", () => {
+    const reg = registerStudent({
+      name: "IDOR Check Student",
+      email: "idor.check@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "idor_check",
+    });
+    const sid = reg.user.id;
+
     // Member can access their own squad and open squads
     expect(
       canSessionAccessGroupTarget(
-        { id: "u-fe-1", type: "student" },
+        { id: sid, type: "student" },
         { groupId: "group-alpha" }
       )
     ).toBe(true);
     expect(
       canSessionAccessGroupTarget(
-        { id: "u-fe-1", type: "student" },
+        { id: sid, type: "student" },
         { groupId: "group-open-1" }
       )
     ).toBe(true);
@@ -226,13 +236,13 @@ describe("Application security hardening", () => {
     // Non-existent squad or subtask fails closed
     expect(
       canSessionAccessGroupTarget(
-        { id: "u-fe-1", type: "student" },
+        { id: sid, type: "student" },
         { groupId: "non-existent-inst-squad" }
       )
     ).toBe(false);
     expect(
       canSessionAccessGroupTarget(
-        { id: "u-fe-1", type: "student" },
+        { id: sid, type: "student" },
         { subtaskId: "non-existent-subtask" }
       )
     ).toBe(false);
@@ -247,7 +257,7 @@ describe("Application security hardening", () => {
 
   it("enforces 5-minute default idle session TTL and strips PII from public portfolios", () => {
     expect(DEFAULT_SESSION_TTL_MS).toBe(5 * 60 * 1000);
-    const portfolio = getPortfolioByUsername("aarav_fe");
+    const portfolio = getPortfolioByUsername("priya_strict");
     expect(portfolio).not.toBeNull();
     expect(portfolio?.user.email).toBe("");
     expect(portfolio?.user.passwordHash).toBeUndefined();
@@ -270,9 +280,16 @@ describe("Application security hardening", () => {
     );
   });
 
-  it("prevents claiming pre-seeded student or institute accounts via arbitrary passwords and detects HTTPS accurately", () => {
+  it("prevents claiming passwordless imported student or institute accounts via arbitrary passwords and detects HTTPS accurately", () => {
     resetStoreForTests();
-    expect(() => loginStudent("aarav@student.edu", "attackerPass99")).toThrow(
+    const oauthStudent = registerStudent({
+      name: "No Password Student",
+      email: "nopass@vit.ac.in",
+      institutionCode: "VIT-2026",
+      githubUsername: "nopass_student",
+    });
+    expect(oauthStudent.user.passwordHash).toBeUndefined();
+    expect(() => loginStudent("nopass@vit.ac.in", "attackerPass99")).toThrow(
       /not yet set/i
     );
     expect(() =>

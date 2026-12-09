@@ -57,8 +57,15 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
   });
 
   it("records mock interview scores and exposes them on the student portfolio", () => {
+    const { user } = registerStudent({
+      name: "Mock Student",
+      email: "mock.student@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "mock_student",
+    });
     saveMockInterviewScore({
-      userId: "u-fe-1",
+      userId: user.id,
       projectNumber: 1,
       sprintNumber: 1,
       roleId: "frontend",
@@ -67,16 +74,23 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
       feedback: ["Q1: Strong technical answer."],
     });
 
-    const portfolio = getPortfolioByUsername("aarav_fe");
+    const portfolio = getPortfolioByUsername("mock_student");
     expect(portfolio).not.toBeNull();
     expect(portfolio?.interviewAverageScore).toBe(100);
     expect(portfolio?.interviewScores.length).toBe(1);
   });
 
   it("records recruiter interview requests and notifies student & institution", () => {
+    const { user } = registerStudent({
+      name: "Recruit Student",
+      email: "recruit.student@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "recruit_student",
+    });
     const res = createInterviewRequest({
       institutionCode: "VIT-2026",
-      studentUsername: "aarav_fe",
+      studentUsername: user.githubUsername,
       recruiterName: "Neha HR",
       recruiterEmail: "neha@roleloop.in",
       companyName: "ShopFast Talent",
@@ -87,7 +101,7 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
     const instRequests = listInterviewRequestsForInstitution("inst-vit");
     expect(instRequests.length).toBe(1);
 
-    const studentNotifs = listNotifications("u-fe-1");
+    const studentNotifs = listNotifications(user.id);
     expect(studentNotifs.some((n) => n.title.includes("ShopFast Talent"))).toBe(true);
 
     const updatedReq = updateInterviewRequestStatus({
@@ -99,6 +113,13 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
   });
 
   it("shares multiplayer squad chat channels across squad members", () => {
+    const lead = registerStudent({
+      name: "Lead Peer",
+      email: "lead.peer@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "lead_peer",
+    });
     const peer = registerStudent({
       name: "Priya Peer",
       email: "priya.peer@vit.ac.in",
@@ -106,7 +127,7 @@ describe("Persisted workspace, tools, interviews, recruiter & code assertions", 
       password: "Password99",
       githubUsername: "priya_peer",
     });
-    const gFe = getPrimaryGroupIdForStudent("u-fe-1");
+    const gFe = getPrimaryGroupIdForStudent(lead.user.id);
     const gBe = getPrimaryGroupIdForStudent(peer.user.id);
     expect(gFe).toBe(gBe);
 

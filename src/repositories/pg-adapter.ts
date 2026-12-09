@@ -295,11 +295,11 @@ async function ensureTables(pool: Pool): Promise<void> {
       );
       await applyOneTimeDbEpochReset(pool);
       await backfillScopedLookupColumns(pool);
-      // Non-destructive cleanup of retired second demo account (keeps all real student rows)
+      // Non-destructive cleanup of retired demo accounts (keeps all real student rows)
       await Promise.all([
-        pool.query(`DELETE FROM sf_users WHERE id = 'u-real-demo'`),
-        pool.query(`DELETE FROM sf_student_progress WHERE user_id = 'u-real-demo'`),
-        pool.query(`DELETE FROM sf_memberships WHERE user_id = 'u-real-demo'`),
+        pool.query(`DELETE FROM sf_users WHERE id IN ('u-real-demo', 'u-fe-1')`),
+        pool.query(`DELETE FROM sf_student_progress WHERE user_id IN ('u-real-demo', 'u-fe-1')`),
+        pool.query(`DELETE FROM sf_memberships WHERE user_id IN ('u-real-demo', 'u-fe-1')`),
       ]);
       await pool.query(
         `INSERT INTO sf_collections (key, data, updated_at)

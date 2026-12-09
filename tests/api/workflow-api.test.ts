@@ -32,14 +32,14 @@ import {
 } from "../../src/repositories/store";
 
 describe("Store & end-to-end sprint workflow", () => {
-  it("seeds 1 demo customer cleanly in squad workspace with Sprint 1 active", () => {
+  it("seeds Squad Alpha cleanly with Sprint 1 active and zero pre-seeded demo customers", () => {
     resetStoreForTests();
     const ws = getGroupWorkspace("group-alpha");
     expect(ws.group.currentPhase).toBe(1);
     expect(ws.group.currentSprint).toBe(1);
     expect(ws.group.minSeats).toBe(14);
     expect(ws.group.maxSeats).toBe(14);
-    expect(ws.memberships).toHaveLength(1);
+    expect(ws.memberships).toHaveLength(0);
     expect(ws.stories.length).toBeGreaterThanOrEqual(2);
     expect(ws.subtasks.length).toBeGreaterThanOrEqual(14);
   });
@@ -112,7 +112,14 @@ describe("Store & end-to-end sprint workflow", () => {
     const closed = closeActiveSprint(group.id);
     expect(closed.nextSprint.sprintNumber).toBe(2);
 
-    const portfolio = getPortfolioByUsername("aarav_fe");
+    const reg = registerStudent({
+      name: "Portfolio Student",
+      email: "portfolio.workflow@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "portfolio_workflow",
+    });
+    const portfolio = getPortfolioByUsername(reg.user.githubUsername);
     expect(portfolio).not.toBeNull();
     expect(portfolio?.verificationHash).toMatch(/^PROOF-/);
   });
@@ -331,10 +338,6 @@ describe("Store & end-to-end sprint workflow", () => {
     expect(json.demoDay).toBe(1);
     expect(json.wipedCustomersCount).toBeGreaterThanOrEqual(1);
     expect(listUsers().some((u) => u.id === tempStudent.id)).toBe(false);
-
-    const demoWs = getStudentDailyWorkspace("u-fe-1");
-    expect(demoWs.progress.projectNumber).toBe(1);
-    expect(demoWs.dailyState.currentCalendarDay).toBe(1);
-    expect(demoWs.dailyState.completedTasks).toHaveLength(0);
+    expect(listUsers().filter((u) => u.userType === "student")).toHaveLength(0);
   });
 });

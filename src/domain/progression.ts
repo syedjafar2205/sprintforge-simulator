@@ -231,7 +231,6 @@ export function canSwitchRoleInWorkspace(
     | "freeTrialUsed"
   >
 ): boolean {
-  if (user.isSandboxTester) return true;
   const plan = getUserPlanStatus(user);
   if (!plan.hasProAccess) return false;
   if (user.planTier === "pro") return true;
@@ -266,7 +265,7 @@ export function chooseRoleWithHybridAccess(
 ): StudentProgress {
   if (!canSwitchRoleInWorkspace(progress, user)) {
     const plan = getUserPlanStatus(user);
-    if (!user.isSandboxTester && !plan.hasProAccess) {
+    if (!plan.hasProAccess) {
       throw new Error(
         "RoleLoop Pro (₹199/mo) is required to unlock full 14-role switching."
       );

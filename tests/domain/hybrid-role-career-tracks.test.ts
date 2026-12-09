@@ -11,6 +11,7 @@ import type { User } from "../../src/domain/types";
 import {
   registerStudent,
   completeStudentOnboarding,
+  grantProAccessByEmail,
   resetStoreForTests,
   selectStudentProject,
   switchSandboxRole,
@@ -110,7 +111,7 @@ describe("Best Hybrid Career Track & Role Switching Model", () => {
     expect(earned.badgeLabel).toContain("Cross-Functional Engineering Badge");
   });
 
-  it("persists chosen careerTrack in onboarding and allows Pro users to switch projects 1..100 & roles seamlessly", () => {
+  it("persists chosen careerTrack in onboarding and allows Pro users to switch projects 1..100 & roles seamlessly", async () => {
     const reg = registerStudent({
       name: "Kiran Rao",
       email: `kiran_track_${Date.now()}@testmail.in`,
@@ -128,11 +129,12 @@ describe("Best Hybrid Career Track & Role Switching Model", () => {
     });
     expect(onb.user.careerTrack).toBe("data_ai");
 
-    // Demo Sandbox / Pro student switching role & jumping directly to Project 12 from 100-Project Roadmap
-    const wsRole = switchSandboxRole("u-fe-1", "backend");
+    // Pro student switching role & jumping directly to Project 12 from 100-Project Roadmap
+    await grantProAccessByEmail({ email: reg.user.email!, durationDays: 30 });
+    const wsRole = switchSandboxRole(reg.user.id, "backend");
     expect(wsRole.progress.roleId).toBe("backend");
 
-    const wsProj = selectStudentProject("u-fe-1", 12);
+    const wsProj = selectStudentProject(reg.user.id, 12);
     expect(wsProj.progress.projectNumber).toBe(12);
     expect(wsProj.progress.sprintNumber).toBe(1);
     expect(wsProj.projectTrack.name.length).toBeGreaterThan(3);

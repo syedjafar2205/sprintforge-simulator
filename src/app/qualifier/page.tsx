@@ -46,7 +46,6 @@ export default function QualifierTestPage() {
 
   const initialWeek = useMemo(() => getQualifierWeekInfo().currentWeek, []);
   const [selectedWeek, setSelectedWeek] = useState<number>(initialWeek);
-  const [demoUnlockedMaxWeek, setDemoUnlockedMaxWeek] = useState<number>(initialWeek);
   const [clockTickMs, setClockTickMs] = useState<number>(() => Date.now());
 
   const weekInfo = useMemo(() => getQualifierWeekInfo(clockTickMs), [clockTickMs]);
@@ -297,12 +296,7 @@ export default function QualifierTestPage() {
               <div className="flex flex-wrap items-center gap-1.5">
                 {Array.from(
                   {
-                    length: Math.max(
-                      1,
-                      user?.isSandboxTester
-                        ? Math.max(weekInfo.currentWeek, demoUnlockedMaxWeek)
-                        : weekInfo.currentWeek
-                    ),
+                    length: Math.max(1, weekInfo.currentWeek),
                   },
                   (_, i) => i + 1
                 ).map((wk) => (
@@ -324,23 +318,6 @@ export default function QualifierTestPage() {
                     {wk === weekInfo.currentWeek ? " ●" : ""}
                   </button>
                 ))}
-                {user?.isSandboxTester && demoUnlockedMaxWeek < weekInfo.currentWeek + 3 && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="accent"
-                    accentColor="yellow"
-                    onClick={() => {
-                      const nextW = demoUnlockedMaxWeek + 1;
-                      setDemoUnlockedMaxWeek(nextW);
-                      setSelectedWeek(nextW);
-                      setActiveMockId(getQualifierMocksForWeek(nextW)[0]!.id);
-                    }}
-                    className="!h-7 !px-2.5 text-[11px]"
-                  >
-                    Demo: Preview Week #{demoUnlockedMaxWeek + 1} &rarr;
-                  </Button>
-                )}
               </div>
             </div>
 

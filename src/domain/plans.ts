@@ -13,7 +13,7 @@ export const PRICING_PLANS = {
     priceInr: 0,
     periodLabel: "/ 5 days",
     subHeading: "5 Days Free Trial",
-    billingNote: "No card required · Interactive Demo + First 5 Days of Project 1",
+    billingNote: "No card required · Track 1 Visual Lessons + First 5 Days of Project 1",
     ctaLabel: "Start Day 1 Free →",
     features: [
       { text: "Visual Learning Track 1 Free (57 SQL & DB Visual Lessons)", included: true },
@@ -52,7 +52,7 @@ export const PRICING_PLANS = {
 } as const;
 
 export interface UserPlanStatus {
-  tier: "free_trial" | "pro" | "demo";
+  tier: "free_trial" | "pro";
   hasProAccess: boolean;
   canUseVisualHub: boolean;
   canUseStarterVisualTrack: boolean;
@@ -113,26 +113,6 @@ export function getUserPlanStatus(
       trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
       trialExpired: false,
       badgeLabel: "Free Starter (5 Days)",
-    };
-  }
-
-  if (user.isSandboxTester || user.isDemoAdvanceEnabled) {
-    return {
-      tier: "demo",
-      hasProAccess: true,
-      canUseVisualHub: true,
-      canUseStarterVisualTrack: true,
-      canUseCompanyTools: true,
-      canUseExamsAndQuestions: true,
-      canAccessAllProjects: true,
-      canUseMultiFileStudio: true,
-      canUseQualityDashboard: true,
-      planSelectionPending: false,
-      freeTrialUsed: Boolean(user.freeTrialUsed),
-      eligibleForFreeTrial: false,
-      trialDaysLeft: FREE_STARTER_TRIAL_DAYS,
-      trialExpired: false,
-      badgeLabel: "Demo Full Preview",
     };
   }
 

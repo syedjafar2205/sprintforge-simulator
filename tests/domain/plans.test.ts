@@ -15,6 +15,7 @@ import {
   activateStudentProSubscription,
   bulkRegisterStudentsFromCsv,
   getStudentPlanContext,
+  grantProAccessByEmail,
   registerStudent,
   resetStoreForTests,
   submitStudentDailyTask,
@@ -111,17 +112,16 @@ describe("Pricing Plans, Billing Gate, 5-Day Trial Lock & Razorpay Pro Activatio
     expect(verifyRazorpayWebhookSignature(body, "", whSecret)).toBe(false);
   });
 
-  it("keeps demo & campus college users unlocked cleanly", () => {
-    const demoStatus = getUserPlanStatus({
+  it("keeps campus college users unlocked cleanly and denies Pro to free_trial even if legacy demo flags are set", () => {
+    const blockedTrial = getUserPlanStatus({
       userType: "student",
       institutionId: "inst-open-cohort",
+      planTier: "free_trial",
       isSandboxTester: true,
       isDemoAdvanceEnabled: true,
     });
-    expect(demoStatus.hasProAccess).toBe(true);
-    expect(demoStatus.canUseVisualHub).toBe(true);
-    expect(demoStatus.canUseCompanyTools).toBe(true);
-    expect(demoStatus.canUseExamsAndQuestions).toBe(true);
+    expect(blockedTrial.hasProAccess).toBe(false);
+    expect(blockedTrial.canUseVisualHub).toBe(false);
 
     const campusStatus = getUserPlanStatus({
       userType: "student",
@@ -241,5 +241,36 @@ describe("Pricing Plans, Billing Gate, 5-Day Trial Lock & Razorpay Pro Activatio
     );
     expect(csvRes.createdCount).toBe(2);
     expect(csvRes.errors).toEqual([]);
+  });
+
+  it("allows SuperAdmin Grant Pro Access by Email to unlock a registered Free account cleanly", async () => {
+    resetStoreForTests();
+    const email = `owner_${Date.now()}@gmail.com`;
+    const reg = registerStudent({
+      name: "Live Owner",
+      email,
+      isIndividualLearner: true,
+      password: "OwnerPassword123",
+      emailVerified: true,
+      requirePlanSelection: true,
+    });
+
+    expect(getStudentPlanContext(reg.user.id).planStatus.hasProAccess).toBe(false);
+
+    const granted = await grantProAccessByEmail({ email, durationDays: 365 });
+    expect(granted.userId).toBe(reg.user.id);
+    expect(granted.durationDays).toBe(365);
+
+    const ctx = getStudentPlanContext(reg.user.id);
+    expect(ctx.planStatus.tier).toBe("pro");
+    expect(ctx.planStatus.hasProAccess).toBe(true);
+    expect(ctx.planStatus.canUseVisualHub).toBe(true);
+    expect(ctx.planStatus.canUseCompanyTools).toBe(true);
+    expect(ctx.planStatus.canUseExamsAndQuestions).toBe(true);
+    expect(ctx.planStatus.proDaysLeft).toBeGreaterThanOrEqual(360);
+
+    await expect(
+      grantProAccessByEmail({ email: "nobody_registered@gmail.com", durationDays: 30 })
+    ).rejects.toThrow(/No registered student/i);
   });
 });

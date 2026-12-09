@@ -41,7 +41,6 @@ import {
   hydrateUserByEmailFromPostgres,
   hydrateUserByIdFromPostgres,
   isRegisteredEmail,
-  isReservedDemoEmail,
   listInstitutions,
   listUsers,
   loginInstitute,
@@ -176,7 +175,6 @@ export async function POST(request: Request) {
         | "apply_institute"
         | "forgot_password_request"
         | "forgot_password_confirm"
-        | "demo_login"
         | "login_superadmin"
         | "refresh_session"
         | "dismiss_tour"
@@ -293,69 +291,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (body.action === "demo_login") {
-      if (process.env.DISABLE_DEMO_LOGIN === "true") {
-        return NextResponse.json(
-          { error: "Demo mode is disabled in this environment" },
-          { status: 403 }
-        );
-      }
-      if (!checkRateLimit(`demo-login:${ip}`, 10, 60_000)) {
-        return NextResponse.json(
-          { error: "Too many demo login attempts. Please wait 1 minute." },
-          { status: 429 }
-        );
-      }
-      const demoLockKey = `demo-auth:${ip}`;
-      if (await isPersistedAccountLocked(demoLockKey)) {
-        return NextResponse.json(
-          { error: "Too many incorrect demo password attempts. Wait 5 minutes." },
-          { status: 429 }
-        );
-      }
-      const providedDemoPass = typeof body.password === "string" ? body.password.trim() : "";
-      if (!providedDemoPass) {
-        return NextResponse.json(
-          { error: "Demo access password is required." },
-          { status: 400 }
-        );
-      }
-      const expectedDemoPass = (
-        process.env.DEMO_INTERACTION_PASSWORD ?? "Demo1234"
-      ).trim();
-      if (!expectedDemoPass || !timingSafeSecretEquals(providedDemoPass, expectedDemoPass)) {
-        await recordPersistedFailedLogin(demoLockKey);
-        return NextResponse.json(
-          { error: "Invalid demo access password." },
-          { status: 401 }
-        );
-      }
-      await clearPersistedFailedLogins(demoLockKey);
-      const targetId = "u-fe-1";
-      let demo = await hydrateUserByIdFromPostgres(targetId);
-      if (!demo) {
-        await hydrateStoreFromPostgres();
-        demo = listUsers().find((u) => u.id === targetId) ?? null;
-      }
-      if (!demo) {
-        return NextResponse.json({ error: "Demo account not found" }, { status: 404 });
-      }
-      const res = NextResponse.json(
-        { user: stripPassword(demo) },
-        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate, private" } }
-      );
-      res.cookies.set(
-        "roleloop_session",
-        signSessionToken({
-          id: demo.id,
-          type: "student",
-          ...getStudentSessionPlanClaim(demo),
-        }),
-        getCookieOptions(request)
-      );
-      return res;
-    }
-
     if (body.action === "login_superadmin") {
       const lockKey = `superadmin:${ip}`;
       if (await isPersistedAccountLocked(lockKey)) {
@@ -392,12 +327,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Valid email is required" }, { status: 400 });
       }
       const cleanEmail = body.email.trim().toLowerCase();
-      if (isReservedDemoEmail(cleanEmail)) {
-        return NextResponse.json(
-          { error: "Interactive Demo accounts cannot reset password via email." },
-          { status: 403 }
-        );
-      }
       const otpEmailKey = `otp-req:${cleanEmail}`;
       if (!checkRateLimit(otpEmailKey, 3, 5 * 60_000)) {
         return NextResponse.json(
@@ -461,12 +390,6 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (isReservedDemoEmail(body.email)) {
-        return NextResponse.json(
-          { error: "Interactive Demo accounts cannot reset password via email." },
-          { status: 403 }
-        );
-      }
       if (!isStrongPassword(body.newPassword)) {
         return NextResponse.json(
           { error: "New password must be 8+ characters with a letter and a number." },
@@ -507,15 +430,6 @@ export async function POST(request: Request) {
         );
       }
       const cleanEmail = body.email.trim().toLowerCase();
-      if (isReservedDemoEmail(cleanEmail)) {
-        return NextResponse.json(
-          {
-            error:
-              "This email is reserved for the Interactive Demo preview. Please register with your own email address.",
-          },
-          { status: 409 }
-        );
-      }
       const suggestedDomain = detectCommonEmailDomainTypo(cleanEmail);
       if (suggestedDomain) {
         return NextResponse.json(
@@ -640,12 +554,6 @@ export async function POST(request: Request) {
       }
 
       const cleanEmail = body.email.trim().toLowerCase();
-      if (isReservedDemoEmail(cleanEmail)) {
-        return NextResponse.json(
-          { error: "This email is reserved for Interactive Demo preview." },
-          { status: 409 }
-        );
-      }
       const regContext = await prepareRegistrationContextFromPostgres({
         email: cleanEmail,
         githubUsername: body.githubUsername,

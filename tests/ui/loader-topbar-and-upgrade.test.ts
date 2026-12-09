@@ -149,11 +149,6 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
         makeStudent({ planTier: "pro", proActivatedAt: new Date().toISOString() })
       ).isProLocked
     ).toBe(false);
-    expect(
-      resolveAppShellPlanState(
-        makeStudent({ id: "u-fe-1", isSandboxTester: true, planTier: "pro" })
-      ).isProLocked
-    ).toBe(false);
 
     // Beginner UX & Copy checks (Hero, Onboarding, AppShell Simple View, Playground, Workspace)
     const launchSrc = fs.readFileSync(
@@ -221,7 +216,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(tourBtnSrc).toContain("btn-tour-blink");
     expect(workspaceSrc).toContain("Explore Other Roles");
     expect(launchSrc).toContain("whitespace-pre-wrap");
-    expect(launchSrc).toContain("Try RoleLoop in 30 Seconds");
+    expect(launchSrc).not.toContain("Try Interactive Demo");
+    expect(launchSrc).not.toContain("Demo Password");
     expect(launchSrc).not.toContain("Authentication Required");
 
     // Seeded verified Sample Portfolio (@priya_strict) never 404s

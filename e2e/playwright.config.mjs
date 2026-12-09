@@ -19,6 +19,7 @@ export default {
       ROLELOOP_E2E_LOCAL_MAILBOX: "1",
       DATABASE_URL: "",
       ROLELOOP_DB_FILE: ".data/e2e-roleloop-db.json",
+      SUPERADMIN_KEY: "e2e-superadmin-test-key",
     },
   },
 };

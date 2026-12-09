@@ -29,13 +29,11 @@ import {
 } from "lucide-react";
 import { RoleLoopBrand, RoleLoopLogo } from "../roleloop/RoleLoopLogo";
 import { Button, Label, Mark, ThemeToggle } from "../roleloop/ui";
-import { runJavaScriptInSandbox, runSqlInBrowserWasm } from "../../domain/browser-runner";
 
 export interface OpenAuthModalOptions {
   portal?: "student" | "institute";
   studentTab?: "login" | "register";
   instituteTab?: "login" | "apply";
-  openDemo?: boolean;
 }
 
 interface LaunchExperienceProps {
@@ -243,31 +241,7 @@ export function LaunchExperience({
     useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
   const [activeRolePillId, setActiveRolePillId] =
     useState<(typeof ROLE_CONTEXT_PILLS)[number]["id"]>("be");
-  const [demoPreviewOpen, setDemoPreviewOpen] = useState(false);
-  const [demoPreviewTab, setDemoPreviewTab] = useState<"code" | "visual">("code");
-  const [demoLang, setDemoLang] = useState<"js" | "sql">("js");
-  const [demoCode, setDemoCode] = useState(
-    `const myName = "Asha";\nconsole.log("Hello, " + myName + "!");\nconsole.log("Day 1 works with zero setup!");`
-  );
-  const [demoOutput, setDemoOutput] = useState<string | null>(null);
-  const [demoRunning, setDemoRunning] = useState(false);
-  const [demoVisualStep, setDemoVisualStep] = useState(0);
   const navRef = useRef<HTMLDivElement>(null);
-
-  async function handleRunPublicDemo() {
-    setDemoRunning(true);
-    try {
-      if (demoLang === "sql") {
-        const res = await runSqlInBrowserWasm(demoCode);
-        setDemoOutput(res.output || (res.ok ? "(no rows)" : "Check your SQL syntax."));
-      } else {
-        const res = await runJavaScriptInSandbox(demoCode);
-        setDemoOutput(res.output || (res.ok ? "(finished)" : "Check your code."));
-      }
-    } finally {
-      setDemoRunning(false);
-    }
-  }
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -279,7 +253,6 @@ export function LaunchExperience({
       if (e.key === "Escape") {
         setOpenMenu(null);
         setMobileMenuOpen(false);
-        setDemoPreviewOpen(false);
       }
     }
     document.addEventListener("mousedown", handleOutside);
@@ -524,26 +497,6 @@ export function LaunchExperience({
                         </span>
                       </span>
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        onOpenAuth({ portal: "student", studentTab: "login", openDemo: true });
-                      }}
-                      className="press w-full text-left flex items-start gap-3 rounded-[var(--r)] border border-transparent hover:border-[var(--ink)] p-2.5 hover:bg-[var(--paper-2)] transition-colors"
-                    >
-                      <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-center shrink-0">
-                        <Play className="h-4 w-4 text-[#111]" />
-                      </span>
-                      <span>
-                        <span className="block text-[13px] font-extrabold">
-                          Evaluator / Admin Demo
-                        </span>
-                        <span className="block text-xs font-medium text-[var(--ink-2)]">
-                          Full 14-role sandbox with evaluator key
-                        </span>
-                      </span>
-                    </button>
                   </div>
 
                   <div className="col-span-5 space-y-2">
@@ -674,16 +627,6 @@ export function LaunchExperience({
                 Sign In
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setDemoPreviewOpen(true);
-              }}
-              className="btn press btn-accent-yellow w-full !h-10 text-sm justify-center"
-            >
-              Try Interactive Demo
-            </button>
           </div>
         )}
       </header>
@@ -763,15 +706,6 @@ export function LaunchExperience({
                     <Building2 className="h-4 w-4" />
                     Institute Portal
                   </Button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDemoPreviewOpen(true)}
-                    className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--accent)] px-2 py-2"
-                  >
-                    <Play className="h-4 w-4 shrink-0" />
-                    Try Interactive Demo
-                  </button>
                 </div>
 
                 <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold text-[var(--ink-2)]">
@@ -833,10 +767,10 @@ export function LaunchExperience({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setDemoPreviewOpen(true)}
+                      onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
                       className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--accent)] hover:underline"
                     >
-                      Try Live Sandbox
+                      Start Day 1 Free
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -1731,216 +1665,6 @@ export function LaunchExperience({
           </div>
         </div>
       </footer>
-
-      {demoPreviewOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Interactive Student Sandbox Preview"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-2.5 sm:p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDemoPreviewOpen(false);
-          }}
-        >
-          <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-xl)] space-y-3.5 text-left">
-            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
-              <div>
-                <Mark color="yellow" className="!text-[10px]">
-                  No Login Needed · Instant Browser Preview
-                </Mark>
-                <h2 className="headline text-lg sm:text-xl mt-1 text-[var(--ink)]">
-                  Try RoleLoop in 30 Seconds
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDemoPreviewOpen(false)}
-                className="btn press !h-8 !w-8 !p-0 shrink-0"
-                aria-label="Close interactive demo preview"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setDemoPreviewTab("code")}
-                className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] py-2 text-xs font-extrabold cursor-pointer ${
-                  demoPreviewTab === "code"
-                    ? "bg-[var(--yellow)] text-[#111]"
-                    : "bg-[var(--paper-2)] text-[var(--ink-2)]"
-                }`}
-              >
-                1. Run Code Free
-              </button>
-              <button
-                type="button"
-                onClick={() => setDemoPreviewTab("visual")}
-                className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] py-2 text-xs font-extrabold cursor-pointer ${
-                  demoPreviewTab === "visual"
-                    ? "bg-[var(--yellow)] text-[#111]"
-                    : "bg-[var(--paper-2)] text-[var(--ink-2)]"
-                }`}
-              >
-                2. Visual Lesson 1 Preview
-              </button>
-            </div>
-
-            {demoPreviewTab === "code" ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setDemoLang("js");
-                      setDemoCode(
-                        `const myName = "Asha";\nconsole.log("Hello, " + myName + "!");\nconsole.log("Day 1 works with zero setup!");`
-                      );
-                      setDemoOutput(null);
-                    }}
-                  >
-                    Print Your Name
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setDemoLang("js");
-                      setDemoCode(
-                        `const a = 12;\nconst b = 4;\nconsole.log("Sum =", a + b);\nconsole.log("Product =", a * b);`
-                      );
-                      setDemoOutput(null);
-                    }}
-                  >
-                    Simple Calculator
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setDemoLang("sql");
-                      setDemoCode(`SELECT title, price_paise / 100 AS inr, stock FROM products WHERE stock > 0 LIMIT 3;`);
-                      setDemoOutput(null);
-                    }}
-                  >
-                    ShopFast SQL Query
-                  </Button>
-                </div>
-
-                <textarea
-                  aria-label="Interactive demo code editor"
-                  rows={5}
-                  value={demoCode}
-                  onChange={(e) => setDemoCode(e.target.value)}
-                  className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[#181817] p-3 font-mono text-xs text-[#f5f2ea] focus:outline-none"
-                />
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    disabled={demoRunning}
-                    onClick={() => void handleRunPublicDemo()}
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    {demoRunning ? "Running..." : "Run Code"}
-                  </Button>
-                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">
-                    Runs live in your browser ({demoLang === "sql" ? "SQLite WASM" : "JS Sandbox"})
-                  </span>
-                </div>
-
-                {demoOutput !== null && (
-                  <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#102218] p-3 font-mono text-xs text-[#6EE7B7] whitespace-pre-wrap break-words">
-                    {demoOutput}
-                  </pre>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Mark color="mint">Lesson 1 · SELECT &amp; WHERE Filter</Mark>
-                  <span className="font-mono text-[11px] font-bold">
-                    Step {demoVisualStep + 1} / 3
-                  </span>
-                </div>
-                <p className="text-xs font-bold text-[var(--ink)]">
-                  {demoVisualStep === 0
-                    ? "Step 1: Every SQL table stores items in clean rows & columns, just like Excel."
-                    : demoVisualStep === 1
-                      ? "Step 2: WHERE stock > 0 checks each row from top to bottom."
-                      : "Step 3: Out-of-stock rows (0 left) are filtered out cleanly before display."}
-                </p>
-                <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
-                  {[
-                    { title: "Laptop Stand", price: "₹499", stock: 12, keep: true },
-                    { title: "USB-C Cable", price: "₹199", stock: 0, keep: false },
-                    { title: "Wireless Mouse", price: "₹799", stock: 5, keep: true },
-                  ].map((row) => (
-                    <div
-                      key={row.title}
-                      className={`rounded border-2 border-[var(--ink)] p-2 transition-all ${
-                        demoVisualStep === 0
-                          ? "bg-[var(--surface)]"
-                          : demoVisualStep === 1
-                            ? row.keep
-                              ? "bg-[var(--acid)]/50 text-[#111]"
-                              : "bg-[var(--coral)]/45 text-[#111]"
-                            : row.keep
-                              ? "bg-[var(--acid)]/60 text-[#111]"
-                              : "opacity-35 line-through bg-[var(--surface)]"
-                      }`}
-                    >
-                      <p className="font-extrabold truncate">{row.title}</p>
-                      <p>
-                        {row.price} · stock: {row.stock}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex justify-between gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={demoVisualStep === 0}
-                    onClick={() => setDemoVisualStep((s) => Math.max(0, s - 1))}
-                  >
-                    Prev Step
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="primary"
-                    disabled={demoVisualStep === 2}
-                    onClick={() => setDemoVisualStep((s) => Math.min(2, s + 1))}
-                  >
-                    Next Step
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <div className="pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--ink-2)]">
-                Track 1 (57 SQL lessons) + Day 1 Workspace are free.
-              </span>
-              <Button
-                type="button"
-                variant="accent"
-                accentColor="blue"
-                onClick={() => {
-                  setDemoPreviewOpen(false);
-                  onOpenAuth({ portal: "student", studentTab: "register" });
-                }}
-              >
-                Start Day 1 Free (10-Sec Sign Up) →
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

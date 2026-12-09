@@ -69,11 +69,11 @@ function jsonReq(url: string, body: unknown, cookie?: string) {
   });
 }
 
-describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Providers & Public Routes", () => {
-  it("seeds ONLY 1 demo account (u-fe-1) plus internal mentor", () => {
+describe("Strict Plan Gates, Zero Seeded Students, Edge Middleware, Email Providers & Public Routes", () => {
+  it("seeds ZERO demo student accounts plus internal mentor", () => {
     resetStoreForTests();
     const students = listUsers().filter((u) => u.userType === "student");
-    expect(students.map((s) => s.id)).toEqual(["u-fe-1"]);
+    expect(students).toEqual([]);
   });
 
   it("enforces Edge middleware redirects for unbilled/expired students & Pro-only pages on free_trial", async () => {
@@ -364,35 +364,6 @@ describe("Strict Plan Gates, Single Demo Account, Edge Middleware, Email Provide
       const proCookie = (verifyRes.headers.get("set-cookie") ?? "").split(";")[0];
       const parsedPro = verifySessionToken(proCookie.replace("roleloop_session=", ""));
       expect(parsedPro?.planState).toBe("pro");
-
-      // Demo account can also verify Razorpay checkout without losing sandbox preview flags
-      const demoOrderId = "order_live_demo1";
-      const demoPayId = "pay_live_demo1";
-      const demoSig = computeRazorpayPaymentSignature(
-        demoOrderId,
-        demoPayId,
-        process.env.RAZORPAY_KEY_SECRET
-      );
-      const demoCookie = `roleloop_session=${signSessionToken({ id: "u-fe-1", type: "student", planState: "pro" })}`;
-      const demoVerifyRes = await postPricing(
-        jsonReq(
-          "http://localhost/api/pricing",
-          {
-            action: "verify_razorpay_payment",
-            razorpay_order_id: demoOrderId,
-            razorpay_payment_id: demoPayId,
-            razorpay_signature: demoSig,
-          },
-          demoCookie
-        )
-      );
-      expect(demoVerifyRes.status).toBe(200);
-      const demoVerifyJson = (await demoVerifyRes.json()) as {
-        ok?: boolean;
-        user?: { isDemoAdvanceEnabled?: boolean };
-      };
-      expect(demoVerifyJson.ok).toBe(true);
-      expect(demoVerifyJson.user?.isDemoAdvanceEnabled).toBe(true);
 
       expect(
         (await getInterview(new Request("http://localhost/api/workspace/interview", { headers: { cookie: proCookie } }))).status

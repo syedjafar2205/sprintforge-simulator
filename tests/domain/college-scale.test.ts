@@ -24,6 +24,7 @@ import {
   getPortfolioByUsername,
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
+  registerStudent,
   resetStoreForTests,
   saveStudentToolWorkspace,
   toggleInstituteExamHoliday,
@@ -101,7 +102,14 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
     expect(dashPaused?.institution.examHoliday?.paused).toBe(true);
     expect(dashPaused?.institution.examHoliday?.reason).toContain("End-Semester");
 
-    const studentWs = getStudentDailyWorkspace("u-fe-1");
+    const reg = registerStudent({
+      name: "Holiday Student",
+      email: "holiday.exam@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "holiday_student",
+    });
+    const studentWs = getStudentDailyWorkspace(reg.user.id);
     expect(studentWs.dailyState.examPaused).toBe(true);
     expect(studentWs.examHoliday?.paused).toBe(true);
   });
@@ -310,7 +318,14 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
     expect(pasteAlerts[0].githubUsername).toBe("paste_u");
     expect(pasteAlerts[0].pasteRatioPct).toBeGreaterThanOrEqual(90);
 
-    saveStudentToolWorkspace("u-fe-1", {
+    const reg = registerStudent({
+      name: "Aarav OA",
+      email: "oa.student@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "oa_student",
+    });
+    saveStudentToolWorkspace(reg.user.id, {
       oaResults: [
         {
           challengeId: "oa-two-sum-js",
@@ -321,7 +336,7 @@ describe("Zero-Cost College Scale & Placement Readiness Features", () => {
         },
       ],
     });
-    const portfolio = getPortfolioByUsername("aarav_fe");
+    const portfolio = getPortfolioByUsername(reg.user.githubUsername);
     expect(portfolio?.oaPassedCount).toBe(1);
 
     const bullets = buildPortfolioResumeBullets({

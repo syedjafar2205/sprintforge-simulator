@@ -139,6 +139,13 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
   });
 
   it("exposes squad-scoped live artifacts safely and persists new workspace IDs", () => {
+    const lead = registerStudent({
+      name: "Lead Artifact Student",
+      email: "lead.artifact@vit.ac.in",
+      institutionCode: "VIT-2026",
+      githubUsername: "lead_artifact",
+      password: "Password99",
+    });
     const peer = registerStudent({
       name: "Priya Nair",
       email: "priya.squad@vit.ac.in",
@@ -154,18 +161,18 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
       today: "Writing negative unit checks.",
       blocker: "None",
     });
-    const daily = getStudentDailyWorkspace("u-fe-1");
+    const daily = getStudentDailyWorkspace(lead.user.id);
     expect(daily.squadFlowArtifacts?.groupName).toContain("VIT Squad");
     expect(daily.squadFlowArtifacts?.artifactsByRole?.[peer.assignedRole]?.teammateName).toBe(
       "Priya Nair"
     );
 
-    saveStudentToolWorkspace("u-fe-1", {
+    saveStudentToolWorkspace(lead.user.id, {
       bugFixSolvedIds: ["pr-bug-checkout-money"],
       gitMergeSolvedIds: ["git-checkout-conflict"],
       missedReviewTopicIds: ["dsa-p1-t1"],
     });
-    const saved = getStudentToolWorkspace("u-fe-1");
+    const saved = getStudentToolWorkspace(lead.user.id);
     expect(saved.bugFixSolvedIds).toEqual(["pr-bug-checkout-money"]);
     expect(saved.gitMergeSolvedIds).toEqual(["git-checkout-conflict"]);
     expect(saved.missedReviewTopicIds).toEqual(["dsa-p1-t1"]);
@@ -174,8 +181,15 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
   });
 
   it("never generates fake Saturday/Sunday Off resume bullets or weekend deliverables", () => {
-    getStudentDailyWorkspace("u-fe-1");
-    const portfolio = getPortfolioByUsername("aarav_fe");
+    const reg = registerStudent({
+      name: "Weekday Student",
+      email: "weekday.student@vit.ac.in",
+      institutionCode: "VIT-2026",
+      githubUsername: "weekday_student",
+      password: "Password99",
+    });
+    getStudentDailyWorkspace(reg.user.id);
+    const portfolio = getPortfolioByUsername(reg.user.githubUsername);
     expect(portfolio).not.toBeNull();
     expect(
       portfolio!.dailyDeliverables.some((d) => /saturday off|sunday off/i.test(d.title))

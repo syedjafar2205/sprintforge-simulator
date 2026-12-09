@@ -237,7 +237,14 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
     const noDowngrade = applyPlacementFastTrack(p41, 11, 3);
     expect(noDowngrade.projectNumber).toBe(41);
 
-    const ws = fastTrackStudentPlacement("u-fe-1", 11, 3, "python_ai");
+    const reg = registerStudent({
+      name: "FastTrack Student",
+      email: "fasttrack.bank@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "fasttrack_bank",
+    });
+    const ws = fastTrackStudentPlacement(reg.user.id, 11, 3, "python_ai");
     expect(ws.progress.projectNumber).toBe(11);
     expect(ws.user.academicStage).toBe("placement");
   });

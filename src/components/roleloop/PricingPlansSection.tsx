@@ -70,13 +70,11 @@ export function PricingPlansSection({
   const [proBusy, setProBusy] = useState(false);
   const [campusEventCode, setCampusEventCode] = useState("");
   const [showCampusCodeInput, setShowCampusCodeInput] = useState(false);
-  const [demoUpgradeVerified, setDemoUpgradeVerified] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const isSignedInStudent = Boolean(currentUser && currentUser.userType === "student");
-  const isDemoPreview = Boolean(effectiveStatus?.tier === "demo");
   const isProActive = Boolean(
-    (isSignedInStudent || isDemoPreview) &&
+    isSignedInStudent &&
       effectiveStatus &&
       effectiveStatus.tier === "pro" &&
       effectiveStatus.hasProAccess
@@ -265,7 +263,6 @@ export function PricingPlansSection({
             const verifyJson = (await verifyRes.json()) as {
               ok?: boolean;
               error?: string;
-              demoPaymentPreview?: boolean;
               user?: User;
               planStatus?: UserPlanStatus;
             };
@@ -287,19 +284,14 @@ export function PricingPlansSection({
                 // ignore storage errors
               }
             }
-            if (verifyJson.demoPaymentPreview) {
-              setDemoUpgradeVerified(true);
-            }
             setStatusMsg({
               ok: true,
-              text: verifyJson.demoPaymentPreview
-                ? "Payment verified via Razorpay! Demo Pro checkout completed cleanly."
-                : "Payment verified! RoleLoop Pro (₹199/mo) is now active. Entering Workspace...",
+              text: "Payment verified! RoleLoop Pro (₹199/mo) is now active. Entering Workspace...",
             });
             setProBusy(false);
             if (onPaymentSuccess) {
               onPaymentSuccess(verifyJson.user, verifyJson.planStatus);
-            } else if (redirectPathAfterUpgrade && !verifyJson.demoPaymentPreview) {
+            } else if (redirectPathAfterUpgrade) {
               setTimeout(() => {
                 window.location.href = redirectPathAfterUpgrade;
               }, 650);
@@ -590,18 +582,13 @@ export function PricingPlansSection({
               </ul>
             </div>
 
-            {isProActive || demoUpgradeVerified ? (
+            {isProActive ? (
               <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--acid)] p-3 text-center text-xs font-extrabold text-[#181816] flex items-center justify-center gap-2">
                 <Sparkles className="h-4 w-4" />
-                Active: {demoUpgradeVerified ? "Pro Checkout Verified" : effectiveStatus?.badgeLabel} · All Features Unlocked
+                Active: {effectiveStatus?.badgeLabel} · All Features Unlocked
               </div>
             ) : (
               <div className="space-y-2">
-                {isDemoPreview && (
-                  <p className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 text-[11px] font-bold text-center text-[var(--ink-2)]">
-                    Interactive Demo Active — Test the Razorpay Pro Checkout flow below anytime.
-                  </p>
-                )}
                 <Button
                   type="button"
                   variant="primary"

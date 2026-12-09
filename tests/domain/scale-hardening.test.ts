@@ -10,6 +10,7 @@ import {
   getInstituteDashboard,
   getIntegrityScanRunCountForTests,
   getStudentDailyWorkspace,
+  registerStudent,
   resetStoreForTests,
   resetStudentPasswordByInstitute,
   setPgWriteRecorderForTests,
@@ -42,23 +43,34 @@ describe("Task 1: Cold-start scoped Postgres persistence & local JSON guard", ()
   });
 
   it("emits scoped Postgres writes on sprint advance, role switch, exam pause, mentor note, and password reset even when pgHydrated is false", () => {
+    const reg = registerStudent({
+      name: "Scale Pg Student",
+      email: "scale.pg@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "scale_pg_u",
+    });
+    const uid = reg.user.id;
+    reg.user.isDemoAdvanceEnabled = true;
+    writes.length = 0;
+
     // 1. Role switch via sandbox must persist sf_student_progress directly
-    switchSandboxRole("u-fe-1", "ba");
-    expect(writes.some((w) => w.table === "sf_student_progress" && w.id === "u-fe-1")).toBe(
+    switchSandboxRole(uid, "ba");
+    expect(writes.some((w) => w.table === "sf_student_progress" && w.id === uid)).toBe(
       true
     );
 
     // 2. Completing a full sprint (triggering result.advancedTo) must ALSO persist sf_student_progress directly
-    let ws = getStudentDailyWorkspace("u-fe-1");
+    let ws = getStudentDailyWorkspace(uid);
     const workingTasks = ws.progress.tasks.filter((t) => !t.isWeekend);
     for (let i = 0; i < workingTasks.length; i++) {
       const task = workingTasks[i];
       while (ws.dailyState.currentCalendarDay < task.calendarDay) {
-        ws = advanceStudentDemoDay("u-fe-1");
+        ws = advanceStudentDemoDay(uid);
       }
       writes.length = 0;
       const res = submitStudentDailyTask(
-        "u-fe-1",
+        uid,
         task.id,
         {
           notes:
@@ -69,7 +81,7 @@ describe("Task 1: Cold-start scoped Postgres persistence & local JSON guard", ()
       );
       expect(res.evaluation.passed).toBe(true);
       expect(
-        writes.some((w) => w.table === "sf_student_progress" && w.id === "u-fe-1")
+        writes.some((w) => w.table === "sf_student_progress" && w.id === uid)
       ).toBe(true);
       ws = res.workspace;
     }
@@ -82,12 +94,12 @@ describe("Task 1: Cold-start scoped Postgres persistence & local JSON guard", ()
     );
 
     writes.length = 0;
-    addInstituteMentorNote("inst-vit", "u-fe-1", "Keep shipping clean PRs.");
+    addInstituteMentorNote("inst-vit", uid, "Keep shipping clean PRs.");
     expect(writes.some((w) => w.table === "sf_notifications")).toBe(true);
 
     writes.length = 0;
-    resetStudentPasswordByInstitute("inst-vit", "u-fe-1", "CampusPass99");
-    expect(writes.some((w) => w.table === "sf_users" && w.id === "u-fe-1")).toBe(true);
+    resetStudentPasswordByInstitute("inst-vit", uid, "CampusPass99");
+    expect(writes.some((w) => w.table === "sf_users" && w.id === uid)).toBe(true);
   });
 });
 
@@ -172,10 +184,17 @@ describe("Task 3: 3,000-student plagiarism scan performance & dashboard cache", 
     expect(page2.duplicateAlerts).toEqual(page1.duplicateAlerts);
     expect(searched.duplicateAlerts).toEqual(page1.duplicateAlerts);
 
-    const ws = getStudentDailyWorkspace("u-fe-1");
+    const reg = registerStudent({
+      name: "Scan Cache Student",
+      email: "scan.cache@vit.ac.in",
+      institutionCode: "VIT-2026",
+      password: "Password99",
+      githubUsername: "scan_cache_u",
+    });
+    const ws = getStudentDailyWorkspace(reg.user.id);
     const todayTask = ws.dailyState.todayTask!;
     submitStudentDailyTask(
-      "u-fe-1",
+      reg.user.id,
       todayTask.id,
       {
         notes:

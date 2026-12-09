@@ -14,6 +14,7 @@ import {
   createCommercialInstitution,
   flushPendingPgWrites,
   getSuperAdminOverview,
+  grantProAccessByEmail,
   hydrateStoreFromPostgres,
   rejectInstituteApplication,
   resetAllCustomersToFreshDay1,
@@ -48,7 +49,10 @@ export async function POST(request: Request) {
         | "approve_application"
         | "reject_application"
         | "reset_institute_password"
-        | "reset_all_customers_day1";
+        | "reset_all_customers_day1"
+        | "grant_pro_access";
+      email?: string;
+      durationDays?: number;
       applicationId?: string;
       institutionId?: string;
       newPassword?: string;
@@ -64,6 +68,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
     }
     const body = parsedReq.data;
+
+    if (body.action === "grant_pro_access") {
+      const granted = await grantProAccessByEmail({
+        email: body.email ?? "",
+        durationDays: body.durationDays,
+      });
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ok: true,
+        granted,
+        overview: getSuperAdminOverview(),
+      });
+    }
 
     if (body.action === "reset_all_customers_day1") {
       const result = await resetAllCustomersToFreshDay1();

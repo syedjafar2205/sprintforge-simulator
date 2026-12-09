@@ -82,6 +82,9 @@ export default function SuperAdminPage() {
   const [resetInstPassword, setResetInstPassword] = useState("");
   const [confirmDay1Reset, setConfirmDay1Reset] = useState(false);
   const [resettingDay1, setResettingDay1] = useState(false);
+  const [grantEmail, setGrantEmail] = useState("");
+  const [grantDays, setGrantDays] = useState("365");
+  const [grantBusy, setGrantBusy] = useState(false);
 
   async function handleResetInstitutePassword(instId: string) {
     if (!resetInstPassword.trim()) return;
@@ -234,6 +237,46 @@ export default function SuperAdminPage() {
     }
   }
 
+  async function handleGrantProByEmail(e: React.FormEvent) {
+    e.preventDefault();
+    if (grantBusy || !grantEmail.trim()) return;
+    setGrantBusy(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "grant_pro_access",
+          email: grantEmail.trim(),
+          durationDays: Number(grantDays) || 365,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        granted?: {
+          email: string;
+          name: string;
+          durationDays: number;
+          proExpiresAt: string;
+        };
+        overview?: AdminOverview;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.granted) {
+        setNotice(json.error ?? "Failed to grant Pro access");
+        return;
+      }
+      if (json.overview) setOverview(json.overview);
+      setNotice(
+        `Granted RoleLoop Pro (${json.granted.durationDays} days) to ${json.granted.name} (${json.granted.email}). Sign out and sign back in on that account once to refresh its session.`
+      );
+      setGrantEmail("");
+    } finally {
+      setGrantBusy(false);
+    }
+  }
+
   async function handleResetAllCustomersDay1() {
     if (resettingDay1) return;
     setResettingDay1(true);
@@ -257,7 +300,7 @@ export default function SuperAdminPage() {
       if (json.overview) setOverview(json.overview);
       setConfirmDay1Reset(false);
       setNotice(
-        `Reset complete: cleared ${json.wipedCustomersCount ?? 0} test/registered accounts and reset demo state to Project 1 · Day 1.`
+        `Reset complete: cleared ${json.wipedCustomersCount ?? 0} test/registered accounts to clean Day 1 state.`
       );
     } finally {
       setResettingDay1(false);
@@ -620,6 +663,62 @@ export default function SuperAdminPage() {
               </div>
             </section>
 
+            {/* Grant Full Pro Access by Email (Owner / VIP / Manual Unlock Without Payment) */}
+            <Card variant="accent" accentColor="yellow" className="p-5 space-y-3">
+              <div className="space-y-1">
+                <Label className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Manual Pro Activation · Zero Payment
+                </Label>
+                <h2 className="headline text-lg">
+                  Grant Pro Access by Email
+                </h2>
+                <p className="text-xs text-[var(--ink-2)]">
+                  Unlock full RoleLoop Pro access (all 100 projects, 12 visual tracks, 10 Qualifier mocks, 14 roles &amp; Company Tools) for your own live account or any registered student email without Razorpay payment. After granting, sign out and sign back in once on that account.
+                </p>
+              </div>
+              <form
+                onSubmit={(e) => void handleGrantProByEmail(e)}
+                className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+              >
+                <div className="sm:col-span-6 space-y-1">
+                  <Label htmlFor="admin-grant-pro-email">Registered Student Email</Label>
+                  <Input
+                    id="admin-grant-pro-email"
+                    type="email"
+                    required
+                    placeholder="e.g. roleloop.support@gmail.com"
+                    value={grantEmail}
+                    onChange={(e) => setGrantEmail(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-3 space-y-1">
+                  <Label htmlFor="admin-grant-pro-days">Duration</Label>
+                  <select
+                    id="admin-grant-pro-days"
+                    value={grantDays}
+                    onChange={(e) => setGrantDays(e.target.value)}
+                    className="h-10 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                  >
+                    <option value="30">30 Days (1 Month)</option>
+                    <option value="90">90 Days (3 Months)</option>
+                    <option value="365">365 Days (1 Year)</option>
+                    <option value="1825">1825 Days (5 Years)</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-3">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={grantBusy || !grantEmail.trim()}
+                    className="w-full !h-10 text-xs justify-center"
+                  >
+                    {grantBusy ? "Activating..." : "Grant Full Pro Access"}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+
             {/* Environment Reset to Clean Day-1 State */}
             <Card variant="accent" accentColor="coral" className="p-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -632,7 +731,7 @@ export default function SuperAdminPage() {
                     Wipe Test &amp; Registered Accounts to Clean Day-1 State
                   </h2>
                   <p className="text-xs text-[var(--ink-2)]">
-                    Clears all registered test/customer accounts, trial IP locks, and rolling squads, and resets Interactive Demo back to Project 1 · Day 1.
+                    Clears all registered test/customer accounts, trial IP locks, and rolling squads back to a clean Day-1 state.
                   </p>
                 </div>
                 {confirmDay1Reset ? (

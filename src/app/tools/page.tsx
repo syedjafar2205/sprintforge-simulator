@@ -474,7 +474,7 @@ function CompanyToolsContent() {
       sprintNumber={ws?.progress.sprintNumber ?? 1}
       activeRoleLabel={ws?.roleDef.name}
       activeRoleColor={ws?.roleDef.color}
-      portfolioUsername={ws?.user.githubUsername ?? "aarav_fe"}
+      portfolioUsername={ws?.user.githubUsername ?? "priya_strict"}
       currentUser={ws?.user}
     >
       <div className="space-y-5">

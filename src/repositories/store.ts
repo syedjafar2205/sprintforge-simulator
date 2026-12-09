@@ -175,6 +175,7 @@ interface StoreState {
 
 const LEGACY_DUMMY_SEED_IDS = new Set([
   "u-real-demo",
+  "u-fe-1",
   "u-ba",
   "u-po",
   "u-ux",
@@ -231,7 +232,6 @@ function createSeedState(): StoreState {
       college: "SRM Institute",
       graduationYear: 2026,
     },
-    { id: "u-fe-1", name: "Aarav Mehta", email: "aarav@student.edu", userType: "student", githubUsername: "aarav_fe", college: "VIT Vellore", graduationYear: 2027, isDemoAdvanceEnabled: true, isSandboxTester: true },
   ];
 
   const group: Group = {
@@ -262,9 +262,7 @@ function createSeedState(): StoreState {
     maxSeats: 14,
   };
 
-  const rolePairs: Array<[string, RoleId]> = [
-    ["u-fe-1", "frontend"],
-  ];
+  const rolePairs: Array<[string, RoleId]> = [];
 
   let memberships: GroupMembership[] = [];
   for (const [userId, roleId] of rolePairs) {
@@ -309,18 +307,7 @@ function createSeedState(): StoreState {
     return { ...st, assigneeId: owner?.userId ?? null };
   });
 
-  const standups: Standup[] = [
-    {
-      id: "std-2",
-      sprintId: sprint1.id,
-      userId: "u-fe-1",
-      roleId: "frontend",
-      yesterday: "Scaffolded ProductGrid skeleton.",
-      today: "Wiring stock badge & slow-3G loading state.",
-      blocker: "Waiting on GET /api/products schema from Design.",
-      createdAt: "2026-12-04T09:20:00Z",
-    },
-  ];
+  const standups: Standup[] = [];
 
   const bp2 = getSprintBlueprint(1);
   const sprintOpen1: Sprint = {
@@ -362,16 +349,7 @@ function createSeedState(): StoreState {
     standups,
     feedbacks,
     studentProgress: {},
-    notifications: [
-      {
-        id: "notif-1",
-        userId: "u-fe-1",
-        title: "Welcome to Squad #1",
-        message: "PO finalized acceptance criteria for Sprint 1. Ready for your work!",
-        read: false,
-        createdAt: "2026-12-05T09:00:00Z",
-      },
-    ],
+    notifications: [],
     instituteApplications: [],
     squadMessages: [],
     toolWorkspaces: {},
@@ -841,20 +819,10 @@ export async function resetAllCustomersToFreshDay1(): Promise<{
 }> {
   const prevState = getState();
   const wipedCustomersCount = prevState.users.filter(
-    (u) => u.userType === "student" && u.id !== "u-fe-1"
+    (u) => u.userType === "student"
   ).length;
 
   const fresh = createSeedState();
-  const todayIso = getRoleloopCalendarDateIso();
-  const demoProgress = createInitialStudentProgress(
-    "u-fe-1",
-    0,
-    todayIso,
-    "fullstack_backend",
-    "express_5d"
-  );
-  fresh.studentProgress["u-fe-1"] = demoProgress;
-
   globalForStore.__sprintSimStore = fresh;
   invalidateInstitutionIntegrityCache();
   const openInst = ensureOpenCohortInstitution(fresh);
@@ -1604,7 +1572,7 @@ export function validateStudentRegistrationEligibility(input: {
     throw new Error("Please enter a valid email address.");
   }
   if (isReservedDemoEmail(cleanEmail)) {
-    throw new Error("This email is reserved for Interactive Demo preview.");
+    throw new Error("This email is reserved.");
   }
 
   let institution: Institution | undefined;
@@ -1810,7 +1778,7 @@ export function loginStudent(email: string, password?: string): User {
       );
     }
     throw new Error(
-      "Password not yet set for this pre-seeded or imported account. Ask your Institute Admin to reset/activate your password, or use Interactive Demo."
+      "Password not yet set for this imported account. Ask your Institute Admin to reset/activate your password, or use 'Forgot password?' below."
     );
   }
   clearFailedLogins(email);
@@ -3703,10 +3671,8 @@ export function resetInstitutePasswordByAdmin(
   persistState(state);
 }
 
-export const RESERVED_DEMO_EMAIL = "aarav@student.edu";
-
-export function isReservedDemoEmail(email: string): boolean {
-  return email.trim().toLowerCase() === RESERVED_DEMO_EMAIL;
+export function isReservedDemoEmail(_email: string): boolean {
+  return false;
 }
 
 export function resetPasswordByVerifiedEmail(
@@ -4957,4 +4923,79 @@ export function canSessionAccessGroupTarget(
       : state.users.find((u) => u.id === session.id)?.institutionId;
 
   return Boolean(callerInstId && group.institutionId === callerInstId);
+}
+
+/**
+ * Super-Admin helper: grants full RoleLoop Pro access to any registered
+ * student account by email without requiring a Razorpay transaction.
+ */
+export async function grantProAccessByEmail(input: {
+  email: string;
+  durationDays?: number;
+}): Promise<{
+  userId: string;
+  name: string;
+  email: string;
+  githubUsername: string;
+  durationDays: number;
+  proActivatedAt: string;
+  proExpiresAt: string;
+}> {
+  const cleanEmail = input.email.trim().toLowerCase();
+  if (!isValidEmailAddress(cleanEmail)) {
+    throw new Error("Please enter a valid student email address.");
+  }
+
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    await hydrateUserByEmailFromPostgres(cleanEmail);
+  }
+
+  const state = getState();
+  const user = state.users.find(
+    (u) => u.userType === "student" && u.email.toLowerCase() === cleanEmail
+  );
+  if (!user) {
+    throw new Error(
+      `No registered student account found for ${cleanEmail}. Ask them to sign up first, then grant Pro access.`
+    );
+  }
+
+  const days = Math.max(
+    1,
+    Math.min(3650, Math.round(Number(input.durationDays) || 365))
+  );
+  const nowMs = Date.now();
+  const proActivatedAt = new Date(nowMs).toISOString();
+  const proExpiresAt = new Date(
+    nowMs + days * 24 * 60 * 60 * 1000
+  ).toISOString();
+
+  user.planTier = "pro";
+  user.planSelectionPending = false;
+  user.proActivatedAt = proActivatedAt;
+  user.proExpiresAt = proExpiresAt;
+
+  const notif: AppNotification = {
+    id: `notif-admin-pro-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+    userId: user.id,
+    title: "RoleLoop Pro Activated",
+    message: `Full Pro access has been enabled for your account (${days} days). Sign out and sign back in once if any page still shows Free Starter.`,
+    read: false,
+    createdAt: proActivatedAt,
+  };
+  state.notifications.unshift(notif);
+
+  persistSingleUser(user);
+  persistSingleNotification(notif);
+  persistStateIfLocal(state);
+
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    githubUsername: user.githubUsername,
+    durationDays: days,
+    proActivatedAt,
+    proExpiresAt,
+  };
 }

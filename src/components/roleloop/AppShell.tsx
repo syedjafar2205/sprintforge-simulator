@@ -194,7 +194,7 @@ export function AppShell({
   sprintNumber = 1,
   activeRoleLabel,
   activeRoleColor = "yellow",
-  portfolioUsername = "aarav_fe",
+  portfolioUsername = "priya_strict",
   currentUser,
   headerRight,
   children,
@@ -409,7 +409,7 @@ export function AppShell({
   const effectiveUser = currentUser ?? savedUser;
 
   const effectivePortfolioUsername =
-    portfolioUsername !== "aarav_fe"
+    portfolioUsername !== "priya_strict"
       ? portfolioUsername
       : effectiveUser?.githubUsername ?? portfolioUsername;
 
@@ -820,7 +820,7 @@ export function AppShell({
                     planStatus: nextStatus,
                   }));
                 }
-                if (updatedUser && !updatedUser.isSandboxTester && !updatedUser.isDemoAdvanceEnabled) {
+                if (updatedUser) {
                   window.setTimeout(() => {
                     window.location.reload();
                   }, 650);

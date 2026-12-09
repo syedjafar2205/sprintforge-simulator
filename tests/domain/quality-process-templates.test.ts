@@ -353,7 +353,7 @@ describe("13 VS Code Templates Hub & Genuine In-Browser Engines", () => {
 });
 
 describe("Pricing Plan Matrix for Multi-File Studio & Quality Gate", () => {
-  it("gates Templates Hub & Quality Dashboard in free_trial while unlocking pro & demo", () => {
+  it("gates Templates Hub & Quality Dashboard in free_trial while unlocking pro", () => {
     const baseUser: Pick<
       User,
       "userType" | "institutionId" | "isSandboxTester" | "isDemoAdvanceEnabled" | "planTier" | "trialEndsAt"
@@ -370,9 +370,9 @@ describe("Pricing Plan Matrix for Multi-File Studio & Quality Gate", () => {
     expect(trialPlan.canUseMultiFileStudio).toBe(false);
     expect(trialPlan.canUseQualityDashboard).toBe(false);
 
-    const demoPlan = getUserPlanStatus({ ...baseUser, isDemoAdvanceEnabled: true });
-    expect(demoPlan.canUseMultiFileStudio).toBe(true);
-    expect(demoPlan.canUseQualityDashboard).toBe(true);
+    const campusPlan = getUserPlanStatus({ ...baseUser, institutionId: "inst-vit", planTier: "pro" });
+    expect(campusPlan.canUseMultiFileStudio).toBe(true);
+    expect(campusPlan.canUseQualityDashboard).toBe(true);
 
     const proPlan = getUserPlanStatus({ ...baseUser, planTier: "pro" });
     expect(proPlan.canUseMultiFileStudio).toBe(true);

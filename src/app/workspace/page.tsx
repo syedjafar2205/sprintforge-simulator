@@ -8,7 +8,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  FastForward,
   Loader2,
   Lock,
   Maximize2,
@@ -829,32 +828,6 @@ function StrictRoleDailyWorkspaceContent() {
     }
   }
 
-  async function handleAdvanceDemoDay() {
-    setBusy(true);
-    setEvalResult(null);
-    setBannerMsg(null);
-    try {
-      const res = await fetch("/api/daily", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "advance_demo_day", userId: user.id }),
-      });
-      const body = (await res.json()) as {
-        workspace?: DailyWorkspacePayload;
-        error?: string;
-      };
-      if (body.workspace) {
-        setData(body.workspace);
-        syncRepoFromWorkspace(body.workspace);
-        selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
-      } else if (body.error) {
-        setBannerMsg(body.error);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleSandboxRoleSwitch(roleId: RoleId) {
     setShowRolePicker(false);
     if (roleId === progress.roleId) return;
@@ -955,25 +928,6 @@ function StrictRoleDailyWorkspaceContent() {
       activeRoleColor={roleDef.color}
       portfolioUsername={user.githubUsername}
       currentUser={user}
-      headerRight={
-        user.isDemoAdvanceEnabled ? (
-          <Button
-            size="sm"
-            variant="accent"
-            accentColor="orange"
-            onClick={handleAdvanceDemoDay}
-            disabled={busy}
-            title={`Demo: Next Day (Day ${dailyState.currentCalendarDay}/14)`}
-            aria-label={`Demo: Next Day (Day ${dailyState.currentCalendarDay}/14)`}
-            className="!h-8 sm:!h-9 !px-2 sm:!px-2.5 text-[11px] sm:text-xs whitespace-nowrap shrink-0"
-          >
-            <FastForward className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden sm:inline">Demo: </span>
-            <span className="hidden min-[440px]:inline">Next Day</span>
-            <span className="hidden xl:inline">(Day {dailyState.currentCalendarDay}/14)</span>
-          </Button>
-        ) : null
-      }
     >
       <div className="space-y-3 relative">
         {viewTab !== "roadmap" && (
@@ -1161,17 +1115,6 @@ function StrictRoleDailyWorkspaceContent() {
                             );
                           })}
                         </div>
-
-                        {user.isSandboxTester && (
-                          <div className="border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1.5">
-                            <Link
-                              href="/groups/group-alpha/workspace"
-                              className="text-[10.5px] font-extrabold underline text-[var(--ink)]"
-                            >
-                              Open Team Board &amp; Standups →
-                            </Link>
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>

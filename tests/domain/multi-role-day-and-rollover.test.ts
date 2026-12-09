@@ -113,23 +113,33 @@ describe("04:00 AM IST daily unlock & multi-role same-day task completion", () =
       const regMs = performance.now() - startReg;
       expect(regMs).toBeLessThan(30_000);
 
+      const campusTarget = registerStudent({
+        name: "Campus Target Student",
+        email: "campus_target_3000@vit.ac.in",
+        institutionCode: "VIT-2026",
+        graduationYear: 2026,
+        githubUsername: "campus_target_3000",
+        emailVerified: true,
+      });
+
       writes.length = 0;
       const startAction = performance.now();
-      const ws1 = getStudentDailyWorkspace("u-fe-1");
+      const targetId = campusTarget.user.id;
+      const ws1 = getStudentDailyWorkspace(targetId);
       const todayTask = ws1.dailyState.todayTask!;
       submitStudentDailyTask(
-        "u-fe-1",
+        targetId,
         todayTask.id,
         { notes: todayTask.expectedResultExample || "Valid complete implementation" },
         "passed"
       );
-      const switched = switchSandboxRole("u-fe-1", "backend");
+      const switched = switchSandboxRole(targetId, "backend");
       const actionMs = performance.now() - startAction;
 
       expect(actionMs).toBeLessThan(1000);
       expect(switched.rolesCompletedToday).toContain(ws1.progress.roleId);
       expect(switched.progress.tasks.find((t) => t.calendarDay === ws1.dailyState.currentCalendarDay)?.status).toBe("pending");
-      expect(writes.every((w) => w.id === "u-fe-1")).toBe(true);
+      expect(writes.every((w) => w.id === targetId)).toBe(true);
       expect(getStudentDailyWorkspace(lastStudentId).progress.projectNumber).toBe(1);
     } finally {
       setPgWriteRecorderForTests(null);

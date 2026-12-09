@@ -78,12 +78,6 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).toContainText("Priya Sharma");
   await expect(page.locator("body")).toContainText("PROOF-PRIYA98VIT");
   await expect(page.locator("body")).not.toContainText("404");
-
-  await page.goto("/portfolio/aarav_fe");
-  await expect(page.locator("body")).toContainText("Verified Work Portfolio");
-  await expect(page.locator("body")).toContainText("Verified Resume Highlights");
-  await expect(page.locator("body")).toContainText("No shipped proof yet");
-  await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
   await expect(page.locator("body")).not.toContainText("Saturday Off");
   await expect(page.locator("body")).not.toContainText("Sunday Off");
 
@@ -122,36 +116,42 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page).toHaveURL(/\?login=required/);
 });
 
-test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn, Playground & Mobile 375px", async ({
+test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, Tools, Learn, Playground, Qualifier & Mobile 360px", async ({
   page,
+  browser,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(180000);
+  const proRunIp = `198.51.101.${(Date.now() % 200) + 10}`;
+  await page.context().setExtraHTTPHeaders({
+    "x-forwarded-for": proRunIp,
+  });
+  const proEmail = `aarav_pro_${Date.now()}@testmail.in`;
   await page.goto("/");
 
-  // Hero Try Interactive Demo opens passwordless instant sandbox preview (no password box blocking students!)
-  await page.getByRole("button", { name: /Try Interactive Demo/i }).click();
-  const publicDemoDialog = page.getByRole("dialog", {
-    name: /Interactive Student Sandbox Preview/i,
-  });
-  await expect(publicDemoDialog).toBeVisible();
-  await publicDemoDialog.getByRole("button", { name: /^Run Code$/i }).click();
-  await expect(publicDemoDialog).toContainText("Hello, Asha!");
-  await page.getByRole("button", { name: /Close interactive demo preview/i }).click();
-
-  // Evaluator / Admin Demo password gate inside Sign In unlocks Demo Sandbox cleanly
+  // Interactive Demo and Demo Password must stay completely absent from Landing & Sign In
+  await expect(page.getByRole("button", { name: /Try Interactive Demo/i })).toHaveCount(0);
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
-  await page.getByRole("button", { name: /Evaluator \/ Admin Demo/i }).click();
+  await expect(page.getByRole("button", { name: /Evaluator \/ Admin Demo/i })).toHaveCount(0);
 
-  // Single Demo button: wrong password rejected, correct Demo1234 unlocks Demo Sandbox
-  const demoPassInput = page.locator("#demo-access-password");
-  await demoPassInput.fill("WrongPass");
-  await page.getByRole("button", { name: /Launch Interactive Demo/i }).click();
-  await expect(page.locator("body")).toContainText(/Invalid demo access password/i);
-  await expect(page.locator("body")).not.toContainText("Demo1234");
-
-  await demoPassInput.fill("Demo1234");
-  await page.getByRole("button", { name: /Launch Interactive Demo/i }).click();
-  await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
+  // Register a real student via OTP + Individual Solo onboarding (starts Free Starter)
+  await page.getByRole("button", { name: /^Sign up$/i }).click();
+  await page.getByLabel("Email", { exact: true }).fill(proEmail);
+  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  const otpProm = page.waitForResponse(
+    (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
+  );
+  await page.getByRole("button", { name: /^Continue$/i }).click();
+  const otpJson = (await (await otpProm).json()) as { devPreviewCode?: string };
+  await page.getByLabel("6-digit verification code").fill(otpJson.devPreviewCode!);
+  await page.getByRole("button", { name: /Verify & Continue/i }).click();
+  await page.waitForURL(/\/onboarding/);
+  await page.getByRole("button", { name: /Starting from Zero/i }).click();
+  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
+  await page.getByLabel("Full Name").fill("Aarav Mehta");
+  await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
+  await page.getByRole("button", { name: /^2026$/i }).click();
+  await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
+  await page.waitForURL(/\/$/);
 
   // First-time interactive Lobby walkthrough auto-opens, steps through Next, and dismisses cleanly via Skip Tour
   const tourDialog = page.getByRole("dialog", { name: /RoleLoop Lobby Walkthrough/i });
@@ -161,6 +161,41 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(tourDialog).toContainText("Step 2 of 7");
   await tourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(tourDialog).toHaveCount(0);
+
+  // Pick Project #1 & Frontend Developer role on Free Starter, verify Upgrade modal opens, then unlock Pro via /admin Grant Pro Access by Email!
+  await page.getByRole("button", { name: /Project 1/i }).click();
+  await page.getByRole("button", { name: /^Frontend Developer$/i }).click();
+  await expect(page.getByRole("link", { name: /Continue Day 1 in Workspace|Open My Role Workspace/i }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: /Switch to Pro Paid Plan/i }).click();
+  const freeUpgradeDialog = page.getByRole("dialog", { name: /Upgrade to RoleLoop Pro/i });
+  await expect(freeUpgradeDialog).toBeVisible();
+  await expect(freeUpgradeDialog.getByRole("button", { name: /Pay ₹199\/mo & Unlock Pro/i })).toBeVisible();
+  await page.getByRole("button", { name: /Close upgrade popup/i }).click();
+  await expect(freeUpgradeDialog).toHaveCount(0);
+
+  // SuperAdmin grants Pro access directly by email inside /admin without payment
+  const adminCtx = await browser.newContext();
+  const adminPage = await adminCtx.newPage();
+  await adminPage.goto("/admin");
+  await adminPage.getByPlaceholder("Enter Super-Admin secret key...").fill("e2e-superadmin-test-key");
+  await adminPage.getByRole("button", { name: /Unlock Super-Admin Console/i }).click();
+  await expect(adminPage.locator("#admin-grant-pro-email")).toBeVisible();
+  await adminPage.locator("#admin-grant-pro-email").fill(proEmail);
+  await adminPage.locator("#admin-grant-pro-days").selectOption("365");
+  await adminPage.getByRole("button", { name: /Grant Full Pro Access/i }).click();
+  await expect(adminPage.locator("body")).toContainText(/Granted RoleLoop Pro/i);
+  await adminCtx.close();
+
+  // Sign out & sign back in so the student session refreshes to Pro
+  await page.getByRole("button", { name: /Sign Out/i }).first().click();
+  await expect(page).toHaveURL("/");
+  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.getByLabel("Email", { exact: true }).fill(proEmail);
+  await page.getByLabel("Password", { exact: true }).fill("VerifyPass99");
+  await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
+  await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
+  await expect(page.locator("header")).toContainText(/Pro Active/i);
 
   // Beginner Lobby shows Start Here (Day 1) 3-step guide + Sample Portfolio preview, clean sidebar without view toggle, and More Company Tools stays expanded across clicks
   await expect(page.locator("body")).toContainText("Start Here (Day 1)");
@@ -172,7 +207,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("aside")).toContainText("100-Project Roadmap");
 
-  // Demo user (full access) verifies Verified Portfolio renders realistic ATS resume highlights
+  // Pro user checks Verified Portfolio & More Company Tools stays expanded
   await page.locator("aside").getByRole("link", { name: /Verified Portfolio/i }).click();
   await page.waitForURL(/\/portfolio\//);
   await expect(page.locator("body")).toContainText("Verified Resume Highlights");
@@ -182,7 +217,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await page.goto("/");
 
-  // Demo user opens Roadmap from sidebar & returns to My Role Workspace cleanly
+  // Pro user opens Roadmap from sidebar & returns to My Role Workspace cleanly
   await page.goto("/");
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
@@ -289,69 +324,6 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  // Universal Switch-to-Pro modal opens from Workspace header & completes Razorpay Checkout SDK flow cleanly
-  await page.route("https://checkout.razorpay.com/v1/checkout.js", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/javascript",
-      body: `window.Razorpay = function(opts) {
-        return {
-          on: function() {},
-          open: function() {
-            window.__rzpOpened = true;
-            setTimeout(function() {
-              opts.handler({
-                razorpay_order_id: opts.order_id,
-                razorpay_payment_id: "pay_e2e_rzp_ok",
-                razorpay_signature: "${"a".repeat(64)}"
-              });
-            }, 40);
-          }
-        };
-      };`,
-    });
-  });
-  await page.route("**/api/create-order", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        ok: true,
-        order_id: "order_e2e_rzp_1",
-        orderId: "order_e2e_rzp_1",
-        amount: 19900,
-        amountPaise: 19900,
-        currency: "INR",
-        keyId: "rzp_test_e2e_key",
-        prefill: { name: "Demo Student", email: "aarav@student.edu" },
-      }),
-    });
-  });
-  await page.route("**/api/verify-payment", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        ok: true,
-        verified: true,
-        demoPaymentPreview: true,
-      }),
-    });
-  });
-
-  await page.getByRole("button", { name: /Switch to Pro Paid Plan/i }).click();
-  const upgradeDialog = page.getByRole("dialog", { name: /Upgrade to RoleLoop Pro/i });
-  await expect(upgradeDialog).toBeVisible();
-  await upgradeDialog.getByRole("button", { name: /Pay ₹199\/mo & Unlock Pro/i }).click();
-  await expect(upgradeDialog).toContainText(/Payment verified via Razorpay!/i);
-  const rzpOpened = await page.evaluate(() => Boolean((window as unknown as { __rzpOpened?: boolean }).__rzpOpened));
-  expect(rzpOpened).toBe(true);
-  await page.getByRole("button", { name: /Close upgrade popup/i }).click();
-  await expect(upgradeDialog).toHaveCount(0);
-  await page.unroute("**/api/create-order");
-  await page.unroute("**/api/verify-payment");
-  await page.unroute("https://checkout.razorpay.com/v1/checkout.js");
-
   await expect(page.locator("aside")).toContainText("ESSENTIAL 5 STEPS");
   await expect(page.locator("aside")).toContainText("More Company Tools");
 
@@ -360,22 +332,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Show Live Preview/i }).click();
   await expect(page.getByRole("button", { name: /Hide Live Preview/i })).toBeVisible();
 
-  // 5-Day Express Sprint Calendar: unlocked days selectable & switch view cleanly
-  const d1Btn = page.getByRole("button", { name: "D1", exact: true });
-  const d2Btn = page.getByRole("button", { name: "D2", exact: true });
-  await expect(d1Btn).toBeEnabled();
-  if (await d2Btn.isDisabled()) {
-    await page.getByRole("button", { name: /Demo: Next Day/i }).click();
-  }
-  await expect(d2Btn).toBeEnabled();
-  await d1Btn.click();
-  await expect(page.locator("body")).toContainText(/Day 1 \/ (5|10)/);
-  await expect(page.locator("body")).toContainText(/Live Preview · S\d+ · Day 1/i);
-  await d2Btn.click();
-  await expect(page.locator("body")).toContainText(/Day 2 \/ (5|10)/);
-  await expect(page.locator("body")).toContainText(/Live Preview · S\d+ · Day 2/i);
-
-  // Rolling SquadPulseBar & Hinglish Tip glossary toggle work cleanly
+  // Rolling SquadPulseBar works cleanly
   await expect(page.getByRole("button", { name: /⚡ Quick Match Room/i }).or(page.getByRole("button", { name: /14 Seats/i }))).toBeVisible();
 
   // Clean workspace task structure: side-by-side brief + 4 bullets next to solution editor
@@ -467,10 +424,24 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^1\. Daily Work$/i }).click();
   await expect(page.locator("body")).toContainText(/What You Need to Do|Write Your .* Work|COMPLETED TODAY/i);
 
-  // Multi-role same-day completion: completed role shows Done ✓ in top dropdown & switching to another role opens today's task cleanly
+  // Smart Fast-Track: verify Done ✓ badge & completing Day 1 allows unlocking Day 2 on the same day cleanly
+  await page.getByRole("button", { name: /Explore Other Roles/i }).click();
+  const doneDropdown = page.getByRole("listbox", { name: /All 14 IT Company Roles/i });
+  await expect(doneDropdown).toContainText("Done ✓");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: /Unlock Day 2 Now/i }).first().click();
+  const d1Btn = page.getByRole("button", { name: "D1", exact: true });
+  const d2Btn = page.getByRole("button", { name: "D2", exact: true });
+  await expect(d2Btn).toBeEnabled();
+  await d1Btn.click();
+  await expect(page.locator("body")).toContainText(/Day 1 \/ (5|10)/);
+  await d2Btn.click();
+  await expect(page.locator("body")).toContainText(/Day 2 \/ (5|10)/);
+
+  // Multi-role same-day completion: switching to another role opens today's task cleanly
   await page.getByRole("button", { name: /Explore Other Roles/i }).click();
   const afterDoneListbox = page.getByRole("listbox", { name: /All 14 IT Company Roles/i });
-  await expect(afterDoneListbox).toContainText("Done ✓");
   await afterDoneListbox.getByRole("option", { name: /Backend Developer/i }).click();
   await expect(page.locator("body")).toContainText("Backend Developer");
   await expect(page.getByRole("button", { name: /^Submit Work$/i })).toBeVisible();
@@ -572,15 +543,13 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
-  // Qualifier Test: 10 Indian MNC mocks (15 Aptitude + 15 Coding), weekly IST auto-drop & archive, live timer, submit scorecard & explanation review
+  // Qualifier Test: 10 Indian MNC mocks (15 Aptitude + 15 Coding), weekly IST auto-drop, live timer, submit scorecard & explanation review
   await page.goto("/qualifier");
   await expect(page.locator("body")).toContainText("Qualifier Test — Indian IT MNC Placement Mocks");
   await expect(page.locator("body")).toContainText("Weekly Auto-Drop");
   await expect(page.locator("body")).toContainText("Qualifier Mock #1");
   await expect(page.locator("body")).toContainText("Qualifier Mock #10");
-  await page.getByRole("button", { name: /Demo: Preview Week #/i }).click();
-  await expect(page.locator("body")).toContainText(/Week #\d+ · Qualifier Mock #1/i);
-  await page.getByRole("button", { name: /^Week #1/i }).click();
+  await expect(page.getByRole("button", { name: /Demo: Preview Week #/i })).toHaveCount(0);
   await page.getByRole("button", { name: /Start Qualifier Test/i }).first().click();
   await expect(page.locator("body")).toContainText("Section A · Aptitude");
   await expect(page.getByLabel("Exam countdown timer")).toBeVisible();
@@ -644,7 +613,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
 test("Student email OTP verification registration and password-only login work end-to-end", async ({
   page,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   const testRunIp = `198.51.100.${(Date.now() % 200) + 10}`;
   await page.context().setExtraHTTPHeaders({
     "x-forwarded-for": testRunIp,

@@ -20,7 +20,6 @@ import {
 } from "../../../domain/security";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import {
-  advanceStudentDemoDay,
   ensurePostgresSeededOnce,
   fastTrackStudentPlacement,
   flushPendingPgWrites,
@@ -96,7 +95,6 @@ export async function POST(request: Request) {
     const parsedReq = await parseBoundedJson<{
       action:
         | "submit"
-        | "advance_demo_day"
         | "unlock_bonus_day"
         | "set_pace_mode"
         | "switch_sandbox_role"
@@ -141,12 +139,6 @@ export async function POST(request: Request) {
         if (proErr) return proErr;
       }
       const workspace = selectStudentProject(effectiveUserId, targetProj);
-      await flushPendingPgWrites();
-      return NextResponse.json({ workspace });
-    }
-
-    if (body.action === "advance_demo_day") {
-      const workspace = advanceStudentDemoDay(effectiveUserId);
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }

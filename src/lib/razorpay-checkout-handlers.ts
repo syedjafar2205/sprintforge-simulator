@@ -300,7 +300,6 @@ export async function handleVerifyPaymentRequest(
     }
   }
 
-  const isDemoStudent = Boolean(student.isSandboxTester || student.isDemoAdvanceEnabled);
   let upgraded: User;
   try {
     upgraded = activateStudentProSubscription({
@@ -326,7 +325,6 @@ export async function handleVerifyPaymentRequest(
     {
       ok: true,
       verified: true,
-      demoPaymentPreview: isDemoStudent,
       user: stripUserPassword(upgraded),
       planStatus: getUserPlanStatus(upgraded),
       redirectTo: "/workspace",

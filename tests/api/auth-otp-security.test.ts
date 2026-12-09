@@ -276,56 +276,31 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
     expect(hugeWebhookRes.status).toBe(413);
 
     // 7. GitHub OAuth cannot hijack an existing student merely by matching an unverified githubUsername
+    const realExisting = upsertGithubOAuthStudent({
+      githubOAuthId: "gh-legit-100",
+      githubUsername: "victim_handle",
+      name: "Legit Student",
+      email: "legit@student.edu",
+      emailVerifiedByGithub: true,
+    });
     const attackerOAuth = upsertGithubOAuthStudent({
       githubOAuthId: "gh-attacker-999",
-      githubUsername: "aarav_fe",
+      githubUsername: "victim_handle",
       name: "Attacker",
       email: "attacker@evil.test",
       emailVerifiedByGithub: true,
     });
-    expect(attackerOAuth.id).not.toBe("u-fe-1");
+    expect(attackerOAuth.id).not.toBe(realExisting.id);
     expect(attackerOAuth.email).toBe("attacker@evil.test");
 
-    // 8. Interactive Demo login enforces non-empty server-side password without leaking secret & ignores forged userId
-    const emptyDemoRes = await postAuth(
-      jsonReq("http://localhost/api/auth", {
-        action: "demo_login",
-        password: "",
-      })
-    );
-    expect(emptyDemoRes.status).toBe(400);
-
-    const badDemoRes = await postAuth(
+    // 8. Interactive Demo login endpoint has been completely removed
+    const removedDemoRes = await postAuth(
       jsonReq("http://localhost/api/auth", {
         action: "demo_login",
         password: "WrongPass",
       })
     );
-    expect(badDemoRes.status).toBe(401);
-    const badDemoJson = (await badDemoRes.json()) as { error?: string };
-    expect(badDemoJson.error).not.toContain("Demo1234");
-
-    // Reserved demo email cannot reset password or re-register
-    const resetDemoRes = await postAuth(
-      jsonReq("http://localhost/api/auth", {
-        action: "forgot_password_request",
-        email: "aarav@student.edu",
-      })
-    );
-    expect(resetDemoRes.status).toBe(403);
-
-    const okDemoRes = await postAuth(
-      jsonReq("http://localhost/api/auth", {
-        action: "demo_login",
-        userId: "forged-admin-id",
-        password: "Demo1234",
-      })
-    );
-    expect(okDemoRes.status).toBe(200);
-    const okDemoJson = (await okDemoRes.json()) as { user?: { id: string } };
-    expect(okDemoJson.user?.id).toBe("u-fe-1");
-    const setCookieHeader = okDemoRes.headers.get("set-cookie") ?? "";
-    expect(setCookieHeader).toContain("roleloop_session=");
+    expect(removedDemoRes.status).toBe(400);
 
     // 9. Active session sliding refresh succeeds with valid cookie & rejects unauthenticated/expired calls
     const unauthRefresh = await postAuth(
@@ -333,7 +308,7 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
     );
     expect(unauthRefresh.status).toBe(401);
 
-    const sessionCookiePair = setCookieHeader.split(";")[0];
+    const sessionCookiePair = `roleloop_session=${signSessionToken({ id: realExisting.id, type: "student", planState: "pro" })}`;
     const okRefresh = await postAuth(
       jsonReq("http://localhost/api/auth", { action: "refresh_session" }, sessionCookiePair)
     );

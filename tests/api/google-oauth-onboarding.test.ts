@@ -61,10 +61,17 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
   });
 
   it("creates new Google OAuth students with profileCompleted=false and planSelectionPending=true, prevents unverified email hijack, and avoids githubUsername collisions", () => {
+    const existing = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "g-existing-0",
+      email: "existing_owner@gmail.com",
+      name: "Existing Owner",
+      emailVerified: true,
+    });
     const first = upsertOAuthStudent({
       provider: "google",
       oauthId: "g-1001",
-      email: "aarav_fe@gmail.com",
+      email: `${existing.githubUsername}@outlook.com`,
       name: "Aarav Google",
       emailVerified: true,
     });
@@ -73,13 +80,13 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
     expect(first.emailVerified).toBe(true);
     expect(first.profileCompleted).toBe(false);
     expect(first.planSelectionPending).toBe(true);
-    expect(first.githubUsername).not.toBe("aarav_fe"); // u-fe-1 already owns aarav_fe
+    expect(first.githubUsername).not.toBe(existing.githubUsername); // avoids existing owner's handle
 
     // Returning login by verified email links same user without duplicating
     const returning = upsertOAuthStudent({
       provider: "google",
       oauthId: "g-1001",
-      email: "aarav_fe@gmail.com",
+      email: first.email!,
       name: "Aarav Google",
       emailVerified: true,
     });
@@ -89,7 +96,7 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
     const unverified = upsertOAuthStudent({
       provider: "google",
       oauthId: "g-evil",
-      email: "aarav_fe@gmail.com",
+      email: first.email!,
       name: "Spoof",
       emailVerified: false,
     });
@@ -109,6 +116,13 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
     expect(unauth.status).toBe(401);
 
     // 2. Solo Google signup completes onboarding -> routed to /pricing, still 402 gated until plan selected
+    const takenOwner = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "g-taken-owner",
+      email: "taken_owner@gmail.com",
+      name: "Taken Owner",
+      emailVerified: true,
+    });
     const soloUser = upsertOAuthStudent({
       provider: "google",
       oauthId: "g-solo-1",
@@ -129,7 +143,7 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
           college: "BMSCE",
           department: "ECE",
           graduationYear: 2028,
-          githubUsername: "aarav_fe",
+          githubUsername: takenOwner.githubUsername,
         },
         soloCookie
       )

@@ -32,19 +32,16 @@ function DefaultBlurredLobbyBackdrop({ user }: { user?: User | null }) {
         <div className="p-3 space-y-2.5 text-xs font-bold">
           <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
             <span className="font-mono text-[10px] uppercase text-[var(--ink-3)] block">
-              Active Track
+              Active Track · Project 1 · Week 1
             </span>
             <span className="text-xs font-extrabold">ShopFast Commerce</span>
           </div>
           {[
             { label: "Lobby", pro: false },
-            { label: "My Role Workspace", pro: false },
-            { label: "Delivery Flow", pro: true },
-            { label: "100-Project Roadmap", pro: true },
-            { label: "Visual Learning Hub", pro: true },
+            { label: "Visual Learning Hub", pro: false },
             { label: "Coding Playground", pro: false },
-            { label: "Company Tools", pro: true },
-            { label: "Plan & Billing", pro: false },
+            { label: "My Role Workspace", pro: false },
+            { label: "Verified Portfolio", pro: false },
           ].map((item, idx) => (
             <div
               key={item.label}
@@ -88,17 +85,17 @@ function DefaultBlurredLobbyBackdrop({ user }: { user?: User | null }) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 h-36 space-y-2">
               <Label>Today&apos;s Task</Label>
-              <p className="font-extrabold text-sm">Project 1/100 · Sprint 1/5</p>
+              <p className="font-extrabold text-sm">Project 1 of 4 · 5-Day Express</p>
               <p className="text-xs text-[var(--ink-2)]">Days 1–5 Starter Workspace</p>
             </div>
             <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 h-36 space-y-2">
-              <Label>Code Audit &amp; CI Gate</Label>
-              <p className="font-extrabold text-sm">Security Checks &amp; PRs</p>
-              <p className="text-xs text-[var(--ink-2)]">Unlock with RoleLoop Pro</p>
+              <Label>Visual Learning Hub</Label>
+              <p className="font-extrabold text-sm">Track 1 SQL Free (57 Lessons)</p>
+              <p className="text-xs text-[var(--ink-2)]">Tracks 2–12 with RoleLoop Pro</p>
             </div>
             <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 h-36 space-y-2">
-              <Label>Visual Learning &amp; Prep</Label>
-              <p className="font-extrabold text-sm">12 Tracks &amp; Browser IDE</p>
+              <Label>Coding Playground</Label>
+              <p className="font-extrabold text-sm">5 Browser IDE Consoles</p>
               <p className="text-xs text-[var(--ink-2)]">Java, Python, JS, SQL &amp; HTML</p>
             </div>
           </div>

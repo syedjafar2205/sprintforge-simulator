@@ -641,6 +641,51 @@ export function VisualStudioShell({
         activeLesson.steps[clampedStepIdx]?.pythonCode
       : undefined;
 
+  const practiceHandoff = useMemo(() => {
+    if (!activeLesson) return { lang: "sql" as const, code: "", title: "" };
+    if (activeLesson.kind === "sql") {
+      return {
+        lang: "sql" as const,
+        code: activeLesson.sandboxSql || activeLesson.steps[clampedStepIdx]?.sql || "",
+        title: activeLesson.title,
+      };
+    }
+    if (activeLesson.kind === "algo") {
+      if (trackId === "python" || algoLang === "python") {
+        return {
+          lang: "python" as const,
+          code:
+            activeLesson.pythonRunnable ||
+            activeLesson.steps[clampedStepIdx]?.pythonCode ||
+            "",
+          title: activeLesson.title,
+        };
+      }
+      return {
+        lang: "java" as const,
+        code: buildJavaConsoleStarter(
+          activeLesson.steps[clampedStepIdx]?.javaCode || "",
+          activeLesson.title
+        ),
+        title: activeLesson.title,
+      };
+    }
+    if (activeLesson.kind === "applied" && activeLesson.runnableSnippet) {
+      const mappedLang =
+        activeLesson.codeLang === "python"
+          ? ("python" as const)
+          : activeLesson.codeLang === "html" || activeLesson.codeLang === "css"
+            ? ("html" as const)
+            : ("js" as const);
+      return {
+        lang: mappedLang,
+        code: activeLesson.runnableSnippet,
+        title: activeLesson.title,
+      };
+    }
+    return { lang: "js" as const, code: "", title: activeLesson.title };
+  }, [activeLesson, clampedStepIdx, trackId, algoLang]);
+
   if (!planAllowed) {
     return (
       <AppShell
@@ -741,8 +786,20 @@ export function VisualStudioShell({
               className="!h-9"
             />
             <Link
-              href="/playground"
+              href={`/playground?lang=${practiceHandoff.lang}&from=learn`}
               data-tour="learn-practice"
+              onClick={() => {
+                if (practiceHandoff.code.trim()) {
+                  try {
+                    window.sessionStorage.setItem(
+                      "roleloop_pg_handoff",
+                      JSON.stringify(practiceHandoff)
+                    );
+                  } catch {
+                    // ignore storage errors
+                  }
+                }
+              }}
               className="btn press !h-9 !px-3 text-xs whitespace-nowrap"
             >
               <Play className="h-3.5 w-3.5 shrink-0" />

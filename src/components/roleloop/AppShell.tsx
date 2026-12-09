@@ -9,6 +9,7 @@ import type { AppNotification, User } from "../../domain/types";
 import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
 import { PricingPlansSection } from "./PricingPlansSection";
+import { RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
@@ -871,6 +872,10 @@ export function AppShell({
           </div>
         </div>
       )}
+      <RoleLoopGuideAgent
+        onOpenSupport={() => setHelpModalOpen(true)}
+        onOpenPricing={() => void openUpgradeModal()}
+      />
     </div>
   );
 }

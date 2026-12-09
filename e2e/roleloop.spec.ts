@@ -549,10 +549,12 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   const visibleLoaders = await page.locator('[role="status"]').filter({ hasText: /Loading/i }).count();
   expect(visibleLoaders).toBeLessThanOrEqual(1);
   await page.waitForURL(/\/flow/);
+  // Practice Coding from Visual Hub carries the active lesson code directly into Coding Playground
   await page.goto("/learn");
   await page.waitForURL(/\/learn/);
   await page.getByRole("link", { name: /Practice Coding/i }).click();
   await page.waitForURL(/\/playground/);
+  await expect(page.locator("body")).toContainText(/Loaded practice code from Visual Lesson/i);
   await page.getByRole("button", { name: /^Back$/i }).first().click();
   await page.waitForURL(/\/learn/);
 
@@ -653,7 +655,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Verify & Continue/i }).click();
   await page.waitForURL(/\/onboarding/);
 
-  // Complete 10-second Individual / Solo onboarding with Starting from Zero + 2026 Placement Year -> routes to /pricing
+  // Complete 10-second Individual / Solo onboarding -> auto-activates 5-day Free Starter & lands straight on Lobby (no pricing popup blocker!)
   await page.getByRole("button", { name: /Starting from Zero/i }).click();
   await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Riya Nair");
@@ -663,21 +665,21 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
 
-  await page.waitForURL(/\/pricing/);
-  // Blurred non-clickable app background visible underneath centered Pricing Overlay (no close button)
-  const planDialog = page.getByRole("dialog", { name: /Choose Your RoleLoop Plan/i });
-  await expect(planDialog).toBeVisible();
-  await expect(page.getByRole("button", { name: /Close pricing popup/i })).toHaveCount(0);
-  const blockedDailyBeforePlan = await page.request.get("/api/daily");
-  expect(blockedDailyBeforePlan.status()).toBe(402);
-
-  // Start Day 1 Free → lands on Lobby (/) with Role Not Selected Yet + Lobby Walkthrough before role selection
-  await page.getByRole("button", { name: /Start Day 1 Free/i }).click();
   await page.waitForURL(/\/$/);
   await expect(page.locator("body")).toContainText("Role Not Selected Yet");
   const studentTour = page.getByRole("dialog", { name: /RoleLoop Lobby Walkthrough/i });
   await expect(studentTour).toBeVisible();
   await studentTour.getByRole("button", { name: /^Skip Tour$/i }).click();
+
+  // Moving RoleLoop Help Agent opens on tap, answers simple-English questions, and closes cleanly
+  await page.getByRole("button", { name: /Ask RoleLoop Help Guide/i }).click();
+  const helpDialog = page.getByRole("dialog", { name: /RoleLoop Help Assistant/i });
+  await expect(helpDialog).toBeVisible();
+  await helpDialog.getByRole("textbox", { name: /Ask RoleLoop Help Guide/i }).fill("How do I submit Day 1?");
+  await helpDialog.getByRole("button", { name: /Send question/i }).click();
+  await expect(helpDialog).toContainText("How to Solve & Submit Today's Workspace Task");
+  await helpDialog.getByRole("button", { name: /Close Help Guide/i }).click();
+  await expect(helpDialog).toHaveCount(0);
 
   // Select live Project #1 first, then starting role inside Lobby after walkthrough
   await page.getByRole("button", { name: /Project 1/i }).click();

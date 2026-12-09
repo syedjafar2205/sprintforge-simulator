@@ -169,12 +169,38 @@ export default function OnboardingPage() {
       try {
         localStorage.setItem("roleloop_user", JSON.stringify(data.user));
         localStorage.setItem("roleloop_last_active", String(Date.now()));
-        localStorage.setItem("roleloop_view_mode", skillLevel === "zero" ? "simple" : "full");
       } catch {
         // ignore storage errors
       }
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
-      const nextTarget = data.redirectTo ?? "/pricing?onboarding=1";
+
+      let nextTarget = data.redirectTo ?? "/";
+      if (joiningMode === "solo" && nextTarget.startsWith("/pricing")) {
+        try {
+          const trialRes = await fetch("/api/pricing", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "activate_free_trial" }),
+          });
+          if (trialRes.ok) {
+            const trialJson = (await trialRes.json()) as {
+              user?: User;
+              redirectTo?: string;
+            };
+            if (trialJson.user) {
+              try {
+                localStorage.setItem("roleloop_user", JSON.stringify(trialJson.user));
+              } catch {
+                // ignore storage errors
+              }
+              window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+            }
+            nextTarget = skillLevel === "zero" ? "/" : trialJson.redirectTo ?? "/";
+          }
+        } catch {
+          // Fall back to /pricing if network or IP trial limit applies
+        }
+      }
       router.push(nextTarget);
     } catch {
       setError("Network error while saving your profile. Please retry.");
@@ -257,7 +283,7 @@ export default function OnboardingPage() {
                     Starting from Zero
                   </span>
                   <span className="block text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
-                    Enables Simple View + opens Visual Track 1 first
+                    Guided visual lessons + step-by-step Day 1 tour
                   </span>
                 </button>
                 <button
@@ -318,7 +344,7 @@ export default function OnboardingPage() {
                   Individual / Solo
                 </span>
                 <span className="block text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
-                  5-day Free Starter or Pro next
+                  5-day Free Starter opens right away
                 </span>
               </button>
             </div>

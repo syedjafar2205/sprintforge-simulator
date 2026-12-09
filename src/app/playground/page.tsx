@@ -269,6 +269,7 @@ export default function ZeroInstallPlaygroundPage() {
   const [playgroundUser, setPlaygroundUser] = useState<User | null>(null);
   const [proExamsAllowed, setProExamsAllowed] = useState(false);
   const [pgTourOpen, setPgTourOpen] = useState(false);
+  const [handoffLessonTitle, setHandoffLessonTitle] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
@@ -276,6 +277,43 @@ export default function ZeroInstallPlaygroundPage() {
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
+      const qLang = sp.get("lang");
+      if (
+        qLang === "java" ||
+        qLang === "python" ||
+        qLang === "js" ||
+        qLang === "sql" ||
+        qLang === "html"
+      ) {
+        setLang(qLang);
+      }
+      if (sp.get("from") === "learn") {
+        const rawHandoff = window.sessionStorage.getItem("roleloop_pg_handoff");
+        if (rawHandoff) {
+          const parsed = JSON.parse(rawHandoff) as {
+            lang?: PlaygroundLang;
+            code?: string;
+            title?: string;
+          };
+          if (
+            parsed.lang &&
+            (parsed.lang === "java" ||
+              parsed.lang === "python" ||
+              parsed.lang === "js" ||
+              parsed.lang === "sql" ||
+              parsed.lang === "html") &&
+            typeof parsed.code === "string" &&
+            parsed.code.trim()
+          ) {
+            setOaMode(false);
+            setBankMode(false);
+            setLang(parsed.lang);
+            setCodeByLang((prev) => ({ ...prev, [parsed.lang!]: parsed.code! }));
+            if (parsed.title) setHandoffLessonTitle(parsed.title);
+          }
+          window.sessionStorage.removeItem("roleloop_pg_handoff");
+        }
+      }
       if (sp.get("tab") === "interview60") {
         setBankMode(true);
         setOaMode(false);
@@ -989,6 +1027,21 @@ export default function ZeroInstallPlaygroundPage() {
               </Mark>
             )}
           </Card>
+        )}
+
+        {!oaMode && !bankMode && handoffLessonTitle && (
+          <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)]/35 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-extrabold text-[var(--ink)]">
+              Loaded practice code from Visual Lesson: {handoffLessonTitle}
+            </span>
+            <button
+              type="button"
+              onClick={() => setHandoffLessonTitle(null)}
+              className="text-[11px] font-extrabold underline text-[var(--ink)]"
+            >
+              Dismiss
+            </button>
+          </div>
         )}
 
         {!oaMode && !bankMode && (

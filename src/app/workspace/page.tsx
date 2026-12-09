@@ -216,6 +216,8 @@ function StrictRoleDailyWorkspaceContent() {
   >("all");
   const [projectSearch, setProjectSearch] = useState("");
   const [showAllProjects, setShowAllProjects] = useState(false);
+  const [showLockedProjectsCatalog, setShowLockedProjectsCatalog] = useState(false);
+  const [selectingInlineRoleId, setSelectingInlineRoleId] = useState<RoleId | null>(null);
   const [mobileBriefStepsOpen, setMobileBriefStepsOpen] = useState(false);
   const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
   const [showRolePicker, setShowRolePicker] = useState(false);
@@ -781,6 +783,32 @@ function StrictRoleDailyWorkspaceContent() {
       } else if (body.reason) {
         setBannerMsg(body.reason);
       }
+    }
+  }
+
+  async function handleInlineSelectRole(roleId: RoleId) {
+    setSelectingInlineRoleId(roleId);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "select_role", roleId }),
+      });
+      const body = (await res.json()) as {
+        workspace?: DailyWorkspacePayload;
+        error?: string;
+      };
+      if (res.ok && body.workspace) {
+        setData(body.workspace);
+        syncRepoFromWorkspace(body.workspace);
+        selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
+        setBannerMsg(`Starting role set to ${ROLE_CATALOG[roleId].name}! Let's solve Day 1.`);
+      } else if (body.error) {
+        setBannerMsg(body.error);
+      }
+    } finally {
+      setSelectingInlineRoleId(null);
     }
   }
 
@@ -1663,24 +1691,78 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
           </div>
-        ) : needsProjectSelection ? (
+        ) : needsProjectSelection ? (() => {
+          const effectivePlan = data.planStatus ?? getUserPlanStatus(user);
+          const showFullCatalog = effectivePlan.canAccessAllProjects || showLockedProjectsCatalog;
+          const starterProj = roadmap.find((r) => r.projectNumber === 1) ?? roadmap[0];
+          return (
           <div className="space-y-4">
             <Card variant="accent" accentColor="yellow" className="p-4 sm:p-6 space-y-3">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <Mark color="surface" className="!text-[10px]">
-                    Step 1 of Day 1 · Select Your Live Project First
+                    Step 1 of Day 1 · Start Your Live Project
                   </Mark>
                   <h1 className="headline text-xl sm:text-2xl text-[var(--ink)]">
-                    Choose a Live Project to Start Day 1
+                    {effectivePlan.canAccessAllProjects
+                      ? "Choose a Live Project to Start Day 1"
+                      : "Start Project #1 Free for Day 1"}
                   </h1>
                   <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-                    {(data.planStatus ?? getUserPlanStatus(user)).hasProAccess
+                    {effectivePlan.canAccessAllProjects
                       ? "All 100 live engineering projects are unlocked on your plan. Pick any project below to launch Day 1 with your step-by-step walkthrough & visual guidance!"
-                      : "All 100 live engineering projects are visible below. Start Project #1 Free now, or unlock Projects 2–100 anytime with RoleLoop Pro (₹199/mo)."}
+                      : "Start Project #1 (ShopFast Commerce) free in 1 click — Days 1–5 take ~15 minutes/day. Or expand below to preview Projects 2–100 (Pro)."}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-1.5 shrink-0">
+                {!effectivePlan.canAccessAllProjects && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowLockedProjectsCatalog((v) => !v)}
+                    className="shrink-0 !h-8 text-xs"
+                  >
+                    {showLockedProjectsCatalog ? "Hide Pro Catalog" : "Preview Projects 2–100 (Pro)"}
+                  </Button>
+                )}
+              </div>
+            </Card>
+
+            {!effectivePlan.canAccessAllProjects && starterProj && (
+              <Card variant="accent" accentColor="acid" className="p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Mark color="yellow" className="!text-[10px]">
+                    Project 1 · {starterProj.difficulty}
+                  </Mark>
+                  <Mark color="mint" className="!text-[10px]">
+                    Free Day 1 · 5-Day Express
+                  </Mark>
+                </div>
+                <h2 className="headline text-lg sm:text-xl text-[var(--ink)]">
+                  {starterProj.name}
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--ink-2)]">
+                  {starterProj.coreLearning || starterProj.keyDeliverable || "Real-world commerce workflow with interactive code checks."}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => void handleSelectProject(starterProj.projectNumber)}
+                    className="text-xs !h-10 px-4"
+                  >
+                    {busy ? "Launching Day 1..." : "Select Project #1 & Start Day 1 →"}
+                  </Button>
+                  <Link href="/learn" className="btn press !h-10 px-3.5 text-xs">
+                    Watch Visual Lesson 1 First →
+                  </Link>
+                </div>
+              </Card>
+            )}
+
+            {showFullCatalog && (
+              <>
+                <div className="flex flex-wrap gap-1.5">
                   {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
                     (tier) => (
                       <Button
@@ -1695,106 +1777,131 @@ function StrictRoleDailyWorkspaceContent() {
                     )
                   )}
                 </div>
-              </div>
-            </Card>
 
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={projectSearch}
-                onChange={(e) => setProjectSearch(e.target.value)}
-                aria-label="Search 100 projects"
-                placeholder="Search 100 projects by name, domain, stack (SQL, AI, UPI) or #..."
-                className="rl-input !pl-8 !py-2 text-xs bg-[var(--surface)]"
-              />
-            </div>
+                <div className="relative">
+                  <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={projectSearch}
+                    onChange={(e) => setProjectSearch(e.target.value)}
+                    aria-label="Search 100 projects"
+                    placeholder="Search 100 projects by name, domain, stack (SQL, AI, UPI) or #..."
+                    className="rl-input !pl-8 !py-2 text-xs bg-[var(--surface)]"
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[780px] overflow-y-auto pr-1">
-              {visibleRoadmapProjects.map((item) => {
-                const effectivePlan = data.planStatus ?? getUserPlanStatus(user);
-                const lockedProj =
-                  !effectivePlan.canAccessAllProjects && item.projectNumber > 1;
-                return (
-                  <Card
-                    key={item.projectNumber}
-                    variant={item.projectNumber === 1 ? "accent" : "default"}
-                    accentColor={item.projectNumber === 1 ? "acid" : "surface"}
-                    className="p-4 flex flex-col justify-between gap-3"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <Mark color={item.projectNumber === 1 ? "yellow" : "surface"} className="!text-[10px]">
-                          Project {item.projectNumber} · {item.difficulty}
-                        </Mark>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[780px] overflow-y-auto pr-1">
+                  {visibleRoadmapProjects.map((item) => {
+                    const lockedProj =
+                      !effectivePlan.canAccessAllProjects && item.projectNumber > 1;
+                    return (
+                      <Card
+                        key={item.projectNumber}
+                        variant={item.projectNumber === 1 ? "accent" : "default"}
+                        accentColor={item.projectNumber === 1 ? "acid" : "surface"}
+                        className="p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <Mark color={item.projectNumber === 1 ? "yellow" : "surface"} className="!text-[10px]">
+                              Project {item.projectNumber} · {item.difficulty}
+                            </Mark>
+                            {lockedProj ? (
+                              <Mark color="coral" className="!text-[10px]">
+                                <Lock className="h-3 w-3 shrink-0" />
+                                Pro
+                              </Mark>
+                            ) : (
+                              <Mark color="mint" className="!text-[10px]">
+                                Free Day 1
+                              </Mark>
+                            )}
+                          </div>
+                          <h2 className="text-sm sm:text-base font-extrabold leading-snug text-[var(--ink)]">
+                            {item.name}
+                          </h2>
+                          <p className="text-xs text-[var(--ink-2)] line-clamp-2">
+                            {item.coreLearning || item.keyDeliverable || "Real-world team scenario with interactive checks."}
+                          </p>
+                        </div>
                         {lockedProj ? (
-                          <Mark color="coral" className="!text-[10px]">
-                            <Lock className="h-3 w-3 shrink-0" />
-                            Pro
-                          </Mark>
+                          <Link
+                            href="/pricing?upgrade=pro"
+                            className="btn press w-full justify-center text-xs !h-9 bg-[var(--yellow)] text-[#111]"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            Unlock Pro (₹199/mo) to Select →
+                          </Link>
                         ) : (
-                          <Mark color="mint" className="!text-[10px]">
-                            Free Day 1
-                          </Mark>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            disabled={busy}
+                            onClick={() => void handleSelectProject(item.projectNumber)}
+                            className="w-full justify-center text-xs !h-9"
+                          >
+                            {busy
+                              ? "Launching Day 1..."
+                              : `Select Project #${item.projectNumber} & Start Day 1 →`}
+                          </Button>
                         )}
-                      </div>
-                      <h2 className="text-sm sm:text-base font-extrabold leading-snug text-[var(--ink)]">
-                        {item.name}
-                      </h2>
-                      <p className="text-xs text-[var(--ink-2)] line-clamp-2">
-                        {item.coreLearning || item.keyDeliverable || "Real-world team scenario with interactive checks."}
-                      </p>
-                    </div>
-                    {lockedProj ? (
-                      <Link
-                        href="/pricing?upgrade=pro"
-                        className="btn press w-full justify-center text-xs !h-9 bg-[var(--yellow)] text-[#111]"
-                      >
-                        <Lock className="h-3.5 w-3.5" />
-                        Unlock Pro (₹199/mo) to Select →
-                      </Link>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="primary"
-                        disabled={busy}
-                        onClick={() => void handleSelectProject(item.projectNumber)}
-                        className="w-full justify-center text-xs !h-9"
-                      >
-                        {busy
-                          ? "Launching Day 1..."
-                          : `Select Project #${item.projectNumber} & Start Day 1 →`}
-                      </Button>
-                    )}
-                  </Card>
-                );
-              })}
-            </div>
+                      </Card>
+                    );
+                  })}
+                </div>
 
-            {!projectQuery && filteredRoadmap.length > 12 && (
-              <div className="flex justify-center pt-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setShowAllProjects((v) => !v)}
-                >
-                  {showAllProjects
-                    ? "Show First 12 Projects"
-                    : `Show All ${filteredRoadmap.length} Projects (${filteredRoadmap.length - 12} more) →`}
-                </Button>
-              </div>
+                {!projectQuery && filteredRoadmap.length > 12 && (
+                  <div className="flex justify-center pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setShowAllProjects((v) => !v)}
+                    >
+                      {showAllProjects
+                        ? "Show First 12 Projects"
+                        : `Show All ${filteredRoadmap.length} Projects (${filteredRoadmap.length - 12} more) →`}
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </div>
-        ) : (
+          );
+        })() : (
         <div className="space-y-3">
           {user.roleSelected === false && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-extrabold text-[var(--ink)]">
-                You haven&apos;t locked in your role yet — pick any role inside the Lobby or Squad Room!
-              </span>
-              <Link href="/" className="btn btn-primary press !h-7 !px-2.5 text-[11px] shrink-0">
-                Choose My Role in Lobby →
-              </Link>
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/30 p-3 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-extrabold text-[var(--ink)]">
+                  Pick your starting role right here (currently previewing {roleDef.name}):
+                </span>
+                <span className="font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                  1 tap to lock
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(["backend", "frontend", "data_eng", "auto_qa", "ui_ux", "devops"] as RoleId[]).map(
+                  (rId) => {
+                    const def = ROLE_CATALOG[rId];
+                    const busyRole = selectingInlineRoleId === rId;
+                    return (
+                      <button
+                        key={rId}
+                        type="button"
+                        disabled={selectingInlineRoleId !== null}
+                        onClick={() => void handleInlineSelectRole(rId)}
+                        className="btn press !h-7 !px-2.5 text-[11px] font-extrabold bg-[var(--surface)]"
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full border border-[var(--ink)] shrink-0"
+                          style={{ backgroundColor: `var(--${def.color})` }}
+                        />
+                        <span>{busyRole ? "Selecting..." : def.name}</span>
+                      </button>
+                    );
+                  }
+                )}
+              </div>
             </div>
           )}
           <SquadPulseBar

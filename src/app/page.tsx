@@ -1574,7 +1574,11 @@ function LobbyPageContent() {
             <div className="flex flex-wrap items-center gap-2">
               <Mark color="yellow">Start Here (Day 1)</Mark>
               <span className="text-xs sm:text-sm font-bold text-[var(--ink-2)]">
-                Follow 3 short steps (~20 mins total)
+                {needsProjectSelection
+                  ? "Pick Project #1 below (or watch Visual Lesson 1 first — 3 mins)"
+                  : needsRoleSelection
+                    ? "Pick your starting role below to unlock Day 1"
+                    : "Follow 3 short steps (~20 mins total)"}
               </span>
             </div>
             <div data-tour="tour-portfolio-pro" className="flex flex-wrap items-center gap-2">
@@ -1817,14 +1821,9 @@ function LobbyPageContent() {
             </div>
 
             {needsProjectSelection ? (
-              <Link
-                href="/workspace"
-                prefetch={false}
-                className="btn press w-full justify-center text-xs sm:text-sm bg-[var(--surface)]"
-              >
-                Or Browse All 100 Live Projects in Workspace
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </Link>
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-[11px] font-semibold text-[var(--ink-2)] text-center">
+                Pick Project #1 above to start — takes 1 click
+              </div>
             ) : needsRoleSelection ? (
               <Button
                 type="button"
@@ -1913,7 +1912,11 @@ function LobbyPageContent() {
                       onClick={() => void handleQuickMatch()}
                       className="shrink-0 justify-center whitespace-nowrap"
                     >
-                      {quickMatchBusy ? "Matching..." : "⚡ Auto-Join Best Room →"}
+                      {quickMatchBusy
+                        ? "Matching..."
+                        : needsProjectSelection && lobbyProLocked
+                          ? "⚡ 1-Click Start: Project #1 + Squad →"
+                          : "⚡ Auto-Join Best Room →"}
                     </Button>
                   </div>
 

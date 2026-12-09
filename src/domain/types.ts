@@ -421,6 +421,19 @@ export interface InterviewBankAttempt {
   updatedAt: string;
 }
 
+export interface QualifierAttempt {
+  mockId: string;
+  mockNumber: number;
+  score: number;
+  total: number;
+  aptitudeScore: number;
+  codingScore: number;
+  qualified: boolean;
+  answers: Record<string, number>;
+  timeSpentSec: number;
+  completedAt: string;
+}
+
 export interface StudentToolWorkspace {
   userId: string;
   jiraCol?: "todo" | "in_progress" | "in_review" | "done";
@@ -447,6 +460,7 @@ export interface StudentToolWorkspace {
   playgroundSnippets?: SavedPlaygroundSnippet[];
   oaResults?: OaChallengeResult[];
   interviewBankAttempts?: Record<string, InterviewBankAttempt>;
+  qualifierAttempts?: Record<string, QualifierAttempt>;
   projectRepos?: Record<string, ProjectRepoSnapshot>;
   latestQualityReport?: QualityGateReport;
   updatedAt: string;

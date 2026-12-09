@@ -1,0 +1,833 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Award,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Flag,
+  Lock,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
+import { AppShell } from "../../components/roleloop/AppShell";
+import { useScreenReady } from "../../components/roleloop/ScreenLoader";
+import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
+import { getUserPlanStatus } from "../../domain/plans";
+import { QUALIFIER_MOCKS } from "../../domain/qualifier-tests";
+import {
+  evaluateQualifierAnswers,
+  type QualifierMockSpec,
+} from "../../domain/qualifier-types";
+import type { QualifierAttempt, StudentToolWorkspace, User } from "../../domain/types";
+
+type QualifierView = "list" | "exam" | "review";
+type ReviewFilter = "all" | "wrong" | "aptitude" | "coding";
+
+function formatTimer(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export default function QualifierTestPage() {
+  const [user, setUser] = useState<User | null>(null);
+  const [attempts, setAttempts] = useState<Record<string, QualifierAttempt>>({});
+  const [loaded, setLoaded] = useState(false);
+
+  const [view, setView] = useState<QualifierView>("list");
+  const [activeMockId, setActiveMockId] = useState<string>(QUALIFIER_MOCKS[0]!.id);
+  const [qIdx, setQIdx] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [markedIds, setMarkedIds] = useState<Record<string, boolean>>({});
+  const [secondsLeft, setSecondsLeft] = useState(45 * 60);
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
+  const [savingNotice, setSavingNotice] = useState<string | null>(null);
+
+  useScreenReady(loaded, "Loading Qualifier Tests...");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("roleloop_user");
+      if (saved) setUser(JSON.parse(saved) as User);
+    } catch {
+      // ignore storage errors
+    }
+
+    let cancelled = false;
+    void Promise.all([
+      fetch("/api/auth", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/tools/state", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<{ workspace?: StudentToolWorkspace }>) : null))
+        .catch(() => null),
+    ])
+      .then(([authData, stateData]: [{ authenticated?: boolean; user?: User } | null, { workspace?: StudentToolWorkspace } | null]) => {
+        if (cancelled) return;
+        const resolvedUser = authData?.authenticated && authData.user ? authData.user : null;
+        if (resolvedUser) {
+          setUser(resolvedUser);
+        }
+        const scopeId = resolvedUser?.id ?? "guest";
+        let localAttempts: Record<string, QualifierAttempt> = {};
+        try {
+          const rawLocal = localStorage.getItem(`roleloop_qualifier_${scopeId}`);
+          if (rawLocal) {
+            localAttempts = JSON.parse(rawLocal) as Record<string, QualifierAttempt>;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        const serverAttempts = stateData?.workspace?.qualifierAttempts ?? {};
+        setAttempts({ ...localAttempts, ...serverAttempts });
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const planStatus = useMemo(() => (user ? getUserPlanStatus(user) : null), [user]);
+  const canUseAllMocks = Boolean(planStatus?.hasProAccess);
+
+  const activeMock = useMemo<QualifierMockSpec>(
+    () => QUALIFIER_MOCKS.find((m) => m.id === activeMockId) ?? QUALIFIER_MOCKS[0]!,
+    [activeMockId]
+  );
+
+  const handleSubmitExam = useCallback(() => {
+    const evalSummary = evaluateQualifierAnswers(activeMock, answers);
+    const timeSpentSec = Math.max(1, activeMock.durationMinutes * 60 - secondsLeft);
+    const attempt: QualifierAttempt = {
+      mockId: activeMock.id,
+      mockNumber: activeMock.mockNumber,
+      score: evalSummary.score,
+      total: evalSummary.total,
+      aptitudeScore: evalSummary.aptitudeScore,
+      codingScore: evalSummary.codingScore,
+      qualified: evalSummary.qualified,
+      answers: { ...answers },
+      timeSpentSec,
+      completedAt: new Date().toISOString(),
+    };
+
+    const nextAttempts = { ...attempts, [activeMock.id]: attempt };
+    setAttempts(nextAttempts);
+    setReviewFilter("all");
+    setView("review");
+    setSavingNotice(null);
+
+    const scopeId = user?.id ?? "guest";
+    try {
+      localStorage.setItem(`roleloop_qualifier_${scopeId}`, JSON.stringify(nextAttempts));
+    } catch {
+      // ignore storage errors
+    }
+
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_state",
+        patch: { qualifierAttempts: nextAttempts },
+      }),
+    })
+      .then((res) => {
+        if (!res.ok) {
+          setSavingNotice("Saved locally on this device.");
+        }
+      })
+      .catch(() => {
+        setSavingNotice("Saved locally on this device.");
+      });
+  }, [activeMock, answers, attempts, secondsLeft, user?.id]);
+
+  // Live countdown timer during active exam
+  useEffect(() => {
+    if (view !== "exam") return;
+    if (secondsLeft <= 0) {
+      handleSubmitExam();
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [view, secondsLeft, handleSubmitExam]);
+
+  function startMockTest(mock: QualifierMockSpec) {
+    if (!mock.isFreeStarter && !canUseAllMocks) return;
+    setActiveMockId(mock.id);
+    setAnswers({});
+    setMarkedIds({});
+    setQIdx(0);
+    setSecondsLeft(mock.durationMinutes * 60);
+    setSavingNotice(null);
+    setView("exam");
+  }
+
+  function openReview(mock: QualifierMockSpec) {
+    const saved = attempts[mock.id];
+    setActiveMockId(mock.id);
+    setAnswers(saved?.answers ?? {});
+    setReviewFilter("all");
+    setView("review");
+  }
+
+  const completedCount = useMemo(
+    () => QUALIFIER_MOCKS.filter((m) => Boolean(attempts[m.id])).length,
+    [attempts]
+  );
+  const qualifiedCount = useMemo(
+    () => QUALIFIER_MOCKS.filter((m) => attempts[m.id]?.qualified).length,
+    [attempts]
+  );
+
+  const currentQuestion = activeMock.questions[qIdx] ?? activeMock.questions[0]!;
+  const answeredTotal = activeMock.questions.filter(
+    (q) => typeof answers[q.id] === "number"
+  ).length;
+
+  const reviewAttempt = attempts[activeMock.id];
+  const reviewEval = useMemo(
+    () => evaluateQualifierAnswers(activeMock, reviewAttempt?.answers ?? answers),
+    [activeMock, reviewAttempt?.answers, answers]
+  );
+
+  const filteredReviewQuestions = useMemo(() => {
+    const srcAnswers = reviewAttempt?.answers ?? answers;
+    return activeMock.questions
+      .map((q, idx) => ({ q, num: idx + 1, chosen: srcAnswers[q.id] }))
+      .filter(({ q, chosen }) => {
+        if (reviewFilter === "aptitude") return q.section === "aptitude";
+        if (reviewFilter === "coding") return q.section === "coding";
+        if (reviewFilter === "wrong") return chosen !== q.answerIndex;
+        return true;
+      });
+  }, [activeMock.questions, reviewAttempt?.answers, answers, reviewFilter]);
+
+  return (
+    <AppShell
+      groupName="Qualifier Test"
+      phaseNumber={1}
+      sprintNumber={1}
+      currentUser={user}
+    >
+      <div className="space-y-4">
+        {view === "list" && (
+          <>
+            {/* Qualifier Header Banner */}
+            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--blue)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Mark color="mint">Placement Readiness Series</Mark>
+                  <Mark color="yellow">10 Mocks · 300 Real MNC Qs</Mark>
+                </div>
+                <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
+                  <ClipboardCheck className="h-5 w-5 shrink-0" />
+                  Qualifier Test — Indian IT MNC Placement Mocks
+                </h1>
+                <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl">
+                  Real campus qualifier pattern: <strong>30 MCQs per test</strong> (
+                  <strong>15 Aptitude &amp; Reasoning</strong> +{" "}
+                  <strong>15 Coding, Pseudo-Code &amp; CS</strong>), 45-minute timer, cutoff{" "}
+                  <strong>20/30</strong>.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 text-xs">
+                  <p className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                    Your Progress
+                  </p>
+                  <p className="font-extrabold text-[var(--ink)]">
+                    {completedCount}/10 Attempted · {qualifiedCount} Qualified
+                  </p>
+                </div>
+                {!canUseAllMocks && (
+                  <Link href="/pricing?upgrade=pro" className="btn btn-primary press text-xs !h-10">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Unlock Mocks 2–10 (₹199/mo)
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* 10 Mock Tests Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {QUALIFIER_MOCKS.map((mock) => {
+                const locked = !mock.isFreeStarter && !canUseAllMocks;
+                const saved = attempts[mock.id];
+                const aptCount = mock.questions.filter((q) => q.section === "aptitude").length;
+                const codeCount = mock.questions.filter((q) => q.section === "coding").length;
+                return (
+                  <Card
+                    key={mock.id}
+                    variant={saved?.qualified ? "accent" : mock.isFreeStarter ? "accent" : "default"}
+                    accentColor={
+                      saved?.qualified ? "mint" : mock.isFreeStarter ? "yellow" : "surface"
+                    }
+                    className={`p-4 flex flex-col justify-between gap-3 ${
+                      locked ? "opacity-90" : ""
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Mark color={mock.isFreeStarter ? "acid" : "surface"} className="!text-[10px]">
+                          {mock.isFreeStarter
+                            ? "MOCK #1 · FREE STARTER"
+                            : `MOCK #${mock.mockNumber} · ${mock.companyPattern}`}
+                        </Mark>
+                        {saved ? (
+                          <Mark
+                            color={saved.qualified ? "acid" : "coral"}
+                            className="!text-[10px]"
+                          >
+                            {saved.qualified
+                              ? `Qualified ✓ ${saved.score}/${saved.total}`
+                              : `Score ${saved.score}/${saved.total}`}
+                          </Mark>
+                        ) : locked ? (
+                          <Mark color="yellow" className="!text-[10px]">
+                            <Lock className="h-3 w-3" />
+                            Pro
+                          </Mark>
+                        ) : (
+                          <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                            {mock.durationMinutes} min · {aptCount} Apt + {codeCount} Code
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        <h2 className="text-sm sm:text-base font-extrabold text-[var(--ink)]">
+                          {mock.title}
+                        </h2>
+                        <p className="text-xs text-[var(--ink-2)] mt-0.5 leading-relaxed">
+                          {mock.subtitle}
+                        </p>
+                      </div>
+
+                      {saved && (
+                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono font-bold">
+                          <span>Aptitude: {saved.aptitudeScore}/15</span>
+                          <span>Coding &amp; CS: {saved.codingScore}/15</span>
+                          <span>Time: {formatTimer(saved.timeSpentSec)}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
+                        Pass Cutoff: {mock.passingScore}/30
+                      </span>
+
+                      {locked ? (
+                        <Link
+                          href="/pricing?upgrade=pro"
+                          className="btn press !h-8 !px-3 text-xs bg-[var(--yellow)] text-[#111]"
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                          Unlock Pro &rarr;
+                        </Link>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {saved && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => openReview(mock)}
+                              className="!h-8 !px-2.5 text-xs"
+                            >
+                              Review Answers
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            onClick={() => startMockTest(mock)}
+                            className="!h-8 !px-3 text-xs"
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            {saved ? "Retake Test" : "Start Qualifier Test"}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {view === "exam" && (
+          <div className="space-y-3">
+            {/* Sticky Timed Exam Header */}
+            <div className="sticky top-[48px] z-30 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Mark color="yellow" className="!text-[10px]">
+                    Mock #{activeMock.mockNumber}
+                  </Mark>
+                  <span className="text-xs font-extrabold text-[var(--ink)] truncate">
+                    {activeMock.title}
+                  </span>
+                </div>
+                <p className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
+                  Answered {answeredTotal}/30 · Cutoff {activeMock.passingScore}/30
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="inline-flex rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold">
+                  <button
+                    type="button"
+                    onClick={() => setQIdx(0)}
+                    className={`px-2 py-1 rounded-[calc(var(--r-sm)-3px)] ${
+                      qIdx < 15 ? "bg-[var(--ink)] text-[var(--surface)]" : "text-[var(--ink-2)]"
+                    }`}
+                  >
+                    Aptitude (1–15)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQIdx(15)}
+                    className={`px-2 py-1 rounded-[calc(var(--r-sm)-3px)] ${
+                      qIdx >= 15 ? "bg-[var(--ink)] text-[var(--surface)]" : "text-[var(--ink-2)]"
+                    }`}
+                  >
+                    Coding (16–30)
+                  </button>
+                </div>
+
+                <span
+                  aria-label="Exam countdown timer"
+                  className={`inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1 font-mono text-xs font-black ${
+                    secondsLeft <= 180
+                      ? "bg-[var(--coral)] text-[#111] animate-pulse"
+                      : secondsLeft <= 600
+                        ? "bg-[var(--yellow)] text-[#111]"
+                        : "bg-[var(--acid)] text-[#111]"
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  {formatTimer(secondsLeft)}
+                </span>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={handleSubmitExam}
+                  className="!h-8 text-xs"
+                >
+                  Submit Test
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setView("list")}
+                  className="!h-8 text-xs"
+                >
+                  Exit
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* Main Active Question Card */}
+              <div className="lg:col-span-8 min-w-0">
+                <Card className="p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Mark
+                        color={currentQuestion.section === "aptitude" ? "yellow" : "cyan"}
+                        className="!text-[10px]"
+                      >
+                        {currentQuestion.section === "aptitude"
+                          ? "Section A · Aptitude"
+                          : "Section B · Coding & CS"}
+                      </Mark>
+                      <Mark color="surface" className="!text-[10px]">
+                        {currentQuestion.topic}
+                      </Mark>
+                      <Mark color="mint" className="!text-[10px]">
+                        {currentQuestion.companyTag}
+                      </Mark>
+                    </div>
+                    <span className="font-mono text-xs font-extrabold text-[var(--ink-2)]">
+                      Question {qIdx + 1} / {activeMock.questions.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h2 className="text-sm sm:text-base font-extrabold text-[var(--ink)] leading-relaxed">
+                      {currentQuestion.prompt}
+                    </h2>
+
+                    {currentQuestion.codeSnippet && (
+                      <pre className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[#161B22] p-3 font-mono text-xs text-[#E6EDF3] overflow-x-auto leading-relaxed">
+                        {currentQuestion.codeSnippet}
+                      </pre>
+                    )}
+
+                    <div className="space-y-2 pt-1">
+                      {currentQuestion.options.map((opt, optIdx) => {
+                        const letter = ["A", "B", "C", "D"][optIdx]!;
+                        const selected = answers[currentQuestion.id] === optIdx;
+                        return (
+                          <button
+                            key={optIdx}
+                            type="button"
+                            onClick={() =>
+                              setAnswers((prev) => ({
+                                ...prev,
+                                [currentQuestion.id]: optIdx,
+                              }))
+                            }
+                            className={`w-full text-left rounded-[var(--r)] border-2 p-3 flex items-start gap-2.5 transition-all cursor-pointer ${
+                              selected
+                                ? "border-[var(--ink)] bg-[var(--yellow)]/45 shadow-[var(--sh-sm)]"
+                                : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)] hover:bg-[var(--surface)]"
+                            }`}
+                          >
+                            <span
+                              className={`h-6 w-6 rounded-full border-2 border-[var(--ink)] font-mono text-xs font-black flex items-center justify-center shrink-0 ${
+                                selected
+                                  ? "bg-[var(--ink)] text-[var(--surface)]"
+                                  : "bg-[var(--surface)] text-[var(--ink)]"
+                              }`}
+                            >
+                              {letter}
+                            </span>
+                            <span className="text-xs sm:text-sm font-semibold text-[var(--ink)] leading-snug pt-0.5">
+                              {opt}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={qIdx === 0}
+                        onClick={() => setQIdx((p) => Math.max(0, p - 1))}
+                        className="!h-8 text-xs"
+                      >
+                        &larr; Previous
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={markedIds[currentQuestion.id] ? "accent" : "default"}
+                        accentColor="yellow"
+                        onClick={() =>
+                          setMarkedIds((prev) => ({
+                            ...prev,
+                            [currentQuestion.id]: !prev[currentQuestion.id],
+                          }))
+                        }
+                        className="!h-8 text-xs"
+                      >
+                        <Flag className="h-3 w-3" />
+                        {markedIds[currentQuestion.id] ? "Marked" : "Mark for Review"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() =>
+                          setAnswers((prev) => {
+                            const next = { ...prev };
+                            delete next[currentQuestion.id];
+                            return next;
+                          })
+                        }
+                        className="!h-8 text-xs"
+                      >
+                        Clear
+                      </Button>
+                    </div>
+
+                    {qIdx < activeMock.questions.length - 1 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={() =>
+                          setQIdx((p) => Math.min(activeMock.questions.length - 1, p + 1))
+                        }
+                        className="!h-8 text-xs"
+                      >
+                        Save &amp; Next &rarr;
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={handleSubmitExam}
+                        className="!h-8 text-xs"
+                      >
+                        Finish &amp; Submit Test &rarr;
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              </div>
+
+              {/* Right Question Palette */}
+              <div className="lg:col-span-4 min-w-0">
+                <Card className="p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label>Question Palette (30)</Label>
+                    <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                      {answeredTotal}/30 Done
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="font-mono text-[10px] font-black uppercase text-[var(--ink-2)]">
+                      Section A · Aptitude (1–15)
+                    </p>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {activeMock.questions.slice(0, 15).map((item, idx) => {
+                        const isAns = typeof answers[item.id] === "number";
+                        const isRev = Boolean(markedIds[item.id]);
+                        const isCur = idx === qIdx;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setQIdx(idx)}
+                            className={`h-8 rounded-[var(--r-sm)] border font-mono text-xs font-extrabold transition-all cursor-pointer ${
+                              isRev
+                                ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                                : isAns
+                                  ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
+                                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
+                            } ${isCur ? "ring-2 ring-[var(--blue)] ring-offset-1" : ""}`}
+                          >
+                            {idx + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-1 border-t border-[var(--line-soft)]">
+                    <p className="font-mono text-[10px] font-black uppercase text-[var(--ink-2)]">
+                      Section B · Coding &amp; CS (16–30)
+                    </p>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {activeMock.questions.slice(15, 30).map((item, offset) => {
+                        const idx = 15 + offset;
+                        const isAns = typeof answers[item.id] === "number";
+                        const isRev = Boolean(markedIds[item.id]);
+                        const isCur = idx === qIdx;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setQIdx(idx)}
+                            className={`h-8 rounded-[var(--r-sm)] border font-mono text-xs font-extrabold transition-all cursor-pointer ${
+                              isRev
+                                ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                                : isAns
+                                  ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
+                                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
+                            } ${isCur ? "ring-2 ring-[var(--blue)] ring-offset-1" : ""}`}
+                          >
+                            {idx + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--line-soft)] text-[10px] font-mono">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2.5 w-2.5 rounded-sm border border-[var(--ink)] bg-[var(--acid)]" />
+                      Answered
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2.5 w-2.5 rounded-sm border border-[var(--ink)] bg-[var(--yellow)]" />
+                      Review
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2.5 w-2.5 rounded-sm border border-[var(--line-mid)] bg-[var(--paper-2)]" />
+                      Unanswered
+                    </span>
+                  </div>
+                </Card>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {view === "review" && (
+          <div className="space-y-4">
+            {/* Scorecard Summary */}
+            <Card
+              variant="accent"
+              accentColor={reviewEval.qualified ? "mint" : "yellow"}
+              className="p-4 sm:p-5 space-y-3"
+            >
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Mark color={reviewEval.qualified ? "acid" : "coral"}>
+                      {reviewEval.qualified ? "QUALIFIED ✓" : "BELOW CUTOFF — KEEP PRACTICING"}
+                    </Mark>
+                    <Mark color="surface">Mock #{activeMock.mockNumber}</Mark>
+                  </div>
+                  <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
+                    <Award className="h-5 w-5 shrink-0" />
+                    {activeMock.title} — Score: {reviewEval.score} / {reviewEval.total} (
+                    {reviewEval.percentage}%)
+                  </h1>
+                  <p className="text-xs font-semibold text-[var(--ink-2)]">
+                    Section Breakdown: Aptitude {reviewEval.aptitudeScore}/
+                    {reviewEval.aptitudeTotal} · Coding &amp; CS {reviewEval.codingScore}/
+                    {reviewEval.codingTotal} · Pass Cutoff: {activeMock.passingScore}/30
+                    {savingNotice ? ` · ${savingNotice}` : ""}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setView("list")}
+                    className="!h-9 text-xs"
+                  >
+                    &larr; All 10 Qualifier Mocks
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => startMockTest(activeMock)}
+                    className="!h-9 text-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Retake Mock #{activeMock.mockNumber}
+                  </Button>
+                </div>
+              </div>
+            </Card>
+
+            {/* Review Filters */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "all", label: "All 30 Questions" },
+                  { id: "wrong", label: "Wrong / Unanswered" },
+                  { id: "aptitude", label: "Aptitude (15)" },
+                  { id: "coding", label: "Coding & CS (15)" },
+                ] as const
+              ).map((tab) => (
+                <Button
+                  key={tab.id}
+                  type="button"
+                  size="sm"
+                  variant={reviewFilter === tab.id ? "primary" : "default"}
+                  onClick={() => setReviewFilter(tab.id)}
+                  className="!h-8 text-xs"
+                >
+                  {tab.label}
+                </Button>
+              ))}
+            </div>
+
+            {/* Detailed Step-by-Step Explanations */}
+            <div className="space-y-3">
+              {filteredReviewQuestions.length === 0 ? (
+                <Card className="p-6 text-center space-y-2">
+                  <ShieldCheck className="h-6 w-6 mx-auto text-[var(--success)]" />
+                  <p className="text-sm font-extrabold">Zero wrong answers in this section!</p>
+                </Card>
+              ) : (
+                filteredReviewQuestions.map(({ q, num, chosen }) => {
+                  const isCorrect = chosen === q.answerIndex;
+                  return (
+                    <Card key={q.id} className="p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Mark color={isCorrect ? "acid" : "coral"} className="!text-[10px]">
+                            Q{num} · {isCorrect ? "Correct ✓" : chosen === undefined ? "Skipped" : "Wrong ✕"}
+                          </Mark>
+                          <Mark color={q.section === "aptitude" ? "yellow" : "cyan"} className="!text-[10px]">
+                            {q.section === "aptitude" ? "Aptitude" : "Coding & CS"}
+                          </Mark>
+                          <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
+                            {q.topic} · {q.companyTag}
+                          </span>
+                        </div>
+                      </div>
+
+                      <p className="text-sm font-extrabold text-[var(--ink)]">{q.prompt}</p>
+                      {q.codeSnippet && (
+                        <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#161B22] p-2.5 font-mono text-xs text-[#E6EDF3] overflow-x-auto">
+                          {q.codeSnippet}
+                        </pre>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        {q.options.map((opt, oIdx) => {
+                          const letter = ["A", "B", "C", "D"][oIdx]!;
+                          const isAns = oIdx === q.answerIndex;
+                          const isPickedWrong = oIdx === chosen && !isCorrect;
+                          return (
+                            <div
+                              key={oIdx}
+                              className={`rounded-[var(--r-sm)] border p-2 flex items-center gap-2 ${
+                                isAns
+                                  ? "border-[var(--ink)] bg-[var(--mint)]/45 font-extrabold"
+                                  : isPickedWrong
+                                    ? "border-[#b91c1c] bg-[#fef2f2] text-[#991b1b] font-bold"
+                                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+                              }`}
+                            >
+                              {isAns ? (
+                                <CheckCircle2 className="h-3.5 w-3.5 text-[#15803d] shrink-0" />
+                              ) : isPickedWrong ? (
+                                <XCircle className="h-3.5 w-3.5 text-[#b91c1c] shrink-0" />
+                              ) : (
+                                <span className="font-mono font-bold text-[11px] w-3.5 text-center shrink-0">
+                                  {letter}
+                                </span>
+                              )}
+                              <span>{opt}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--blue)] bg-[var(--paper-2)] px-3 py-2 text-xs text-[var(--ink)] leading-relaxed">
+                        <strong>Solution:</strong> {q.explanation}
+                      </div>
+                    </Card>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

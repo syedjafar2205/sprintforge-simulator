@@ -145,7 +145,9 @@ export async function POST(request: Request) {
 
     const patch = (body.patch ?? {}) as Record<string, unknown>;
     const patchKeys = Object.keys(patch).filter((k) => patch[k] !== undefined);
-    const hasProOnlyFields = patchKeys.some((k) => k !== "playgroundSnippets");
+    const hasProOnlyFields = patchKeys.some(
+      (k) => k !== "playgroundSnippets" && k !== "qualifierAttempts"
+    );
     if (hasProOnlyFields) {
       const proErr = enforceStudentPlanAccess(session, "pro_tools");
       if (proErr) return proErr;
@@ -332,6 +334,44 @@ export async function POST(request: Request) {
         };
       }
       sanitizedPatch.interviewBankAttempts = cleanMap;
+    }
+
+    if (patch.qualifierAttempts && typeof patch.qualifierAttempts === "object") {
+      const cleanQualifierMap: NonNullable<StudentToolWorkspace["qualifierAttempts"]> = {};
+      for (const [k, raw] of Object.entries(patch.qualifierAttempts).slice(0, 12)) {
+        const cleanKey = sanitizeText(k, 40);
+        if (!cleanKey || !raw || typeof raw !== "object") continue;
+        const r = raw as unknown as Record<string, unknown>;
+        const mockNum = Math.max(1, Math.min(10, Math.round(Number(r.mockNumber ?? 1))));
+        if (mockNum > 1 || cleanKey !== "qualifier-mock-1") {
+          const proErr = enforceStudentPlanAccess(session, "pro_tools");
+          if (proErr) return proErr;
+        }
+        const cleanAnswers: Record<string, number> = {};
+        if (r.answers && typeof r.answers === "object") {
+          for (const [qId, optVal] of Object.entries(r.answers as Record<string, unknown>).slice(0, 30)) {
+            const cQid = sanitizeText(qId, 40);
+            const idx = Number(optVal);
+            if (cQid && Number.isInteger(idx) && idx >= 0 && idx <= 3) {
+              cleanAnswers[cQid] = idx;
+            }
+          }
+        }
+        const score = Math.max(0, Math.min(30, Math.round(Number(r.score ?? 0))));
+        cleanQualifierMap[cleanKey] = {
+          mockId: sanitizeText(String(r.mockId ?? cleanKey), 40),
+          mockNumber: mockNum,
+          score,
+          total: 30,
+          aptitudeScore: Math.max(0, Math.min(15, Math.round(Number(r.aptitudeScore ?? 0)))),
+          codingScore: Math.max(0, Math.min(15, Math.round(Number(r.codingScore ?? 0)))),
+          qualified: score >= 20,
+          answers: cleanAnswers,
+          timeSpentSec: Math.max(0, Math.min(3600, Math.round(Number(r.timeSpentSec ?? 0)))),
+          completedAt: sanitizeText(String(r.completedAt ?? new Date().toISOString()), 40),
+        };
+      }
+      sanitizedPatch.qualifierAttempts = cleanQualifierMap;
     }
 
     const updated = saveStudentToolWorkspace(session.id, sanitizedPatch);

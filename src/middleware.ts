@@ -189,7 +189,8 @@ export async function middleware(request: NextRequest) {
         pathname.startsWith("/flow") ||
         pathname.startsWith("/tools") ||
         pathname.startsWith("/learn") ||
-        pathname.startsWith("/playground")) &&
+        pathname.startsWith("/playground") ||
+        pathname.startsWith("/qualifier")) &&
       session.type === "institute"
     ) {
       return applySecurityHeaders(

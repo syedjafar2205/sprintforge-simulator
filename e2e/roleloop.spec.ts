@@ -573,6 +573,21 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
+  // Qualifier Test: 10 Indian MNC mocks (15 Aptitude + 15 Coding), live timer, submit scorecard & explanation review
+  await page.goto("/qualifier");
+  await expect(page.locator("body")).toContainText("Qualifier Test — Indian IT MNC Placement Mocks");
+  await expect(page.locator("body")).toContainText("Qualifier Mock #1");
+  await expect(page.locator("body")).toContainText("Qualifier Mock #10");
+  await page.getByRole("button", { name: /Start Qualifier Test/i }).first().click();
+  await expect(page.locator("body")).toContainText("Section A · Aptitude");
+  await expect(page.getByLabel("Exam countdown timer")).toBeVisible();
+  await page.getByRole("button", { name: /25%/i }).first().click();
+  await page.getByRole("button", { name: /Coding \(16–30\)/i }).click();
+  await expect(page.locator("body")).toContainText("Section B · Coding & CS");
+  await page.getByRole("button", { name: /^Submit Test$/i }).click();
+  await expect(page.locator("body")).toContainText("Score: 1 / 30");
+  await expect(page.locator("body")).toContainText("Solution:");
+
   // VS Code Templates Hub is removed completely (sidebar omits it and /templates redirects to /workspace)
   await expect(page.locator("aside")).not.toContainText("VS Code Templates Hub");
   await page.goto("/templates");
@@ -584,7 +599,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
     { width: 360, height: 800 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/workspace", "/workspace?tab=quality", "/flow", "/tools?tool=github", "/learn", "/playground"]) {
+    for (const route of ["/workspace", "/workspace?tab=quality", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
       const hasOverflow = await page.evaluate(

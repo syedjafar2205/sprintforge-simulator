@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, ChevronDown, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, ChevronDown, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { ContactFormClient } from "../landing/ContactFormClient";
@@ -452,6 +452,15 @@ export function AppShell({
       badge: isProLocked ? "Sample Preview" : undefined,
     },
     {
+      href: "/qualifier",
+      label: "Qualifier Test",
+      icon: ClipboardCheck,
+      color: "mint",
+      section: "MY WORK & REPORTS",
+      locked: false,
+      badge: isProLocked ? "Mock #1 Free · 2–10 Pro" : "10 MNC Mocks · 300 Qs",
+    },
+    {
       href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
       label: "Delivery Flow",
       icon: GitBranch,
@@ -548,6 +557,7 @@ export function AppShell({
                   try {
                     window.sessionStorage.setItem("roleloop_has_navigated", "1");
                     const isAdvanced =
+                      href.startsWith("/qualifier") ||
                       href.startsWith("/flow") ||
                       href.startsWith("/tools") ||
                       href.startsWith("/pricing") ||

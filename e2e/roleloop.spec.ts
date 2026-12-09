@@ -713,7 +713,11 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("aside")).toContainText("Tools Lab Locked");
   await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro/i);
   await expect(page.locator("body")).toContainText("Backend Developer");
-  await expect(page.locator("body")).toContainText("Finish Sprint 1 or Pro to switch roles");
+  await page.getByRole("button", { name: /Explore Other Roles/i }).click();
+  await expect(page.getByRole("listbox", { name: /All 14 IT Company Roles/i })).toContainText(
+    "Finish Sprint 1 or Pro to switch roles"
+  );
+  await page.getByRole("button", { name: /Explore Other Roles/i }).click();
   await expect(page.locator("body")).toContainText("Daily Work");
   await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
   await expect(page.locator("aside")).toContainText("LEARN & BUILD LABS");
@@ -724,7 +728,7 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.getByRole("button", { name: "D1", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "D2", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "D3", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "D8", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "D5", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: /Super Hint/i }).click();
   const freshExpectedText = await page.locator('[role="dialog"] pre').innerText();
   await page.getByRole("button", { name: /Close Super Hint/i }).click();
@@ -733,7 +737,7 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
   await expect(page.locator("body")).toContainText("Done for today!");
   await expect(page.getByRole("link", { name: /Try Next Visual Lesson/i })).toBeVisible();
-  await expect(page.locator("body")).toContainText(/1\/10 done/i);
+  await expect(page.locator("body")).toContainText(/1\/5 done/i);
 
   // Free Starter allows Sample Portfolio & Track 1 /learn while keeping Company Tools & Flow gated to Pro
   await expect(page.locator("aside")).toContainText(/Pro/i);
@@ -812,7 +816,7 @@ test("Student email OTP verification registration and password-only login work e
   // Entering an active Campus Event Code (VIT-2026) bypasses shared auditorium Wi-Fi IP block cleanly!
   await page.getByLabel("Campus Event Code").fill("VIT-2026");
   await page.getByRole("button", { name: /Start Day 1 Free/i }).click();
-  await page.waitForURL(/\/(learn|workspace)/);
+  await page.waitForURL(/\/($|learn|workspace)/);
   await page.getByRole("button", { name: /Sign Out/i }).first().click();
 
   // Sign back in as first student via password-only login -> lands cleanly in Lobby!

@@ -115,7 +115,10 @@ export function ScreenLoaderProvider({
       lastCycleStartRef.current = Date.now();
       setMinHoldActive(true);
       setExiting(false);
-      if (label) setOverrideLabel(label);
+      if (label) {
+        setOverrideLabel(label);
+        setMountedOverlay(true);
+      }
       setCycleId((c) => c + 1);
 
       minTimerRef.current = setTimeout(() => {

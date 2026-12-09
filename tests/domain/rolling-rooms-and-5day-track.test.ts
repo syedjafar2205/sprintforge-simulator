@@ -210,7 +210,7 @@ describe("Rolling 14-Slot Daily Rooms, Role-Affinity Quick Match, AI Drop-In & 3
       emailVerified: true,
     }).user;
 
-    const now = new Date("2026-12-09T10:00:00Z");
+    const now = new Date();
     const pubJoin = quickMatchStudentToRollingRoom(s1.id, "fullstack_backend", now);
     // Complete Day 1 so StudentProgress has earned progress
     const ws1 = getStudentDailyWorkspace(s1.id);
@@ -227,7 +227,7 @@ describe("Rolling 14-Slot Daily Rooms, Role-Affinity Quick Match, AI Drop-In & 3
     joinGroupWithRole(privGroup.id, s2.id, "backend");
 
     // Jump +37 hours later -> public room seat reclaimed, private squad seat untouched!
-    const later = new Date(now.getTime() + 37 * 3_600_000);
+    const later = new Date(Date.now() + 37 * 3_600_000);
     const reclaimed = reclaimInactiveRoomSeats(later);
     expect(reclaimed.reclaimedCount).toBeGreaterThanOrEqual(1);
     expect(reclaimed.reclaimedUserIds).toContain(s1.id);

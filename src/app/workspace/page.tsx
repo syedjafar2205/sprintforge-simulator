@@ -1005,8 +1005,8 @@ function StrictRoleDailyWorkspaceContent() {
             {/* Tier 1: Distinct Top Project Header & Navigation Tabs */}
             <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] space-y-2">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-xs min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-                  <Mark color="surface" className="max-w-full whitespace-normal sm:whitespace-nowrap leading-snug">
+                <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0 flex-1 lg:overflow-hidden">
+                  <Mark color="surface" className="max-w-full lg:shrink-0 whitespace-normal sm:whitespace-nowrap leading-snug">
                     {viewMode === "simple" && progress.projectNumber <= 4
                       ? `Project ${progress.projectNumber} of 4 · 30-Day Path`
                       : viewMode === "simple"
@@ -1031,7 +1031,7 @@ function StrictRoleDailyWorkspaceContent() {
                   <Mark
                     color={roleDef.color}
                     title={roleDef.name}
-                    className="max-w-full justify-center truncate text-center"
+                    className="max-w-full lg:max-w-[180px] lg:shrink-0 justify-center truncate text-center"
                   >
                     {viewMode === "simple"
                       ? `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`
@@ -1039,7 +1039,7 @@ function StrictRoleDailyWorkspaceContent() {
                   </Mark>
                   {viewMode === "full" && (
                     <span
-                      className="hidden md:block font-bold text-[var(--ink-2)] truncate min-w-0 flex-1"
+                      className="hidden xl:block font-bold text-[var(--ink-2)] truncate min-w-0 flex-1"
                       title={`${projectTrack.name} · Ticket #RL-${progress.projectNumber} · feat/s${progress.sprintNumber}-${progress.roleId}`}
                     >
                       {projectTrack.name}
@@ -1051,7 +1051,7 @@ function StrictRoleDailyWorkspaceContent() {
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center justify-start lg:justify-end gap-x-2 gap-y-1.5 text-[11px] shrink-0">
+                <div className="flex flex-wrap lg:flex-nowrap items-center justify-start lg:justify-end gap-x-2 gap-y-1.5 text-[11px] shrink-0">
                   <PlainEnglishHeaderButton />
                   <LobbyTourButton
                     onClick={() => setWsTourOpen(true)}

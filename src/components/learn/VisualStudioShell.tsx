@@ -509,13 +509,25 @@ export function VisualStudioShell({
         setStepIdx((s) =>
           totalSteps > 0 ? Math.min(totalSteps - 1, s + 1) : 0
         );
-      } else if (e.key === "p" || e.key === "P" || e.key === " ") {
-        if (e.key === " " && (tag === "BUTTON" || tag === "A")) return;
+      } else if (e.key === " ") {
+        if (tag === "BUTTON" || tag === "A") return;
+        e.preventDefault();
+        if (activeLesson?.kind === "sysdesign") {
+          setPaused((p) => !p);
+        } else {
+          handleToggleAutoplay();
+        }
+      } else if (e.key === "p" || e.key === "P") {
         e.preventDefault();
         handleToggleAutoplay();
       } else if (e.key === "r" || e.key === "R") {
         e.preventDefault();
-        handleReplayStep();
+        if (activeLesson?.kind === "sysdesign") {
+          setPaused(false);
+          setReplayNonce((n) => n + 1);
+        } else {
+          handleReplayStep();
+        }
       }
     }
 
@@ -527,6 +539,7 @@ export function VisualStudioShell({
     courseDrawerOpen,
     sandboxOpen,
     totalSteps,
+    activeLesson?.kind,
     handleToggleAutoplay,
     handleReplayStep,
   ]);
@@ -937,7 +950,10 @@ export function VisualStudioShell({
                 onToggleAutoplay={handleToggleAutoplay}
                 paused={paused}
                 onTogglePaused={() => setPaused((p) => !p)}
-                onReplay={handleReplayStep}
+                onReplay={() => {
+                  setPaused(false);
+                  setReplayNonce((n) => n + 1);
+                }}
                 replayNonce={replayNonce}
                 nextLessonTitle={nextLessonItem?.title}
                 onNextLesson={

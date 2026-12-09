@@ -512,6 +512,11 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
     const svgBoxAfter = await algoDiagram.boundingBox();
     expect(Math.abs((svgBoxAfter?.y ?? 0) - svgBoxBefore.y)).toBeLessThanOrEqual(1);
   }
+  await trackSelect.selectOption("sysdesign");
+  await expect(page.locator("svg[aria-label*='System design architecture diagram']")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Replay step/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Pause stage/i })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Hover or tap any server");
   for (const trackValue of ["web", "backend", "js_react", "git", "qa_security", "devops", "ml", "llm"]) {
     await trackSelect.selectOption(trackValue);
     await expect(page.locator(".pipe-node").first()).toBeVisible();

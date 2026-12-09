@@ -11,8 +11,10 @@ import {
 import { StudentAuthCard } from "../../src/components/auth/StudentAuthCard";
 import { SqlCanvasEngine } from "../../src/components/learn/engines/SqlCanvasEngine";
 import { AlgoCanvasEngine } from "../../src/components/learn/engines/AlgoCanvasEngine";
+import { SystemDesignCanvasEngine } from "../../src/components/learn/engines/SystemDesignCanvasEngine";
 import { SQL_VISUAL_TRACK } from "../../src/domain/visual-syllabus/sql";
 import { ALGO_VISUAL_TRACK } from "../../src/domain/visual-syllabus/algo";
+import { SYSDESIGN_VISUAL_TRACK } from "../../src/domain/visual-syllabus/sysdesign";
 import { PricingPlansSection } from "../../src/components/roleloop/PricingPlansSection";
 import * as ScreenLoaderMod from "../../src/components/roleloop/ScreenLoader";
 import type { User } from "../../src/domain/types";
@@ -285,5 +287,27 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(linkedHtml).toContain("In Memory (Heap Addresses)");
     expect(linkedHtml).toContain("0x14");
     expect(linkedHtml).toContain("Next: Doubly Linked Lists");
+
+    // Upgraded designed-to-scale SystemDesignCanvasEngine renders isometric entities, Replay/Pause controls, percentage load meters & zero hover bloat
+    const sdLesson = SYSDESIGN_VISUAL_TRACK.modules[0]!.lessons[0]!;
+    const sdHtml = renderToStaticMarkup(
+      React.createElement(SystemDesignCanvasEngine, {
+        lesson: sdLesson,
+        stepIdx: 0,
+        onStepChange: () => {},
+        autoplay: false,
+        onToggleAutoplay: () => {},
+        paused: false,
+        onTogglePaused: () => {},
+        onReplay: () => {},
+        nextLessonTitle: "Latency & Throughput",
+        onNextLesson: () => {},
+      })
+    );
+    expect(sdHtml).toContain("Replay");
+    expect(sdHtml).toContain("Pause");
+    expect(sdHtml).toContain("STEP 1 /");
+    expect(sdHtml).toContain("What changed");
+    expect(sdHtml).not.toContain("Hover or tap any server");
   });
 });

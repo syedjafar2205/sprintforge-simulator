@@ -2,30 +2,48 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  FLOW_WALKTHROUGH_STEPS,
+  LEARN_WALKTHROUGH_STEPS,
   LOBBY_WALKTHROUGH_STEPS,
+  PLAYGROUND_WALKTHROUGH_STEPS,
+  PORTFOLIO_WALKTHROUGH_STEPS,
+  TOOLS_WALKTHROUGH_STEPS,
   WORKSPACE_WALKTHROUGH_STEPS,
 } from "../../src/components/roleloop/LobbyWalkthrough";
 
-describe("LobbyWalkthrough & WorkspaceWalkthrough configuration", () => {
-  it("defines sequential unique steps covering all Lobby, Workspace, and Sidebar targets", () => {
+describe("LobbyWalkthrough & All Page Walkthrough configurations", () => {
+  it("defines sequential unique steps covering Lobby, Workspace, Learn, Playground, Flow, Tools, and Portfolio targets", () => {
     expect(LOBBY_WALKTHROUGH_STEPS.length).toBe(8);
-    expect(WORKSPACE_WALKTHROUGH_STEPS.length).toBe(3);
+    expect(WORKSPACE_WALKTHROUGH_STEPS.length).toBe(5);
+    expect(LEARN_WALKTHROUGH_STEPS.length).toBe(4);
+    expect(PLAYGROUND_WALKTHROUGH_STEPS.length).toBe(3);
+    expect(FLOW_WALKTHROUGH_STEPS.length).toBe(2);
+    expect(TOOLS_WALKTHROUGH_STEPS.length).toBe(2);
+    expect(PORTFOLIO_WALKTHROUGH_STEPS.length).toBe(2);
 
-    const lobbySource = readFileSync(
-      path.join(process.cwd(), "src/app/page.tsx"),
-      "utf8"
-    );
-    const shellSource = readFileSync(
-      path.join(process.cwd(), "src/components/roleloop/AppShell.tsx"),
-      "utf8"
-    );
-    const workspaceSource = readFileSync(
-      path.join(process.cwd(), "src/app/workspace/page.tsx"),
-      "utf8"
-    );
-    const combinedSource = `${lobbySource}\n${shellSource}\n${workspaceSource}`;
+    const sources = [
+      "src/app/page.tsx",
+      "src/components/roleloop/AppShell.tsx",
+      "src/app/workspace/page.tsx",
+      "src/components/learn/VisualStudioShell.tsx",
+      "src/app/playground/page.tsx",
+      "src/app/flow/page.tsx",
+      "src/app/tools/page.tsx",
+      "src/components/portfolio/PortfolioActions.tsx",
+      "src/app/portfolio/[username]/page.tsx",
+    ]
+      .map((rel) => readFileSync(path.join(process.cwd(), rel), "utf8"))
+      .join("\n");
 
-    for (const group of [LOBBY_WALKTHROUGH_STEPS, WORKSPACE_WALKTHROUGH_STEPS]) {
+    for (const group of [
+      LOBBY_WALKTHROUGH_STEPS,
+      WORKSPACE_WALKTHROUGH_STEPS,
+      LEARN_WALKTHROUGH_STEPS,
+      PLAYGROUND_WALKTHROUGH_STEPS,
+      FLOW_WALKTHROUGH_STEPS,
+      TOOLS_WALKTHROUGH_STEPS,
+      PORTFOLIO_WALKTHROUGH_STEPS,
+    ]) {
       const ids = new Set(group.map((s) => s.id));
       expect(ids.size).toBe(group.length);
       for (const step of group) {
@@ -33,7 +51,7 @@ describe("LobbyWalkthrough & WorkspaceWalkthrough configuration", () => {
         expect(step.description.trim().length).toBeGreaterThan(20);
         const match = step.targetSelector.match(/data-tour="([^"]+)"/);
         expect(match).not.toBeNull();
-        expect(combinedSource).toContain(`data-tour="${match![1]}"`);
+        expect(sources).toContain(`data-tour="${match![1]}"`);
       }
     }
   });

@@ -101,17 +101,17 @@ const SHOWCASE_TABS = [
       "Every pull request passes automated security checks, boundary tests, and maintainability rules before merging.",
     chips: ["@ci-gate.yml", "@audit.json"],
     codeLines: [
-      { n: 1, text: "✓ Security Grade: A  (0 SQLi / IDOR / XSS findings)" },
+      { n: 1, text: "✓ Security Grade: A  (Input & auth guards clean)" },
       { n: 2, text: "✓ Reliability Grade: A  (Unhandled exceptions: 0)" },
-      { n: 3, text: "✓ Unit + Edge Coverage: 94% across changed files", highlight: true },
-      { n: 4, text: "✓ Branch Guard: feat/rl-104-stock-guard -> main" },
-      { n: 5, text: "✓ PR Checklist: Sprint Board + Error Trace linked", highlight: true },
-      { n: 6, text: "✓ Recruiter Portfolio Sync: Verified artifact hashed" },
+      { n: 3, text: "✓ Unit + Edge Tests: Verified in browser runner", highlight: true },
+      { n: 4, text: "✓ Quality Gate: Code audit checks passed" },
+      { n: 5, text: "✓ Deliverables: Sprint specs & audit trail saved", highlight: true },
+      { n: 6, text: "✓ Recruiter Portfolio: Signed proof ready" },
     ],
     checks: [
-      { label: "OWASP Input Check", result: "Pass · Type-checked schema", pass: true },
-      { label: "Regression Suite", result: "14 / 14 Assertions Passing", pass: true },
-      { label: "Portfolio Export", result: "Signed Proof Ready", pass: true },
+      { label: "Security Audit", result: "Pass · Clean input boundaries", pass: true },
+      { label: "Browser Unit Tests", result: "All test cases passing", pass: true },
+      { label: "Portfolio Sync", result: "Verified proof exported", pass: true },
     ],
   },
   {
@@ -143,56 +143,56 @@ const TRACK_PREVIEWS = [
   {
     id: "backend",
     label: "Java & Backend",
-    title: "Zero-to-Hero Java, Spring APIs & Concurrency",
+    title: "Java Basics to Algorithms, Spring APIs & Backend Delivery",
     summary:
-      "Master control flow, collections, REST endpoints, exception boundaries, and atomic database transactions through step-by-step trace animations.",
+      "Learn Java control flow, OOP, and algorithms with animated step-by-step diagrams, then run Java 17 code and backend tasks in the browser.",
     projectExample: "ShopFast Commerce · Flash-Sale Overbooking & Coupon Guard",
-    skills: ["REST Validation", "Idempotency Keys", "Row-Level Locks", "50 Java Challenges"],
+    skills: ["99 Java Visual Lessons", "50 Java Interview Qs", "Browser Java 17 Runner", "Timed Backend Exams"],
   },
   {
     id: "python",
     label: "Python & AI",
-    title: "Python Core, Data Pipelines & Tool-Using AI Workflows",
+    title: "Python Core, Algorithms, Machine Learning & LLM Workflows",
     summary:
-      "Build modular API handlers, parse real logs, run in-browser Python scripts, and construct clean RAG & prompt-safety pipelines.",
-    projectExample: "SupportAI Desk · Log Fingerprint Grouper & Safe Gateway",
-    skills: ["Python WASM Console", "Prompt Guardrails", "Eval Harnesses", "50 Python Challenges"],
+      "Master Python fundamentals and data structures visually, run real Python scripts inside WebAssembly, and explore ML & LLM visual courses.",
+    projectExample: "SupportAI Desk · Ticket Triage & Safe AI Gateway",
+    skills: ["98 Python Visual Lessons", "50 Python Interview Qs", "In-Browser Python WASM", "ML & LLM Tracks"],
   },
   {
     id: "sql",
     label: "SQL & Data",
-    title: "Interactive PostgreSQL Tables, Joins & Query Tuning",
+    title: "Interactive PostgreSQL Tables, Joins & Query Execution",
     summary:
-      "Watch rows filter, join, group, and acquire locks visually inside SQL Studio while solving real schema performance bottlenecks.",
-    projectExample: "LedgerDrift Auditor · Nightly Payment Variance Query Engine",
-    skills: ["Joins & Window Functions", "Composite Indexes", "ACID Rollbacks", "20 SQL Drills"],
+      "Watch database rows filter, join, group, and update live in SQL Visual Lessons (Track 1 Free!), then practice real SQL queries in the playground.",
+    projectExample: "LedgerDrift Auditor · Payment Variance & Audit Queries",
+    skills: ["57 SQL Visual Lessons (Free!)", "20 SQL Interview Drills", "Live Browser SQL Studio", "Joins & Aggregations"],
   },
   {
     id: "frontend",
     label: "React & UI",
-    title: "Semantic HTML, Responsive CSS & Accessible React Components",
+    title: "HTML, CSS, JavaScript, TypeScript & React Interfaces",
     summary:
-      "Inspect live DOM previews, eliminate horizontal phone overflow, prevent double-submit bugs, and match UI spacing specs precisely.",
+      "Understand web layout, state, and async UI visually, preview live HTML/CSS changes inside the studio, and fix responsive bugs across phones.",
     projectExample: "MediBook Health · Mobile Appointment Slot & Error Banner UI",
-    skills: ["375px Mobile Polish", "Loading & Error States", "XSS Safe JSX", "UI Regression QA"],
+    skills: ["HTML/CSS & React Tracks", "Live Browser UI Preview", "Mobile Viewport Checks", "UI Spec Lab"],
   },
   {
     id: "sysdesign",
     label: "System Design",
     title: "Queues, Rate Limiters, Caches & Production Reliability",
     summary:
-      "Trace packet-by-packet architecture flows covering caching, async job queues, OIDC auth, and zero-downtime rollbacks.",
-    projectExample: "ExamScale Queue · 50k Concurrent Test Submission Buffer",
-    skills: ["Token Bucket Limits", "Outbox Workers", "Healthcheck Rollback", "Latency Telemetry"],
+      "Watch animated isometric system diagrams trace traffic through load balancers, caches, queues, and databases step by step.",
+    projectExample: "ExamScale Queue · High-Traffic Submission Buffer",
+    skills: ["40 Isometric Visual Lessons", "Rate Limiters & Caches", "Async Queues & Retries", "Scaling Trade-offs"],
   },
   {
     id: "qa",
     label: "Security & QA",
-    title: "Code Audit, Spot-the-Bug PRs & Automated Regression",
+    title: "Code Audit, Edge-Case Testing & PR Review Workflow",
     summary:
-      "Catch IDOR leaks, broken object auth, timezone edge bugs, and missing input bounds inside realistic pull request diffs.",
-    projectExample: "TenantLock RLS · Cross-Tenant Data Isolation Suite",
-    skills: ["IDOR & CSRF Guards", "Spot-2-Bugs PRs", "CI Pipeline Gates", "Automated E2E Specs"],
+      "Inspect code quality reports, validate boundary inputs, review pull requests inside Company Tools, and clear automated CI gates.",
+    projectExample: "TenantLock RLS · Access Control & Boundary Verification",
+    skills: ["QA & Security Visual Track", "Code Audit & CI Gate", "Interactive PR Review Lab", "Mock Interview Prep"],
   },
 ] as const;
 
@@ -650,7 +650,7 @@ export function LaunchExperience({
                 onClick={() => jumpToSection("tracks")}
                 className="btn press !h-10 text-sm justify-center"
               >
-                Tracks &amp; Docs
+                Tracks
               </button>
               <button
                 type="button"
@@ -907,7 +907,7 @@ export function LaunchExperience({
                           {currentShowcase.checks.map((chk) => (
                             <div
                               key={chk.label}
-                              className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                              className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-3 py-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs"
                             >
                               <span className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)]">
                                 <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)] shrink-0" />
@@ -1143,7 +1143,7 @@ export function LaunchExperience({
                     Cohort anti-cheat audits, live stage counters, and instant HR shortlists.
                   </h3>
                   <p className="text-sm text-[var(--ink-2)] leading-relaxed">
-                    Colleges onboard 50 to 2,000+ students with Campus-NAT safety, one-click Exam Holiday Pause, live Auditorium Stage Mode during seminars, &gt;=85% copy-paste detection, and JD-ranked shortlists.
+                    Colleges onboard 50 to 2,000+ students with Campus-NAT safety, one-click Exam Holiday Pause, live Auditorium Stage Mode during seminars, anti-paste detection, and JD-ranked shortlists.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -1217,7 +1217,7 @@ export function LaunchExperience({
                   Train across backend, frontend, SQL, security, and QA.
                 </h2>
                 <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
-                  Click any role chip to see what that team member owns in every sprint. 1st/2nd-year learners start smoothly in Foundation Mode while 3rd/4th-year students unlock Placement Fast-Track.
+                  Click any role chip to see what that team member owns in every sprint. Beginners can start from zero with guided visual lessons, while 3rd/4th-year students jump straight into Placement Prep and Coding Exams.
                 </p>
               </div>
             </div>
@@ -1434,7 +1434,9 @@ export function LaunchExperience({
                   onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
                   className="w-full"
                 >
-                  Start {currentTrack.label} Free
+                  {currentTrack.id === "sql"
+                    ? "Start Track 1 (SQL & Data) Free"
+                    : "Start Free · Track 1 & Day 1"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -1454,7 +1456,7 @@ export function LaunchExperience({
                 </h2>
               </div>
 
-              <div className="flex flex-wrap justify-center gap-6 sm:gap-10">
+              <div className="flex flex-wrap justify-center gap-4 sm:gap-10">
                 {[
                   {
                     icon: Cpu,
@@ -1464,8 +1466,8 @@ export function LaunchExperience({
                   },
                   {
                     icon: Lock,
-                    title: ">=85% Copy Guard",
-                    sub: "Paste & dupe detection",
+                    title: "Anti-Paste Guard",
+                    sub: "Typing & dupe verification",
                     bg: "var(--mint)",
                   },
                   {
@@ -1479,7 +1481,7 @@ export function LaunchExperience({
                   return (
                     <div
                       key={badge.title}
-                      className="h-40 w-40 rounded-full border-2 border-[var(--ink)] bg-[var(--canvas)] p-2 shadow-[var(--sh)] flex items-center justify-center"
+                      className="h-36 w-36 sm:h-40 sm:w-40 rounded-full border-2 border-[var(--ink)] bg-[var(--canvas)] p-2 shadow-[var(--sh)] flex items-center justify-center"
                     >
                       <div
                         className="h-full w-full rounded-full border-2 border-[var(--ink)] flex flex-col items-center justify-center p-3 text-center gap-1 text-[#111]"

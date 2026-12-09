@@ -19,9 +19,9 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     id: "header-helpers",
     targetSelector: '[data-tour="tour-header-helpers"]',
     badge: "1 · Beginner Helpers",
-    title: "Plain-English Dictionary & Themes",
+    title: "Plain-English Dictionary",
     description:
-      'Unsure what terms like API, SQL, or Sprint mean? Tap "What do these words mean?" anytime for simple everyday examples, or switch your Lobby color theme.',
+      'Unsure what terms like API, SQL, or Sprint mean? Tap "What do these words mean?" anytime for simple everyday examples.',
   },
   {
     id: "open-workspace",
@@ -77,37 +77,174 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     targetSelector: 'aside [data-tour="tour-sidebar-nav"]',
     fallbackSelector: 'header button[aria-label="Open navigation"]',
     badge: "8 · Navigation Menu",
-    title: "Switch Tools & View Modes",
+    title: "Sidebar & More Company Tools",
     description:
-      'Use this menu anytime to jump between Visual Learning Hub, Playground, Workspace, and Portfolio — or switch between "Simple View" and "Full Company View".',
+      'Use this sidebar anytime to move between Visual Learning Hub, Coding Playground, My Role Workspace, Verified Portfolio, or expand More Company Tools.',
   },
 ];
 
 export const WORKSPACE_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
+    id: "ws-roles",
+    targetSelector: '[data-tour="ws-roles"]',
+    badge: "1 · Switch Roles",
+    title: "Explore All 14 Team Roles",
+    description:
+      "See which engineering role you are on today, or switch across all 14 company seats (Backend, Frontend, SQL, QA, Security, Product) once unlocked.",
+  },
+  {
+    id: "ws-tabs",
+    targetSelector: '[data-tour="ws-tabs"]',
+    badge: "2 · Workspace Tabs",
+    title: "Daily Work, Code Audit & Team",
+    description:
+      "Move between 1. Daily Work, 2. Code Audit & CI Gate, Standup, Squad Chat, and Mock Interview from this single top bar.",
+  },
+  {
     id: "ws-brief",
     targetSelector: '[data-tour="ws-brief"]',
-    badge: "1 · Read Brief",
+    badge: "3 · Read Brief",
     title: "Understand Today's Short Task",
     description:
-      'Read the 2-line problem summary and 3 short steps here. Stuck on a term or code structure? Tap "Super Hint" or "What do these words mean?" anytime.',
+      'Read the short problem summary and steps here. Stuck on a term or code structure? Tap "Super Hint" or "What do these words mean?" anytime.',
   },
   {
     id: "ws-editor",
     targetSelector: '[data-tour="ws-editor"]',
-    badge: "2 · Write & Test",
+    badge: "4 · Write & Test",
     title: "Edit Code & Run Browser Checks",
     description:
-      "Write or fix the starter code in this studio and run automated checks immediately — zero local installs or IDE downloads required.",
+      "Write or fix the starter code right inside your browser and run automated checks immediately — zero setup required.",
   },
   {
     id: "ws-submit",
     targetSelector: '[data-tour="ws-submit"]',
     fallbackSelector: '[data-tour="ws-editor"]',
-    badge: "3 · Submit & Ship",
+    badge: "5 · Submit & Ship",
     title: "Submit Day Work & Earn Proof",
     description:
       "Click Submit Work when ready. Passing checks updates your 5-day track, notifies your 14-slot squad, and adds verified proof to your portfolio.",
+  },
+];
+
+export const LEARN_WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: "learn-topics",
+    targetSelector: '[data-tour="learn-topics"]',
+    badge: "1 · Topics First",
+    title: "Browse All Topics & Modules",
+    description:
+      "Start here! Tap Browse Topics to jump straight to any module or lesson inside your active track with your completion progress shown clearly.",
+  },
+  {
+    id: "learn-selectors",
+    targetSelector: '[data-tour="learn-selectors"]',
+    badge: "2 · Switch Course",
+    title: "Pick Tech Track, Module & Lesson",
+    description:
+      "Switch between 12 visual tracks (SQL DB free, plus Java, Python, System Design & Web with Pro) or step cleanly using Prev and Next.",
+  },
+  {
+    id: "learn-canvas",
+    targetSelector: '[data-tour="learn-canvas"]',
+    badge: "3 · Visual Animation",
+    title: "Watch Every Concept Come Alive",
+    description:
+      "Press Play or step through Step 1 -> Step 2 -> Step 3 on the left visual stage while reading the plain explanation on the right.",
+  },
+  {
+    id: "learn-practice",
+    targetSelector: '[data-tour="learn-practice"]',
+    badge: "4 · Practice Code",
+    title: "Jump Into Coding Playground",
+    description:
+      "Once a visual concept clicks, open Practice Coding to run your own live code inside the browser.",
+  },
+];
+
+export const PLAYGROUND_WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: "pg-controls",
+    targetSelector: '[data-tour="pg-controls"]',
+    badge: "1 · Mode & Language",
+    title: "Choose Consoles, Exams or Qs",
+    description:
+      "Switch between free Browser Code Consoles (Java, Python, JS/TS, SQL, HTML), 40 Auto-Graded Coding Exams, or 120 Interview Coding Questions.",
+  },
+  {
+    id: "pg-starters",
+    targetSelector: '[data-tour="pg-starters"]',
+    fallbackSelector: '[data-tour="pg-controls"]',
+    badge: "2 · Instant Win",
+    title: "Try First 5-Line Programs",
+    description:
+      "Tap any starter program button to load clean example code immediately, then tap Run Code to see instant output.",
+  },
+  {
+    id: "pg-editor",
+    targetSelector: '[data-tour="pg-editor"]',
+    fallbackSelector: '[data-tour="pg-controls"]',
+    badge: "3 · Write & Run",
+    title: "Edit Code & Check Output",
+    description:
+      "Type or edit your code here, tap Run Code anytime, and save useful snippets to your personal library.",
+  },
+];
+
+export const FLOW_WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: "flow-tabs",
+    targetSelector: '[data-tour="flow-tabs"]',
+    badge: "1 · View Modes",
+    title: "14-Role Flow, All Roles & 10 Products",
+    description:
+      "Switch between the end-to-end 14-Role SDLC Flow diagram, detailed responsibilities for All 14 Roles, and the 10 Real Company Products.",
+  },
+  {
+    id: "flow-content",
+    targetSelector: '[data-tour="flow-content"]',
+    badge: "2 · Inspect Role Output",
+    title: "See How Every Team Seat Connects",
+    description:
+      "Click any role on the flow chart or list to inspect what deliverable it produces and jump directly to its daily task or visual guide.",
+  },
+];
+
+export const TOOLS_WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: "tools-picker",
+    targetSelector: '[data-tour="tools-picker"]',
+    badge: "1 · Pick a Tool",
+    title: "Recommended & All 7 Company Tools",
+    description:
+      "Switch between Sprint Board, PR Gate, UI Spec, Copy Studio, SQL Lab, API Sandbox, and Bug Monitor — or run the 1-click guided demo.",
+  },
+  {
+    id: "tools-stage",
+    targetSelector: '[data-tour="tools-stage"]',
+    badge: "2 · Hands-On Lab",
+    title: "Practice Realistic Team Workflows",
+    description:
+      "Test queries, approve PR diffs, inspect layouts, and check bug traces right here — your state saves automatically to your project.",
+  },
+];
+
+export const PORTFOLIO_WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: "pf-actions",
+    targetSelector: '[data-tour="pf-actions"]',
+    badge: "1 · Share & Export",
+    title: "Copy Link, Resume Bullets & PDF",
+    description:
+      "Copy your verified portfolio link for recruiters, copy ATS-ready resume bullets, or save a printable PDF proof sheet.",
+  },
+  {
+    id: "pf-proof",
+    targetSelector: '[data-tour="pf-proof"]',
+    badge: "2 · Verified Proof",
+    title: "Projects, Exam Scores & JD Matcher",
+    description:
+      "Recruiters inspect completed projects, anti-cheat metrics, and match your verified proof against real job descriptions below.",
   },
 ];
 

@@ -518,7 +518,7 @@ export function SystemDesignCanvasEngine({
                 size="sm"
                 onClick={onReplay}
                 className="!h-7 !px-2.5 !text-[10.5px]"
-                title="Replay step animation (R)"
+                title="Replay step animation"
                 aria-label="Replay step"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -1421,9 +1421,6 @@ export function SystemDesignCanvasEngine({
                 );
               })}
             </div>
-            <span className="hidden sm:inline font-mono text-[10px] font-bold text-[var(--ink-3)]">
-              &larr; &rarr; step · R replay · Space pause
-            </span>
           </div>
         </div>
 

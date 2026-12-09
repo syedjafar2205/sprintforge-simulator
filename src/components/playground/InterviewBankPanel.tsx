@@ -524,7 +524,7 @@ export function InterviewBankPanel({
               }`}
             >
               {consoleState === null
-                ? 'Click "Run & Verify Tests" (or Ctrl+Enter inside editor) to inspect console stdout and test trace outputs.'
+                ? 'Click "Run & Verify Tests" to inspect console stdout and test trace outputs.'
                 : [
                     consoleState.stdout ? `--- stdout / print() ---\n${consoleState.stdout}` : "",
                     consoleState.traceLines.length > 0

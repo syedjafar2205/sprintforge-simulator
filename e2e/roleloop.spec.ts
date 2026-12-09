@@ -162,20 +162,14 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await tourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(tourDialog).toHaveCount(0);
 
-  // Lobby-only theme switcher (tucked inside compact Theme menu) updates scoped Lobby stage
-  const lobbyStage = page.locator("[data-lobby-theme]");
-  await expect(lobbyStage).toBeVisible();
-  await page.getByRole("button", { name: /Lobby visual themes/i }).click();
-  await page.getByRole("button", { name: /^Emerald$/i }).click();
-  await expect(lobbyStage).toHaveAttribute("data-lobby-theme", "emerald");
-  await page.getByRole("button", { name: /Lobby visual themes/i }).click();
-  await page.getByRole("button", { name: /^Blueprint$/i }).click();
-  await expect(lobbyStage).toHaveAttribute("data-lobby-theme", "blueprint");
-
-  // Beginner Lobby shows Start Here (Day 1) 3-step guide + Sample Portfolio preview, and Sidebar Simple View / Full Company View switch works
+  // Beginner Lobby shows Start Here (Day 1) 3-step guide + Sample Portfolio preview, clean sidebar without view toggle, and More Company Tools stays expanded across clicks
   await expect(page.locator("body")).toContainText("Start Here (Day 1)");
   await expect(page.locator("aside")).toContainText("Project 1 · Week 1");
-  await page.locator("aside").getByRole("button", { name: /^Full Company View$/i }).click();
+  await expect(page.locator("aside")).not.toContainText("Full Company View");
+  await expect(page.locator("aside")).not.toContainText("Simple View");
+  const moreToolsToggle = page.locator("aside").getByRole("button", { name: /More Company Tools/i });
+  await moreToolsToggle.click();
+  await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("aside")).toContainText("100-Project Roadmap");
 
   // Demo user (full access) verifies Verified Portfolio renders realistic ATS resume highlights
@@ -185,42 +179,44 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
   await expect(page.locator("body")).not.toContainText("IT MNC roles");
   await expect(page.locator("body")).not.toContainText("browser-executed");
+  await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await page.goto("/");
 
   // Demo user opens Roadmap from sidebar & returns to My Role Workspace cleanly
   await page.goto("/");
+  await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
+  await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("body")).toContainText("100 Real-World Problem-Solving Projects");
   await page.getByRole("button", { name: /^Open Project/i }).first().click();
   await page.waitForURL(/\/workspace$/);
-  await expect(page.locator("body")).toContainText("Project 2/100");
+  await expect(page.locator("body")).toContainText("Project 2 of 4");
 
   // Sidebar links navigate cleanly between 100-Project Roadmap and My Role Workspace + Switch Project 1 back
   await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /^(Open|Continue) Project/i }).first().click();
   await page.waitForURL(/\/workspace$/);
-  await expect(page.locator("body")).toContainText("Project 1/100");
+  await expect(page.locator("body")).toContainText("Project 1 of 4");
   await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.locator("aside").getByRole("link", { name: /^My Role Workspace$/i }).click();
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  // Dismiss 3-step Workspace Walkthrough when auto-shown on first visit
+  // Dismiss 5-step Workspace Walkthrough when auto-shown on first visit
   const wsTourDialog = page.getByRole("dialog", { name: /Workspace Walkthrough/i });
-  if ((await wsTourDialog.count()) > 0) {
-    await wsTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
-    await expect(wsTourDialog).toHaveCount(0);
-  }
+  await expect(wsTourDialog).toBeVisible();
+  await wsTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(wsTourDialog).toHaveCount(0);
 
   // Minimal Top-Bar Role Switcher Dropdown, Role Loader, Fixed Top-Bar Alignment & Multi-Role Day 1
   const switchRoleBtn = page.getByRole("button", { name: /Explore Other Roles/i });
-  const deliveryFlowLink = page.getByRole("main").getByRole("link", { name: /^Delivery Flow$/i });
+  const wsTourBtn = page.getByRole("button", { name: /Start Workspace Walkthrough/i });
   const baseSwitchBox = await switchRoleBtn.boundingBox();
-  const baseFlowBox = await deliveryFlowLink.boundingBox();
+  const baseTourBox = await wsTourBtn.boundingBox();
   expect(baseSwitchBox).not.toBeNull();
-  expect(baseFlowBox).not.toBeNull();
+  expect(baseTourBox).not.toBeNull();
 
   // Delay /api/daily switch request briefly to verify visible role loader status card renders until loaded
   await switchRoleBtn.click();
@@ -253,9 +249,9 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
 
   // Top bar controls stay pinned across short & long role names (<= 2px horizontal/vertical drift)
   const afterLongSwitchBox = await switchRoleBtn.boundingBox();
-  const afterLongFlowBox = await deliveryFlowLink.boundingBox();
+  const afterLongTourBox = await wsTourBtn.boundingBox();
   expect(afterLongSwitchBox).not.toBeNull();
-  expect(afterLongFlowBox).not.toBeNull();
+  expect(afterLongTourBox).not.toBeNull();
   expect(Math.abs(afterLongSwitchBox!.y - baseSwitchBox!.y)).toBeLessThanOrEqual(2);
   expect(
     Math.abs(
@@ -264,8 +260,8 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
         (baseSwitchBox!.x + baseSwitchBox!.width)
     )
   ).toBeLessThanOrEqual(2);
-  expect(Math.abs(afterLongFlowBox!.x - baseFlowBox!.x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(afterLongFlowBox!.y - baseFlowBox!.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(afterLongTourBox!.x - baseTourBox!.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(afterLongTourBox!.y - baseTourBox!.y)).toBeLessThanOrEqual(2);
 
   await switchRoleBtn.click();
   await roleListbox.getByRole("option", { name: /Product Owner/i }).click();
@@ -356,8 +352,8 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.unroute("**/api/verify-payment");
   await page.unroute("https://checkout.razorpay.com/v1/checkout.js");
 
-  await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
-  await expect(page.locator("aside")).toContainText("LEARN & BUILD LABS");
+  await expect(page.locator("aside")).toContainText("ESSENTIAL 5 STEPS");
+  await expect(page.locator("aside")).toContainText("More Company Tools");
 
   // Expected outcome preview stays hidden until explicitly clicked
   await expect(page.getByRole("button", { name: /Show Live Preview/i })).toBeVisible();
@@ -435,7 +431,7 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   // Desktop topbar has no project clutter & sidebar consolidates Plan & Billing cleanly (no duplicate Current Plan or Quality & Process Gate nav)
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
-  await expect(page.locator("aside")).toContainText("ACCOUNT & BILLING");
+  await expect(page.locator("aside")).toContainText("More Company Tools");
   await expect(page.locator("aside")).toContainText("Plan & Billing");
   await expect(page.locator("aside")).not.toContainText("CURRENT PLAN");
   await expect(page.locator("aside")).not.toContainText("Quality & Process Gate");
@@ -505,9 +501,14 @@ test("Authenticated demo flow passes across Lobby, Workspace, Flow, Tools, Learn
   await page.getByRole("button", { name: /^Sentry$/i }).click();
   await expect(page.locator("body")).toContainText("Cross-Role Sandbox · Open for Exploration");
 
-  // Visual Learning Hub renders clean 3-tier dropdown selectors, animated SVG nodes & Key Terms cleanly (without literal Plain-English label)
+  // Visual Learning Hub highlights Browse Topics + Tour and renders animated SVG nodes cleanly
   await page.goto("/learn?track=backend");
-  await expect(page.locator("body")).toContainText("Visual Learning Hub");
+  await expect(page.getByRole("button", { name: /Browse Topics/i })).toBeVisible();
+  await page.getByRole("button", { name: /Start Visual Learning Tour/i }).click();
+  const learnTourDialog = page.getByRole("dialog", { name: /Visual Learning Hub Walkthrough/i });
+  await expect(learnTourDialog).toBeVisible();
+  await learnTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(learnTourDialog).toHaveCount(0);
   await expect(page.locator("body")).toContainText("Simple Idea");
   await expect(page.locator("body")).toContainText("Key Terms & Concepts");
   await expect(page.locator("body")).not.toContainText("Plain-English");
@@ -695,7 +696,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Back to Free Track 1/i }).click();
   await expect(page.locator("body")).toContainText("Track 1 Free");
 
-  // Navigate to Workspace & reload without localStorage -> Simple View + Pro locks render from frame 1!
+  // Navigate to Workspace & reload without localStorage -> Clean sidebar + Pro locks render from frame 1!
   await page.goto("/workspace");
   await page.evaluate(() => localStorage.removeItem("roleloop_user"));
   await page.reload();
@@ -703,10 +704,10 @@ test("Student email OTP verification registration and password-only login work e
   const freshWsTour = page.getByRole("dialog", { name: /Workspace Walkthrough/i });
   await expect(freshWsTour).toBeVisible();
   await freshWsTour.getByRole("button", { name: /^Next$/i }).click();
-  await expect(freshWsTour).toContainText("Step 2 of 3");
+  await expect(freshWsTour).toContainText("Step 2 of 5");
   await freshWsTour.getByRole("button", { name: /^Skip Tour$/i }).click();
-  await expect(page.locator("aside")).toContainText("Simple View");
-  await page.locator("aside").getByRole("button", { name: /^Full Company View$/i }).click();
+  await expect(page.locator("aside")).toContainText("ESSENTIAL 5 STEPS");
+  await page.locator("aside").getByRole("button", { name: /More Company Tools/i }).click();
   await expect(page.locator("aside")).toContainText("14-Role Pipeline Locked");
   await expect(page.locator("aside")).toContainText(/Project 1 Free.*2–100/i);
   await expect(page.locator("aside")).toContainText("Track 1 Free");
@@ -719,9 +720,6 @@ test("Student email OTP verification registration and password-only login work e
   );
   await page.getByRole("button", { name: /Explore Other Roles/i }).click();
   await expect(page.locator("body")).toContainText("Daily Work");
-  await expect(page.locator("aside")).toContainText("MY WORK & REPORTS");
-  await expect(page.locator("aside")).toContainText("LEARN & BUILD LABS");
-  await expect(page.locator("aside")).toContainText("ACCOUNT & BILLING");
   await expect(page.getByRole("button", { name: /See Expected Result/i })).toHaveCount(0);
 
   // Brand-new student has D1 enabled, D2/D3 strictly locked, D8+ restricted to Pro, and Super Hint example submission passes!

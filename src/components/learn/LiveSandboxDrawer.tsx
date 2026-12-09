@@ -322,7 +322,7 @@ export function LiveSandboxDrawer({
               disabled={running || !code.trim()}
             >
               <Play className="h-3.5 w-3.5" />
-              {running ? "Running..." : `Run ${lang.toUpperCase()} Live (Ctrl+Enter)`}
+              {running ? "Running..." : `Run ${lang.toUpperCase()} Live`}
             </Button>
             {result && (
               <Button

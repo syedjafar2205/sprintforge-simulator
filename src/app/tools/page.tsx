@@ -19,6 +19,11 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { BackButton } from "../../components/roleloop/BackButton";
+import {
+  LobbyTourButton,
+  LobbyWalkthrough,
+  TOOLS_WALKTHROUGH_STEPS,
+} from "../../components/roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { ContentfulTool } from "../../components/tools/ContentfulTool";
@@ -64,6 +69,7 @@ function CompanyToolsContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [toolsTourOpen, setToolsTourOpen] = useState(false);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -486,6 +492,11 @@ function CompanyToolsContent() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <LobbyTourButton
+              onClick={() => setToolsTourOpen(true)}
+              ariaLabel="Start Company Tools Tour"
+              className="!h-9"
+            />
             <Button
               type="button"
               size="sm"
@@ -553,13 +564,13 @@ function CompanyToolsContent() {
                   className="!h-8 text-xs shrink-0"
                 >
                   <Minimize2 className="h-3.5 w-3.5" />
-                  Exit Full Screen (Esc)
+                  Exit Full Screen
                 </Button>
               </div>
             )}
 
             {/* Tier 2: Recommended for Today's Role + Explore All 7 Tools (Cross-Role Sandbox) */}
-            <div className="space-y-2.5">
+            <div data-tour="tools-picker" className="space-y-2.5">
               <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                   <label className="flex items-center gap-2 min-w-0">
@@ -712,7 +723,10 @@ function CompanyToolsContent() {
             </Card>
 
             {/* Inside-Tool Toolbar + Active Tool Workbench */}
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden shadow-[var(--sh-sm)]">
+            <div
+              data-tour="tools-stage"
+              className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden shadow-[var(--sh-sm)]"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Mark color={ws.roleDef.color} className="!text-[10px]">
@@ -869,6 +883,12 @@ function CompanyToolsContent() {
           </div>
         </div>
       </div>
+      <LobbyWalkthrough
+        open={toolsTourOpen}
+        steps={TOOLS_WALKTHROUGH_STEPS}
+        dialogLabel="Company Tools Walkthrough"
+        onClose={() => setToolsTourOpen(false)}
+      />
     </AppShell>
   );
 }

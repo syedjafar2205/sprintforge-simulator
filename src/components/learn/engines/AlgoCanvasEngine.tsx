@@ -124,9 +124,6 @@ export function StepTimelineBar({
         <span className="font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink-2)]">
           In this lesson · Step {clamped + 1} of {total}
         </span>
-        <span className="hidden sm:inline font-mono text-[10px] font-bold text-[var(--ink-3)]">
-          &larr; &rarr; to step · R to replay
-        </span>
       </div>
 
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-start gap-1.5 pb-1">
@@ -212,7 +209,7 @@ export function StagePlaybackButton({
       onClick={onPlayAction}
       className="!h-7 !px-2.5 !text-[11px]"
       aria-label={`${label} lesson animation`}
-      title={playing ? "Pause animation (P)" : playCompleted ? "Replay from Step 1 (P)" : "Play once from current step (P)"}
+      title={playing ? "Pause animation" : playCompleted ? "Replay from Step 1" : "Play from current step"}
     >
       {icon}
       {label}

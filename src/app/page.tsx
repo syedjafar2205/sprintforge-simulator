@@ -14,7 +14,6 @@ import {
   Loader2,
   Lock,
   LogOut,
-  Palette,
   Plus,
   UserCheck,
   Users,
@@ -74,8 +73,6 @@ function LobbyPageContent() {
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
   const [saveInstLogin, setSaveInstLogin] = useState(false);
-  const [lobbyTheme, setLobbyTheme] = useState<"blueprint" | "emerald" | "cobalt" | "sunset">("blueprint");
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [pendingPlanCtx, setPendingPlanCtx] = useState<{
     planStatus: UserPlanStatus;
@@ -437,15 +434,6 @@ function LobbyPageContent() {
           localStorage.removeItem("roleloop_institute");
           localStorage.removeItem("roleloop_last_active");
           localStorage.setItem("roleloop_db_epoch", CLIENT_DB_EPOCH);
-        }
-        const savedLobbyTheme = localStorage.getItem("roleloop_lobby_theme");
-        if (
-          savedLobbyTheme === "blueprint" ||
-          savedLobbyTheme === "emerald" ||
-          savedLobbyTheme === "cobalt" ||
-          savedLobbyTheme === "sunset"
-        ) {
-          setLobbyTheme(savedLobbyTheme);
         }
         const rawSaved = localStorage.getItem("roleloop_saved_login");
         if (rawSaved) {
@@ -1505,21 +1493,6 @@ function LobbyPageContent() {
 
   const lobbyPlan = pendingPlanCtx?.planStatus ?? getUserPlanStatus(currentUser);
   const lobbyProLocked = !lobbyPlan.hasProAccess;
-  const lobbyThemeOptions = [
-    { id: "blueprint" as const, label: "Blueprint", swatch: "#3554f5" },
-    { id: "emerald" as const, label: "Emerald", swatch: "#12804a" },
-    { id: "cobalt" as const, label: "Cobalt", swatch: "#2645e8" },
-    { id: "sunset" as const, label: "Sunset", swatch: "#d95d24" },
-  ];
-
-  function selectLobbyTheme(nextTheme: "blueprint" | "emerald" | "cobalt" | "sunset") {
-    setLobbyTheme(nextTheme);
-    try {
-      localStorage.setItem("roleloop_lobby_theme", nextTheme);
-    } catch {
-      // ignore storage error
-    }
-  }
 
   const lobbyView = (
     <AppShell
@@ -1546,10 +1519,10 @@ function LobbyPageContent() {
       }
     >
       <div
-        data-lobby-theme={lobbyTheme}
+        data-lobby-theme="blueprint"
         className="lobby-themed-stage w-full space-y-4"
       >
-        {/* Tier 1: Page Heading, Lobby-Only Theme Switcher & Primary Workspace CTA */}
+        {/* Tier 1: Page Heading, Beginner Helpers & Primary Workspace CTA */}
         <div className="lobby-hero-card rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1579,45 +1552,6 @@ function LobbyPageContent() {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <div data-tour="tour-header-helpers" className="flex flex-wrap items-center gap-2">
               <PlainEnglishHeaderButton />
-
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setThemeMenuOpen((v) => !v)}
-                  aria-expanded={themeMenuOpen}
-                  aria-label="Lobby visual themes"
-                  className="btn press !h-8 !px-2.5 text-xs whitespace-nowrap"
-                >
-                  <Palette className="h-3.5 w-3.5 text-[var(--ink-3)]" />
-                  <span>Theme</span>
-                </button>
-                {themeMenuOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 z-40 w-44 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-lg)] space-y-1">
-                    {lobbyThemeOptions.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          selectLobbyTheme(opt.id);
-                          setThemeMenuOpen(false);
-                        }}
-                        aria-pressed={lobbyTheme === opt.id}
-                        className={`w-full flex items-center gap-2 rounded-[var(--r-sm)] px-2.5 py-1.5 text-xs font-extrabold text-left transition-colors ${
-                          lobbyTheme === opt.id
-                            ? "bg-[var(--ink)] text-[var(--surface)]"
-                            : "text-[var(--ink)] hover:bg-[var(--paper-2)]"
-                        }`}
-                      >
-                        <span
-                          className="h-2.5 w-2.5 rounded-full border border-black/30 shrink-0"
-                          style={{ backgroundColor: opt.swatch }}
-                        />
-                        <span>{opt.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
 
             <LobbyTourButton onClick={() => setWalkthroughOpen(true)} />

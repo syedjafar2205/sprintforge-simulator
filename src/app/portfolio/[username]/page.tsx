@@ -167,6 +167,7 @@ export default async function PortfolioPage({
           </div>
         </Card>
 
+        <div data-tour="pf-proof" className="space-y-4">
         <PortfolioInteractiveHub
           studentName={portfolio.user.name}
           githubUsername={portfolio.user.githubUsername}
@@ -202,6 +203,7 @@ export default async function PortfolioPage({
             interviewAverageScore: portfolio.interviewAverageScore,
           }}
         />
+        </div>
       </div>
     </PortfolioShell>
   );

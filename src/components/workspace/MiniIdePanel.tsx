@@ -217,15 +217,15 @@ export function MiniIdePanel({
   const [bottomTab, setBottomTab] = useState<
     "output" | "problems" | "terminal" | "quality"
   >("output");
-  const [offlineStatus, setOfflineStatus] = useState<string>("IndexedDB Ready");
+  const [offlineStatus, setOfflineStatus] = useState<string>("Auto-save Ready");
   const [branch, setBranch] = useState("main");
   const [staged, setStaged] = useState(false);
   const [committed, setCommitted] = useState(false);
   const [auditLog, setAuditLog] = useState<ProcessAuditEntry[]>([]);
   const [terminalCmd, setTerminalCmd] = useState("");
   const [terminalLog, setTerminalLog] = useState<string[]>([
-    `$ git status`,
-    `RoleLoop VS Code Studio ready · Auto-saving to IndexedDB (<1ms offline) · Run Code (Ctrl+Enter) or Run Unit Tests.`,
+    `$ status`,
+    `RoleLoop Code Studio ready · Drafts save automatically · Tap Run Code or Run Unit Tests.`,
   ]);
 
   const onActiveCodeChangeRef = useRef(onActiveCodeChange);
@@ -257,7 +257,7 @@ export function MiniIdePanel({
       setFiles(saved.files);
       const defIdx = getDefaultActiveFileIndex(saved.files, roleId);
       setActiveFileIdx(defIdx);
-      setOfflineStatus("Restored IndexedDB draft");
+      setOfflineStatus("Restored saved draft");
       if (saved.auditLog) setAuditLog(saved.auditLog);
       onActiveCodeChangeRef.current?.(saved.files[defIdx]?.content ?? "");
     });
@@ -336,7 +336,7 @@ export function MiniIdePanel({
         qualityReport: liveQualityReport,
         auditLog,
       }).then((res) => {
-        setOfflineStatus(`Saved Offline (${res.latencyMs}ms)`);
+        setOfflineStatus("Draft Saved");
       });
       return updated;
     });
@@ -586,7 +586,7 @@ export function MiniIdePanel({
           <button
             type="button"
             onClick={() => setUseMonaco((v) => !v)}
-            title="Switch between Fast Text Editor and Full VS Code Monaco IntelliSense"
+            title="Switch between Simple Editor and Smart Code Editor"
             className={`rounded border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 ${
               useMonaco
                 ? "border-[#3794FF] bg-[#094771] text-white"
@@ -594,7 +594,7 @@ export function MiniIdePanel({
             }`}
           >
             <Sparkles className="h-3 w-3" />
-            {useMonaco ? "Monaco On" : "VS Code Monaco"}
+            {useMonaco ? "Smart Editor On" : "Smart Editor"}
           </button>
           {!compactFileTabs && (
             <>
@@ -1007,7 +1007,7 @@ export function MiniIdePanel({
                   </pre>
                 ) : (
                   <p className="text-[#858585]">
-                    Press Run Code (Ctrl+Enter) to view live console output.
+                    Press Run Code to view live console output.
                   </p>
                 )}
               </div>

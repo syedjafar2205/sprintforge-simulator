@@ -171,9 +171,18 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(onboardingSrc).toContain("Know Basics / Placement Prep");
     expect(onboardingSrc).toContain("RoleLoop Username (GitHub optional)");
 
-    expect(appShellSrc).toContain("Simple View");
-    expect(appShellSrc).toContain("Full Company View");
+    expect(appShellSrc).not.toContain("Simple View");
+    expect(appShellSrc).not.toContain("Full Company View");
+    expect(appShellSrc).toContain("ESSENTIAL 5 STEPS");
+    expect(appShellSrc).toContain("More Company Tools");
     expect(appShellSrc).toContain("Project 1 · Week 1");
+
+    const visualStudioSrc = fs.readFileSync(
+      path.join(root, "src/components/learn/VisualStudioShell.tsx"),
+      "utf8"
+    );
+    expect(visualStudioSrc).toContain("Browse Topics");
+    expect(visualStudioSrc).not.toContain("<CheatsheetModal");
 
     expect(playgroundSrc).toContain("Pick Language");
     expect(playgroundSrc).toContain("First 5-Line Programs");

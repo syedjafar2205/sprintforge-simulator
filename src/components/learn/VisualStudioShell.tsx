@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -29,9 +28,13 @@ import type {
   VisualTrackId,
 } from "../../domain/visual-syllabus/types";
 import { AppShell } from "../roleloop/AppShell";
+import {
+  LEARN_WALKTHROUGH_STEPS,
+  LobbyTourButton,
+  LobbyWalkthrough,
+} from "../roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../roleloop/ScreenLoader";
 import { Button, Mark } from "../roleloop/ui";
-import { CheatsheetModal, type CheatsheetTab } from "./CheatsheetModal";
 import { CourseDrawer } from "./CourseDrawer";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
 import { AlgoCanvasEngine } from "./engines/AlgoCanvasEngine";
@@ -58,14 +61,6 @@ const TRACK_SHORT_LABELS: Record<VisualTrackId, string> = {
   ml: "ML",
   llm: "LLMs",
 };
-
-function getCheatsheetTabForTrack(trackId: VisualTrackId): CheatsheetTab {
-  if (trackId === "sql") return "sql";
-  if (trackId === "java" || trackId === "python") return "algo";
-  if (trackId === "sysdesign") return "sysdesign";
-  if (trackId === "devops" || trackId === "git") return "git";
-  return "http";
-}
 
 function buildJavaConsoleStarter(snippet: string, title?: string): string {
   const clean = snippet.trim();
@@ -117,7 +112,7 @@ export function VisualStudioShell({
   const [replayNonce, setReplayNonce] = useState(0);
 
   const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
-  const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
+  const [learnTourOpen, setLearnTourOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingAllTracks, setLoadingAllTracks] = useState(false);
@@ -496,7 +491,7 @@ export function VisualStudioShell({
         return;
       }
 
-      if (searchOpen || cheatsheetOpen || courseDrawerOpen || sandboxOpen) {
+      if (searchOpen || courseDrawerOpen || sandboxOpen || learnTourOpen) {
         return;
       }
 
@@ -536,9 +531,9 @@ export function VisualStudioShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     searchOpen,
-    cheatsheetOpen,
     courseDrawerOpen,
     sandboxOpen,
+    learnTourOpen,
     totalSteps,
     activeLesson?.kind,
     handleToggleAutoplay,
@@ -692,34 +687,26 @@ export function VisualStudioShell({
       sprintNumber={1}
     >
       <div className="space-y-3.5 min-w-0">
-        {/* Tier 1: Distinct Top Page Heading & Active Lesson Title */}
+        {/* Tier 1: Streamlined Header with Highlighted Topics CTA & Tour */}
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#111]">
                 {fullHubAllowed
-                  ? "Visual Learning Hub · 12 Tracks"
+                  ? `Visual Learning · ${TRACK_SHORT_LABELS[trackId]}`
                   : trackId === "sql"
-                    ? "Track 1 Free · SQL & Databases"
+                    ? "Track 1 Free · SQL DB"
                     : "Locked Pro Track · Preview"}
               </span>
-              <Mark color={activeMeta.color} className="!text-[10px]">
-                {activeMeta.name}
-              </Mark>
               {activeModule && (
-                <>
-                  <Mark color="surface" className="!text-[10px]">
-                    M{activeModule.moduleNumber} · {activeModule.title}
-                  </Mark>
-                  <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] tabular-nums">
-                    Lesson {Math.min(lessonIdx + 1, activeModule.lessons.length)} of {activeModule.lessons.length}
-                  </span>
-                </>
+                <span className="font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink-3)] tabular-nums">
+                  M{activeModule.moduleNumber} · Lesson {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}
+                </span>
               )}
               {activeLesson && completedIds.includes(activeLesson.id) && (
                 <Mark color="acid" className="!text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
-                  Completed
+                  Done
                 </Mark>
               )}
               {loadingTrackId && (
@@ -733,29 +720,30 @@ export function VisualStudioShell({
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto max-w-full">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto max-w-full">
             <Button
               type="button"
               size="sm"
+              variant="accent"
+              accentColor="yellow"
+              data-tour="learn-topics"
               onClick={() => setCourseDrawerOpen(true)}
-              className="!h-8 !px-2 sm:!px-2.5 text-xs whitespace-nowrap"
+              className="!h-9 !px-3.5 text-xs font-extrabold border-2 border-[var(--ink)] shadow-[var(--sh-sm)] whitespace-nowrap"
             >
               <Layers className="h-3.5 w-3.5 shrink-0" />
-              <span>Topics</span>
+              <span>
+                Browse Topics{activeTrack ? ` (${activeMeta.lessonCount})` : ""}
+              </span>
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="default"
-              onClick={() => setCheatsheetOpen(true)}
-              className="!h-8 !px-2 sm:!px-2.5 text-xs whitespace-nowrap"
-            >
-              <BookOpen className="h-3.5 w-3.5 shrink-0" />
-              <span>Cheatsheet</span>
-            </Button>
+            <LobbyTourButton
+              onClick={() => setLearnTourOpen(true)}
+              ariaLabel="Start Visual Learning Tour"
+              className="!h-9"
+            />
             <Link
               href="/playground"
-              className="btn btn-primary press !h-8 !px-2 sm:!px-2.5 text-xs whitespace-nowrap"
+              data-tour="learn-practice"
+              className="btn press !h-9 !px-3 text-xs whitespace-nowrap"
             >
               <Play className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden min-[400px]:inline">Practice Coding</span>
@@ -765,7 +753,10 @@ export function VisualStudioShell({
         </div>
 
         {/* Tier 2: Muted Sub-Heading Selection & Lesson Stepper Bar */}
-        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+        <div
+          data-tour="learn-selectors"
+          className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end"
+        >
           <div className="md:col-span-3 min-w-0 space-y-1">
             <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
               Tech Track ({VISUAL_TRACK_CATALOG.length})
@@ -920,7 +911,7 @@ export function VisualStudioShell({
             )}
           </div>
         ) : activeTrack && activeModule && activeLesson ? (
-          <>
+          <div data-tour="learn-canvas">
 
             {/* Active Visual Canvas Engine */}
             {activeLesson.kind === "sql" && (
@@ -1025,7 +1016,7 @@ export function VisualStudioShell({
                 }
               />
             )}
-          </>
+          </div>
         ) : loadError ? (
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--coral)]/20 p-6 text-center space-y-3">
             <p className="headline text-base text-[var(--ink)]">
@@ -1065,11 +1056,12 @@ export function VisualStudioShell({
         onSelectLesson={handleSelectLesson}
       />
 
-      {/* Quick-Reference Engineering Cheatsheets Modal */}
-      <CheatsheetModal
-        open={cheatsheetOpen}
-        onClose={() => setCheatsheetOpen(false)}
-        initialTab={getCheatsheetTabForTrack(trackId)}
+      {/* Interactive Visual Hub Walkthrough */}
+      <LobbyWalkthrough
+        open={learnTourOpen}
+        steps={LEARN_WALKTHROUGH_STEPS}
+        dialogLabel="Visual Learning Hub Walkthrough"
+        onClose={() => setLearnTourOpen(false)}
       />
 
       {/* Live Browser Execution Drawer */}

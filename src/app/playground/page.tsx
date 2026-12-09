@@ -16,6 +16,11 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { CodeEditorBox } from "../../components/roleloop/CodeEditorBox";
+import {
+  LobbyTourButton,
+  LobbyWalkthrough,
+  PLAYGROUND_WALKTHROUGH_STEPS,
+} from "../../components/roleloop/LobbyWalkthrough";
 import { InterviewBankPanel } from "../../components/playground/InterviewBankPanel";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
@@ -263,6 +268,7 @@ export default function ZeroInstallPlaygroundPage() {
   const [userIdScope, setUserIdScope] = useState("anon");
   const [playgroundUser, setPlaygroundUser] = useState<User | null>(null);
   const [proExamsAllowed, setProExamsAllowed] = useState(false);
+  const [pgTourOpen, setPgTourOpen] = useState(false);
   const [ready, setReady] = useState(false);
 
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
@@ -618,13 +624,22 @@ export default function ZeroInstallPlaygroundPage() {
               Coding Playground, 120 Interview Qs &amp; {OA_CHALLENGES.length} Exams
             </h1>
             <p className="text-xs font-medium text-[var(--ink-2)]">
-              Pick a mode and runtime from the classic dropdowns below to write and test code in browser.
+              Pick a mode and language below to write, test, and run code in your browser.
             </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <LobbyTourButton
+              onClick={() => setPgTourOpen(true)}
+              ariaLabel="Start Coding Playground Tour"
+            />
           </div>
         </div>
 
         {/* Tier 2: Classic Rich Dropdown Switcher */}
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end shadow-[var(--sh-sm)]">
+        <div
+          data-tour="pg-controls"
+          className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end shadow-[var(--sh-sm)]"
+        >
           <div className={oaMode || bankMode ? "md:col-span-12" : "md:col-span-6"}>
             <label
               htmlFor="playground-mode-select"
@@ -977,7 +992,10 @@ export default function ZeroInstallPlaygroundPage() {
         )}
 
         {!oaMode && !bankMode && (
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[var(--sh-sm)]">
+          <div
+            data-tour="pg-starters"
+            className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[var(--sh-sm)]"
+          >
             <span className="text-xs font-extrabold text-[var(--ink)]">
               First 5-Line Programs (Tap &rarr; Run):
             </span>
@@ -1002,7 +1020,7 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div data-tour="pg-editor" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Editor */}
           <Card className="lg:col-span-7 min-w-0 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1254,6 +1272,12 @@ export default function ZeroInstallPlaygroundPage() {
         </>
         )}
       </div>
+      <LobbyWalkthrough
+        open={pgTourOpen}
+        steps={PLAYGROUND_WALKTHROUGH_STEPS}
+        dialogLabel="Coding Playground Walkthrough"
+        onClose={() => setPgTourOpen(false)}
+      />
     </AppShell>
   );
 }

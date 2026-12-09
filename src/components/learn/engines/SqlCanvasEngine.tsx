@@ -20,7 +20,6 @@ import {
   LayoutGrid,
   Maximize2,
   Minimize2,
-  Move,
   RotateCcw,
   Table2,
   Terminal,
@@ -679,14 +678,10 @@ export function SqlCanvasEngine({
                   {t.name}
                 </span>
               ))}
-              {hasRowHighlight ? (
+              {hasRowHighlight && (
                 <Mark color="coral" className="!text-[9.5px] shrink-0 whitespace-nowrap">
                   4-Way Linked Hover Active
                 </Mark>
-              ) : (
-                <span className="hidden xl:inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[var(--ink-3)] whitespace-nowrap truncate">
-                  <Move className="h-3 w-3 shrink-0" /> Hover rows to trace · Drag to pan
-                </span>
               )}
             </div>
 
@@ -721,10 +716,10 @@ export function SqlCanvasEngine({
                 type="button"
                 size="sm"
                 onClick={fitCanvas}
-                title="Fit canvas (F)"
+                title="Fit diagram to screen"
                 className="!h-7 !px-2 !text-[11px] font-mono"
               >
-                Fit (F) · {Math.round(zoom * 100)}%
+                Fit · {Math.round(zoom * 100)}%
               </Button>
               <Button
                 type="button"
@@ -743,8 +738,8 @@ export function SqlCanvasEngine({
                 type="button"
                 size="sm"
                 onClick={onReplay}
-                aria-label="Replay step (R)"
-                title="Replay step (R)"
+                aria-label="Replay step"
+                title="Replay step"
                 className="!h-7 !px-2 !text-[11px]"
               >
                 <RotateCcw className="h-3 w-3" />

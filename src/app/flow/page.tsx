@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { BackButton } from "../../components/roleloop/BackButton";
+import {
+  FLOW_WALKTHROUGH_STEPS,
+  LobbyTourButton,
+  LobbyWalkthrough,
+} from "../../components/roleloop/LobbyWalkthrough";
 import { FlowBlueprintDiagram } from "../../components/flow/FlowBlueprintDiagram";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
@@ -51,6 +56,7 @@ export default function SprintDeliveryFlowPage() {
   const [viewMode, setViewMode] = useState<"pipeline" | "roles" | "products">("pipeline");
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
   const [openDropdown, setOpenDropdown] = useState<null | "product" | "role">(null);
+  const [flowTourOpen, setFlowTourOpen] = useState(false);
   const dropdownBarRef = useRef<HTMLDivElement>(null);
 
   useScreenReady(Boolean(data || loadError), "Loading Sprint Delivery Flow...");
@@ -240,7 +246,10 @@ export default function SprintDeliveryFlowPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 gap-0.5 text-xs font-extrabold">
+            <div
+              data-tour="flow-tabs"
+              className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 gap-0.5 text-xs font-extrabold"
+            >
               {(
                 [
                   { id: "pipeline", label: "14-Role Flow" },
@@ -262,10 +271,15 @@ export default function SprintDeliveryFlowPage() {
                 </button>
               ))}
             </div>
+            <LobbyTourButton
+              onClick={() => setFlowTourOpen(true)}
+              ariaLabel="Start Delivery Flow Tour"
+            />
             <BackButton fallbackHref="/workspace" label="Back" variant="default" />
           </div>
         </div>
 
+        <div data-tour="flow-content">
         {viewMode === "products" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {PRODUCT_CATALOG_GUIDES.map((prod, idx) => {
@@ -915,7 +929,14 @@ export default function SprintDeliveryFlowPage() {
         </div>
         </>
         )}
+        </div>
       </div>
+      <LobbyWalkthrough
+        open={flowTourOpen}
+        steps={FLOW_WALKTHROUGH_STEPS}
+        dialogLabel="Delivery Flow Walkthrough"
+        onClose={() => setFlowTourOpen(false)}
+      />
     </AppShell>
   );
 }

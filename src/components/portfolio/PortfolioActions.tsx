@@ -2,6 +2,11 @@
 
 import React, { useState } from "react";
 import { Check, Copy, FileText, Printer } from "lucide-react";
+import {
+  LobbyTourButton,
+  LobbyWalkthrough,
+  PORTFOLIO_WALKTHROUGH_STEPS,
+} from "../roleloop/LobbyWalkthrough";
 import { Button } from "../roleloop/ui";
 
 export function PortfolioActions({
@@ -13,6 +18,7 @@ export function PortfolioActions({
 }) {
   const [copied, setCopied] = useState(false);
   const [copiedBullets, setCopiedBullets] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
 
   async function copySafely(text: string): Promise<boolean> {
     try {
@@ -55,7 +61,11 @@ export function PortfolioActions({
   }
 
   return (
-    <div className="flex flex-wrap gap-2 print:hidden">
+    <div data-tour="pf-actions" className="flex flex-wrap gap-2 print:hidden">
+      <LobbyTourButton
+        onClick={() => setTourOpen(true)}
+        ariaLabel="Start Portfolio Tour"
+      />
       <Button size="sm" onClick={handleCopy}>
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
         {copied ? "Recruiter Link Copied!" : "Copy Recruiter Link"}
@@ -70,6 +80,12 @@ export function PortfolioActions({
         <Printer className="h-3.5 w-3.5" />
         Save / Print PDF Certificate
       </Button>
+      <LobbyWalkthrough
+        open={tourOpen}
+        steps={PORTFOLIO_WALKTHROUGH_STEPS}
+        dialogLabel="Portfolio Walkthrough"
+        onClose={() => setTourOpen(false)}
+      />
     </div>
   );
 }

@@ -31,6 +31,7 @@ import {
 } from "../../../repositories/auth-state";
 import {
   completeStudentOnboarding,
+  dismissStudentTour,
   ensurePostgresSeededOnce,
   flagPasswordResetRequest,
   flushPendingPgWrites,
@@ -178,7 +179,9 @@ export async function POST(request: Request) {
         | "demo_login"
         | "login_superadmin"
         | "refresh_session"
+        | "dismiss_tour"
         | "logout";
+      tour?: "lobby" | "workspace";
       name?: string;
       email?: string;
       password?: string;
@@ -208,6 +211,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
     }
     const body = parsedReq.data;
+
+    if (body.action === "dismiss_tour") {
+      const session = readVerifiedSessionFromRequest(request);
+      if (!session || session.type !== "student") {
+        return NextResponse.json({ error: "Student sign-in required" }, { status: 401 });
+      }
+      const tour = body.tour === "workspace" ? "workspace" : "lobby";
+      await hydrateUserByIdFromPostgres(session.id);
+      const updated = dismissStudentTour(session.id, tour);
+      await flushPendingPgWrites();
+      return NextResponse.json({ ok: true, user: updated });
+    }
 
     if (body.action === "logout") {
       const res = NextResponse.json({ ok: true });

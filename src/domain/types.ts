@@ -91,6 +91,8 @@ export interface User {
   profileCompleted?: boolean;
   projectSelected?: boolean;
   roleSelected?: boolean;
+  lobbyTourDone?: boolean;
+  wsTourDone?: boolean;
   college: string;
   institutionId?: string;
   department?: string;

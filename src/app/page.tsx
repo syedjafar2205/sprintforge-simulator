@@ -886,6 +886,7 @@ function LobbyPageContent() {
       !currentTourDoneKey ||
       !activeLobbyPlan ||
       currentUser.profileCompleted === false ||
+      currentUser.lobbyTourDone === true ||
       activeLobbyPlan.planSelectionPending ||
       activeLobbyPlan.trialExpired
     ) {
@@ -914,6 +915,20 @@ function LobbyPageContent() {
       localStorage.setItem(currentTourDoneKey, "1");
     } catch {
       // ignore storage error
+    }
+    if (currentUser && currentUser.userType === "student") {
+      const updated = { ...currentUser, lobbyTourDone: true };
+      setCurrentUser(updated);
+      try {
+        localStorage.setItem("roleloop_user", JSON.stringify(updated));
+      } catch {
+        // ignore storage error
+      }
+      void fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dismiss_tour", tour: "lobby" }),
+      }).catch(() => {});
     }
   }
 

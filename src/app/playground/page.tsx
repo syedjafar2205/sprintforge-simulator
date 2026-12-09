@@ -11,6 +11,7 @@ import {
   Lock,
   Play,
   RotateCcw,
+  Search,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
@@ -245,6 +246,8 @@ export default function ZeroInstallPlaygroundPage() {
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
   const [oaMode, setOaMode] = useState(false);
   const [bankMode, setBankMode] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [interviewBankAttempts, setInterviewBankAttempts] = useState<
     Record<string, InterviewBankAttempt>
   >({});
@@ -739,49 +742,125 @@ export default function ZeroInstallPlaygroundPage() {
                   Upgrade to Unlock All →
                 </Link>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
-                {oaMode
-                  ? OA_CHALLENGES.map((ex, idx) => (
-                      <Link
-                        key={ex.id}
-                        href="/pricing?upgrade=pro"
-                        className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                            Exam #{idx + 1} · {ex.lang.toUpperCase()} · {ex.difficulty}
-                          </span>
-                          <p className="text-xs font-extrabold text-[var(--ink)] truncate">
-                            {ex.title}
-                          </p>
-                        </div>
-                        <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
-                          <Lock className="h-3 w-3" />
-                          Pro
-                        </span>
-                      </Link>
-                    ))
-                  : INTERVIEW_BANK_ALL.map((q) => (
-                      <Link
-                        key={q.id}
-                        href="/pricing?upgrade=pro"
-                        className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                            Q#{q.number} · {q.lang.toUpperCase()} · {q.difficulty}
-                          </span>
-                          <p className="text-xs font-extrabold text-[var(--ink)] truncate">
-                            {q.title}
-                          </p>
-                        </div>
-                        <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
-                          <Lock className="h-3 w-3" />
-                          Pro
-                        </span>
-                      </Link>
-                    ))}
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  aria-label={oaMode ? "Search 40 coding exams" : "Search 120 interview questions"}
+                  placeholder={
+                    oaMode
+                      ? "Search 40 exams by title, language (JS, Python, Java, SQL) or #..."
+                      : "Search 120 interview questions by topic, language or #..."
+                  }
+                  className="rl-input !pl-8 !py-1.5 text-xs"
+                />
               </div>
+              {(() => {
+                const qTerm = catalogSearch.trim().toLowerCase();
+                if (oaMode) {
+                  const filteredExams = OA_CHALLENGES.map((ex, idx) => ({ ex, num: idx + 1 })).filter(
+                    ({ ex, num }) =>
+                      !qTerm ||
+                      ex.title.toLowerCase().includes(qTerm) ||
+                      ex.lang.toLowerCase().includes(qTerm) ||
+                      ex.difficulty.toLowerCase().includes(qTerm) ||
+                      `#${num}`.includes(qTerm) ||
+                      String(num) === qTerm
+                  );
+                  const visibleExams =
+                    qTerm || showAllCatalog ? filteredExams : filteredExams.slice(0, 18);
+                  return (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+                        {visibleExams.map(({ ex, num }) => (
+                          <Link
+                            key={ex.id}
+                            href="/pricing?upgrade=pro"
+                            className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                                Exam #{num} · {ex.lang.toUpperCase()} · {ex.difficulty}
+                              </span>
+                              <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                                {ex.title}
+                              </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                              <Lock className="h-3 w-3" />
+                              Pro
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                      {!qTerm && filteredExams.length > 18 && (
+                        <div className="pt-1 flex justify-center">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => setShowAllCatalog((v) => !v)}
+                          >
+                            {showAllCatalog
+                              ? "Show First 18 Exams"
+                              : `Show All ${filteredExams.length} Exams (${filteredExams.length - 18} more) →`}
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  );
+                }
+                const filteredQs = INTERVIEW_BANK_ALL.filter(
+                  (q) =>
+                    !qTerm ||
+                    q.title.toLowerCase().includes(qTerm) ||
+                    q.lang.toLowerCase().includes(qTerm) ||
+                    q.difficulty.toLowerCase().includes(qTerm) ||
+                    `#${q.number}`.includes(qTerm) ||
+                    String(q.number) === qTerm
+                );
+                const visibleQs = qTerm || showAllCatalog ? filteredQs : filteredQs.slice(0, 18);
+                return (
+                  <>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+                      {visibleQs.map((q) => (
+                        <Link
+                          key={q.id}
+                          href="/pricing?upgrade=pro"
+                          className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                              Q#{q.number} · {q.lang.toUpperCase()} · {q.difficulty}
+                            </span>
+                            <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                              {q.title}
+                            </p>
+                          </div>
+                          <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                            <Lock className="h-3 w-3" />
+                            Pro
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                    {!qTerm && filteredQs.length > 18 && (
+                      <div className="pt-1 flex justify-center">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setShowAllCatalog((v) => !v)}
+                        >
+                          {showAllCatalog
+                            ? "Show First 18 Questions"
+                            : `Show All ${filteredQs.length} Interview Questions (${filteredQs.length - 18} more) →`}
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </Card>
           </div>
         ) : bankMode ? (

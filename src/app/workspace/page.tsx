@@ -14,6 +14,7 @@ import {
   Lock,
   Maximize2,
   Minimize2,
+  Search,
   Send,
   ShieldCheck,
   Sparkles,
@@ -251,6 +252,9 @@ function StrictRoleDailyWorkspaceContent() {
   const [tierFilter, setTierFilter] = useState<
     "all" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
+  const [projectSearch, setProjectSearch] = useState("");
+  const [showAllProjects, setShowAllProjects] = useState(false);
+  const [mobileBriefStepsOpen, setMobileBriefStepsOpen] = useState(false);
   const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
   const [showFastTrack, setShowFastTrack] = useState(false);
   const [showRolePicker, setShowRolePicker] = useState(false);
@@ -264,6 +268,7 @@ function StrictRoleDailyWorkspaceContent() {
 
   useEffect(() => {
     if (!data?.user?.id || viewTab !== "daily") return;
+    if (data.user.wsTourDone === true) return;
     const projectPending =
       data.user.projectSelected === false &&
       data.progress.completedProjectsCount === 0 &&
@@ -290,6 +295,20 @@ function StrictRoleDailyWorkspaceContent() {
       localStorage.setItem(`roleloop_ws_tour_v1_done_${uid}`, "1");
     } catch {
       // ignore storage errors
+    }
+    if (data?.user && data.user.userType === "student") {
+      const updatedUser = { ...data.user, wsTourDone: true };
+      setData((prev) => (prev ? { ...prev, user: updatedUser } : prev));
+      try {
+        localStorage.setItem("roleloop_user", JSON.stringify(updatedUser));
+      } catch {
+        // ignore storage errors
+      }
+      void fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dismiss_tour", tour: "workspace" }),
+      }).catch(() => {});
     }
   }
 
@@ -483,10 +502,22 @@ function StrictRoleDailyWorkspaceContent() {
     user.projectSelected === false &&
     progress.completedProjectsCount === 0 &&
     dailyState.completedTasks.length === 0;
-  const filteredRoadmap =
-    tierFilter === "all"
-      ? roadmap
-      : roadmap.filter((r) => r.difficulty === tierFilter);
+  const projectQuery = projectSearch.trim().toLowerCase();
+  const filteredRoadmap = roadmap.filter((r) => {
+    if (tierFilter !== "all" && r.difficulty !== tierFilter) return false;
+    if (!projectQuery) return true;
+    return (
+      r.name.toLowerCase().includes(projectQuery) ||
+      r.domain.toLowerCase().includes(projectQuery) ||
+      r.featureScope.toLowerCase().includes(projectQuery) ||
+      (r.coreLearning ?? "").toLowerCase().includes(projectQuery) ||
+      (r.techStack ?? []).some((t) => t.toLowerCase().includes(projectQuery)) ||
+      `#${r.projectNumber}`.includes(projectQuery) ||
+      String(r.projectNumber) === projectQuery
+    );
+  });
+  const visibleRoadmapProjects =
+    projectQuery || showAllProjects ? filteredRoadmap : filteredRoadmap.slice(0, 12);
   const primarySubItem = selectedTask?.subItems[0] ?? null;
 
   const showCodeOrSqlEditor = isCodingRoleId(progress.roleId);
@@ -1613,7 +1644,7 @@ function StrictRoleDailyWorkspaceContent() {
                     100 Real-World Problem-Solving Projects
                   </h1>
                 </div>
-                <div className="grid grid-cols-5 gap-1 sm:gap-1.5 shrink-0">
+                <div className="flex flex-wrap gap-1.5 shrink-0">
                   {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
                     (tier) => (
                       <Button
@@ -1621,31 +1652,9 @@ function StrictRoleDailyWorkspaceContent() {
                         size="sm"
                         variant={tierFilter === tier ? "primary" : "default"}
                         onClick={() => setTierFilter(tier)}
-                        className="justify-center !h-8 !px-1 sm:!px-2.5 text-[10px] sm:text-xs whitespace-nowrap"
+                        className="justify-center !h-8 !px-2.5 text-[11px] sm:text-xs whitespace-nowrap"
                       >
-                        {tier === "all" ? (
-                          <>
-                            <span className="sm:hidden">All</span>
-                            <span className="hidden sm:inline">All 100</span>
-                          </>
-                        ) : tier === "Intermediate" ? (
-                          <>
-                            <span className="sm:hidden">Mid</span>
-                            <span className="hidden sm:inline">Intermediate</span>
-                          </>
-                        ) : tier === "Advanced" ? (
-                          <>
-                            <span className="sm:hidden">Adv</span>
-                            <span className="hidden sm:inline">Advanced</span>
-                          </>
-                        ) : tier === "Production" ? (
-                          <>
-                            <span className="sm:hidden">Prod</span>
-                            <span className="hidden sm:inline">Production</span>
-                          </>
-                        ) : (
-                          tier
-                        )}
+                        {tier === "all" ? "All 100" : tier}
                       </Button>
                     )
                   )}
@@ -1653,8 +1662,20 @@ function StrictRoleDailyWorkspaceContent() {
               </Card>
             </div>
 
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={projectSearch}
+                onChange={(e) => setProjectSearch(e.target.value)}
+                aria-label="Search 100 projects"
+                placeholder="Search 100 projects by name, domain, stack (SQL, AI, UPI) or #..."
+                className="rl-input !pl-8 !py-2 text-xs bg-[var(--surface)]"
+              />
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {filteredRoadmap.map((item) => {
+              {visibleRoadmapProjects.map((item) => {
                 const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
                 const proRequiredForItem =
                   !effectiveRoadmapPlan.canAccessAllProjects && item.projectNumber > 1;
@@ -1773,6 +1794,20 @@ function StrictRoleDailyWorkspaceContent() {
                 );
               })}
             </div>
+
+            {!projectQuery && filteredRoadmap.length > 12 && (
+              <div className="flex justify-center pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setShowAllProjects((v) => !v)}
+                >
+                  {showAllProjects
+                    ? "Show First 12 Projects"
+                    : `Show All ${filteredRoadmap.length} Projects (${filteredRoadmap.length - 12} more) →`}
+                </Button>
+              </div>
+            )}
           </div>
         ) : needsProjectSelection ? (
           <div className="space-y-4">
@@ -1809,8 +1844,20 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             </Card>
 
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={projectSearch}
+                onChange={(e) => setProjectSearch(e.target.value)}
+                aria-label="Search 100 projects"
+                placeholder="Search 100 projects by name, domain, stack (SQL, AI, UPI) or #..."
+                className="rl-input !pl-8 !py-2 text-xs bg-[var(--surface)]"
+              />
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[780px] overflow-y-auto pr-1">
-              {filteredRoadmap.map((item) => {
+              {visibleRoadmapProjects.map((item) => {
                 const effectivePlan = data.planStatus ?? getUserPlanStatus(user);
                 const lockedProj =
                   !effectivePlan.canAccessAllProjects && item.projectNumber > 1;
@@ -1869,6 +1916,20 @@ function StrictRoleDailyWorkspaceContent() {
                 );
               })}
             </div>
+
+            {!projectQuery && filteredRoadmap.length > 12 && (
+              <div className="flex justify-center pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setShowAllProjects((v) => !v)}
+                >
+                  {showAllProjects
+                    ? "Show First 12 Projects"
+                    : `Show All ${filteredRoadmap.length} Projects (${filteredRoadmap.length - 12} more) →`}
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
         <div className="space-y-3">
@@ -2176,16 +2237,33 @@ function StrictRoleDailyWorkspaceContent() {
                     fullIdeMode ? "lg:col-span-12 lg:order-2" : "lg:col-span-5"
                   } ${mobilePane === "ide" ? "hidden lg:block" : "block"} space-y-3 min-w-0`}
                 >
-                  {/* Clean 4-Bullet Task Brief */}
+                  {/* Clean Task Brief (compact on < sm mobile so Code Editor lands higher on screen 1) */}
                   <div
                     data-tour="ws-brief"
-                    className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 space-y-2"
+                    className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 sm:p-3.5 space-y-1.5 sm:space-y-2"
                   >
-                    <Label>What You Need to Do</Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label>What You Need to Do</Label>
+                      {taskBullets.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setMobileBriefStepsOpen((v) => !v)}
+                          className="sm:hidden text-[11px] font-extrabold text-[var(--accent)] underline"
+                        >
+                          {mobileBriefStepsOpen
+                            ? "Hide Steps"
+                            : `Show ${taskBullets.length} Steps`}
+                        </button>
+                      )}
+                    </div>
                     <p className="text-xs text-[var(--ink-2)] leading-relaxed">
                       {selectedTask.plainEnglishSummary || selectedTask.description}
                     </p>
-                    <ul className="list-disc pl-5 text-xs space-y-1 text-[var(--ink)] leading-relaxed">
+                    <ul
+                      className={`${
+                        mobileBriefStepsOpen ? "block" : "hidden sm:block"
+                      } list-disc pl-5 text-xs space-y-1 text-[var(--ink)] leading-relaxed`}
+                    >
                       {taskBullets.map((bullet) => (
                         <li key={bullet}>{bullet}</li>
                       ))}

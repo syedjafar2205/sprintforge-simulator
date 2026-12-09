@@ -16,6 +16,7 @@ import {
   cheerRollingRoom,
   completeStudentOnboarding,
   createGroup,
+  dismissStudentTour,
   getGroupWorkspace,
   getRollingRoomsDirectory,
   getStudentDailyWorkspace,
@@ -323,5 +324,11 @@ describe("Rolling 14-Slot Daily Rooms, Role-Affinity Quick Match, AI Drop-In & 3
     expect(selected.assignedRole).toBe("frontend");
     expect(selected.workspace.user.roleSelected).toBe(true);
     expect(selected.workspace.progress.roleId).toBe("frontend");
+
+    // Cross-device tour dismissal persists on User record cleanly
+    const afterLobbyTour = dismissStudentTour(reg.user.id, "lobby");
+    expect(afterLobbyTour.lobbyTourDone).toBe(true);
+    const afterWsTour = dismissStudentTour(reg.user.id, "workspace");
+    expect(afterWsTour.wsTourDone).toBe(true);
   });
 });

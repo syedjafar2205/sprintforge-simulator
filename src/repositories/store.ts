@@ -1415,6 +1415,25 @@ export function selectStudentProject(userId: string, projectNumber: number) {
   return getStudentDailyWorkspace(userId);
 }
 
+export function dismissStudentTour(
+  userId: string,
+  tour: "lobby" | "workspace"
+) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId && u.userType === "student");
+  if (!user) throw new Error(`User ${userId} not found`);
+  if (tour === "lobby") {
+    user.lobbyTourDone = true;
+  } else {
+    user.wsTourDone = true;
+  }
+  persistSingleUser(user);
+  persistStateIfLocal(state);
+  const safe = { ...user };
+  delete safe.passwordHash;
+  return safe;
+}
+
 export function fastTrackStudentPlacement(
   userId: string,
   targetProjectNumber: 11 | 41,

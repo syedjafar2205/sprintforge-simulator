@@ -616,6 +616,19 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   }
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
+  // 360px Mobile AI Help popup fits strictly inside viewport without overlapping or overflowing
+  const mobileAskBtn = page.getByRole("button", { name: /Ask RoleLoop Help Guide/i });
+  await mobileAskBtn.click();
+  const helpDialogMobile = page.getByRole("dialog", { name: /RoleLoop Help Assistant/i });
+  await expect(helpDialogMobile).toBeVisible();
+  const mobileHelpBox = await helpDialogMobile.boundingBox();
+  expect(mobileHelpBox).not.toBeNull();
+  expect(mobileHelpBox!.x).toBeGreaterThanOrEqual(4);
+  expect(mobileHelpBox!.x + mobileHelpBox!.width).toBeLessThanOrEqual(356);
+  expect(mobileHelpBox!.y).toBeGreaterThanOrEqual(4);
+  expect(mobileHelpBox!.y + mobileHelpBox!.height).toBeLessThanOrEqual(796);
+  await helpDialogMobile.getByRole("button", { name: /Close Help Guide/i }).click();
+
   await page.getByRole("button", { name: /Open navigation/i }).click();
   await page.locator("aside").last().getByRole("link", { name: /100-Project Roadmap/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
@@ -623,9 +636,30 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.locator("aside").last().getByRole("link", { name: /^My Role Workspace$/i }).click();
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  // Expired session cookie on Lobby never causes phantom stuck links — immediately surfaces Authentication Required dialog
+  // Drag Ask Help to TOP of desktop viewport -> strictly opens BELOW without overlapping trigger or leaving viewport
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
+  const askTrigger = page.getByRole("button", { name: /Ask RoleLoop Help Guide/i });
+  const startTriggerBox = await askTrigger.boundingBox();
+  expect(startTriggerBox).not.toBeNull();
+  await page.mouse.move(
+    startTriggerBox!.x + startTriggerBox!.width / 2,
+    startTriggerBox!.y + startTriggerBox!.height / 2
+  );
+  await page.mouse.down();
+  await page.mouse.move(startTriggerBox!.x + startTriggerBox!.width / 2, 40, { steps: 10 });
+  await page.mouse.up();
+  await askTrigger.click();
+  const helpDialogTop = page.getByRole("dialog", { name: /RoleLoop Help Assistant/i });
+  await expect(helpDialogTop).toBeVisible();
+  await expect(helpDialogTop).toHaveAttribute("data-open-direction", "below");
+  const movedTriggerBox = await askTrigger.boundingBox();
+  const topDialogBox = await helpDialogTop.boundingBox();
+  expect(movedTriggerBox).not.toBeNull();
+  expect(topDialogBox).not.toBeNull();
+  expect(topDialogBox!.y).toBeGreaterThanOrEqual(movedTriggerBox!.y + movedTriggerBox!.height);
+  expect(topDialogBox!.y + topDialogBox!.height).toBeLessThanOrEqual(796);
+  await helpDialogTop.getByRole("button", { name: /Close Help Guide/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
   await page.context().clearCookies();
   await page.getByRole("link", { name: /Open My Role Workspace/i }).first().click();

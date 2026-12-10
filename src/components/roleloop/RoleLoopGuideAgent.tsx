@@ -25,6 +25,12 @@ import {
   type HelpReply,
   type HelpUserContext,
 } from "../../domain/help-agent";
+import {
+  clampGuideTriggerPos,
+  computeGuidePopupPlacement,
+  type GuideTriggerPos,
+  type GuideViewportSize,
+} from "../../domain/guide-positioning";
 
 interface ChatTurn {
   id: string;
@@ -107,6 +113,7 @@ export function RoleLoopGuideAgent({
   const [showThreads, setShowThreads] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pos, setPos] = useState<FloatingPos>(DEFAULT_POS);
+  const [viewport, setViewport] = useState<GuideViewportSize>({ width: 1280, height: 800 });
   const [query, setQuery] = useState("");
   const [thinking, setThinking] = useState(false);
   const [threads, setThreads] = useState<ChatThread[]>(() => [
@@ -114,6 +121,7 @@ export function RoleLoopGuideAgent({
   ]);
   const [activeThreadId, setActiveThreadId] = useState<string>(() => "");
 
+  const latestPosRef = useRef<FloatingPos>(DEFAULT_POS);
   const dragRef = useRef<{
     active: boolean;
     moved: boolean;
@@ -146,29 +154,44 @@ export function RoleLoopGuideAgent({
     } catch {
       // ignore storage errors
     }
+    const syncViewport = () => {
+      const nextVp = {
+        width: window.innerWidth || 1280,
+        height: window.innerHeight || 800,
+      };
+      setViewport(nextVp);
+      setPos((prev) => {
+        const clamped = clampGuideTriggerPos(prev.right, prev.bottom, nextVp);
+        latestPosRef.current = clamped;
+        return clamped;
+      });
+    };
+    syncViewport();
+
     try {
       const saved = localStorage.getItem("roleloop_guide_pos");
       if (saved) {
-        const parsed = JSON.parse(saved) as Partial<FloatingPos>;
+        const parsed = JSON.parse(saved) as Partial<GuideTriggerPos>;
         if (
           typeof parsed.right === "number" &&
           typeof parsed.bottom === "number" &&
           Number.isFinite(parsed.right) &&
           Number.isFinite(parsed.bottom)
         ) {
-          // Keep trigger away from desktop left 280px sidebar so it never overlaps sidebar nav
-          const sidebarClearance = window.innerWidth >= 1024 ? 290 : 140;
-          const maxRight = Math.max(12, window.innerWidth - sidebarClearance);
-          const maxBottom = Math.max(12, window.innerHeight - 64);
-          setPos({
-            right: Math.min(Math.max(12, parsed.right), maxRight),
-            bottom: Math.min(Math.max(12, parsed.bottom), maxBottom),
+          const clamped = clampGuideTriggerPos(parsed.right, parsed.bottom, {
+            width: window.innerWidth || 1280,
+            height: window.innerHeight || 800,
           });
+          latestPosRef.current = clamped;
+          setPos(clamped);
         }
       }
     } catch {
       // ignore storage errors
     }
+
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
   }, []);
 
   useEffect(() => {
@@ -205,13 +228,10 @@ export function RoleLoopGuideAgent({
 
   function clampPosition(right: number, bottom: number): FloatingPos {
     if (typeof window === "undefined") return DEFAULT_POS;
-    const sidebarClearance = window.innerWidth >= 1024 ? 290 : 140;
-    const maxRight = Math.max(12, window.innerWidth - sidebarClearance);
-    const maxBottom = Math.max(12, window.innerHeight - 64);
-    return {
-      right: Math.round(Math.min(Math.max(12, right), maxRight)),
-      bottom: Math.round(Math.min(Math.max(12, bottom), maxBottom)),
-    };
+    return clampGuideTriggerPos(right, bottom, {
+      width: window.innerWidth || viewport.width,
+      height: window.innerHeight || viewport.height,
+    });
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLButtonElement>) {
@@ -235,7 +255,9 @@ export function RoleLoopGuideAgent({
       state.moved = true;
     }
     if (state.moved) {
-      setPos(clampPosition(state.origRight - dx, state.origBottom - dy));
+      const nextPos = clampPosition(state.origRight - dx, state.origBottom - dy);
+      latestPosRef.current = nextPos;
+      setPos(nextPos);
     }
   }
 
@@ -248,7 +270,7 @@ export function RoleLoopGuideAgent({
     }
     if (state.moved) {
       try {
-        localStorage.setItem("roleloop_guide_pos", JSON.stringify(pos));
+        localStorage.setItem("roleloop_guide_pos", JSON.stringify(latestPosRef.current));
       } catch {
         // ignore storage errors
       }
@@ -336,21 +358,23 @@ export function RoleLoopGuideAgent({
     appendTurnToThread(targetId, clean, instantLocal);
   }
 
+  const placement = computeGuidePopupPlacement({ pos, viewport, expanded });
+
   return (
-    <div
-      className="fixed z-[45] print:hidden select-none"
-      style={{ right: `${pos.right}px`, bottom: `${pos.bottom}px` }}
-    >
+    <>
       {open && (
         <div
           role="dialog"
           aria-modal="false"
           aria-label="RoleLoop Help Assistant"
-          className={`fixed bottom-[72px] right-3 sm:right-5 flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[width,height] duration-150 ${
-            expanded
-              ? "w-[min(560px,calc(100vw-24px))] h-[min(80dvh,660px)]"
-              : "w-[min(400px,calc(100vw-24px))] h-[min(74dvh,560px)]"
-          }`}
+          data-open-direction={placement.openDirection}
+          style={{
+            left: `${placement.left}px`,
+            top: `${placement.top}px`,
+            width: `${placement.width}px`,
+            height: `${placement.height}px`,
+          }}
+          className="fixed z-[55] print:hidden select-none flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[left,top,width,height] duration-150"
         >
           {/* Sleek Liveblocks-inspired AI Popup Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5">
@@ -481,15 +505,15 @@ export function RoleLoopGuideAgent({
             </div>
           ) : (
             <>
-              {/* Quick Prompt Suggestion Strip */}
-              <div className="border-b border-[var(--line-soft)] bg-[var(--paper-2)]/70 px-3 py-2 flex flex-wrap gap-1.5">
+              {/* Single-row Horizontally Scrollable Quick Strip (Never crowds chat messages) */}
+              <div className="shrink-0 border-b border-[var(--line-soft)] bg-[var(--paper-2)]/80 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {quickChips.map((chip) => (
                   <button
                     key={chip.label}
                     type="button"
                     disabled={thinking}
                     onClick={() => void askQuestion(chip.query)}
-                    className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
+                    className="shrink-0 whitespace-nowrap rounded-full border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
                   >
                     {chip.label}
                   </button>
@@ -499,26 +523,26 @@ export function RoleLoopGuideAgent({
               {/* Conversation Stream */}
               <div
                 ref={scrollRef}
-                className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3.5 select-text bg-[var(--paper-2)]/35"
+                className="rl-sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-3 select-text bg-[var(--paper-2)]/35"
               >
                 {turns.map((turn) => (
-                  <div key={turn.id} className="space-y-2.5">
+                  <div key={turn.id} className="space-y-2">
                     {turn.question && (
                       <div className="flex justify-end">
-                        <span className="max-w-[85%] rounded-2xl rounded-br-sm border border-[var(--ink)] bg-[var(--ink)] px-3 py-2 text-xs font-semibold text-[var(--surface)] shadow-sm">
+                        <span className="max-w-[85%] break-words rounded-2xl rounded-br-sm border border-[var(--ink)] bg-[var(--ink)] px-3 py-2 text-xs font-semibold text-[var(--surface)] shadow-sm">
                           {turn.question}
                         </span>
                       </div>
                     )}
 
-                    <div className="flex items-start gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
                       <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
                         <Bot className="h-3.5 w-3.5" />
                       </span>
                       <div className="min-w-0 flex-1 space-y-2">
-                        <div className="rounded-2xl rounded-tl-sm border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2.5 shadow-[var(--sh-sm)]">
+                        <div className="rounded-2xl rounded-tl-sm border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2 shadow-[var(--sh-sm)]">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-xs font-extrabold text-[var(--ink)] leading-snug">
+                            <p className="text-xs font-extrabold text-[var(--ink)] leading-snug break-words">
                               {turn.reply.title}
                             </p>
                             <button
@@ -633,21 +657,23 @@ export function RoleLoopGuideAgent({
                           )}
                         </div>
 
-                        {turn.reply.followUps && turn.reply.followUps.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pl-0.5">
-                            {turn.reply.followUps.map((q) => (
-                              <button
-                                key={q}
-                                type="button"
-                                disabled={thinking}
-                                onClick={() => void askQuestion(q)}
-                                className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] transition-colors cursor-pointer disabled:opacity-60 text-left"
-                              >
-                                {q}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                        {turn.id !== "welcome" &&
+                          turn.reply.followUps &&
+                          turn.reply.followUps.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pl-0.5">
+                              {turn.reply.followUps.map((q) => (
+                                <button
+                                  key={q}
+                                  type="button"
+                                  disabled={thinking}
+                                  onClick={() => void askQuestion(q)}
+                                  className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] transition-colors cursor-pointer disabled:opacity-60 text-left break-words"
+                                >
+                                  {q}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                       </div>
                     </div>
                   </div>
@@ -717,21 +743,28 @@ export function RoleLoopGuideAgent({
         </div>
       )}
 
-      {/* Draggable / Floating AI Popup Trigger */}
-      <button
-        type="button"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        aria-expanded={open}
-        aria-label="Ask RoleLoop Help Guide (drag to move)"
-        title="Ask any RoleLoop question or drag to move"
-        className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
-      >
-        <GripHorizontal className="h-3.5 w-3.5 opacity-55 shrink-0 hidden sm:inline" />
-        <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-        <span>Ask Help</span>
-      </button>
-    </div>
+      {/* Draggable / Floating AI Popup Trigger (hidden only when screen space is too tight so it NEVER overlaps chat) */}
+      {!(open && placement.hideTriggerWhileOpen) && (
+        <div
+          className="fixed z-[45] print:hidden select-none"
+          style={{ right: `${pos.right}px`, bottom: `${pos.bottom}px` }}
+        >
+          <button
+            type="button"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            aria-expanded={open}
+            aria-label="Ask RoleLoop Help Guide (drag to move)"
+            title="Ask any RoleLoop question or drag to move"
+            className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
+          >
+            <GripHorizontal className="h-3.5 w-3.5 opacity-55 shrink-0 hidden sm:inline" />
+            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span>Ask Help</span>
+          </button>
+        </div>
+      )}
+    </>
   );
 }

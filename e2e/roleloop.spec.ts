@@ -829,10 +829,17 @@ test("Student email OTP verification registration and password-only login work e
   }
   await page.getByRole("button", { name: /Sign Out/i }).first().click();
 
-  // Sign back in as first student via password-only login -> lands cleanly in Lobby!
+  // Trying a wrong/different password for first student MUST fail & stay unauthenticated!
   await expect(page).toHaveURL("/");
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(testEmail);
+  await page.getByLabel("Password", { exact: true }).fill("Wrong@Different99");
+  await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
+  await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toContainText(
+    /Incorrect password/i
+  );
+
+  // Sign back in as first student via exact password-only login -> lands cleanly in Lobby!
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();

@@ -194,6 +194,8 @@ export function StudentAuthCard({
         return;
       }
       setBusy(null);
+      setPassword("");
+      setOtp("");
       onAuthComplete(data.user, data.redirectTo ?? "/onboarding", email.trim());
     } catch {
       setError("Network error while verifying your email.");
@@ -233,6 +235,7 @@ export function StudentAuthCard({
             ? "/pricing?onboarding=1"
             : undefined;
       setBusy(null);
+      setPassword("");
       onAuthComplete(
         data.user,
         nextRoute,
@@ -279,6 +282,8 @@ export function StudentAuthCard({
               type="button"
               onClick={() => {
                 onModeChange("register");
+                setPassword("");
+                setOtp("");
                 setError(null);
               }}
               className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
@@ -294,6 +299,8 @@ export function StudentAuthCard({
               onClick={() => {
                 onModeChange("login");
                 setSignupStep("credentials");
+                setPassword("");
+                setOtp("");
                 setError(null);
               }}
               className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
@@ -367,7 +374,7 @@ export function StudentAuthCard({
                 <Input
                   id="signup-password"
                   type="password"
-                  autoComplete="off"
+                  autoComplete="new-password"
                   data-lpignore="true"
                   data-form-type="other"
                   minLength={8}
@@ -509,6 +516,7 @@ export function StudentAuthCard({
                     type="button"
                     onClick={() => {
                       setEmail("");
+                      setPassword("");
                       onForgetSavedEmail?.();
                     }}
                     className="font-bold text-[var(--ink-3)] underline"
@@ -545,7 +553,7 @@ export function StudentAuthCard({
               <Input
                 id="login-pass"
                 type="password"
-                autoComplete="off"
+                autoComplete="current-password"
                 data-lpignore="true"
                 placeholder="Enter password"
                 value={password}

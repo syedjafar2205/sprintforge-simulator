@@ -275,7 +275,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const authTarget = (body.email ?? body.adminEmail ?? body.institutionCode ?? "")
+    const authTarget = (
+      typeof body.email === "string"
+        ? body.email
+        : typeof body.adminEmail === "string"
+          ? body.adminEmail
+          : typeof body.institutionCode === "string"
+            ? body.institutionCode
+            : ""
+    )
       .trim()
       .toLowerCase();
     if (
@@ -295,23 +303,31 @@ export async function POST(request: Request) {
     if (body.action === "login_superadmin") {
       const lockKey = `superadmin:${ip}`;
       if (await isPersistedAccountLocked(lockKey)) {
-        return NextResponse.json(
+        const lockRes = NextResponse.json(
           { error: "Super-Admin temporarily locked after 5 failed attempts. Wait 5 minutes." },
           { status: 429 }
         );
+        lockRes.cookies.delete("roleloop_session");
+        return lockRes;
       }
       const configuredAdmin =
-        process.env.SUPERADMIN_KEY ?? process.env.ADMIN_SECRET;
+        process.env.SUPERADMIN_KEY?.trim() || process.env.ADMIN_SECRET?.trim();
       if (process.env.NODE_ENV === "production" && !configuredAdmin) {
         return NextResponse.json(
           { error: "Super-Admin authentication is not configured" },
           { status: 503 }
         );
       }
-      const expected = configuredAdmin ?? "roleloop-admin-2026";
-      if (!body.secret || !timingSafeSecretEquals(body.secret.trim(), expected)) {
+      const expected = configuredAdmin || "roleloop-admin-2026";
+      if (
+        typeof body.secret !== "string" ||
+        !body.secret.trim() ||
+        !timingSafeSecretEquals(body.secret.trim(), expected)
+      ) {
         await recordPersistedFailedLogin(lockKey);
-        return NextResponse.json({ error: "Invalid Super-Admin key" }, { status: 401 });
+        const badRes = NextResponse.json({ error: "Invalid Super-Admin key" }, { status: 401 });
+        badRes.cookies.delete("roleloop_session");
+        return badRes;
       }
       await clearPersistedFailedLogins(lockKey);
       const res = NextResponse.json({ ok: true });
@@ -385,10 +401,28 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "forgot_password_confirm") {
-      if (!body.email || !isValidEmailAddress(body.email) || !body.otp || !body.newPassword) {
+      if (
+        typeof body.email !== "string" ||
+        !isValidEmailAddress(body.email) ||
+        typeof body.otp !== "string" ||
+        typeof body.newPassword !== "string"
+      ) {
         return NextResponse.json(
           { error: "Valid email, 6-digit code, and new password are required" },
           { status: 400 }
+        );
+      }
+      const cleanResetEmail = body.email.trim().toLowerCase();
+      if (
+        !(await checkDistributedRateLimit(
+          `forgot-confirm:${cleanResetEmail}`,
+          8,
+          5 * 60_000
+        ))
+      ) {
+        return NextResponse.json(
+          { error: "Too many reset verification attempts. Wait 5 minutes." },
+          { status: 429 }
         );
       }
       if (!isStrongPassword(body.newPassword)) {
@@ -400,12 +434,12 @@ export async function POST(request: Request) {
       const accType = body.accountType === "institute" ? "institute" : "student";
       await ensurePostgresSeededOnce();
       if (accType === "student") {
-        await hydrateUserByEmailFromPostgres(body.email);
+        await hydrateUserByEmailFromPostgres(cleanResetEmail);
       } else {
         await hydrateStoreFromPostgres();
       }
       const validOtp = await verifyAndConsumePersistedOtp(
-        body.email,
+        cleanResetEmail,
         body.otp,
         "password_reset"
       );
@@ -415,7 +449,10 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      resetPasswordByVerifiedEmail(body.email, accType, body.newPassword);
+      resetPasswordByVerifiedEmail(cleanResetEmail, accType, body.newPassword);
+      await clearPersistedFailedLogins(
+        accType === "institute" ? `inst:${cleanResetEmail}` : cleanResetEmail
+      );
       await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
@@ -663,11 +700,14 @@ export async function POST(request: Request) {
         );
       }
 
-      if (body.password && body.password.trim() && !isStrongPassword(body.password)) {
+      if (
+        body.password !== undefined &&
+        (typeof body.password !== "string" ||
+          (body.password.trim() && !isStrongPassword(body.password)))
+      ) {
         return NextResponse.json(
           {
-            error:
-              "Password must be at least 8 characters and include a letter and a number.",
+            error: PASSWORD_POLICY_ERROR,
           },
           { status: 400 }
         );
@@ -711,23 +751,33 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "login_student") {
-      if (!body.email || !body.password) {
-        return NextResponse.json(
+      if (
+        typeof body.email !== "string" ||
+        !body.email.trim() ||
+        typeof body.password !== "string" ||
+        body.password.length === 0
+      ) {
+        const badRes = NextResponse.json(
           { error: "Both email and password are required" },
           { status: 400 }
         );
+        badRes.cookies.delete("roleloop_session");
+        return badRes;
       }
-      if (await isPersistedAccountLocked(body.email)) {
-        return NextResponse.json(
+      const cleanLoginEmail = body.email.trim().toLowerCase();
+      if (await isPersistedAccountLocked(cleanLoginEmail)) {
+        const lockRes = NextResponse.json(
           { error: "Account temporarily locked due to repeated failed attempts. Try again in 5 minutes." },
           { status: 429 }
         );
+        lockRes.cookies.delete("roleloop_session");
+        return lockRes;
       }
       await ensurePostgresSeededOnce();
-      await hydrateUserByEmailFromPostgres(body.email);
+      await hydrateUserByEmailFromPostgres(cleanLoginEmail);
       try {
-        const user = loginStudent(body.email, body.password);
-        await clearPersistedFailedLogins(body.email);
+        const user = loginStudent(cleanLoginEmail, body.password);
+        await clearPersistedFailedLogins(cleanLoginEmail);
         const res = NextResponse.json({ user: stripPassword(user) });
         res.cookies.set(
           "roleloop_session",
@@ -740,8 +790,13 @@ export async function POST(request: Request) {
         );
         return res;
       } catch (err) {
-        await recordPersistedFailedLogin(body.email);
-        throw err;
+        await recordPersistedFailedLogin(cleanLoginEmail, { alreadyRecordedLocally: true });
+        const failRes = NextResponse.json(
+          { error: err instanceof Error ? err.message : "Auth failed" },
+          { status: 400 }
+        );
+        failRes.cookies.delete("roleloop_session");
+        return failRes;
       }
     }
 
@@ -785,22 +840,33 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "login_institute") {
-      if (!body.institutionCode || !body.adminEmail || !body.password) {
-        return NextResponse.json(
+      if (
+        typeof body.institutionCode !== "string" ||
+        !body.institutionCode.trim() ||
+        typeof body.adminEmail !== "string" ||
+        !body.adminEmail.trim() ||
+        typeof body.password !== "string" ||
+        body.password.length === 0
+      ) {
+        const badRes = NextResponse.json(
           { error: "Institution code, admin email, and admin password are required" },
           { status: 400 }
         );
+        badRes.cookies.delete("roleloop_session");
+        return badRes;
       }
       const instFound = await hydrateInstitutionOnlyFromPostgres(body.institutionCode);
       if (!instFound) {
         await hydrateStoreFromPostgres();
       }
-      const lockKey = `inst:${body.institutionCode.toUpperCase()}:${body.adminEmail.toLowerCase()}`;
+      const lockKey = `inst:${body.institutionCode.trim().toUpperCase()}:${body.adminEmail.trim().toLowerCase()}`;
       if (await isPersistedAccountLocked(lockKey)) {
-        return NextResponse.json(
+        const lockRes = NextResponse.json(
           { error: "Account temporarily locked due to repeated failed attempts. Try again in 5 minutes." },
           { status: 429 }
         );
+        lockRes.cookies.delete("roleloop_session");
+        return lockRes;
       }
       try {
         const institution = loginInstitute({
@@ -817,8 +883,16 @@ export async function POST(request: Request) {
         );
         return res;
       } catch (err) {
-        await recordPersistedFailedLogin(lockKey);
-        throw err;
+        await recordPersistedFailedLogin(lockKey, { alreadyRecordedLocally: true });
+        await recordPersistedFailedLogin(`inst:${body.adminEmail.trim().toLowerCase()}`, {
+          alreadyRecordedLocally: true,
+        });
+        const failRes = NextResponse.json(
+          { error: err instanceof Error ? err.message : "Auth failed" },
+          { status: 400 }
+        );
+        failRes.cookies.delete("roleloop_session");
+        return failRes;
       }
     }
 

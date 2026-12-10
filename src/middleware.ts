@@ -9,7 +9,8 @@ import {
 } from "./domain/edge-security";
 
 const SESSION_SECRET =
-  process.env.SESSION_SECRET ?? "roleloop-local-session-secret";
+  process.env.SESSION_SECRET?.trim() ||
+  (process.env.VERCEL_ENV === "production" ? "" : "roleloop-local-session-secret");
 
 function isShareableAssetPath(pathname: string): boolean {
   return (

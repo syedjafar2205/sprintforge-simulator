@@ -87,89 +87,53 @@ export interface EdgeSessionClaims {
 }
 
 /**
- * Verifies and decrypts BOTH AES-256-GCM encrypted session tokens (`v1.iv.ctTag`)
- * and legacy HMAC-SHA256 tokens during zero-downtime transitions.
+ * Verifies and decrypts AES-256-GCM encrypted session tokens (`v1.iv.ctTag`).
  */
 export async function verifyEdgeSessionToken(
   token: string | undefined,
   secret: string
 ): Promise<EdgeSessionClaims | null> {
-  if (!token) return null;
+  if (!token || !secret?.trim()) return null;
   const parts = token.split(".");
 
-  // Encrypted AES-256-GCM format: v1.<iv_b64url>.<ciphertext_plus_tag_b64url>
-  if (parts.length === 3 && parts[0] === "v1") {
-    const iv = base64UrlToBytes(parts[1]);
-    const ctTag = base64UrlToBytes(parts[2]);
-    if (!iv || !ctTag || iv.length !== 12 || ctTag.length <= 16) return null;
-
-    try {
-      const aesKey = await deriveEdgeAesKey(secret);
-      const plainBuf = await crypto.subtle.decrypt(
-        {
-          name: "AES-GCM",
-          iv: iv as unknown as BufferSource,
-          additionalData: new TextEncoder().encode("roleloop-session-v1"),
-        },
-        aesKey,
-        ctTag as unknown as BufferSource
-      );
-      const json = new TextDecoder().decode(plainBuf);
-      const parsed = JSON.parse(json) as {
-        id?: string;
-        type?: EdgePrincipalType;
-        planState?: EdgePlanState;
-        trialEndsMs?: number;
-        proExpiresMs?: number;
-        exp?: number;
-      };
-      if (!parsed.id || !parsed.type) return null;
-      if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
-        return null;
-      }
-      return {
-        id: parsed.id,
-        type: parsed.type,
-        planState: parsed.planState,
-        trialEndsMs: parsed.trialEndsMs,
-        proExpiresMs: parsed.proExpiresMs,
-      };
-    } catch {
-      return null;
-    }
+  if (parts.length !== 3 || parts[0] !== "v1") {
+    return null;
   }
-
-  // Legacy signed format fallback (`data.sig`)
-  if (parts.length !== 2) return null;
-  const [data, sig] = parts;
-  if (!data || !sig) return null;
+  const iv = base64UrlToBytes(parts[1]);
+  const ctTag = base64UrlToBytes(parts[2]);
+  if (!iv || !ctTag || iv.length !== 12 || ctTag.length <= 16) return null;
 
   try {
-    const enc = new TextEncoder();
-    const key = await crypto.subtle.importKey(
-      "raw",
-      enc.encode(secret),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"]
+    const aesKey = await deriveEdgeAesKey(secret.trim());
+    const plainBuf = await crypto.subtle.decrypt(
+      {
+        name: "AES-GCM",
+        iv: iv as unknown as BufferSource,
+        additionalData: new TextEncoder().encode("roleloop-session-v1"),
+      },
+      aesKey,
+      ctTag as unknown as BufferSource
     );
-    const sigBuf = await crypto.subtle.sign("HMAC", key, enc.encode(data));
-    const expectedSig = bytesToBase64Url(new Uint8Array(sigBuf));
-    if (!constantTimeEquals(sig, expectedSig)) return null;
-
-    const payloadBytes = base64UrlToBytes(data);
-    if (!payloadBytes) return null;
-    const json = new TextDecoder().decode(payloadBytes);
+    const json = new TextDecoder().decode(plainBuf);
     const parsed = JSON.parse(json) as {
       id?: string;
       type?: EdgePrincipalType;
+      planState?: EdgePlanState;
+      trialEndsMs?: number;
+      proExpiresMs?: number;
       exp?: number;
     };
     if (!parsed.id || !parsed.type) return null;
     if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
       return null;
     }
-    return { id: parsed.id, type: parsed.type };
+    return {
+      id: parsed.id,
+      type: parsed.type,
+      planState: parsed.planState,
+      trialEndsMs: parsed.trialEndsMs,
+      proExpiresMs: parsed.proExpiresMs,
+    };
   } catch {
     return null;
   }

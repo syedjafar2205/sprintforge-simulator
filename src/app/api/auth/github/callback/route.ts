@@ -107,11 +107,8 @@ export async function GET(request: Request) {
       }
     }
 
-    if (!chosenEmail) {
-      chosenEmail = (ghUser.email || `${ghUser.login}@users.noreply.github.com`)
-        .trim()
-        .toLowerCase();
-      emailVerified = false;
+    if (!chosenEmail || !emailVerified) {
+      return buildOAuthErrorRedirect(request, "github", "unverified_email");
     }
 
     await ensurePostgresSeededOnce();

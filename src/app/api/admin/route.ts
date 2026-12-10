@@ -173,6 +173,13 @@ export async function POST(request: Request) {
       });
     }
 
+    if (
+      body.adminPassword !== undefined &&
+      body.adminPassword.trim().length > 0 &&
+      !isStrongPassword(body.adminPassword)
+    ) {
+      return NextResponse.json({ error: PASSWORD_POLICY_ERROR }, { status: 400 });
+    }
     const institution = createCommercialInstitution({
       name: sanitizeText(body.name ?? "", 120),
       code: sanitizeText(body.code ?? "", 32),

@@ -1751,32 +1751,43 @@ export function registerStudent(input: RegisterStudentInput): {
 }
 
 export function loginStudent(email: string, password?: string): User {
-  if (isAccountLocked(email)) {
+  if (typeof email !== "string" || !email.trim()) {
+    throw new Error("Both email and password are required.");
+  }
+  const cleanEmail = email.trim().toLowerCase();
+  if (isAccountLocked(cleanEmail)) {
     throw new Error("Account temporarily locked due to 5 failed login attempts. Try again in 5 minutes.");
   }
   const state = getState();
   const user = state.users.find(
     (u) =>
-      u.email.toLowerCase() === email.trim().toLowerCase() &&
+      u.email.trim().toLowerCase() === cleanEmail &&
       u.userType === "student"
   );
   if (!user) {
-    recordFailedLogin(email);
+    recordFailedLogin(cleanEmail);
     throw new Error("No registered student found with that email. Please sign up first.");
   }
   if (!IS_TEST && user.institutionId === "inst-open-cohort" && user.emailVerified === false) {
-    recordFailedLogin(email);
+    recordFailedLogin(cleanEmail);
     throw new Error(
       "Please sign up and verify your email address before logging in."
     );
   }
-  if (user.passwordHash) {
-    if (!password || !verifyPassword(password, user.passwordHash)) {
-      recordFailedLogin(email);
+  const hasValidHash =
+    typeof user.passwordHash === "string" &&
+    /^[0-9a-f]{32}:[0-9a-f]{64}$/i.test(user.passwordHash);
+  if (hasValidHash && user.passwordHash) {
+    if (
+      typeof password !== "string" ||
+      password.length === 0 ||
+      !verifyPassword(password, user.passwordHash)
+    ) {
+      recordFailedLogin(cleanEmail);
       throw new Error("Incorrect password.");
     }
   } else if (password !== undefined || !IS_TEST) {
-    recordFailedLogin(email);
+    recordFailedLogin(cleanEmail);
     if (user.googleOAuthId || user.githubOAuthId) {
       throw new Error(
         "This account uses Google/GitHub sign-in and does not have a RoleLoop password yet. Click 'Continue with Google' or use 'Forgot password?' below to set an email login password anytime."
@@ -1786,7 +1797,7 @@ export function loginStudent(email: string, password?: string): User {
       "Password not yet set for this imported account. Ask your Institute Admin to reset/activate your password, or use 'Forgot password?' below."
     );
   }
-  clearFailedLogins(email);
+  clearFailedLogins(cleanEmail);
   return user;
 }
 
@@ -1795,6 +1806,14 @@ export function loginInstitute(input: {
   adminEmail: string;
   password?: string;
 }): Institution {
+  if (
+    typeof input.code !== "string" ||
+    !input.code.trim() ||
+    typeof input.adminEmail !== "string" ||
+    !input.adminEmail.trim()
+  ) {
+    throw new Error("Institution code and admin email are required.");
+  }
   const lockKey = `inst:${input.adminEmail.trim().toLowerCase()}`;
   if (isAccountLocked(lockKey)) {
     throw new Error(
@@ -1805,7 +1824,7 @@ export function loginInstitute(input: {
   const inst = state.institutions.find(
     (i) =>
       i.code.toUpperCase() === input.code.trim().toUpperCase() &&
-      i.adminEmail.toLowerCase() === input.adminEmail.trim().toLowerCase()
+      i.adminEmail.trim().toLowerCase() === input.adminEmail.trim().toLowerCase()
   );
   if (!inst) {
     recordFailedLogin(lockKey);
@@ -1813,8 +1832,15 @@ export function loginInstitute(input: {
       "Invalid institution code or admin email. Apply for a Campus Pilot if your college is not yet provisioned."
     );
   }
-  if (inst.adminPasswordHash) {
-    if (!input.password || !verifyPassword(input.password, inst.adminPasswordHash)) {
+  const hasValidInstHash =
+    typeof inst.adminPasswordHash === "string" &&
+    /^[0-9a-f]{32}:[0-9a-f]{64}$/i.test(inst.adminPasswordHash);
+  if (hasValidInstHash && inst.adminPasswordHash) {
+    if (
+      typeof input.password !== "string" ||
+      input.password.length === 0 ||
+      !verifyPassword(input.password, inst.adminPasswordHash)
+    ) {
       recordFailedLogin(lockKey);
       throw new Error("Incorrect institute admin password.");
     }

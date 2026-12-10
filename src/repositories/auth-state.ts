@@ -3,6 +3,7 @@ import {
   checkRateLimit,
   clearFailedLogins,
   createScopedOtp,
+  getFailedLoginCount,
   isAccountLocked,
   type OtpPurpose,
   recordFailedLogin,
@@ -70,8 +71,13 @@ export async function checkDistributedRateLimit(
   return checkRateLimit(key, maxRequests, windowMs);
 }
 
-export async function recordPersistedFailedLogin(identifier: string): Promise<number> {
-  const localFailures = recordFailedLogin(identifier);
+export async function recordPersistedFailedLogin(
+  identifier: string,
+  options?: { alreadyRecordedLocally?: boolean }
+): Promise<number> {
+  const localFailures = options?.alreadyRecordedLocally
+    ? getFailedLoginCount(identifier)
+    : recordFailedLogin(identifier);
   if (!process.env.DATABASE_URL) return localFailures;
 
   const key = authKeyHash("lock", identifier);

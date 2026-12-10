@@ -5,26 +5,50 @@ import crypto from "crypto";
  * scrypt password hashing, signed session tokens, and rate limiting.
  */
 
+const SCRYPT_STORED_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{64}$/i;
+
 export function hashPassword(password: string): string {
+  if (typeof password !== "string" || password.length === 0) {
+    throw new Error("Password must be a non-empty string.");
+  }
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(password, salt, 32).toString("hex");
   return `${salt}:${derived}`;
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {
+  if (
+    typeof password !== "string" ||
+    password.length === 0 ||
+    typeof storedHash !== "string" ||
+    !SCRYPT_STORED_HASH_RE.test(storedHash)
+  ) {
+    return false;
+  }
   const [salt, key] = storedHash.split(":");
   if (!salt || !key) return false;
-  const derived = crypto.scryptSync(password, salt, 32);
-  const keyBuf = Buffer.from(key, "hex");
-  if (derived.length !== keyBuf.length) return false;
-  return crypto.timingSafeEqual(derived, keyBuf);
+  try {
+    const derived = crypto.scryptSync(password, salt, 32);
+    const keyBuf = Buffer.from(key, "hex");
+    if (derived.length !== keyBuf.length) return false;
+    return crypto.timingSafeEqual(derived, keyBuf);
+  } catch {
+    return false;
+  }
 }
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ?? "roleloop-local-session-secret";
+function getSessionSecret(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured) return configured;
+  if (process.env.VERCEL_ENV === "production") {
+    throw new Error("SESSION_SECRET must be configured in production.");
+  }
+  return "roleloop-local-session-secret";
+}
 
-const DATA_ENCRYPTION_SECRET =
-  process.env.DATA_ENCRYPTION_KEY ?? SESSION_SECRET;
+function getDataEncryptionSecret(): string {
+  return process.env.DATA_ENCRYPTION_KEY?.trim() || getSessionSecret();
+}
 
 function deriveKey(purpose: string, secret: string): Buffer {
   return crypto.createHash("sha256").update(`${purpose}:${secret}`).digest();
@@ -50,7 +74,7 @@ export function isEncryptedEnvelope(val: unknown): val is EncryptedEnvelope {
  * Encrypts sensitive JSON payloads at rest (PostgreSQL & local store) using AES-256-GCM.
  */
 export function encryptAtRest(payload: unknown): EncryptedEnvelope {
-  const key = deriveKey("roleloop-data-at-rest-aes256gcm", DATA_ENCRYPTION_SECRET);
+  const key = deriveKey("roleloop-data-at-rest-aes256gcm", getDataEncryptionSecret());
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   cipher.setAAD(Buffer.from("roleloop-data-v1", "utf8"));
@@ -72,7 +96,7 @@ export function decryptAtRest<T>(raw: unknown): T {
   if (!isEncryptedEnvelope(raw)) {
     return raw as T;
   }
-  const key = deriveKey("roleloop-data-at-rest-aes256gcm", DATA_ENCRYPTION_SECRET);
+  const key = deriveKey("roleloop-data-at-rest-aes256gcm", getDataEncryptionSecret());
   const iv = Buffer.from(raw.iv, "base64url");
   const combined = Buffer.from(raw.ct, "base64url");
   if (iv.length !== 12 || combined.length <= 16) {
@@ -97,7 +121,9 @@ export const PASSWORD_POLICY_ERROR =
   "Password must be at least 8 characters and include 1 letter, 1 uppercase letter, and 1 special character.";
 
 export function isStrongPassword(password: string): boolean {
-  if (!password || password.length < 8 || password.length > 128) return false;
+  if (typeof password !== "string" || !password || password.length < 8 || password.length > 128) {
+    return false;
+  }
   return (
     /[a-zA-Z]/.test(password) &&
     /[A-Z]/.test(password) &&
@@ -106,6 +132,7 @@ export function isStrongPassword(password: string): boolean {
 }
 
 export function timingSafeSecretEquals(input: string, expected: string): boolean {
+  if (typeof input !== "string" || typeof expected !== "string") return false;
   const a = crypto.createHash("sha256").update(input).digest();
   const b = crypto.createHash("sha256").update(expected).digest();
   return crypto.timingSafeEqual(a, b);
@@ -148,7 +175,7 @@ export function signSessionToken(
     exp: Date.now() + ttlMs,
     jti: crypto.randomBytes(8).toString("hex"),
   };
-  const key = deriveKey("roleloop-session-aes256gcm", SESSION_SECRET);
+  const key = deriveKey("roleloop-session-aes256gcm", getSessionSecret());
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   cipher.setAAD(Buffer.from("roleloop-session-v1", "utf8"));
@@ -162,65 +189,32 @@ export function signSessionToken(
 }
 
 /**
- * Decrypts & verifies AES-256-GCM session tokens (with legacy HMAC fallback).
+ * Decrypts & verifies AES-256-GCM session tokens (`v1.iv.ctTag`).
  */
 export function verifySessionToken(
   token: string
 ): VerifiedSessionPayload | null {
+  if (typeof token !== "string" || !token) return null;
   const parts = token.split(".");
 
-  if (parts.length === 3 && parts[0] === "v1") {
-    try {
-      const key = deriveKey("roleloop-session-aes256gcm", SESSION_SECRET);
-      const iv = Buffer.from(parts[1], "base64url");
-      const combined = Buffer.from(parts[2], "base64url");
-      if (iv.length !== 12 || combined.length <= 16) return null;
-      const encrypted = combined.subarray(0, combined.length - 16);
-      const tag = combined.subarray(combined.length - 16);
-      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
-      decipher.setAAD(Buffer.from("roleloop-session-v1", "utf8"));
-      decipher.setAuthTag(tag);
-      const plain = Buffer.concat([
-        decipher.update(encrypted),
-        decipher.final(),
-      ]).toString("utf8");
-      const parsed = JSON.parse(plain) as {
-        id?: string;
-        type?: SessionPrincipalType;
-        planState?: SessionPlanState;
-        trialEndsMs?: number;
-        proExpiresMs?: number;
-        exp?: number;
-      };
-      if (!parsed.id || !parsed.type) return null;
-      if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
-        return null;
-      }
-      return {
-        id: parsed.id,
-        type: parsed.type,
-        planState: parsed.planState,
-        trialEndsMs: parsed.trialEndsMs,
-        proExpiresMs: parsed.proExpiresMs,
-      };
-    } catch {
-      return null;
-    }
-  }
-
-  if (parts.length !== 2) return null;
-  const [data, sig] = parts;
-  if (!data || !sig) return null;
-  const expected = crypto
-    .createHmac("sha256", SESSION_SECRET)
-    .update(data)
-    .digest("base64url");
-  if (sig.length !== expected.length) return null;
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+  if (parts.length !== 3 || parts[0] !== "v1") {
     return null;
   }
   try {
-    const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as {
+    const key = deriveKey("roleloop-session-aes256gcm", getSessionSecret());
+    const iv = Buffer.from(parts[1], "base64url");
+    const combined = Buffer.from(parts[2], "base64url");
+    if (iv.length !== 12 || combined.length <= 16) return null;
+    const encrypted = combined.subarray(0, combined.length - 16);
+    const tag = combined.subarray(combined.length - 16);
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAAD(Buffer.from("roleloop-session-v1", "utf8"));
+    decipher.setAuthTag(tag);
+    const plain = Buffer.concat([
+      decipher.update(encrypted),
+      decipher.final(),
+    ]).toString("utf8");
+    const parsed = JSON.parse(plain) as {
       id?: string;
       type?: SessionPrincipalType;
       planState?: SessionPlanState;
@@ -328,17 +322,18 @@ export {
 const failedLoginBuckets = new Map<string, { failures: number; lockedUntil: number }>();
 
 export function isAccountLocked(email: string): boolean {
-  const rec = failedLoginBuckets.get(email.toLowerCase());
+  const key = email.trim().toLowerCase();
+  const rec = failedLoginBuckets.get(key);
   if (!rec || rec.failures < 5) return false;
   if (Date.now() > rec.lockedUntil) {
-    failedLoginBuckets.delete(email.toLowerCase());
+    failedLoginBuckets.delete(key);
     return false;
   }
   return true;
 }
 
 export function recordFailedLogin(email: string): number {
-  const key = email.toLowerCase();
+  const key = email.trim().toLowerCase();
   const prev = failedLoginBuckets.get(key) ?? { failures: 0, lockedUntil: 0 };
   const failures = prev.failures + 1;
   failedLoginBuckets.set(key, {
@@ -349,7 +344,11 @@ export function recordFailedLogin(email: string): number {
 }
 
 export function clearFailedLogins(email: string): void {
-  failedLoginBuckets.delete(email.toLowerCase());
+  failedLoginBuckets.delete(email.trim().toLowerCase());
+}
+
+export function getFailedLoginCount(email: string): number {
+  return failedLoginBuckets.get(email.trim().toLowerCase())?.failures ?? 0;
 }
 
 export type OtpPurpose = "register_verify" | "password_reset";
@@ -497,7 +496,7 @@ export function extractClientIpAddress(request: Request): string {
 export function hashClientIp(rawIp: string): string {
   const normalized = rawIp.trim().toLowerCase() || "loopback";
   return crypto
-    .createHmac("sha256", DATA_ENCRYPTION_SECRET)
+    .createHmac("sha256", getDataEncryptionSecret())
     .update(`trial-ip:${normalized}`)
     .digest("hex");
 }

@@ -199,8 +199,11 @@ export function StudentAuthCard({
       }
       setPassword("");
       setOtp("");
-      await onAuthComplete(data.user, data.redirectTo ?? "/onboarding", email.trim());
-      setBusy(null);
+      const targetRedirect = data.redirectTo ?? "/onboarding";
+      await onAuthComplete(data.user, targetRedirect, email.trim());
+      if (!targetRedirect) {
+        setBusy(null);
+      }
     } catch {
       setError("Network error while verifying your email.");
       setBusy(null);
@@ -244,7 +247,9 @@ export function StudentAuthCard({
         nextRoute,
         saveLogin ? email.trim() : ""
       );
-      setBusy(null);
+      if (!nextRoute) {
+        setBusy(null);
+      }
     } catch {
       setError("Network error while signing in. Please try again.");
       setBusy(null);

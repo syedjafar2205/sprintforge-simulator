@@ -248,10 +248,10 @@ export default function SprintDeliveryFlowPage() {
                   : activeProductGuide.simpleSummary}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
             <div
               data-tour="flow-tabs"
-              className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 gap-0.5 text-xs font-extrabold"
+              className="inline-flex flex-wrap max-w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 gap-0.5 text-xs font-extrabold"
             >
               {(
                 [

@@ -812,7 +812,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main key={pathname} className="rl-page-enter flex-1 p-3 pb-24 sm:p-4 sm:pb-10 lg:p-5 lg:pb-10 max-w-[1480px] w-full mx-auto min-w-0">
+        <main key={pathname} className="rl-page-enter flex-1 p-3 pb-24 sm:p-4 sm:pb-20 lg:p-5 lg:pb-12 max-w-[1480px] w-full mx-auto min-w-0">
           {children}
         </main>
       </div>

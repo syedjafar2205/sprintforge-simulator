@@ -77,6 +77,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     expect(landingOverflow).toBe(false);
     const vBox = await heroVideo.boundingBox();
     expect(vBox).not.toBeNull();
+    expect(vBox!.y).toBeLessThan(vp.height * 0.55);
     expect(vBox!.width).toBeGreaterThan(260);
     expect(vBox!.width).toBeLessThanOrEqual(vp.width);
     expect(vBox!.height).toBeLessThanOrEqual(vp.height * 0.72);

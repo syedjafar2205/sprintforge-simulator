@@ -57,7 +57,7 @@ function LobbyPageContent() {
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
 
   useScreenReady(authChecked, "Securing your RoleLoop session...");
-  const { triggerScreenLoad } = useScreenTransition();
+  const { triggerScreenLoad, setGateState } = useScreenTransition();
   const [authBusy, setAuthBusy] = useState<
     | null
     | "institute_login"
@@ -156,20 +156,25 @@ function LobbyPageContent() {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadGroups = useCallback(async () => {
+  const loadGroups = useCallback(async (knownStudent?: User) => {
     try {
-      let hasCachedStudent = false;
-      try {
-        const cachedRaw = localStorage.getItem("roleloop_user");
-        if (cachedRaw) {
-          const cached = JSON.parse(cachedRaw) as { userType?: string };
-          hasCachedStudent = cached?.userType === "student";
+      let resolvedStudent: User | undefined = knownStudent;
+      let hasCachedStudent = Boolean(knownStudent);
+      if (!knownStudent) {
+        try {
+          const cachedRaw = localStorage.getItem("roleloop_user");
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw) as { userType?: string };
+            hasCachedStudent = cached?.userType === "student";
+          }
+        } catch {
+          hasCachedStudent = false;
         }
-      } catch {
-        hasCachedStudent = false;
       }
 
-      const authPromise = fetch("/api/auth", { cache: "no-store" });
+      const authPromise = knownStudent
+        ? null
+        : fetch("/api/auth", { cache: "no-store" });
       const speculativeBundlePromise = hasCachedStudent
         ? Promise.all([
             fetch("/api/pricing", { cache: "no-store" }).catch(() => null),
@@ -179,38 +184,44 @@ function LobbyPageContent() {
           ])
         : null;
 
-      const authRes = await authPromise;
-      const authJson = (await authRes.json()) as {
-        authenticated: boolean;
-        type?: "student" | "institute" | "superadmin";
-        githubOAuthEnabled?: boolean;
-        googleOAuthEnabled?: boolean;
-        user?: User;
-        institution?: Institution;
-      };
-      setGithubOAuthEnabled(Boolean(authJson.githubOAuthEnabled));
-      setGoogleOAuthEnabled(Boolean(authJson.googleOAuthEnabled));
+      if (authPromise) {
+        const authRes = await authPromise;
+        const authJson = (await authRes.json()) as {
+          authenticated: boolean;
+          type?: "student" | "institute" | "superadmin";
+          githubOAuthEnabled?: boolean;
+          googleOAuthEnabled?: boolean;
+          user?: User;
+          institution?: Institution;
+        };
+        setGithubOAuthEnabled(Boolean(authJson.githubOAuthEnabled));
+        setGoogleOAuthEnabled(Boolean(authJson.googleOAuthEnabled));
 
-      if (!authJson.authenticated || loginParam === "required" || sessionParam === "expired") {
-        localStorage.removeItem("roleloop_user");
-        localStorage.removeItem("roleloop_institute");
-        setCurrentUser(null);
-        setAuthChecked(true);
-        return;
+        if (!authJson.authenticated || loginParam === "required" || sessionParam === "expired") {
+          localStorage.removeItem("roleloop_user");
+          localStorage.removeItem("roleloop_institute");
+          setCurrentUser(null);
+          setAuthChecked(true);
+          return;
+        }
+
+        if (authJson.type === "institute" && authJson.institution) {
+          localStorage.setItem(
+            "roleloop_institute",
+            JSON.stringify(authJson.institution)
+          );
+          router.replace("/institute");
+          return;
+        }
+
+        if (authJson.type === "student" && authJson.user) {
+          resolvedStudent = authJson.user;
+        }
       }
 
-      if (authJson.type === "institute" && authJson.institution) {
-        localStorage.setItem(
-          "roleloop_institute",
-          JSON.stringify(authJson.institution)
-        );
-        router.replace("/institute");
-        return;
-      }
-
-      if (authJson.type === "student" && authJson.user) {
-        localStorage.setItem("roleloop_user", JSON.stringify(authJson.user));
-        if (authJson.user.profileCompleted === false) {
+      if (resolvedStudent) {
+        localStorage.setItem("roleloop_user", JSON.stringify(resolvedStudent));
+        if (resolvedStudent.profileCompleted === false) {
           router.replace("/onboarding");
           return;
         }
@@ -228,7 +239,7 @@ function LobbyPageContent() {
                 razorpayConfigured?: boolean;
               })
             : null;
-        const studentPlan = pricingJson?.planStatus ?? getUserPlanStatus(authJson.user);
+        const studentPlan = pricingJson?.planStatus ?? getUserPlanStatus(resolvedStudent);
         setPendingPlanCtx({
           planStatus: studentPlan,
           razorpayConfigured: pricingJson?.razorpayConfigured ?? true,
@@ -338,7 +349,7 @@ function LobbyPageContent() {
           }
         }
         // Commit user + authChecked together AFTER parallel Lobby data lands (zero 3-5s empty-state flash)
-        setCurrentUser(authJson.user);
+        setCurrentUser(resolvedStudent);
       }
     } catch {
       setCurrentUser(null);
@@ -454,11 +465,11 @@ function LobbyPageContent() {
     redirectTo?: string,
     rememberEmail?: string
   ) {
-    triggerScreenLoad(
-      redirectTo
-        ? "Preparing your RoleLoop setup..."
-        : "Password verified — opening your RoleLoop Lobby..."
-    );
+    const loadLabel = redirectTo
+      ? "Preparing your RoleLoop setup..."
+      : "Opening your RoleLoop Lobby...";
+    setGateState("auth-handoff", false, loadLabel);
+    triggerScreenLoad(loadLabel);
     if (rememberEmail) {
       updateSavedLogin({ studentEmail: rememberEmail });
     } else if (rememberEmail === "") {
@@ -470,14 +481,17 @@ function LobbyPageContent() {
     if (typeof window !== "undefined" && window.location.search.includes("login=")) {
       window.history.replaceState(null, "", "/");
     }
-    router.refresh();
     if (redirectTo) {
       router.push(redirectTo);
       return;
     }
-    await loadGroups();
-    setAuthModalOpen(false);
-    setCurrentUser(user);
+    try {
+      await loadGroups(user);
+      setAuthModalOpen(false);
+      setCurrentUser(user);
+    } finally {
+      setGateState("auth-handoff", true);
+    }
   }
 
   function updateSavedLogin(patch: {

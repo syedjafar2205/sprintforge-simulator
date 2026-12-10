@@ -397,6 +397,6 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       "utf8"
     );
     expect(publicChromeRaw).toContain("hidden sm:inline\">Home");
-    expect(publicChromeRaw).toContain("[scrollbar-width:none]");
+    expect(publicChromeRaw).toContain("flex-wrap items-center gap-1.5");
   });
 });

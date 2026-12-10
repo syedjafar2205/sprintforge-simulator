@@ -76,16 +76,16 @@ export function PublicPageChrome({
         </div>
       </header>
 
-      {/* Mobile Nav Pill Bar (clean horizontal swipe without visible scrollbar chrome) */}
-      <div className="lg:hidden border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex items-center gap-2 w-max">
+      {/* Mobile & Tablet Nav Pill Bar (wraps cleanly across 360px+ viewports with zero clipping) */}
+      <div className="lg:hidden border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {NAV_LINKS.map((item) => {
             const active = activePath === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold border transition-colors no-underline ${
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors no-underline ${
                   active
                     ? "border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)]"
                     : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)]"

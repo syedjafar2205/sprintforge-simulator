@@ -19,6 +19,7 @@ import { SessionGuard } from "./SessionGuard";
 const MIN_LOADER_DURATION_MS = 50;
 const OVERLAY_DEBOUNCE_MS = 220;
 const SAFETY_TIMEOUT_MS = 2000;
+const GATE_SAFETY_TIMEOUT_MS = 12000;
 const EXIT_TRANSITION_MS = 100;
 
 export function shouldResetPendingGatesOnRouteChange(args: {
@@ -88,6 +89,7 @@ export function ScreenLoaderProvider({
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gateSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCycleStartRef = useRef<number>(Date.now());
 
   const clearTimers = useCallback(() => {
@@ -106,6 +108,10 @@ export function ScreenLoaderProvider({
     if (safetyTimerRef.current) {
       clearTimeout(safetyTimerRef.current);
       safetyTimerRef.current = null;
+    }
+    if (gateSafetyTimerRef.current) {
+      clearTimeout(gateSafetyTimerRef.current);
+      gateSafetyTimerRef.current = null;
     }
   }, []);
 
@@ -127,8 +133,11 @@ export function ScreenLoaderProvider({
 
       safetyTimerRef.current = setTimeout(() => {
         setMinHoldActive(false);
-        setPendingGates({});
       }, SAFETY_TIMEOUT_MS);
+
+      gateSafetyTimerRef.current = setTimeout(() => {
+        setPendingGates({});
+      }, GATE_SAFETY_TIMEOUT_MS);
     },
     [clearTimers]
   );
@@ -137,8 +146,10 @@ export function ScreenLoaderProvider({
   useEffect(() => {
     safetyTimerRef.current = setTimeout(() => {
       setMinHoldActive(false);
-      setPendingGates({});
     }, SAFETY_TIMEOUT_MS);
+    gateSafetyTimerRef.current = setTimeout(() => {
+      setPendingGates({});
+    }, GATE_SAFETY_TIMEOUT_MS);
 
     return () => clearTimers();
   }, [clearTimers]);
@@ -306,5 +317,7 @@ export function useScreenTransition() {
   const ctx = useContext(ScreenLoaderContext);
   return {
     triggerScreenLoad: ctx?.triggerScreenLoad ?? (() => {}),
+    setGateState: ctx?.setGateState ?? (() => {}),
+    removeGate: ctx?.removeGate ?? (() => {}),
   };
 }

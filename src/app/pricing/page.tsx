@@ -165,7 +165,7 @@ export default function PricingPage() {
           <strong className="text-[var(--ink)]">Starter:</strong> 5 days free inside Project 1 (no card required).{" "}
           <strong className="text-[var(--ink)]">Pro (₹199/mo):</strong> 100 projects, 14 roles, 414 visuals &amp; verified portfolio.
         </span>
-        <Link href="/?portal=institute" className="font-bold underline text-[var(--accent)] shrink-0">
+        <Link href="/?portal=institute" className="font-bold underline text-[var(--accent)] min-w-0 max-w-full whitespace-normal">
           Onboarding a College Batch (100–2,000+ students)? Institute Portal &rarr;
         </Link>
       </div>

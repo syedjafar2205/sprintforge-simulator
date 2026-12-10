@@ -209,8 +209,12 @@ export default function SprintDeliveryFlowPage() {
       groupName={data.projectTrack.displayName ?? data.projectTrack.name}
       phaseNumber={data.progress.projectNumber}
       sprintNumber={data.progress.sprintNumber}
-      activeRoleLabel={`${data.roleDef.name} · Step ${studentStep.stepNumber}/14`}
-      activeRoleColor={data.roleDef.color}
+      activeRoleLabel={
+        data.user.roleSelected === false
+          ? "Select Role First"
+          : `${data.roleDef.name} · Step ${studentStep.stepNumber}/14`
+      }
+      activeRoleColor={data.user.roleSelected === false ? "yellow" : data.roleDef.color}
       portfolioUsername={data.user.githubUsername}
       currentUser={data.user}
     >

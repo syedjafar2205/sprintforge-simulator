@@ -347,6 +347,44 @@ html[data-theme=dark] .card-accent {
   }
 }
 
+/* Minimal, crisp route & tab transitions */
+@keyframes rl-page-enter-kf {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rl-tab-enter-kf {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.996);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rl-page-enter {
+  animation: rl-page-enter-kf 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rl-tab-enter {
+  animation: rl-tab-enter-kf 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-page-enter,
+  .rl-tab-enter {
+    animation: none;
+  }
+}
+
 @keyframes roleloop-loader-sweep {
   0% {
     transform: scaleX(0.08);

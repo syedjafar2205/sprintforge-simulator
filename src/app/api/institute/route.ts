@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import {
-  checkRateLimit,
   isStrongPassword,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   addInstituteMentorNote,
   bulkRegisterStudentsFromCsv,
@@ -24,7 +24,8 @@ export async function GET(request: Request) {
       { status: 401 }
     );
   }
-  if (!checkRateLimit(`inst-get:${session.id}`, 60, 60_000)) {
+  const allowedGet = await checkDistributedRateLimit(`inst-get:${session.id}`, 60, 60_000);
+  if (!allowedGet) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }
@@ -74,7 +75,8 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
-  if (!checkRateLimit(`inst-post:${session.id}`, 60, 60_000)) {
+  const allowedPost = await checkDistributedRateLimit(`inst-post:${session.id}`, 60, 60_000);
+  if (!allowedPost) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }

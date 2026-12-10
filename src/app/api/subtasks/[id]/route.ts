@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import {
-  checkRateLimit,
   isSafeHttpsUrl,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
@@ -9,6 +8,7 @@ import {
 } from "../../../../domain/security";
 import type { ArtifactType, CiStatus } from "../../../../domain/types";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   addMentorFeedback,
   approveSubtaskPeerReview,
@@ -36,7 +36,8 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
-  if (!checkRateLimit(`subtask:${session.id}`, 120, 60_000)) {
+  const allowed = await checkDistributedRateLimit(`subtask:${session.id}`, 120, 60_000);
+  if (!allowed) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a moment." },
       { status: 429 }

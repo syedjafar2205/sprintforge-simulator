@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import {
-  checkRateLimit,
   isSafeHttpsUrl,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   canSessionAccessGroupTarget,
   closeActiveSprint,
@@ -78,7 +78,8 @@ export async function POST(request: Request) {
   }
   const blockedPost = enforceStudentPlanAccess(session);
   if (blockedPost) return blockedPost;
-  if (!checkRateLimit(`sprints-post:${session.id}`, 60, 60_000)) {
+  const allowed = await checkDistributedRateLimit(`sprints-post:${session.id}`, 60, 60_000);
+  if (!allowed) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait a minute." },
       { status: 429 }

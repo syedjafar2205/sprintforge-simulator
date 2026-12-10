@@ -688,6 +688,12 @@ test("Student email OTP verification registration and password-only login work e
   await helpDialog.getByRole("button", { name: /Close Help Guide/i }).click();
   await expect(helpDialog).toHaveCount(0);
 
+  // Before selecting Project/Role, /workspace must show Step 1 · Select Project (never Backend Developer)
+  await page.goto("/workspace");
+  await expect(page.locator("header")).toContainText("Step 1 · Select Project");
+  await expect(page.locator("header")).not.toContainText("Backend Developer");
+  await page.goto("/");
+
   // Select live Project #1 first, then starting role inside Lobby after walkthrough
   await page.getByRole("button", { name: /Project 1/i }).click();
   await expect(page.locator("body")).toContainText(/Step 2 · Pick Your Starting Role/i);

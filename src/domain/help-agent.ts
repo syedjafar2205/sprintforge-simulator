@@ -489,29 +489,39 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
   },
 ];
 
-function isGreeting(q: string): boolean {
-  const clean = q.trim().toLowerCase().replace(/[!.,?]+/g, "");
-  return /^(hi+|hello+|hey+|helo+|hola|namaste|hii+|good\s+(morning|afternoon|evening)|yo|sup)$/.test(
-    clean
-  );
-}
+/**
+ * Probability-weighted intent matcher ported from the classic Python
+ * `message_probability` + `check_all_messages` chatbot algorithm.
+ */
+export function messageProbability(
+  userInput: string[],
+  recognisedWords: string[],
+  singleResponse = false,
+  requiredWords: string[] = []
+): number {
+  if (recognisedWords.length === 0) return 0;
+  let messageCertainty = 0;
+  let hasRequiredWords = true;
 
-function isCapabilityQuestion(q: string): boolean {
-  const clean = q.trim().toLowerCase();
-  return (
-    /^(help|help me|who are you|what are you|what can you do|can you help me|how do you work)\??$/.test(
-      clean
-    ) ||
-    clean.includes("what can you do") ||
-    clean.includes("who are you")
-  );
-}
+  for (const word of userInput) {
+    if (recognisedWords.includes(word)) {
+      messageCertainty += 1;
+    }
+  }
 
-function isThanksOrBye(q: string): boolean {
-  const clean = q.trim().toLowerCase().replace(/[!.,?]+/g, "");
-  return /^(thanks|thank you|thx|ty|ok|okay|cool|great|nice|awesome|got it|bye|goodbye|ok thanks)$/.test(
-    clean
-  );
+  const certaintyPercentage = (messageCertainty / recognisedWords.length) * 100;
+
+  for (const word of requiredWords) {
+    if (!userInput.includes(word)) {
+      hasRequiredWords = false;
+      break;
+    }
+  }
+
+  if (hasRequiredWords || singleResponse) {
+    return certaintyPercentage;
+  }
+  return 0;
 }
 
 function getPageName(pathname: string): string {
@@ -575,7 +585,14 @@ export function getQuickHelpChipsForPath(pathname: string): QuickHelpChip[] {
   ];
 }
 
-export function answerHelpQuestion(
+interface ProbabilityCandidate {
+  id: string;
+  reply: HelpReply;
+  probability: number;
+}
+
+export function checkAllMessages(
+  splitMessage: string[],
   rawQuery: string,
   pathname = "/",
   ctx?: HelpUserContext
@@ -583,31 +600,51 @@ export function answerHelpQuestion(
   const q = rawQuery.trim().toLowerCase();
   const pageName = getPageName(pathname);
   const firstName = ctx?.studentName ? ctx.studentName.trim().split(" ")[0] : "";
+  const normalizedTokens = normalizeTokens(q);
+  const combinedTokens = Array.from(new Set([...splitMessage, ...normalizedTokens]));
 
-  if (!q) {
-    return {
-      title: `Hi${firstName ? ` ${firstName}` : ""}! Ask Anything About RoleLoop`,
-      steps: [
-        `You're currently on ${pageName}${ctx?.activeRoleName ? ` (${ctx.activeRoleName})` : ""}.`,
-        "Ask me things like: 'How do I submit Day 1?', 'What is an API?', 'Why is Java locked?', or 'What is Pro vs Free?'.",
-      ],
-      mode: "smart_local",
-    };
-  }
+  const candidates: ProbabilityCandidate[] = [];
+  const registerResponse = (
+    id: string,
+    reply: HelpReply,
+    inputWords: string[],
+    singleResponse = false,
+    requiredWords: string[] = []
+  ) => {
+    const prob = messageProbability(
+      splitMessage,
+      inputWords,
+      singleResponse,
+      requiredWords
+    );
+    const synProb = messageProbability(
+      combinedTokens,
+      inputWords,
+      singleResponse,
+      requiredWords
+    );
+    const baseProb = Math.max(prob, synProb);
+    candidates.push({
+      id,
+      reply,
+      probability: baseProb,
+    });
+  };
 
-  if (isGreeting(q)) {
-    const contextLine = pathname.startsWith("/workspace")
-      ? `You're in My Role Workspace${ctx?.projectNumber ? ` (Project #${ctx.projectNumber})` : ""}${ctx?.activeRoleName ? ` as ${ctx.activeRoleName}` : ""}. Need help running tests or submitting today's task?`
-      : pathname.startsWith("/learn")
-        ? "You're in Visual Learning Hub! Tap yellow 'Browse Topics' to jump to any module, or click 'Practice Coding' to try code live."
-        : pathname.startsWith("/playground")
-          ? "You're in Coding Playground! Pick a language or tap a 'First 5-Line Program' button to run code right away."
-          : "You're in RoleLoop! Tell me what you want to do next—start Day 1, watch a visual lesson, join a squad room, or understand any tech word.";
+  const contextGreeting = pathname.startsWith("/workspace")
+    ? `You're in My Role Workspace${ctx?.projectNumber ? ` (Project #${ctx.projectNumber})` : ""}${ctx?.activeRoleName ? ` as ${ctx.activeRoleName}` : ""}. Need help running tests or submitting today's task?`
+    : pathname.startsWith("/learn")
+      ? "You're in Visual Learning Hub! Tap yellow 'Browse Topics' to jump to any module, or click 'Practice Coding' to try code live."
+      : pathname.startsWith("/playground")
+        ? "You're in Coding Playground! Pick a language or tap a 'First 5-Line Program' button to run code right away."
+        : "You're in RoleLoop! Tell me what you want to do next—start Day 1, watch a visual lesson, join a squad room, or understand any tech word.";
 
-    return {
+  registerResponse(
+    "hello",
+    {
       title: `Hi${firstName ? ` ${firstName}` : ""}! How can I help you on ${pageName}?`,
       steps: [
-        contextLine,
+        contextGreeting,
         "Try asking: 'How do I submit Day 1?', 'What is free vs ₹199 Pro?', or 'What does API mean?'.",
       ],
       actions: [
@@ -615,12 +652,43 @@ export function answerHelpQuestion(
         { label: "What is free vs Pro?", suggestQuery: "What is free vs Pro?" },
       ],
       mode: "smart_local",
-    };
-  }
+    },
+    ["hello", "hi", "hii", "hey", "helo", "hola", "namaste"],
+    true
+  );
 
-  if (isCapabilityQuestion(q)) {
-    return {
-      title: "I'm Your RoleLoop Help Guide",
+  registerResponse(
+    "doing-great",
+    {
+      title: "I'm doing great. What about you?",
+      steps: [
+        `Ready to help you navigate ${pageName} and build your RoleLoop projects smoothly.`,
+      ],
+      mode: "smart_local",
+    },
+    ["what", "how", "are", "you", "doing"],
+    false,
+    ["you", "doing"]
+  );
+
+  registerResponse(
+    "bot-name",
+    {
+      title: "My name is RoleLoop Bot",
+      steps: [
+        "I'm your free built-in RoleLoop Help Guide — ask me anything about your workspace, lessons, pricing, or tech terms.",
+      ],
+      mode: "smart_local",
+    },
+    ["what", "is", "your", "name"],
+    false,
+    ["your", "name"]
+  );
+
+  registerResponse(
+    "who-are-you",
+    {
+      title: "I'm RoleLoop Help Guide Bot",
       steps: [
         "1. Navigation Help: Ask where any feature lives (Topics, 40 Exams, 120 Qs, Squad Rooms, Roadmap, Qualifier Test).",
         "2. Task Troubleshooting: Ask how to run unit tests, unlock Day 2, use Super Hint, or fix Java/Python/SQL setup.",
@@ -631,58 +699,160 @@ export function answerHelpQuestion(
         { label: "Watch Visual Lesson 1", href: "/learn" },
       ],
       mode: "smart_local",
-    };
-  }
+    },
+    ["who", "are", "you"],
+    false,
+    ["who", "you"]
+  );
 
-  if (isThanksOrBye(q)) {
-    return {
-      title: "You're welcome! Happy building",
+  registerResponse(
+    "what-you-do",
+    {
+      title: "I'm Your RoleLoop Help Guide",
+      steps: [
+        "I help students navigate RoleLoop, solve daily sprint tasks, and understand coding concepts in simple English.",
+        "Try asking about Day 1 start, Topics, Super Hint, Qualifier Test, or Pro features.",
+      ],
+      actions: [{ label: "Show me Day 1 steps", suggestQuery: "How do I start Day 1?" }],
+      mode: "smart_local",
+    },
+    ["what", "can", "you", "do", "features"],
+    false,
+    ["you", "do"]
+  );
+
+  registerResponse(
+    "how-help",
+    {
+      title: "I help people by solving their queries",
+      steps: [
+        `Ask me where any button is on ${pageName}, why tests fail, or how RoleLoop projects work.`,
+      ],
+      mode: "smart_local",
+    },
+    ["how", "you", "help", "people"],
+    false,
+    ["how", "help"]
+  );
+
+  registerResponse(
+    "language",
+    {
+      title: "I mostly talk in English",
+      steps: [
+        "Ask me any question in simple English and I'll reply with short step-by-step instructions.",
+      ],
+      mode: "smart_local",
+    },
+    ["language", "speak"],
+    false,
+    ["language"]
+  );
+
+  registerResponse(
+    "eat",
+    {
+      title: "Currently I'm running cleanly in browser memory :)",
+      steps: [
+        "Zero paid AI servers needed — ask any RoleLoop question anytime!",
+      ],
+      mode: "smart_local",
+    },
+    ["what", "do", "you", "eat"],
+    false,
+    ["eat"]
+  );
+
+  registerResponse(
+    "love",
+    {
+      title: "Thank you!",
+      steps: [
+        `Happy to help you build on RoleLoop! Let me know what you'd like to tackle next on ${pageName}.`,
+      ],
+      mode: "smart_local",
+    },
+    ["i", "love", "you"],
+    false,
+    ["love", "you"]
+  );
+
+  registerResponse(
+    "like",
+    {
+      title: "Thank you!",
+      steps: [
+        "Glad to hear that! Keep shipping your daily tasks.",
+      ],
+      mode: "smart_local",
+    },
+    ["i", "like", "you"],
+    false,
+    ["like", "you"]
+  );
+
+  registerResponse(
+    "thanks-good",
+    {
+      title: "You're welcome! Thank you!",
       steps: [
         `Whenever you're stuck on ${pageName} or want a quick explanation, just tap 'Ask Help' again.`,
       ],
       mode: "smart_local",
-    };
-  }
+    },
+    ["thanks", "thank", "great", "good", "well", "awesome", "cool", "nice"],
+    true
+  );
 
-  const tokens = normalizeTokens(q);
-  const scored: Array<{ entry: HelpKnowledgeEntry; score: number }> = [];
+  registerResponse(
+    "bye",
+    {
+      title: "Okay! Hope to see you again.",
+      steps: [
+        "Good luck with your sprint! Tap Ask Help anytime you need guidance.",
+      ],
+      mode: "smart_local",
+    },
+    ["bye", "goodbye", "close", "exit"],
+    true
+  );
 
+  // Score every RoleLoop product/navigation guide using probability + exact phrase boosts
   for (const entry of HELP_KNOWLEDGE_BASE) {
-    let score = 0;
+    const recognised = Array.from(
+      new Set(
+        entry.keywords.flatMap((kw) => {
+          const norm = SYNONYM_MAP[kw] ?? kw;
+          return [kw.toLowerCase(), norm.toLowerCase()];
+        })
+      )
+    );
+    let prob = messageProbability(combinedTokens, recognised, true);
     for (const phrase of entry.phrases) {
       if (q.includes(phrase)) {
-        score += 6;
+        prob += 45;
       }
     }
-    for (const kw of entry.keywords) {
-      const normalizedKw = SYNONYM_MAP[kw] ?? kw;
-      if (tokens.includes(normalizedKw) || tokens.includes(kw)) {
-        score += 3;
-      } else if (
-        normalizedKw.length >= 4 &&
-        tokens.some((t) => t.startsWith(normalizedKw.slice(0, 4)) || normalizedKw.startsWith(t.slice(0, 4)))
-      ) {
-        score += 1.5;
-      }
+    if (prob > 0 && entry.boostPaths?.some((p) => pathname.startsWith(p))) {
+      prob += 10;
     }
-    if (score > 0 && entry.boostPaths?.some((p) => pathname.startsWith(p))) {
-      score += 1;
-    }
-    if (score > 0) {
-      scored.push({ entry, score });
-    }
+    candidates.push({
+      id: entry.id,
+      probability: prob,
+      reply: {
+        title: entry.title,
+        steps: entry.steps,
+        actions: entry.actions,
+        mode: "smart_local",
+      },
+    });
   }
 
-  scored.sort((a, b) => b.score - a.score);
+  candidates.sort((a, b) => b.probability - a.probability);
+  const bestMatch = candidates[0];
 
-  if (scored.length > 0 && scored[0]!.score >= 3) {
-    const top = scored[0]!.entry;
-    return {
-      title: top.title,
-      steps: top.steps,
-      actions: top.actions,
-      mode: "smart_local",
-    };
+  if (bestMatch && bestMatch.probability >= 1) {
+    return bestMatch.reply;
   }
 
   // Fallback to Plain-English tech term glossary lookup
@@ -692,7 +862,7 @@ export function answerHelpQuestion(
       term.term
         .toLowerCase()
         .split(/[\s,/()]+/)
-        .some((part) => part.length >= 3 && (q.includes(part) || tokens.includes(part))) ||
+        .some((part) => part.length >= 3 && (q.includes(part) || normalizedTokens.includes(part))) ||
       term.matchWords.some((kw) => kw.length >= 2 && q.includes(kw.toLowerCase()))
   );
 
@@ -711,30 +881,10 @@ export function answerHelpQuestion(
     };
   }
 
-  // Suggest top partial matches if any, instead of returning the exact same canned box
-  if (scored.length > 0) {
-    const topSuggestions = scored.slice(0, 2).map((s) => ({
-      label: s.entry.title,
-      suggestQuery: s.entry.phrases[0] ?? s.entry.keywords[0] ?? s.entry.title,
-    }));
-    return {
-      title: `Closest Help Topics for "${rawQuery.trim().slice(0, 36)}"`,
-      steps: [
-        `I found these related guides for your question on ${pageName}:`,
-        ...scored.slice(0, 2).map((s, idx) => `${idx + 1}. ${s.entry.title}: ${s.entry.steps[0]}`),
-      ],
-      actions: [
-        ...topSuggestions,
-        { label: "Message Support Team", action: "open_support" },
-      ],
-      mode: "smart_local",
-    };
-  }
-
   return {
-    title: `Need More Specific Help on ${pageName}?`,
+    title: `Need More Help on ${pageName}?`,
     steps: [
-      `I couldn't match "${rawQuery.trim().slice(0, 40)}" to a built-in RoleLoop guide yet.`,
+      `Sorry I couldn't understand "${rawQuery.trim().slice(0, 40)}".`,
       "Try asking about: Day 1 start, Topics, Run Unit Tests, Super Hint, Day 2 unlock, 14 Roles, Qualifier Test, or ₹199 Pro.",
       "Or tap 'Message Support Team' below and we'll reply directly.",
     ],
@@ -744,4 +894,32 @@ export function answerHelpQuestion(
     ],
     mode: "smart_local",
   };
+}
+
+export function answerHelpQuestion(
+  rawQuery: string,
+  pathname = "/",
+  ctx?: HelpUserContext
+): HelpReply {
+  const clean = rawQuery.trim();
+  const pageName = getPageName(pathname);
+  const firstName = ctx?.studentName ? ctx.studentName.trim().split(" ")[0] : "";
+
+  if (!clean) {
+    return {
+      title: `Hi${firstName ? ` ${firstName}` : ""}! Ask Anything About RoleLoop`,
+      steps: [
+        `You're currently on ${pageName}${ctx?.activeRoleName ? ` (${ctx.activeRoleName})` : ""}.`,
+        "Ask me things like: 'How do I submit Day 1?', 'What is an API?', 'Why is Java locked?', or 'What is Pro vs Free?'.",
+      ],
+      mode: "smart_local",
+    };
+  }
+
+  const splitMessage = clean
+    .toLowerCase()
+    .split(/\s+|[,;?!.-]\s*/)
+    .filter(Boolean);
+
+  return checkAllMessages(splitMessage, clean, pathname, ctx);
 }

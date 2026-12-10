@@ -472,8 +472,10 @@ function CompanyToolsContent() {
       groupName={ws?.projectTrack.displayName ?? "Company Tools"}
       phaseNumber={ws?.progress.projectNumber ?? 1}
       sprintNumber={ws?.progress.sprintNumber ?? 1}
-      activeRoleLabel={ws?.roleDef.name}
-      activeRoleColor={ws?.roleDef.color}
+      activeRoleLabel={
+        ws?.user.roleSelected === false ? "Select Role First" : ws?.roleDef.name
+      }
+      activeRoleColor={ws?.user.roleSelected === false ? "yellow" : ws?.roleDef.color}
       portfolioUsername={ws?.user.githubUsername ?? "priya_strict"}
       currentUser={ws?.user}
     >

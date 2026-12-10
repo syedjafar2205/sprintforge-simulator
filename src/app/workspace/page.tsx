@@ -507,6 +507,11 @@ function StrictRoleDailyWorkspaceContent() {
     user.projectSelected === false &&
     progress.completedProjectsCount === 0 &&
     dailyState.completedTasks.length === 0;
+  const needsRoleSelection =
+    !needsProjectSelection &&
+    user.roleSelected === false &&
+    progress.completedProjectsCount === 0 &&
+    dailyState.completedTasks.length === 0;
   const projectQuery = projectSearch.trim().toLowerCase();
   const filteredRoadmap = roadmap.filter((r) => {
     if (tierFilter === "AI & 2026") {
@@ -862,6 +867,15 @@ function StrictRoleDailyWorkspaceContent() {
         error?: string;
       };
       if (res.ok && body.workspace) {
+        if (body.workspace.user) {
+          try {
+            localStorage.setItem("roleloop_user", JSON.stringify(body.workspace.user));
+            window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
+          } catch {
+            // ignore storage errors
+          }
+        }
+        writeCachedWorkspacePayload(body.workspace);
         setData(body.workspace);
         syncRepoFromWorkspace(body.workspace);
         selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
@@ -965,6 +979,7 @@ function StrictRoleDailyWorkspaceContent() {
             // ignore storage errors
           }
         }
+        writeCachedWorkspacePayload(body.workspace);
         setData(body.workspace);
         syncRepoFromWorkspace(body.workspace);
         setNotes("");
@@ -981,11 +996,17 @@ function StrictRoleDailyWorkspaceContent() {
 
   return (
     <AppShell
-      groupName={projectTrack.displayName}
+      groupName={needsProjectSelection ? "Choose Live Project" : projectTrack.displayName}
       phaseNumber={progress.projectNumber}
       sprintNumber={progress.sprintNumber}
-      activeRoleLabel={roleDef.name}
-      activeRoleColor={roleDef.color}
+      activeRoleLabel={
+        needsProjectSelection
+          ? "Step 1 · Select Project"
+          : needsRoleSelection
+            ? "Step 2 · Select Role"
+            : roleDef.name
+      }
+      activeRoleColor={needsProjectSelection || needsRoleSelection ? "yellow" : roleDef.color}
       portfolioUsername={user.githubUsername}
       currentUser={user}
     >
@@ -1008,11 +1029,21 @@ function StrictRoleDailyWorkspaceContent() {
                       : `Project ${progress.projectNumber}`}
                   </Mark>
                   <Mark
-                    color={roleDef.color}
-                    title={roleDef.name}
-                    className="max-w-full lg:max-w-[210px] lg:shrink-0 justify-center truncate text-center"
+                    color={needsProjectSelection || needsRoleSelection ? "yellow" : roleDef.color}
+                    title={
+                      needsProjectSelection
+                        ? "Choose a project first"
+                        : needsRoleSelection
+                          ? "Choose your starting role"
+                          : roleDef.name
+                    }
+                    className="max-w-full lg:max-w-[230px] lg:shrink-0 justify-center truncate text-center"
                   >
-                    {`${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`}
+                    {needsProjectSelection
+                      ? "Step 1 · Choose Project"
+                      : needsRoleSelection
+                        ? "Step 2 · Choose Role"
+                        : `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`}
                   </Mark>
                 </div>
                 <div className="flex flex-wrap lg:flex-nowrap items-center justify-start lg:justify-end gap-x-2 gap-y-1.5 text-[11px] shrink-0">
@@ -1020,6 +1051,7 @@ function StrictRoleDailyWorkspaceContent() {
                     onClick={() => setWsTourOpen(true)}
                     ariaLabel="Start Workspace Walkthrough"
                   />
+                  {!needsProjectSelection && (
                   <div ref={roleDropdownRef} className="relative shrink-0">
                     <button
                       type="button"
@@ -1178,6 +1210,7 @@ function StrictRoleDailyWorkspaceContent() {
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
               </div>
 
@@ -1284,6 +1317,7 @@ function StrictRoleDailyWorkspaceContent() {
           </>
         )}
 
+        <div key={viewTab} className="rl-tab-enter">
         {viewTab === "quality" ? (
           (() => {
             const effectivePlan = data.planStatus ?? getUserPlanStatus(user);
@@ -1983,43 +2017,56 @@ function StrictRoleDailyWorkspaceContent() {
             )}
           </div>
           );
-        })() : (
-        <div className="space-y-3">
-          {user.roleSelected === false && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/30 p-3 space-y-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-extrabold text-[var(--ink)]">
-                  Pick your starting role right here (currently previewing {roleDef.name}):
-                </span>
-                <span className="font-mono text-[10px] font-bold text-[var(--ink-2)]">
-                  1 tap to lock
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(["backend", "frontend", "data_eng", "auto_qa", "ui_ux", "devops"] as RoleId[]).map(
-                  (rId) => {
-                    const def = ROLE_CATALOG[rId];
-                    const busyRole = selectingInlineRoleId === rId;
-                    return (
-                      <button
-                        key={rId}
-                        type="button"
-                        disabled={selectingInlineRoleId !== null}
-                        onClick={() => void handleInlineSelectRole(rId)}
-                        className="btn press !h-7 !px-2.5 text-[11px] font-extrabold bg-[var(--surface)]"
-                      >
+        })() : needsRoleSelection ? (
+          <div className="space-y-4">
+            <Card variant="accent" accentColor="yellow" className="p-4 sm:p-6 space-y-2">
+              <Mark color="surface" className="!text-[10px]">
+                Step 2 of Day 1 · {projectTrack.displayName}
+              </Mark>
+              <h1 className="headline text-xl sm:text-2xl text-[var(--ink)]">
+                Choose Your Role to Start Day 1
+              </h1>
+              <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+                Pick the team seat you want to work in for <strong>{projectTrack.name}</strong>. Your workspace, code editor, and daily checks will load for the role you select.
+              </p>
+            </Card>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
+                const def = ROLE_CATALOG[rId];
+                const busyRole = selectingInlineRoleId === rId;
+                return (
+                  <Card key={rId} variant="accent" accentColor="surface" className="p-4 flex flex-col justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
                         <span
-                          className="h-2 w-2 rounded-full border border-[var(--ink)] shrink-0"
+                          className="h-3 w-3 rounded-full border border-[var(--ink)] shrink-0"
                           style={{ backgroundColor: `var(--${def.color})` }}
                         />
-                        <span>{busyRole ? "Selecting..." : def.name}</span>
-                      </button>
-                    );
-                  }
-                )}
-              </div>
+                        <h2 className="text-sm sm:text-base font-extrabold text-[var(--ink)]">
+                          {def.name}
+                        </h2>
+                      </div>
+                      <p className="text-xs text-[var(--ink-2)] leading-snug">
+                        {def.description}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={selectingInlineRoleId !== null}
+                      onClick={() => void handleInlineSelectRole(rId)}
+                      className="w-full justify-center text-xs !h-9"
+                    >
+                      {busyRole ? "Selecting Role..." : `Start Day 1 as ${def.name} →`}
+                    </Button>
+                  </Card>
+                );
+              })}
             </div>
-          )}
+          </div>
+        ) : (
+        <div className="space-y-3">
           <SquadPulseBar
             roomSummary={data.rollingRoomSummary}
             currentUserId={user.id}
@@ -2528,6 +2575,7 @@ function StrictRoleDailyWorkspaceContent() {
           )}
         </div>
         )}
+        </div>
       </div>
 
       <ShippedProjectCardModal

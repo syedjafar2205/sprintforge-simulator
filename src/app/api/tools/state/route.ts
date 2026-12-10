@@ -6,6 +6,7 @@ import {
 } from "../../../../domain/security";
 import type { StudentToolWorkspace } from "../../../../domain/types";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   ensurePostgresSeededOnce,
   flushPendingPgWrites,
@@ -33,6 +34,13 @@ export async function POST(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const allowed = await checkDistributedRateLimit(`tools-state:${session.id}`, 90, 60_000);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
   }
   const scopedGateOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedGateOk) {
@@ -146,7 +154,7 @@ export async function POST(request: Request) {
     const patch = (body.patch ?? {}) as Record<string, unknown>;
     const patchKeys = Object.keys(patch).filter((k) => patch[k] !== undefined);
     const hasProOnlyFields = patchKeys.some(
-      (k) => k !== "playgroundSnippets" && k !== "qualifierAttempts"
+      (k) => k !== "playgroundSnippets" && k !== "masteredTopicIds"
     );
     if (hasProOnlyFields) {
       const proErr = enforceStudentPlanAccess(session, "pro_tools");

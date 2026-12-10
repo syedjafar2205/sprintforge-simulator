@@ -3,6 +3,7 @@ import { POST as postHelpAgent } from "../../src/app/api/help-agent/route";
 import {
   answerHelpQuestion,
   getQuickHelpChipsForPath,
+  messageProbability,
 } from "../../src/domain/help-agent";
 import { signSessionToken } from "../../src/domain/security";
 
@@ -37,6 +38,17 @@ describe("RoleLoop conversational Help Agent engine & API", () => {
 
     const thx = answerHelpQuestion("thanks!", "/learn");
     expect(thx.title.toLowerCase()).toContain("welcome");
+
+    expect(
+      messageProbability(["how", "are", "you", "doing"], ["what", "how", "are", "you", "doing"], false, ["you", "doing"])
+    ).toBeGreaterThan(50);
+    expect(
+      messageProbability(["how", "are"], ["what", "how", "are", "you", "doing"], false, ["you", "doing"])
+    ).toBe(0);
+
+    expect(answerHelpQuestion("how are you doing?", "/").title).toContain("doing great");
+    expect(answerHelpQuestion("what language do you speak?", "/").title).toContain("English");
+    expect(answerHelpQuestion("bye", "/").title).toContain("Okay! Hope to see you again.");
   });
 
   it("matches synonyms, casual phrasing, and never duplicates trailing arrows inside action labels", () => {

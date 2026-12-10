@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkRateLimit } from "../../../domain/edge-security";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   answerHelpQuestion,
   type HelpActionLink,
@@ -162,7 +162,8 @@ export async function POST(request: Request) {
       { status: 401, headers: NO_STORE }
     );
   }
-  if (!checkRateLimit(`help-agent:${session.id}`, 30, 60_000)) {
+  const allowed = await checkDistributedRateLimit(`help-agent:${session.id}`, 30, 60_000);
+  if (!allowed) {
     return NextResponse.json(
       { error: "Too many help requests. Please wait a moment." },
       { status: 429, headers: NO_STORE }

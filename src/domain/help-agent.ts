@@ -1,10 +1,20 @@
 import { PLAIN_ENGLISH_GLOSSARY } from "./plain-english";
+import { getDetailedProjectSpec } from "./projects-100";
+import { ROLE_CAREER_GUIDES } from "./role-guides";
+import { ROLE_CATALOG } from "./roles";
+import type { RoleId } from "./types";
+import { VISUAL_TRACK_CATALOG } from "./visual-syllabus/catalog";
 
 export interface HelpActionLink {
   label: string;
   href?: string;
   action?: "open_support" | "open_pricing";
   suggestQuery?: string;
+}
+
+export interface HelpCodeExample {
+  language: string;
+  code: string;
 }
 
 export interface HelpUserContext {
@@ -16,7 +26,10 @@ export interface HelpUserContext {
 
 export interface HelpReply {
   title: string;
+  answer?: string;
   steps: string[];
+  codeExample?: HelpCodeExample;
+  followUps?: string[];
   actions?: HelpActionLink[];
   mode?: "llm" | "smart_local";
 }
@@ -24,6 +37,301 @@ export interface HelpReply {
 export interface QuickHelpChip {
   label: string;
   query: string;
+}
+
+interface CodingTutorTopic {
+  id: string;
+  phrases: string[];
+  keywords: string[];
+  title: string;
+  answer: string;
+  steps: string[];
+  codeExample?: HelpCodeExample;
+  followUps?: string[];
+  actions?: HelpActionLink[];
+}
+
+const CODING_TUTOR_TOPICS: CodingTutorTopic[] = [
+  {
+    id: "tutor-binary-search",
+    phrases: ["binary search", "log n search", "sorted array search"],
+    keywords: ["binary", "search", "sorted", "mid", "logn"],
+    title: "Binary Search — O(log n) Pattern & Code",
+    answer:
+      "Binary search repeatedly halves a sorted search range by comparing the middle element (`mid = left + (right - left) // 2`) with your target, cutting 1,000,000 items down to ~20 checks.",
+    steps: [
+      "1. Always verify the array is sorted (monotonic) before starting `left = 0`, `right = n - 1`.",
+      "2. Use `left + Math.floor((right - left) / 2)` instead of `(left + right) / 2` to prevent integer overflow in Java.",
+      "3. Return immediately on `nums[mid] === target`; otherwise move `left = mid + 1` or `right = mid - 1`.",
+    ],
+    codeExample: {
+      language: "python",
+      code: "def binary_search(nums, target):\n    left, right = 0, len(nums) - 1\n    while left <= right:\n        mid = left + (right - left) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1",
+    },
+    followUps: ["How do I avoid infinite loops in binary search?", "Show me Two Sum with a HashMap"],
+    actions: [
+      { label: "Practice in Playground", href: "/playground" },
+      { label: "See Algo Visuals", href: "/learn?track=java" },
+    ],
+  },
+  {
+    id: "tutor-two-sum",
+    phrases: ["two sum", "pair sum", "hashmap lookup", "target pair"],
+    keywords: ["two", "sum", "hashmap", "complement", "dict", "map"],
+    title: "Two Sum Pattern — O(n) HashMap Complement",
+    answer:
+      "Instead of nested O(n^2) loops checking every pair, store each seen number and its index inside a HashMap/dictionary as you scan once from left to right.",
+    steps: [
+      "1. For each number `x` at index `i`, compute `need = target - x`.",
+      "2. Check `if need in seen`: if yes, return `[seen[need], i]` right away.",
+      "3. Otherwise save `seen[x] = i` after checking so the same element isn't reused twice.",
+    ],
+    codeExample: {
+      language: "python",
+      code: "def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i\n    return []",
+    },
+    followUps: ["Explain Big-O time complexity", "Open 40 Auto-Graded Exams"],
+    actions: [{ label: "Try in Coding Playground", href: "/playground" }],
+  },
+  {
+    id: "tutor-sql-join-salary",
+    phrases: ["second highest salary", "2nd highest", "sql join", "left join", "inner join", "group by"],
+    keywords: ["join", "salary", "highest", "having", "distinct", "dense_rank", "group"],
+    title: "SQL Joins, Aggregations & Top-N Queries",
+    answer:
+      "SQL joins link related tables via matching keys (`INNER JOIN` keeps matches; `LEFT JOIN` preserves unmatched left rows as `NULL`). For rankings like 2nd highest salary, `DENSE_RANK()` or `MAX(salary) WHERE salary < (SELECT MAX(salary)...)` avoids duplicate-tie bugs.",
+    steps: [
+      "1. Filter individual rows with `WHERE` **before** grouping; filter grouped totals (`COUNT(*) > 1`) with `HAVING` **after** `GROUP BY`.",
+      "2. Use `LEFT JOIN` when finding items with **zero** matching orders (`WHERE o.id IS NULL`).",
+      "3. Prefer `DENSE_RANK() OVER (ORDER BY salary DESC)` when ties can exist.",
+    ],
+    codeExample: {
+      language: "sql",
+      code: "SELECT MAX(salary) AS second_highest\nFROM employees\nWHERE salary < (SELECT MAX(salary) FROM employees);",
+    },
+    followUps: ["How do SQL indexes speed up slow queries?", "Explain ACID transactions"],
+    actions: [
+      { label: "Learn SQL Visually (Free)", href: "/learn?track=sql" },
+      { label: "Run SQL in Playground", href: "/playground" },
+    ],
+  },
+  {
+    id: "tutor-sql-index",
+    phrases: ["sql index", "slow query", "b-tree", "seq scan", "create index", "explain analyze"],
+    keywords: ["index", "btree", "slow", "explain", "latency", "composite"],
+    title: "Fixing Slow SQL Queries with B-Tree Indexes",
+    answer:
+      "When PostgreSQL scans an entire table (`Seq Scan`), queries slow from 1ms to 400ms+ at scale. Adding a B-Tree index on frequently filtered or joined columns turns millions of row checks into ~3 tree hops (`Index Scan`).",
+    steps: [
+      "1. Put the highest-equality filter columns **first** in a composite index: `(tenant_id, status, created_at)`.",
+      "2. Avoid wrapping indexed columns in functions like `WHERE LOWER(email) = ...` unless you build an expression index.",
+      "3. Run `EXPLAIN ANALYZE` to confirm PostgreSQL switched from `Seq Scan` to `Index Scan`.",
+    ],
+    codeExample: {
+      language: "sql",
+      code: "CREATE INDEX idx_orders_user_status ON orders(user_id, status);\nEXPLAIN ANALYZE\nSELECT id, total_paise FROM orders WHERE user_id = 42 AND status = 'paid';",
+    },
+    followUps: ["Explain ACID transactions", "Show me 2nd highest salary SQL"],
+    actions: [{ label: "Open SQL Track (Free)", href: "/learn?track=sql" }],
+  },
+  {
+    id: "tutor-recursion-dp",
+    phrases: ["recursion", "dynamic programming", "memoization", "fibonacci", "coin change"],
+    keywords: ["recursion", "dp", "dynamic", "memo", "base", "subproblem"],
+    title: "Recursion & Dynamic Programming Made Simple",
+    answer:
+      "Every recursive function needs two things: a **base case** that stops the chain, and a smaller subproblem moving toward it. When the same subproblem gets recomputed repeatedly, cache results in a `memo` map to turn exponential O(2^n) time into O(n).",
+    steps: [
+      "1. Write the base case first (`if n <= 2: return n`) so the call stack never overflows.",
+      "2. Identify the state parameters (`i`, `remaining`) that uniquely define a subproblem.",
+      "3. Store the result inside `memo` before returning so duplicate calls resolve in O(1).",
+    ],
+    codeExample: {
+      language: "python",
+      code: "def climb_stairs(n, memo=None):\n    if memo is None: memo = {}\n    if n <= 2: return n\n    if n not in memo:\n        memo[n] = climb_stairs(n - 1, memo) + climb_stairs(n - 2, memo)\n    return memo[n]",
+    },
+    followUps: ["Explain Big-O time complexity", "Show me Binary Search"],
+    actions: [{ label: "Practice in Playground", href: "/playground" }],
+  },
+  {
+    id: "tutor-react-hooks",
+    phrases: ["react hook", "usestate", "useeffect", "re-render", "react state"],
+    keywords: ["react", "usestate", "useeffect", "hook", "render", "props"],
+    title: "React `useState` & `useEffect` Without Bugs",
+    answer:
+      "`useState` stores reactive UI data and triggers re-renders on update, while `useEffect` handles external side effects (network fetches, timers, listeners) cleanly after render.",
+    steps: [
+      "1. Never mutate state arrays/objects directly — pass a fresh copy (`[...prev, item]`).",
+      "2. Return a cleanup function (`cancelled = true` or `clearTimeout`) inside `useEffect` to prevent race conditions.",
+      "3. Keep dependencies exact so effects don't loop infinitely or read stale state.",
+    ],
+    codeExample: {
+      language: "tsx",
+      code: "useEffect(() => {\n  let cancelled = false;\n  fetch('/api/daily').then(r => r.json()).then(d => {\n    if (!cancelled) setData(d);\n  });\n  return () => { cancelled = true; };\n}, []);",
+    },
+    followUps: ["Explain JWT auth & security", "Explain async/await race condition"],
+    actions: [{ label: "Open Coding Playground", href: "/playground" }],
+  },
+  {
+    id: "tutor-security-jwt",
+    phrases: ["jwt auth", "how jwt works", "idor vulnerability", "xss attack", "csrf protection"],
+    keywords: ["jwt", "idor", "xss", "csrf", "owasp", "cookie", "hmac"],
+    title: "Production Auth & Security Boundaries (JWT, IDOR, CSRF)",
+    answer:
+      "Real company apps verify identity **server-side** on every API request using signed `HttpOnly` session cookies and check resource ownership (`session.id === resource.ownerId`) to block IDOR URL tampering.",
+    steps: [
+      "1. Sign tokens with HMAC-SHA256 inside `HttpOnly`, `SameSite=Lax`, `Secure` cookies so scripts cannot steal them.",
+      "2. Never trust client-supplied `userId` or `price` — read identity from the verified session and look up pricing server-side.",
+      "3. Enforce Same-Origin CSRF checks and distributed rate limits on state-changing routes.",
+    ],
+    followUps: ["What is Idempotency Key?", "Explain Race Condition & Locking"],
+    actions: [{ label: "View Security Overview", href: "/security" }],
+  },
+  {
+    id: "tutor-complexity",
+    phrases: ["time complexity", "space complexity", "big o", "big-o"],
+    keywords: ["complexity", "bigo", "constant", "logarithmic", "linear", "quadratic"],
+    title: "Big-O Complexity Cheat Sheet for Placements",
+    answer:
+      "Coding judges expect ~10^7 operations/sec or less: `O(1)` and `O(log n)` scale to billions, `O(n)` / `O(n log n)` easily pass `n <= 10^5`, while nested `O(n^2)` loops time out past `n > 5,000`.",
+    steps: [
+      "• `O(1)` — HashMap lookup, array index read (`seen[x]`)",
+      "• `O(log n)` — Binary Search, balanced BST lookup",
+      "• `O(n)` — Single scan, sliding window, two pointers",
+      "• `O(n log n)` — MergeSort / Timsort, Heap top-K problems",
+      "• `O(n^2)` — Nested pair loops (optimize using a HashMap!)",
+    ],
+    followUps: ["Show me Two Sum in O(n)", "Show me Binary Search in O(log n)"],
+    actions: [{ label: "Try 40 Auto-Graded Exams", href: "/playground" }],
+  },
+];
+
+function findProjectAnswer(q: string, ctx?: HelpUserContext): HelpReply | null {
+  const projMatch = q.match(/\bproject\s*#?\s*(\d{1,3})\b/i);
+  const asksCurrentProject =
+    /\b(my project|current project|about this project|what am i building|project overview)\b/i.test(q);
+
+  let targetNum: number | null = projMatch ? Number(projMatch[1]) : null;
+  if (!targetNum && asksCurrentProject) {
+    targetNum = ctx?.projectNumber ?? 1;
+  }
+  if (!targetNum) {
+    const namedHits: Array<[number, RegExp]> = [
+      [1, /\bshopfast\b/i],
+      [2, /\bpulseguard\b|\bdouble-debit\b/i],
+      [3, /\bdocutruth\b|\brag\b|\bhallucination\b/i],
+      [4, /\bpulsecare\b|\btriage\b/i],
+      [5, /\bveripay\b|\briskguard\b/i],
+    ];
+    for (const [num, rx] of namedHits) {
+      if (rx.test(q)) {
+        targetNum = num;
+        break;
+      }
+    }
+  }
+  if (!targetNum || targetNum < 1 || targetNum > 100) return null;
+
+  const spec = getDetailedProjectSpec(targetNum);
+  return {
+    title: `Project #${spec.projectNumber}: ${spec.name}`,
+    answer: `${spec.realWorldScenario} Domain: **${spec.domain}**.`,
+    steps: [
+      `**Core Skill Focus:** ${spec.coreLearning}`,
+      `**Key Deliverable You Ship:** ${spec.keyDeliverable}`,
+      `**Tech Stack:** ${spec.techStack.join(" · ")}`,
+    ],
+    followUps: [
+      "How do I start Day 1?",
+      "How do I submit today's Workspace task?",
+    ],
+    actions: [
+      { label: "Open My Role Workspace", href: "/workspace" },
+      { label: "View 100-Project Roadmap", href: "/workspace?tab=roadmap" },
+    ],
+    mode: "smart_local",
+  };
+}
+
+function findRoleGuideAnswer(q: string): HelpReply | null {
+  const roleMatchers: Array<[RoleId, RegExp]> = [
+    ["ba", /\bbusiness analyst\b/i],
+    ["po", /\bproduct owner\b/i],
+    ["ui_ux", /\bui\/ux\b|\bux designer\b|\bwireframe\b/i],
+    ["designer", /\bsolution designer\b|\bapi contract\b/i],
+    ["scrum_master", /\bscrum master\b/i],
+    ["data_eng", /\bdata engineer\b|\bdatabase engineer\b/i],
+    ["backend", /\bbackend\b|\bbackend developer\b/i],
+    ["frontend", /\bfrontend\b|\bfrontend developer\b/i],
+    ["security", /\bappsec\b|\bsecurity engineer\b/i],
+    ["manual_qa", /\bmanual qa\b/i],
+    ["auto_qa", /\bautomation qa\b|\bqa engineer\b/i],
+    ["test_lead", /\bqa lead\b|\btest lead\b/i],
+    ["devops", /\bdevops\b|\bci\/cd\b/i],
+    ["prod_ops", /\bsre\b|\bsite reliability\b|\bproduction sre\b|\bprod ops\b/i],
+  ];
+
+  const isRoleQuestion =
+    /\b(what does|responsibilities|interview|skills|career|job|role|work|do|become)\b/i.test(q);
+  if (!isRoleQuestion) return null;
+
+  for (const [roleId, rx] of roleMatchers) {
+    if (rx.test(q)) {
+      const def = ROLE_CATALOG[roleId];
+      const guide = ROLE_CAREER_GUIDES[roleId];
+      if (!def || !guide) continue;
+      return {
+        title: `${def.name} — Role Guide & Interview Prep`,
+        answer: `${guide.headline} (${guide.careerPaths}).`,
+        steps: [
+          `**Day-to-Day Work:** ${guide.dayToDay[0]}`,
+          `**Must-Learn Skills:** ${guide.mustLearnSkills.slice(0, 3).join(", ")}`,
+          `**Top Interview Question:** "${guide.interviewFocus[0]}"`,
+        ],
+        followUps: [
+          "How do all 14 company roles connect?",
+          "Show me Backend or SQL interview examples",
+        ],
+        actions: [
+          { label: `Study ${def.shortLabel} Track`, href: guide.learnHref },
+          { label: "See 14-Role Delivery Flow", href: "/flow" },
+        ],
+        mode: "smart_local",
+      };
+    }
+  }
+  return null;
+}
+
+function findTrackAnswer(q: string): HelpReply | null {
+  const asksTrack = /\b(track|course|module|syllabus|visual|learn)\b/i.test(q);
+  if (!asksTrack) return null;
+  for (const t of VISUAL_TRACK_CATALOG) {
+    if (
+      q.includes(t.id.replace("_", " ")) ||
+      q.includes(t.name.toLowerCase()) ||
+      (t.id === "sql" && /\bsql\b/i.test(q)) ||
+      (t.id === "sysdesign" && /\bsystem design\b/i.test(q)) ||
+      (t.id === "llm" && /\b(ai|llm|rag)\b/i.test(q))
+    ) {
+      return {
+        title: `${t.name} (${t.lessonCount} Interactive Visual Lessons)`,
+        answer: t.tagline,
+        steps: [
+          `Contains **${t.moduleCount} structured modules** (${t.lessonCount} step-by-step animated lessons).`,
+          t.id === "sql"
+            ? "Track 1 (SQL & Databases) is **100% FREE** from Day 1 — tap Browse Topics inside Visual Learning Hub."
+            : "Included in **RoleLoop Pro (₹199/mo)** and all active Campus Licenses.",
+        ],
+        actions: [
+          { label: `Open ${t.name}`, href: `/learn?track=${t.id}` },
+          { label: "Practice in Playground", href: "/playground" },
+        ],
+        mode: "smart_local",
+      };
+    }
+  }
+  return null;
 }
 
 interface HelpKnowledgeEntry {
@@ -817,6 +1125,31 @@ export function checkAllMessages(
     true
   );
 
+  // Score coding/CS tutor topics using exact messageProbability + phrase boosts
+  for (const tutor of CODING_TUTOR_TOPICS) {
+    let prob = messageProbability(combinedTokens, tutor.keywords, true);
+    for (const phrase of tutor.phrases) {
+      if (q.includes(phrase)) {
+        prob += 50;
+      }
+    }
+    if (prob > 0) {
+      candidates.push({
+        id: tutor.id,
+        probability: prob,
+        reply: {
+          title: tutor.title,
+          answer: tutor.answer,
+          steps: tutor.steps,
+          codeExample: tutor.codeExample,
+          followUps: tutor.followUps,
+          actions: tutor.actions,
+          mode: "smart_local",
+        },
+      });
+    }
+  }
+
   // Score every RoleLoop product/navigation guide using probability + exact phrase boosts
   for (const entry of HELP_KNOWLEDGE_BASE) {
     const recognised = Array.from(
@@ -852,8 +1185,26 @@ export function checkAllMessages(
   const bestMatch = candidates[0];
 
   if (bestMatch && bestMatch.probability >= 1) {
+    // Allow explicit specific project / role / track queries to enrich generic matches cleanly
+    const specificProject = findProjectAnswer(q, ctx);
+    if (specificProject && bestMatch.probability < 55) {
+      return specificProject;
+    }
+    const specificRole = findRoleGuideAnswer(q);
+    if (specificRole && bestMatch.probability < 55) {
+      return specificRole;
+    }
     return bestMatch.reply;
   }
+
+  const projectReply = findProjectAnswer(q, ctx);
+  if (projectReply) return projectReply;
+
+  const roleReply = findRoleGuideAnswer(q);
+  if (roleReply) return roleReply;
+
+  const trackReply = findTrackAnswer(q);
+  if (trackReply) return trackReply;
 
   // Fallback to Plain-English tech term glossary lookup
   const glossaryHit = PLAIN_ENGLISH_GLOSSARY.find(
@@ -869,10 +1220,11 @@ export function checkAllMessages(
   if (glossaryHit) {
     return {
       title: `What is "${glossaryHit.term}"?`,
+      answer: glossaryHit.simpleMeaning,
       steps: [
-        glossaryHit.simpleMeaning,
-        `Everyday example: ${glossaryHit.everydayExample}`,
+        `**Everyday Example:** ${glossaryHit.everydayExample}`,
       ],
+      followUps: ["Show me SQL or code examples", "How does this apply in Day 1?"],
       actions: [
         { label: "Watch Visual Lessons", href: "/learn" },
         { label: "Back to Workspace", href: "/workspace" },
@@ -883,10 +1235,16 @@ export function checkAllMessages(
 
   return {
     title: `Need More Help on ${pageName}?`,
+    answer: `I couldn't find an exact built-in topic matching "${rawQuery.trim().slice(0, 48)}" yet, but I can explain any RoleLoop feature, role, project, SQL query, Java/Python algorithm, or placement question.`,
     steps: [
-      `Sorry I couldn't understand "${rawQuery.trim().slice(0, 40)}".`,
-      "Try asking about: Day 1 start, Topics, Run Unit Tests, Super Hint, Day 2 unlock, 14 Roles, Qualifier Test, or ₹199 Pro.",
-      "Or tap 'Message Support Team' below and we'll reply directly.",
+      "• **RoleLoop Help:** Ask about Day 1 setup, Topics, Super Hint, Qualifier Test, Verified Portfolio, or ₹199 Pro.",
+      "• **Coding & CS:** Ask about `Binary Search`, `Two Sum`, `SQL JOIN`, `B-Tree Index`, `Recursion`, `React Hooks`, or `JWT Security`.",
+      "• **Projects & Roles:** Ask e.g. `'What is Project 2?'` or `'What does a Backend Developer do?'`.",
+    ],
+    followUps: [
+      "Explain Binary Search with code",
+      "What does a Backend Developer do?",
+      "Explain SQL Joins & 2nd highest salary",
     ],
     actions: [
       { label: "Show me Day 1 steps", suggestQuery: "How do I start Day 1?" },

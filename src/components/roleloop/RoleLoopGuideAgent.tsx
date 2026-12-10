@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Bot,
   Check,
+  Code2,
   Copy,
   GripHorizontal,
   History,
@@ -45,6 +46,37 @@ interface FloatingPos {
 
 const DEFAULT_POS: FloatingPos = { right: 16, bottom: 16 };
 const THREADS_STORAGE_KEY = "roleloop_guide_threads_v1";
+
+const AI_STARTER_PROMPTS = [
+  { label: "Explain Binary Search + code", query: "Explain Binary Search with code and complexity" },
+  { label: "2nd Highest Salary SQL", query: "How to find second highest salary in SQL?" },
+  { label: "Explain Project #1 or #2", query: "Explain Project 1 ShopFast Commerce architecture" },
+  { label: "How to pass Code Audit?", query: "How do I pass the Code Audit and CI Gate?" },
+];
+
+function renderRichText(text: string): React.ReactNode {
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-[var(--paper-2)] border border-[var(--line-mid)] px-1 py-0.5 font-mono text-[10.5px] font-bold text-[var(--ink)]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-extrabold text-[var(--ink)]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 function createWelcomeThread(pathname: string, userContext?: HelpUserContext): ChatThread {
   return {
@@ -99,6 +131,7 @@ export function RoleLoopGuideAgent({
   }, [threads, activeThreadId]);
 
   const turns = activeThread?.turns ?? [];
+  const hasLiveAi = turns.some((t) => t.reply.mode === "llm");
 
   useEffect(() => {
     try {
@@ -328,8 +361,14 @@ export function RoleLoopGuideAgent({
               <div className="min-w-0">
                 <p className="text-xs font-black leading-tight truncate flex items-center gap-1.5">
                   <span>{showThreads ? "Past Chats" : "RoleLoop AI Copilot"}</span>
-                  <span className="rounded-full bg-[var(--mint)]/45 border border-[var(--ink)]/40 px-1.5 py-0.5 text-[9px] font-mono font-bold text-[var(--ink)]">
-                    Free
+                  <span
+                    className={`rounded-full border px-1.5 py-0.5 text-[9px] font-mono font-bold ${
+                      hasLiveAi
+                        ? "bg-emerald-500/20 border-emerald-600/50 text-emerald-800 dark:text-emerald-300"
+                        : "bg-[var(--mint)]/45 border-[var(--ink)]/40 text-[var(--ink)]"
+                    }`}
+                  >
+                    {hasLiveAi ? "Live AI" : "Smart AI · Free"}
                   </span>
                 </p>
                 <p className="text-[10px] font-semibold text-[var(--ink-3)] truncate">
@@ -476,73 +515,163 @@ export function RoleLoopGuideAgent({
                       <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
                         <Bot className="h-3.5 w-3.5" />
                       </span>
-                      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2 shadow-[var(--sh-sm)]">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-xs font-extrabold text-[var(--ink)]">
-                            {turn.reply.title}
-                          </p>
-                          <button
-                            type="button"
-                            aria-label="Copy answer"
-                            onClick={() => {
-                              const fullText = `${turn.reply.title}\n${turn.reply.steps.join("\n")}`;
-                              navigator.clipboard?.writeText(fullText).catch(() => {});
-                              setCopiedId(turn.id);
-                              window.setTimeout(() => setCopiedId(null), 1500);
-                            }}
-                            className="shrink-0 rounded-md p-1 text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
-                          >
-                            {copiedId === turn.id ? (
-                              <Check className="h-3 w-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                          </button>
-                        </div>
-                        <ul className="space-y-1 text-[11.5px] font-medium text-[var(--ink-2)] leading-relaxed">
-                          {turn.reply.steps.map((st) => (
-                            <li key={st}>{st}</li>
-                          ))}
-                        </ul>
-                        {turn.reply.actions && turn.reply.actions.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {turn.reply.actions.map((act) =>
-                              act.href ? (
-                                <Link
-                                  key={act.label}
-                                  href={act.href}
-                                  prefetch={false}
-                                  onClick={() => setOpen(false)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1 text-[10.5px] font-extrabold text-[#111] no-underline hover:opacity-90"
-                                >
-                                  <span>{act.label}</span>
-                                  <ArrowRight className="h-3 w-3 shrink-0" />
-                                </Link>
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="rounded-2xl rounded-tl-sm border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2.5 shadow-[var(--sh-sm)]">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs font-extrabold text-[var(--ink)] leading-snug">
+                              {turn.reply.title}
+                            </p>
+                            <button
+                              type="button"
+                              aria-label="Copy answer"
+                              onClick={() => {
+                                const codePart = turn.reply.codeExample
+                                  ? `\n\n\`\`\`${turn.reply.codeExample.language}\n${turn.reply.codeExample.code}\n\`\`\``
+                                  : "";
+                                const answerPart = turn.reply.answer ? `\n${turn.reply.answer}` : "";
+                                const fullText = `${turn.reply.title}${answerPart}\n${turn.reply.steps.join("\n")}${codePart}`;
+                                navigator.clipboard?.writeText(fullText).catch(() => {});
+                                setCopiedId(turn.id);
+                                window.setTimeout(() => setCopiedId(null), 1500);
+                              }}
+                              className="shrink-0 rounded-md p-1 text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
+                            >
+                              {copiedId === turn.id ? (
+                                <Check className="h-3 w-3 text-emerald-600" />
                               ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
+
+                          {turn.reply.answer && (
+                            <p className="text-[11.5px] font-medium text-[var(--ink)] leading-relaxed whitespace-pre-line">
+                              {renderRichText(turn.reply.answer)}
+                            </p>
+                          )}
+
+                          {turn.reply.codeExample && (
+                            <div className="rounded-xl border border-[var(--ink)]/30 bg-[#14171f] text-[#f3f4f6] overflow-hidden">
+                              <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-white/10 bg-[#1c212c]">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+                                  <Code2 className="h-3 w-3" />
+                                  {turn.reply.codeExample.language}
+                                </span>
                                 <button
-                                  key={act.label}
                                   type="button"
+                                  aria-label="Copy code snippet"
                                   onClick={() => {
-                                    if (act.suggestQuery) {
-                                      void askQuestion(act.suggestQuery);
-                                      return;
-                                    }
-                                    setOpen(false);
-                                    if (act.action === "open_support") onOpenSupport();
-                                    else if (act.action === "open_pricing") onOpenPricing();
+                                    navigator.clipboard
+                                      ?.writeText(turn.reply.codeExample?.code ?? "")
+                                      .catch(() => {});
+                                    setCopiedId(`code-${turn.id}`);
+                                    window.setTimeout(() => setCopiedId(null), 1500);
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111]"
+                                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono text-gray-300 hover:bg-white/10 hover:text-white cursor-pointer"
                                 >
-                                  {act.label}
+                                  {copiedId === `code-${turn.id}` ? (
+                                    <>
+                                      <Check className="h-3 w-3 text-emerald-400" />
+                                      <span>Copied</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3 w-3" />
+                                      <span>Copy</span>
+                                    </>
+                                  )}
                                 </button>
-                              )
-                            )}
+                              </div>
+                              <pre className="p-2.5 text-[10.5px] font-mono leading-relaxed overflow-x-auto select-text">
+                                <code>{turn.reply.codeExample.code}</code>
+                              </pre>
+                            </div>
+                          )}
+
+                          {turn.reply.steps.length > 0 && (
+                            <ul className="space-y-1 text-[11.5px] font-medium text-[var(--ink-2)] leading-relaxed">
+                              {turn.reply.steps.map((st) => (
+                                <li key={st}>{renderRichText(st)}</li>
+                              ))}
+                            </ul>
+                          )}
+
+                          {turn.reply.actions && turn.reply.actions.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {turn.reply.actions.map((act) =>
+                                act.href ? (
+                                  <Link
+                                    key={act.label}
+                                    href={act.href}
+                                    prefetch={false}
+                                    onClick={() => setOpen(false)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1 text-[10.5px] font-extrabold text-[#111] no-underline hover:opacity-90"
+                                  >
+                                    <span>{act.label}</span>
+                                    <ArrowRight className="h-3 w-3 shrink-0" />
+                                  </Link>
+                                ) : (
+                                  <button
+                                    key={act.label}
+                                    type="button"
+                                    onClick={() => {
+                                      if (act.suggestQuery) {
+                                        void askQuestion(act.suggestQuery);
+                                        return;
+                                      }
+                                      setOpen(false);
+                                      if (act.action === "open_support") onOpenSupport();
+                                      else if (act.action === "open_pricing") onOpenPricing();
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111]"
+                                  >
+                                    {act.label}
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {turn.reply.followUps && turn.reply.followUps.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pl-0.5">
+                            {turn.reply.followUps.map((q) => (
+                              <button
+                                key={q}
+                                type="button"
+                                disabled={thinking}
+                                onClick={() => void askQuestion(q)}
+                                className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] transition-colors cursor-pointer disabled:opacity-60 text-left"
+                              >
+                                {q}
+                              </button>
+                            ))}
                           </div>
                         )}
                       </div>
                     </div>
                   </div>
                 ))}
+
+                {turns.length === 1 && !thinking && (
+                  <div className="rounded-xl border border-dashed border-[var(--line-mid)] bg-[var(--surface)]/75 p-2.5 space-y-2">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                      Try asking AI Copilot
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {AI_STARTER_PROMPTS.map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => void askQuestion(item.query)}
+                          className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 text-left text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] transition-colors cursor-pointer"
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {thinking && (
                   <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-2)]">

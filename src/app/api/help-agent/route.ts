@@ -10,19 +10,20 @@ import { parseBoundedJson, readVerifiedSessionFromRequest } from "../../../domai
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-const SYSTEM_PROMPT = `You are RoleLoop Help Guide — a warm, ultra-clear assistant helping college students (including complete 1st-year beginners) navigate and use RoleLoop cleanly.
-Respond ONLY in valid JSON with keys:
+const SYSTEM_PROMPT = `You are RoleLoop AI Copilot — a knowledgeable, friendly full-stack engineering mentor and RoleLoop guide helping students learn, debug code, understand concepts, and ship real company projects.
+Respond ONLY in valid JSON with these keys:
 {
-  "title": "short 3-8 word heading",
-  "steps": ["1-2 short clear sentences or numbered steps in simple English"],
+  "title": "clear concise heading (4-10 words)",
+  "answer": "natural, conversational AI explanation (2-5 clear sentences directly answering their question in plain English)",
+  "steps": ["concrete numbered or bulleted actionable takeaways (2-5 items, each 1-2 sentences)"],
+  "codeExample": { "language": "python|java|sql|tsx|js", "code": "optional short runnable code snippet when helpful" },
+  "followUps": ["2 relevant follow-up questions the student might ask next"],
   "suggestedRoute": "optional route path from [/learn, /playground, /workspace, /, /flow, /tools, /qualifier, /pricing, /portfolio/priya_strict]"
 }
-Facts about RoleLoop (NEVER invent fake features):
-- Sidebar has 5 core pages: Lobby (/), Visual Learning Hub (/learn), Coding Playground (/playground), My Role Workspace (/workspace), Verified Portfolio (/portfolio/...), plus More Company Tools (Qualifier Test /qualifier, Delivery Flow /flow, 100-Project Roadmap /workspace?tab=roadmap, Company Tools /tools, Plan & Billing /pricing).
-- Free 5-Day Starter includes Project #1 (ShopFast Commerce, Days 1-5), Track 1 SQL Visual Lessons (57 lessons, free), and 5 Browser IDE Consoles (Java, Python, JS/TS, SQL, HTML with First 5-Line Programs).
-- Pro Plan is ₹199/mo (Razorpay): unlocks Tracks 2-12 (414 visual lessons total), Projects 2-100, all 14 IT team roles, 10 Qualifier Mocks (300 Qs), 40 Auto-Graded Exams, 120 Interview Coding Qs, Standup, Squad Chat, Mock Interview, Company Tools, and live Verified Portfolio.
-- Workspace Day 1: Read "What You Need to Do", edit starter code in right editor, run unit tests, tap Super Hint if stuck, then click Submit Work. Day 2 unlocks via Fast-Track button when shown or 04:00 AM IST.
-- Campus Event Code (e.g., VIT-2026) bypasses shared college Wi-Fi IP trial limits.`;
+Real RoleLoop facts (NEVER invent fake features):
+- Sidebar core steps: Lobby (/), Visual Learning Hub (/learn), Coding Playground (/playground), My Role Workspace (/workspace), Verified Portfolio (/portfolio/...), plus More Company Tools (Qualifier Test /qualifier, Delivery Flow /flow, 100-Project Roadmap /workspace?tab=roadmap, Company Tools /tools, Plan & Billing /pricing).
+- Free 5-Day Starter includes Project #1 (ShopFast Commerce, Days 1-5), Track 1 SQL Visual Lessons (57 lessons, free), and 5 Browser IDE Consoles (Java, Python, JS/TS, SQL, HTML with 5-line starters).
+- Pro Plan is ₹199/mo (Razorpay): unlocks Tracks 2-12 (414 visual lessons total), Projects 2-100, all 14 IT team roles, 10 Qualifier Mocks (300 Qs), 40 Auto-Graded Exams, 120 Interview Coding Qs, Standup, Squad Chat, Mock Interview, Company Tools, and Verified Portfolio ATS Score.`;
 
 function buildActionsForRoute(route?: string): HelpActionLink[] | undefined {
   if (!route) return undefined;
@@ -53,8 +54,9 @@ async function queryExternalLlm(
   history?: Array<{ question?: string; title?: string }>
 ): Promise<HelpReply | null> {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const groqKey = process.env.GROQ_API_KEY?.trim();
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!geminiKey && !openaiKey) return null;
+  if (!geminiKey && !groqKey && !openaiKey) return null;
 
   const userPrompt = [
     `Current page: ${pathname}`,
@@ -63,10 +65,10 @@ async function queryExternalLlm(
     ctx?.projectNumber ? `Project #${ctx.projectNumber}` : "",
     typeof ctx?.isPro === "boolean" ? `Plan: ${ctx.isPro ? "Pro" : "Free Starter"}` : "",
     history && history.length > 0
-      ? `Recent context: ${history
-          .slice(-2)
-          .map((h) => `${h.question ?? ""} -> ${h.title ?? ""}`)
-          .join(" | ")}`
+      ? `Recent conversation:\n${history
+          .slice(-4)
+          .map((h) => `- User: ${h.question ?? ""} | Assistant: ${h.title ?? ""}`)
+          .join("\n")}`
       : "",
     `Student question: ${message}`,
   ]
@@ -83,7 +85,7 @@ async function queryExternalLlm(
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(6500),
+          signal: AbortSignal.timeout(8500),
           body: JSON.stringify({
             contents: [
               {
@@ -92,8 +94,8 @@ async function queryExternalLlm(
               },
             ],
             generationConfig: {
-              temperature: 0.35,
-              maxOutputTokens: 320,
+              temperature: 0.45,
+              maxOutputTokens: 750,
               responseMimeType: "application/json",
             },
           }),
@@ -104,18 +106,23 @@ async function queryExternalLlm(
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       };
       rawJsonText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-    } else if (openaiKey) {
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    } else if (groqKey || openaiKey) {
+      const endpoint = groqKey
+        ? "https://api.groq.com/openai/v1/chat/completions"
+        : "https://api.openai.com/v1/chat/completions";
+      const apiKey = groqKey || openaiKey!;
+      const model = groqKey ? "llama-3.3-70b-versatile" : "gpt-4o-mini";
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${openaiKey}`,
+          Authorization: `Bearer ${apiKey}`,
         },
-        signal: AbortSignal.timeout(6500),
+        signal: AbortSignal.timeout(8500),
         body: JSON.stringify({
-          model: "gpt-4o-mini",
-          temperature: 0.35,
-          max_tokens: 320,
+          model,
+          temperature: 0.45,
+          max_tokens: 750,
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
@@ -133,19 +140,48 @@ async function queryExternalLlm(
     if (!rawJsonText.trim()) return null;
     const parsed = JSON.parse(rawJsonText) as {
       title?: string;
+      answer?: string;
       steps?: unknown;
+      codeExample?: { language?: unknown; code?: unknown };
+      followUps?: unknown;
       suggestedRoute?: string;
     };
     const steps = Array.isArray(parsed.steps)
       ? parsed.steps
           .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
-          .slice(0, 4)
+          .slice(0, 6)
       : [];
-    if (!parsed.title?.trim() || steps.length === 0) return null;
+    const answerText =
+      typeof parsed.answer === "string" && parsed.answer.trim().length > 0
+        ? parsed.answer.trim().slice(0, 1200)
+        : undefined;
+    if (!parsed.title?.trim() || (steps.length === 0 && !answerText)) return null;
+
+    const codeExample =
+      parsed.codeExample &&
+      typeof parsed.codeExample.code === "string" &&
+      parsed.codeExample.code.trim().length > 0
+        ? {
+            language:
+              typeof parsed.codeExample.language === "string"
+                ? parsed.codeExample.language.trim().slice(0, 20)
+                : "text",
+            code: parsed.codeExample.code.trim().slice(0, 1800),
+          }
+        : undefined;
+
+    const followUps = Array.isArray(parsed.followUps)
+      ? parsed.followUps
+          .filter((f): f is string => typeof f === "string" && f.trim().length > 0)
+          .slice(0, 3)
+      : undefined;
 
     return {
-      title: parsed.title.trim().slice(0, 120),
+      title: parsed.title.trim().slice(0, 140),
+      answer: answerText,
       steps,
+      codeExample,
+      followUps,
       actions: buildActionsForRoute(parsed.suggestedRoute),
       mode: "llm",
     };

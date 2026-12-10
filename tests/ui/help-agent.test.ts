@@ -124,4 +124,25 @@ describe("RoleLoop conversational Help Agent engine & API", () => {
     expect(data.reply?.title).toContain("Aarav");
     expect(data.reply?.mode).toBe("smart_local");
   });
+
+  it("answers coding interview concepts, live projects, and roles with rich answers, code snippets, and followUps", () => {
+    const bsearch = answerHelpQuestion("Explain binary search with code", "/playground");
+    expect(bsearch.answer).toBeTruthy();
+    expect(bsearch.codeExample?.code).toContain("binary_search");
+    expect(bsearch.followUps?.length).toBeGreaterThanOrEqual(2);
+
+    const sqlRank = answerHelpQuestion("How to find second highest salary in sql?", "/learn");
+    expect(sqlRank.codeExample?.language).toBe("sql");
+    expect(sqlRank.codeExample?.code).toContain("second_highest");
+
+    const proj2 = answerHelpQuestion("what is project 2 UPI PulseGuard?", "/projects");
+    expect(proj2.title).toContain("Project #2");
+    expect(proj2.answer).toBeTruthy();
+    expect(proj2.steps.join(" ")).toContain("paise");
+
+    const roleGuide = answerHelpQuestion("what does a backend developer do?", "/workspace");
+    expect(roleGuide.title).toContain("Backend Developer");
+    expect(roleGuide.answer).toBeTruthy();
+    expect(roleGuide.followUps?.length).toBeGreaterThanOrEqual(2);
+  });
 });

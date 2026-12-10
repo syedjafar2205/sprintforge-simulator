@@ -61,6 +61,11 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/" ||
     pathname === "/pricing" ||
     pathname === "/about" ||
+    pathname === "/tracks" ||
+    pathname.startsWith("/tracks/") ||
+    pathname === "/projects" ||
+    pathname === "/ai-projects" ||
+    pathname === "/mock-tests" ||
     pathname === "/contact" ||
     pathname === "/security" ||
     pathname === "/press" ||

@@ -1,15 +1,48 @@
 import type { MetadataRoute } from "next";
+import { VISUAL_TRACK_CATALOG } from "../domain/visual-syllabus/catalog";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl =
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.roleloop.in";
   const now = new Date();
+  const trackEntries: MetadataRoute.Sitemap = VISUAL_TRACK_CATALOG.map((track) => ({
+    url: `${baseUrl}/tracks/${track.id}`,
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 0.85,
+  }));
+
   return [
     {
       url: baseUrl,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 1,
+    },
+    {
+      url: `${baseUrl}/tracks`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    ...trackEntries,
+    {
+      url: `${baseUrl}/projects`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/ai-projects`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/mock-tests`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
     },
     {
       url: `${baseUrl}/pricing`,

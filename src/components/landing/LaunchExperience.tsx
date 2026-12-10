@@ -1538,6 +1538,26 @@ export function LaunchExperience({
                       </button>
                     </li>
                   ))}
+                  <li>
+                    <Link href="/tracks" className="hover:text-[var(--ink)] hover:underline">
+                      All 12 Visual Courses
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/ai-projects" className="hover:text-[var(--ink)] hover:underline">
+                      10 AI Live Labs
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/projects" className="hover:text-[var(--ink)] hover:underline">
+                      110 Real Projects
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/mock-tests" className="hover:text-[var(--ink)] hover:underline">
+                      Placement Mock Tests
+                    </Link>
+                  </li>
                 </ul>
               </div>
 

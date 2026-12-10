@@ -90,6 +90,11 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     ["/press", "Press"],
     ["/help", "Help Center"],
     ["/contact", "Get in touch with the RoleLoop team"],
+    ["/tracks", "12 Visual Courses"],
+    ["/tracks/sql", "SQL & Databases — Interactive Visual Syllabus"],
+    ["/projects", "100 Core Projects + 10 AI Live Labs"],
+    ["/ai-projects", "10 Real-World AI Engineering Labs"],
+    ["/mock-tests", "Practice Real MNC Placement Aptitude & Coding Tests"],
   ] as const) {
     await page.goto(route);
     await expect(page.locator("body")).toContainText(expectedHeading);

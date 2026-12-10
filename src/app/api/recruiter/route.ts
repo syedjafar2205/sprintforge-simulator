@@ -4,12 +4,13 @@ import {
   sendRoleLoopEmail,
 } from "../../../domain/email";
 import {
-  checkRateLimit,
+  extractClientIpAddress,
   isValidEmailAddress,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   createInterviewRequest,
   flushPendingPgWrites,
@@ -80,12 +81,11 @@ export async function PATCH(request: Request) {
 
 export async function POST(request: Request) {
   await hydrateStoreFromPostgres();
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "recruiter";
-  if (!checkRateLimit(`recruiter:${ip}`, 20, 60_000)) {
+  const ip = extractClientIpAddress(request) ?? "recruiter";
+  if (!(await checkDistributedRateLimit(`recruiter:${ip}`, 20, 60_000))) {
     return NextResponse.json(
       { error: "Too many interview requests. Please wait a minute." },
-      { status: 429 }
+      { status: 429, headers: { "Cache-Control": "no-store" } }
     );
   }
 

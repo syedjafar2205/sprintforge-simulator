@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isEmailDeliveryConfigured, sendRoleLoopEmail } from "../../../domain/email";
-import { extractClientIpAddress } from "../../../domain/security";
+import { extractClientIpAddress, parseBoundedJson } from "../../../domain/security";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 
 const ALLOWED_TOPICS = new Set([
@@ -21,7 +21,16 @@ export async function POST(req: NextRequest) {
         { status: 429 }
       );
     }
-    const body = await req.json();
+    const parsed = await parseBoundedJson<{
+      name?: string;
+      email?: string;
+      topic?: string;
+      message?: string;
+    }>(req, 16_384);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
     const name = String(body?.name ?? "").trim();
     const email = String(body?.email ?? "").trim().toLowerCase();
     const topic = String(body?.topic ?? "").trim();

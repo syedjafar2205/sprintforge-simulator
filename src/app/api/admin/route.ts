@@ -10,6 +10,7 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   approveInstituteApplication,
   createCommercialInstitution,
@@ -30,10 +31,12 @@ export async function GET(request: Request) {
   if (session?.type !== "superadmin") {
     return NextResponse.json(
       { error: "Super-Admin authorization required" },
-      { status: 401 }
+      { status: 401, headers: { "Cache-Control": "no-store" } }
     );
   }
-  return NextResponse.json(getSuperAdminOverview());
+  return NextResponse.json(getSuperAdminOverview(), {
+    headers: { "Cache-Control": "no-store" },
+  });
 }
 
 export async function POST(request: Request) {
@@ -42,7 +45,13 @@ export async function POST(request: Request) {
   if (session?.type !== "superadmin") {
     return NextResponse.json(
       { error: "Super-Admin authorization required" },
-      { status: 401 }
+      { status: 401, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  if (!(await checkDistributedRateLimit(`admin:${session.id}`, 60, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many admin actions. Please wait a minute." },
+      { status: 429, headers: { "Cache-Control": "no-store" } }
     );
   }
   try {

@@ -37,8 +37,23 @@ interface RazorpayWebhookPayload {
 }
 
 export async function POST(request: Request) {
+  const MAX_WEBHOOK_BYTES = 262_144;
+  const lenHeader = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(lenHeader) && lenHeader > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json(
+      { error: "Webhook payload too large" },
+      { status: 413 }
+    );
+  }
+
   const sig = request.headers.get("x-razorpay-signature");
   const rawBody = await request.text();
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json(
+      { error: "Webhook payload too large" },
+      { status: 413 }
+    );
+  }
 
   if (!verifyRazorpayWebhookSignature(rawBody, sig)) {
     return NextResponse.json(
@@ -117,9 +132,9 @@ export async function POST(request: Request) {
     });
     await flushPendingPgWrites();
     return NextResponse.json({ ok: true });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Webhook processing error" },
+      { error: "Webhook processing error" },
       { status: 400 }
     );
   }

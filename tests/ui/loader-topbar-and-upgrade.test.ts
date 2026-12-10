@@ -155,7 +155,10 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       path.join(root, "src/components/landing/LaunchExperience.tsx"),
       "utf8"
     );
-    expect(launchSrc).toContain("0. Learn Basics Visually");
+    expect(launchSrc).not.toContain("0. Learn Basics Visually");
+    expect(launchSrc).not.toContain("50s");
+    expect(launchSrc).toContain("Inside RoleLoop");
+    expect(launchSrc).toContain("/demo-walkthrough.mp4");
     expect(launchSrc).toContain("Zero coding experience needed for Day 1");
 
     const onboardingSrc = fs.readFileSync(
@@ -215,7 +218,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(flowDiagramSrc).toContain("displayedStages");
     expect(tourBtnSrc).toContain("btn-tour-blink");
     expect(workspaceSrc).toContain("Explore Other Roles");
-    expect(launchSrc).toContain("whitespace-pre-wrap");
+    expect(launchSrc).toContain("aspect-video");
+    expect(launchSrc).toContain("max-h-[62dvh]");
     expect(launchSrc).not.toContain("Try Interactive Demo");
     expect(launchSrc).not.toContain("Demo Password");
     expect(launchSrc).not.toContain("Authentication Required");

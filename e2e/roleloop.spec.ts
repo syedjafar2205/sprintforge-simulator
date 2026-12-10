@@ -35,13 +35,22 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).toContainText("Sample Student Portfolio");
   await page.keyboard.press("Escape");
 
-  await expect(page.getByRole("tab", { name: /0\. Learn Basics Visually/i })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /0\. Learn Basics Visually/i })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(/50s Live Tour|Watch 50s Demo/i);
   await expect(page.locator("body")).toContainText("Zero coding experience needed for Day 1");
+  await expect(page.locator("body")).toContainText("Inside RoleLoop");
   await expect(page.locator("body")).not.toContainText(/Anti-Paste Guard|Anti-paste verified/i);
-  await page.getByRole("tab", { name: /2\. Code Audit & CI Gate/i }).click();
-  await expect(page.locator("body")).toContainText("Security Grade: A");
-  await page.getByRole("tab", { name: /3\. AI Live Lab \(RAG\)/i }).click();
-  await expect(page.locator("body")).toContainText("GROUNDED [DOC-101]");
+  const heroVideo = page.locator('#showcase video[src="/demo-walkthrough.mp4"]');
+  await expect(heroVideo).toBeVisible();
+  await page.getByRole("button", { name: /Open full-screen walkthrough video/i }).click();
+  const demoDialog = page.getByRole("dialog", { name: /Inside RoleLoop Full-Screen Product Tour/i });
+  await expect(demoDialog).toBeVisible();
+  await page.getByRole("button", { name: /Close demo video/i }).click();
+  await expect(demoDialog).toHaveCount(0);
+  const demoVidRes = await page.request.get("/demo-walkthrough.mp4");
+  expect(demoVidRes.status()).toBe(200);
+  const demoPosterRes = await page.request.get("/demo-poster.jpg");
+  expect(demoPosterRes.status()).toBe(200);
 
   await page.locator("header").getByRole("button", { name: /^Pricing$/i }).click();
   const pricingDialog = page.getByRole("dialog", { name: /RoleLoop Pricing Plans/i });
@@ -54,12 +63,24 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.getByRole("button", { name: /Close pricing popup/i }).click();
   await expect(pricingDialog).toHaveCount(0);
 
-  // Mobile Launch Page (375px) fits with zero horizontal overflow
-  await page.setViewportSize({ width: 375, height: 812 });
-  const landingOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
-  );
-  expect(landingOverflow).toBe(false);
+  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024) fit cleanly with zero overflow & bounded video
+  for (const vp of [
+    { width: 360, height: 800 },
+    { width: 375, height: 812 },
+    { width: 844, height: 390 },
+    { width: 768, height: 1024 },
+  ]) {
+    await page.setViewportSize(vp);
+    const landingOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(landingOverflow).toBe(false);
+    const vBox = await heroVideo.boundingBox();
+    expect(vBox).not.toBeNull();
+    expect(vBox!.width).toBeGreaterThan(260);
+    expect(vBox!.width).toBeLessThanOrEqual(vp.width);
+    expect(vBox!.height).toBeLessThanOrEqual(vp.height * 0.72);
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto("/pricing");

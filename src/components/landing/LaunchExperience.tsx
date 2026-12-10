@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
   ArrowRight,
   Award,
   BookOpen,
@@ -13,16 +12,15 @@ import {
   Code2,
   Cpu,
   Database,
-  FileCode2,
   GitBranch,
   GraduationCap,
   Layers,
   Lock,
+  Maximize2,
   Menu,
   Play,
   ShieldCheck,
   Sparkles,
-  Terminal,
   Users,
   Wrench,
   X,
@@ -41,102 +39,6 @@ interface LaunchExperienceProps {
   onOpenPricing: () => void;
   sessionNotice?: "login_required" | "session_expired" | null;
 }
-
-const SHOWCASE_TABS = [
-  {
-    id: "basics",
-    label: "0. Learn Basics Visually",
-    badge: "Visual Track 1 · Free Day 1",
-    filePath: "visual-hub/lesson-01-tables.sql",
-    hintTitle: "Visual Lesson 1 · Watch Every Step Animate",
-    hintPrompt:
-      "Learn with animated diagrams and simple analogies first—zero coding background needed to start.",
-    chips: ["@lesson-01.sql", "@5-min-practice"],
-    codeLines: [
-      { n: 1, text: "-- A database table works like a neat spreadsheet", highlight: true },
-      { n: 2, text: "SELECT title, price FROM books" },
-      { n: 3, text: "WHERE price <= 200;" },
-      { n: 4, text: "-- Matching rows light up step-by-step on mobile!", highlight: true },
-    ],
-    checks: [
-      { label: "Animated Visual Trace", result: "Watch every row & arrow move", pass: true },
-      { label: "Plain-English Guide", result: "Zero confusing tech jargon", pass: true },
-      { label: "Track 1 Included Free", result: "57 Visual Lessons unlocked Day 1", pass: true },
-    ],
-  },
-  {
-    id: "api",
-    label: "1. Fix API Stock Guard",
-    badge: "RL-104 · Backend Developer",
-    filePath: "src/routes/checkout.ts",
-    hintTitle: "Super Hint · Edge Guard Verification",
-    hintPrompt:
-      "Reject zero, negative, or non-integer item quantities with HTTP 400 before reserving stock.",
-    chips: ["@spec.md", "@checkout.ts"],
-    codeLines: [
-      { n: 1, text: "export async function reserveStock(sku: string, qty: number) {" },
-      { n: 2, text: "  if (!Number.isInteger(qty) || qty <= 0) {", highlight: true },
-      { n: 3, text: '    return { status: 400, error: "Quantity must be >= 1" };', highlight: true },
-      { n: 4, text: "  }" },
-      { n: 5, text: "  const updated = await db.decrementAvailable(sku, qty);" },
-      { n: 6, text: '  if (!updated) return { status: 409, error: "Out of stock" };' },
-      { n: 7, text: "  return { status: 200, ok: true, reserved: qty };" },
-      { n: 8, text: "}" },
-    ],
-    checks: [
-      { label: "Happy Path · qty = 2", result: "200 OK · Stock decremented", pass: true },
-      { label: "Negative Edge · qty = 0", result: "400 Safe Reject · Protected", pass: true },
-      { label: "Boundary Edge · qty = -3", result: "400 Safe Reject · No DB write", pass: true },
-    ],
-  },
-  {
-    id: "audit",
-    label: "2. Code Audit & CI Gate",
-    badge: "Automated Security & Coverage",
-    filePath: "audit/ci-report.json",
-    hintTitle: "Code Audit & CI Gate Summary",
-    hintPrompt:
-      "Every pull request passes automated security checks, boundary tests, and maintainability rules before merging.",
-    chips: ["@ci-gate.yml", "@audit.json"],
-    codeLines: [
-      { n: 1, text: "✓ Security Grade: A  (Input & auth guards clean)" },
-      { n: 2, text: "✓ Reliability Grade: A  (Unhandled exceptions: 0)" },
-      { n: 3, text: "✓ Unit + Edge Tests: Verified in browser runner", highlight: true },
-      { n: 4, text: "✓ Quality Gate: Code audit checks passed" },
-      { n: 5, text: "✓ Deliverables: Sprint specs & audit trail saved", highlight: true },
-      { n: 6, text: "✓ Recruiter Portfolio: Signed proof ready" },
-    ],
-    checks: [
-      { label: "Security Audit", result: "Pass · Clean input boundaries", pass: true },
-      { label: "Browser Unit Tests", result: "All test cases passing", pass: true },
-      { label: "Portfolio Sync", result: "Verified proof exported", pass: true },
-    ],
-  },
-  {
-    id: "ai_live",
-    label: "3. AI Live Lab (RAG)",
-    badge: "AI-101 · Zero-Cost Real-Time",
-    filePath: "ai_lab/supportai_ai-101.ts",
-    hintTitle: "Live Grounding & Citation Check",
-    hintPrompt:
-      "Rank verified policy chunks in real time and return honest abstention when similarity falls below threshold.",
-    chips: ["@ai-101.ts", "@live-rag-eval"],
-    codeLines: [
-      { n: 1, text: "export function evaluateRagMatch(query: string, threshold = 0.4) {" },
-      { n: 2, text: "  const score = rankPolicyChunks(query);", highlight: true },
-      { n: 3, text: "  if (score < threshold) {", highlight: true },
-      { n: 4, text: '    return { status: "ABSTAIN", error: "No grounded source" };' },
-      { n: 5, text: "  }" },
-      { n: 6, text: '  return { status: "GROUNDED", score, cite: "DOC-101" };' },
-      { n: 7, text: "}" },
-    ],
-    checks: [
-      { label: "Verified Policy Match", result: "GROUNDED [DOC-101] · 2ms", pass: true },
-      { label: "Unknown Policy Query", result: "ABSTAINED · Hallucination Blocked", pass: true },
-      { label: "Browser Runtime Cost", result: "₹0 · No External API Key", pass: true },
-    ],
-  },
-] as const;
 
 const TRACK_PREVIEWS = [
   {
@@ -236,8 +138,7 @@ export function LaunchExperience({
 }: LaunchExperienceProps) {
   const [openMenu, setOpenMenu] = useState<"platform" | "resources" | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeShowcaseId, setActiveShowcaseId] =
-    useState<(typeof SHOWCASE_TABS)[number]["id"]>("basics");
+  const [demoVideoOpen, setDemoVideoOpen] = useState(false);
   const [activeTrackId, setActiveTrackId] =
     useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
   const [activeRolePillId, setActiveRolePillId] =
@@ -254,6 +155,7 @@ export function LaunchExperience({
       if (e.key === "Escape") {
         setOpenMenu(null);
         setMobileMenuOpen(false);
+        setDemoVideoOpen(false);
       }
     }
     document.addEventListener("mousedown", handleOutside);
@@ -312,8 +214,6 @@ export function LaunchExperience({
     }
   }
 
-  const currentShowcase =
-    SHOWCASE_TABS.find((t) => t.id === activeShowcaseId) ?? SHOWCASE_TABS[0];
   const currentTrack =
     TRACK_PREVIEWS.find((t) => t.id === activeTrackId) ?? TRACK_PREVIEWS[0];
   const currentRolePill =
@@ -399,20 +299,14 @@ export function LaunchExperience({
                         color: "var(--lavender)",
                         title: "RoleLoop Company Tools",
                         desc: "Sprint Board, Design Specs, Code & PR Lab, SQL Studio, Test Runner & Error Monitor",
-                        action: () => {
-                          setActiveShowcaseId("ai_live");
-                          jumpToSection("showcase");
-                        },
+                        action: () => jumpToSection("showcase"),
                       },
                       {
                         icon: ShieldCheck,
                         color: "var(--acid)",
                         title: "Code Audit, Exams & Mocks",
                         desc: "Automated quality gates, 40 coding exams & 10 MNC Qualifier Mocks (300 Qs)",
-                        action: () => {
-                          setActiveShowcaseId("audit");
-                          jumpToSection("showcase");
-                        },
+                        action: () => jumpToSection("workflow"),
                       },
                       {
                         icon: BookOpen,
@@ -737,153 +631,64 @@ export function LaunchExperience({
                 </div>
               </div>
 
-              {/* Right Column: Live Interactive 3-Tab Showcase & Animated Pulse Bar */}
-              <div id="showcase" className="lg:col-span-7 space-y-3 scroll-mt-24">
-                <div
-                  role="tablist"
-                  aria-label="RoleLoop live workflow demonstrations"
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  {SHOWCASE_TABS.map((tab) => {
-                    const selected = tab.id === currentShowcase.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        role="tab"
-                        type="button"
-                        aria-selected={selected}
-                        onClick={() => setActiveShowcaseId(tab.id)}
-                        className={`rounded-full px-4 py-2 text-xs sm:text-[13px] font-extrabold transition-colors border-2 ${
-                          selected
-                            ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
-                            : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Framed Browser/IDE Window */}
+              {/* Right Column: Main Product Walkthrough Video Showcase */}
+              <div id="showcase" className="lg:col-span-7 min-w-0 space-y-3 scroll-mt-24">
                 <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] overflow-hidden">
                   {/* Window Chrome */}
-                  <div className="border-b-2 border-[var(--ink)] bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
-                        <span className="h-3 w-3 rounded-full bg-[var(--coral)] border border-[var(--ink)]" />
-                        <span className="h-3 w-3 rounded-full bg-[var(--yellow)] border border-[var(--ink)]" />
-                        <span className="h-3 w-3 rounded-full bg-[var(--mint)] border border-[var(--ink)]" />
+                        <span className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-[var(--coral)] border border-[var(--ink)]" />
+                        <span className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-[var(--yellow)] border border-[var(--ink)]" />
+                        <span className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-[var(--mint)] border border-[var(--ink)]" />
                       </span>
-                      <span className="font-mono text-xs font-bold text-[var(--ink-2)] truncate ml-2">
-                        {currentShowcase.filePath}
-                      </span>
-                      <Mark color="surface" className="hidden sm:inline-flex !text-[10.5px]">
-                        {currentShowcase.badge}
+                      <Mark color="yellow" className="!text-[10px] sm:!text-[11px] shrink-0">
+                        <Play className="h-3 w-3 mr-1 inline" />
+                        Inside RoleLoop
                       </Mark>
+                      <span className="text-xs font-extrabold text-[var(--ink)] truncate">
+                        Live Walkthrough
+                      </span>
                     </div>
                     <button
                       type="button"
+                      onClick={() => setDemoVideoOpen(true)}
+                      aria-label="Open full-screen walkthrough video"
+                      className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)] shrink-0"
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                      Full View
+                    </button>
+                  </div>
+
+                  {/* Responsive Video Container (Portrait + Landscape Mobile, Tablet & Desktop) */}
+                  <div className="bg-[#141413] w-full flex items-center justify-center">
+                    <video
+                      src="/demo-walkthrough.mp4"
+                      poster="/demo-poster.jpg"
+                      controls
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      className="w-full aspect-video max-h-[62dvh] sm:max-h-[68dvh] object-contain block bg-[#141413]"
+                      aria-label="Inside RoleLoop Live Walkthrough"
+                    />
+                  </div>
+
+                  <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--ink)]">
+                    <span className="leading-snug">
+                      Visual Hub · Coding Exam · AI Squad · Company Tools · Qualifier · ATS Portfolio
+                    </span>
+                    <button
+                      type="button"
                       onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                      className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--accent)] hover:underline"
+                      className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline shrink-0"
                     >
                       Start Day 1 Free
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
-                  </div>
-
-                  {/* Context Chips Strip (@file tag pills in RoleLoop Mint) */}
-                  <div className="bg-[#20201e] px-4 py-2 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {currentShowcase.chips.map((chip) => (
-                        <span
-                          key={chip}
-                          className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--mint)] bg-[#142921] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--mint)]"
-                        >
-                          <FileCode2 className="h-3 w-3" />
-                          {chip}
-                        </span>
-                      ))}
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold text-[var(--yellow)]">
-                      <Activity className="h-3.5 w-3.5" />
-                      Live Sandbox Ready
-                    </span>
-                  </div>
-
-                  {/* Split Showcase Body */}
-                  <div className="grid grid-cols-1 xl:grid-cols-12">
-                    <div className="xl:col-span-7 p-4 sm:p-5 bg-[#181817] text-[#f5f2ea] font-mono text-xs overflow-x-auto">
-                      <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 text-[10.5px] text-[#a9a397]">
-                        <span>ROLELOOP BROWSER SANDBOX</span>
-                        <span className="inline-flex items-center gap-1 text-[var(--acid)]">
-                          <Terminal className="h-3.5 w-3.5" />
-                          Verified Output
-                        </span>
-                      </div>
-                      <div className="space-y-1">
-                        {currentShowcase.codeLines.map((line) => (
-                          <div
-                            key={line.n}
-                            className={`flex items-start gap-3 px-2 py-0.5 rounded ${
-                              "highlight" in line && line.highlight
-                                ? "bg-[#3554f5]/25 border-l-2 border-[#fadd7c]"
-                                : ""
-                            }`}
-                          >
-                            <span className="w-4 text-right text-[#7a746a] select-none shrink-0">
-                              {line.n}
-                            </span>
-                            <pre className="whitespace-pre-wrap break-words text-[11.5px] sm:text-xs font-mono leading-relaxed min-w-0 flex-1">
-                              {line.text}
-                            </pre>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="xl:col-span-5 p-4 sm:p-5 bg-[var(--paper-2)] border-t-2 xl:border-t-0 xl:border-l-2 border-[var(--ink)] flex flex-col justify-between gap-4">
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <Label className="!text-[10.5px]">{currentShowcase.hintTitle}</Label>
-                          <Mark color="mint" className="!text-[10.5px]">
-                            All Checks Pass
-                          </Mark>
-                        </div>
-                        <p className="text-xs font-semibold text-[var(--ink-2)] leading-relaxed">
-                          {currentShowcase.hintPrompt}
-                        </p>
-
-                        <div className="space-y-2 pt-1">
-                          {currentShowcase.checks.map((chk) => (
-                            <div
-                              key={chk.label}
-                              className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-3 py-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs"
-                            >
-                              <span className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)]">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)] shrink-0" />
-                                {chk.label}
-                              </span>
-                              <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
-                                {chk.result}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2 border-t border-[var(--line-soft)] text-xs">
-                        <span className="font-semibold text-[var(--ink-3)]">
-                          Synced to Portfolio
-                        </span>
-                        <Link
-                          href="/portfolio/priya_strict"
-                          className="font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)]"
-                        >
-                          Inspect Sample &rarr;
-                        </Link>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
@@ -1521,10 +1326,7 @@ export function LaunchExperience({
                   <li>
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveShowcaseId("audit");
-                        jumpToSection("showcase");
-                      }}
+                      onClick={() => jumpToSection("workflow")}
                       className="hover:text-[var(--ink)] hover:underline text-left"
                     >
                       Code Audit &amp; CI
@@ -1702,6 +1504,70 @@ export function LaunchExperience({
           </div>
         </div>
       </footer>
+
+      {demoVideoOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Inside RoleLoop Full-Screen Product Tour"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDemoVideoOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-6"
+        >
+          <div className="w-full max-w-4xl max-h-[94dvh] flex flex-col rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 py-2.5 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Mark color="yellow" className="shrink-0 !text-[10.5px]">
+                  Inside RoleLoop
+                </Mark>
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--ink)] truncate">
+                  Visual Hub → Coding Exam → AI Squad → Company Tools → Qualifier → Portfolio
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label="Close demo video"
+                onClick={() => setDemoVideoOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--yellow)] shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="bg-[#141413] flex-1 min-h-0 flex items-center justify-center overflow-hidden">
+              <video
+                src="/demo-walkthrough.mp4"
+                poster="/demo-poster.jpg"
+                controls
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                className="w-full h-full max-h-[68dvh] aspect-video object-contain block bg-[#141413]"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 shrink-0">
+              <p className="text-[11px] sm:text-xs font-semibold text-[var(--ink-2)]">
+                Recorded live in RoleLoop — Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free.
+              </p>
+              <Button
+                type="button"
+                variant="accent"
+                accentColor="blue"
+                size="sm"
+                onClick={() => {
+                  setDemoVideoOpen(false);
+                  onOpenAuth({ portal: "student", studentTab: "register" });
+                }}
+              >
+                Start Free Account
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

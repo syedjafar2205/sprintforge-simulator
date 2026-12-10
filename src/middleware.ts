@@ -17,6 +17,8 @@ function isShareableAssetPath(pathname: string): boolean {
     pathname === "/favicon.ico" ||
     pathname.startsWith("/favicon-") ||
     pathname === "/manifest.webmanifest" ||
+    pathname === "/demo-walkthrough.mp4" ||
+    pathname === "/demo-poster.jpg" ||
     pathname === "/opengraph-image" ||
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon") ||
@@ -47,7 +49,7 @@ function applySecurityHeaders(
   );
   response.headers.set(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://checkout.razorpay.com https://*.razorpay.com blob:; worker-src 'self' blob:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://*.razorpay.com; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com; font-src 'self' data: https://cdn.jsdelivr.net https://*.razorpay.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://checkout.razorpay.com https://*.razorpay.com blob:; worker-src 'self' blob:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://*.razorpay.com; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com; font-src 'self' data: https://cdn.jsdelivr.net https://*.razorpay.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
   );
   if (pathname.startsWith("/api/") || !isPublicPage(pathname)) {
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
@@ -81,6 +83,8 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/favicon.ico" ||
     pathname.startsWith("/favicon-") ||
     pathname === "/manifest.webmanifest" ||
+    pathname === "/demo-walkthrough.mp4" ||
+    pathname === "/demo-poster.jpg" ||
     pathname === "/opengraph-image" ||
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon") ||
@@ -244,6 +248,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|favicon-.*\\.png|manifest\\.webmanifest|icon\\.svg|apple-icon).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|favicon-.*\\.png|manifest\\.webmanifest|demo-walkthrough\\.mp4|demo-poster\\.jpg|icon\\.svg|apple-icon).*)",
   ],
 };

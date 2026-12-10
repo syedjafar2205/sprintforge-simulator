@@ -581,16 +581,6 @@ export function SqlCanvasEngine({
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
-              <Button
-                type="button"
-                size="sm"
-                onClick={onReplay}
-                aria-label="Replay step"
-                title="Replay step"
-                className="!h-7 !px-2 !text-[11px]"
-              >
-                <RotateCcw className="h-3 w-3" />
-              </Button>
               <StagePlaybackButton
                 playing={autoplay}
                 playCompleted={playCompleted}

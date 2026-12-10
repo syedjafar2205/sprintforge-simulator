@@ -156,7 +156,7 @@ export function PostmanTool({
 
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Collections Sidebar */}
-        <div className="lg:col-span-4 border-r border-[#383838] bg-[#202020] p-3 space-y-2">
+        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#383838] bg-[#202020] p-3 space-y-2 min-w-0">
           <p className="text-[10px] font-bold uppercase text-[#9E9E9E]">
             Saved Collection ({collections.length})
           </p>
@@ -189,7 +189,7 @@ export function PostmanTool({
         </div>
 
         {/* Request + Response Builder */}
-        <div className="lg:col-span-8 p-4 space-y-3">
+        <div className="lg:col-span-8 p-3 sm:p-4 space-y-3 min-w-0">
           {/* Method + URL + Send */}
           <div className="flex flex-wrap gap-2">
             <select
@@ -204,19 +204,19 @@ export function PostmanTool({
             <input
               value={apiEndpoint}
               onChange={(e) => setApiEndpoint(e.target.value)}
-              className="flex-1 min-w-[200px] rounded border border-[#444] bg-[#161616] px-3 py-1.5 font-mono text-xs"
+              className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] rounded border border-[#444] bg-[#161616] px-3 py-1.5 font-mono text-xs"
             />
             <button
               type="button"
               onClick={() => onRunApi(effectiveUrl)}
-              className="inline-flex items-center gap-1.5 rounded bg-[#097BED] text-white px-4 py-1.5 font-bold"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 rounded bg-[#097BED] text-white px-4 py-1.5 font-bold"
             >
               <Send className="h-3.5 w-3.5" /> Send
             </button>
           </div>
 
           {/* Request Subtabs */}
-          <div className="flex gap-4 border-b border-[#383838] text-[11px] font-bold">
+          <div className="flex flex-wrap gap-3 sm:gap-4 border-b border-[#383838] text-[11px] font-bold">
             {(["params", "auth", "headers", "body"] as const).map((t) => (
               <button
                 key={t}

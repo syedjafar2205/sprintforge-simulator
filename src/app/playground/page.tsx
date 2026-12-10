@@ -1073,9 +1073,9 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         )}
 
-        <div data-tour="pg-editor" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div data-tour="pg-editor" className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-start">
           {/* Left Editor */}
-          <Card className="lg:col-span-7 min-w-0 p-4 space-y-3">
+          <Card className="md:col-span-7 min-w-0 p-3 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <Label>
@@ -1166,17 +1166,17 @@ export default function ZeroInstallPlaygroundPage() {
                 value={snippetTitle}
                 onChange={(e) => setSnippetTitle(e.target.value)}
                 placeholder="Name snippet to bookmark..."
-                className="rl-input !w-auto flex-1 min-w-[160px] !py-1.5 text-xs"
+                className="rl-input !w-full sm:!w-auto sm:flex-1 min-w-0 !py-1.5 text-xs"
               />
-              <Button type="button" size="sm" onClick={handleSaveSnippet}>
+              <Button type="button" size="sm" onClick={handleSaveSnippet} className="shrink-0">
                 <BookmarkPlus className="h-3.5 w-3.5" />
                 Save
               </Button>
             </div>
           </Card>
 
-          {/* Right Console / Live Preview & Bookmarks (docks neatly beneath sticky bar) */}
-          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[132px] space-y-4">
+          {/* Right Console / Live Preview & Bookmarks (fits both landscape and portrait cleanly) */}
+          <div className="md:col-span-5 min-w-0 md:sticky md:top-[72px] space-y-4">
             {lang === "html" && !oaMode ? (
               <Card className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1258,7 +1258,7 @@ export default function ZeroInstallPlaygroundPage() {
                   )}
                 </div>
                 <pre
-                  className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 text-xs font-mono min-h-[220px] max-h-[360px] overflow-auto whitespace-pre-wrap ${
+                  className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 text-xs font-mono min-h-[160px] md:min-h-[210px] max-h-[260px] md:max-h-[340px] overflow-auto whitespace-pre-wrap break-words ${
                     running
                       ? "bg-[#1B1B1A] text-[#FDE68A]"
                       : output === null

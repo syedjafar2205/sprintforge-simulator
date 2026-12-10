@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { Eye, EyeOff, Moon, Sun } from "lucide-react";
 
 export type RoleLoopColor =
   | "blue"
@@ -192,22 +192,43 @@ export interface InputProps
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, id, className, ...props }, ref) => {
+  ({ label, error, id, type, className, ...props }, ref) => {
     const inputId = id ?? (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
+    const isPassword = type === "password";
+    const [showPassword, setShowPassword] = useState(false);
 
     return (
       <div className="flex flex-col gap-1.5">
         {label ? <Label htmlFor={inputId}>{label}</Label> : null}
-        <input
-          ref={ref}
-          id={inputId}
-          className={cx(
-            "rl-input",
-            error && "!border-[var(--danger)]",
-            className
+        <div className="relative">
+          <input
+            ref={ref}
+            id={inputId}
+            type={isPassword && showPassword ? "text" : type}
+            className={cx(
+              "rl-input",
+              isPassword && "!pr-10",
+              error && "!border-[var(--danger)]",
+              className
+            )}
+            {...props}
+          />
+          {isPassword && (
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              title={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex items-center justify-center px-2.5 text-[var(--ink-3)] hover:text-[var(--ink)] focus:outline-none cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
           )}
-          {...props}
-        />
+        </div>
         {error ? (
           <span className="text-xs font-semibold text-[var(--danger)]">
             {error}

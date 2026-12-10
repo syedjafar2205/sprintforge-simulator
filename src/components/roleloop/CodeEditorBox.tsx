@@ -91,13 +91,13 @@ export function CodeEditorBox({
 
   return (
     <div
-      className={`flex w-full bg-[#1E1E1E] text-[#D4D4D4] font-mono overflow-hidden ${className}`}
+      className={`rl-code-box flex w-full bg-[#1E1E1E] text-[#D4D4D4] font-mono overflow-hidden ${className}`}
     >
       <div
         ref={gutterRef}
         aria-hidden="true"
         className="select-none shrink-0 bg-[#181818] text-[#6E7681] border-r border-[#333] py-3 px-2 text-right text-[11px] leading-6 overflow-hidden"
-        style={{ minWidth: "2.5rem" }}
+        style={{ minWidth: "2.35rem" }}
       >
         {Array.from({ length: lineCount }, (_, idx) => (
           <div key={idx}>{idx + 1}</div>
@@ -125,8 +125,8 @@ export function CodeEditorBox({
         spellCheck={false}
         autoCapitalize="none"
         autoCorrect="off"
-        wrap="off"
-        className="w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-3 text-xs leading-6 font-mono whitespace-pre overflow-x-auto focus:outline-none resize-y"
+        wrap="soft"
+        className="rl-code-textarea w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-2.5 sm:px-3 text-xs leading-6 font-mono whitespace-pre-wrap break-words overflow-y-auto overflow-x-hidden focus:outline-none resize-y"
       />
     </div>
   );

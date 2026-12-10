@@ -5,16 +5,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowRight,
+  Bot,
   Check,
   Copy,
   GripHorizontal,
-  HelpCircle,
+  History,
   Maximize2,
-  MessageCircleQuestion,
+  MessageSquarePlus,
   Minimize2,
-  RotateCcw,
   Send,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -30,12 +31,34 @@ interface ChatTurn {
   reply: HelpReply;
 }
 
+interface ChatThread {
+  id: string;
+  title: string;
+  updatedAt: number;
+  turns: ChatTurn[];
+}
+
 interface FloatingPos {
   right: number;
   bottom: number;
 }
 
 const DEFAULT_POS: FloatingPos = { right: 16, bottom: 16 };
+const THREADS_STORAGE_KEY = "roleloop_guide_threads_v1";
+
+function createWelcomeThread(pathname: string, userContext?: HelpUserContext): ChatThread {
+  return {
+    id: `thread-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: "New Help Chat",
+    updatedAt: Date.now(),
+    turns: [
+      {
+        id: "welcome",
+        reply: answerHelpQuestion("hi", pathname, userContext),
+      },
+    ],
+  };
+}
 
 export function RoleLoopGuideAgent({
   userContext,
@@ -49,16 +72,15 @@ export function RoleLoopGuideAgent({
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [showThreads, setShowThreads] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pos, setPos] = useState<FloatingPos>(DEFAULT_POS);
   const [query, setQuery] = useState("");
   const [thinking, setThinking] = useState(false);
-  const [turns, setTurns] = useState<ChatTurn[]>(() => [
-    {
-      id: "welcome",
-      reply: answerHelpQuestion("hi", pathname, userContext),
-    },
+  const [threads, setThreads] = useState<ChatThread[]>(() => [
+    createWelcomeThread(pathname, userContext),
   ]);
+  const [activeThreadId, setActiveThreadId] = useState<string>(() => "");
 
   const dragRef = useRef<{
     active: boolean;
@@ -72,7 +94,25 @@ export function RoleLoopGuideAgent({
 
   const quickChips = useMemo(() => getQuickHelpChipsForPath(pathname), [pathname]);
 
+  const activeThread = useMemo(() => {
+    return threads.find((t) => t.id === activeThreadId) ?? threads[0];
+  }, [threads, activeThreadId]);
+
+  const turns = activeThread?.turns ?? [];
+
   useEffect(() => {
+    try {
+      const savedThreads = localStorage.getItem(THREADS_STORAGE_KEY);
+      if (savedThreads) {
+        const parsed = JSON.parse(savedThreads) as ChatThread[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setThreads(parsed.slice(0, 12));
+          setActiveThreadId(parsed[0].id);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
     try {
       const saved = localStorage.getItem("roleloop_guide_pos");
       if (saved) {
@@ -83,7 +123,9 @@ export function RoleLoopGuideAgent({
           Number.isFinite(parsed.right) &&
           Number.isFinite(parsed.bottom)
         ) {
-          const maxRight = Math.max(12, window.innerWidth - 160);
+          // Keep trigger away from desktop left 280px sidebar so it never overlaps sidebar nav
+          const sidebarClearance = window.innerWidth >= 1024 ? 290 : 140;
+          const maxRight = Math.max(12, window.innerWidth - sidebarClearance);
           const maxBottom = Math.max(12, window.innerHeight - 64);
           setPos({
             right: Math.min(Math.max(12, parsed.right), maxRight),
@@ -97,23 +139,41 @@ export function RoleLoopGuideAgent({
   }, []);
 
   useEffect(() => {
+    if (!activeThreadId && threads[0]?.id) {
+      setActiveThreadId(threads[0].id);
+    }
+  }, [activeThreadId, threads]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(threads.slice(0, 12)));
+    } catch {
+      // ignore storage errors
+    }
+  }, [threads]);
+
+  useEffect(() => {
     if (!open) return;
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        if (showThreads) setShowThreads(false);
+        else setOpen(false);
+      }
     };
     window.addEventListener("keydown", onEsc);
     return () => window.removeEventListener("keydown", onEsc);
-  }, [open]);
+  }, [open, showThreads]);
 
   useEffect(() => {
-    if (open && scrollRef.current) {
+    if (open && !showThreads && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [turns, thinking, open]);
+  }, [turns, thinking, open, showThreads]);
 
   function clampPosition(right: number, bottom: number): FloatingPos {
     if (typeof window === "undefined") return DEFAULT_POS;
-    const maxRight = Math.max(12, window.innerWidth - 150);
+    const sidebarClearance = window.innerWidth >= 1024 ? 290 : 140;
+    const maxRight = Math.max(12, window.innerWidth - sidebarClearance);
     const maxBottom = Math.max(12, window.innerHeight - 64);
     return {
       right: Math.round(Math.min(Math.max(12, right), maxRight)),
@@ -164,12 +224,53 @@ export function RoleLoopGuideAgent({
     }
   }
 
+  function handleNewThread() {
+    const fresh = createWelcomeThread(pathname, userContext);
+    setThreads((prev) => [fresh, ...prev].slice(0, 12));
+    setActiveThreadId(fresh.id);
+    setShowThreads(false);
+  }
+
+  function handleDeleteThread(threadId: string) {
+    setThreads((prev) => {
+      const filtered = prev.filter((t) => t.id !== threadId);
+      if (filtered.length === 0) {
+        const fresh = createWelcomeThread(pathname, userContext);
+        setActiveThreadId(fresh.id);
+        return [fresh];
+      }
+      if (activeThread?.id === threadId) {
+        setActiveThreadId(filtered[0].id);
+      }
+      return filtered;
+    });
+  }
+
+  function appendTurnToThread(targetThreadId: string, question: string, reply: HelpReply) {
+    const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setThreads((prev) =>
+      prev.map((th) => {
+        if (th.id !== targetThreadId) return th;
+        const isDefaultTitle = th.title === "New Help Chat";
+        const nextTurns = [...th.turns.slice(-11), { id: turnId, question, reply }];
+        return {
+          ...th,
+          title: isDefaultTitle ? question.slice(0, 42) : th.title,
+          updatedAt: Date.now(),
+          turns: nextTurns,
+        };
+      })
+    );
+  }
+
   async function askQuestion(text: string) {
     const clean = text.trim();
     if (!clean || thinking) return;
-    const turnId = `${Date.now()}-${turns.length}`;
+    const targetId = activeThread?.id;
+    if (!targetId) return;
     const instantLocal = answerHelpQuestion(clean, pathname, userContext);
 
+    setShowThreads(false);
     setQuery("");
     setThinking(true);
     try {
@@ -182,17 +283,14 @@ export function RoleLoopGuideAgent({
           context: userContext,
           history: turns
             .filter((t) => t.question)
-            .slice(-2)
+            .slice(-3)
             .map((t) => ({ question: t.question, title: t.reply.title })),
         }),
       });
       if (res.ok) {
         const json = (await res.json()) as { reply?: HelpReply };
         if (json.reply) {
-          setTurns((prev) => [
-            ...prev.slice(-8),
-            { id: turnId, question: clean, reply: json.reply! },
-          ]);
+          appendTurnToThread(targetId, clean, json.reply);
           return;
         }
       }
@@ -202,10 +300,7 @@ export function RoleLoopGuideAgent({
       setThinking(false);
     }
 
-    setTurns((prev) => [
-      ...prev.slice(-8),
-      { id: turnId, question: clean, reply: instantLocal },
-    ]);
+    appendTurnToThread(targetId, clean, instantLocal);
   }
 
   return (
@@ -218,50 +313,61 @@ export function RoleLoopGuideAgent({
           role="dialog"
           aria-modal="false"
           aria-label="RoleLoop Help Assistant"
-          className={`fixed bottom-[72px] right-3 sm:right-4 flex flex-col rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[width,height] duration-150 ${
+          className={`fixed bottom-[72px] right-3 sm:right-5 flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[width,height] duration-150 ${
             expanded
-              ? "w-[min(560px,calc(100vw-24px))] h-[min(78dvh,640px)]"
-              : "w-[min(390px,calc(100vw-24px))] max-h-[74dvh]"
+              ? "w-[min(560px,calc(100vw-24px))] h-[min(80dvh,660px)]"
+              : "w-[min(400px,calc(100vw-24px))] h-[min(74dvh,560px)]"
           }`}
         >
-          <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--yellow)] px-3.5 py-2.5 text-[#111]">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="h-4 w-4 shrink-0" />
+          {/* Sleek Liveblocks-inspired AI Popup Header */}
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
               <div className="min-w-0">
                 <p className="text-xs font-black leading-tight truncate flex items-center gap-1.5">
-                  <span>RoleLoop AI Copilot</span>
-                  <span className="rounded bg-white/80 border border-[#111] px-1 py-0.5 text-[9px] font-mono uppercase">
+                  <span>{showThreads ? "Past Chats" : "RoleLoop AI Copilot"}</span>
+                  <span className="rounded-full bg-[var(--mint)]/45 border border-[var(--ink)]/40 px-1.5 py-0.5 text-[9px] font-mono font-bold text-[var(--ink)]">
                     Free
                   </span>
                 </p>
-                <p className="text-[10px] font-bold opacity-80 truncate">
-                  Instant guidance &amp; step-by-step navigation
+                <p className="text-[10px] font-semibold text-[var(--ink-3)] truncate">
+                  {showThreads
+                    ? `${threads.length} saved thread${threads.length === 1 ? "" : "s"}`
+                    : activeThread?.title || "Instant step-by-step guidance"}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
-                onClick={() =>
-                  setTurns([
-                    {
-                      id: `welcome-${Date.now()}`,
-                      reply: answerHelpQuestion("hi", pathname, userContext),
-                    },
-                  ])
-                }
-                aria-label="Reset conversation"
-                title="New chat"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] border border-[#111] bg-white text-[#111] cursor-pointer hover:bg-[#f4f4f0]"
+                onClick={() => setShowThreads((s) => !s)}
+                aria-label="Toggle chat history"
+                title="Past chats"
+                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                  showThreads
+                    ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                }`}
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <History className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNewThread}
+                aria-label="New chat thread"
+                title="Start new chat"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setExpanded((e) => !e)}
                 aria-label={expanded ? "Shrink Help Guide" : "Expand Help Guide"}
-                title={expanded ? "Compact view" : "Expand popup"}
-                className="hidden sm:inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] border border-[#111] bg-white text-[#111] cursor-pointer hover:bg-[#f4f4f0]"
+                title={expanded ? "Compact popup" : "Expand popup"}
+                className="hidden sm:inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] cursor-pointer"
               >
                 {expanded ? (
                   <Minimize2 className="h-3.5 w-3.5" />
@@ -273,146 +379,216 @@ export function RoleLoopGuideAgent({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close Help Guide"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] border border-[#111] bg-white text-[#111] cursor-pointer hover:bg-[#f4f4f0]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          {/* Context-aware 1-tap quick questions */}
-          <div className="border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap gap-1.5">
-            {quickChips.map((chip) => (
-              <button
-                key={chip.label}
-                type="button"
-                disabled={thinking}
-                onClick={() => void askQuestion(chip.query)}
-                className="rounded-full border border-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--yellow)] hover:text-[#111] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Conversation History */}
-          <div
-            ref={scrollRef}
-            className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-3 select-text"
-          >
-            {turns.map((turn) => (
-              <div key={turn.id} className="space-y-2">
-                {turn.question && (
-                  <div className="flex justify-end">
-                    <span className="max-w-[85%] rounded-[var(--r)] border border-[var(--ink)] bg-[var(--paper-2)] px-2.5 py-1.5 text-xs font-bold text-[var(--ink)]">
-                      {turn.question}
-                    </span>
-                  </div>
-                )}
-
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-3 space-y-2 shadow-[var(--sh-sm)]">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-extrabold text-[var(--ink)]">
-                      {turn.reply.title}
-                    </p>
+          {showThreads ? (
+            /* Liveblocks-style Past Chat Threads Drawer */
+            <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-2 bg-[var(--paper-2)]">
+              <div className="flex items-center justify-between px-1 pb-1">
+                <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                  Conversations
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNewThread}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1 text-[10.5px] font-extrabold text-[#111] cursor-pointer"
+                >
+                  <MessageSquarePlus className="h-3 w-3" />
+                  New Chat
+                </button>
+              </div>
+              {threads.map((th) => {
+                const isSelected = th.id === activeThread?.id;
+                return (
+                  <div
+                    key={th.id}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-colors ${
+                      isSelected
+                        ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-sm)]"
+                        : "border-[var(--line-mid)] bg-[var(--surface)]/70 hover:border-[var(--ink)]"
+                    }`}
+                  >
                     <button
                       type="button"
-                      aria-label="Copy answer"
                       onClick={() => {
-                        const fullText = `${turn.reply.title}\n${turn.reply.steps.join("\n")}`;
-                        navigator.clipboard?.writeText(fullText).catch(() => {});
-                        setCopiedId(turn.id);
-                        window.setTimeout(() => setCopiedId(null), 1500);
+                        setActiveThreadId(th.id);
+                        setShowThreads(false);
                       }}
-                      className="shrink-0 rounded p-1 text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
+                      className="min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      {copiedId === turn.id ? (
-                        <Check className="h-3 w-3 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
+                      <p className="text-xs font-extrabold truncate text-[var(--ink)]">
+                        {th.title}
+                      </p>
+                      <p className="text-[10px] font-mono text-[var(--ink-3)] mt-0.5">
+                        {th.turns.length} message{th.turns.length === 1 ? "" : "s"}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteThread(th.id)}
+                      aria-label={`Delete chat ${th.title}`}
+                      className="shrink-0 rounded-lg p-1.5 text-[var(--ink-3)] hover:bg-[var(--coral)]/20 hover:text-[var(--danger)] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <ul className="space-y-1 text-[11.5px] font-medium text-[var(--ink-2)] leading-relaxed">
-                    {turn.reply.steps.map((st) => (
-                      <li key={st}>{st}</li>
-                    ))}
-                  </ul>
-                  {turn.reply.actions && turn.reply.actions.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {turn.reply.actions.map((act) =>
-                        act.href ? (
-                          <Link
-                            key={act.label}
-                            href={act.href}
-                            prefetch={false}
-                            onClick={() => setOpen(false)}
-                            className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-[10.5px] font-extrabold text-[#111] no-underline hover:opacity-90"
-                          >
-                            <span>{act.label}</span>
-                            <ArrowRight className="h-3 w-3 shrink-0" />
-                          </Link>
-                        ) : (
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              {/* Quick Prompt Suggestion Strip */}
+              <div className="border-b border-[var(--line-soft)] bg-[var(--paper-2)]/70 px-3 py-2 flex flex-wrap gap-1.5">
+                {quickChips.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    disabled={thinking}
+                    onClick={() => void askQuestion(chip.query)}
+                    className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Conversation Stream */}
+              <div
+                ref={scrollRef}
+                className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3.5 select-text bg-[var(--paper-2)]/35"
+              >
+                {turns.map((turn) => (
+                  <div key={turn.id} className="space-y-2.5">
+                    {turn.question && (
+                      <div className="flex justify-end">
+                        <span className="max-w-[85%] rounded-2xl rounded-br-sm border border-[var(--ink)] bg-[var(--ink)] px-3 py-2 text-xs font-semibold text-[var(--surface)] shadow-sm">
+                          {turn.question}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-start gap-2">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+                        <Bot className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2 shadow-[var(--sh-sm)]">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-xs font-extrabold text-[var(--ink)]">
+                            {turn.reply.title}
+                          </p>
                           <button
-                            key={act.label}
                             type="button"
+                            aria-label="Copy answer"
                             onClick={() => {
-                              if (act.suggestQuery) {
-                                void askQuestion(act.suggestQuery);
-                                return;
-                              }
-                              setOpen(false);
-                              if (act.action === "open_support") onOpenSupport();
-                              else if (act.action === "open_pricing") onOpenPricing();
+                              const fullText = `${turn.reply.title}\n${turn.reply.steps.join("\n")}`;
+                              navigator.clipboard?.writeText(fullText).catch(() => {});
+                              setCopiedId(turn.id);
+                              window.setTimeout(() => setCopiedId(null), 1500);
                             }}
-                            className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer hover:bg-[var(--yellow)] hover:text-[#111]"
+                            className="shrink-0 rounded-md p-1 text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
                           >
-                            {act.label}
+                            {copiedId === turn.id ? (
+                              <Check className="h-3 w-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
                           </button>
-                        )
-                      )}
+                        </div>
+                        <ul className="space-y-1 text-[11.5px] font-medium text-[var(--ink-2)] leading-relaxed">
+                          {turn.reply.steps.map((st) => (
+                            <li key={st}>{st}</li>
+                          ))}
+                        </ul>
+                        {turn.reply.actions && turn.reply.actions.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {turn.reply.actions.map((act) =>
+                              act.href ? (
+                                <Link
+                                  key={act.label}
+                                  href={act.href}
+                                  prefetch={false}
+                                  onClick={() => setOpen(false)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1 text-[10.5px] font-extrabold text-[#111] no-underline hover:opacity-90"
+                                >
+                                  <span>{act.label}</span>
+                                  <ArrowRight className="h-3 w-3 shrink-0" />
+                                </Link>
+                              ) : (
+                                <button
+                                  key={act.label}
+                                  type="button"
+                                  onClick={() => {
+                                    if (act.suggestQuery) {
+                                      void askQuestion(act.suggestQuery);
+                                      return;
+                                    }
+                                    setOpen(false);
+                                    if (act.action === "open_support") onOpenSupport();
+                                    else if (act.action === "open_pricing") onOpenPricing();
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111]"
+                                >
+                                  {act.label}
+                                </button>
+                              )
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </div>
-              </div>
-            ))}
+                  </div>
+                ))}
 
-            {thinking && (
-              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-xs font-bold text-[var(--ink-2)] animate-pulse">
-                Thinking...
+                {thinking && (
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-2)]">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+                      <Bot className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--ink-2)] animate-bounce" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--ink-2)] animate-bounce [animation-delay:120ms]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--ink-2)] animate-bounce [animation-delay:240ms]" />
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* Ask Form */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void askQuestion(query);
-            }}
-            className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] p-2.5 flex items-center gap-1.5"
-          >
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ask anything (e.g. hi, SQL, Day 1, Pro...)"
-              aria-label="Ask RoleLoop Help Guide"
-              className="flex-1 min-w-0 h-9 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={thinking}
-              aria-label="Send question"
-              className="btn btn-primary press !h-9 !px-3 text-xs shrink-0 disabled:opacity-60"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </button>
-          </form>
+              {/* Clean Liveblocks-style Bottom Composer */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void askQuestion(query);
+                }}
+                className="border-t border-[var(--line-mid)] bg-[var(--surface)] p-2.5 flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Ask AI Copilot anything..."
+                  aria-label="Ask RoleLoop Help Guide"
+                  className="flex-1 min-w-0 h-9 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--ink)] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={thinking}
+                  aria-label="Send question"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--ink)] bg-[var(--accent)] text-white shadow-[var(--sh-sm)] cursor-pointer disabled:opacity-60 hover:opacity-95"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </>
+          )}
         </div>
       )}
 
-      {/* Draggable / Movable Floating Help Trigger */}
+      {/* Draggable / Floating AI Popup Trigger */}
       <button
         type="button"
         onPointerDown={handlePointerDown}
@@ -421,14 +597,10 @@ export function RoleLoopGuideAgent({
         aria-expanded={open}
         aria-label="Ask RoleLoop Help Guide (drag to move)"
         title="Ask any RoleLoop question or drag to move"
-        className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 sm:px-3.5 h-10 sm:h-11 text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing"
+        className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3.5 h-10 sm:h-11 text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing"
       >
-        <GripHorizontal className="h-3.5 w-3.5 opacity-60 shrink-0 hidden sm:inline" />
-        {open ? (
-          <HelpCircle className="h-4 w-4 shrink-0" />
-        ) : (
-          <MessageCircleQuestion className="h-4 w-4 shrink-0" />
-        )}
+        <GripHorizontal className="h-3.5 w-3.5 opacity-55 shrink-0 hidden sm:inline" />
+        <Sparkles className="h-4 w-4 shrink-0" />
         <span>Ask Help</span>
       </button>
     </div>

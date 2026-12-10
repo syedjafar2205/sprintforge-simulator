@@ -118,55 +118,49 @@ export default async function PortfolioPage({
       <div className="space-y-5">
         {/* Themed RoleLoop Verified Work Portfolio Header */}
         <Card className="p-4 sm:p-5 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--yellow)]/16 shadow-[var(--sh)]">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Mark color="blue">
-                  <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
-                  Verified Work Portfolio · {portfolio.verificationHash}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Mark color="blue">
+                <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
+                Verified Work Portfolio · {portfolio.verificationHash}
+              </Mark>
+              <Mark color="yellow">
+                {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                  ? `Reliability Score: ${portfolio.reliabilityScore}%`
+                  : `Active Project: Project #${portfolio.currentProjectNumber}`}
+              </Mark>
+              {portfolio.user.githubVerified && (
+                <Mark color="mint">GitHub Connected</Mark>
+              )}
+              {portfolio.latestQualityReport && portfolio.latestQualityReport.status !== "Pending Review" && (
+                <Mark
+                  color={
+                    portfolio.latestQualityReport.status === "Passed"
+                      ? "acid"
+                      : "coral"
+                  }
+                >
+                  Quality Gate: {portfolio.latestQualityReport.status} ({portfolio.latestQualityReport.coveragePct}% Tested)
                 </Mark>
-                {portfolio.user.githubVerified && (
-                  <Mark color="mint">GitHub Connected</Mark>
-                )}
-                {portfolio.latestQualityReport && portfolio.latestQualityReport.status !== "Pending Review" && (
-                  <Mark
-                    color={
-                      portfolio.latestQualityReport.status === "Passed"
-                        ? "acid"
-                        : "coral"
-                    }
-                  >
-                    Quality Gate: {portfolio.latestQualityReport.status} ({portfolio.latestQualityReport.coveragePct}% Tested)
-                  </Mark>
-                )}
+              )}
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <h1 className="headline text-2xl sm:text-3xl truncate">
+                  {portfolio.user.name.replace(/\s*\(Interactive Demo\)/gi, "").trim()}
+                </h1>
+                <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
+                  @{portfolio.user.githubUsername} · {portfolio.user.college}
+                  {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class of{" "}
+                  {portfolio.user.graduationYear})
+                </p>
               </div>
-              <h1 className="headline text-2xl sm:text-3xl truncate">
-                {portfolio.user.name.replace(/\s*\(Interactive Demo\)/gi, "").trim()}
-              </h1>
-              <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
-                @{portfolio.user.githubUsername} · {portfolio.user.college}
-                {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class of{" "}
-                {portfolio.user.graduationYear})
-              </p>
-              <div className="pt-1">
+              <div className="shrink-0">
                 <PortfolioActions
                   username={portfolio.user.githubUsername}
                   resumeBullets={resumeBullets}
                 />
               </div>
-            </div>
-
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)]/35 px-4 py-3 text-center min-w-[146px] shrink-0 shadow-[var(--sh-sm)]">
-              <Label>
-                {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
-                  ? "Reliability Score"
-                  : "Active Project"}
-              </Label>
-              <p className="display text-2xl sm:text-3xl mt-1">
-                {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
-                  ? `${portfolio.reliabilityScore}%`
-                  : `Project #${portfolio.currentProjectNumber}`}
-              </p>
             </div>
           </div>
         </Card>

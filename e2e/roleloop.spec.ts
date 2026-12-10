@@ -197,7 +197,9 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(proEmail);
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
+  await expect(page.getByRole("button", { name: /^Show password$/i })).toBeVisible();
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
   await expect(page.locator("header")).toContainText(/Pro Active/i);
 
@@ -521,8 +523,9 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   }
   await trackSelect.selectOption("sysdesign");
   await expect(page.locator("svg[aria-label*='System design architecture diagram']")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Replay step/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Pause stage/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Play lesson animation/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Replay step/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Pause stage/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Hover or tap any server");
   for (const trackValue of ["web", "backend", "js_react", "git", "qa_security", "devops", "ml", "llm"]) {
     await trackSelect.selectOption(trackValue);
@@ -581,10 +584,11 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.goto("/templates");
   await page.waitForURL(/\/workspace/);
 
-  // Responsive overflow check across Tablet (768px) and Auditorium Android Phone (360px), plus Mobile Drawer navigation
+  // Responsive overflow check across Tablet (768px), Mobile Portrait (360x800), and Mobile Landscape (844x390)
   for (const vp of [
     { width: 768, height: 1024 },
     { width: 360, height: 800 },
+    { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(vp);
     for (const route of ["/workspace", "/workspace?tab=quality", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {

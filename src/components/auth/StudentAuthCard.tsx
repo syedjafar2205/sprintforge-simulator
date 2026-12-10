@@ -143,9 +143,15 @@ export function StudentAuthCard({
       setError("Please enter a valid email address.");
       return;
     }
-    if (!password || password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+    if (
+      !password ||
+      password.length < 8 ||
+      !/[a-zA-Z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/[^a-zA-Z0-9\s]/.test(password)
+    ) {
       setError(
-        "Password must be at least 8 characters and include a letter and a number."
+        "Password must be 8+ characters with at least 1 letter, 1 uppercase letter, and 1 special character."
       );
       return;
     }

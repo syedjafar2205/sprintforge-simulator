@@ -340,6 +340,13 @@ html[data-theme=dark] .card-accent {
   animation: roleloop-loader-sweep 220ms var(--ease-out) forwards;
 }
 
+@media (orientation: landscape) and (max-height: 540px) {
+  .rl-code-textarea {
+    max-height: 185px;
+    height: 185px;
+  }
+}
+
 @keyframes roleloop-loader-sweep {
   0% {
     transform: scaleX(0.08);

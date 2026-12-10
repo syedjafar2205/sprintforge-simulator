@@ -563,11 +563,11 @@ function CompanyToolsContent() {
               </div>
             )}
 
-            {/* Single Clean Company Tool Dropdown (No Duplicate Pill Rows) */}
+            {/* Single Clean Company Tool Dropdown + Non-Overlapping Action Button */}
             <div data-tour="tools-picker" className="space-y-2.5">
-              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-                  <label className="flex flex-wrap items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 flex-1">
+                  <label className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-initial">
                     <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] shrink-0">
                       Company Tool
                     </span>
@@ -578,7 +578,7 @@ function CompanyToolsContent() {
                         setActiveTool(e.target.value as ToolTab);
                         setDemoNotice(null);
                       }}
-                      className="h-9 min-w-[190px] w-full sm:w-auto sm:min-w-[240px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+                      className="h-9 min-w-0 w-full sm:w-auto sm:min-w-[230px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
                     >
                       <optgroup label={`Recommended for Today's Role (${ws.roleDef.name})`}>
                         {recommendedTools.map((t) => (
@@ -598,7 +598,7 @@ function CompanyToolsContent() {
                       )}
                     </select>
                   </label>
-                  <span className="hidden md:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-0.5 text-[10.5px] font-mono font-bold text-[var(--ink-2)]">
+                  <span className="hidden lg:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-0.5 text-[10.5px] font-mono font-bold text-[var(--ink-2)]">
                     Cross-Role Sandbox
                   </span>
                 </div>
@@ -608,10 +608,10 @@ function CompanyToolsContent() {
                   variant="accent"
                   accentColor="yellow"
                   onClick={handleRunToolDemo}
-                  className="!h-9 shrink-0 text-xs"
+                  className="!h-9 w-full sm:w-auto justify-center shrink-0 text-xs"
                 >
-                  <Play className="h-3.5 w-3.5" />
-                  {guide.demoLabel}
+                  <Play className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{guide.demoLabel}</span>
                 </Button>
               </div>
 

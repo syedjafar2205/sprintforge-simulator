@@ -173,15 +173,15 @@ export function JiraTool({
       </div>
 
       {/* Filter Toolbar & Optional Create Modal */}
-      <div className="bg-white border-b border-[#DFE1E6] px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+      <div className="bg-white border-b border-[#DFE1E6] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+          <div className="relative min-w-0 flex-1 sm:flex-initial">
             <Search className="h-3.5 w-3.5 text-[#5E6C84] absolute left-2 top-1/2 -translate-y-1/2" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search board tickets..."
-              className="rounded border border-[#DFE1E6] bg-[#FAFBFC] pl-7 pr-2.5 py-1 text-xs w-44 sm:w-56"
+              className="rounded border border-[#DFE1E6] bg-[#FAFBFC] pl-7 pr-2.5 py-1 text-xs w-full sm:w-56 min-w-0"
             />
           </div>
           <select
@@ -238,7 +238,7 @@ export function JiraTool({
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Describe new sprint ticket..."
-            className="flex-1 min-w-[200px] rounded border border-[#DFE1E6] bg-white px-2.5 py-1"
+            className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] rounded border border-[#DFE1E6] bg-white px-2.5 py-1"
             required
           />
           <button

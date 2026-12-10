@@ -319,7 +319,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(linkedHtml).toContain("0x14");
     expect(linkedHtml).toContain("Next: Doubly Linked Lists");
 
-    // Upgraded designed-to-scale SystemDesignCanvasEngine renders isometric entities, Replay/Pause controls, percentage load meters & zero hover bloat
+    // SystemDesignCanvasEngine renders isometric entities, single Play -> Replay control (no Pause), load meters & zero hover bloat
     const sdLesson = SYSDESIGN_VISUAL_TRACK.modules[0]!.lessons[0]!;
     const sdHtml = renderToStaticMarkup(
       React.createElement(SystemDesignCanvasEngine, {
@@ -327,6 +327,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
         stepIdx: 0,
         onStepChange: () => {},
         autoplay: false,
+        playCompleted: false,
         onToggleAutoplay: () => {},
         paused: false,
         onTogglePaused: () => {},
@@ -335,11 +336,28 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
         onNextLesson: () => {},
       })
     );
-    expect(sdHtml).toContain("Replay");
-    expect(sdHtml).toContain("Pause");
+    expect(sdHtml).toContain("Play");
+    expect(sdHtml).not.toContain(">Pause<");
     expect(sdHtml).toContain("STEP 1 /");
     expect(sdHtml).toContain("What changed");
     expect(sdHtml).not.toContain("Hover or tap any server");
+
+    const sdDoneHtml = renderToStaticMarkup(
+      React.createElement(SystemDesignCanvasEngine, {
+        lesson: sdLesson,
+        stepIdx: sdLesson.steps.length - 1,
+        onStepChange: () => {},
+        autoplay: false,
+        playCompleted: true,
+        onToggleAutoplay: () => {},
+        paused: false,
+        onTogglePaused: () => {},
+        onReplay: () => {},
+        nextLessonTitle: "Latency & Throughput",
+        onNextLesson: () => {},
+      })
+    );
+    expect(sdDoneHtml).toContain("Replay");
 
     // Logged-out /pricing must render Start Day 1 Free & 5-Day Free Access, NOT 5d Left or Continue Project 1 Trial
     const loggedOutPricingHtml = renderToStaticMarkup(

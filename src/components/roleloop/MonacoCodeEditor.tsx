@@ -63,6 +63,7 @@ export function MonacoCodeEditor({
   const [isDarkTheme, setIsDarkTheme] = useState(true);
   const [monacoReady, setMonacoReady] = useState(false);
   const [monacoFailed, setMonacoFailed] = useState(false);
+  const [viewportCompactHeight, setViewportCompactHeight] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const monacoRef = useRef<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -81,7 +82,15 @@ export function MonacoCodeEditor({
       attributes: true,
       attributeFilter: ["class", "data-theme"],
     });
-    return () => obs.disconnect();
+    const syncLandscape = () => {
+      setViewportCompactHeight(window.innerHeight <= 540 && window.innerWidth > window.innerHeight);
+    };
+    syncLandscape();
+    window.addEventListener("resize", syncLandscape);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("resize", syncLandscape);
+    };
   }, []);
 
   useEffect(() => {
@@ -118,13 +127,15 @@ export function MonacoCodeEditor({
     );
   }
 
+  const effectiveHeight = viewportCompactHeight ? Math.min(height, 195) : height;
+
   return (
-    <div className="relative w-full" style={{ minHeight: `${height}px` }}>
+    <div className="relative w-full" style={{ minHeight: `${effectiveHeight}px` }}>
       {!monacoReady && (
         <div className="w-full">
           <CodeEditorBox
             id={id}
-            rows={11}
+            rows={viewportCompactHeight ? 7 : 11}
             value={value}
             onChange={onChange}
             onRun={onRun}
@@ -134,7 +145,7 @@ export function MonacoCodeEditor({
       )}
       <div className={monacoReady ? "block" : "hidden"}>
         <MonacoEditor
-          height={`${height}px`}
+          height={`${effectiveHeight}px`}
           language={mapMonacoLanguage(language)}
           theme={isDarkTheme ? "vs-dark" : "light"}
           value={value}
@@ -173,7 +184,9 @@ export function MonacoCodeEditor({
             tabSize: 2,
             automaticLayout: true,
             scrollBeyondLastLine: false,
-            wordWrap: "off",
+            wordWrap: "on",
+            wrappingIndent: "indent",
+            scrollbar: { horizontal: "hidden" },
             suggestOnTriggerCharacters: true,
             quickSuggestions: true,
             padding: { top: 10, bottom: 10 },

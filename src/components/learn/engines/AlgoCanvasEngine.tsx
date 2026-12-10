@@ -177,7 +177,7 @@ export function StepTimelineBar({
 }
 
 /**
- * Single Play -> Pause -> Replay button (plays step-by-step once cleanly, then shows Replay).
+ * Single Play -> Playing -> Replay button (no separate Pause or Replay buttons).
  */
 export function StagePlaybackButton({
   playing,
@@ -188,14 +188,12 @@ export function StagePlaybackButton({
   playCompleted?: boolean;
   onPlayAction: () => void;
 }) {
-  const icon = playing ? (
-    <Pause className="h-3 w-3" />
-  ) : playCompleted ? (
+  const icon = playCompleted && !playing ? (
     <RotateCcw className="h-3 w-3" />
   ) : (
     <Play className="h-3 w-3" />
   );
-  const label = playing ? "Pause" : playCompleted ? "Replay" : "Play";
+  const label = playing ? "Playing..." : playCompleted ? "Replay" : "Play";
 
   return (
     <Button
@@ -206,7 +204,7 @@ export function StagePlaybackButton({
       onClick={onPlayAction}
       className="!h-7 !px-2.5 !text-[11px]"
       aria-label={`${label} lesson animation`}
-      title={playing ? "Pause animation" : playCompleted ? "Replay from Step 1" : "Play from current step"}
+      title={playing ? "Playing animation..." : playCompleted ? "Replay from Step 1" : "Play from current step"}
     >
       {icon}
       {label}
@@ -1057,17 +1055,6 @@ export function AlgoCanvasEngine({
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
-              <Button
-                type="button"
-                size="sm"
-                onClick={onReplay}
-                className="!h-7 !px-2 !text-[10.5px]"
-                title="Replay step from start (R)"
-                aria-label="Replay step"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span className="hidden sm:inline">Replay</span>
-              </Button>
               <StagePlaybackButton
                 playing={autoplay}
                 playCompleted={playCompleted}

@@ -513,39 +513,6 @@ export function SystemDesignCanvasEngine({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-              <Button
-                type="button"
-                size="sm"
-                onClick={onReplay}
-                className="!h-7 !px-2.5 !text-[10.5px]"
-                title="Replay step animation"
-                aria-label="Replay step"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Replay
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={paused ? "accent" : "default"}
-                accentColor="yellow"
-                onClick={onTogglePaused}
-                className="!h-7 !px-2.5 !text-[10.5px]"
-                title={paused ? "Resume animations" : "Pause animations"}
-                aria-label={paused ? "Resume stage" : "Pause stage"}
-              >
-                {paused ? (
-                  <>
-                    <Play className="h-3 w-3" />
-                    Resume
-                  </>
-                ) : (
-                  <>
-                    <Pause className="h-3 w-3" />
-                    Pause
-                  </>
-                )}
-              </Button>
               <StagePlaybackButton
                 playing={autoplay && !paused}
                 playCompleted={playCompleted}

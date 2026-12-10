@@ -38,7 +38,7 @@ const ROTATION_ROLES: RoleId[] = [
   "prod_ops",
 ];
 
-export const MAX_PROJECTS = 100;
+export const MAX_PROJECTS = 110;
 export const FOUNDATION_EXPRESS_PROJECTS = 4;
 export const EXPRESS_SPRINT_DAYS = 5;
 export const SPRINTS_PER_PROJECT = 5;
@@ -358,7 +358,7 @@ export function chooseSpecializationRole(
   };
 }
 
-export type ProjectDifficulty = "Easy" | "Intermediate" | "Advanced" | "Production";
+export type ProjectDifficulty = "Easy" | "Intermediate" | "Advanced" | "Production" | "AI Live";
 
 export function getProjectDifficulty(projectNumber: number): {
   difficulty: ProjectDifficulty;
@@ -390,11 +390,19 @@ export function getProjectDifficulty(projectNumber: number): {
       featureScope: `Protect against heavy traffic crashes, duplicate requests, and security attacks.`,
     };
   }
+  if (projectNumber <= 100) {
+    return {
+      difficulty: "Production",
+      tierLabel: "Step 4: Pro & Live Ops (Projects 81–100)",
+      color: "coral",
+      featureScope: `Run zero-downtime updates, fast rollbacks, and live production incident fixes.`,
+    };
+  }
   return {
-    difficulty: "Production",
-    tierLabel: "Step 4: Pro & Live Ops (Projects 81–100)",
-    color: "coral",
-    featureScope: `Run zero-downtime updates, fast rollbacks, and live production incident fixes.`,
+    difficulty: "AI Live",
+    tierLabel: "Step 5: Zero-Cost AI Live Labs (Projects 101–110)",
+    color: "blue",
+    featureScope: `Run real-time AI pipelines, security firewalls, semantic caches, and automated evals directly in your browser (Pro Only).`,
   };
 }
 
@@ -414,7 +422,10 @@ export function getProjectTrack(projectNumber: number) {
     keyDeliverable: spec.keyDeliverable,
     featureScope: spec.realWorldScenario,
     projectNumber,
-    displayName: `Project ${projectNumber}/100 · ${spec.name}`,
+    displayName:
+      projectNumber > 100
+        ? `AI Live #${projectNumber - 100} (${projectNumber}/110) · ${spec.name}`
+        : `Project ${projectNumber}/100 · ${spec.name}`,
   };
 }
 

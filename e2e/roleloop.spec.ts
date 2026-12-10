@@ -235,9 +235,23 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 2 of 4");
 
+  // Verify Pro user can browse all 10 Zero-Cost AI Live Labs & run live interactive RAG test
+  await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
+  await page.waitForURL(/\/workspace\?tab=roadmap/);
+  await page.getByRole("button", { name: /^AI Live Labs \(10\)$/i }).click();
+  await expect(page.locator("body")).toContainText("AI Live #1: Hybrid RAG Search");
+  await expect(page.locator("body")).toContainText("AI Live #10: Technical Answer");
+  await page.getByRole("button", { name: /^Open Project/i }).first().click();
+  await page.waitForURL(/\/workspace$/);
+  await expect(page.locator("body")).toContainText("AI-101 · Live AI Lab");
+  await expect(page.locator("body")).toContainText("Real-Time · ₹0 Local Engine");
+  await page.getByRole("button", { name: /Unknown Policy \(Must Refuse\)/i }).click();
+  await expect(page.locator("body")).toContainText("ABSTAINED");
+
   // Sidebar links navigate cleanly between 100-Project Roadmap and My Role Workspace + Switch Project 1 back
   await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
+  await page.getByRole("button", { name: /^All 110$/i }).click();
   await page.getByRole("button", { name: /^(Open|Continue) Project/i }).first().click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 1 of 4");

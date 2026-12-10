@@ -168,7 +168,7 @@ export function MiniIdePanel({
   const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}${taskKey ? `_${taskKey}` : ""}`;
 
   const starterRepoFiles = useMemo(() => {
-    const roleStarter = getStarterIdeFiles(roleId, projectSlug).map((s) => ({
+    const roleStarter = getStarterIdeFiles(roleId, projectSlug, projectNumber).map((s) => ({
       path: s.path,
       language: s.language as IdeFileLanguage,
       content: s.content,

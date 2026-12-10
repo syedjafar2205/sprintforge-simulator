@@ -1029,10 +1029,112 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     deliverable: "Complete resilient architecture + verified invariant suite.",
     stack: ["Full Architecture", "ACID & Sagas", "Production SRE"],
   },
+
+  // ================= PROJECTS 101-110: REAL-TIME ZERO-COST AI LIVE LABS (PRO) =================
+  {
+    trackId: "supportai",
+    name: "AI Live #1: Hybrid RAG Search & Grounded Citation Engine",
+    subtitle: "Run live BM25 + similarity ranking over policy docs and block hallucinations",
+    domain: "AI Live Lab · RAG & Search",
+    skillFocus: "Real-time vector/keyword ranking, citation threshold tuning & honest refusal",
+    scenario: "Students test live policy questions in the browser workbench, tune similarity thresholds, and verify every answer quotes real [DOC] citations or safely abstains.",
+    deliverable: "Grounded citation matcher + live hallucination guardrail console.",
+    stack: ["AI Live Lab", "RAG", "Zero-Cost In-Browser"],
+  },
+  {
+    trackId: "shieldml",
+    name: "AI Live #2: Prompt Injection & Jailbreak Firewall",
+    subtitle: "Detect live role overrides, Base64 smuggling, and secret exfiltration attempts",
+    domain: "AI Live Lab · AI Security",
+    skillFocus: "Real-time attack payload inspection, Base64 decode & risk scoring",
+    scenario: "Fire live prompt-injection and Base64-encoded jailbreak attacks in real time to verify your middleware blocks malicious inputs with 403 audit logs.",
+    deliverable: "Live red-team firewall + multi-layer threat scorer.",
+    stack: ["AI Live Lab", "AI Security", "Zero-Cost In-Browser"],
+  },
+  {
+    trackId: "supportai",
+    name: "AI Live #3: Strict JSON Schema & Tool-Calling Dispatcher",
+    subtitle: "Auto-repair messy model JSON outputs and enforce tool allowlists live",
+    domain: "AI Live Lab · Agent Tooling",
+    skillFocus: "Live JSON fence cleanup, strict allowlist validation & safe execution",
+    scenario: "Run broken Markdown-fenced model tool calls or unauthorized delete commands in real time and verify only validated allowlisted tools run.",
+    deliverable: "JSON repair sanitizer + allowlist tool dispatcher.",
+    stack: ["AI Live Lab", "Tool Calling", "TypeScript"],
+  },
+  {
+    trackId: "docvault",
+    name: "AI Live #4: DPDP AI Privacy Proxy (Live PII Scrubber)",
+    subtitle: "Redact Aadhaar, PAN, UPI IDs, and phones before prompts ever touch an LLM",
+    domain: "AI Live Lab · AI Compliance",
+    skillFocus: "Live PII token masking, zero raw leak verification & local key vault",
+    scenario: "Send customer messages containing Aadhaar, PAN, phone, and UPI IDs and inspect the real-time tokenized payload sent to AI with zero raw PII leaked.",
+    deliverable: "DPDP PII redaction proxy + local reversible token map.",
+    stack: ["AI Live Lab", "DPDP Privacy", "Python"],
+  },
+  {
+    trackId: "fintrack",
+    name: "AI Live #5: AI Token Budget & Runaway Loop Circuit Breaker",
+    subtitle: "Catch infinite agent retry loops and halt token cost spikes cleanly",
+    domain: "AI Live Lab · AI FinOps",
+    skillFocus: "Live step-depth loop detection, token ceiling & graceful partial output",
+    scenario: "Replay real-time multi-step agent traces to catch repeated stuck tool calls and stop cost explosions before exceeding budget.",
+    deliverable: "Loop-detection breaker + live token budget meter.",
+    stack: ["AI Live Lab", "Agent Reliability", "FinOps"],
+  },
+  {
+    trackId: "shopfast",
+    name: "AI Live #6: Semantic Prompt Cache & Latency Optimizer",
+    subtitle: "Match paraphrased user questions live to cut latency from 340ms to 3ms",
+    domain: "AI Live Lab · AI Gateway",
+    skillFocus: "Real-time semantic similarity matching, dynamic cache warming & hit-rate math",
+    scenario: "Type paraphrased questions twice in the live gateway to trigger real semantic cache hits and inspect instant cost savings.",
+    deliverable: "Live semantic cache scorer + warm-pool latency tracker.",
+    stack: ["AI Live Lab", "Caching", "Python"],
+  },
+  {
+    trackId: "talentllm",
+    name: "AI Live #7: Automated LLM Eval Harness (CI Release Gate)",
+    subtitle: "Run 6 adversarial & quality benchmarks live before shipping any prompt update",
+    domain: "AI Live Lab · AI Quality Evals",
+    skillFocus: "Live prompt regression scoring, faithfulness checks & CI deploy blocking",
+    scenario: "Test weak vs production system prompts against automated checks in real time so bad prompt edits are blocked before release.",
+    deliverable: "Automated prompt benchmark runner + pass/fail release gate.",
+    stack: ["AI Live Lab", "AI Evals", "CI Gate"],
+  },
+  {
+    trackId: "medibook",
+    name: "AI Live #8: Multi-Step Support Triage & Confidence Router",
+    subtitle: "Route customer tickets live between auto-reply and specialist human escalation",
+    domain: "AI Live Lab · Support Agents",
+    skillFocus: "Live ₹ exposure extraction, risk keyword flags & confidence thresholding",
+    scenario: "Send live refund and fraud complaint tickets to verify high-risk or high-value issues escalate to humans while safe FAQs resolve automatically.",
+    deliverable: "Confidence-gated triage router + audit trace.",
+    stack: ["AI Live Lab", "Agent Routing", "TypeScript"],
+  },
+  {
+    trackId: "shieldml",
+    name: "AI Live #9: AI PR Security & Bug-Patch Verifier",
+    subtitle: "Audit AI-generated code patches live for SQL injection, eval(), and leaked keys",
+    domain: "AI Live Lab · AI Code Review",
+    skillFocus: "Live static vulnerability checks, secret scanning & safe JSON parse gate",
+    scenario: "Paste AI-suggested backend patches into the live verifier to catch critical SQL injection, hardcoded secrets, and unhandled crashes pre-merge.",
+    deliverable: "AI code patch security gate + finding breakdown.",
+    stack: ["AI Live Lab", "AppSec", "Static Analysis"],
+  },
+  {
+    trackId: "talentllm",
+    name: "AI Live #10: Technical Answer & ATS Evidence Scorer",
+    subtitle: "Score interview answers live for quantified metrics, tech stack & edge cases",
+    domain: "AI Live Lab · AI Hiring Evals",
+    skillFocus: "Live STAR metric extraction, vague-buzzword guard & resume bullet polish",
+    scenario: "Paste any interview answer or resume bullet and see real-time 0–100 ATS proof scoring plus exact missing engineering evidence.",
+    deliverable: "Live ATS proof scorer + STAR rewrite suggestions.",
+    stack: ["AI Live Lab", "Hiring AI", "Python"],
+  },
 ];
 
 function getTierPrefix(projectNumber: number): {
-  difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
+  difficulty: "Easy" | "Intermediate" | "Advanced" | "Production" | "AI Live";
   prefix: string;
 } {
   if (projectNumber <= 10) {
@@ -1044,7 +1146,10 @@ function getTierPrefix(projectNumber: number): {
   if (projectNumber <= 80) {
     return { difficulty: "Advanced", prefix: "Scale & Security" };
   }
-  return { difficulty: "Production", prefix: "Production SRE" };
+  if (projectNumber <= 100) {
+    return { difficulty: "Production", prefix: "Production SRE" };
+  }
+  return { difficulty: "AI Live", prefix: "AI Live Lab (Zero-Cost Real-Time)" };
 }
 
 export function isAi2026Project(spec: {
@@ -1063,7 +1168,7 @@ export function isAi2026Project(spec: {
 }
 
 export function getDetailedProjectSpec(projectNumber: number): DetailedProjectSpec {
-  const num = Math.max(1, Math.min(100, projectNumber));
+  const num = Math.max(1, Math.min(PROJECTS_CATALOG.length, projectNumber));
   const seed = PROJECTS_CATALOG[num - 1] ?? PROJECTS_CATALOG[0];
   const tier = getTierPrefix(num);
 

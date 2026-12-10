@@ -1,3 +1,4 @@
+import { AI_LIVE_LAB_SPECS, isAiLiveLabProject } from "./ai-live-labs";
 import type {
   ProcessAuditEntry,
   ProcessStageId,
@@ -35,6 +36,10 @@ export function getProjectWorkspaceFiles(params: {
   const safeSlug = projectSlug.replace(/[^a-zA-Z0-9_-]/g, "_") || "sprint_app";
   const compName = pascalCase(safeSlug) || "SprintFeature";
 
+  const aiSpec = isAiLiveLabProject(projectNumber)
+    ? AI_LIVE_LAB_SPECS[projectNumber]
+    : undefined;
+
   const starter: ProjectRepoFile[] = [
     {
       path: "README.md",
@@ -58,8 +63,20 @@ export function getProjectWorkspaceFiles(params: {
       path: `backend/${safeSlug}_route.ts`,
       folder: "backend",
       language: "ts",
-      content: `export async function POST(req: Request) {\n  const body = await req.json().catch(() => null);\n  if (!body || !body.itemId || Number(body.qty) <= 0) {\n    return Response.json(\n      { error: "Invalid itemId or quantity must be > 0" },\n      { status: 400 }\n    );\n  }\n\n  return Response.json(\n    {\n      ok: true,\n      project: ${projectNumber},\n      sprint: ${sprintNumber},\n      itemId: String(body.itemId),\n      qty: Number(body.qty),\n    },\n    { status: 201 }\n  );\n}\n`,
+      content: aiSpec
+        ? aiSpec.starterTypeScript
+        : `export async function POST(req: Request) {\n  const body = await req.json().catch(() => null);\n  if (!body || !body.itemId || Number(body.qty) <= 0) {\n    return Response.json(\n      { error: "Invalid itemId or quantity must be > 0" },\n      { status: 400 }\n    );\n  }\n\n  return Response.json(\n    {\n      ok: true,\n      project: ${projectNumber},\n      sprint: ${sprintNumber},\n      itemId: String(body.itemId),\n      qty: Number(body.qty),\n    },\n    { status: 201 }\n  );\n}\n`,
     },
+    ...(aiSpec
+      ? [
+          {
+            path: `ai_lab/${safeSlug}_${aiSpec.code.toLowerCase()}.py`,
+            folder: "backend",
+            language: "python" as const,
+            content: aiSpec.starterPython,
+          },
+        ]
+      : []),
     {
       path: `db/001_${safeSlug}.sql`,
       folder: "db",

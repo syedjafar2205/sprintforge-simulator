@@ -111,15 +111,17 @@ describe("100-Project x 5-Sprint x 14-Day (Sat/Sun Off) Progression", () => {
     expect(() => advanceToNextDemoDay(progress, false)).toThrow(/strict/i);
   });
 
-  it("generates a 100-project progressive difficulty roadmap", () => {
+  it("generates a 110-project progressive difficulty roadmap (100 Core + 10 AI Live Labs)", () => {
     const roadmap = getProjectRoadmap(1, 0);
-    expect(roadmap).toHaveLength(100);
+    expect(roadmap).toHaveLength(110);
     expect(roadmap[0].difficulty).toBe("Easy");
     expect(roadmap[0].status).toBe("active");
     expect(roadmap[1].status).toBe("locked");
     expect(roadmap[14].difficulty).toBe("Intermediate");
     expect(roadmap[49].difficulty).toBe("Advanced");
     expect(roadmap[94].difficulty).toBe("Production");
+    expect(roadmap[100].difficulty).toBe("AI Live");
+    expect(roadmap[109].difficulty).toBe("AI Live");
   });
 
   it("locks role switching during Projects 1-14 and unlocks free role choice after Project 14", () => {

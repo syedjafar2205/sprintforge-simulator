@@ -27,6 +27,7 @@ import {
 import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
+import { isAiLiveLabProject } from "../../domain/ai-live-labs";
 import { isAi2026Project } from "../../domain/projects-100";
 import { ROLE_CATALOG } from "../../domain/roles";
 import { runHiddenUnitTestsAsync, type TestCaseResult } from "../../domain/code-runner";
@@ -38,6 +39,7 @@ import {
   isCodingRoleId,
 } from "../../domain/process-tracker";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
+import { AiLiveLabWorkbench } from "../../components/workspace/AiLiveLabWorkbench";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
 import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
 import { PeerReviewsCard } from "../../components/workspace/PeerReviewsCard";
@@ -70,7 +72,7 @@ interface RoadmapItem {
   projectNumber: number;
   name: string;
   domain: string;
-  difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
+  difficulty: "Easy" | "Intermediate" | "Advanced" | "Production" | "AI Live";
   color: "acid" | "blue" | "orange" | "coral";
   featureScope: string;
   coreLearning?: string;
@@ -88,7 +90,7 @@ interface DailyWorkspacePayload {
     name: string;
     domain: string;
     displayName: string;
-    difficulty: "Easy" | "Intermediate" | "Advanced" | "Production";
+    difficulty: "Easy" | "Intermediate" | "Advanced" | "Production" | "AI Live";
     tierLabel: string;
     color: "acid" | "blue" | "orange" | "coral";
     coreLearning?: string;
@@ -250,7 +252,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [squadSubtasks, setSquadSubtasks] = useState<Subtask[]>([]);
   const [squadUsers, setSquadUsers] = useState<User[]>([]);
   const [tierFilter, setTierFilter] = useState<
-    "all" | "AI & 2026" | "Easy" | "Intermediate" | "Advanced" | "Production"
+    "all" | "AI Live" | "AI & 2026" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
   const [projectSearch, setProjectSearch] = useState("");
   const [showAllProjects, setShowAllProjects] = useState(false);
@@ -514,7 +516,9 @@ function StrictRoleDailyWorkspaceContent() {
     dailyState.completedTasks.length === 0;
   const projectQuery = projectSearch.trim().toLowerCase();
   const filteredRoadmap = roadmap.filter((r) => {
-    if (tierFilter === "AI & 2026") {
+    if (tierFilter === "AI Live") {
+      if (r.difficulty !== "AI Live" && !isAiLiveLabProject(r.projectNumber)) return false;
+    } else if (tierFilter === "AI & 2026") {
       if (!isAi2026Project(r)) return false;
     } else if (tierFilter !== "all" && r.difficulty !== tierFilter) {
       return false;
@@ -1587,14 +1591,14 @@ function StrictRoleDailyWorkspaceContent() {
               <Card className="p-2.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 shadow-[var(--sh-sm)]">
                 <div className="min-w-0">
                   <Label className="hidden sm:inline-block">
-                    Beginner to Production Real-World Curriculum (1 → 100)
+                    Beginner to Production + Zero-Cost AI Live Labs (1 → 110)
                   </Label>
                   <h1 className="headline text-base sm:text-xl lg:text-2xl leading-tight truncate">
-                    100 Real-World Problem-Solving Projects
+                    100 Real-World Problem-Solving Projects + 10 AI Live Labs
                   </h1>
                 </div>
                 <div className="flex flex-wrap gap-1.5 shrink-0">
-                  {(["all", "AI & 2026", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
+                  {(["all", "AI Live", "AI & 2026", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
                     (tier) => (
                       <Button
                         key={tier}
@@ -1603,7 +1607,11 @@ function StrictRoleDailyWorkspaceContent() {
                         onClick={() => setTierFilter(tier)}
                         className="justify-center !h-8 !px-2.5 text-[11px] sm:text-xs whitespace-nowrap"
                       >
-                        {tier === "all" ? "All 100" : tier}
+                        {tier === "all"
+                          ? "All 110"
+                          : tier === "AI Live"
+                            ? "AI Live Labs (10)"
+                            : tier}
                       </Button>
                     )
                   )}
@@ -1860,8 +1868,8 @@ function StrictRoleDailyWorkspaceContent() {
                   </h1>
                   <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
                     {effectivePlan.canAccessAllProjects
-                      ? "All 100 live engineering projects are unlocked on your plan. Pick any project below to launch Day 1 with your step-by-step walkthrough & visual guidance!"
-                      : "Start Project #1 (ShopFast Commerce) free in 1 click — Days 1–5 take ~15 minutes/day. Or expand below to preview Projects 2–100 (Pro)."}
+                      ? "All 100 core projects + 10 Zero-Cost AI Live Labs are unlocked on your plan. Pick any project below to launch Day 1!"
+                      : "Start Project #1 (ShopFast Commerce) free in 1 click — Days 1–5 take ~15 minutes/day. Or expand below to preview Projects 2–100 & AI Live Labs (Pro)."}
                   </p>
                 </div>
                 {!effectivePlan.canAccessAllProjects && (
@@ -1871,7 +1879,7 @@ function StrictRoleDailyWorkspaceContent() {
                     onClick={() => setShowLockedProjectsCatalog((v) => !v)}
                     className="shrink-0 !h-8 text-xs"
                   >
-                    {showLockedProjectsCatalog ? "Hide Pro Catalog" : "Preview Projects 2–100 (Pro)"}
+                    {showLockedProjectsCatalog ? "Hide Pro Catalog" : "Preview Projects 2–110 (Pro)"}
                   </Button>
                 )}
               </div>
@@ -1913,7 +1921,7 @@ function StrictRoleDailyWorkspaceContent() {
             {showFullCatalog && (
               <>
                 <div className="flex flex-wrap gap-1.5">
-                  {(["all", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
+                  {(["all", "AI Live", "AI & 2026", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
                     (tier) => (
                       <Button
                         key={tier}
@@ -1922,7 +1930,11 @@ function StrictRoleDailyWorkspaceContent() {
                         onClick={() => setTierFilter(tier)}
                         className="justify-center !h-8 !px-2.5 text-[11px] sm:text-xs whitespace-nowrap"
                       >
-                        {tier === "all" ? "All 100" : tier}
+                        {tier === "all"
+                          ? "All 110"
+                          : tier === "AI Live"
+                            ? "AI Live Labs (10)"
+                            : tier}
                       </Button>
                     )
                   )}
@@ -1934,8 +1946,8 @@ function StrictRoleDailyWorkspaceContent() {
                     type="search"
                     value={projectSearch}
                     onChange={(e) => setProjectSearch(e.target.value)}
-                    aria-label="Search 100 projects"
-                    placeholder="Search 100 projects by name, domain, stack (SQL, AI, UPI) or #..."
+                    aria-label="Search 110 projects"
+                    placeholder="Search 110 projects by name, domain, stack (SQL, AI Live, RAG, UPI) or #..."
                     className="rl-input !pl-8 !py-2 text-xs bg-[var(--surface)]"
                   />
                 </div>
@@ -2281,6 +2293,18 @@ function StrictRoleDailyWorkspaceContent() {
                   </button>
                 ))}
               </div>
+
+              {/* Real-Time Zero-Cost AI Live Lab Workbench (Pro Projects #101-#110) */}
+              {isAiLiveLabProject(progress.projectNumber) && (
+                <AiLiveLabWorkbench
+                  projectNumber={progress.projectNumber}
+                  canUseProLabs={(data.planStatus ?? getUserPlanStatus(user)).canAccessAllProjects}
+                  onCopyTraceToWork={(template) => {
+                    setNotes(template);
+                    setTypedChars((t) => t + template.length);
+                  }}
+                />
+              )}
 
               {/* Side-by-Side Split: Ticket Brief + Visual Preview (Left) | VS Code Studio + Submit (Right) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

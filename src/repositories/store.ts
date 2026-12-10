@@ -88,6 +88,7 @@ import {
   CAREER_TRACKS,
   EXPRESS_SPRINT_DAYS,
   FOUNDATION_EXPRESS_PROJECTS,
+  MAX_PROJECTS,
   advanceToNextDemoDay,
   applyPlacementFastTrack,
   buildSprintDailyTasks,
@@ -1451,10 +1452,10 @@ export function selectStudentProject(userId: string, projectNumber: number) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
-  const safeProject = Math.max(1, Math.min(100, Math.floor(Number(projectNumber) || 1)));
+  const safeProject = Math.max(1, Math.min(MAX_PROJECTS, Math.floor(Number(projectNumber) || 1)));
   if (safeProject > 1 && !getUserPlanStatus(user).canAccessAllProjects) {
     throw new Error(
-      "RoleLoop Pro (₹199/mo) is required to open Projects 2–100 from the roadmap."
+      "RoleLoop Pro (₹199/mo) is required to open Projects 2–100 and AI Live Labs (101–110) from the roadmap."
     );
   }
   const progress = getOrCreateStudentProgress(userId);

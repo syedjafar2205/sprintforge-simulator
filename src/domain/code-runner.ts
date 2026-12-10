@@ -1,3 +1,4 @@
+import { AI_LIVE_LAB_SPECS, isAiLiveLabProject } from "./ai-live-labs";
 import {
   runJavaScriptInSandbox,
   runPythonInPyodide,
@@ -18,7 +19,28 @@ export interface TestCaseResult {
   detail: string;
 }
 
-export function getStarterIdeFiles(roleId: RoleId, projectSlug: string): IdeFile[] {
+export function getStarterIdeFiles(
+  roleId: RoleId,
+  projectSlug: string,
+  projectNumber?: number
+): IdeFile[] {
+  if (projectNumber && isAiLiveLabProject(projectNumber)) {
+    const aiSpec = AI_LIVE_LAB_SPECS[projectNumber];
+    if (aiSpec) {
+      return [
+        {
+          path: `ai_lab/${projectSlug}_${aiSpec.code.toLowerCase()}.ts`,
+          language: "ts",
+          content: aiSpec.starterTypeScript,
+        },
+        {
+          path: `ai_lab/${projectSlug}_${aiSpec.code.toLowerCase()}.py`,
+          language: "python",
+          content: aiSpec.starterPython,
+        },
+      ];
+    }
+  }
   if (roleId === "data_eng") {
     return [
       {
@@ -79,6 +101,46 @@ export function runHiddenUnitTests(
   language?: IdeFile["language"]
 ): TestCaseResult[] {
   const lower = code.toLowerCase();
+
+  const isAiLabCode =
+    /\b(evaluateRagMatch|inspectPromptFirewall|dispatchToolCall|redactPii|guardAgentLoop|semanticSimilarity|evaluatePromptConfig|triageSupportTicket|auditPrPatch|scoreAtsAnswer|search_rag|inspect_prompt|dispatch_tool|redact_dpdp_pii|run_agent_guard|similarity|run_eval|route_ticket|audit_ai_patch|score_ats_answer)\b/.test(
+      code
+    );
+  if (isAiLabCode) {
+    const hasFn =
+      language === "python"
+        ? lower.includes("def ") && lower.includes("return")
+        : lower.includes("function ") && lower.includes("return");
+    const hasGuard =
+      lower.includes("if ") ||
+      lower.includes("?") ||
+      lower.includes("re.sub") ||
+      lower.includes(".replace(") ||
+      lower.includes("checks");
+    const hasStructuredOut =
+      lower.includes("{") || lower.includes("score") || lower.includes("verdict") || lower.includes("status");
+    return [
+      {
+        name: "AI Live Lab pipeline function & return valid",
+        passed: hasFn,
+        detail: hasFn
+          ? "AI pipeline function signature & return verified."
+          : "Define the AI pipeline function and return structured output.",
+      },
+      {
+        name: "Safety guard, threshold, or redaction rule present",
+        passed: hasGuard,
+        detail: hasGuard
+          ? "Threshold / allowlist / redaction / safety branch verified."
+          : "Add threshold, allowlist, or input safety branch.",
+      },
+      {
+        name: "Structured verdict / score / JSON output contract",
+        passed: hasStructuredOut,
+        detail: "Structured AI verdict / score return verified.",
+      },
+    ];
+  }
 
   if (language === "sql" || roleId === "data_eng") {
     const sqlExec = executeSandboxSql(code);

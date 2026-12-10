@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyPublicGithubPrUrl } from "../../../domain/github-verify";
+import { MAX_PROJECTS } from "../../../domain/progression";
 import { ROLE_CATALOG } from "../../../domain/roles";
 import type {
   CiStatus,
@@ -133,7 +134,7 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "select_project") {
-      const targetProj = Math.max(1, Math.min(100, Number(body.projectNumber ?? 1) || 1));
+      const targetProj = Math.max(1, Math.min(MAX_PROJECTS, Number(body.projectNumber ?? 1) || 1));
       if (targetProj > 1) {
         const proErr = enforceStudentPlanAccess(session, "pro_projects");
         if (proErr) return proErr;
@@ -176,7 +177,7 @@ export async function POST(request: Request) {
           content: f.content.slice(0, 20_000),
           folder: f.folder ? sanitizeText(f.folder, 60) : undefined,
         }));
-      const projectNum = Math.max(1, Math.min(100, Number(body.projectNumber ?? 1) || 1));
+      const projectNum = Math.max(1, Math.min(MAX_PROJECTS, Number(body.projectNumber ?? 1) || 1));
       if (projectNum > 1) {
         const proErr = enforceStudentPlanAccess(session, "pro_projects");
         if (proErr) return proErr;

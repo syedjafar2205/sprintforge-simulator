@@ -80,7 +80,7 @@ export function CourseDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 flex h-dvh w-[min(390px,92vw)] flex-col border-r-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
+      <aside className="relative z-10 flex h-dvh max-h-dvh w-[min(390px,92vw)] flex-col border-r-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
         {/* Drawer Header */}
         <div className="flex items-start justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] p-4">
           <div className="min-w-0 space-y-1.5">
@@ -115,7 +115,7 @@ export function CourseDrawer({
         </div>
 
         {/* Single-Open Module Accordion */}
-        <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-2">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] space-y-2">
           {!track ? (
             <p className="p-3 text-xs font-bold text-[var(--ink-2)]">
               Loading track modules...

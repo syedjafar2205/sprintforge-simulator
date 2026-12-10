@@ -454,6 +454,11 @@ function LobbyPageContent() {
     redirectTo?: string,
     rememberEmail?: string
   ) {
+    triggerScreenLoad(
+      redirectTo
+        ? "Preparing your RoleLoop setup..."
+        : "Password verified — opening your RoleLoop Lobby..."
+    );
     if (rememberEmail) {
       updateSavedLogin({ studentEmail: rememberEmail });
     } else if (rememberEmail === "") {
@@ -1721,19 +1726,20 @@ function LobbyPageContent() {
 
             {needsProjectSelection ? (
               <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-[11px] font-semibold text-[var(--ink-2)] text-center">
-                Pick Project #1 above to start — takes 1 click
+                Pick Project #1 above to start — then choose your role inside any Squad Room
               </div>
             ) : needsRoleSelection ? (
-              <Button
-                type="button"
-                variant="accent"
-                accentColor="yellow"
-                disabled={quickMatchBusy || selectingRoleId !== null}
-                onClick={() => void handleQuickMatch()}
-                className="w-full justify-center text-xs sm:text-sm"
+              <Link
+                href={
+                  rollingRooms?.openRooms[0]
+                    ? `/groups/${rollingRooms.openRooms[0].group.id}/roles`
+                    : "#daily-squad-rooms"
+                }
+                className="btn btn-primary press w-full justify-center text-xs sm:text-sm"
               >
-                {quickMatchBusy ? "Picking Best Room..." : "⚡ Auto-Pick Recommended Role & Join Room"}
-              </Button>
+                Pick Role Inside Squad Room
+                <ArrowRight className="h-4 w-4 shrink-0" />
+              </Link>
             ) : (
               <Link
                 href="/workspace"
@@ -1787,7 +1793,7 @@ function LobbyPageContent() {
               </div>
 
               {startTab === "open" && (
-                <div data-tour="tour-daily-squad" className="space-y-3">
+                <div id="daily-squad-rooms" data-tour="tour-daily-squad" className="space-y-3">
                   <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1797,26 +1803,31 @@ function LobbyPageContent() {
                       </div>
                       <p className="text-xs font-semibold text-[var(--ink-2)]">
                         {needsProjectSelection
-                          ? lobbyProLocked
-                            ? "Pick Project #1 on the left first — or tap Auto-Join to start Project #1 + join a squad in one click."
-                            : "Pick your live project on the left first, or choose a squad room below."
-                          : "Tap once to join the fullest open room. AI teammates cover empty seats so you never wait."}
+                          ? "Pick your live project on the left first, then tap Pick My Seat inside any Squad Room below."
+                          : needsRoleSelection
+                            ? "No role is auto-assigned. Tap Pick My Seat on any Squad Room below to choose your role."
+                            : "Tap any room below to switch seats or view your AI-assisted sprint squad."}
                       </p>
                     </div>
-                    <Button
-                      variant="accent"
-                      accentColor="yellow"
-                      size="sm"
-                      disabled={quickMatchBusy}
-                      onClick={() => void handleQuickMatch()}
-                      className="shrink-0 justify-center whitespace-nowrap"
-                    >
-                      {quickMatchBusy
-                        ? "Matching..."
-                        : needsProjectSelection && lobbyProLocked
-                          ? "⚡ 1-Click Start: Project #1 + Squad →"
-                          : "⚡ Auto-Join Best Room →"}
-                    </Button>
+                    {!needsRoleSelection && !needsProjectSelection ? (
+                      <Button
+                        variant="accent"
+                        accentColor="yellow"
+                        size="sm"
+                        disabled={quickMatchBusy}
+                        onClick={() => void handleQuickMatch()}
+                        className="shrink-0 justify-center whitespace-nowrap"
+                      >
+                        {quickMatchBusy ? "Matching..." : "⚡ Join Open Room →"}
+                      </Button>
+                    ) : rollingRooms?.openRooms[0] ? (
+                      <Link
+                        href={`/groups/${rollingRooms.openRooms[0].group.id}/roles`}
+                        className="btn btn-primary press !h-8 text-xs shrink-0 justify-center whitespace-nowrap"
+                      >
+                        Pick Role in Room #{rollingRooms.openRooms[0].roomNumber} →
+                      </Link>
+                    ) : null}
                   </div>
 
                   <div

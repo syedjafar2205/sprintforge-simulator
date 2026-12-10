@@ -338,7 +338,7 @@ export function RoleLoopGuideAgent({
 
   return (
     <div
-      className="fixed z-[85] print:hidden select-none"
+      className="fixed z-[45] print:hidden select-none"
       style={{ right: `${pos.right}px`, bottom: `${pos.bottom}px` }}
     >
       {open && (
@@ -726,10 +726,10 @@ export function RoleLoopGuideAgent({
         aria-expanded={open}
         aria-label="Ask RoleLoop Help Guide (drag to move)"
         title="Ask any RoleLoop question or drag to move"
-        className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3.5 h-10 sm:h-11 text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing"
+        className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
       >
         <GripHorizontal className="h-3.5 w-3.5 opacity-55 shrink-0 hidden sm:inline" />
-        <Sparkles className="h-4 w-4 shrink-0" />
+        <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
         <span>Ask Help</span>
       </button>
     </div>

@@ -731,7 +731,7 @@ export function VisualStudioShell({
       phaseNumber={activeModule?.moduleNumber ?? 1}
       sprintNumber={1}
     >
-      <div className="space-y-3.5 min-w-0">
+      <div className="space-y-3.5 min-w-0 pb-6 sm:pb-2">
         {/* Tier 1: Streamlined Header with Highlighted Topics CTA & Tour */}
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
@@ -942,7 +942,7 @@ export function VisualStudioShell({
                 <p className="font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink-3)]">
                   Course Syllabus Preview ({activeTrack.modules.length} Modules · {activeMeta.lessonCount} Lessons — Locked on Free)
                 </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[360px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pr-1 pb-4">
                   {activeTrack.modules.map((mod) => (
                     <a
                       key={mod.moduleNumber}

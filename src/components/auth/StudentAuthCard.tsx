@@ -55,7 +55,11 @@ export interface StudentAuthCardProps {
   onForgetSavedEmail?: () => void;
   onBeforeOAuthRedirect?: (label: string) => void;
   onForgotPassword: (email: string) => void;
-  onAuthComplete: (user: User, redirectTo?: string, rememberEmail?: string) => void;
+  onAuthComplete: (
+    user: User,
+    redirectTo?: string,
+    rememberEmail?: string
+  ) => void | Promise<void>;
 }
 
 export function StudentAuthCard({
@@ -193,10 +197,10 @@ export function StudentAuthCard({
         setBusy(null);
         return;
       }
-      setBusy(null);
       setPassword("");
       setOtp("");
-      onAuthComplete(data.user, data.redirectTo ?? "/onboarding", email.trim());
+      await onAuthComplete(data.user, data.redirectTo ?? "/onboarding", email.trim());
+      setBusy(null);
     } catch {
       setError("Network error while verifying your email.");
       setBusy(null);
@@ -234,13 +238,13 @@ export function StudentAuthCard({
           : plan.planSelectionPending || plan.trialExpired
             ? "/pricing?onboarding=1"
             : undefined;
-      setBusy(null);
       setPassword("");
-      onAuthComplete(
+      await onAuthComplete(
         data.user,
         nextRoute,
         saveLogin ? email.trim() : ""
       );
+      setBusy(null);
     } catch {
       setError("Network error while signing in. Please try again.");
       setBusy(null);

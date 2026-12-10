@@ -339,7 +339,9 @@ interface HelpKnowledgeEntry {
   phrases: string[];
   keywords: string[];
   title: string;
+  answer?: string;
   steps: string[];
+  followUps?: string[];
   actions?: HelpActionLink[];
   boostPaths?: string[];
 }
@@ -786,6 +788,54 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     ],
   },
   {
+    id: "what-is-roleloop",
+    phrases: [
+      "what is this app",
+      "what is this tool",
+      "what this tool will do",
+      "what will this tool do",
+      "what does this tool do",
+      "what is roleloop",
+      "what is the use of this",
+      "use of this app",
+      "use of this tool",
+      "how students get help",
+      "how student get help",
+      "how can a student benefit",
+      "what is this",
+      "why use roleloop",
+    ],
+    keywords: [
+      "roleloop",
+      "tool",
+      "app",
+      "website",
+      "platform",
+      "purpose",
+      "use",
+      "benefit",
+      "student",
+      "help",
+    ],
+    title: "What RoleLoop Is & How It Helps Students",
+    answer:
+      "**RoleLoop** is a hands-on IT company sprint simulator built to turn college students and job seekers into job-ready engineers—without boring textbook-only theory.",
+    steps: [
+      "1. Visual Learning Hub (/learn): Understand SQL, Java, Python, Algorithms & System Design with animated step-by-step diagrams first.",
+      "2. Real Role Workspace (/workspace): Pick a live project & a real IT role (Backend, Frontend, QA, DevOps, BA, Data, AppSec, SRE) and ship daily 15-minute engineering tickets with AI teammates & CI checks.",
+      "3. Browser IDE & Placement Prep (/playground & /qualifier): Practice Java, Python, JS/TS, SQL & HTML in-browser, solve 120 interview questions, take 10 MNC Qualifier Mock Tests, and export a Verified Portfolio with ATS Resume Bullets.",
+    ],
+    followUps: [
+      "How do I start Day 1?",
+      "What is free vs ₹199 Pro?",
+      "How does RoleLoop help get jobs?",
+    ],
+    actions: [
+      { label: "Go to Lobby", href: "/" },
+      { label: "Try Track 1 SQL Free", href: "/learn" },
+    ],
+  },
+  {
     id: "tour-guide",
     phrases: ["take a tour", "page tour", "walkthrough", "show buttons"],
     keywords: ["tour", "walkthrough", "guide", "explain", "buttons"],
@@ -1032,15 +1082,27 @@ export function checkAllMessages(
   registerResponse(
     "how-help",
     {
-      title: "I help people by solving their queries",
+      title: "How RoleLoop Helps Students Every Day",
+      answer:
+        "I help you navigate RoleLoop, solve coding & SQL bugs, explain project specs, and guide you step-by-step toward placement readiness.",
       steps: [
-        `Ask me where any button is on ${pageName}, why tests fail, or how RoleLoop projects work.`,
+        `Ask me where any feature lives on ${pageName}, why a test fails, what an engineering word means, or how to finish today's task.`,
+        "For platform benefits: RoleLoop gives visual lessons, real 14-role company sprints, live browser coding labs, MNC mock tests, and verified portfolio proof.",
+      ],
+      followUps: [
+        "What does this app do?",
+        "How do I start Day 1?",
+        "How do I get shortlisted for jobs?",
+      ],
+      actions: [
+        { label: "Start Track 1 Free", href: "/learn" },
+        { label: "Open Workspace", href: "/workspace" },
       ],
       mode: "smart_local",
     },
-    ["how", "you", "help", "people"],
+    ["how", "student", "students", "you", "help", "people", "get"],
     false,
-    ["how", "help"]
+    ["help"]
   );
 
   registerResponse(
@@ -1174,7 +1236,9 @@ export function checkAllMessages(
       probability: prob,
       reply: {
         title: entry.title,
+        answer: entry.answer,
         steps: entry.steps,
+        followUps: entry.followUps,
         actions: entry.actions,
         mode: "smart_local",
       },

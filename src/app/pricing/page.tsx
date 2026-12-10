@@ -140,10 +140,10 @@ export default function PricingPage() {
               size="sm"
               className="!h-7 !px-2.5 text-[11px] shrink-0"
               onClick={() => {
-                window.location.href = "/workspace";
+                window.location.href = user?.roleSelected === false ? "/" : "/workspace";
               }}
             >
-              Go to Workspace &rarr;
+              {user?.roleSelected === false ? "Choose Role in Lobby →" : "Go to Workspace →"}
             </Button>
           )}
         </Card>

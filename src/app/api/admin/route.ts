@@ -21,6 +21,7 @@ import {
   removeInstitutionByAdmin,
   resetAllCustomersToFreshDay1,
   resetInstitutePasswordByAdmin,
+  resetUsersProgressToDay1,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
         | "reset_institute_password"
         | "remove_institution"
         | "reset_all_customers_day1"
+        | "reset_users_progress_day1"
         | "grant_pro_access";
       email?: string;
       durationDays?: number;
@@ -87,6 +89,18 @@ export async function POST(request: Request) {
 
     if (body.action === "reset_all_customers_day1") {
       const result = await resetAllCustomersToFreshDay1();
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ok: true,
+        ...result,
+        overview: getSuperAdminOverview(),
+      });
+    }
+
+    if (body.action === "reset_users_progress_day1") {
+      const result = await resetUsersProgressToDay1(
+        typeof body.email === "string" && body.email.trim() ? body.email.trim() : undefined
+      );
       await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,

@@ -144,5 +144,16 @@ describe("RoleLoop conversational Help Agent engine & API", () => {
     expect(roleGuide.title).toContain("Backend Developer");
     expect(roleGuide.answer).toBeTruthy();
     expect(roleGuide.followUps?.length).toBeGreaterThanOrEqual(2);
+
+    for (const overviewQ of [
+      "what this tool will do",
+      "what is this app",
+      "what is the use of this",
+      "how student get help from this",
+    ]) {
+      const reply = answerHelpQuestion(overviewQ, "/");
+      expect(reply.title.toLowerCase()).toContain("roleloop");
+      expect(reply.steps.length).toBeGreaterThanOrEqual(2);
+    }
   });
 });

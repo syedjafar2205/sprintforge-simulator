@@ -846,6 +846,103 @@ export async function resetAllCustomersToFreshDay1(): Promise<{
   };
 }
 
+/**
+ * Non-destructive Day-1 reset: preserves all student accounts, emails,
+ * passwords, OAuth links, institutions, and billing plans while resetting
+ * every target user's sprint progress back to Project 1 · Day 1 so they
+ * re-select their live project, room, and role from scratch.
+ */
+export async function resetUsersProgressToDay1(targetEmail?: string): Promise<{
+  resetUsersCount: number;
+  demoDay: number;
+  scope: "all" | "single";
+  email?: string;
+}> {
+  const cleanEmail = targetEmail?.trim().toLowerCase();
+  if (cleanEmail) {
+    if (!isValidEmailAddress(cleanEmail)) {
+      throw new Error("Please enter a valid student email address.");
+    }
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      await hydrateUserByEmailFromPostgres(cleanEmail);
+    }
+  }
+
+  const state = getState();
+  const targets = cleanEmail
+    ? state.users.filter(
+        (u) => u.userType === "student" && u.email.trim().toLowerCase() === cleanEmail
+      )
+    : state.users.filter((u) => u.userType === "student");
+
+  if (cleanEmail && targets.length === 0) {
+    throw new Error(`No registered student account found for ${cleanEmail}.`);
+  }
+
+  const targetIds = new Set(targets.map((u) => u.id));
+  const removedMems = state.memberships.filter((m) => targetIds.has(m.userId));
+  state.memberships = state.memberships.filter((m) => !targetIds.has(m.userId));
+  if (process.env.DATABASE_URL && !IS_TEST && removedMems.length > 0) {
+    for (const m of removedMems) {
+      trackPgWrite(deleteNormalizedMembership(m.id));
+    }
+  }
+
+  if (state.interviewScores) {
+    state.interviewScores = state.interviewScores.filter(
+      (rec) => !targetIds.has(rec.userId)
+    );
+  }
+
+  for (const user of targets) {
+    const prevProg = state.studentProgress[user.id];
+    user.projectSelected = false;
+    user.roleSelected = false;
+    user.lobbyTourDone = false;
+    user.wsTourDone = false;
+    if (user.profileCompleted === undefined) {
+      user.profileCompleted = true;
+    }
+
+    const freshProg = createInitialStudentProgress(
+      user.id,
+      prevProg?.baseRoleIndex ?? 0,
+      undefined,
+      user.careerTrack ?? prevProg?.careerTrack,
+      "express_5d"
+    );
+    state.studentProgress[user.id] = freshProg;
+
+    if (!state.toolWorkspaces) state.toolWorkspaces = {};
+    const clearedWs: StudentToolWorkspace = {
+      userId: user.id,
+      updatedAt: new Date().toISOString(),
+    };
+    state.toolWorkspaces[user.id] = clearedWs;
+    if (process.env.DATABASE_URL && !IS_TEST) {
+      trackPgWrite(upsertNormalizedToolWorkspace(clearedWs));
+    }
+
+    persistSingleUser(user);
+    persistSingleStudentProgress(user.id);
+    pushNotification(
+      user.id,
+      "Account Progress Reset to Day 1",
+      "Your RoleLoop account, login & plan remain intact. Select your live project and role in the Lobby to start Day 1."
+    );
+  }
+
+  invalidateInstitutionIntegrityCache();
+  persistState(state);
+
+  return {
+    resetUsersCount: targets.length,
+    demoDay: 1,
+    scope: cleanEmail ? "single" : "all",
+    ...(cleanEmail ? { email: cleanEmail } : {}),
+  };
+}
+
 export function resetStoreForTests(): void {
   globalForStore.__sprintSimStore = createSeedState();
   globalForStore.__roleloopIntegrityCache?.clear();
@@ -1635,6 +1732,7 @@ export interface RegisterStudentInput {
   emailVerified?: boolean;
   requirePlanSelection?: boolean;
   requireOnboarding?: boolean;
+  skipAutoAssignRole?: boolean;
   precomputedUsedSeats?: number;
   careerTrack?: CareerTrackId;
   skillLevel?: "zero" | "basics";
@@ -1710,8 +1808,8 @@ export function registerStudent(input: RegisterStudentInput): {
     emailVerified: Boolean(input.emailVerified),
     emailVerifiedAt: input.emailVerified ? nowIso : undefined,
     profileCompleted: !input.requireOnboarding,
-    projectSelected: !input.requireOnboarding,
-    roleSelected: !input.requireOnboarding,
+    projectSelected: !input.requireOnboarding && !input.skipAutoAssignRole,
+    roleSelected: !input.requireOnboarding && !input.skipAutoAssignRole,
     planTier: isFreeTrialSignup ? "free_trial" : "pro",
     planSelectionPending: needsSelection,
     freeTrialUsed: isFreeTrialSignup ? !needsSelection : false,
@@ -1723,7 +1821,7 @@ export function registerStudent(input: RegisterStudentInput): {
     trackPgWrite(upsertNormalizedUser(user));
   }
 
-  if (input.requireOnboarding) {
+  if (input.requireOnboarding || input.skipAutoAssignRole) {
     getOrCreateStudentProgress(user.id);
     persistSingleStudentProgress(user.id);
     persistStateIfLocal(state);

@@ -634,6 +634,7 @@ export async function POST(request: Request) {
         emailVerified: true,
         requirePlanSelection: requireOnboarding ? true : isIndividual,
         requireOnboarding,
+        skipAutoAssignRole: true,
         precomputedUsedSeats: regContext?.usedSeats,
       });
       await clearPersistedFailedLogins(cleanEmail);

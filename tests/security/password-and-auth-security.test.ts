@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GET as getAuth, POST as postAuth } from "../../src/app/api/auth/route";
+import { POST as postAdmin } from "../../src/app/api/admin/route";
 import { GET as getGithubCallback } from "../../src/app/api/auth/github/callback/route";
 import {
   clearFailedLogins,
@@ -15,8 +16,11 @@ import { verifyEdgeSessionToken } from "../../src/domain/edge-security";
 import { issuePersistedOtp } from "../../src/repositories/auth-state";
 import {
   approveInstituteApplication,
+  grantProAccessByEmail,
   loginStudent,
   resetStoreForTests,
+  selectStudentProject,
+  selectStudentRoleAndJoinRoom,
   submitInstituteApplication,
   upsertOAuthStudent,
 } from "../../src/repositories/store";
@@ -361,5 +365,63 @@ describe("Exhaustive Password, Auth & Session Security Suite", () => {
     );
     expect(ghNoCode.status).toBe(307);
     expect(ghNoCode.headers.get("location")).toContain("github_oauth=missing_code");
+  });
+
+  it("never auto-assigns roles on registration and resets user Day-1 progress without deleting accounts or plans", async () => {
+    const email = `keep_acct_${Date.now()}@testmail.in`;
+    const pass = "KeepAcct@Pass99";
+    const { regRes } = await registerStudentViaOtp(email, pass, "Aarav Keep");
+    const regBody = (await regRes.json()) as {
+      assignedRole: unknown;
+      user: { id: string; roleSelected?: boolean; projectSelected?: boolean };
+    };
+    expect(regBody.assignedRole).toBeNull();
+    expect(regBody.user.roleSelected).toBe(false);
+    expect(regBody.user.projectSelected).toBe(false);
+
+    // Grant Pro and advance project & role selection
+    await grantProAccessByEmail({ email, durationDays: 90 });
+    selectStudentProject(regBody.user.id, 3);
+    const joined = selectStudentRoleAndJoinRoom(regBody.user.id, "backend");
+    expect(joined.assignedRole).toBe("backend");
+
+    // Admin calls non-destructive reset_users_progress_day1
+    const adminCookie = `roleloop_session=${signSessionToken({ id: "superadmin", type: "superadmin" })}`;
+    const resetRes = await postAdmin(
+      jsonPost(
+        "http://localhost/api/admin",
+        { action: "reset_users_progress_day1", email },
+        adminCookie
+      )
+    );
+    expect(resetRes.status).toBe(200);
+    const resetJson = (await resetRes.json()) as {
+      ok: boolean;
+      resetUsersCount: number;
+      scope: string;
+    };
+    expect(resetJson.ok).toBe(true);
+    expect(resetJson.resetUsersCount).toBe(1);
+    expect(resetJson.scope).toBe("single");
+
+    // Same account, password & Pro tier are preserved while project/role selections reset to Day 1
+    const loginRes = await postAuth(
+      jsonPost("http://localhost/api/auth", {
+        action: "login_student",
+        email,
+        password: pass,
+      })
+    );
+    expect(loginRes.status).toBe(200);
+    const loginData = (await loginRes.json()) as {
+      user: {
+        planTier?: string;
+        projectSelected?: boolean;
+        roleSelected?: boolean;
+      };
+    };
+    expect(loginData.user.planTier).toBe("pro");
+    expect(loginData.user.projectSelected).toBe(false);
+    expect(loginData.user.roleSelected).toBe(false);
   });
 });

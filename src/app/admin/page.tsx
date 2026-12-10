@@ -86,6 +86,9 @@ export default function SuperAdminPage() {
   const [removingInstId, setRemovingInstId] = useState<string | null>(null);
   const [confirmDay1Reset, setConfirmDay1Reset] = useState(false);
   const [resettingDay1, setResettingDay1] = useState(false);
+  const [confirmKeepAccountsReset, setConfirmKeepAccountsReset] = useState(false);
+  const [resettingKeepAccounts, setResettingKeepAccounts] = useState(false);
+  const [resetProgressEmail, setResetProgressEmail] = useState("");
   const [grantEmail, setGrantEmail] = useState("");
   const [grantDays, setGrantDays] = useState("365");
   const [grantBusy, setGrantBusy] = useState(false);
@@ -316,6 +319,44 @@ export default function SuperAdminPage() {
       setGrantEmail("");
     } finally {
       setGrantBusy(false);
+    }
+  }
+
+  async function handleResetUsersProgressDay1(singleEmail?: string) {
+    if (resettingKeepAccounts) return;
+    setResettingKeepAccounts(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset_users_progress_day1",
+          ...(singleEmail?.trim() ? { email: singleEmail.trim() } : {}),
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        resetUsersCount?: number;
+        scope?: "all" | "single";
+        email?: string;
+        overview?: AdminOverview;
+        error?: string;
+      };
+      if (!res.ok) {
+        setNotice(json.error ?? "Failed to reset user progress");
+        return;
+      }
+      if (json.overview) setOverview(json.overview);
+      setConfirmKeepAccountsReset(false);
+      if (singleEmail) setResetProgressEmail("");
+      setNotice(
+        json.scope === "single"
+          ? `Reset progress to Day 1 for ${json.email} (account, password & plan kept intact).`
+          : `Reset progress to Day 1 for ${json.resetUsersCount ?? 0} user account(s) — logins, passwords & paid plans kept intact.`
+      );
+    } finally {
+      setResettingKeepAccounts(false);
     }
   }
 
@@ -804,6 +845,81 @@ export default function SuperAdminPage() {
                   </Button>
                 </div>
               </form>
+            </Card>
+
+            {/* Non-Destructive User Progress Reset to Day 1 (Keeps Accounts, Passwords & Plans) */}
+            <Card variant="accent" accentColor="mint" className="p-5 space-y-3">
+              <div className="space-y-1">
+                <Label className="flex items-center gap-1.5">
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Keep Accounts · Restart Progress
+                </Label>
+                <h2 className="headline text-lg">
+                  Reset User Progress to Day 1 (Keep Accounts &amp; Logins)
+                </h2>
+                <p className="text-xs text-[var(--ink-2)]">
+                  Does <strong>NOT delete</strong> any user account, email, password, or Pro plan. Resets sprint progress, selected project, and selected role back to Day 1 so users pick their project &amp; role fresh from the Lobby.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-1">
+                <div className="sm:col-span-6 space-y-1">
+                  <Label htmlFor="admin-reset-progress-email">Optional: Reset Single Student Email</Label>
+                  <Input
+                    id="admin-reset-progress-email"
+                    type="email"
+                    placeholder="Leave empty or enter student@email.com..."
+                    value={resetProgressEmail}
+                    onChange={(e) => setResetProgressEmail(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-6 flex flex-wrap gap-2 justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={resettingKeepAccounts || !resetProgressEmail.trim()}
+                    onClick={() => void handleResetUsersProgressDay1(resetProgressEmail)}
+                    className="!h-10 text-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset This Student to Day 1
+                  </Button>
+                  {confirmKeepAccountsReset ? (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setConfirmKeepAccountsReset(false)}
+                        disabled={resettingKeepAccounts}
+                        className="!h-10 text-xs"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        disabled={resettingKeepAccounts}
+                        onClick={() => void handleResetUsersProgressDay1()}
+                        className="!h-10 text-xs"
+                      >
+                        {resettingKeepAccounts ? "Resetting..." : "Confirm Reset All Users (Keep Accounts)"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="accent"
+                      accentColor="yellow"
+                      onClick={() => setConfirmKeepAccountsReset(true)}
+                      className="!h-10 text-xs"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset All Users to Day 1 (Keep Accounts)
+                    </Button>
+                  )}
+                </div>
+              </div>
             </Card>
 
             {/* Environment Reset to Clean Day-1 State */}

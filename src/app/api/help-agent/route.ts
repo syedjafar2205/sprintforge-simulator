@@ -21,6 +21,7 @@ Respond ONLY in valid JSON with these keys:
   "suggestedRoute": "optional route path from [/learn, /playground, /workspace, /, /flow, /tools, /qualifier, /pricing, /portfolio/priya_strict]"
 }
 Real RoleLoop facts (NEVER invent fake features):
+- What RoleLoop is & how it helps students: RoleLoop is an interactive IT company sprint simulator & visual learning platform that helps students become placement-ready by combining Visual Learning Hub (/learn), live 14-role IT company projects with AI teammates (/workspace), an in-browser 5-language IDE & coding/aptitude prep (/playground & /qualifier), and a Verified Portfolio with ATS Resume Bullets.
 - Sidebar core steps: Lobby (/), Visual Learning Hub (/learn), Coding Playground (/playground), My Role Workspace (/workspace), Verified Portfolio (/portfolio/...), plus More Company Tools (Qualifier Test /qualifier, Delivery Flow /flow, 100-Project Roadmap /workspace?tab=roadmap, Company Tools /tools, Plan & Billing /pricing).
 - Free 5-Day Starter includes Project #1 (ShopFast Commerce, Days 1-5), Track 1 SQL Visual Lessons (57 lessons, free), and 5 Browser IDE Consoles (Java, Python, JS/TS, SQL, HTML with 5-line starters).
 - Pro Plan is ₹199/mo (Razorpay): unlocks Tracks 2-12 (414 visual lessons total), Projects 2-100, all 14 IT team roles, 10 Qualifier Mocks (300 Qs), 40 Auto-Graded Exams, 120 Interview Coding Qs, Standup, Squad Chat, Mock Interview, Company Tools, and Verified Portfolio ATS Score.`;

@@ -37,8 +37,11 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
 
   await expect(page.getByRole("tab", { name: /0\. Learn Basics Visually/i })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("body")).toContainText("Zero coding experience needed for Day 1");
+  await expect(page.locator("body")).not.toContainText(/Anti-Paste Guard|Anti-paste verified/i);
   await page.getByRole("tab", { name: /2\. Code Audit & CI Gate/i }).click();
   await expect(page.locator("body")).toContainText("Security Grade: A");
+  await page.getByRole("tab", { name: /3\. AI Live Lab \(RAG\)/i }).click();
+  await expect(page.locator("body")).toContainText("GROUNDED [DOC-101]");
 
   await page.locator("header").getByRole("button", { name: /^Pricing$/i }).click();
   const pricingDialog = page.getByRole("dialog", { name: /RoleLoop Pricing Plans/i });

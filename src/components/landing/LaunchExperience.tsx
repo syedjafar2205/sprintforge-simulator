@@ -113,26 +113,27 @@ const SHOWCASE_TABS = [
     ],
   },
   {
-    id: "sql",
-    label: "3. Trace Live SQL Lock",
-    badge: "SQL Studio · Concurrency Safe",
-    filePath: "migrations/012_atomic_reserve.sql",
-    hintTitle: "Row-Lock Execution Preview",
+    id: "ai_live",
+    label: "3. AI Live Lab (RAG)",
+    badge: "AI-101 · Zero-Cost Real-Time",
+    filePath: "ai_lab/supportai_ai-101.ts",
+    hintTitle: "Live Grounding & Citation Check",
     hintPrompt:
-      "Prevent double-spending during flash sales using row locks inside an atomic PostgreSQL transaction.",
-    chips: ["@schema.sql", "@012_reserve.sql"],
+      "Rank verified policy chunks in real time and return honest abstention when similarity falls below threshold.",
+    chips: ["@ai-101.ts", "@live-rag-eval"],
     codeLines: [
-      { n: 1, text: "BEGIN;" },
-      { n: 2, text: "SELECT id, stock FROM products WHERE id = $1 FOR UPDATE;", highlight: true },
-      { n: 3, text: "UPDATE products SET stock = stock - $2" },
-      { n: 4, text: "  WHERE id = $1 AND stock >= $2 RETURNING stock;", highlight: true },
-      { n: 5, text: "INSERT INTO reservations (order_id, sku, qty) VALUES ($3, $1, $2);" },
-      { n: 6, text: "COMMIT;" },
+      { n: 1, text: "export function evaluateRagMatch(query: string, threshold = 0.4) {" },
+      { n: 2, text: "  const score = rankPolicyChunks(query);", highlight: true },
+      { n: 3, text: "  if (score < threshold) {", highlight: true },
+      { n: 4, text: '    return { status: "ABSTAIN", error: "No grounded source" };' },
+      { n: 5, text: "  }" },
+      { n: 6, text: '  return { status: "GROUNDED", score, cite: "DOC-101" };' },
+      { n: 7, text: "}" },
     ],
     checks: [
-      { label: "Concurrent Worker A", result: "Acquires lock -> Reserves 1 left", pass: true },
-      { label: "Concurrent Worker B", result: "0 rows updated -> Safe 409 Conflict", pass: true },
-      { label: "Table Integrity", result: "products.stock >= 0 Guaranteed", pass: true },
+      { label: "Verified Policy Match", result: "GROUNDED [DOC-101] · 2ms", pass: true },
+      { label: "Unknown Policy Query", result: "ABSTAINED · Hallucination Blocked", pass: true },
+      { label: "Browser Runtime Cost", result: "₹0 · No External API Key", pass: true },
     ],
   },
 ] as const;
@@ -144,17 +145,17 @@ const TRACK_PREVIEWS = [
     title: "Java Basics to Algorithms, Spring APIs & Backend Delivery",
     summary:
       "Learn Java control flow, OOP, and algorithms with animated step-by-step diagrams, then run Java 17 code and backend tasks in the browser.",
-    projectExample: "ShopFast Commerce · Flash-Sale Overbooking & Coupon Guard",
+    projectExample: "ShopFast Commerce: Flash-Sale Overbooking & Coupon Guard",
     skills: ["99 Java Visual Lessons", "50 Java Interview Qs", "Browser Java 17 Runner", "Timed Backend Exams"],
   },
   {
     id: "python",
     label: "Python & AI",
-    title: "Python Core, Algorithms, Machine Learning & LLM Workflows",
+    title: "Python Core, Algorithms, Machine Learning & 10 AI Live Labs",
     summary:
-      "Master Python fundamentals and data structures visually, run real Python scripts inside WebAssembly, and explore ML & LLM visual courses.",
-    projectExample: "SupportAI Desk · Ticket Triage & Safe AI Gateway",
-    skills: ["98 Python Visual Lessons", "50 Python Interview Qs", "In-Browser Python WASM", "ML & LLM Tracks"],
+      "Master Python fundamentals and ML/LLM tracks visually, run Python inside WebAssembly, and test 10 real-time AI Live Labs in your browser.",
+    projectExample: "AI Live #1 & #2: Hybrid RAG Search & Prompt Injection Firewall",
+    skills: ["98 Python Visual Lessons", "50 Python Interview Qs", "In-Browser Python WASM", "10 AI Live Labs (Pro)"],
   },
   {
     id: "sql",
@@ -162,7 +163,7 @@ const TRACK_PREVIEWS = [
     title: "Interactive PostgreSQL Tables, Joins & Query Execution",
     summary:
       "Watch database rows filter, join, group, and update live in SQL Visual Lessons (Track 1 Free!), then practice real SQL queries in the playground.",
-    projectExample: "LedgerDrift Auditor · Payment Variance & Audit Queries",
+    projectExample: "UPI PulseGuard: Failed Payment & Double-Debit Ledger",
     skills: ["57 SQL Visual Lessons (Free!)", "20 SQL Interview Drills", "Live Browser SQL Studio", "Joins & Aggregations"],
   },
   {
@@ -171,8 +172,8 @@ const TRACK_PREVIEWS = [
     title: "HTML, CSS, JavaScript, TypeScript & React Interfaces",
     summary:
       "Understand web layout, state, and async UI visually, preview live HTML/CSS changes inside the studio, and fix responsive bugs across phones.",
-    projectExample: "MediBook Health · Mobile Appointment Slot & Error Banner UI",
-    skills: ["HTML/CSS & React Tracks", "Live Browser UI Preview", "Mobile Viewport Checks", "UI Spec Lab"],
+    projectExample: "PulseCare Triage: Clinic Double-Book & Waitlist Manager",
+    skills: ["HTML/CSS & React Tracks", "Live Browser UI Preview", "Mobile Viewport Checks", "Design Specs Lab"],
   },
   {
     id: "sysdesign",
@@ -180,17 +181,17 @@ const TRACK_PREVIEWS = [
     title: "Queues, Rate Limiters, Caches & Production Reliability",
     summary:
       "Watch animated isometric system diagrams trace traffic through load balancers, caches, queues, and databases step by step.",
-    projectExample: "ExamScale Queue · High-Traffic Submission Buffer",
+    projectExample: "CrowdPass Queue: Fair Ticket Hold & Scalper Shield",
     skills: ["40 Isometric Visual Lessons", "Rate Limiters & Caches", "Async Queues & Retries", "Scaling Trade-offs"],
   },
   {
     id: "qa",
-    label: "Security & QA",
-    title: "Code Audit, Edge-Case Testing & PR Review Workflow",
+    label: "Security & Mocks",
+    title: "Code Audit, Edge-Case Testing & 10 MNC Placement Mocks",
     summary:
-      "Inspect code quality reports, validate boundary inputs, review pull requests inside Company Tools, and clear automated CI gates.",
-    projectExample: "TenantLock RLS · Access Control & Boundary Verification",
-    skills: ["QA & Security Visual Track", "Code Audit & CI Gate", "Interactive PR Review Lab", "Mock Interview Prep"],
+      "Inspect code quality reports, audit PR security in Code & PR Lab, clear CI gates, and practice 300 real MNC placement questions.",
+    projectExample: "AI Live #9: AI PR Security & Bug-Patch Verifier",
+    skills: ["QA & Security Visual Track", "Code Audit & CI Gate", "10 Qualifier Mocks (300 Qs)", "Mock Interview Prep"],
   },
 ] as const;
 
@@ -267,6 +268,16 @@ export function LaunchExperience({
     if (typeof window === "undefined") return;
     const nodes = Array.from(document.querySelectorAll<HTMLElement>(".rl-reveal"));
     if (nodes.length === 0) return;
+    const revealVisible = () => {
+      const vh = window.innerHeight || 800;
+      for (const n of nodes) {
+        const rect = n.getBoundingClientRect();
+        if (rect.top <= vh + 40) {
+          n.classList.add("rl-reveal-in");
+        }
+      }
+    };
+    revealVisible();
     if (typeof IntersectionObserver === "undefined") {
       nodes.forEach((n) => n.classList.add("rl-reveal-in"));
       return;
@@ -280,10 +291,16 @@ export function LaunchExperience({
           }
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
+      { threshold: 0.06, rootMargin: "0px 0px -20px 0px" }
     );
     nodes.forEach((n) => observer.observe(n));
-    return () => observer.disconnect();
+    const safetyTimer = window.setTimeout(() => {
+      nodes.forEach((n) => n.classList.add("rl-reveal-in"));
+    }, 900);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(safetyTimer);
+    };
   }, []);
 
   function jumpToSection(id: string) {
@@ -373,25 +390,25 @@ export function LaunchExperience({
                       {
                         icon: Code2,
                         color: "var(--mint)",
-                        title: "100 Real-World Projects (5-Day Express)",
-                        desc: "Ship Project #1 in 5 days, then master FinTech, Health & Cloud scale",
+                        title: "100 Core Projects + 10 AI Live Labs",
+                        desc: "Ship Project #1 in 5 days, then unlock 99 Core Projects & 10 Real-Time AI Live Labs",
                         action: () => jumpToSection("projects"),
                       },
                       {
                         icon: Wrench,
                         color: "var(--lavender)",
-                        title: "RoleLoop Tools Lab",
-                        desc: "Sprint Board, PR Gate, SQL Studio, API Sandbox & Error Monitor",
+                        title: "RoleLoop Company Tools",
+                        desc: "Sprint Board, Design Specs, Code & PR Lab, SQL Studio, Test Runner & Error Monitor",
                         action: () => {
-                          setActiveShowcaseId("sql");
+                          setActiveShowcaseId("ai_live");
                           jumpToSection("showcase");
                         },
                       },
                       {
                         icon: ShieldCheck,
                         color: "var(--acid)",
-                        title: "Code Audit & CI Gate",
-                        desc: "Automated security scans, anti-paste verification & 40 exams",
+                        title: "Code Audit, Exams & Mocks",
+                        desc: "Automated quality gates, 40 coding exams & 10 MNC Qualifier Mocks (300 Qs)",
                         action: () => {
                           setActiveShowcaseId("audit");
                           jumpToSection("showcase");
@@ -715,7 +732,7 @@ export function LaunchExperience({
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="h-4 w-4 text-[var(--accent)]" />
-                    Anti-paste verified transcripts
+                    Test &amp; Quality-Verified Proof
                   </span>
                 </div>
               </div>
@@ -908,7 +925,7 @@ export function LaunchExperience({
           </div>
 
           <div className="rl-marquee-wrap overflow-hidden w-full">
-            <div className="rl-marquee-track gap-3 px-4">
+            <div className="rl-marquee-track gap-3 pr-3">
               {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
                 <div
                   key={`${item.role}-${idx}`}
@@ -954,9 +971,9 @@ export function LaunchExperience({
                 <div className="flex flex-wrap gap-2 mb-5">
                   {[
                     { name: "Sprint Board", bg: "var(--yellow)" },
-                    { name: "Code Review PR", bg: "var(--mint)" },
+                    { name: "Code & PR Lab", bg: "var(--mint)" },
                     { name: "SQL Studio", bg: "var(--cyan)" },
-                    { name: "UI Spec Board", bg: "var(--lavender)" },
+                    { name: "Design Specs", bg: "var(--lavender)" },
                     { name: "Error Monitor", bg: "var(--coral)" },
                   ].map((tool, i) => (
                     <span
@@ -1006,25 +1023,25 @@ export function LaunchExperience({
                     step: "01",
                     title: "Plan & Spec",
                     color: "var(--yellow)",
-                    desc: "Read acceptance criteria on Sprint Board, review responsive spacing in UI Spec Board, and lock edge cases.",
+                    desc: "Read acceptance criteria on Sprint Board, review responsive spacing in Design Specs, and lock edge cases.",
                   },
                   {
                     step: "02",
                     title: "Code & Pull Requests",
                     color: "var(--mint)",
-                    desc: "Implement logic in Python, Java, or TypeScript, run PostgreSQL queries, and complete Code Review PR checks.",
+                    desc: "Implement logic in Python, Java, or TypeScript, run SQL queries, and complete Code & PR Lab reviews.",
                   },
                   {
                     step: "03",
                     title: "Code Audit & CI Gate",
                     color: "var(--lavender)",
-                    desc: "Validate boundary failures, pass automated security checks, and resolve live Error Monitor incident alerts.",
+                    desc: "Validate boundary failures, pass automated security checks, and resolve Error Monitor alerts.",
                   },
                   {
                     step: "04",
-                    title: "Verified Recruiter Proof",
+                    title: "Verified Portfolio Proof",
                     color: "var(--acid)",
-                    desc: "Export realistic ATS experience bullets backed by real deliverables and shareable anti-cheat proof links.",
+                    desc: "Export realistic ATS resume bullets backed by shipped deliverables and verified portfolio links.",
                   },
                 ].map((card) => (
                   <div
@@ -1050,16 +1067,16 @@ export function LaunchExperience({
             <div id="projects" className="rl-reveal grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-20">
               <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[#1f1e1b] text-[#f5f2ea] p-6 sm:p-8 shadow-[var(--sh-lg)] flex flex-col justify-between gap-6">
                 <div className="space-y-3">
-                  <Mark color="yellow">100 Projects · 5-Day Express Track</Mark>
+                  <Mark color="yellow">100 Core Projects + 10 AI Live Labs</Mark>
                   <h3 className="headline text-2xl sm:text-3xl text-white">
-                    Choose your live project &amp; role, then ship real deliverables in 5 short days.
+                    Choose your live project &amp; role inside a Squad Room, then ship in 5 days.
                   </h3>
                   <p className="text-sm text-[#d4cfc4] leading-relaxed">
-                    Start with Project 1 (5 days · 15–20 mins/day) inside our 30-Day Placement Track, then browse all 100 industry projects across Frontend, Backend APIs, SQL, Security, QA &amp; SRE.
+                    Start with Project #1 free (Days 1–5 · 15–20 mins/day), then explore all 100 core engineering projects plus 10 Real-Time Zero-Cost AI Live Labs (RAG, Prompt Security, DPDP Privacy &amp; Evals).
                   </p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {["ShopFast Commerce", "FinTrack Ledger", "MediBook Health", "ExamScale Queue"].map((proj) => (
+                  {["ShopFast Commerce", "UPI PulseGuard", "AI Live #1 · RAG", "AI Live #2 · Shield"].map((proj) => (
                     <div
                       key={proj}
                       className="rounded-[var(--r)] border border-white/20 bg-white/5 px-3 py-2 text-xs font-bold text-[var(--yellow)]"
@@ -1077,7 +1094,7 @@ export function LaunchExperience({
                     Cohort anti-cheat audits, live stage counters, and instant HR shortlists.
                   </h3>
                   <p className="text-sm text-[var(--ink-2)] leading-relaxed">
-                    Colleges onboard 50 to 2,000+ students with Campus-NAT safety, one-click Exam Holiday Pause, live Auditorium Stage Mode during seminars, anti-paste detection, and JD-ranked shortlists.
+                    Colleges onboard 50 to 2,000+ students with Campus-NAT safety, one-click Exam Holiday Pause, live Auditorium Stage Mode during seminars, duplicate code audits, and JD-ranked shortlists.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -1164,7 +1181,7 @@ export function LaunchExperience({
                   Automated checks catch edge-case bugs before you ship.
                 </h2>
                 <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
-                  414 interactive visual lessons and 40 timed browser coding exams bridge beginners from zero to production readiness—right inside Chrome on existing college computers.
+                  414 interactive visual lessons, 40 timed browser coding exams, and 10 MNC Qualifier Mocks (300 Qs) bridge beginners from zero to production readiness—right inside Chrome.
                 </p>
                 <div className="pt-2">
                   <Button
@@ -1278,7 +1295,7 @@ export function LaunchExperience({
                 </div>
 
                 <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181817] text-[#f5f2ea] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold">5/5 Days Complete → Shareable SVG Badge &amp; HR Script</span>
+                  <span className="font-bold">5/5 Days Complete → Shipped Badge &amp; Verified ATS Bullets</span>
                   <span className="font-mono text-[10px] font-black rounded bg-[var(--acid)] text-[#111] px-2 py-0.5 shrink-0">
                     DAY 5 SHIP
                   </span>
@@ -1291,7 +1308,7 @@ export function LaunchExperience({
                   Interactive walkthroughs, 14-slot squads &amp; AI teammates.
                 </h2>
                 <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
-                  New learners get a spotlight tour of every Lobby and Workspace tool, then choose their own live project and role. Empty squad seats run deterministic AI peers so you start Day 1 immediately—and earn your first shipped project badge by Day 5.
+                  New learners get a spotlight tour of the Lobby and Workspace, then pick their own role inside a 14-seat Squad Room (never forced or auto-assigned). AI teammates stand by for standups and chat from Day 1.
                 </p>
               </div>
             </div>
@@ -1312,7 +1329,7 @@ export function LaunchExperience({
                 </h2>
               </div>
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
-                40 auto-graded coding exams, 120 interview coding questions, 414 step-by-step animated lessons (Track 1 SQL Free), and real browser PostgreSQL + Python execution.
+                10 MNC Qualifier Mocks (300 Qs), 40 auto-graded coding exams, 120 interview Qs, 414 animated lessons (Track 1 SQL Free), and 10 Zero-Cost AI Live Labs.
               </p>
             </div>
 
@@ -1386,7 +1403,7 @@ export function LaunchExperience({
               <div className="space-y-2">
                 <Label>Built For Real Campus Labs</Label>
                 <h2 className="headline text-2xl sm:text-3xl">
-                  Zero-install reliability, anti-paste integrity, and encrypted auth.
+                  Zero-install reliability, duplicate checks, and encrypted auth.
                 </h2>
               </div>
 
@@ -1400,8 +1417,8 @@ export function LaunchExperience({
                   },
                   {
                     icon: Lock,
-                    title: "Anti-Paste Guard",
-                    sub: "Typing & dupe verification",
+                    title: "Quality & Dupe Guard",
+                    sub: "Code audit & similarity checks",
                     bg: "var(--mint)",
                   },
                   {
@@ -1477,7 +1494,7 @@ export function LaunchExperience({
             <div className="md:col-span-4 space-y-3">
               <RoleLoopBrand size={28} />
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-sm">
-                The simulated software engineering workspace for students and colleges. Master 14 roles across 100 real-world projects with verified portfolio proof.
+                The simulated software engineering workspace for students and colleges. Master 14 roles across 100 core projects, 10 AI Live Labs &amp; 10 placement mocks with verified proof.
               </p>
               <a
                 href="mailto:support@roleloop.in"
@@ -1498,7 +1515,7 @@ export function LaunchExperience({
                   </li>
                   <li>
                     <button type="button" onClick={() => jumpToSection("projects")} className="hover:text-[var(--ink)] hover:underline text-left">
-                      100 Real Projects
+                      100 Projects + 10 AI Labs
                     </button>
                   </li>
                   <li>

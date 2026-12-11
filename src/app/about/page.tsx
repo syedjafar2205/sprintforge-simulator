@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 };
 
 const METRICS = [
-  { value: "100", label: "Real-World Projects", note: "Beginner -> Production Scale" },
+  { value: "125", label: "Real-World Projects", note: "100 Core + 25 Live AI Labs" },
   { value: "14", label: "Engineering Team Roles", note: "BA, Design, Dev, QA & Ops" },
-  { value: "414", label: "Visual Learning Lessons", note: "12 Interactive Tech Tracks" },
-  { value: "160", label: "Interview Qs & Timed Exams", note: "120 Coding Qs + 40 Audits" },
+  { value: "430", label: "Visual Learning Lessons", note: "13 Interactive Tech Tracks (incl. Core CS)" },
+  { value: "400", label: "Coding Arena & Timed Exams", note: "360 Coding Qs + 40 Auto-Graded Exams" },
 ];
 
 const PILLARS = [

@@ -23,6 +23,7 @@ import {
   LaunchExperience,
   type OpenAuthModalOptions,
 } from "../components/landing/LaunchExperience";
+import { computeStudentStreakAndXp } from "../domain/gamification";
 import { ResetPasswordCard } from "../components/auth/ResetPasswordCard";
 import { StudentAuthCard } from "../components/auth/StudentAuthCard";
 import { AppShell } from "../components/roleloop/AppShell";
@@ -129,6 +130,9 @@ function LobbyPageContent() {
     sqlCount: number;
     sentryResolved: boolean;
     qualityReport: QualityGateReport | null;
+    xp: number;
+    streakDays: number;
+    rankLabel: string;
   } | null>(null);
   const [startTab, setStartTab] = useState<"open" | "invite" | "create">("open");
   const [inviteCode, setInviteCode] = useState("VIT-SQ1");
@@ -251,6 +255,10 @@ function LobbyPageContent() {
           prMerged?: boolean;
           sqlStatements?: string[];
           sentryResolved?: boolean;
+          interviewBankAttempts?: Record<string, { solvedIndependently?: boolean; solutionViewed?: boolean; attemptsRun?: number }>;
+          masteredTopicIds?: string[];
+          qualifierAttempts?: Record<string, { qualified?: boolean }>;
+          oaResults?: Record<string, { passed?: boolean }>;
         } = {};
         if (toolsRes && toolsRes.ok) {
           const tJson = (await toolsRes.json()) as { workspace?: typeof toolSnap };
@@ -323,6 +331,26 @@ function LobbyPageContent() {
                 d.projectTrack?.displayName ?? "Squad Alpha · ShopFast",
               canChooseRole: Boolean(d.canChooseRole),
             });
+            const codingSolvedCount = Object.values(toolSnap.interviewBankAttempts ?? {}).filter(
+              (a) => a?.solvedIndependently || (a?.solutionViewed && (a?.attemptsRun ?? 0) > 0)
+            ).length;
+            const examsPassedCount = Object.values(toolSnap.oaResults ?? {}).filter(
+              (o) => o?.passed
+            ).length;
+            const mocksQualifiedCount = Object.values(toolSnap.qualifierAttempts ?? {}).filter(
+              (q) => q?.qualified
+            ).length;
+            const visualLessonsDone = Array.isArray(toolSnap.masteredTopicIds)
+              ? toolSnap.masteredTopicIds.length
+              : 0;
+            const xpStats = computeStudentStreakAndXp({
+              shippedDaysCount: d.dailyState?.completedTasks?.length ?? 0,
+              codingSolvedCount,
+              examsPassedCount,
+              mocksQualifiedCount,
+              visualLessonsDone,
+              rolesCoveredCount: d.rolesCoveredCount ?? 1,
+            });
             setLobbyStats({
               projectNumber: d.progress.projectNumber ?? 1,
               sprintNumber: d.progress.sprintNumber ?? 1,
@@ -345,6 +373,9 @@ function LobbyPageContent() {
               sqlCount: toolSnap.sqlStatements?.length ?? 0,
               sentryResolved: Boolean(toolSnap.sentryResolved),
               qualityReport: d.latestQualityReport ?? null,
+              xp: xpStats.xp,
+              streakDays: xpStats.streakDays,
+              rankLabel: xpStats.rankLabel,
             });
           }
         }
@@ -1516,6 +1547,11 @@ function LobbyPageContent() {
                   <Mark color="acid" className="!text-[10px]">
                     {nextStepCta.badge}
                   </Mark>
+                  {lobbyStats && (
+                    <Mark color="yellow" className="!text-[10px]">
+                      🔥 {lobbyStats.streakDays}d Streak · {lobbyStats.xp} XP · {lobbyStats.rankLabel}
+                    </Mark>
+                  )}
                   <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
                     Readiness: {daysDone}/{totalDays} days · {rolesDone}/14 roles
                   </span>

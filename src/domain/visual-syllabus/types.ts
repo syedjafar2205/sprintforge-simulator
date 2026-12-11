@@ -12,7 +12,8 @@ export type VisualTrackId =
   | "qa_security"
   | "devops"
   | "ml"
-  | "llm";
+  | "llm"
+  | "core_cs";
 
 export type AlgoLang = "java" | "python";
 
@@ -250,7 +251,8 @@ export type AppliedDomainKind =
   | "devops"
   | "tools"
   | "ml"
-  | "llm";
+  | "llm"
+  | "core_cs";
 
 export interface AppliedStep {
   tag: "CONCEPT" | "FLOW" | "STATE" | "TRACE" | "WATCH OUT";

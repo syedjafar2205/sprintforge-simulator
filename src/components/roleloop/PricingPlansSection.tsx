@@ -656,6 +656,13 @@ export function PricingPlansSection({
           </div>
         </Card>
       </div>
+
+      <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-3 text-center text-xs text-[var(--ink-2)]">
+        <strong className="font-extrabold text-[var(--ink)]">
+          RoleLoop Pro Unlocks Everything:
+        </strong>{" "}
+        470 Visual Lessons (Core CS OS/DBMS/CN/OOPs + AI), AI &amp; Voice Mock Interviewer, 1-Page ATS Resume PDF, 360 Coding Challenges, 40 Exams &amp; 125 Projects · Instant Razorpay activation.
+      </div>
     </div>
   );
 }

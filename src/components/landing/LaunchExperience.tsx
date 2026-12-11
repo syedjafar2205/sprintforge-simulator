@@ -1009,7 +1009,7 @@ export function LaunchExperience({
                 </h2>
               </div>
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
-                360 Coding Arena problems, 40 AI &amp; Agentic AI visual lessons, 25 Interactive AI Labs, 414 core lessons, and 10 MNC Qualifier Mocks.
+                360 Coding Arena problems, 40 AI &amp; Agentic AI visual lessons, 25 Interactive AI Labs, 430 core &amp; Core CS lessons, and 10 MNC Qualifier Mocks.
               </p>
             </div>
 

@@ -159,7 +159,13 @@ export default async function PortfolioPage({
                 <PortfolioActions
                   username={portfolio.user.githubUsername}
                   studentName={portfolio.user.name}
+                  college={portfolio.user.college}
+                  graduationYear={portfolio.user.graduationYear}
                   projectTitle={projectSpec?.name}
+                  techStack={projectSpec?.techStack}
+                  rolesCoveredCount={portfolio.rolesCoveredCount}
+                  oaPassedCount={portfolio.oaPassedCount}
+                  independentSolves={portfolio.interviewBankStats.independentSolves}
                   atsScore={portfolio.atsScore.totalPoints}
                   verificationHash={portfolio.verificationHash}
                   resumeBullets={resumeBullets}

@@ -127,6 +127,16 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     moduleCount: 4,
     lessonCount: 16,
   },
+  {
+    id: "core_cs",
+    name: "Core CS (OS, DBMS, CN & OOPs)",
+    pillLabel: "Core CS (16)",
+    tagline:
+      "Animated OS deadlocks & paging, DBMS ACID & B+ Trees, TCP/DNS networks, and OOPs SOLID",
+    color: "lavender",
+    moduleCount: 4,
+    lessonCount: 16,
+  },
 ];
 
 export const TOTAL_VISUAL_LESSONS = VISUAL_TRACK_CATALOG.reduce(
@@ -170,6 +180,14 @@ export function resolveLegacyTrackAndModule(
     rawTrack === "security"
   ) {
     trackId = "qa_security";
+  } else if (
+    rawTrack === "core_cs" ||
+    rawTrack === "os" ||
+    rawTrack === "dbms" ||
+    rawTrack === "cn" ||
+    rawTrack === "oops"
+  ) {
+    trackId = "core_cs";
   } else if (
     rawTrack === "sql" ||
     rawTrack === "sysdesign" ||
@@ -271,6 +289,10 @@ export async function loadVisualTrack(
     case "qa_security": {
       const m = await import("./applied-web-git-qa");
       return m.APPLIED_WEB_GIT_QA_TRACKS[trackId] as VisualTrack<AnyVisualLesson>;
+    }
+    case "core_cs": {
+      const m = await import("./applied-core-cs");
+      return m.CORE_CS_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
     }
   }
 }

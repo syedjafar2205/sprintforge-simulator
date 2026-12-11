@@ -110,7 +110,7 @@ export const PRICING_PLANS = {
     features: [
       { text: "All 125 Real Projects (100 Core Sprints + 25 Live AI Labs)", included: true },
       { text: "Complete 14-Role Company Rotation (BA, UI/UX, Dev, QA, DevOps, Security)", included: true },
-      { text: "454 Visual Learning Lessons (414 Core Tracks + 40 AI & Agentic AI)", included: true },
+      { text: "470 Visual Learning Lessons (430 Core & Core CS + 40 AI & Agentic AI)", included: true },
       { text: "360 Coding Arena Challenges (Py/Java/SQL) & 40 Auto-Graded Exams", included: true },
       { text: "10 Weekly Qualifier Placement Mocks (300 Aptitude + Coding Qs)", included: true },
       { text: "Interactive Company Tools Lab (Sprint Board, Code Review Gate, SQL Lab, API Tester, Bug Monitor)", included: true },

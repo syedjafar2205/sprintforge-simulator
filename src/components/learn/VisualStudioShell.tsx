@@ -60,6 +60,7 @@ const TRACK_SHORT_LABELS: Record<VisualTrackId, string> = {
   devops: "DevOps",
   ml: "ML",
   llm: "LLMs",
+  core_cs: "Core CS",
 };
 
 function buildJavaConsoleStarter(snippet: string, title?: string): string {
@@ -702,13 +703,13 @@ export function VisualStudioShell({
               </Mark>
             </div>
             <h1 className="headline text-2xl sm:text-3xl text-[var(--ink)]">
-              Unlock All 414 Visual Learning Lessons Across 12 Tech Tracks
+              Unlock All {TOTAL_VISUAL_LESSONS} Visual Learning Lessons Across {VISUAL_TRACK_CATALOG.length} Tech Tracks
             </h1>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
               Your 5-Day Free Starter account includes Project 1 Sprint Simulator
               plus Track 1 Visual SQL (57 lessons) and the Browser IDE (`Java, Python, JS/TS, SQL, HTML`). Upgrade to
-              RoleLoop Pro from <strong>₹199/mo</strong> to unlock all 454 visual lessons
-              (including 40 AI &amp; Agentic AI), 360 Coding Arena challenges, 40 exams &amp; 125
+              RoleLoop Pro from <strong>₹199/mo</strong> to unlock all {TOTAL_VISUAL_LESSONS + 40} visual lessons
+              (including 40 AI &amp; Agentic AI + 16 Core CS OS/DBMS/CN/OOPs), 360 Coding Arena challenges, 40 exams &amp; 125
               projects.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">

@@ -30,7 +30,17 @@ export function MockInterviewPanel({
     action: boolean;
     result: boolean;
   } | null>(null);
-  const [score, setScore] = useState<{ total: number; feedback: string[] } | null>(null);
+  const [score, setScore] = useState<{
+    total: number;
+    feedback: string[];
+    mode?: "llm" | "builtin";
+    followUpQuestion?: string;
+    followUpHint?: string;
+  } | null>(null);
+  const [followUpAnswer, setFollowUpAnswer] = useState("");
+  const [followUpChecked, setFollowUpChecked] = useState(false);
+  const [listeningId, setListeningId] = useState<string | null>(null);
+  const [micNote, setMicNote] = useState<string | null>(null);
   const [history, setHistory] = useState<InterviewScoreRecord[]>([]);
   const [saving, setSaving] = useState(false);
   const [engineMode, setEngineMode] = useState<"role" | "tech_loop">("role");
@@ -59,11 +69,57 @@ export function MockInterviewPanel({
     attemptSeed: questionSetIdx,
   });
 
+  function handleVoiceDictate(questionId: string) {
+    if (typeof window === "undefined") return;
+    type SpeechRecCtor = new () => {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+    };
+    const w = window as unknown as {
+      SpeechRecognition?: SpeechRecCtor;
+      webkitSpeechRecognition?: SpeechRecCtor;
+    };
+    const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Rec) {
+      setMicNote("Voice mic is supported in Chrome/Edge desktop & Android — type below cleanly.");
+      return;
+    }
+    setMicNote(null);
+    setListeningId(questionId);
+    try {
+      const rec = new Rec();
+      rec.lang = "en-IN";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (ev) => {
+        const spoken = ev.results?.[0]?.[0]?.transcript?.trim();
+        if (spoken) {
+          setAnswers((prev) => ({
+            ...prev,
+            [questionId]: `${prev[questionId] ? `${prev[questionId]} ` : ""}${spoken}`,
+          }));
+        }
+      };
+      rec.onerror = () => setListeningId(null);
+      rec.onend = () => setListeningId(null);
+      rec.start();
+    } catch {
+      setListeningId(null);
+    }
+  }
+
   function switchQuestionSet() {
     userSwitchedRef.current = true;
     setQuestionSetIdx((prev) => prev + 1);
     setAnswers({});
     setScore(null);
+    setFollowUpAnswer("");
+    setFollowUpChecked(false);
     setStarCheck(null);
     setRevealedConcepts({});
   }
@@ -113,22 +169,49 @@ export function MockInterviewPanel({
     setStarCheck(sCheck);
 
     const total = Math.round((hits / questions.length) * 100);
-    setScore({ total, feedback });
+    setFollowUpAnswer("");
+    setFollowUpChecked(false);
 
     setSaving(true);
     try {
       const res = await fetch("/api/workspace/interview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskTitle, score: total, feedback }),
+        body: JSON.stringify({
+          taskTitle,
+          score: total,
+          feedback,
+          projectName,
+          roleName,
+          qaPairs: questions.map((q) => ({
+            id: q.id,
+            prompt: q.prompt,
+            answer: answers[q.id] ?? "",
+            keywords: q.keywords,
+          })),
+        }),
       });
       if (res.ok) {
-        const d = (await res.json()) as { scores?: InterviewScoreRecord[] };
+        const d = (await res.json()) as {
+          scores?: InterviewScoreRecord[];
+          evaluation?: {
+            total: number;
+            feedback: string[];
+            mode: "llm" | "builtin";
+            followUpQuestion?: string;
+            followUpHint?: string;
+          };
+        };
         if (d.scores) setHistory(d.scores);
+        if (d.evaluation) {
+          setScore(d.evaluation);
+          return;
+        }
       }
     } finally {
       setSaving(false);
     }
+    setScore({ total, feedback, mode: "builtin" });
   }
 
   return (
@@ -203,16 +286,30 @@ export function MockInterviewPanel({
                 <p className="text-xs font-extrabold leading-snug flex-1 min-w-0">
                   {q.prompt}
                 </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRevealedConcepts((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
-                  }
-                  className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold shrink-0 hover:bg-[var(--yellow)]"
-                >
-                  <Lightbulb className="h-3 w-3" />
-                  {isOpen ? "Hide Concept Guide" : "Learn Concept"}
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleVoiceDictate(q.id)}
+                    className={`inline-flex items-center gap-1 rounded border border-[var(--ink)] px-2 py-0.5 text-[10px] font-bold shrink-0 cursor-pointer ${
+                      listeningId === q.id
+                        ? "bg-[var(--coral)] text-[#111] animate-pulse"
+                        : "bg-[var(--surface)] hover:bg-[var(--mint)]"
+                    }`}
+                  >
+                    <Mic className="h-3 w-3" />
+                    {listeningId === q.id ? "Listening..." : "Speak"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRevealedConcepts((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                    }
+                    className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold shrink-0 hover:bg-[var(--yellow)]"
+                  >
+                    <Lightbulb className="h-3 w-3" />
+                    {isOpen ? "Hide Concept Guide" : "Learn Concept"}
+                  </button>
+                </div>
               </div>
               <p className="text-[11px] text-[var(--ink-2)]">
                 <strong>Why Interviewers Ask This:</strong> {q.whyAsked}
@@ -295,7 +392,49 @@ export function MockInterviewPanel({
               <li key={f}>{f}</li>
             ))}
           </ul>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--ink)]/15 text-[10.5px] font-mono font-bold">
+            <span>
+              Grader:{" "}
+              {score.mode === "llm"
+                ? "Live AI · Gemini/Groq"
+                : "Built-In Concept Rubric · Instant Offline"}
+            </span>
+          </div>
+          {score.followUpQuestion && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3 space-y-2 text-[var(--ink)]">
+              <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">
+                Interviewer Follow-Up Probe
+              </p>
+              <p className="text-xs font-extrabold">{score.followUpQuestion}</p>
+              <textarea
+                rows={2}
+                value={followUpAnswer}
+                onChange={(e) => setFollowUpAnswer(e.target.value)}
+                placeholder="Write a 1–2 line follow-up answer on trade-offs or edge cases..."
+                className="w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--field)] p-2 text-xs"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setFollowUpChecked(true)}
+                  disabled={followUpAnswer.trim().length < 8}
+                  className="!h-7 text-[11px]"
+                >
+                  Check Follow-Up Hint
+                </Button>
+                {followUpChecked && score.followUpHint && (
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">
+                    Tip: {score.followUpHint}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </Card>
+      )}
+      {micNote && (
+        <p className="text-[11px] font-semibold text-[var(--ink-2)]">{micNote}</p>
       )}
       </>
       )}

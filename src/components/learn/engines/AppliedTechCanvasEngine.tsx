@@ -51,6 +51,7 @@ const DOMAIN_BADGES: Record<AppliedVisualLesson["domainKind"], { label: string; 
   tools: { label: "Engineering Team Flow", color: "yellow" },
   ml: { label: "Machine Learning Flow", color: "pink" },
   llm: { label: "AI & Smart Search Flow", color: "cyan" },
+  core_cs: { label: "Core CS · OS / DBMS / CN / OOPs", color: "lavender" },
 };
 
 /**

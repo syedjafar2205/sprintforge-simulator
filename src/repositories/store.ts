@@ -4164,7 +4164,7 @@ export function activateStudentProSubscription(input: {
       : safeDurationDays >= 90
         ? "RoleLoop 3-Month Placement Sprint Activated ✓"
         : "RoleLoop Pro Activated (₹199/mo) ✓",
-    "All 125 Projects & AI Live Labs, 14 Roles, 454 Visual Lessons, 360 Coding Arena Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
+    "All 125 Projects & AI Live Labs, 14 Roles, 470 Visual Lessons, 360 Coding Arena Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
   );
   persistStateIfLocal(state);
   return user;

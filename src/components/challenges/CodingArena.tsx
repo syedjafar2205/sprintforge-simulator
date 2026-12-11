@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -15,9 +16,14 @@ import {
   Play,
   RotateCcw,
   Search,
+  Share2,
   Sparkles,
   Terminal,
 } from "lucide-react";
+import {
+  buildCodingArenaShareText,
+  buildQualifierWhatsAppUrl,
+} from "../../domain/gamification";
 import {
   INTERVIEW_BANK_ALL,
   canUnlockHint1,
@@ -88,6 +94,7 @@ export function CodingArena({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("problem");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [copiedSolve, setCopiedSolve] = useState(false);
   const [running, setRunning] = useState(false);
   const [resultState, setResultState] = useState<{
     passed: boolean;
@@ -809,11 +816,44 @@ export function CodingArena({
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     <span>{resultState.summary}</span>
                   </div>
-                  {resultState.durationMs !== undefined && (
-                    <span className="font-mono text-[10.5px] font-bold">
-                      {resultState.durationMs} ms
-                    </span>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {resultState.durationMs !== undefined && (
+                      <span className="font-mono text-[10.5px] font-bold">
+                        {resultState.durationMs} ms
+                      </span>
+                    )}
+                    {resultState.passed && (() => {
+                      const solveMsg = buildCodingArenaShareText({
+                        lang: activeQuestion.lang,
+                        challengeTitle: activeQuestion.title,
+                        solvedCount: stats.independentSolves + stats.guidedPracticeSolves,
+                      });
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(solveMsg).catch(() => {});
+                              setCopiedSolve(true);
+                              setTimeout(() => setCopiedSolve(false), 2000);
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
+                          >
+                            {copiedSolve ? <Check className="h-3 w-3" /> : <Share2 className="h-3 w-3" />}
+                            {copiedSolve ? "Copied!" : "Share Solve"}
+                          </button>
+                          <a
+                            href={buildQualifierWhatsAppUrl(solveMsg)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
+                          >
+                            WhatsApp
+                          </a>
+                        </>
+                      );
+                    })()}
+                  </div>
                 </div>
 
                 {resultState.caseLogs && resultState.caseLogs.length > 0 ? (

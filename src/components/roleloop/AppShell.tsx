@@ -466,7 +466,7 @@ export function AppShell({
       badge: isProLocked
         ? starterVisualAllowed
           ? "Track 1 Free (57 Lessons)"
-          : "414 Lessons Locked"
+          : "430 Lessons Locked"
         : undefined,
     },
     {

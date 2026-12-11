@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { loadVisualTrack, VISUAL_TRACK_CATALOG } from "../../src/domain/visual-syllabus/catalog";
 
-describe("All 12 Visual Courses SVG/Card Bounds Audit", () => {
-  it("reports max text lengths across every primitive in all 414 lessons", async () => {
+describe("All 13 Visual Courses SVG/Card Bounds Audit", () => {
+  it("reports max text lengths across every primitive in all 430 lessons", async () => {
     const maxStats = {
       algoChainLabel: { len: 0, sample: "" },
       algoChainBadge: { len: 0, sample: "" },
@@ -99,6 +99,6 @@ describe("All 12 Visual Courses SVG/Card Bounds Audit", () => {
     }
 
     console.log("AUDIT_STATS:", JSON.stringify(maxStats, null, 2));
-    expect(VISUAL_TRACK_CATALOG.length).toBe(12);
+    expect(VISUAL_TRACK_CATALOG.length).toBe(13);
   });
 });

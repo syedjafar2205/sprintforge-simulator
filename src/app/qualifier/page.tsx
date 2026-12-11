@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Award,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -13,10 +14,15 @@ import {
   Lock,
   Play,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Sparkles,
   XCircle,
 } from "lucide-react";
+import {
+  buildQualifierShareCardText,
+  buildQualifierWhatsAppUrl,
+} from "../../domain/gamification";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
@@ -64,6 +70,7 @@ export default function QualifierTestPage() {
   const [secondsLeft, setSecondsLeft] = useState(45 * 60);
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
   const [savingNotice, setSavingNotice] = useState<string | null>(null);
+  const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
 
   useScreenReady(loaded, "Loading Qualifier Tests...");
 
@@ -461,13 +468,49 @@ export default function QualifierTestPage() {
                       </p>
                     </div>
 
-                    {saved && (
-                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold">
-                        <span>Aptitude: {saved.aptitudeScore}/15</span>
-                        <span>Coding &amp; CS: {saved.codingScore}/15</span>
-                        <span>Time: {formatTimer(saved.timeSpentSec)}</span>
-                      </div>
-                    )}
+                    {saved && (() => {
+                      const shareTxt = buildQualifierShareCardText({
+                        mockNumber: selectedMock.mockNumber,
+                        title: selectedMock.title,
+                        score: saved.score,
+                        total: saved.total,
+                        qualified: saved.qualified,
+                        aptitudeScore: saved.aptitudeScore,
+                        codingScore: saved.codingScore,
+                      });
+                      const isCopied = copiedShareId === selectedMock.id;
+                      return (
+                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <span>Aptitude: {saved.aptitudeScore}/15</span>
+                            <span>Coding &amp; CS: {saved.codingScore}/15</span>
+                            <span>Time: {formatTimer(saved.timeSpentSec)}</span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard?.writeText(shareTxt).catch(() => {});
+                                setCopiedShareId(selectedMock.id);
+                                setTimeout(() => setCopiedShareId(null), 2000);
+                              }}
+                              className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-extrabold hover:bg-[var(--yellow)] cursor-pointer"
+                            >
+                              {isCopied ? <Check className="h-3 w-3" /> : <Share2 className="h-3 w-3" />}
+                              {isCopied ? "Score Card Copied!" : "Share Score Card"}
+                            </button>
+                            <a
+                              href={buildQualifierWhatsAppUrl(shareTxt)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--acid)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
+                            >
+                              WhatsApp
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="pt-2 border-t border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <span className="font-mono text-xs font-bold text-[var(--ink-3)]">

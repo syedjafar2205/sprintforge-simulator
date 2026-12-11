@@ -1060,3 +1060,22 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
   background: linear-gradient(120deg, #2d1a14 0%, #231f1e 75%);
 }
 }
+
+@media print {
+  body[data-print-resume="1"] > :not(.rl-ats-resume-portal) {
+    display: none !important;
+  }
+  body[data-print-resume="1"] .rl-ats-resume-portal {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body[data-print-resume="1"] .rl-ats-resume-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+}

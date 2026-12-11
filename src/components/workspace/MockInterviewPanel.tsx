@@ -437,7 +437,9 @@ export function MockInterviewPanel({
               New Questions
             </Button>
           )}
-          <Mark color="lavender">Saved to Verified Portfolio</Mark>
+          <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] border border-[var(--line-mid)] rounded px-2 py-0.5 bg-[var(--paper-2)]">
+            Saved to Portfolio
+          </span>
         </div>
       </div>
 
@@ -466,10 +468,10 @@ export function MockInterviewPanel({
                     <button
                       type="button"
                       onClick={() => handleVoiceDictate(q.id)}
-                      className={`inline-flex items-center gap-1 rounded border border-[var(--ink)] px-2 py-0.5 text-[10px] font-bold shrink-0 cursor-pointer ${
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold shrink-0 cursor-pointer ${
                         listeningId === q.id
-                          ? "bg-[var(--coral)] text-[#111] animate-pulse"
-                          : "bg-[var(--surface)] hover:bg-[var(--mint)]"
+                          ? "border-[#d4291b] bg-[#d4291b] text-white animate-pulse"
+                          : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
                       }`}
                     >
                       <Mic className="h-3 w-3" />
@@ -480,9 +482,9 @@ export function MockInterviewPanel({
                       onClick={() =>
                         setRevealedConcepts((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
                       }
-                      className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold shrink-0 hover:bg-[var(--yellow)]"
+                      className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold shrink-0 hover:border-[var(--ink)] cursor-pointer"
                     >
-                      <Lightbulb className="h-3 w-3" />
+                      <Lightbulb className="h-3 w-3 text-[var(--accent)]" />
                       {isOpen ? "Hide STAR Guide" : "Learn STAR Guide"}
                     </button>
                   </div>
@@ -532,13 +534,15 @@ export function MockInterviewPanel({
           </div>
           {score && (
             <Card
-              variant="accent"
-              accentColor={score.total >= 67 ? "acid" : "orange"}
-              className="p-4 space-y-3"
+              className={`p-4 space-y-3 border-2 ${
+                score.total >= 67
+                  ? "border-[#12804a] bg-[#12804a]/5"
+                  : "border-[#b45309] bg-[#fef3c7]/30 dark:bg-[#78350f]/20"
+              }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold">
                 <span className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle2 className={`h-4 w-4 ${score.total >= 67 ? "text-[#12804a]" : "text-[#b45309]"}`} />
                   HR Round Readiness Score: {score.total}%
                 </span>
                 {starCheck && (
@@ -552,8 +556,10 @@ export function MockInterviewPanel({
                     ).map(([lbl, ok]) => (
                       <span
                         key={lbl}
-                        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border border-[var(--ink)] ${
-                          ok ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-[var(--coral)] text-[#111]"
+                        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border ${
+                          ok
+                            ? "border-[#12804a]/40 bg-[var(--surface)] text-[#12804a] dark:text-[#6ee7b7]"
+                            : "border-[#d4291b]/50 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
                         }`}
                       >
                         {ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
@@ -605,10 +611,10 @@ export function MockInterviewPanel({
                   <button
                     type="button"
                     onClick={() => handleVoiceDictate(q.id)}
-                    className={`inline-flex items-center gap-1 rounded border border-[var(--ink)] px-2 py-0.5 text-[10px] font-bold shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold shrink-0 cursor-pointer ${
                       listeningId === q.id
-                        ? "bg-[var(--coral)] text-[#111] animate-pulse"
-                        : "bg-[var(--surface)] hover:bg-[var(--mint)]"
+                        ? "border-[#d4291b] bg-[#d4291b] text-white animate-pulse"
+                        : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
                     }`}
                   >
                     <Mic className="h-3 w-3" />
@@ -619,9 +625,9 @@ export function MockInterviewPanel({
                     onClick={() =>
                       setRevealedConcepts((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
                     }
-                    className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold shrink-0 hover:bg-[var(--yellow)]"
+                    className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold shrink-0 hover:border-[var(--ink)] cursor-pointer"
                   >
-                    <Lightbulb className="h-3 w-3" />
+                    <Lightbulb className="h-3 w-3 text-[var(--accent)]" />
                     {isOpen ? "Hide Concept Guide" : "Learn Concept"}
                   </button>
                 </div>
@@ -683,13 +689,15 @@ export function MockInterviewPanel({
 
       {score && (
         <Card
-          variant="accent"
-          accentColor={score.total >= 67 ? "acid" : "orange"}
-          className="p-4 space-y-3"
+          className={`p-4 space-y-3 border-2 ${
+            score.total >= 67
+              ? "border-[#12804a] bg-[#12804a]/5"
+              : "border-[#b45309] bg-[#fef3c7]/30 dark:bg-[#78350f]/20"
+          }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold">
             <span className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className={`h-4 w-4 ${score.total >= 67 ? "text-[#12804a]" : "text-[#b45309]"}`} />
               Interview Readiness Score: {score.total}%
             </span>
             {starCheck && (
@@ -703,8 +711,10 @@ export function MockInterviewPanel({
                 ).map(([lbl, ok]) => (
                   <span
                     key={lbl}
-                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border border-[var(--ink)] ${
-                      ok ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-[var(--coral)] text-[#111]"
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border ${
+                      ok
+                        ? "border-[#12804a]/40 bg-[var(--surface)] text-[#12804a] dark:text-[#6ee7b7]"
+                        : "border-[#d4291b]/50 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
                     }`}
                   >
                     {ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}

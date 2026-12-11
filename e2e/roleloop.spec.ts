@@ -628,14 +628,24 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("body")).toContainText("Q1/8 (PYTHON)");
   await expect(page.getByRole("group", { name: /OA questions navigator/i }).getByRole("button")).toHaveCount(8);
   await page.getByRole("button", { name: /Exit OA/i }).click();
+  await expect(page.locator("body")).toContainText("OA Assessment Report");
+  await page.getByRole("button", { name: /^Dismiss$/i }).click();
 
   await page.getByRole("button", { name: /1\. Two Sum Order Pair/i }).click();
+  await expect(page.locator("body")).toContainText("Target Time: O(n)");
+  await page.getByRole("button", { name: /^Explanation$/i }).click();
+  await expect(page.locator("body")).toContainText("Simple Everyday Analogy");
+  await expect(page.locator("body")).toContainText("3 Worked Examples");
+  await page.getByRole("button", { name: /Explain Even Simpler \(AI Tutor\)/i }).click();
+  await expect(page.locator("body")).toContainText(/AI Tutor|Guided Breakdown/i);
+  await page.getByRole("button", { name: /^Problem$/i }).click();
   await page.locator("#arena-code-editor").fill(
     "def solve(nums, target):\n    seen = {}\n    print('checking target =', target)\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i\n    return []"
   );
   await page.getByRole("button", { name: /Run & Check/i }).click();
   await expect(page.locator("body")).toContainText("Console Output", { timeout: 45_000 });
   await expect(page.locator("body")).toContainText("checking target =");
+  await expect(page.getByRole("button", { name: /AI Complexity & Clean Code Review/i })).toBeVisible();
 
   await page.goto("/ai-academy");
   await page.getByRole("button", { name: /Interactive AI Labs \(25\)/i }).click();

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { Lightbulb, Sparkles } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { AlertTriangle, Lightbulb, Loader2, Sparkles } from "lucide-react";
+import { buildLessonMultiExamples } from "../../../domain/deep-teaching";
 
 interface GlossaryRule {
   term: string;
@@ -102,61 +103,160 @@ const BEGINNER_GLOSSARY: GlossaryRule[] = [
   },
 ];
 
+interface TutorReplyState {
+  headline: string;
+  analogy: string;
+  examples: Array<{ label: string; detail: string }>;
+  commonMistake: string;
+  source?: string;
+}
+
 export function BeginnerExplainCard({
   searchSource,
   exampleOutput,
+  lessonTitle,
 }: {
   searchSource: string;
   exampleOutput?: string;
+  lessonTitle?: string;
 }) {
+  const [aiReply, setAiReply] = useState<TutorReplyState | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
   const matchedTerms = useMemo(() => {
     const found: GlossaryRule[] = [];
     for (const item of BEGINNER_GLOSSARY) {
       if (item.pattern.test(searchSource)) {
         found.push(item);
-        if (found.length >= 2) break;
+        if (found.length >= 3) break;
       }
     }
     return found;
   }, [searchSource]);
 
-  if (!exampleOutput && matchedTerms.length === 0) return null;
+  const deepExamples = useMemo(
+    () => buildLessonMultiExamples(searchSource, exampleOutput),
+    [searchSource, exampleOutput]
+  );
+
+  async function askAiForSimpleExample() {
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/ai-tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "explain_simple",
+          topicId: (lessonTitle ?? searchSource.slice(0, 48)).replace(/\s+/g, "-").toLowerCase(),
+          title: lessonTitle ?? (matchedTerms[0]?.term || "Programming Concept"),
+          prompt: searchSource.slice(0, 360),
+          fallbackAnalogy: deepExamples.analogy,
+          fallbackExamples: deepExamples.examples,
+          fallbackMistake: deepExamples.mistake,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { source?: string; reply?: TutorReplyState };
+        if (data.reply) {
+          setAiReply({ ...data.reply, source: data.source });
+          return;
+        }
+      }
+      setAiReply({
+        headline: "Simple Guide + Examples",
+        analogy: deepExamples.analogy,
+        examples: deepExamples.examples,
+        commonMistake: deepExamples.mistake,
+        source: "builtin",
+      });
+    } catch {
+      setAiReply({
+        headline: "Simple Guide + Examples",
+        analogy: deepExamples.analogy,
+        examples: deepExamples.examples,
+        commonMistake: deepExamples.mistake,
+        source: "builtin",
+      });
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   return (
-    <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2">
-      {exampleOutput && (
-        <div className="space-y-1">
-          <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[#12804a] dark:text-[#6ee7b7]">
-            <Sparkles className="h-3 w-3 shrink-0" />
-            Concrete Example (What Happens)
-          </p>
-          <p className="text-xs font-bold text-[var(--ink)] leading-snug break-words">
-            {exampleOutput}
-          </p>
-        </div>
-      )}
+    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
+          <Sparkles className="h-3 w-3 text-[var(--accent)] shrink-0" />
+          Step-by-Step Examples &amp; Beginner Guide
+        </p>
+        <button
+          type="button"
+          disabled={aiLoading}
+          onClick={() => void askAiForSimpleExample()}
+          className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--paper)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer disabled:opacity-60"
+        >
+          {aiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3 text-[var(--accent)]" />}
+          {aiLoading ? "Explaining..." : "Explain Even Simpler + Examples"}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {deepExamples.examples.map((ex) => (
+          <div
+            key={ex.label}
+            className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-0.5 min-w-0"
+          >
+            <p className="font-mono text-[9.5px] font-black uppercase text-[var(--ink-3)]">
+              {ex.label}
+            </p>
+            <p className="text-[11.5px] font-medium text-[var(--ink)] leading-snug break-words">
+              {ex.detail}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-2 flex items-start gap-2 text-[11px] text-[var(--ink-2)]">
+        <AlertTriangle className="h-3.5 w-3.5 text-[#b45309] dark:text-[#fbbf24] shrink-0 mt-0.5" />
+        <span className="min-w-0 break-words">
+          <strong className="text-[var(--ink)]">Avoid Mistake:</strong> {deepExamples.mistake}
+        </span>
+      </div>
 
       {matchedTerms.length > 0 && (
-        <div
-          className={`space-y-1.5 ${
-            exampleOutput ? "pt-2 border-t border-[var(--line-soft)]" : ""
-          }`}
-        >
+        <div className="space-y-1.5 pt-2 border-t border-[var(--line-soft)]">
           <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
-            <Lightbulb className="h-3 w-3 text-[#b45309] dark:text-[#fbbf24] shrink-0" />
+            <Lightbulb className="h-3 w-3 text-[var(--accent)] shrink-0" />
             Key Terms &amp; Concepts
           </p>
           <div className="space-y-1">
             {matchedTerms.map((t) => (
               <p
                 key={t.term}
-                className="text-[11.5px] text-[var(--ink-2)] leading-snug"
+                className="text-[11.5px] text-[var(--ink-2)] leading-snug break-words"
               >
                 <strong className="text-[var(--ink)]">{t.term}:</strong>{" "}
                 {t.meaning}
               </p>
             ))}
           </div>
+        </div>
+      )}
+
+      {aiReply && (
+        <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--surface)] p-2.5 space-y-1.5 text-[11.5px]">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <strong className="text-[var(--ink)]">{aiReply.headline}</strong>
+            <span className="font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
+              {aiReply.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
+            </span>
+          </div>
+          <p className="text-[var(--ink-2)] leading-relaxed">{aiReply.analogy}</p>
+          {aiReply.examples.map((ex) => (
+            <p key={ex.label} className="text-[var(--ink-2)]">
+              <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
+            </p>
+          ))}
         </div>
       )}
     </div>

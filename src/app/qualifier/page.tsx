@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Clock,
   Flag,
+  Loader2,
   Lock,
   Play,
   RotateCcw,
@@ -74,6 +75,10 @@ export default function QualifierTestPage() {
   const [savingNotice, setSavingNotice] = useState<string | null>(null);
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [mcqTutorByQ, setMcqTutorByQ] = useState<
+    Record<string, { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string; source?: string }>
+  >({});
+  const [mcqTutorLoadingId, setMcqTutorLoadingId] = useState<string | null>(null);
 
   useScreenReady(loaded, "Loading Qualifier Tests...");
 
@@ -887,16 +892,24 @@ export default function QualifierTestPage() {
           <div className="space-y-4">
             {/* Scorecard Summary */}
             <Card
-              variant="accent"
-              accentColor={reviewEval.qualified ? "mint" : "yellow"}
-              className="p-4 sm:p-5 space-y-3"
+              className={`p-4 sm:p-5 space-y-3 border-2 ${
+                reviewEval.qualified
+                  ? "border-[#12804a] bg-[#12804a]/5"
+                  : "border-[#b45309] bg-[#fef3c7]/30 dark:bg-[#78350f]/20"
+              }`}
             >
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Mark color={reviewEval.qualified ? "acid" : "coral"}>
+                    <span
+                      className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10px] font-black ${
+                        reviewEval.qualified
+                          ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                          : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
+                      }`}
+                    >
                       {reviewEval.qualified ? "QUALIFIED ✓" : "BELOW CUTOFF — KEEP PRACTICING"}
-                    </Mark>
+                    </span>
                     <Mark color="surface">Mock #{activeMock.mockNumber}</Mark>
                   </div>
                   <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
@@ -972,16 +985,66 @@ export default function QualifierTestPage() {
                     <Card key={q.id} className="p-4 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Mark color={isCorrect ? "acid" : "coral"} className="!text-[10px]">
+                          <span
+                            className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10px] font-black ${
+                              isCorrect
+                                ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                                : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
+                            }`}
+                          >
                             Q{num} · {isCorrect ? "Correct ✓" : chosen === undefined ? "Skipped" : "Wrong ✕"}
-                          </Mark>
-                          <Mark color={q.section === "aptitude" ? "yellow" : "cyan"} className="!text-[10px]">
+                          </span>
+                          <Mark color="surface" className="!text-[10px]">
                             {q.section === "aptitude" ? "Aptitude" : "Coding & CS"}
                           </Mark>
                           <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
                             {q.topic} · {q.companyTag}
                           </span>
                         </div>
+                        {!isCorrect && (
+                          <button
+                            type="button"
+                            disabled={mcqTutorLoadingId === q.id}
+                            onClick={async () => {
+                              setMcqTutorLoadingId(q.id);
+                              try {
+                                const res = await fetch("/api/ai-tutor", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    mode: "explain_mcq",
+                                    topicId: q.id,
+                                    title: q.topic,
+                                    prompt: q.prompt,
+                                    chosenOption:
+                                      chosen !== undefined ? q.options[chosen] : "Skipped",
+                                    correctOption: q.options[q.answerIndex],
+                                    fallbackAnalogy: q.explanation,
+                                  }),
+                                });
+                                if (res.ok) {
+                                  const d = (await res.json()) as {
+                                    source?: string;
+                                    reply?: { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string };
+                                  };
+                                  if (d.reply) {
+                                    setMcqTutorByQ((p) => ({ ...p, [q.id]: { ...d.reply!, source: d.source } }));
+                                  }
+                                }
+                              } finally {
+                                setMcqTutorLoadingId(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] px-2 py-0.5 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer"
+                          >
+                            {mcqTutorLoadingId === q.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3 w-3 text-[var(--accent)]" />
+                            )}
+                            {mcqTutorLoadingId === q.id ? "Explaining..." : "Explain Simpler (AI)"}
+                          </button>
+                        )}
                       </div>
 
                       <p className="text-sm font-extrabold text-[var(--ink)]">{q.prompt}</p>
@@ -1022,9 +1085,25 @@ export default function QualifierTestPage() {
                         })}
                       </div>
 
-                      <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--blue)] bg-[var(--paper-2)] px-3 py-2 text-xs text-[var(--ink)] leading-relaxed">
+                      <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--paper-2)] px-3 py-2 text-xs text-[var(--ink)] leading-relaxed">
                         <strong>Solution:</strong> {q.explanation}
                       </div>
+                      {mcqTutorByQ[q.id] && (
+                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 text-xs space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="text-[var(--ink)]">{mcqTutorByQ[q.id]!.headline}</strong>
+                            <span className="font-mono text-[9.5px] text-[var(--ink-3)]">
+                              {mcqTutorByQ[q.id]!.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
+                            </span>
+                          </div>
+                          <p className="text-[var(--ink-2)]">{mcqTutorByQ[q.id]!.analogy}</p>
+                          {mcqTutorByQ[q.id]!.examples.map((ex) => (
+                            <p key={ex.label} className="text-[var(--ink-2)]">
+                              <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
+                            </p>
+                          ))}
+                        </div>
+                      )}
                     </Card>
                   );
                 })

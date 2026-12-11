@@ -917,8 +917,10 @@ export function VisualStudioShell({
         {!fullHubAllowed && trackId !== "sql" ? (
           <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-md)] space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Mark color="yellow">Track 1 (SQL DB) Starter · Tracks 2–13 are Pro</Mark>
-              <Mark color="coral">₹199/mo · Save ₹101</Mark>
+              <Mark color="surface">Track 1 (SQL DB) Starter · Tracks 2–13 are Pro</Mark>
+              <span className="inline-flex items-center rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black text-[var(--ink-2)]">
+                ₹199/mo
+              </span>
             </div>
             <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
               Unlock {activeMeta.name} ({activeMeta.lessonCount} Visual Lessons) with RoleLoop Pro

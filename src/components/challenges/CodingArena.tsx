@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   BookOpen,
   Check,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   Clock,
   Code2,
   Lightbulb,
+  Loader2,
   Lock,
   Play,
   RotateCcw,
@@ -20,6 +22,7 @@ import {
   Share2,
   Sparkles,
   Terminal,
+  XCircle,
 } from "lucide-react";
 import {
   buildAchievementLinkedInUrl,
@@ -43,7 +46,9 @@ import {
   companyFilterCounts,
   type CompanyTargetFilterId,
   type CompanyOaExam,
+  type OaAttemptSummary,
 } from "../../domain/company-targeting";
+import { buildQuestionDeepGuide } from "../../domain/deep-teaching";
 import {
   INTERVIEW_BANK_ALL,
   canUnlockHint1,
@@ -55,7 +60,7 @@ import {
   type InterviewBankLang,
   type InterviewBankQuestion,
 } from "../../domain/interview-bank-60";
-import { runPythonInPyodide } from "../../domain/browser-runner";
+import { runJavaInSandbox, runPythonInPyodide } from "../../domain/browser-runner";
 import { buildOaJudgeScript, parseOaJudgeOutput, type OaChallenge, type OaJudgeCaseLog } from "../../domain/oa-judge";
 import type { InterviewBankAttempt } from "../../domain/types";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
@@ -92,10 +97,29 @@ export function buildFreeChallengeIdSet(questions: InterviewBankQuestion[]): Set
   return freeIds;
 }
 
-function difficultyColor(d: InterviewBankQuestion["difficulty"]): "mint" | "yellow" | "coral" {
-  if (d === "Easy") return "mint";
-  if (d === "Medium") return "yellow";
-  return "coral";
+function difficultyBadgeClass(d: InterviewBankQuestion["difficulty"]): string {
+  if (d === "Easy") {
+    return "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]";
+  }
+  if (d === "Medium") {
+    return "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]";
+  }
+  return "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]";
+}
+
+interface ArenaAiTutorReply {
+  headline: string;
+  analogy: string;
+  examples: Array<{ label: string; detail: string }>;
+  commonMistake: string;
+  complexityTip: string;
+  source?: string;
+}
+
+interface OaFinalReport {
+  exam: CompanyOaExam;
+  summary: OaAttemptSummary;
+  elapsedSeconds: number;
 }
 
 export function CodingArena({
@@ -149,6 +173,9 @@ export function CodingArena({
   const [oaSecondsLeft, setOaSecondsLeft] = useState<number | null>(null);
   const [oaIdx, setOaIdx] = useState(0);
   const [oaUpgradeNotice, setOaUpgradeNotice] = useState(false);
+  const [oaReport, setOaReport] = useState<OaFinalReport | null>(null);
+  const [aiTutorByQ, setAiTutorByQ] = useState<Record<string, ArenaAiTutorReply>>({});
+  const [aiTutorLoading, setAiTutorLoading] = useState(false);
 
   const oaSummary = useMemo(
     () => (oaExam ? buildOaAttemptSummary(oaExam.questions, attempts) : null),
@@ -172,12 +199,30 @@ export function CodingArena({
     const exam = buildCompanyOaExam(presetId, INTERVIEW_BANK_ALL, lang);
     if (!exam || exam.questions.length === 0) return;
     setOaUpgradeNotice(false);
+    setOaReport(null);
     setOaExam(exam);
     setOaSecondsLeft(exam.durationMinutes * 60);
     setOaIdx(0);
     setLang(exam.questions[0]!.lang);
     setActiveId(exam.questions[0]!.id);
     setLeftTab("problem");
+    setResultState(null);
+  }
+
+  function finishCompanyOa() {
+    if (!oaExam) {
+      exitCompanyOa();
+      return;
+    }
+    const summary = buildOaAttemptSummary(oaExam.questions, attempts);
+    const totalSeconds = oaExam.durationMinutes * 60;
+    const elapsedSeconds =
+      oaSecondsLeft !== null ? Math.max(0, totalSeconds - oaSecondsLeft) : totalSeconds;
+    setOaReport({ exam: oaExam, summary, elapsedSeconds });
+    setOaExam(null);
+    setOaSecondsLeft(null);
+    setOaIdx(0);
+    setActiveId(null);
     setResultState(null);
   }
 
@@ -260,6 +305,11 @@ export function CodingArena({
     if (!activeQuestion) return -1;
     return langQuestions.findIndex((q) => q.id === activeQuestion.id);
   }, [activeQuestion, langQuestions]);
+
+  const deepGuide = useMemo(
+    () => (activeQuestion ? buildQuestionDeepGuide(activeQuestion) : null),
+    [activeQuestion]
+  );
 
   function openChallenge(q: InterviewBankQuestion) {
     setLang(q.lang);
@@ -375,12 +425,18 @@ export function CodingArena({
       }
 
       const javaRes = evaluateJavaInterviewAttempt(q, currentCode);
+      let javaStdout: string | undefined;
+      if (/\bmain\s*\(|\bSystem\.out\.print/.test(currentCode)) {
+        const sandboxRes = await runJavaInSandbox(currentCode);
+        if (sandboxRes.output) javaStdout = sandboxRes.output;
+      }
       const durationMs = Math.max(1, Math.round(performance.now() - t0));
       setResultState({
         passed: javaRes.passed,
         summary: javaRes.summary,
         details: javaRes.details,
         durationMs,
+        stdout: javaStdout,
       });
       saveAttemptPatch(q.id, {
         attemptsRun: nextRunCount,
@@ -394,6 +450,65 @@ export function CodingArena({
     }
   }
 
+  async function requestAiTutor(
+    q: InterviewBankQuestion,
+    mode: "explain_simple" | "debug_code" | "review_code",
+    userCode?: string,
+    errorOutput?: string
+  ) {
+    const deep = buildQuestionDeepGuide(q);
+    setAiTutorLoading(true);
+    try {
+      const res = await fetch("/api/ai-tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode,
+          topicId: q.id,
+          title: q.title,
+          lang: q.lang,
+          prompt: `${q.prompt} (${q.companyPattern})`,
+          userCode,
+          errorOutput,
+          fallbackAnalogy: deep.kidFriendlyAnalogy,
+          fallbackExamples: deep.workedExamples.map((e) => ({
+            label: e.label,
+            detail: `${e.input} -> ${e.output}. ${e.why}`,
+          })),
+          fallbackMistake: deep.workedExamples[deep.workedExamples.length - 1]?.why,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { source?: string; reply?: ArenaAiTutorReply };
+        if (data.reply) {
+          setAiTutorByQ((prev) => ({
+            ...prev,
+            [q.id]: { ...data.reply!, source: data.source },
+          }));
+          return;
+        }
+      }
+    } catch {
+      // fallback below
+    } finally {
+      setAiTutorLoading(false);
+    }
+    setAiTutorByQ((prev) => ({
+      ...prev,
+      [q.id]: {
+        headline: `${q.title} — Beginner Breakdown`,
+        analogy: deep.kidFriendlyAnalogy,
+        examples: deep.workedExamples.map((e) => ({
+          label: e.label,
+          detail: `${e.input} -> ${e.output} (${e.why})`,
+        })),
+        commonMistake: deep.workedExamples[deep.workedExamples.length - 1]?.why ?? q.hint1,
+        complexityTip: `Target Time: ${deep.expectedTime} · Target Space: ${deep.expectedSpace}`,
+        source: "builtin",
+      },
+    }));
+  }
+
   // ---------------------------------------------------------------------------
   // VIEW 1: CHALLENGE BROWSER (120 per language, clean zero-clutter list)
   // ---------------------------------------------------------------------------
@@ -405,10 +520,10 @@ export function CodingArena({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Mark color="acid">Coding Arena</Mark>
-                <Mark color="surface">
+                <Mark color="surface">Coding Arena</Mark>
+                <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
                   {stats.independentSolves + stats.guidedPracticeSolves} / {stats.totalQuestions} Solved
-                </Mark>
+                </span>
               </div>
               <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
                 <Code2 className="h-5 w-5 shrink-0" />
@@ -488,22 +603,12 @@ export function CodingArena({
             <div
               role="tablist"
               aria-label="Step-by-step difficulty progression"
-              className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:inline-flex items-center gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1 w-full lg:w-auto"
+              className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:inline-flex items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full lg:w-auto"
             >
               {(["Top75", "Easy", "Medium", "Hard", "Solved"] as DifficultyFilter[]).map(
                 (diff) => {
                   const selected = !searchQuery.trim() && difficultyFilter === diff;
                   const count = difficultyCounts[diff];
-                  const activeTone =
-                    diff === "Top75"
-                      ? "bg-[var(--lavender)] text-[#111]"
-                      : diff === "Easy"
-                        ? "bg-[var(--mint)] text-[#111]"
-                        : diff === "Medium"
-                          ? "bg-[var(--yellow)] text-[#111]"
-                          : diff === "Hard"
-                            ? "bg-[var(--coral)] text-[#111]"
-                            : "bg-[var(--acid)] text-[#111]";
                   return (
                     <button
                       key={diff}
@@ -514,10 +619,12 @@ export function CodingArena({
                         setSearchQuery("");
                         setDifficultyFilter(diff);
                       }}
-                      className={`h-8 px-2.5 rounded-[var(--r-sm)] text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap transition-all ${
+                      className={`h-8 px-2.5 rounded-[var(--r-sm)] text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap transition-colors ${
                         selected
-                          ? `${activeTone} border-2 border-[var(--ink)] shadow-[1px_1px_0_var(--ink)]`
-                          : "border-2 border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
+                          ? diff === "Solved"
+                            ? "bg-[#12804a] text-white"
+                            : "bg-[var(--accent)] text-white"
+                          : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
                       }`}
                     >
                       {diff === "Solved"
@@ -533,7 +640,7 @@ export function CodingArena({
           </div>
 
           {!searchQuery.trim() && difficultyFilter === "Top75" && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--lavender)]/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-extrabold text-[var(--ink)]">
                 30-Day Must-Do Placement Ladder · {ladderStats.byLang[lang].total} in {lang.toUpperCase()} ({ladderStats.total} Across Py, Java &amp; SQL)
               </span>
@@ -545,7 +652,7 @@ export function CodingArena({
 
           {/* Company OA Pattern Simulator (real bank questions in selected language, strict countdown) */}
           {COMPANY_TARGET_FILTERS.length > 0 && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2">
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-[var(--ink)]">
                   Timed OA Pattern Simulator · 8 {lang.toUpperCase()} Questions, Strict Countdown
@@ -555,7 +662,7 @@ export function CodingArena({
                     Pass 6/8 to clear screening
                   </span>
                   {planLoaded && !proUnlocked && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#111]">
+                    <span className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--ink)]">
                       <Lock className="h-2.5 w-2.5" />
                       Pro
                     </span>
@@ -568,7 +675,7 @@ export function CodingArena({
                     key={p.id}
                     type="button"
                     onClick={() => startCompanyOa(p.id)}
-                    className="text-left rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--mint)] px-2.5 py-2 transition-colors cursor-pointer min-w-0"
+                    className="text-left rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2.5 py-2 transition-colors cursor-pointer min-w-0"
                   >
                     <span className="block text-[11px] font-extrabold text-[var(--ink)] truncate">
                       {p.title}
@@ -582,7 +689,7 @@ export function CodingArena({
               {oaUpgradeNotice && planLoaded && !proUnlocked && (
                 <div
                   role="status"
-                  className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
                   <span className="font-bold text-[var(--ink)]">
                     Timed 8-question OA Pattern Simulators unlock with RoleLoop Pro (₹199/mo). Free accounts include 15 starter problems below.
@@ -598,6 +705,66 @@ export function CodingArena({
             </div>
           )}
         </Card>
+
+        {oaReport && (
+          <Card className="p-4 sm:p-5 space-y-3 border-2 border-[var(--ink)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5 min-w-0">
+                <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-3)]">
+                  OA Assessment Report · {oaReport.exam.lang.toUpperCase()}
+                </span>
+                <h2 className="headline text-base sm:text-lg text-[var(--ink)] flex items-center gap-2">
+                  <Award className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                  {oaReport.exam.spec.title}
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span
+                  className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 font-mono text-xs font-black ${
+                    oaReport.summary.readyForNextRound
+                      ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                      : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
+                  }`}
+                >
+                  {oaReport.summary.readyForNextRound
+                    ? `CLEARED · ${oaReport.summary.passed}/${oaReport.summary.total}`
+                    : `NEEDS PRACTICE · ${oaReport.summary.passed}/${oaReport.summary.total}`}
+                </span>
+                <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
+                  Time: {formatOaCountdown(oaReport.elapsedSeconds)}
+                </span>
+                <Button type="button" size="sm" onClick={() => setOaReport(null)}>
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {oaReport.exam.questions.map((oq, idx) => {
+                const oqAtt = attempts[oq.id];
+                const solved = Boolean(oqAtt?.solvedIndependently && !oqAtt?.solutionViewed);
+                return (
+                  <button
+                    key={oq.id}
+                    type="button"
+                    onClick={() => {
+                      setOaReport(null);
+                      openChallenge(oq);
+                    }}
+                    className="text-left rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] p-2.5 space-y-1 cursor-pointer min-w-0"
+                  >
+                    <div className="flex items-center justify-between gap-1 font-mono text-[10px] font-bold">
+                      <span>Q{idx + 1} · {oq.difficulty}</span>
+                      <span className={solved ? "text-[#12804a] dark:text-[#6ee7b7]" : "text-[var(--ink-3)]"}>
+                        {solved ? "Passed ✓" : "Review →"}
+                      </span>
+                    </div>
+                    <p className="text-xs font-extrabold text-[var(--ink)] truncate">{oq.title}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+        )}
 
         {/* Clean Challenge List */}
         {filteredQuestions.length === 0 ? (
@@ -637,9 +804,11 @@ export function CodingArena({
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Mark color={difficultyColor(q.difficulty)}>
+                      <span
+                        className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-black ${difficultyBadgeClass(q.difficulty)}`}
+                      >
                         {q.difficulty}
-                      </Mark>
+                      </span>
                       <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] truncate">
                         {difficultyFilter === "Top75" ? `${inferLadderPattern(q)} · ` : ""}
                         {q.companyPattern}
@@ -651,9 +820,11 @@ export function CodingArena({
                   </div>
                   <div className="shrink-0 flex items-center gap-1.5">
                     {isSolved ? (
-                      <Mark color="acid">Solved ✓</Mark>
+                      <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10px] font-black text-[#12804a] dark:text-[#6ee7b7]">
+                        Solved ✓
+                      </span>
                     ) : isLocked ? (
-                      <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black text-[#111]">
+                      <span className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black text-[var(--ink-2)]">
                         <Lock className="h-3 w-3" />
                         Pro
                       </span>
@@ -689,6 +860,8 @@ export function CodingArena({
     !isSolved && attempt?.solutionViewed && (attempt?.attemptsRun ?? 0) > 0
   );
 
+  const aiTutorReply = aiTutorByQ[activeQuestion.id];
+
   const prevQuestion =
     activeIndexInLang > 0 ? langQuestions[activeIndexInLang - 1] : null;
   const nextQuestion =
@@ -700,12 +873,12 @@ export function CodingArena({
     <div className="space-y-4 pb-16 lg:pb-4">
       {oaExam && oaSecondsLeft !== null ? (
         <div
-          className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3.5 py-2.5 space-y-2 ${
+          className={`rounded-[var(--r-sm)] border-2 px-3.5 py-2.5 space-y-2 ${
             oaSecondsLeft === 0
-              ? "bg-[var(--yellow)]/45"
+              ? "border-[#b45309] bg-[#fef3c7]/50 dark:bg-[#78350f]/25"
               : isOaTimeCritical(oaSecondsLeft)
-                ? "bg-[var(--coral)]/30 animate-pulse"
-                : "bg-[var(--mint)]/40"
+                ? "border-[#d4291b] bg-[#d4291b]/10"
+                : "border-[var(--ink)] bg-[var(--surface)]"
           }`}
           role="status"
           aria-live="polite"
@@ -719,29 +892,35 @@ export function CodingArena({
               {oaSummary && (
                 <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
                   {oaSecondsLeft === 0
-                    ? `Time's Up! Final Score: ${oaSummary.passed}/${oaSummary.total} (${oaSummary.readyForNextRound ? "Cleared" : "Keep Practicing"})`
+                    ? `Time's Up! Score: ${oaSummary.passed}/${oaSummary.total}`
                     : `Passed ${oaSummary.passed}/${oaSummary.total}`}
                 </span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               <span
-                className={`font-mono text-sm font-black tabular-nums px-2 py-0.5 rounded border-2 border-[var(--ink)] ${
-                  isOaTimeCritical(oaSecondsLeft) ? "bg-[var(--coral)] text-[#111]" : "bg-[var(--surface)] text-[var(--ink)]"
+                className={`font-mono text-sm font-black tabular-nums px-2 py-0.5 rounded border ${
+                  isOaTimeCritical(oaSecondsLeft)
+                    ? "border-[#d4291b] bg-[#d4291b] text-white"
+                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
                 }`}
               >
                 {formatOaCountdown(oaSecondsLeft)}
               </span>
-              {oaIdx < oaExam.questions.length - 1 ? (
+              {oaSecondsLeft === 0 ? (
+                <Button type="button" size="sm" variant="primary" onClick={finishCompanyOa} className="!h-8 text-[11px]">
+                  View Scorecard →
+                </Button>
+              ) : oaIdx < oaExam.questions.length - 1 ? (
                 <Button type="button" size="sm" variant="primary" onClick={nextOaQuestion} className="!h-8 text-[11px]">
                   Next Question →
                 </Button>
               ) : (
-                <Button type="button" size="sm" variant="primary" onClick={exitCompanyOa} className="!h-8 text-[11px]">
-                  Finish OA
+                <Button type="button" size="sm" variant="primary" onClick={finishCompanyOa} className="!h-8 text-[11px]">
+                  Finish OA →
                 </Button>
               )}
-              <Button type="button" size="sm" onClick={exitCompanyOa} className="!h-8 text-[11px]">
+              <Button type="button" size="sm" onClick={finishCompanyOa} className="!h-8 text-[11px]">
                 Exit OA
               </Button>
             </div>
@@ -758,12 +937,12 @@ export function CodingArena({
                     key={oq.id}
                     type="button"
                     onClick={() => jumpToOaQuestion(i)}
-                    className={`h-7 px-2 rounded border-2 border-[var(--ink)] font-mono text-[10.5px] font-black cursor-pointer ${
+                    className={`h-7 px-2 rounded border font-mono text-[10.5px] font-black cursor-pointer ${
                       isCurr
-                        ? "bg-[var(--accent)] text-white"
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-white"
                         : oqSolved
-                          ? "bg-[var(--acid)] text-[#111]"
-                          : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper-2)]"
+                          ? "border-[#12804a]/40 bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7]"
+                          : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
                     }`}
                   >
                     Q{i + 1}{oqSolved ? "✓" : ""}
@@ -790,11 +969,21 @@ export function CodingArena({
             <ArrowLeft className="h-3.5 w-3.5" />
             All {activeQuestion.lang.toUpperCase()} ({langQuestions.length})
           </Button>
-          <Mark color={difficultyColor(activeQuestion.difficulty)}>
+          <span
+            className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10.5px] font-black ${difficultyBadgeClass(activeQuestion.difficulty)}`}
+          >
             {activeQuestion.difficulty}
-          </Mark>
-          {isSolved && <Mark color="acid">Solved ✓</Mark>}
-          {isGuided && <Mark color="lavender">Guided ✓</Mark>}
+          </span>
+          {isSolved && (
+            <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-black text-[#12804a] dark:text-[#6ee7b7]">
+              Solved ✓
+            </span>
+          )}
+          {isGuided && (
+            <span className="inline-flex items-center rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10.5px] font-black text-[var(--ink-2)]">
+              Guided ✓
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -824,12 +1013,14 @@ export function CodingArena({
       )}
 
       {isLocked ? (
-        <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4">
+        <Card className="p-6 sm:p-8 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Mark color="yellow">RoleLoop Pro</Mark>
-            <Mark color={difficultyColor(activeQuestion.difficulty)}>
+            <Mark color="surface">RoleLoop Pro</Mark>
+            <span
+              className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10.5px] font-black ${difficultyBadgeClass(activeQuestion.difficulty)}`}
+            >
               {activeQuestion.difficulty}
-            </Mark>
+            </span>
           </div>
           <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
             {activeQuestion.title}
@@ -896,9 +1087,22 @@ export function CodingArena({
 
             {leftTab === "problem" ? (
               <div className="space-y-3">
-                <p className="text-xs sm:text-sm font-medium text-[var(--ink)] leading-relaxed">
+                <p className="text-xs sm:text-sm font-medium text-[var(--ink)] leading-relaxed break-words">
                   {activeQuestion.prompt}
                 </p>
+
+                {deepGuide && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {deepGuide.constraints.map((c) => (
+                      <span
+                        key={c}
+                        className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]"
+                      >
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
                   <Label className="text-[10px]">Real-World Use</Label>
@@ -993,12 +1197,55 @@ export function CodingArena({
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-1">
+                {deepGuide && (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-1.5">
+                    <Label className="text-[10px]">Simple Everyday Analogy (Beginner-Friendly)</Label>
+                    <p className="text-xs sm:text-sm text-[var(--ink)] leading-relaxed">
+                      {deepGuide.kidFriendlyAnalogy}
+                    </p>
+                  </div>
+                )}
+
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-1">
                   <Label className="text-[10px]">Why This Works</Label>
                   <p className="text-xs sm:text-sm text-[var(--ink)] leading-relaxed">
                     {activeQuestion.explanation}
                   </p>
                 </div>
+
+                {deepGuide && (
+                  <div className="grid grid-cols-1 gap-2 text-xs">
+                    <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5">
+                      <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-3)]">
+                        Slow Way vs Optimal Way
+                      </span>
+                      <p className="mt-1 text-[var(--ink-2)]">
+                        <strong className="text-[var(--ink)]">Brute Force:</strong> {deepGuide.bruteForceVsOptimal.brute}
+                      </p>
+                      <p className="mt-1 text-[var(--ink-2)]">
+                        <strong className="text-[var(--ink)]">Optimal:</strong> {deepGuide.bruteForceVsOptimal.optimal}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {deepGuide && (
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px]">3 Worked Examples (Normal, Edge &amp; Mistake Trap)</Label>
+                    {deepGuide.workedExamples.map((ex) => (
+                      <div
+                        key={ex.label}
+                        className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1 text-xs min-w-0"
+                      >
+                        <p className="font-mono text-[10px] font-black text-[var(--ink)]">{ex.label}</p>
+                        <p className="font-mono text-[11px] text-[var(--ink-2)] break-all">
+                          {ex.input} → <strong>{ex.output}</strong>
+                        </p>
+                        <p className="text-[11px] text-[var(--ink-2)] leading-snug">{ex.why}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-1.5">
                   <Label className="text-[10px]">Step-by-Step Walkthrough</Label>
@@ -1009,9 +1256,18 @@ export function CodingArena({
                   </ol>
                 </div>
 
-                <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={aiTutorLoading}
+                    onClick={() => void requestAiTutor(activeQuestion, "explain_simple")}
+                  >
+                    {aiTutorLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />}
+                    {aiTutorLoading ? "Explaining..." : "Explain Even Simpler (AI Tutor)"}
+                  </Button>
                   {attempt?.solutionViewed ? (
-                    <div className="space-y-1.5">
+                    <div className="w-full space-y-1.5">
                       <Label className="text-[10px]">Reference Solution</Label>
                       <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181818] text-[#E5E7EB] p-3 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
                         {activeQuestion.referenceSolution}
@@ -1021,8 +1277,6 @@ export function CodingArena({
                     <Button
                       type="button"
                       size="sm"
-                      variant="accent"
-                      accentColor="yellow"
                       disabled={!solutionUnlocked}
                       onClick={() =>
                         saveAttemptPatch(activeQuestion.id, { solutionViewed: true })
@@ -1034,6 +1288,26 @@ export function CodingArena({
                     </Button>
                   )}
                 </div>
+
+                {aiTutorReply && (
+                  <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--paper-2)] p-3 space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <strong className="text-[var(--ink)]">{aiTutorReply.headline}</strong>
+                      <span className="font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
+                        {aiTutorReply.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
+                      </span>
+                    </div>
+                    <p className="text-[var(--ink-2)] leading-relaxed">{aiTutorReply.analogy}</p>
+                    {aiTutorReply.examples.map((ex) => (
+                      <p key={ex.label} className="text-[var(--ink-2)] break-words">
+                        <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
+                      </p>
+                    ))}
+                    <p className="text-[11px] text-[var(--ink-2)]">
+                      <strong className="text-[var(--ink)]">Watch Out:</strong> {aiTutorReply.commonMistake}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </Card>
@@ -1082,13 +1356,19 @@ export function CodingArena({
             {/* Results & Test Output */}
             {resultState ? (
               <Card
-                variant="accent"
-                accentColor={resultState.passed ? "acid" : "coral"}
-                className="p-3.5 sm:p-4 space-y-3"
+                className={`p-3.5 sm:p-4 space-y-3 border-2 ${
+                  resultState.passed
+                    ? "border-[#12804a] bg-[#12804a]/5"
+                    : "border-[#d4291b] bg-[#d4291b]/5"
+                }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    {resultState.passed ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#12804a]" />
+                    ) : (
+                      <XCircle className="h-4 w-4 shrink-0 text-[#d4291b]" />
+                    )}
                     <span>{resultState.summary}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1121,7 +1401,7 @@ export function CodingArena({
                             href={buildQualifierWhatsAppUrl(solveMsg)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
+                            className="inline-flex items-center gap-1 rounded border border-[#12804a] bg-[#12804a] text-white px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
                           >
                             WhatsApp
                           </a>
@@ -1137,6 +1417,27 @@ export function CodingArena({
                       );
                     })()}
                   </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={aiTutorLoading}
+                    onClick={() =>
+                      void requestAiTutor(
+                        activeQuestion,
+                        resultState.passed ? "review_code" : "debug_code",
+                        currentCode,
+                        `${resultState.summary} | ${resultState.details.join("; ")}`
+                      )
+                    }
+                  >
+                    {aiTutorLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />}
+                    {resultState.passed
+                      ? "AI Complexity & Clean Code Review"
+                      : "Ask AI Tutor: Why Did My Code Fail?"}
+                  </Button>
                 </div>
 
                 {resultState.caseLogs && resultState.caseLogs.length > 0 ? (
@@ -1216,6 +1517,31 @@ export function CodingArena({
                 <span>
                   Click <strong>Run &amp; Check</strong> to run test cases and check your output.
                 </span>
+              </Card>
+            )}
+
+            {aiTutorReply && leftTab !== "explanation" && (
+              <Card className="p-3.5 sm:p-4 space-y-2 border-l-4 border-l-[var(--accent)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)]">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                    {aiTutorReply.headline}
+                  </span>
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    {aiTutorReply.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--ink-2)] leading-relaxed">{aiTutorReply.analogy}</p>
+                <div className="space-y-1">
+                  {aiTutorReply.examples.map((ex) => (
+                    <p key={ex.label} className="text-xs text-[var(--ink-2)] break-words">
+                      <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
+                    </p>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[var(--ink-2)] pt-1 border-t border-[var(--line-soft)]">
+                  <strong className="text-[var(--ink)]">Complexity &amp; Tip:</strong> {aiTutorReply.complexityTip}
+                </p>
               </Card>
             )}
           </div>

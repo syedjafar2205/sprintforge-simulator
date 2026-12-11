@@ -83,6 +83,8 @@ async function queryExternalLlm(
       maxTokens: 750,
       temperature: 0.45,
       jsonMode: true,
+      tier: "fast",
+      preferGroq: true,
     });
 
     if (!rawJsonText) return null;

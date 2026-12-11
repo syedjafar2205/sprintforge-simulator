@@ -105,6 +105,8 @@ Respond ONLY with valid JSON:
         maxTokens: 520,
         temperature: 0.35,
         jsonMode: true,
+        tier: "deep",
+        preferGroq: true,
       });
 
       if (llmRaw) {

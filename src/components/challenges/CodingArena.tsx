@@ -51,6 +51,7 @@ export interface CodingArenaProps {
   attempts: Record<string, InterviewBankAttempt>;
   onUpdateAttempts: (next: Record<string, InterviewBankAttempt>) => void;
   proUnlocked: boolean;
+  planLoaded?: boolean;
 }
 
 type DifficultyFilter = "Top75" | "Easy" | "Medium" | "Hard" | "Solved";
@@ -87,6 +88,7 @@ export function CodingArena({
   attempts,
   onUpdateAttempts,
   proUnlocked,
+  planLoaded = true,
 }: CodingArenaProps) {
   const [lang, setLang] = useState<InterviewBankLang>("python");
   const freeIds = useMemo(() => buildFreeChallengeIdSet(INTERVIEW_BANK_ALL), []);
@@ -332,7 +334,7 @@ export function CodingArena({
                 120 real-time problems per language (Python, Java, SQL) with step-by-step explanations and test cases.
               </p>
             </div>
-            {!proUnlocked && (
+            {planLoaded && !proUnlocked && (
               <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
                 <Sparkles className="h-4 w-4" />
                 Unlock All {stats.totalQuestions} · ₹199/mo
@@ -466,7 +468,7 @@ export function CodingArena({
                   (att?.solutionViewed && (att?.attemptsRun ?? 0) > 0)
               );
               const isFree = freeIds.has(q.id);
-              const isLocked = !proUnlocked && !isFree;
+              const isLocked = planLoaded && !proUnlocked && !isFree;
               return (
                 <button
                   key={q.id}

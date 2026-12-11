@@ -386,11 +386,32 @@ const SYNONYM_MAP: Record<string, string> = {
   stuck: "hint",
   helpme: "help",
   resume: "portfolio",
+  resum: "portfolio",
   cv: "portfolio",
-  certificate: "cert",
-  certificates: "cert",
-  pdf: "cert",
-  download: "cert",
+  certificate: "portfolio",
+  certficate: "portfolio",
+  certificates: "portfolio",
+  cert: "portfolio",
+  pdf: "portfolio",
+  download: "portfolio",
+  compnay: "tools",
+  company: "tools",
+  interveiw: "interview",
+  voice: "interview",
+  mic: "interview",
+  speak: "interview",
+  chalenge: "challenges",
+  challenge: "challenges",
+  ladder: "arena",
+  top75: "arena",
+  leaderboard: "streak",
+  ranking: "streak",
+  rank: "streak",
+  xp: "streak",
+  dbms: "core_cs",
+  oops: "core_cs",
+  networking: "core_cs",
+  os: "core_cs",
   rooms: "room",
   squads: "squad",
   teammates: "squad",
@@ -631,14 +652,14 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
   },
   {
     id: "ai-academy",
-    phrases: ["agentic ai", "ai agent", "ai academy", "learn ai", "how ai works"],
+    phrases: ["agentic ai", "ai agent", "ai academy", "learn ai", "how ai works", "run live ai test"],
     keywords: ["ai", "agent", "agentic", "rag", "mcp", "prompt", "llm", "tokens", "academy"],
     boostPaths: ["/ai-academy", "/learn"],
     title: "AI & Agentic AI Academy (Basics to Multi-Agent)",
     steps: [
-      "1. Open AI & Agentic AI from More Company Tools in the left sidebar.",
-      "2. Watch Module 1 (4 Free lessons: how AI reads tokens, context windows & hallucinations) or explore all 40 animated lessons covering Prompts, RAG, Tool Calling & Multi-Agent workflows.",
-      "3. Switch to the Interactive AI Labs tab to test Hybrid RAG, Prompt Injection Shield, and Tool-Calling dispatchers live.",
+      "1. Open AI & Agentic AI from Essential Steps in the left sidebar.",
+      "2. Study 40 visual lessons covering Tokens, Prompts, RAG, Tool Calling & Multi-Agent workflows.",
+      "3. Switch to Interactive AI Labs to test Hybrid RAG, Prompt Injection Firewall & Evaluators by clicking 'Run Live AI Test'.",
     ],
     actions: [
       { label: "Open AI & Agentic AI", href: "/ai-academy" },
@@ -647,14 +668,14 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
   },
   {
     id: "coding-arena",
-    phrases: ["coding arena", "coding challenges", "dsa challenges", "360 challenges"],
+    phrases: ["coding arena", "coding challenges", "dsa challenges", "360 challenges", "top 75"],
     keywords: ["arena", "challenges", "leetcode", "dsa", "360", "python", "java", "sql"],
     boostPaths: ["/challenges", "/playground"],
-    title: "Coding Arena (120 Questions Per Language)",
+    title: "Coding Arena & Top 75 Placement Pattern Ladder",
     steps: [
-      "1. Open Coding Arena from More Company Tools in the left sidebar.",
-      "2. Pick Python, Java, or SQL — each has 120 real-time Basic to Pro problems with test cases and step-by-step explanations.",
-      "3. Free Starter lets you solve 15 Easy challenges (5 per language); Pro (₹199/mo) unlocks all 360.",
+      "1. Open Coding Arena directly under Essential Steps in the left sidebar.",
+      "2. Pick Python, Java, or SQL — click 'Top 75' for a curated must-do placement ladder or step through Easy, Medium & Hard.",
+      "3. Pro (₹199/mo) unlocks all 360 Basic-to-Pro problems, test cases, and step-by-step explanations.",
     ],
     actions: [
       { label: "Open Coding Arena", href: "/challenges" },
@@ -719,30 +740,72 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
   },
   {
     id: "portfolio-cert",
-    phrases: ["verified portfolio", "resume bullets", "ats resume"],
+    phrases: ["verified portfolio", "resume bullets", "ats resume", "digital certificate", "certificate"],
     keywords: ["portfolio", "badge", "shipped", "ats", "jd"],
     boostPaths: ["/portfolio"],
-    title: "Verified Portfolio & ATS Resume Bullets",
+    title: "ATS Resume Studio (PDF) & Verified Digital Certificate",
     steps: [
-      "1. Open 'Verified Portfolio' in the left sidebar anytime.",
-      "2. Use 'Copy ATS Resume Bullets' or run the JD Matcher inside your portfolio.",
-      "3. Cohort Recruiter Shortlist links are managed directly by colleges inside the Institute Portal.",
+      "1. Open 'Verified Portfolio' in Essential Steps to launch the editable Google-style 1-Page ATS Resume Studio with live 100/100 readiness scoring.",
+      "2. Tap 'Digital Certificate' to preview your RoleLoop Verified Certificate — PDF export & LinkedIn badge unlock automatically once you complete Project #1 (5 sprint days), hit ATS ≥ 60, or pass 5 Coding Solves + 1 Exam.",
+      "3. Use the JD Matcher inside your portfolio to check exact fit against recruiter job descriptions.",
     ],
     actions: [{ label: "Open Verified Portfolio", href: "/portfolio/priya_strict" }],
   },
   {
-    id: "sidebar-tools",
-    phrases: ["more company tools", "125 real projects", "100-project roadmap", "team workflow", "delivery flow", "company tools"],
-    keywords: ["sidebar", "menu", "roadmap", "flow", "workflow", "tools", "125", "100"],
-    title: "Finding 125 Real Projects, Team Workflow & Company Tools",
+    id: "leaderboard-streak",
+    phrases: ["xp leaderboard", "campus rank", "daily streak", "my rank"],
+    keywords: ["streak", "leaderboard", "xp", "campus", "rank"],
+    boostPaths: ["/", "/qualifier"],
+    title: "Daily Streak, XP & Campus Leaderboard",
     steps: [
-      "1. The left sidebar highlights your 7 essential steps at the top (Lobby, Visual Learning Hub, AI & Agentic AI, Coding Arena, Coding Playground, My Role Workspace, Verified Portfolio).",
-      "2. Click 'More Company Tools (5)' at the bottom of the menu to open Team Workflow, 125 Real Projects, Company Tools, Qualifier Test, and Plan & Billing.",
-      "3. On mobile phones, tap the menu button (≡) at the top left to open the sidebar.",
+      "1. Every shipped sprint day, Coding Arena solve, visual lesson, and Qualifier pass builds your real Streak & XP score.",
+      "2. Tap your yellow Streak / XP pill in the Lobby (or 'Campus XP Rank →' in Qualifier) to view My College Top 10 & All Campus rankings.",
+      "3. After passing any Qualifier Mock or Coding Arena problem, share your score card via Copy, WhatsApp, or LinkedIn.",
     ],
     actions: [
+      { label: "Go to Lobby", href: "/" },
+      { label: "Open Qualifier Mocks", href: "/qualifier" },
+    ],
+  },
+  {
+    id: "mock-interview-voice",
+    phrases: ["mock interview", "voice mic", "speak button", "follow up probe"],
+    keywords: ["interview", "voice", "mic", "speak", "grader"],
+    boostPaths: ["/workspace"],
+    title: "Technical & Voice Mock Interviewer (Pro)",
+    steps: [
+      "1. Open My Role Workspace and switch to the Mock Interview tab to drill 3 role-specific + STAR questions on your shipped work.",
+      "2. Click 'Speak' above any answer box in Chrome/Edge (HTTPS or localhost) to dictate live with your mic, then click 'Stop Mic'.",
+      "3. Submit to receive structured engineering rubric scoring, a realistic Interviewer Follow-Up Probe, and verified portfolio credit.",
+    ],
+    actions: [{ label: "Open Workspace", href: "/workspace" }],
+  },
+  {
+    id: "core-cs-track",
+    phrases: ["core cs", "operating systems", "computer networks", "oops"],
+    keywords: ["core_cs", "dbms", "os", "cn", "oops"],
+    boostPaths: ["/learn", "/tracks"],
+    title: "Visual Core CS Track (OS, DBMS, CN & OOPs)",
+    steps: [
+      "1. Open Visual Learning Hub and select 'Core CS (OS, DBMS, CN & OOPs)' from the Tech Track dropdown.",
+      "2. Step through 16 animated architecture & memory lessons covering Processes vs Threads, Deadlocks, MVCC/ACID, B+ Trees, TCP/TLS, and Runtime Polymorphism.",
+      "3. Test yourself immediately with the 8-question Core CS Rapid-Fire Interview Quiz below the canvas.",
+    ],
+    actions: [{ label: "Open Core CS Visuals", href: "/learn?track=core_cs" }],
+  },
+  {
+    id: "sidebar-tools",
+    phrases: ["more company tools", "125 real projects", "100-project roadmap", "team workflow", "delivery flow", "company tools", "what is company tools"],
+    keywords: ["sidebar", "menu", "roadmap", "flow", "workflow", "tools", "125", "100"],
+    title: "Essential Steps & More Company Tools",
+    steps: [
+      "1. Essential Steps (top of left sidebar): Lobby, Visual Learning Hub, AI & Agentic AI, Coding Arena, Coding Playground, My Role Workspace, and Verified Portfolio.",
+      "2. More Company Tools (5): Team Workflow, 125 Real Projects, Company Tools Lab (Sprint Board, PR Review, SQL Lab, API Tester & Bug Monitor), Qualifier Test, and Plan & Billing.",
+      "3. On mobile phones, tap the menu button (≡) at the top left to switch tools anytime.",
+    ],
+    actions: [
+      { label: "Open Company Tools", href: "/tools" },
       { label: "125 Real Projects", href: "/workspace?tab=roadmap" },
-      { label: "Team Workflow", href: "/flow" },
     ],
   },
   {
@@ -1003,7 +1066,15 @@ export function checkAllMessages(
   pathname = "/",
   ctx?: HelpUserContext
 ): HelpReply {
-  const q = rawQuery.trim().toLowerCase();
+  const q = rawQuery
+    .trim()
+    .toLowerCase()
+    .replace(/\bcompnay\b/g, "company")
+    .replace(/\bcertficate\b/g, "certificate")
+    .replace(/\bresum\b/g, "resume")
+    .replace(/\binterveiw\b/g, "interview")
+    .replace(/\bchalenge\b/g, "challenge")
+    .replace(/\blader\b/g, "ladder");
   const pageName = getPageName(pathname);
   const firstName = ctx?.studentName ? ctx.studentName.trim().split(" ")[0] : "";
   const normalizedTokens = normalizeTokens(q);
@@ -1082,7 +1153,7 @@ export function checkAllMessages(
     {
       title: "My name is RoleLoop Bot",
       steps: [
-        "I'm your free built-in RoleLoop Help Guide — ask me anything about your workspace, lessons, pricing, or tech terms.",
+        "I'm your RoleLoop Copilot — ask me anything about your workspace, lessons, ATS Resume, Certificates, coding concepts, or Pro plans.",
       ],
       mode: "smart_local",
     },

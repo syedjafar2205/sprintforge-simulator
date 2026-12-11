@@ -9,8 +9,25 @@ import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 
 export default function AiAcademyPage() {
-  const [academyUser, setAcademyUser] = useState<User | null>(null);
-  const [proUnlocked, setProUnlocked] = useState(false);
+  const [academyUser, setAcademyUser] = useState<User | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      return raw ? (JSON.parse(raw) as User) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [proUnlocked, setProUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      const u = raw ? (JSON.parse(raw) as User) : null;
+      return u ? getUserPlanStatus(u).canUseVisualHub : false;
+    } catch {
+      return false;
+    }
+  });
   const [userScope, setUserScope] = useState("anon");
   const [masteredTopicIds, setMasteredTopicIds] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
@@ -100,6 +117,7 @@ export default function AiAcademyPage() {
     >
       <AiAcademyView
         proUnlocked={proUnlocked}
+        planLoaded={ready}
         masteredTopicIds={masteredTopicIds}
         onSaveMasteredTopicIds={handleSaveMastered}
       />

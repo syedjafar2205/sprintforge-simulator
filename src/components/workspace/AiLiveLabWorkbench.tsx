@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -34,6 +34,10 @@ export function AiLiveLabWorkbench({
   const [inputValue, setInputValue] = useState(spec?.presets[0]?.input ?? "");
   const [result, setResult] = useState<AiLiveLabRunResult | null>(null);
   const [copiedTrace, setCopiedTrace] = useState(false);
+  const [runningPulse, setRunningPulse] = useState(false);
+  const [runCount, setRunCount] = useState(1);
+  const [inputError, setInputError] = useState<string | null>(null);
+  const resultRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!spec) return;
@@ -78,8 +82,19 @@ export function AiLiveLabWorkbench({
   }
 
   const handleRun = () => {
+    if (!inputValue.trim()) {
+      setInputError("Enter a test query or click one of the Quick Live Test Inputs above first.");
+      return;
+    }
+    setInputError(null);
     setCopiedTrace(false);
-    setResult(runAiLiveLab(projectNumber, inputValue, modeValue));
+    setRunningPulse(true);
+    window.setTimeout(() => {
+      setResult(runAiLiveLab(projectNumber, inputValue, modeValue));
+      setRunCount((n) => n + 1);
+      setRunningPulse(false);
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 180);
   };
 
   return (
@@ -164,11 +179,12 @@ export function AiLiveLabWorkbench({
             type="button"
             variant="primary"
             size="sm"
+            disabled={runningPulse}
             onClick={handleRun}
             className="w-full md:w-auto justify-center !h-9 px-4 text-xs"
           >
             <Play className="h-3.5 w-3.5" />
-            Run Live AI Test →
+            {runningPulse ? "Running Pipeline..." : "Run Live AI Test →"}
           </Button>
         </div>
       </div>
@@ -184,17 +200,31 @@ export function AiLiveLabWorkbench({
           id={`ai-lab-input-${projectNumber}`}
           rows={3}
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
+          onChange={(e) => {
+            setInputValue(e.target.value);
+            if (inputError) setInputError(null);
+          }}
           placeholder={spec.inputPlaceholder}
           className="rl-input w-full text-xs font-mono leading-relaxed bg-[var(--paper)]"
         />
+        {inputError && (
+          <p className="text-[11px] font-bold text-[var(--coral)]">{inputError}</p>
+        )}
       </div>
 
       {/* Real-Time Result Panel */}
       {result && (
-        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-3">
+        <div
+          ref={resultRef}
+          className={`rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-3 transition-all ${
+            runningPulse ? "opacity-60" : "ring-2 ring-[var(--accent)]/25"
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
+              <Mark color="surface" className="!text-[10px]">
+                Run #{runCount}
+              </Mark>
               <Mark
                 color={
                   result.verdictTone === "pass"

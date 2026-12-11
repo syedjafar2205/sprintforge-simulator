@@ -51,23 +51,11 @@ export function PortfolioActions({
     score?: number;
   }>;
 }) {
-  const [copiedBullets, setCopiedBullets] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [zipping, setZipping] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
-
-  async function handleCopyBullets() {
-    const bulletText = resumeBullets.map((b) => `• ${b}`).join("\n");
-    try {
-      await navigator.clipboard.writeText(bulletText);
-      setCopiedBullets(true);
-      setTimeout(() => setCopiedBullets(false), 2200);
-    } catch {
-      // ignore clipboard errors
-    }
-  }
 
   async function handleCopyShareUrl() {
     const shareUrl = buildPortfolioShareUrl(
@@ -137,14 +125,6 @@ export function PortfolioActions({
         <Award className="h-3.5 w-3.5" />
         Digital Certificate
       </Button>
-      <Button
-        size="sm"
-        onClick={handleCopyBullets}
-        disabled={resumeBullets.length === 0}
-      >
-        {copiedBullets ? <Check className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
-        {copiedBullets ? "Resume Bullets Copied!" : "Copy ATS Resume Bullets"}
-      </Button>
       <Button size="sm" onClick={handleCopyShareUrl}>
         {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
         {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
@@ -201,6 +181,7 @@ export function PortfolioActions({
         independentSolves={independentSolves}
         oaPassedCount={oaPassedCount}
         rolesCoveredCount={rolesCoveredCount}
+        completedDeliverablesCount={deliverables?.length ?? 0}
         verificationHash={verificationHash}
       />
     </div>

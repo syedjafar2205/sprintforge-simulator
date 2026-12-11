@@ -392,7 +392,7 @@ export function RoleLoopGuideAgent({
                         : "bg-[var(--mint)]/45 border-[var(--ink)]/40 text-[var(--ink)]"
                     }`}
                   >
-                    {hasLiveAi ? "Live AI · Gemini/Groq" : "Built-In Guide · Free"}
+                    {hasLiveAi ? "Live AI · Gemini/Groq" : "RoleLoop Copilot · Ready"}
                   </span>
                 </p>
                 <p className="text-[10px] font-semibold text-[var(--ink-3)] truncate">

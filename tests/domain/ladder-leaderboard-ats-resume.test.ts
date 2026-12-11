@@ -60,8 +60,30 @@ describe("Top 75 Ladder, Privacy-Safe Leaderboard API & Editable 100% ATS Resume
       ],
     });
     const fullAudit = evaluateAtsResumeScore(clean);
+    expect(clean.templateStyle).toBe("google_navy_serif");
     expect(fullAudit.score).toBe(100);
     expect(fullAudit.checks.every((c) => c.ok)).toBe(true);
+
+    // Day-1 fresh account must not print embarrassing "0%" or "Solved 0" strings
+    const fresh = buildDefaultAtsResumeData({
+      username: "jafar_day1",
+      studentName: "Jafar Syed",
+      college: "BCA",
+      graduationYear: 2027,
+      projectTitle: "ShopFast Commerce",
+      techStack: ["Next.js", "PostgreSQL"],
+      rolesCoveredCount: 1,
+      oaPassedCount: 0,
+      independentSolves: 0,
+      atsScore: 4,
+      resumeBullets: [
+        "Completed verified engineering work with 0% on-time delivery reliability.",
+      ],
+    });
+    expect(fresh.educationSchool).toBe("BCA ENGINEERING PROGRAM");
+    expect(fresh.experiences[0]?.bullets.join(" ")).not.toContain("0%");
+    expect(fresh.achievements.join(" ")).not.toContain("Solved 0");
+    expect(evaluateAtsResumeScore(fresh).score).toBe(100);
 
     const weak = {
       ...clean,

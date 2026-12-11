@@ -155,5 +155,13 @@ describe("RoleLoop conversational Help Agent engine & API", () => {
       expect(reply.title.toLowerCase()).toContain("roleloop");
       expect(reply.steps.length).toBeGreaterThanOrEqual(2);
     }
+
+    // Typo tolerance & upgraded product knowledge checks
+    expect(answerHelpQuestion("what is compnay tools", "/").title).toContain("Company Tools");
+    expect(answerHelpQuestion("digital certficate unlock", "/portfolio/priya_strict").title).toContain(
+      "Digital Certificate"
+    );
+    expect(answerHelpQuestion("where is core cs dbms", "/learn").title).toContain("Core CS");
+    expect(answerHelpQuestion("how xp leaderboard rank works", "/").title).toContain("Leaderboard");
   });
 });

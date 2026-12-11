@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { Award, CheckCircle2, Printer, Share2, SlidersHorizontal, X } from "lucide-react";
+import { Award, CheckCircle2, Lock, Printer, Share2, SlidersHorizontal, X } from "lucide-react";
 import { buildAchievementLinkedInUrl } from "../../domain/gamification";
 import { buildPortfolioShareUrl } from "../../domain/portfolio-share";
 
@@ -28,6 +28,7 @@ export interface VerifiedCertificateModalProps {
   independentSolves?: number;
   oaPassedCount?: number;
   rolesCoveredCount?: number;
+  completedDeliverablesCount?: number;
   verificationHash?: string;
 }
 
@@ -43,6 +44,7 @@ export function VerifiedCertificateModal({
   independentSolves,
   oaPassedCount,
   rolesCoveredCount,
+  completedDeliverablesCount = 0,
   verificationHash,
 }: VerifiedCertificateModalProps) {
   const defaultName = (studentName ?? username)
@@ -57,6 +59,11 @@ export function VerifiedCertificateModal({
     year: "numeric",
   });
 
+  const isEarned =
+    completedDeliverablesCount >= 5 ||
+    (atsScore ?? 0) >= 60 ||
+    ((independentSolves ?? 0) >= 5 && (oaPassedCount ?? 0) >= 1);
+
   const [displayName, setDisplayName] = useState(defaultName);
   const [collegeLine, setCollegeLine] = useState(defaultCollege);
   const [trackTitle, setTrackTitle] = useState<string>(
@@ -66,7 +73,7 @@ export function VerifiedCertificateModal({
   );
   const [issuedDate, setIssuedDate] = useState(defaultDate);
   const [accent, setAccent] = useState<CertAccent>("gold");
-  const [showCustomize, setShowCustomize] = useState(true);
+  const [showCustomize, setShowCustomize] = useState(isEarned);
   const [showMetrics, setShowMetrics] = useState({
     ats: true,
     coding: true,
@@ -77,7 +84,9 @@ export function VerifiedCertificateModal({
   if (!open || typeof document === "undefined") return null;
 
   const proofUrl = buildPortfolioShareUrl(username);
-  const certId = `CERT-${(verificationHash || username).toUpperCase().slice(0, 14)}`;
+  const certId = isEarned
+    ? `CERT-${(verificationHash || username).toUpperCase().slice(0, 14)}`
+    : "DEMO-PREVIEW";
 
   const accentBadgeBg =
     accent === "cobalt"
@@ -99,6 +108,7 @@ export function VerifiedCertificateModal({
   );
 
   function handlePrintCertificate() {
+    if (!isEarned) return;
     document.body.setAttribute("data-print-cert", "1");
     const cleanup = () => {
       document.body.removeAttribute("data-print-cert");
@@ -116,44 +126,55 @@ export function VerifiedCertificateModal({
       className="rl-cert-portal fixed inset-0 z-[72] bg-black/70 overflow-y-auto p-3 sm:p-6 flex items-start justify-center"
     >
       <div className="w-full max-w-[960px] space-y-3">
-        {/* Top Action Controls (Hidden when printing PDF) */}
+        {/* Top Action Controls */}
         <div className="print:hidden rounded-[var(--r-lg)] border-2 border-[#181816] bg-[var(--surface)] p-3 sm:p-4 shadow-xl space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-[#111]">
-                <Award className="h-3 w-3" />
-                Verified Digital Certificate
+              <span
+                className={`inline-flex items-center gap-1 rounded border border-[var(--ink)] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-[#111] ${
+                  isEarned ? "bg-[var(--yellow)]" : "bg-[var(--coral)]"
+                }`}
+              >
+                {isEarned ? <Award className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                {isEarned ? "Verified Digital Certificate" : "Demo Preview · Not Earned Yet"}
               </span>
               <span className="text-xs font-bold text-[var(--ink-2)]">
-                Customize elements &amp; export print-quality PDF
+                {isEarned
+                  ? "Customize elements & export print-quality PDF"
+                  : "Sample preview only — complete milestones below to issue & unlock PDF export"}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {isEarned && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomize((s) => !s)}
+                    className="btn press !h-8 !px-2.5 text-xs"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    {showCustomize ? "Hide Controls" : "Customize Elements"}
+                  </button>
+                  <a
+                    href={linkedInCertUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn press !h-8 !px-2.5 text-xs bg-[var(--yellow)] text-[#111] no-underline"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    Post to LinkedIn
+                  </a>
+                </>
+              )}
               <button
                 type="button"
-                onClick={() => setShowCustomize((s) => !s)}
-                className="btn press !h-8 !px-2.5 text-xs"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                {showCustomize ? "Hide Controls" : "Customize Elements"}
-              </button>
-              <a
-                href={linkedInCertUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn press !h-8 !px-2.5 text-xs bg-[var(--yellow)] text-[#111] no-underline"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                Post to LinkedIn
-              </a>
-              <button
-                type="button"
+                disabled={!isEarned}
                 onClick={handlePrintCertificate}
-                className="btn btn-primary press !h-8 !px-3 text-xs"
+                className="btn btn-primary press !h-8 !px-3 text-xs disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print / Save PDF
+                {isEarned ? "Print / Save PDF" : "Locked (Demo Mode)"}
               </button>
               <button
                 type="button"
@@ -167,7 +188,20 @@ export function VerifiedCertificateModal({
             </div>
           </div>
 
-          {showCustomize && (
+          {!isEarned && (
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)]/35 px-3 py-2.5 text-xs text-[var(--ink)] space-y-1">
+              <p className="font-extrabold">
+                Completion Required to Issue Official Certificate
+              </p>
+              <p className="text-[11.5px] font-medium text-[var(--ink-2)]">
+                Finish <strong>Project #1 (5/5 Sprint Deliverables · currently {completedDeliverablesCount}/5)</strong>{" "}
+                <strong>OR</strong> reach <strong>ATS Proof Score ≥ 60/100 (currently {atsScore ?? 0}/100)</strong>{" "}
+                <strong>OR</strong> complete <strong>5+ Solo Coding Arena Solves &amp; 1+ Passed Exam</strong>. Until then, only a watermarked Demo Sample is previewed.
+              </p>
+            </div>
+          )}
+
+          {isEarned && showCustomize && (
             <div className="pt-2.5 border-t border-[var(--line-soft)] space-y-2.5 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                 <label className="space-y-1">
@@ -266,6 +300,23 @@ export function VerifiedCertificateModal({
         {/* Authentic Printable Ivory Diploma Certificate Card */}
         <div className="rl-cert-sheet mx-auto w-full rounded-2xl border-[3px] border-[#181816] bg-[#fcfaf3] text-[#181816] p-2.5 sm:p-5 shadow-[6px_6px_0_#181816]">
           <div className="relative rounded-xl border-2 border-[#181816] bg-[#fffdf8] p-4 sm:p-8 space-y-5 overflow-hidden">
+            {/* Watermark overlay when Demo Preview (Not Earned Yet) */}
+            {!isEarned && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+              >
+                <div className="-rotate-12 rounded-xl border-4 border-[#dc2626]/40 bg-[#fffdf8]/75 px-6 py-3 text-center shadow-sm">
+                  <p className="font-mono text-xl sm:text-3xl font-black tracking-widest text-[#dc2626]/70 uppercase">
+                    DEMO SAMPLE · PREVIEW
+                  </p>
+                  <p className="font-mono text-[10px] sm:text-xs font-extrabold text-[#dc2626]/80">
+                    COMPLETE MILESTONES TO ISSUE REAL CERTIFICATE
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Top Brand + Verified Chip Row */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#181816]/15 pb-3.5">
               <div className="flex items-center gap-2.5">
@@ -283,10 +334,17 @@ export function VerifiedCertificateModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#181816] bg-[#d7f57a] px-2.5 py-0.5 font-mono text-[10.5px] font-black text-[#181816]">
-                  <CheckCircle2 className="h-3 w-3" />
-                  CODE &amp; TEST VERIFIED
-                </span>
+                {isEarned ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#181816] bg-[#d7f57a] px-2.5 py-0.5 font-mono text-[10.5px] font-black text-[#181816]">
+                    <CheckCircle2 className="h-3 w-3" />
+                    CODE &amp; TEST VERIFIED
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#dc2626] bg-[#fee2e2] px-2.5 py-0.5 font-mono text-[10.5px] font-black text-[#991b1b]">
+                    <Lock className="h-3 w-3" />
+                    DEMO PREVIEW (LOCKED)
+                  </span>
+                )}
                 <span className="inline-flex items-center rounded-full border-2 border-[#181816] bg-[#eef2ff] text-[#1d39c4] px-2.5 py-0.5 font-mono text-[10.5px] font-bold">
                   {certId}
                 </span>
@@ -304,7 +362,9 @@ export function VerifiedCertificateModal({
               </h2>
               <p className="text-xs sm:text-sm font-semibold text-[#555249] max-w-xl mx-auto leading-relaxed">
                 from <strong className="text-[#181816]">{collegeLine || defaultCollege}</strong>{" "}
-                has passed automated execution checks, real-world engineering deliverables, and placement evaluation in
+                {isEarned
+                  ? "has passed automated execution checks, real-world engineering deliverables, and placement evaluation in"
+                  : "will earn official certification upon completing automated execution checks and sprint deliverables in"}
               </p>
               <div
                 className={`inline-block rounded-lg border-2 border-[#181816] px-4 py-2 shadow-[3px_3px_0_#181816] ${accentBadgeBg}`}
@@ -324,7 +384,7 @@ export function VerifiedCertificateModal({
                       ATS Proof Score
                     </p>
                     <p className="text-sm sm:text-base font-black text-[#181816]">
-                      {atsScore ?? 90} / 100
+                      {atsScore ?? 0} / 100
                     </p>
                   </div>
                 )}
@@ -351,10 +411,14 @@ export function VerifiedCertificateModal({
                 {showMetrics.verified && (
                   <div className="rounded-lg border-2 border-[#181816] bg-[#f7f4ec] px-2.5 py-2">
                     <p className="font-mono text-[10px] font-bold text-[#555249] uppercase">
-                      Verification
+                      Status
                     </p>
-                    <p className="text-sm sm:text-base font-black text-[#12804a]">
-                      Tamper-Proof ✓
+                    <p
+                      className={`text-sm sm:text-base font-black ${
+                        isEarned ? "text-[#12804a]" : "text-[#b91c1c]"
+                      }`}
+                    >
+                      {isEarned ? "Tamper-Proof ✓" : "Demo Preview"}
                     </p>
                   </div>
                 )}
@@ -368,7 +432,9 @@ export function VerifiedCertificateModal({
                   RoleLoop Evaluation Engine
                 </p>
                 <p className="text-[11px] font-bold text-[#555249]">
-                  Issued: {issuedDate} · Automated Zero-Trust Verification
+                  {isEarned
+                    ? `Issued: ${issuedDate} · Automated Zero-Trust Verification`
+                    : "Sample Format · Unlocked upon milestone completion"}
                 </p>
               </div>
 
@@ -406,7 +472,7 @@ export function VerifiedCertificateModal({
                     fontWeight="900"
                     fill="#181816"
                   >
-                    100%
+                    {isEarned ? "100%" : "DEMO"}
                   </text>
                   <text
                     x="32"

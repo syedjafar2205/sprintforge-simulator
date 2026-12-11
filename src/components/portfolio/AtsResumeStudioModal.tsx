@@ -38,7 +38,7 @@ export function AtsResumeStudioModal({
   onClose,
   seed,
 }: AtsResumeStudioModalProps) {
-  const storageKey = `roleloop_ats_resume_v1:${seed.username}`;
+  const storageKey = `roleloop_ats_resume_v2:${seed.username}`;
   const defaultData = useMemo(() => buildDefaultAtsResumeData(seed), [seed]);
   const [data, setData] = useState<AtsResumeData>(defaultData);
   const [mobilePane, setMobilePane] = useState<"edit" | "preview">("preview");
@@ -125,12 +125,13 @@ export function AtsResumeStudioModal({
           id: `${listKey}-${Date.now()}`,
           title:
             listKey === "experiences"
-              ? "Software Engineering Intern"
-              : "Full-Stack Capstone Project",
+              ? "TECH COMPANY INC."
+              : "FULL-STACK WEB APPLICATION",
           subtitleOrStack:
             listKey === "experiences"
-              ? "Company Name"
+              ? "Software Engineering Intern"
               : "TypeScript, PostgreSQL, REST APIs",
+          location: "India · Remote",
           dateOrMeta: "2026",
           bullets: [
             "Built automated API workflow improving response latency by 40% with 100% test verification.",
@@ -161,26 +162,31 @@ export function AtsResumeStudioModal({
   if (!open || typeof document === "undefined") return null;
 
   const audit = evaluateAtsResumeScore(data);
-
+  const isNavy = data.templateStyle === "google_navy_serif";
+  const headingColor = isNavy ? "#0A2463" : "#111111";
   const sheetFontFamily =
-    data.templateStyle === "classic_serif"
-      ? "Georgia, 'Times New Roman', serif"
-      : data.templateStyle === "modern_sans"
-        ? "system-ui, -apple-system, 'Segoe UI', sans-serif"
-        : "'Trebuchet MS', system-ui, sans-serif";
-  const bodySizeCls =
-    data.templateStyle === "compact_tech" ? "text-[11px] leading-tight" : "text-xs leading-snug";
+    data.templateStyle === "modern_sans"
+      ? "system-ui, -apple-system, 'Segoe UI', sans-serif"
+      : "Georgia, 'Times New Roman', serif";
+
+  const sectionHeaderStyle: React.CSSProperties = {
+    color: headingColor,
+    borderBottomColor: headingColor,
+  };
 
   const renderSheetSection = (key: AtsResumeSectionKey) => {
     if (!data.enabledSections[key]) return null;
 
     if (key === "summary" && data.summaryText.trim()) {
       return (
-        <section key="summary" className="space-y-1">
-          <h3 className="text-xs font-bold uppercase tracking-widest border-b border-[#111] pb-0.5 text-[#111]">
-            Professional Summary
+        <section key="summary" className="space-y-1.5">
+          <h3
+            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            style={sectionHeaderStyle}
+          >
+            OBJECTIVE
           </h3>
-          <p className={bodySizeCls} style={{ fontFamily: "system-ui, sans-serif" }}>
+          <p className="text-[11.5px] leading-relaxed text-[#1a1a1a]">
             {data.summaryText}
           </p>
         </section>
@@ -190,40 +196,21 @@ export function AtsResumeStudioModal({
     if (key === "education") {
       return (
         <section key="education" className="space-y-1">
-          <h3 className="text-xs font-bold uppercase tracking-widest border-b border-[#111] pb-0.5 text-[#111]">
-            Education
+          <h3
+            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            style={sectionHeaderStyle}
+          >
+            EDUCATION
           </h3>
-          <div className={`flex flex-wrap items-baseline justify-between gap-2 ${bodySizeCls}`}>
-            <span>
-              <strong>{data.educationSchool}</strong> — {data.educationDegree}
-            </span>
-            <span className="italic">{data.educationYears}</span>
-          </div>
-        </section>
-      );
-    }
-
-    if (key === "skills" && data.skillsLines.some((s) => s.trim())) {
-      return (
-        <section key="skills" className="space-y-1">
-          <h3 className="text-xs font-bold uppercase tracking-widest border-b border-[#111] pb-0.5 text-[#111]">
-            Technical Skills
-          </h3>
-          <div className={`${bodySizeCls} space-y-0.5`} style={{ fontFamily: "system-ui, sans-serif" }}>
-            {data.skillsLines
-              .filter((s) => s.trim())
-              .map((line, i) => {
-                const colonIdx = line.indexOf(":");
-                if (colonIdx > 0) {
-                  return (
-                    <p key={i}>
-                      <strong>{line.slice(0, colonIdx + 1)}</strong>{" "}
-                      {line.slice(colonIdx + 1).trim()}
-                    </p>
-                  );
-                }
-                return <p key={i}>{line}</p>;
-              })}
+          <div className="space-y-0.5 text-[11.5px] leading-snug text-[#111]">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <strong className="uppercase">{data.educationSchool}</strong>
+              {data.educationLocation && <strong>{data.educationLocation}</strong>}
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#222]">
+              <span>{data.educationDegree}</span>
+              <span className="italic">{data.educationYears}</span>
+            </div>
           </div>
         </section>
       );
@@ -231,22 +218,24 @@ export function AtsResumeStudioModal({
 
     if (key === "experience" && data.experiences.length > 0) {
       return (
-        <section key="experience" className="space-y-1.5">
-          <h3 className="text-xs font-bold uppercase tracking-widest border-b border-[#111] pb-0.5 text-[#111]">
-            Experience &amp; Engineering Sprints
+        <section key="experience" className="space-y-2">
+          <h3
+            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            style={sectionHeaderStyle}
+          >
+            EXPERIENCE
           </h3>
           {data.experiences.map((exp) => (
-            <div key={exp.id} className="space-y-0.5">
-              <div className={`flex flex-wrap items-baseline justify-between gap-2 ${bodySizeCls}`}>
-                <span>
-                  <strong>{exp.title}</strong> · {exp.subtitleOrStack}
-                </span>
-                <span className="italic text-[#333]">{exp.dateOrMeta}</span>
+            <div key={exp.id} className="space-y-1 text-[11.5px] leading-snug">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111]">
+                <strong className="uppercase">{exp.title}</strong>
+                {exp.location && <strong>{exp.location}</strong>}
               </div>
-              <ul
-                className={`list-disc pl-5 space-y-0.5 ${bodySizeCls}`}
-                style={{ fontFamily: "system-ui, sans-serif" }}
-              >
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#222]">
+                <span>{exp.subtitleOrStack}</span>
+                <span className="italic">{exp.dateOrMeta}</span>
+              </div>
+              <ul className="list-disc pl-6 space-y-0.5 text-[#1a1a1a]">
                 {exp.bullets
                   .filter((b) => b.trim())
                   .map((b, i) => (
@@ -261,23 +250,22 @@ export function AtsResumeStudioModal({
 
     if (key === "projects" && data.projects.length > 0) {
       return (
-        <section key="projects" className="space-y-1.5">
-          <h3 className="text-xs font-bold uppercase tracking-widest border-b border-[#111] pb-0.5 text-[#111]">
-            Engineering Projects
+        <section key="projects" className="space-y-2">
+          <h3
+            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            style={sectionHeaderStyle}
+          >
+            PROJECTS
           </h3>
           {data.projects.map((proj) => (
-            <div key={proj.id} className="space-y-0.5">
-              <div className={`flex flex-wrap items-baseline justify-between gap-2 ${bodySizeCls}`}>
-                <span>
-                  <strong>{proj.title}</strong>{" "}
-                  {proj.subtitleOrStack ? `| ${proj.subtitleOrStack}` : ""}
+            <div key={proj.id} className="space-y-0.5 text-[11.5px] leading-snug">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111]">
+                <strong className="uppercase">{proj.title}</strong>
+                <span className="italic text-[#333]">
+                  {[proj.subtitleOrStack, proj.dateOrMeta].filter(Boolean).join(" · ")}
                 </span>
-                <span className="italic text-[#333]">{proj.dateOrMeta}</span>
               </div>
-              <ul
-                className={`list-disc pl-5 space-y-0.5 ${bodySizeCls}`}
-                style={{ fontFamily: "system-ui, sans-serif" }}
-              >
+              <ul className="list-disc pl-6 space-y-0.5 text-[#1a1a1a]">
                 {proj.bullets
                   .filter((b) => b.trim())
                   .map((b, i) => (
@@ -290,16 +278,37 @@ export function AtsResumeStudioModal({
       );
     }
 
+    if (key === "skills" && data.skillsLines.some((s) => s.trim())) {
+      const cleanSkills = data.skillsLines
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return (
+        <section key="skills" className="space-y-1.5">
+          <h3
+            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            style={sectionHeaderStyle}
+          >
+            SKILLS
+          </h3>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5 list-disc pl-6 text-[11.5px] leading-snug text-[#1a1a1a]">
+            {cleanSkills.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </section>
+      );
+    }
+
     if (key === "achievements" && data.achievements.some((a) => a.trim())) {
       return (
         <section key="achievements" className="space-y-1">
-          <h3 className="text-xs font-bold uppercase tracking-widest border-b border-[#111] pb-0.5 text-[#111]">
-            Achievements &amp; Verified Proof
-          </h3>
-          <ul
-            className={`list-disc pl-5 space-y-0.5 ${bodySizeCls}`}
-            style={{ fontFamily: "system-ui, sans-serif" }}
+          <h3
+            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            style={sectionHeaderStyle}
           >
+            ACHIEVEMENTS &amp; VERIFIED PROOF
+          </h3>
+          <ul className="list-disc pl-6 space-y-0.5 text-[11.5px] leading-snug text-[#1a1a1a]">
             {data.achievements
               .filter((a) => a.trim())
               .map((a, i) => (
@@ -338,7 +347,7 @@ export function AtsResumeStudioModal({
               </span>
               <span className="text-xs font-bold text-[var(--ink-2)] flex items-center gap-1">
                 <FileText className="h-3.5 w-3.5" />
-                Editable 1-Page Jake-Style ATS Resume
+                Editable 1-Page Executive ATS Resume
               </span>
             </div>
 
@@ -388,7 +397,6 @@ export function AtsResumeStudioModal({
               ))}
             </div>
 
-            {/* Mobile View Toggle (hidden on lg desktop split pane) */}
             <div className="grid grid-cols-2 gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 w-full lg:hidden">
               <button
                 type="button"
@@ -426,7 +434,7 @@ export function AtsResumeStudioModal({
             <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                  Resume Sections &amp; Font Style
+                  Resume Sections &amp; Template Style
                 </p>
                 <select
                   aria-label="ATS Resume Font Style"
@@ -439,9 +447,9 @@ export function AtsResumeStudioModal({
                   }
                   className="rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-1 text-[11px] font-bold cursor-pointer"
                 >
-                  <option value="classic_serif">Classic Serif (Jake A4)</option>
+                  <option value="google_navy_serif">Google Navy Serif</option>
+                  <option value="classic_serif">Classic Black Serif</option>
                   <option value="modern_sans">Modern Clean Sans</option>
-                  <option value="compact_tech">Compact High-Density</option>
                 </select>
               </div>
 
@@ -497,7 +505,7 @@ export function AtsResumeStudioModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label className="space-y-1">
                 <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Full Name
+                  Full Name / Headline
                 </span>
                 <input
                   type="text"
@@ -549,11 +557,11 @@ export function AtsResumeStudioModal({
               </label>
             </div>
 
-            {/* 3. Summary (when enabled) */}
+            {/* 3. Objective / Summary */}
             {data.enabledSections.summary && (
               <label className="space-y-1 block">
                 <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Professional Summary
+                  Objective / Summary
                 </span>
                 <textarea
                   rows={2}
@@ -572,15 +580,26 @@ export function AtsResumeStudioModal({
                 <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-3)]">
                   Education
                 </span>
-                <input
-                  type="text"
-                  placeholder="College / University"
-                  value={data.educationSchool}
-                  onChange={(e) =>
-                    updateData((p) => ({ ...p, educationSchool: e.target.value }))
-                  }
-                  className="rl-input !py-1.5 text-xs w-full"
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="University / College"
+                    value={data.educationSchool}
+                    onChange={(e) =>
+                      updateData((p) => ({ ...p, educationSchool: e.target.value }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                  <input
+                    type="text"
+                    placeholder="City / Location"
+                    value={data.educationLocation}
+                    onChange={(e) =>
+                      updateData((p) => ({ ...p, educationLocation: e.target.value }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   <input
                     type="text"
@@ -593,7 +612,7 @@ export function AtsResumeStudioModal({
                   />
                   <input
                     type="text"
-                    placeholder="Years"
+                    placeholder="Years / Graduation"
                     value={data.educationYears}
                     onChange={(e) =>
                       updateData((p) => ({ ...p, educationYears: e.target.value }))
@@ -608,10 +627,10 @@ export function AtsResumeStudioModal({
             {data.enabledSections.skills && (
               <label className="space-y-1 block">
                 <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Technical Skills (1 category per line)
+                  Skills (1 bullet per line — rendered in 2 columns)
                 </span>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={data.skillsLines.join("\n")}
                   onChange={(e) =>
                     updateData((p) => ({
@@ -657,7 +676,7 @@ export function AtsResumeStudioModal({
                           onChange={(e) =>
                             updateItem(listKey, item.id, { title: e.target.value })
                           }
-                          placeholder="Title"
+                          placeholder="Company or Project Title"
                           className="rl-input !py-1 text-xs flex-1 min-w-0"
                         />
                         <button
@@ -669,7 +688,7 @@ export function AtsResumeStudioModal({
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                         <input
                           type="text"
                           value={item.subtitleOrStack}
@@ -678,7 +697,18 @@ export function AtsResumeStudioModal({
                               subtitleOrStack: e.target.value,
                             })
                           }
-                          placeholder="Company / Stack"
+                          placeholder="Role / Stack"
+                          className="rl-input !py-1 text-xs w-full"
+                        />
+                        <input
+                          type="text"
+                          value={item.location ?? ""}
+                          onChange={(e) =>
+                            updateItem(listKey, item.id, {
+                              location: e.target.value,
+                            })
+                          }
+                          placeholder="Location"
                           className="rl-input !py-1 text-xs w-full"
                         />
                         <input
@@ -689,7 +719,7 @@ export function AtsResumeStudioModal({
                               dateOrMeta: e.target.value,
                             })
                           }
-                          placeholder="Dates / Score"
+                          placeholder="Dates"
                           className="rl-input !py-1 text-xs w-full"
                         />
                       </div>
@@ -731,32 +761,32 @@ export function AtsResumeStudioModal({
             )}
           </div>
 
-          {/* Right Live Black-on-White Jake-Style A4 Sheet */}
+          {/* Right Live Executive A4 Sheet (Google Navy Serif Default) */}
           <div
             className={`lg:col-span-7 ${
               mobilePane === "preview" ? "block" : "hidden lg:block"
             }`}
           >
             <div
-              className="rl-ats-resume-sheet w-full max-w-[780px] mx-auto rounded-[var(--r-lg)] border-2 border-[#181816] bg-white text-[#111] p-5 sm:p-8 shadow-2xl space-y-3"
+              className="rl-ats-resume-sheet w-full max-w-[780px] mx-auto rounded-[var(--r-lg)] border-2 border-[#181816] bg-white text-[#111] p-6 sm:p-10 shadow-2xl space-y-3.5"
               style={{ fontFamily: sheetFontFamily }}
             >
-              <header className="text-center space-y-1 pb-1.5">
-                <h2 className="text-xl sm:text-2xl font-bold tracking-wide text-[#111] uppercase break-words">
+              <header className="text-center space-y-1.5 pb-1">
+                <h2
+                  className="text-2xl sm:text-[28px] font-bold tracking-wide uppercase break-words leading-tight"
+                  style={{ color: headingColor }}
+                >
                   {data.fullName || "YOUR NAME"}
                 </h2>
-                <p
-                  className="text-[11px] sm:text-xs text-[#222] break-words"
-                  style={{ fontFamily: "system-ui, sans-serif" }}
-                >
+                <p className="text-[11px] sm:text-xs text-[#222] break-words">
                   {[data.phone, data.email, data.links]
                     .map((s) => s.trim())
                     .filter(Boolean)
-                    .join(" | ")}
+                    .join("  |  ")}
                 </p>
               </header>
 
-              <div className="space-y-2.5">
+              <div className="space-y-3.5">
                 {data.sectionOrder.map((key) => renderSheetSection(key))}
               </div>
             </div>

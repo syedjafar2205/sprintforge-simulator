@@ -26,6 +26,7 @@ import { AiLiveLabWorkbench } from "../workspace/AiLiveLabWorkbench";
 
 export interface AiAcademyViewProps {
   proUnlocked: boolean;
+  planLoaded?: boolean;
   masteredTopicIds: string[];
   onSaveMasteredTopicIds: (next: string[]) => void;
 }
@@ -34,6 +35,7 @@ type AcademyTab = "lessons" | "labs" | "projects";
 
 export function AiAcademyView({
   proUnlocked,
+  planLoaded = true,
   masteredTopicIds,
   onSaveMasteredTopicIds,
 }: AiAcademyViewProps) {
@@ -60,7 +62,8 @@ export function AiAcademyView({
   const clampedStepIdx = Math.max(0, Math.min(stepIdx, Math.max(0, totalSteps - 1)));
 
   const isLessonFree = AI_ACADEMY_FREE_LESSON_IDS.has(activeLesson.id);
-  const lessonLocked = !proUnlocked && !isLessonFree;
+  const effectivePro = !planLoaded || proUnlocked;
+  const lessonLocked = !effectivePro && !isLessonFree;
 
   const masteredSet = useMemo(() => new Set(masteredTopicIds), [masteredTopicIds]);
   const masteredAiCount = useMemo(
@@ -203,7 +206,7 @@ export function AiAcademyView({
               Start from zero to master how AI works, Prompt Engineering, RAG, Tool-Calling Agents, and Multi-Agent Systems.
             </p>
           </div>
-          {!proUnlocked && (
+          {!effectivePro && (
             <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
               <Sparkles className="h-4 w-4" />
               Unlock Full AI Track · ₹199/mo
@@ -291,7 +294,7 @@ export function AiAcademyView({
               >
                 {activeModule.lessons.map((les, idx) => {
                   const done = masteredSet.has(les.id);
-                  const locked = !proUnlocked && !AI_ACADEMY_FREE_LESSON_IDS.has(les.id);
+                  const locked = !effectivePro && !AI_ACADEMY_FREE_LESSON_IDS.has(les.id);
                   return (
                     <option key={les.id} value={idx}>
                       {done ? "✓ " : locked ? "🔒 " : ""}

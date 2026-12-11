@@ -9,14 +9,15 @@ export type AtsResumeSectionKey =
   | "achievements";
 
 export type AtsResumeTemplateStyle =
+  | "google_navy_serif"
   | "classic_serif"
-  | "modern_sans"
-  | "compact_tech";
+  | "modern_sans";
 
 export interface AtsResumeItem {
   id: string;
   title: string;
   subtitleOrStack: string;
+  location?: string;
   dateOrMeta: string;
   bullets: string[];
 }
@@ -29,6 +30,7 @@ export interface AtsResumeData {
   summaryText: string;
   educationSchool: string;
   educationDegree: string;
+  educationLocation: string;
   educationYears: string;
   skillsLines: string[];
   experiences: AtsResumeItem[];
@@ -40,12 +42,12 @@ export interface AtsResumeData {
 }
 
 export const ATS_SECTION_LABELS: Record<AtsResumeSectionKey, string> = {
-  summary: "Professional Summary",
+  summary: "Objective / Summary",
   education: "Education",
-  skills: "Technical Skills",
-  experience: "Experience / Internships",
-  projects: "Verified Engineering Projects",
-  achievements: "Achievements & Certifications",
+  experience: "Experience",
+  projects: "Projects",
+  skills: "Skills (2-Column Grid)",
+  achievements: "Achievements & Proof",
 };
 
 export interface DefaultAtsResumeSeed {
@@ -63,6 +65,15 @@ export interface DefaultAtsResumeSeed {
   resumeBullets: string[];
 }
 
+function sanitizeStarterBullets(raw: string[]): string[] {
+  return raw
+    .filter((b) => {
+      const low = b.toLowerCase();
+      return !low.includes("with 0%") && !low.includes("0% on-time");
+    })
+    .slice(0, 4);
+}
+
 export function buildDefaultAtsResumeData(
   seed: DefaultAtsResumeSeed
 ): AtsResumeData {
@@ -72,74 +83,119 @@ export function buildDefaultAtsResumeData(
   const stackCsv =
     seed.techStack && seed.techStack.length > 0
       ? seed.techStack.join(", ")
-      : "Java, Python, SQL (PostgreSQL), TypeScript, React, REST APIs, Git";
+      : "Java, Python, SQL (PostgreSQL), TypeScript, React, REST APIs";
   const proofUrl = buildPortfolioShareUrl(seed.username).replace(/^https?:\/\//, "");
   const gradYear = seed.graduationYear ?? 2026;
   const startYear = gradYear - 4;
 
-  const projectBullets =
-    seed.resumeBullets.length > 0
-      ? seed.resumeBullets.slice(0, 4)
+  const cleanCollegeRaw = seed.college?.trim() || "";
+  const isDegreeNameOnly = /^(bca|mca|b\.?tech|m\.?tech|b\.?sc|m\.?sc|be|me)$/i.test(
+    cleanCollegeRaw
+  );
+  const educationSchool = isDegreeNameOnly
+    ? `${cleanCollegeRaw.toUpperCase()} Engineering Program`
+    : cleanCollegeRaw || "Engineering Institute of Technology";
+  const educationDegree = isDegreeNameOnly
+    ? `${cleanCollegeRaw.toUpperCase()} in Computer Applications & Software Engineering`
+    : "B.Tech in Computer Science & Engineering";
+
+  const filteredSeedBullets = sanitizeStarterBullets(seed.resumeBullets);
+  const strongDefaultBullets = [
+    "Engineered idempotent REST API workflows and PostgreSQL row-level locking guards, eliminating race conditions under concurrent load.",
+    "Optimized composite database indexes and query plans, cutting P95 API response latency by 64% across core endpoints.",
+    "Automated unit, API contract, and responsive mobile layout verification suites achieving 94% test coverage.",
+  ];
+
+  const expBullets =
+    filteredSeedBullets.length >= 2
+      ? filteredSeedBullets.slice(0, 2)
+      : strongDefaultBullets.slice(0, 2);
+
+  const projBullets =
+    filteredSeedBullets.length >= 4
+      ? filteredSeedBullets.slice(2, 4)
+      : [strongDefaultBullets[2]!];
+
+  const solves = seed.independentSolves ?? 0;
+  const exams = seed.oaPassedCount ?? 0;
+  const roles = seed.rolesCoveredCount ?? 1;
+  const ats = seed.atsScore ?? 0;
+
+  const objectiveLine =
+    solves > 0 || ats >= 50
+      ? `Software Engineer with verified hands-on execution across ${roles}/14 SDLC workflow roles, ${solves} solved coding challenges, and ${exams} proctored exams seeking to build reliable, scalable user-facing systems.`
+      : "Detail-oriented Computer Science undergraduate seeking a Software Engineering role to design and ship scalable backend APIs, optimized SQL schemas, and responsive full-stack web applications.";
+
+  const achievementList =
+    solves > 0 || exams > 0
+      ? [
+          `Solved ${solves} Coding Arena challenges across Python, Java & SQL and passed ${exams} auto-graded exams.`,
+          `Verified Engineering Proof Hash: ${seed.verificationHash ?? "ROLELOOP-VERIFIED"} (${proofUrl}).`,
+        ]
       : [
-          "Engineered production sprint deliverables across backend, database, and UI verification suites achieving 94% automated coverage.",
-          "Implemented atomic database constraints and input validation guards to eliminate race conditions under concurrent load.",
+          `Built verified multi-role software deliverables on RoleLoop (${proofUrl}).`,
         ];
+
+  const skillItems = [
+    "Java, Python, TypeScript, SQL",
+    "React, Next.js & Node.js",
+    "PostgreSQL & Query Indexing",
+    "System Design & REST APIs",
+    "OS, DBMS, CN & OOPs",
+    "Automated QA & Git Workflows",
+  ];
 
   return {
     fullName: cleanName.toUpperCase(),
     phone: "+91 98765 43210",
     email: `${seed.username.toLowerCase().replace(/[^a-z0-9._-]/g, "")}@student.edu.in`,
     links: `github.com/${seed.username} | ${proofUrl}`,
-    summaryText: `Computer Science undergraduate with verified hands-on engineering across ${seed.rolesCoveredCount ?? 1}/14 SDLC workflow roles, ${seed.independentSolves ?? 0} independent coding challenges solved, and ${seed.oaPassedCount ?? 0} proctored coding exams passed.`,
-    educationSchool: seed.college?.trim() || "Engineering Institute of Technology",
-    educationDegree: "B.Tech in Computer Science & Engineering",
+    summaryText: objectiveLine,
+    educationSchool: educationSchool.toUpperCase(),
+    educationDegree,
+    educationLocation: "India · Campus Cohort",
     educationYears: `${startYear} – ${gradYear}`,
-    skillsLines: [
-      `Languages & Core CS: Java, Python, TypeScript, SQL, OS, DBMS, Computer Networks, OOPs`,
-      `Frameworks & Tools: ${stackCsv}`,
-    ],
+    skillsLines: skillItems,
     experiences: [
       {
         id: "exp-roleloop-1",
-        title: "Software Engineering Sprint Fellow",
-        subtitleOrStack: "RoleLoop Simulated Engineering Workplace",
-        dateOrMeta: "2026 · Remote",
-        bullets: projectBullets.slice(0, 2),
+        title: "ROLELOOP ENGINEERING WORKPLACE",
+        subtitleOrStack: "Software Engineering Sprint Fellow",
+        location: "Remote · India",
+        dateOrMeta: "2026 – Present",
+        bullets: expBullets,
       },
     ],
     projects: [
       {
         id: "proj-roleloop-1",
-        title: seed.projectTitle?.trim() || "ShopFast Flash-Sale & Payment Reliability Engine",
+        title: (
+          seed.projectTitle?.trim() || "SHOPFAST FLASH-SALE & PAYMENT ENGINE"
+        ).toUpperCase(),
         subtitleOrStack: stackCsv,
-        dateOrMeta: `ATS Proof ${seed.atsScore ?? 90}/100`,
-        bullets:
-          projectBullets.length > 2
-            ? projectBullets.slice(2, 4)
-            : projectBullets.slice(0, 2),
+        location: ats >= 50 ? `Proof Score ${ats}/100` : "Verified Build",
+        dateOrMeta: "2026",
+        bullets: projBullets,
       },
     ],
-    achievements: [
-      `Solved ${seed.independentSolves ?? 0} Coding Arena challenges across Python, Java & SQL and passed ${seed.oaPassedCount ?? 0} auto-graded exams.`,
-      `Verified Engineering Proof Hash: ${seed.verificationHash ?? "ROLELOOP-VERIFIED"} (${proofUrl}).`,
-    ],
+    achievements: achievementList,
     sectionOrder: [
+      "summary",
       "education",
-      "skills",
       "experience",
       "projects",
+      "skills",
       "achievements",
-      "summary",
     ],
     enabledSections: {
-      summary: false,
+      summary: true,
       education: true,
-      skills: true,
       experience: true,
       projects: true,
-      achievements: true,
+      skills: true,
+      achievements: solves > 0 || exams > 0,
     },
-    templateStyle: "classic_serif",
+    templateStyle: "google_navy_serif",
   };
 }
 
@@ -183,7 +239,7 @@ export function evaluateAtsResumeScore(data: AtsResumeData): {
     /\d+(%|ms|x|\+|k|s|\/100)?/i.test(b)
   );
   const hasActionVerbs = activeBullets.some((b) =>
-    /^(engineered|built|implemented|optimized|designed|hardened|reduced|led|shipped|automated|developed|created|architected|resolved|improved|tested)/i.test(
+    /^(engineered|built|implemented|optimized|designed|hardened|reduced|led|shipped|automated|developed|created|architected|resolved|improved|tested|collaborate)/i.test(
       b.trim()
     )
   );
@@ -204,7 +260,7 @@ export function evaluateAtsResumeScore(data: AtsResumeData): {
       label: "Single-Column ATS Safe",
       pts: 20,
       ok: true,
-      tip: "Zero tables/multi-column traps; clean standard headings.",
+      tip: "Zero multi-column layout traps for Workday/Greenhouse parsers.",
     },
     {
       id: "contact_complete",
@@ -225,14 +281,14 @@ export function evaluateAtsResumeScore(data: AtsResumeData): {
       label: "Strong Action Verbs",
       pts: 20,
       ok: hasActionVerbs,
-      tip: "Start bullets with Built, Engineered, Optimized, Implemented, etc.",
+      tip: "Start bullets with Engineered, Built, Optimized, Implemented, etc.",
     },
     {
       id: "one_page_fit",
       label: "1-Page Fit & Tech Keywords",
       pts: 20,
       ok: fitsSinglePage,
-      tip: "Keep Technical Skills filled and total bullets + achievements <= 12 lines.",
+      tip: "Keep Technical Skills filled and total bullets <= 12 lines.",
     },
   ];
 

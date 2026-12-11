@@ -9,8 +9,25 @@ import { getUserPlanStatus } from "../../domain/plans";
 import type { InterviewBankAttempt, User } from "../../domain/types";
 
 export default function CodingArenaPage() {
-  const [arenaUser, setArenaUser] = useState<User | null>(null);
-  const [proUnlocked, setProUnlocked] = useState(false);
+  const [arenaUser, setArenaUser] = useState<User | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      return raw ? (JSON.parse(raw) as User) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [proUnlocked, setProUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      const u = raw ? (JSON.parse(raw) as User) : null;
+      return u ? getUserPlanStatus(u).canUseExamsAndQuestions : false;
+    } catch {
+      return false;
+    }
+  });
   const [userIdScope, setUserIdScope] = useState("anon");
   const [attempts, setAttempts] = useState<Record<string, InterviewBankAttempt>>({});
   const [ready, setReady] = useState(false);
@@ -101,6 +118,7 @@ export default function CodingArenaPage() {
         attempts={attempts}
         onUpdateAttempts={handleUpdateAttempts}
         proUnlocked={proUnlocked}
+        planLoaded={ready}
       />
     </AppShell>
   );

@@ -152,8 +152,8 @@ export function PublicPageChrome({
                     </Link>
                   </li>
                   <li>
-                    <Link href="/#projects" className="hover:text-[var(--ink)] hover:underline">
-                      100 Real Projects
+                    <Link href="/projects" className="hover:text-[var(--ink)] hover:underline">
+                      125 Real Projects
                     </Link>
                   </li>
                   <li>

@@ -40,11 +40,23 @@ export function MockInterviewPanel({
   const [followUpAnswer, setFollowUpAnswer] = useState("");
   const [followUpChecked, setFollowUpChecked] = useState(false);
   const [listeningId, setListeningId] = useState<string | null>(null);
-  const [micNote, setMicNote] = useState<string | null>(null);
+  const [micNote, setMicNote] = useState<{ questionId: string; text: string; isError?: boolean } | null>(null);
   const [history, setHistory] = useState<InterviewScoreRecord[]>([]);
   const [saving, setSaving] = useState(false);
   const [engineMode, setEngineMode] = useState<"role" | "tech_loop">("role");
   const userSwitchedRef = useRef(false);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const baseAnswerRef = useRef<string>("");
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore cleanup errors
+      }
+    };
+  }, []);
 
   useEffect(() => {
     void fetch("/api/workspace/interview")
@@ -71,45 +83,120 @@ export function MockInterviewPanel({
 
   function handleVoiceDictate(questionId: string) {
     if (typeof window === "undefined") return;
-    type SpeechRecCtor = new () => {
+
+    // Toggle off cleanly if clicking Stop while active
+    if (listeningId === questionId) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      setListeningId(null);
+      setMicNote({ questionId, text: "Microphone stopped. Review or edit your answer below." });
+      return;
+    }
+
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore previous recognizer cleanup
+    }
+
+    if (!window.isSecureContext && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
+      setMicNote({
+        questionId,
+        isError: true,
+        text: "Voice mic requires HTTPS (or localhost). Please open via https:// or type your answer below.",
+      });
+      return;
+    }
+
+    type SpeechRecInstance = {
       lang: string;
       interimResults: boolean;
+      continuous: boolean;
       maxAlternatives: number;
-      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null;
-      onerror: (() => void) | null;
+      onresult: ((ev: {
+        results: ArrayLike<{ isFinal?: boolean; [idx: number]: { transcript?: string } }>;
+      }) => void) | null;
+      onerror: ((ev: { error?: string }) => void) | null;
       onend: (() => void) | null;
       start: () => void;
+      stop: () => void;
     };
+    type SpeechRecCtor = new () => SpeechRecInstance;
     const w = window as unknown as {
       SpeechRecognition?: SpeechRecCtor;
       webkitSpeechRecognition?: SpeechRecCtor;
     };
     const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Rec) {
-      setMicNote("Voice mic is supported in Chrome/Edge desktop & Android — type below cleanly.");
+      setMicNote({
+        questionId,
+        isError: true,
+        text: "Browser voice recognition is unsupported here (use Chrome or Edge), or type your answer below.",
+      });
       return;
     }
-    setMicNote(null);
+
+    baseAnswerRef.current = (answers[questionId] ?? "").trim();
+    setMicNote({
+      questionId,
+      text: "Listening... speak clearly into your microphone (click Stop Mic when done).",
+    });
     setListeningId(questionId);
+
     try {
       const rec = new Rec();
+      recognitionRef.current = rec;
       rec.lang = "en-IN";
-      rec.interimResults = false;
+      rec.interimResults = true;
+      rec.continuous = true;
       rec.maxAlternatives = 1;
       rec.onresult = (ev) => {
-        const spoken = ev.results?.[0]?.[0]?.transcript?.trim();
+        const chunks: string[] = [];
+        for (let i = 0; i < ev.results.length; i += 1) {
+          const t = ev.results[i]?.[0]?.transcript?.trim();
+          if (t) chunks.push(t);
+        }
+        const spoken = chunks.join(" ").trim();
         if (spoken) {
+          const prefix = baseAnswerRef.current;
           setAnswers((prev) => ({
             ...prev,
-            [questionId]: `${prev[questionId] ? `${prev[questionId]} ` : ""}${spoken}`,
+            [questionId]: prefix ? `${prefix} ${spoken}` : spoken,
           }));
         }
       };
-      rec.onerror = () => setListeningId(null);
-      rec.onend = () => setListeningId(null);
+      rec.onerror = (ev) => {
+        setListeningId(null);
+        recognitionRef.current = null;
+        const code = ev?.error ?? "unknown";
+        const msg =
+          code === "not-allowed" || code === "service-not-allowed"
+            ? "Microphone permission was blocked. Click the lock/mic icon in your browser URL bar to allow mic access, or type below."
+            : code === "audio-capture"
+              ? "No working microphone detected on this device. Connect a mic or type your answer below."
+              : code === "network"
+                ? "Browser speech service could not connect (common on Brave/restricted networks). Use Chrome/Edge online or type below."
+                : code === "no-speech"
+                  ? "No voice detected. Click Speak again and speak close to your mic, or type below."
+                  : "Voice input stopped unexpectedly. You can try again or type directly below.";
+        setMicNote({ questionId, isError: true, text: msg });
+      };
+      rec.onend = () => {
+        setListeningId((cur) => (cur === questionId ? null : cur));
+        recognitionRef.current = null;
+      };
       rec.start();
     } catch {
       setListeningId(null);
+      recognitionRef.current = null;
+      setMicNote({
+        questionId,
+        isError: true,
+        text: "Could not start microphone in this browser. Type your engineering explanation below.",
+      });
     }
   }
 
@@ -297,7 +384,7 @@ export function MockInterviewPanel({
                     }`}
                   >
                     <Mic className="h-3 w-3" />
-                    {listeningId === q.id ? "Listening..." : "Speak"}
+                    {listeningId === q.id ? "Stop Mic" : "Speak"}
                   </button>
                   <button
                     type="button"
@@ -324,6 +411,18 @@ export function MockInterviewPanel({
                     <strong>Model Senior Answer:</strong> &ldquo;{q.sample}&rdquo;
                   </p>
                 </div>
+              )}
+
+              {micNote && micNote.questionId === q.id && (
+                <p
+                  className={`rounded-[var(--r-sm)] border px-2.5 py-1.5 text-[11px] font-semibold ${
+                    micNote.isError
+                      ? "border-[var(--ink)] bg-[var(--coral)]/25 text-[var(--ink)]"
+                      : "border-[var(--ink)] bg-[var(--yellow)]/45 text-[var(--ink)]"
+                  }`}
+                >
+                  {micNote.text}
+                </p>
               )}
 
               <textarea
@@ -432,9 +531,6 @@ export function MockInterviewPanel({
             </div>
           )}
         </Card>
-      )}
-      {micNote && (
-        <p className="text-[11px] font-semibold text-[var(--ink-2)]">{micNote}</p>
       )}
       </>
       )}

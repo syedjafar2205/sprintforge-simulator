@@ -630,6 +630,22 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     actions: [{ label: "Open Coding Playground", href: "/playground" }],
   },
   {
+    id: "ai-academy",
+    phrases: ["agentic ai", "ai agent", "ai academy", "learn ai", "how ai works"],
+    keywords: ["ai", "agent", "agentic", "rag", "mcp", "prompt", "llm", "tokens", "academy"],
+    boostPaths: ["/ai-academy", "/learn"],
+    title: "AI & Agentic AI Academy (Basics to Multi-Agent)",
+    steps: [
+      "1. Open AI & Agentic AI from More Company Tools in the left sidebar.",
+      "2. Watch Module 1 (4 Free lessons: how AI reads tokens, context windows & hallucinations) or explore all 20 animated lessons covering Prompts, RAG, Tool Calling & Multi-Agent workflows.",
+      "3. Switch to the Interactive AI Labs tab to test Hybrid RAG, Prompt Injection Shield, and Tool-Calling dispatchers live.",
+    ],
+    actions: [
+      { label: "Open AI & Agentic AI", href: "/ai-academy" },
+      { label: "Unlock Full Track (₹199/mo)", action: "open_pricing" },
+    ],
+  },
+  {
     id: "coding-arena",
     phrases: ["coding arena", "coding challenges", "dsa challenges", "360 challenges"],
     keywords: ["arena", "challenges", "leetcode", "dsa", "360", "python", "java", "sql"],
@@ -902,6 +918,7 @@ function getPageName(pathname: string): string {
   if (pathname.startsWith("/learn")) return "Visual Learning Hub";
   if (pathname.startsWith("/workspace")) return "My Role Workspace";
   if (pathname.startsWith("/challenges")) return "Coding Arena";
+  if (pathname.startsWith("/ai-academy")) return "AI & Agentic AI";
   if (pathname.startsWith("/playground")) return "Coding Playground";
   if (pathname.startsWith("/flow")) return "Delivery Flow";
   if (pathname.startsWith("/tools")) return "Company Tools";
@@ -923,6 +940,13 @@ export function getQuickHelpChipsForPath(pathname: string): QuickHelpChip[] {
       { label: "How do I submit Day 1?", query: "How do I submit Day 1?" },
       { label: "Stuck on failing tests", query: "super hint failing" },
       { label: "When does Day 2 unlock?", query: "day 2 unlock" },
+    ];
+  }
+  if (pathname.startsWith("/ai-academy")) {
+    return [
+      { label: "What is Agentic AI?", query: "agentic ai" },
+      { label: "How does RAG work?", query: "ai academy" },
+      { label: "Free vs Pro AI lessons", query: "free vs pro" },
     ];
   }
   if (pathname.startsWith("/challenges")) {

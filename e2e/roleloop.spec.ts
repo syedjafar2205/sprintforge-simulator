@@ -895,6 +895,32 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /2\. Repeat Buyers Detection/i }).click();
   await expect(page.locator("body")).toContainText(/RoleLoop Pro/i);
 
+  // Dedicated AI & Agentic AI Academy (/ai-academy): 20 visual lessons, 10 interactive labs, 10 AI projects & mobile check
+  await page.goto("/ai-academy");
+  await expect(page).toHaveURL(/\/ai-academy/);
+  await expect(page.getByRole("heading", { name: /AI & Agentic AI Academy/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visual Lessons \(20\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Interactive AI Labs \(10\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^AI Real Projects \(10\)$/i })).toBeVisible();
+  await expect(page.locator("body")).toContainText("What Is AI vs Normal Code?");
+  for (const vp of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(vp);
+    const aiOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(aiOverflow).toBe(false);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByLabel(/1\. Choose AI Level/i).selectOption("1");
+  await expect(page.locator("body")).toContainText(/Unlock Full AI & Agentic Track/i);
+  await page.getByRole("button", { name: /^Interactive AI Labs \(10\)$/i }).click();
+  await expect(page.locator("body")).toContainText("Hybrid RAG & Grounded Citations");
+  await page.getByRole("button", { name: /AI-102/i }).click();
+  await expect(page.locator("body")).toContainText(/Pro Only · AI-102/i);
+
   // Once Free Trial is claimed once, ₹0 Free Trial option is permanently blocked server-side & checkout CTA uses Pay button
   await page.goto("/pricing");
   await expect(page.getByRole("button", { name: /Continue Project 1 Trial/i })).toBeVisible();

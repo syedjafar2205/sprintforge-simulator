@@ -196,7 +196,7 @@ export function AppliedTechCanvasEngine({
 
               {/* Scrollable Horizontal 3D Node Track */}
               <div className="w-full overflow-x-auto pt-5 pb-4 px-1">
-                <div className="flex items-center justify-start sm:justify-center min-w-max mx-auto px-2">
+                <div className="flex items-center justify-start lg:justify-center min-w-max mx-auto px-1">
                   {stages.map((st, idx) => {
                     const itemId = `stage-${st.id}-${idx}`;
                     const isSelected = selectedItemId === itemId;
@@ -232,7 +232,7 @@ export function AppliedTechCanvasEngine({
                             setSelectedItemId((p) => (p === itemId ? null : itemId))
                           }
                           aria-label={`Inspect stage ${st.label}`}
-                          className={`pipe-node ${stateClass} min-w-[150px] w-[156px] sm:w-[168px] min-h-[124px] h-auto px-2.5 pt-3.5 pb-3 flex flex-col items-center justify-between gap-1.5 text-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--focus)] ${
+                          className={`pipe-node ${stateClass} min-w-[132px] w-[136px] sm:w-[144px] min-h-[120px] h-auto px-2 pt-3.5 pb-3 flex flex-col items-center justify-between gap-1.5 text-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--focus)] ${
                             isSelected || hoveredItemId === itemId
                               ? "outline-2 outline-dashed outline-[#ea580c] outline-offset-4"
                               : ""
@@ -268,7 +268,7 @@ export function AppliedTechCanvasEngine({
                         {/* Connector Wire + Arrow + Traveling Packet Dot */}
                         {idx < stages.length - 1 && (
                           <div
-                            className="relative w-6 sm:w-7 h-6 flex items-center shrink-0"
+                            className="relative w-5 sm:w-6 h-6 flex items-center shrink-0"
                             aria-hidden="true"
                           >
                             <div

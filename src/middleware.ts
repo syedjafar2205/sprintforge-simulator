@@ -201,6 +201,7 @@ export async function middleware(request: NextRequest) {
         pathname.startsWith("/learn") ||
         pathname.startsWith("/playground") ||
         pathname.startsWith("/challenges") ||
+        pathname.startsWith("/ai-academy") ||
         pathname.startsWith("/qualifier")) &&
       session.type === "institute"
     ) {

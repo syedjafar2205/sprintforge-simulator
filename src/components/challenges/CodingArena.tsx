@@ -282,7 +282,7 @@ export function CodingArena({
   if (!activeQuestion) {
     const langStats = stats.byLang[lang];
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 pb-16 lg:pb-4">
         <Card className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
@@ -308,8 +308,8 @@ export function CodingArena({
             )}
           </div>
 
-          {/* 3 Clean Language Tabs */}
-          <div className="flex flex-wrap gap-2">
+          {/* 3 Clean Language Tabs (single clean row on mobile 360px+) */}
+          <div className="grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto">
             {LANG_TABS.map((t) => {
               const s = stats.byLang[t.id];
               const isActive = lang === t.id;
@@ -321,7 +321,7 @@ export function CodingArena({
                     setLang(t.id);
                     setDifficultyFilter("All");
                   }}
-                  className={`h-9 px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
+                  className={`h-9 px-1.5 sm:px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer text-center whitespace-nowrap ${
                     isActive
                       ? "bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
                       : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -333,7 +333,7 @@ export function CodingArena({
             })}
           </div>
 
-          {/* Clean Search + Difficulty Pills */}
+          {/* Clean Search + Difficulty Pills (all 5 fit cleanly in 1 row on 360px mobile) */}
           <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
             <div className="relative flex-1 max-w-md">
               <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -347,7 +347,7 @@ export function CodingArena({
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-5 sm:flex gap-1 sm:gap-1.5 w-full sm:w-auto">
               {(["All", "Easy", "Medium", "Hard", "Solved"] as DifficultyFilter[]).map(
                 (diff) => {
                   const selected = difficultyFilter === diff;
@@ -356,7 +356,7 @@ export function CodingArena({
                       key={diff}
                       type="button"
                       onClick={() => setDifficultyFilter(diff)}
-                      className={`h-8 px-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-[11px] font-extrabold cursor-pointer ${
+                      className={`h-8 px-1 sm:px-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap ${
                         selected
                           ? "bg-[var(--yellow)] text-[#111]"
                           : "bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--paper-2)]"
@@ -466,8 +466,7 @@ export function CodingArena({
       : null;
 
   return (
-    <div className="space-y-4">
-      {/* Compact Header Strip */}
+    <div className="space-y-4 pb-16 lg:pb-4">
       <Card className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Button
@@ -734,7 +733,7 @@ export function CodingArena({
               <CodeEditorBox
                 id="arena-code-editor"
                 value={currentCode}
-                rows={12}
+                rows={9}
                 ariaLabel={`${activeQuestion.title} editor`}
                 onChange={(next) =>
                   setDrafts((prev) => ({ ...prev, [activeQuestion.id]: next }))

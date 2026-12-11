@@ -80,22 +80,61 @@ function resolveColValue(row: SqlRow, colRef: string): CellVal {
 
 function evalWhere(row: SqlRow, whereRaw?: string): boolean {
   if (!whereRaw) return true;
-  if (/\s+AND\s+/i.test(whereRaw)) {
-    return whereRaw
-      .split(/\s+AND\s+/i)
-      .every((part) => evalWhere(row, part.trim()));
+  const trimmed = whereRaw.trim();
+  // Support top-level OR before AND (ignoring OR inside quotes)
+  const orParts = trimmed.split(/\s+OR\s+(?=(?:[^']*'[^']*')*[^']*$)/i);
+  if (orParts.length > 1) {
+    return orParts.some((part) => evalWhere(row, part.trim()));
   }
-  const nullMatch = whereRaw
-    .trim()
-    .match(/^([\w.]+)\s+IS\s+(NOT\s+)?NULL$/i);
+  // Handle BETWEEN ... AND ... safely before splitting AND
+  const betweenPlaceholder = trimmed.replace(
+    /([\w.]+\s+(?:NOT\s+)?BETWEEN\s+['"]?[\w.-]+['"]?)\s+AND\s+(['"]?[\w.-]+['"]?)/gi,
+    "$1__BTW_AND__$2"
+  );
+  const andParts = betweenPlaceholder.split(/\s+AND\s+(?=(?:[^']*'[^']*')*[^']*$)/i);
+  if (andParts.length > 1) {
+    return andParts.every((part) => evalWhere(row, part.replace(/__BTW_AND__/g, " AND ").trim()));
+  }
+  const normalized = trimmed;
+  const betweenMatch = normalized.match(
+    /^([\w.]+)\s+(NOT\s+)?BETWEEN\s+(['"][^'"]*['"]|[\w.-]+)\s+AND\s+(['"][^'"]*['"]|[\w.-]+)$/i
+  );
+  if (betweenMatch) {
+    const colVal = Number(resolveColValue(row, betweenMatch[1]));
+    const low = Number(parseLiteral(betweenMatch[3]));
+    const high = Number(parseLiteral(betweenMatch[4]));
+    if (Number.isNaN(colVal) || Number.isNaN(low) || Number.isNaN(high)) return false;
+    const inside = colVal >= low && colVal <= high;
+    return betweenMatch[2] ? !inside : inside;
+  }
+  const inMatch = normalized.match(
+    /^([\w.]+)\s+(NOT\s+)?IN\s*\(([^)]+)\)$/i
+  );
+  if (inMatch) {
+    const colVal = String(resolveColValue(row, inMatch[1]));
+    const items = inMatch[3].split(",").map((x) => String(parseLiteral(x)));
+    const found = items.includes(colVal);
+    return inMatch[2] ? !found : found;
+  }
+  const likeMatch = normalized.match(
+    /^([\w.]+)\s+(NOT\s+)?LIKE\s+(['"][^'"]*['"])$/i
+  );
+  if (likeMatch) {
+    const colVal = String(resolveColValue(row, likeMatch[1]));
+    const rawPat = String(parseLiteral(likeMatch[3]));
+    const escaped = rawPat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".");
+    const matched = new RegExp(`^${escaped}$`, "i").test(colVal);
+    return likeMatch[2] ? !matched : matched;
+  }
+  const nullMatch = normalized.match(/^([\w.]+)\s+IS\s+(NOT\s+)?NULL$/i);
   if (nullMatch) {
     const colVal = resolveColValue(row, nullMatch[1]);
     const isNull = colVal === "NULL" || colVal === undefined;
     return nullMatch[2] ? !isNull : isNull;
   }
-  const m = whereRaw
-    .trim()
-    .match(/^([\w.]+)\s*(=|!=|<>|>=|<=|>|<)\s*(['"][^'"]*['"]|[\w.-]+)$/i);
+  const m = normalized.match(
+    /^([\w.]+)\s*(=|!=|<>|>=|<=|>|<)\s*(['"][^'"]*['"]|[\w.-]+)$/i
+  );
   if (!m) return true;
   const colVal = resolveColValue(row, m[1]);
   const op = m[2];
@@ -127,7 +166,7 @@ export function executeSandboxSql(
   }
   const tables = createInitialTables();
 
-  for (const prevStmt of persistedStatements.slice(-50)) {
+  for (const prevStmt of persistedStatements.slice(-120)) {
     applyStatement(tables, prevStmt);
   }
 
@@ -277,9 +316,9 @@ function applyStatement(
     };
   }
 
-  // 3. INSERT INTO
+  // 3. INSERT INTO (supports single or multi-row VALUES (...), (...))
   const insertMatch = stmt.match(
-    /^INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)$/i
+    /^INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*([\s\S]+)$/i
   );
   if (insertMatch) {
     const tableName = insertMatch[1].toLowerCase();
@@ -294,30 +333,42 @@ function applyStatement(
       };
     }
     const cols = insertMatch[2].split(",").map((c) => c.trim().toLowerCase());
-    const vals = insertMatch[3].split(",").map(parseLiteral);
-    if (cols.length !== vals.length) {
+    const tupleMatches = Array.from(insertMatch[3].matchAll(/\(([^)]+)\)/g));
+    if (tupleMatches.length === 0) {
       return {
         ok: false,
-        error: "INSERT column count does not match VALUES count.",
+        error: "Invalid VALUES syntax in INSERT INTO.",
         latency: "0.3 ms",
         columns: [],
         rows: [],
       };
     }
-    const row: SqlRow = {};
-    cols.forEach((c, idx) => {
-      row[c] = vals[idx];
-    });
-    table.rows.push(row);
+    for (const tm of tupleMatches) {
+      const vals = tm[1].split(",").map(parseLiteral);
+      if (cols.length !== vals.length) {
+        return {
+          ok: false,
+          error: "INSERT column count does not match VALUES count.",
+          latency: "0.3 ms",
+          columns: [],
+          rows: [],
+        };
+      }
+      const row: SqlRow = {};
+      cols.forEach((c, idx) => {
+        row[c] = vals[idx];
+      });
+      table.rows.push(row);
+    }
     return {
       ok: true,
       mutated: true,
       result: {
         ok: true,
-        plan: `Inserted 1 row into ${tableName}`,
+        plan: `Inserted ${tupleMatches.length} row(s) into ${tableName}`,
         latency: "1.4 ms",
         columns: ["status"],
-        rows: [{ status: `INSERT 0 1 (${tableName})` }],
+        rows: [{ status: `INSERT 0 ${tupleMatches.length} (${tableName})` }],
       },
     };
   }
@@ -394,25 +445,27 @@ function applyStatement(
     };
   }
 
-  // 6. SELECT (supports INNER/LEFT JOIN with ON AND, WHERE, GROUP BY + HAVING, ORDER BY multi-col, LIMIT)
+  // 6. SELECT (supports DISTINCT, INNER/LEFT JOIN with ON AND, WHERE, GROUP BY + HAVING, ORDER BY multi-col, LIMIT + OFFSET)
   const selectMatch = stmt.match(
-    /^(?:EXPLAIN\s+(?:ANALYZE\s+)?)?SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?(?:\s+(INNER|LEFT)\s+JOIN\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?\s+ON\s+([\w.]+)\s*=\s*([\w.]+)(?:\s+AND\s+(.+?))?)?(?:\s+WHERE\s+(.+?))?(?:\s+GROUP\s+BY\s+([\w.,\s]+?))?(?:\s+HAVING\s+(.+?))?(?:\s+ORDER\s+BY\s+([\w.,\s]+?))?(?:\s+LIMIT\s+(\d+))?$/i
+    /^(?:EXPLAIN\s+(?:ANALYZE\s+)?)?SELECT\s+(?:(DISTINCT)\s+)?(.+?)\s+FROM\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?(?:\s+(INNER|LEFT)\s+JOIN\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?\s+ON\s+([\w.]+)\s*=\s*([\w.]+)(?:\s+AND\s+(.+?))?)?(?:\s+WHERE\s+(.+?))?(?:\s+GROUP\s+BY\s+([\w.,\s]+?))?(?:\s+HAVING\s+(.+?))?(?:\s+ORDER\s+BY\s+([\w.,\s]+?))?(?:\s+LIMIT\s+(\d+)(?:\s+OFFSET\s+(\d+))?)?$/i
   );
   if (selectMatch) {
-    const colsRaw = selectMatch[1].trim();
-    const leftName = selectMatch[2].toLowerCase();
-    const leftAlias = selectMatch[3]?.toLowerCase() ?? leftName;
-    const joinType = selectMatch[4]?.toUpperCase() as "INNER" | "LEFT" | undefined;
-    const rightName = selectMatch[5]?.toLowerCase();
-    const rightAlias = selectMatch[6]?.toLowerCase() ?? rightName;
-    const joinLeftExpr = selectMatch[7]?.toLowerCase();
-    const joinRightExpr = selectMatch[8]?.toLowerCase();
-    const joinExtraAnd = selectMatch[9]?.trim();
-    const whereClause = selectMatch[10]?.trim();
-    const groupByRaw = selectMatch[11]?.trim();
-    const havingClause = selectMatch[12]?.trim();
-    const orderByRaw = selectMatch[13]?.trim();
-    const limit = selectMatch[14] ? Number(selectMatch[14]) : 50;
+    const isDistinct = Boolean(selectMatch[1]);
+    const colsRaw = selectMatch[2].trim();
+    const leftName = selectMatch[3].toLowerCase();
+    const leftAlias = selectMatch[4]?.toLowerCase() ?? leftName;
+    const joinType = selectMatch[5]?.toUpperCase() as "INNER" | "LEFT" | undefined;
+    const rightName = selectMatch[6]?.toLowerCase();
+    const rightAlias = selectMatch[7]?.toLowerCase() ?? rightName;
+    const joinLeftExpr = selectMatch[8]?.toLowerCase();
+    const joinRightExpr = selectMatch[9]?.toLowerCase();
+    const joinExtraAnd = selectMatch[10]?.trim();
+    const whereClause = selectMatch[11]?.trim();
+    const groupByRaw = selectMatch[12]?.trim();
+    const havingClause = selectMatch[13]?.trim();
+    const orderByRaw = selectMatch[14]?.trim();
+    const limit = selectMatch[15] ? Number(selectMatch[15]) : 50;
+    const offset = selectMatch[16] ? Number(selectMatch[16]) : 0;
 
     const leftTable = tables[leftName];
     if (!leftTable) {
@@ -619,7 +672,17 @@ function applyStatement(
       }
     }
 
-    outputRows = outputRows.slice(0, limit);
+    if (isDistinct) {
+      const seenKeys = new Set<string>();
+      outputRows = outputRows.filter((row) => {
+        const key = outputCols.map((c) => String(row[c] ?? "")).join("|");
+        if (seenKeys.has(key)) return false;
+        seenKeys.add(key);
+        return true;
+      });
+    }
+
+    outputRows = outputRows.slice(offset, offset + limit);
 
     const whereColMatch = whereClause?.match(/^([\w.]+)/)?.[1]?.toLowerCase();
     const bareWhere = whereColMatch?.includes(".") ? whereColMatch.split(".").pop() : whereColMatch;

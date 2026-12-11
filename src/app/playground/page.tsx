@@ -659,13 +659,20 @@ export default function ZeroInstallPlaygroundPage() {
             </div>
             <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
               <Code2 className="h-5 w-5 shrink-0" />
-              Coding Playground, 120 Interview Qs &amp; {OA_CHALLENGES.length} Exams
+              Coding Playground &amp; {OA_CHALLENGES.length} Timed Exams
             </h1>
             <p className="text-xs font-medium text-[var(--ink-2)]">
-              Pick a mode and language below to write, test, and run code in your browser.
+              Write and run quick snippets here, or open{" "}
+              <Link href="/challenges" className="font-extrabold text-[var(--accent)] underline">
+                Coding Arena ({INTERVIEW_BANK_ALL.length} Problems)
+              </Link>{" "}
+              for 120 Basic-to-Pro challenges per language.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link href="/challenges" className="btn press !h-9 text-xs">
+              Coding Arena →
+            </Link>
             <LobbyTourButton
               onClick={() => setPgTourOpen(true)}
               ariaLabel="Start Coding Playground Tour"
@@ -714,7 +721,7 @@ export default function ZeroInstallPlaygroundPage() {
                 Coding Exam · Auto-Graded ({oaResults.filter((r) => r.passed === r.total).length}/{OA_CHALLENGES.length} Passed){!proExamsAllowed ? " · 🔒 Pro" : ""}
               </option>
               <option value="bank">
-                Coding Qs · Interview Bank ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/120 Solved){!proExamsAllowed ? " · 🔒 Pro" : ""}
+                Coding Arena Bank ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/{INTERVIEW_BANK_ALL.length} Solved){!proExamsAllowed ? " · 🔒 Pro" : ""}
               </option>
             </select>
           </div>

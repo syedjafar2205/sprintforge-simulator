@@ -304,12 +304,12 @@ export function InterviewBankPanel({
               className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer"
             >
               <option value="all">
-                All Topics ({langFilter === "sql" ? stats.byLang.sql.total : 50})
+                All Topics ({stats.byLang[langFilter].total})
               </option>
               {langFilter !== "sql" && (
                 <>
                   <option value="systems">Real-Time DSA (#1–20)</option>
-                  <option value="placement">Placement Classics (#21–50)</option>
+                  <option value="placement">Placement &amp; Pro (#21–120)</option>
                 </>
               )}
             </select>

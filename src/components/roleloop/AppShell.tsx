@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, ChevronDown, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, ChevronDown, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Terminal, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { ContactFormClient } from "../landing/ContactFormClient";
@@ -491,6 +491,15 @@ export function AppShell({
       section: "MY WORK & REPORTS",
       locked: false,
       badge: isProLocked ? "Sample Preview" : undefined,
+    },
+    {
+      href: "/challenges",
+      label: "Coding Arena",
+      icon: Terminal,
+      color: "cyan",
+      section: "LEARN & BUILD LABS",
+      locked: false,
+      badge: isProLocked ? "15 Free · 360 Pro" : undefined,
     },
     {
       href: "/qualifier",

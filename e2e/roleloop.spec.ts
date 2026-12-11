@@ -864,6 +864,37 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Use Free Browser IDE Consoles/i }).click();
   await expect(page.locator("body")).toContainText(/Python 3\.12|JavaScript \/ TypeScript|Java 17/i);
 
+  // Dedicated Coding Arena (/challenges): 120 Qs per language, real SQL run + explanation + zero mobile overflow
+  await page.goto("/challenges");
+  await expect(page).toHaveURL(/\/challenges/);
+  await expect(page.getByRole("button", { name: /^Python \(0\/120\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Java \(0\/120\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^SQL \(0\/120\)$/i })).toBeVisible();
+  await page.getByRole("button", { name: /^SQL \(0\/120\)$/i }).click();
+  await page.getByRole("button", { name: /1\. Out-of-Stock Catalog Audit/i }).click();
+  await page.locator("#arena-code-editor").fill(
+    "SELECT id, title, stock FROM products WHERE stock = 0 ORDER BY id ASC;"
+  );
+  await page.getByRole("button", { name: /Run & Check/i }).click();
+  await expect(page.locator("body")).toContainText(/Passed all SQL assertions/i);
+  await expect(page.locator("body")).toContainText("prod_101");
+  await page.getByRole("button", { name: /^Explanation$/i }).click();
+  await expect(page.locator("body")).toContainText("Why This Works");
+  for (const vp of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(vp);
+    const arenaOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(arenaOverflow).toBe(false);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("button", { name: /All SQL \(120\)/i }).click();
+  await page.getByRole("button", { name: /2\. Repeat Buyers Detection/i }).click();
+  await expect(page.locator("body")).toContainText(/RoleLoop Pro/i);
+
   // Once Free Trial is claimed once, ₹0 Free Trial option is permanently blocked server-side & checkout CTA uses Pay button
   await page.goto("/pricing");
   await expect(page.getByRole("button", { name: /Continue Project 1 Trial/i })).toBeVisible();

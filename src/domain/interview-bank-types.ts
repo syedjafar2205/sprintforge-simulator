@@ -28,6 +28,10 @@ export interface InterviewBankQuestion {
     maxRows?: number;
     expectedFirstRow?: Record<string, string | number>;
     requiredSqlKeywords: string[];
+    /** Optional per-question CREATE TABLE / INSERT INTO statements to seed custom tables */
+    setupSql?: string[];
+    /** Short human-readable table schema summary shown in Coding Arena */
+    schemaNote?: string;
   };
   /** Deterministic Java pattern & edge-case checks for Guided Java Studio */
   javaCheck?: {
@@ -69,6 +73,9 @@ export function evaluateSqlInterviewAttempt(
   passed: boolean;
   summary: string;
   details: string[];
+  columns?: string[];
+  rows?: Array<Record<string, string | number>>;
+  plan?: string;
 } {
   const check = question.sqlCheck;
   if (!check) {
@@ -100,7 +107,7 @@ export function evaluateSqlInterviewAttempt(
       details: missingKw.map((k) => `Missing SQL construct: ${k}`),
     };
   }
-  const res = executeSandboxSql(trimmed, []);
+  const res = executeSandboxSql(trimmed, check.setupSql ?? []);
   if (!res.ok) {
     return {
       passed: false,
@@ -144,6 +151,9 @@ export function evaluateSqlInterviewAttempt(
       ? `Passed all SQL assertions (${res.rows.length} rows, ${res.latency})`
       : "SQL ran, but output shape or values did not match expected criteria.",
     details,
+    columns: res.columns,
+    rows: res.rows,
+    plan: res.plan,
   };
 }
 

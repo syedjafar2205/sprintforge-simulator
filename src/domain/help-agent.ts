@@ -630,6 +630,22 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     actions: [{ label: "Open Coding Playground", href: "/playground" }],
   },
   {
+    id: "coding-arena",
+    phrases: ["coding arena", "coding challenges", "dsa challenges", "360 challenges"],
+    keywords: ["arena", "challenges", "leetcode", "dsa", "360", "python", "java", "sql"],
+    boostPaths: ["/challenges", "/playground"],
+    title: "Coding Arena (120 Questions Per Language)",
+    steps: [
+      "1. Open Coding Arena from More Company Tools in the left sidebar.",
+      "2. Pick Python, Java, or SQL — each has 120 real-time Basic to Pro problems with test cases and step-by-step explanations.",
+      "3. Free Starter lets you solve 15 Easy challenges (5 per language); Pro (₹199/mo) unlocks all 360.",
+    ],
+    actions: [
+      { label: "Open Coding Arena", href: "/challenges" },
+      { label: "Unlock Pro (₹199/mo)", action: "open_pricing" },
+    ],
+  },
+  {
     id: "exams-bank",
     phrases: ["coding exam", "40 exams", "120 questions", "auto-graded"],
     keywords: ["exam", "40", "120", "question", "oa", "challenge"],
@@ -885,6 +901,7 @@ export function messageProbability(
 function getPageName(pathname: string): string {
   if (pathname.startsWith("/learn")) return "Visual Learning Hub";
   if (pathname.startsWith("/workspace")) return "My Role Workspace";
+  if (pathname.startsWith("/challenges")) return "Coding Arena";
   if (pathname.startsWith("/playground")) return "Coding Playground";
   if (pathname.startsWith("/flow")) return "Delivery Flow";
   if (pathname.startsWith("/tools")) return "Company Tools";
@@ -906,6 +923,13 @@ export function getQuickHelpChipsForPath(pathname: string): QuickHelpChip[] {
       { label: "How do I submit Day 1?", query: "How do I submit Day 1?" },
       { label: "Stuck on failing tests", query: "super hint failing" },
       { label: "When does Day 2 unlock?", query: "day 2 unlock" },
+    ];
+  }
+  if (pathname.startsWith("/challenges")) {
+    return [
+      { label: "How does Coding Arena work?", query: "coding arena" },
+      { label: "Free vs Pro challenges", query: "free vs pro" },
+      { label: "Go to Coding Playground", query: "playground" },
     ];
   }
   if (pathname.startsWith("/playground")) {

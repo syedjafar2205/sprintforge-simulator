@@ -24,8 +24,8 @@ export async function callConfiguredLlm({
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
   if (!geminiKey && !groqKey && !openaiKey) return null;
 
-  try {
-    if (geminiKey) {
+  if (geminiKey) {
+    try {
       const generationConfig: Record<string, unknown> = {
         temperature,
         maxOutputTokens: maxTokens,
@@ -52,47 +52,67 @@ export async function callConfiguredLlm({
           }),
         }
       );
-      if (!res.ok) return null;
-      const json = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-      return text.trim() || null;
+      if (res.ok) {
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        if (text.trim()) return text.trim();
+      }
+    } catch {
+      // Fall through cleanly to next configured provider (Groq / OpenAI)
     }
-
-    const endpoint = groqKey
-      ? "https://api.groq.com/openai/v1/chat/completions"
-      : "https://api.openai.com/v1/chat/completions";
-    const apiKey = groqKey || openaiKey!;
-    const model = groqKey ? "llama-3.3-70b-versatile" : "gpt-4o-mini";
-    const body: Record<string, unknown> = {
-      model,
-      temperature,
-      max_tokens: maxTokens,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    };
-    if (jsonMode) {
-      body.response_format = { type: "json_object" };
-    }
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const text = json.choices?.[0]?.message?.content ?? "";
-    return text.trim() || null;
-  } catch {
-    return null;
   }
+
+  const openAiCompatibleProviders: Array<{ endpoint: string; apiKey: string; model: string }> = [];
+  if (groqKey) {
+    openAiCompatibleProviders.push({
+      endpoint: "https://api.groq.com/openai/v1/chat/completions",
+      apiKey: groqKey,
+      model: "llama-3.3-70b-versatile",
+    });
+  }
+  if (openaiKey) {
+    openAiCompatibleProviders.push({
+      endpoint: "https://api.openai.com/v1/chat/completions",
+      apiKey: openaiKey,
+      model: "gpt-4o-mini",
+    });
+  }
+
+  for (const provider of openAiCompatibleProviders) {
+    try {
+      const body: Record<string, unknown> = {
+        model: provider.model,
+        temperature,
+        max_tokens: maxTokens,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+      };
+      if (jsonMode) {
+        body.response_format = { type: "json_object" };
+      }
+      const res = await fetch(provider.endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${provider.apiKey}`,
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const text = json.choices?.[0]?.message?.content ?? "";
+      if (text.trim()) return text.trim();
+    } catch {
+      // Try next provider or let caller use built-in fallback
+    }
+  }
+
+  return null;
 }

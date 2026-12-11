@@ -1326,6 +1326,7 @@ export function SqlCanvasEngine({
           </div>
 
           <BeginnerExplainCard
+            lessonTitle={lesson.title}
             searchSource={`${cur.title} ${cur.explanation} ${cur.callout ?? ""} ${cur.sql}`}
             exampleOutput={
               cur.resultRows.length > 0

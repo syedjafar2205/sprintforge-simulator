@@ -1440,6 +1440,7 @@ export function AlgoCanvasEngine({
           </div>
 
           <BeginnerExplainCard
+            lessonTitle={lesson.title}
             searchSource={`${cur.title} ${cur.explanation} ${cur.notice ?? ""} ${displayedCode}`}
             exampleOutput={
               cur.readoutValue

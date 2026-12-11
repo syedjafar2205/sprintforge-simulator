@@ -397,8 +397,10 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Rolling SquadPulseBar works cleanly
   await expect(page.getByRole("button", { name: /⚡ Quick Match Room/i }).or(page.getByRole("button", { name: /14 Seats/i }))).toBeVisible();
 
-  // Clean workspace task structure: side-by-side brief + 4 bullets next to solution editor
+  // Clean workspace task structure: side-by-side brief + 4 bullets + real IT task guidance next to solution editor
   await expect(page.locator("body")).toContainText("What You Need to Do");
+  await expect(page.locator("body")).toContainText("Why Real IT Teams Do This");
+  await expect(page.getByRole("button", { name: /Ask Senior Teammate \(AI Guide\)/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Hide Live Preview/i })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Import Tool Proof");
   await expect(page.locator("body")).not.toContainText("From: Manual QA Kavya");
@@ -568,6 +570,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   const trackSelect = page.getByLabel("Select tech to learn");
   await trackSelect.selectOption("sql");
   await expect(page.locator("body")).toContainText(/rows →/i);
+  await expect(page.locator("body")).not.toContainText("Kid-Friendly");
   await page.locator("tbody tr").first().hover();
   await expect(page.locator("body")).toContainText("4-Way Linked Hover Active");
   await trackSelect.selectOption("java");
@@ -632,10 +635,11 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /^Dismiss$/i }).click();
 
   await page.getByRole("button", { name: /1\. Two Sum Order Pair/i }).click();
-  await expect(page.locator("body")).toContainText("Target Time: O(n)");
+  await expect(page.locator("body")).toContainText("Target Speed: O(n)");
   await page.getByRole("button", { name: /^Explanation$/i }).click();
-  await expect(page.locator("body")).toContainText("Simple Everyday Analogy");
+  await expect(page.locator("body")).toContainText("Everyday Example (Simple Guide)");
   await expect(page.locator("body")).toContainText("3 Worked Examples");
+  await expect(page.locator("body")).not.toContainText("Kid-Friendly");
   await page.getByRole("button", { name: /Explain Even Simpler \(AI Tutor\)/i }).click();
   await expect(page.locator("body")).toContainText(/AI Tutor|Guided Breakdown/i);
   await page.getByRole("button", { name: /^Problem$/i }).click();

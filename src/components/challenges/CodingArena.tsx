@@ -470,7 +470,7 @@ export function CodingArena({
           prompt: `${q.prompt} (${q.companyPattern})`,
           userCode,
           errorOutput,
-          fallbackAnalogy: deep.kidFriendlyAnalogy,
+          fallbackAnalogy: deep.everydayAnalogy,
           fallbackExamples: deep.workedExamples.map((e) => ({
             label: e.label,
             detail: `${e.input} -> ${e.output}. ${e.why}`,
@@ -496,14 +496,14 @@ export function CodingArena({
     setAiTutorByQ((prev) => ({
       ...prev,
       [q.id]: {
-        headline: `${q.title} — Beginner Breakdown`,
-        analogy: deep.kidFriendlyAnalogy,
+        headline: `${q.title} — Clear Breakdown`,
+        analogy: deep.everydayAnalogy,
         examples: deep.workedExamples.map((e) => ({
           label: e.label,
           detail: `${e.input} -> ${e.output} (${e.why})`,
         })),
         commonMistake: deep.workedExamples[deep.workedExamples.length - 1]?.why ?? q.hint1,
-        complexityTip: `Target Time: ${deep.expectedTime} · Target Space: ${deep.expectedSpace}`,
+        complexityTip: `Target Speed: ${deep.expectedTime} · Target Memory: ${deep.expectedSpace}`,
         source: "builtin",
       },
     }));
@@ -1199,9 +1199,9 @@ export function CodingArena({
               <div className="space-y-3">
                 {deepGuide && (
                   <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-1.5">
-                    <Label className="text-[10px]">Simple Everyday Analogy (Beginner-Friendly)</Label>
+                    <Label className="text-[10px]">Everyday Example (Simple Guide)</Label>
                     <p className="text-xs sm:text-sm text-[var(--ink)] leading-relaxed">
-                      {deepGuide.kidFriendlyAnalogy}
+                      {deepGuide.everydayAnalogy}
                     </p>
                   </div>
                 )}

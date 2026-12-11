@@ -6,20 +6,27 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  Copy,
   Eye,
   FileText,
+  Loader2,
   Pencil,
   Plus,
   Printer,
   RotateCcw,
+  Sparkles,
   Trash2,
   X,
   XCircle,
 } from "lucide-react";
 import {
+  ATS_BULLET_SUGGESTIONS,
+  ATS_ROLE_PRESETS,
   ATS_SECTION_LABELS,
+  analyzeResumeAgainstJd,
   buildDefaultAtsResumeData,
   evaluateAtsResumeScore,
+  sanitizeResumeLinksText,
   type AtsResumeData,
   type AtsResumeItem,
   type AtsResumeSectionKey,
@@ -42,6 +49,9 @@ export function AtsResumeStudioModal({
   const defaultData = useMemo(() => buildDefaultAtsResumeData(seed), [seed]);
   const [data, setData] = useState<AtsResumeData>(defaultData);
   const [mobilePane, setMobilePane] = useState<"edit" | "preview">("preview");
+  const [jdInput, setJdInput] = useState("");
+  const [selectedPresetId, setSelectedPresetId] = useState("");
+  const [improvingItemId, setImprovingItemId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || typeof window === "undefined") return;
@@ -148,6 +158,93 @@ export function AtsResumeStudioModal({
     }));
   }
 
+  function moveItem(listKey: "experiences" | "projects", index: number, delta: -1 | 1) {
+    updateData((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev[listKey].length) return prev;
+      const nextList = [...prev[listKey]];
+      const [moved] = nextList.splice(index, 1);
+      if (moved) nextList.splice(target, 0, moved);
+      return { ...prev, [listKey]: nextList };
+    });
+  }
+
+  function duplicateItem(listKey: "experiences" | "projects", item: AtsResumeItem) {
+    updateData((prev) => ({
+      ...prev,
+      [listKey]: [
+        ...prev[listKey],
+        { ...item, id: `${listKey}-${Date.now()}`, title: `${item.title} (Copy)` },
+      ],
+    }));
+  }
+
+  function applyRolePreset(presetId: string) {
+    setSelectedPresetId(presetId);
+    const preset = ATS_ROLE_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    updateData((prev) => ({
+      ...prev,
+      summaryText: preset.summaryText,
+      skillsLines: preset.skillsLines,
+      projects:
+        prev.projects.length > 0
+          ? prev.projects.map((proj, idx) =>
+              idx === 0
+                ? { ...proj, subtitleOrStack: preset.projectStack, bullets: preset.bullets }
+                : proj
+            )
+          : [
+              {
+                id: `proj-${Date.now()}`,
+                title: "VERIFIED ENGINEERING PROJECT",
+                subtitleOrStack: preset.projectStack,
+                location: "Verified Build",
+                dateOrMeta: "2026",
+                bullets: preset.bullets,
+              },
+            ],
+    }));
+  }
+
+  async function improveBulletsWithAi(
+    listKey: "experiences" | "projects",
+    item: AtsResumeItem
+  ) {
+    const firstBullet = item.bullets.find((b) => b.trim().length > 0) ?? item.title;
+    setImprovingItemId(item.id);
+    try {
+      const res = await fetch("/api/ai-tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "improve_resume_bullet",
+          topicId: item.id,
+          title: item.title,
+          prompt: firstBullet,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          reply?: { analogy?: string; examples?: Array<{ detail: string }> };
+        };
+        const improved = json.reply?.analogy?.trim();
+        const extra = json.reply?.examples?.[0]?.detail?.trim();
+        if (improved) {
+          const updatedBullets =
+            item.bullets.length > 0
+              ? [improved, ...item.bullets.slice(1)]
+              : extra
+                ? [improved, extra]
+                : [improved];
+          updateItem(listKey, item.id, { bullets: updatedBullets });
+        }
+      }
+    } finally {
+      setImprovingItemId(null);
+    }
+  }
+
   function handlePrintAtsResume() {
     if (typeof window === "undefined") return;
     document.body.setAttribute("data-print-resume", "1");
@@ -162,6 +259,10 @@ export function AtsResumeStudioModal({
   if (!open || typeof document === "undefined") return null;
 
   const audit = evaluateAtsResumeScore(data);
+  const jdAnalysis = useMemo(
+    () => (jdInput.trim() ? analyzeResumeAgainstJd(data, jdInput) : null),
+    [data, jdInput]
+  );
   const isNavy = data.templateStyle === "google_navy_serif";
   const headingColor = isNavy ? "#0A2463" : "#111111";
   const sheetFontFamily =
@@ -335,12 +436,12 @@ export function AtsResumeStudioModal({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[#181816] px-2.5 py-0.5 font-mono text-xs font-black tabular-nums ${
+                className={`inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2.5 py-0.5 font-mono text-xs font-black tabular-nums ${
                   audit.score >= 90
-                    ? "bg-[var(--acid)] text-[#111]"
+                    ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
                     : audit.score >= 70
-                      ? "bg-[var(--yellow)] text-[#111]"
-                      : "bg-[var(--coral)] text-[#111]"
+                      ? "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
+                      : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
                 }`}
               >
                 {audit.score} / 100 ATS READY
@@ -387,8 +488,10 @@ export function AtsResumeStudioModal({
                 <span
                   key={c.id}
                   title={c.tip}
-                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border border-[var(--ink)] ${
-                    c.ok ? "bg-[var(--acid)]/65 text-[#111]" : "bg-[var(--coral)]/45 text-[var(--ink)]"
+                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border ${
+                    c.ok
+                      ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                      : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
                   }`}
                 >
                   {c.ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
@@ -430,6 +533,72 @@ export function AtsResumeStudioModal({
               mobilePane === "edit" ? "block" : "hidden lg:block"
             }`}
           >
+            {/* 0. 1-Click Role Preset & Job Description ATS Keyword Matcher */}
+            <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2.5">
+              <div className="space-y-1">
+                <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                  Quick Start · 1-Click Target Role Fill
+                </p>
+                <select
+                  aria-label="Apply 1-click ATS role preset"
+                  value={selectedPresetId}
+                  onChange={(e) => applyRolePreset(e.target.value)}
+                  className="w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer"
+                >
+                  <option value="">Choose a role preset to auto-fill strong bullets...</option>
+                  {ATS_ROLE_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5 pt-1 border-t border-[var(--line-soft)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                    Job Description Keyword Check (Optional)
+                  </span>
+                  {jdAnalysis && (
+                    <span className="font-mono text-[10.5px] font-black text-[var(--accent)]">
+                      {jdAnalysis.matchPct}% Keyword Match
+                    </span>
+                  )}
+                </div>
+                <textarea
+                  rows={2}
+                  value={jdInput}
+                  onChange={(e) => setJdInput(e.target.value)}
+                  placeholder="Paste any job description here to spot missing ATS skills..."
+                  className="rl-input !py-1.5 text-xs w-full"
+                />
+                {jdAnalysis && jdAnalysis.missing.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {jdAnalysis.missing.slice(0, 6).map((kw) => (
+                      <button
+                        key={kw}
+                        type="button"
+                        onClick={() =>
+                          updateData((p) => ({
+                            ...p,
+                            skillsLines: [
+                              ...p.skillsLines.slice(0, -1),
+                              p.skillsLines.length > 0
+                                ? `${p.skillsLines[p.skillsLines.length - 1]}, ${kw}`
+                                : kw,
+                            ],
+                          }))
+                        }
+                        className="rounded border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink)] cursor-pointer"
+                      >
+                        + Add {kw}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* 1. Template Style & Section Elements Order/Toggle */}
             <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -550,7 +719,7 @@ export function AtsResumeStudioModal({
                   type="text"
                   value={data.links}
                   onChange={(e) =>
-                    updateData((p) => ({ ...p, links: e.target.value }))
+                    updateData((p) => ({ ...p, links: sanitizeResumeLinksText(e.target.value) }))
                   }
                   className="rl-input !py-1.5 text-xs w-full"
                 />
@@ -657,19 +826,19 @@ export function AtsResumeStudioModal({
                     <button
                       type="button"
                       onClick={() => addItem(listKey)}
-                      className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--accent)] text-white px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Add {secKey === "experience" ? "Role" : "Project"}
                     </button>
                   </div>
 
-                  {items.map((item) => (
+                  {items.map((item, itemIdx) => (
                     <div
                       key={item.id}
                       className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 space-y-1.5"
                     >
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <input
                           type="text"
                           value={item.title}
@@ -677,16 +846,44 @@ export function AtsResumeStudioModal({
                             updateItem(listKey, item.id, { title: e.target.value })
                           }
                           placeholder="Company or Project Title"
-                          className="rl-input !py-1 text-xs flex-1 min-w-0"
+                          className="rl-input !py-1 text-xs flex-1 min-w-[140px]"
                         />
-                        <button
-                          type="button"
-                          onClick={() => removeItem(listKey, item.id)}
-                          aria-label={`Remove ${item.title}`}
-                          className="rounded border border-[var(--ink)] bg-[var(--surface)] p-1 text-[var(--coral)] cursor-pointer shrink-0"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={itemIdx === 0}
+                            onClick={() => moveItem(listKey, itemIdx, -1)}
+                            aria-label={`Move ${item.title} up`}
+                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={itemIdx === items.length - 1}
+                            onClick={() => moveItem(listKey, itemIdx, 1)}
+                            aria-label={`Move ${item.title} down`}
+                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => duplicateItem(listKey, item)}
+                            aria-label={`Duplicate ${item.title}`}
+                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 cursor-pointer"
+                          >
+                            <Copy className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeItem(listKey, item.id)}
+                            aria-label={`Remove ${item.title}`}
+                            className="rounded border border-[#d4291b]/50 bg-[var(--surface)] p-1 text-[#d4291b] cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                         <input
@@ -734,6 +931,39 @@ export function AtsResumeStudioModal({
                         placeholder="Action-verb bullets with numbers (1 per line)"
                         className="rl-input !py-1 text-xs w-full"
                       />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <select
+                          aria-label={`Insert sample bullet for ${item.title}`}
+                          value=""
+                          onChange={(e) => {
+                            if (!e.target.value) return;
+                            updateItem(listKey, item.id, {
+                              bullets: [...item.bullets.filter((b) => b.trim()), e.target.value],
+                            });
+                          }}
+                          className="flex-1 min-w-[150px] rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-1 text-[10.5px] font-bold text-[var(--ink)] cursor-pointer"
+                        >
+                          <option value="">+ Insert proven ATS bullet...</option>
+                          {ATS_BULLET_SUGGESTIONS.map((b) => (
+                            <option key={b} value={b}>
+                              {b.slice(0, 68)}...
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={improvingItemId === item.id}
+                          onClick={() => void improveBulletsWithAi(listKey, item)}
+                          className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
+                        >
+                          {improvingItemId === item.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3 w-3 text-[var(--accent)]" />
+                          )}
+                          Improve Bullet (AI)
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

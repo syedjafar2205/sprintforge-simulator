@@ -1558,6 +1558,7 @@ export function SystemDesignCanvasEngine({
           </div>
 
           <BeginnerExplainCard
+            lessonTitle={lesson.title}
             searchSource={`${cur.title} ${cur.explanation} ${cur.callout ?? ""} ${cur.whatChanged.join(" ")}`}
             exampleOutput={
               cur.whatChanged.length > 0

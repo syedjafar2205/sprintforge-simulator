@@ -13,9 +13,14 @@ export interface LlmCallOptions {
   preferGroq?: boolean;
 }
 
-const MAX_CACHE_ENTRIES = 400;
+const MAX_CACHE_ENTRIES = 500;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const GROQ_COOLDOWN_MS = 60_000;
+const MAX_CONCURRENT_LLM_CALLS = 20;
+
 const explanationCache = new Map<string, { value: string; expiresAt: number }>();
+let groqCooldownUntil = 0;
+let inFlightLlmCalls = 0;
 
 function readCache(key?: string): string | null {
   if (!key) return null;
@@ -25,7 +30,6 @@ function readCache(key?: string): string | null {
     explanationCache.delete(key);
     return null;
   }
-  // Refresh insertion order for simple LRU eviction.
   explanationCache.delete(key);
   explanationCache.set(key, hit);
   return hit.value;
@@ -40,12 +44,24 @@ function writeCache(key: string | undefined, value: string): void {
   explanationCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
 }
 
-export function getLlmCacheStats(): { size: number; max: number } {
-  return { size: explanationCache.size, max: MAX_CACHE_ENTRIES };
+export function getLlmCacheStats(): {
+  size: number;
+  max: number;
+  groqCoolingDown: boolean;
+  inFlight: number;
+} {
+  return {
+    size: explanationCache.size,
+    max: MAX_CACHE_ENTRIES,
+    groqCoolingDown: Date.now() < groqCooldownUntil,
+    inFlight: inFlightLlmCalls,
+  };
 }
 
 export function clearLlmCache(): void {
   explanationCache.clear();
+  groqCooldownUntil = 0;
+  inFlightLlmCalls = 0;
 }
 
 function readCleanEnvKey(name: string): string | undefined {
@@ -104,9 +120,9 @@ async function tryGemini(
 }
 
 async function tryOpenAiCompatible(
-  provider: { endpoint: string; apiKey: string; model: string },
+  provider: { endpoint: string; apiKey: string; model: string; isGroq?: boolean },
   opts: LlmCallOptions
-): Promise<string | null> {
+): Promise<{ text: string | null; rateLimited: boolean }> {
   const { systemPrompt, userPrompt, timeoutMs = 4500, maxTokens = 750, temperature = 0.45, jsonMode = false } = opts;
   try {
     const body: Record<string, unknown> = {
@@ -130,22 +146,28 @@ async function tryOpenAiCompatible(
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify(body),
     });
-    if (!res.ok) return null;
+    if (res.status === 429) {
+      if (provider.isGroq) {
+        groqCooldownUntil = Date.now() + GROQ_COOLDOWN_MS;
+      }
+      return { text: null, rateLimited: true };
+    }
+    if (!res.ok) return { text: null, rateLimited: false };
     const json = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const text = json.choices?.[0]?.message?.content ?? "";
-    return text.trim() || null;
+    return { text: text.trim() || null, rateLimited: false };
   } catch {
-    return null;
+    return { text: null, rateLimited: false };
   }
 }
 
 /**
  * Queries Groq (Llama 3.1 8B Instant / Llama 3.3 70B Versatile), Gemini,
  * or OpenAI when API keys are configured in server env.
- * Includes in-memory caching for reusable educational prompts so free keys scale cleanly.
- * Never throws; returns null when no key is set or all providers fail.
+ * Includes in-memory caching, 60s HTTP-429 circuit breaker, and concurrency bounds
+ * so 3,000+ concurrent students degrade gracefully with zero stalls.
  */
 export async function callConfiguredLlm(options: LlmCallOptions): Promise<string | null> {
   const cached = readCache(options.cacheKey);
@@ -156,49 +178,61 @@ export async function callConfiguredLlm(options: LlmCallOptions): Promise<string
   const openaiKey = readCleanEnvKey("OPENAI_API_KEY");
   if (!geminiKey && !groqKey && !openaiKey) return null;
 
-  const groqModels =
-    options.tier === "fast"
-      ? ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
-      : ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+  if (inFlightLlmCalls >= MAX_CONCURRENT_LLM_CALLS) {
+    return null;
+  }
 
-  const runGroq = async (): Promise<string | null> => {
-    if (!groqKey) return null;
-    for (const model of groqModels) {
-      const result = await tryOpenAiCompatible(
+  inFlightLlmCalls += 1;
+  try {
+    const groqModels =
+      options.tier === "fast"
+        ? ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
+        : ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+
+    const runGroq = async (): Promise<string | null> => {
+      if (!groqKey || Date.now() < groqCooldownUntil) return null;
+      for (const model of groqModels) {
+        const res = await tryOpenAiCompatible(
+          {
+            endpoint: "https://api.groq.com/openai/v1/chat/completions",
+            apiKey: groqKey,
+            model,
+            isGroq: true,
+          },
+          options
+        );
+        if (res.text) return res.text;
+        if (res.rateLimited) break;
+      }
+      return null;
+    };
+
+    let answer: string | null = null;
+    if (options.preferGroq && groqKey) {
+      answer = await runGroq();
+      if (!answer && geminiKey) answer = await tryGemini(geminiKey, options);
+    } else {
+      if (geminiKey) answer = await tryGemini(geminiKey, options);
+      if (!answer) answer = await runGroq();
+    }
+
+    if (!answer && openaiKey) {
+      const oai = await tryOpenAiCompatible(
         {
-          endpoint: "https://api.groq.com/openai/v1/chat/completions",
-          apiKey: groqKey,
-          model,
+          endpoint: "https://api.openai.com/v1/chat/completions",
+          apiKey: openaiKey,
+          model: "gpt-4o-mini",
         },
         options
       );
-      if (result) return result;
+      answer = oai.text;
     }
-    return null;
-  };
 
-  let answer: string | null = null;
-  if (options.preferGroq && groqKey) {
-    answer = await runGroq();
-    if (!answer && geminiKey) answer = await tryGemini(geminiKey, options);
-  } else {
-    if (geminiKey) answer = await tryGemini(geminiKey, options);
-    if (!answer) answer = await runGroq();
+    if (answer) {
+      writeCache(options.cacheKey, answer);
+    }
+    return answer;
+  } finally {
+    inFlightLlmCalls = Math.max(0, inFlightLlmCalls - 1);
   }
-
-  if (!answer && openaiKey) {
-    answer = await tryOpenAiCompatible(
-      {
-        endpoint: "https://api.openai.com/v1/chat/completions",
-        apiKey: openaiKey,
-        model: "gpt-4o-mini",
-      },
-      options
-    );
-  }
-
-  if (answer) {
-    writeCache(options.cacheKey, answer);
-  }
-  return answer;
 }

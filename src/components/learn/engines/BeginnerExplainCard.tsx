@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Lightbulb, Loader2, Sparkles } from "lucide-react";
 import { buildLessonMultiExamples } from "../../../domain/deep-teaching";
 
@@ -13,93 +13,93 @@ interface GlossaryRule {
 const BEGINNER_GLOSSARY: GlossaryRule[] = [
   {
     term: "Variable",
-    pattern: /\b(variable|variables)\b|\b(let|const)\s+[a-zA-Z_]/i,
-    meaning: "A named storage box (e.g. `price = 200`) so your program remembers values and reuses them later.",
+    pattern: /\b(variable|variables)\b|\b(let|const|int|String)\s+[a-zA-Z_]/i,
+    meaning: "A named storage box (like price = 200 or count = 5) so your program remembers values and reuses them later.",
   },
   {
-    term: "HTTP 400 / 422",
-    pattern: /\b(400|422|bad request|validation|coercion)\b/i,
-    meaning: "Server politely telling the browser 'Please fix this input' (for example `qty = 0`) instead of crashing.",
+    term: "SELECT & FROM (SQL)",
+    pattern: /\bSELECT\s+[\w*,]+\s+FROM\b/i,
+    meaning: "SELECT picks which columns you want to see; FROM picks which table holds the rows.",
   },
   {
-    term: "HTTP 200 / 201",
-    pattern: /\b(200|201|created|ok)\b/i,
-    meaning: "`200` means your request worked (`GET`/read); `201` means a brand-new item was saved cleanly (`POST`).",
+    term: "WHERE Filter (SQL)",
+    pattern: /\bWHERE\s+[\w.]+\s*(=|>|<|!=|IS\s+NULL|LIKE|BETWEEN|IN\b)/i,
+    meaning: "WHERE keeps only rows that pass your rule and hides all other rows before sending results.",
   },
   {
-    term: "REST / API Route",
-    pattern: /\b(endpoint|route|fastapi|@app\.|getmapping|post|patch|path param|query param)\b/i,
-    meaning: "A waiter between your phone screen and the database: takes requests (`GET`/`POST`), checks rules, returns JSON.",
+    term: "GROUP BY & HAVING (SQL)",
+    pattern: /\b(GROUP\s+BY|HAVING)\b/i,
+    meaning: "GROUP BY bundles matching rows into buckets to count/sum them; HAVING filters those buckets afterward.",
   },
   {
-    term: "Middleware",
-    pattern: /\bmiddleware\b/i,
-    meaning: "A security gatekeeper that runs BEFORE your route code to verify login cookies and block spam.",
-  },
-  {
-    term: "JWT / Session Cookie",
-    pattern: /\b(jwt|token|cookie|session|auth|rbac|401|403)\b/i,
-    meaning: "A tamper-proof digital wristband given after login so the server knows who you are on every click.",
-  },
-  {
-    term: "Idempotency",
-    pattern: /\bidempoten/i,
-    meaning: "Safety rule ensuring tapping 'Pay' twice by mistake still charges the customer only ONCE.",
-  },
-  {
-    term: "SQL Table & JOIN",
-    pattern: /\b(inner\s+join|left\s+join|right\s+join|full\s+join|foreign\s+key|primary\s+key|postgresql?|sql\s+table)\b|\b(SELECT\s+[\w*,]+\s+FROM|JOIN\s+\w+\s+ON)\b/i,
-    meaning: "Like matching two Excel sheets side by side (e.g., Orders + Products) using a shared ID column.",
+    term: "SQL Table JOIN",
+    pattern: /\b(INNER\s+JOIN|LEFT\s+JOIN|RIGHT\s+JOIN|FULL\s+JOIN|JOIN\s+\w+\s+ON)\b/i,
+    meaning: "Matches two tables side by side (like Orders and Products) using a shared ID column.",
   },
   {
     term: "Index / B-Tree",
-    pattern: /\b(b-?tree|seq scan|explain\s+analyze|database\s+index|create\s+index)\b/i,
-    meaning: "Like an A-Z index at the back of a textbook: lets the database jump straight to a row in ~1ms instead of scanning every page.",
+    pattern: /\b(b-?tree|seq scan|explain\s+analyze|create\s+index|composite\s+index)\b/i,
+    meaning: "Like an A-Z index at the back of a book: jumps straight to a row in ~1ms instead of scanning every page.",
   },
   {
     term: "CTE / Window Function",
-    pattern: /\b(ctes?|window\s+functions?|over\s*\(|partition\s+by)\b|\bWITH\s+[a-zA-Z_][a-zA-Z0-9_]*\s+AS\s*\(/,
-    meaning: "`WITH` saves a neat step-by-step sub-table; `OVER()` calculates ranks or totals without hiding individual rows.",
+    pattern: /\b(ctes?|window\s+functions?|over\s*\(|partition\s+by)\b|\bWITH\s+[a-zA-Z_][a-zA-Z0-9_]*\s+AS\s*\(/i,
+    meaning: "WITH creates a clean named helper table; OVER() ranks or totals rows without hiding individual rows.",
+  },
+  {
+    term: "HTTP 400 / 422",
+    pattern: /\b(400|422|bad request|validation error)\b/i,
+    meaning: "The server telling the app politely to fix bad input (like quantity = 0) instead of crashing.",
+  },
+  {
+    term: "HTTP 200 / 201",
+    pattern: /\b(200 ok|201 created|http 200|http 201)\b/i,
+    meaning: "200 means your read request worked; 201 means a brand-new record was created safely.",
+  },
+  {
+    term: "REST API Route",
+    pattern: /\b(rest\s+api|endpoint|fastapi|@app\.|getmapping|@restcontroller)\b/i,
+    meaning: "The server messenger between your screen and the database: checks requests and sends back JSON data.",
+  },
+  {
+    term: "Middleware & Auth",
+    pattern: /\b(middleware|jwt|session cookie|rbac|401|403)\b/i,
+    meaning: "A security check that runs before your route code to verify who is logged in and block unwanted requests.",
+  },
+  {
+    term: "Repeat-Safe Payment (Idempotency)",
+    pattern: /\bidempoten/i,
+    meaning: "Safety check ensuring clicking 'Pay' twice by mistake still charges the customer only once.",
   },
   {
     term: "HashMap / Dictionary",
-    pattern: /\b(hashmap|hash|dict|dictionary|set|map<|unordered)\b/i,
-    meaning: "A super-fast key -> value lookup book (like looking up a word in a dictionary in 1 step instead of scanning all words).",
+    pattern: /\b(hashmap|hash map|hash table|dictionary|python dict|seen\s*=\s*\{\})\b/i,
+    meaning: "A fast key-to-value lookup table (like checking a phonebook by name in 1 step instead of reading every page).",
   },
   {
     term: "Two Pointers / Sliding Window",
     pattern: /\b(two pointer|sliding window|binary search|subarray)\b/i,
-    meaning: "Smart shortcuts using two bookmark fingers (`left` and `right`) over an array so you solve problems in 1 pass instead of slow nested loops.",
+    meaning: "Using left and right index markers so your code scans an array in one pass instead of slow nested loops.",
   },
   {
-    term: "Decorator / Async / Yield",
-    pattern: /\b(decorator|wraps|generator|yield|asyncio|await|completablefuture)\b/i,
-    meaning: "`@decorator` wraps helper behavior around a function; `yield` streams 1 item at a time; `await` lets the server help other users while waiting.",
+    term: "Stack / Queue",
+    pattern: /\b(arraydeque|lifo|fifo|monotonic stack|bfs queue)\b/i,
+    meaning: "A stack lifts the last added item first (like plates); a queue serves the oldest waiting item first (like a ticket line).",
   },
   {
-    term: "DNS / TLS / Cache",
-    pattern: /\b(dns|tls|ssl|handshake|redis|cache|latency|load balancer)\b/i,
-    meaning: "`DNS` finds the website address, `TLS` locks an encrypted tunnel, and `Cache` remembers recent answers in fast RAM so pages open instantly.",
+    term: "React State & Hooks",
+    pattern: /\b(usestate|useeffect|hydration|virtual dom|jsx|component state)\b/i,
+    meaning: "State stores live values on screen (like count or loading) and redraws only the changed part automatically.",
   },
   {
-    term: "React State & Hydration",
-    pattern: /\b(usestate|useeffect|hydrat|ssr|rsc|virtual dom|reconcil|abortcontroller|context)\b/i,
-    meaning: "State stores live UI values on screen (`loading`, `count`); Hydration connects button click handlers onto pre-built HTML.",
+    term: "Docker / CI / Containers",
+    pattern: /\b(docker|container|kubernetes|k8s|ci\/cd|rollback)\b/i,
+    meaning: "Docker packs your app and settings into one portable box; CI runs tests automatically before any release.",
   },
   {
-    term: "XSS / CSRF / SQL Injection",
-    pattern: /\b(xss|csrf|sql injection|sanitize|parameterized|rate limit)\b/i,
-    meaning: "Common web attacks stopped by never running user text as HTML/SQL and verifying requests came only from your signed-in app.",
-  },
-  {
-    term: "Docker / CI / Kubernetes",
-    pattern: /\b(docker|container|kubernetes|k8s|pod|hpa|terraform|ci\/cd|rollback)\b/i,
-    meaning: "Docker seals your app in a portable box; CI auto-runs tests before deploy; Rollback switches back cleanly if anything breaks.",
-  },
-  {
-    term: "Embeddings / RAG / Attention",
-    pattern: /\b(embedding|rag|vector|attention|kv cache|token|mcp|precision|recall|backprop|cnn)\b/i,
-    meaning: "Turns words/data into number lists so AI searches exact matching facts first (`RAG`) instead of guessing from memory.",
+    term: "RAG / Embeddings / AI",
+    pattern: /\b(embedding|rag|vector search|kv cache|llm|token limit)\b/i,
+    meaning: "Finds the most relevant verified facts first before asking the AI model to write a clear answer.",
   },
 ];
 
@@ -109,6 +109,10 @@ interface TutorReplyState {
   examples: Array<{ label: string; detail: string }>;
   commonMistake: string;
   source?: string;
+}
+
+function stripBackticks(text: string): string {
+  return text.replace(/`/g, "");
 }
 
 export function BeginnerExplainCard({
@@ -123,21 +127,30 @@ export function BeginnerExplainCard({
   const [aiReply, setAiReply] = useState<TutorReplyState | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
 
+  // Reset AI Tutor output whenever the active lesson, step, or topic changes!
+  useEffect(() => {
+    setAiReply(null);
+    setAiLoading(false);
+  }, [lessonTitle, searchSource]);
+
   const matchedTerms = useMemo(() => {
+    const combined = `${lessonTitle ?? ""} ${searchSource}`;
     const found: GlossaryRule[] = [];
     for (const item of BEGINNER_GLOSSARY) {
-      if (item.pattern.test(searchSource)) {
+      if (item.pattern.test(combined)) {
         found.push(item);
-        if (found.length >= 3) break;
+        if (found.length >= 2) break;
       }
     }
     return found;
-  }, [searchSource]);
+  }, [lessonTitle, searchSource]);
 
   const deepExamples = useMemo(
-    () => buildLessonMultiExamples(searchSource, exampleOutput),
-    [searchSource, exampleOutput]
+    () => buildLessonMultiExamples(searchSource, exampleOutput, lessonTitle),
+    [searchSource, exampleOutput, lessonTitle]
   );
+
+  const effectiveTitle = lessonTitle || matchedTerms[0]?.term || "Current Topic";
 
   async function askAiForSimpleExample() {
     setAiLoading(true);
@@ -147,9 +160,9 @@ export function BeginnerExplainCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "explain_simple",
-          topicId: (lessonTitle ?? searchSource.slice(0, 48)).replace(/\s+/g, "-").toLowerCase(),
-          title: lessonTitle ?? (matchedTerms[0]?.term || "Programming Concept"),
-          prompt: searchSource.slice(0, 360),
+          topicId: `${effectiveTitle}-${searchSource.slice(0, 40)}`.replace(/\s+/g, "-").toLowerCase(),
+          title: effectiveTitle,
+          prompt: searchSource.slice(0, 420),
           fallbackAnalogy: deepExamples.analogy,
           fallbackExamples: deepExamples.examples,
           fallbackMistake: deepExamples.mistake,
@@ -163,7 +176,7 @@ export function BeginnerExplainCard({
         }
       }
       setAiReply({
-        headline: "Simple Guide + Examples",
+        headline: `${effectiveTitle} — Clear Guide & Examples`,
         analogy: deepExamples.analogy,
         examples: deepExamples.examples,
         commonMistake: deepExamples.mistake,
@@ -171,7 +184,7 @@ export function BeginnerExplainCard({
       });
     } catch {
       setAiReply({
-        headline: "Simple Guide + Examples",
+        headline: `${effectiveTitle} — Clear Guide & Examples`,
         analogy: deepExamples.analogy,
         examples: deepExamples.examples,
         commonMistake: deepExamples.mistake,
@@ -187,16 +200,16 @@ export function BeginnerExplainCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
           <Sparkles className="h-3 w-3 text-[var(--accent)] shrink-0" />
-          Step-by-Step Examples &amp; Beginner Guide
+          Step-by-Step Examples &amp; Simple Guide
         </p>
         <button
           type="button"
           disabled={aiLoading}
           onClick={() => void askAiForSimpleExample()}
-          className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--paper)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer disabled:opacity-60"
         >
           {aiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3 text-[var(--accent)]" />}
-          {aiLoading ? "Explaining..." : "Explain Even Simpler + Examples"}
+          {aiLoading ? "Explaining..." : "Explain Simpler + More Examples"}
         </button>
       </div>
 
@@ -206,11 +219,11 @@ export function BeginnerExplainCard({
             key={ex.label}
             className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-0.5 min-w-0"
           >
-            <p className="font-mono text-[9.5px] font-black uppercase text-[var(--ink-3)]">
+            <p className="font-mono text-[9.5px] font-black uppercase text-[var(--ink-3)] truncate">
               {ex.label}
             </p>
             <p className="text-[11.5px] font-medium text-[var(--ink)] leading-snug break-words">
-              {ex.detail}
+              {stripBackticks(ex.detail)}
             </p>
           </div>
         ))}
@@ -219,7 +232,7 @@ export function BeginnerExplainCard({
       <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-2 flex items-start gap-2 text-[11px] text-[var(--ink-2)]">
         <AlertTriangle className="h-3.5 w-3.5 text-[#b45309] dark:text-[#fbbf24] shrink-0 mt-0.5" />
         <span className="min-w-0 break-words">
-          <strong className="text-[var(--ink)]">Avoid Mistake:</strong> {deepExamples.mistake}
+          <strong className="text-[var(--ink)]">Avoid Mistake:</strong> {stripBackticks(deepExamples.mistake)}
         </span>
       </div>
 
@@ -236,7 +249,7 @@ export function BeginnerExplainCard({
                 className="text-[11.5px] text-[var(--ink-2)] leading-snug break-words"
               >
                 <strong className="text-[var(--ink)]">{t.term}:</strong>{" "}
-                {t.meaning}
+                {stripBackticks(t.meaning)}
               </p>
             ))}
           </div>
@@ -246,15 +259,15 @@ export function BeginnerExplainCard({
       {aiReply && (
         <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--surface)] p-2.5 space-y-1.5 text-[11.5px]">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <strong className="text-[var(--ink)]">{aiReply.headline}</strong>
+            <strong className="text-[var(--ink)]">{stripBackticks(aiReply.headline)}</strong>
             <span className="font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
               {aiReply.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
             </span>
           </div>
-          <p className="text-[var(--ink-2)] leading-relaxed">{aiReply.analogy}</p>
+          <p className="text-[var(--ink-2)] leading-relaxed">{stripBackticks(aiReply.analogy)}</p>
           {aiReply.examples.map((ex) => (
-            <p key={ex.label} className="text-[var(--ink-2)]">
-              <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
+            <p key={ex.label} className="text-[var(--ink-2)] break-words">
+              <strong className="text-[var(--ink)]">{ex.label}:</strong> {stripBackticks(ex.detail)}
             </p>
           ))}
         </div>

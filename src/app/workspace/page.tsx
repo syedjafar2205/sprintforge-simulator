@@ -39,6 +39,7 @@ import {
   isCodingRoleId,
 } from "../../domain/process-tracker";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
+import { buildWorkTaskGuide } from "../../domain/deep-teaching";
 import { AiLiveLabWorkbench } from "../../components/workspace/AiLiveLabWorkbench";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
 import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
@@ -273,6 +274,15 @@ function StrictRoleDailyWorkspaceContent() {
   const [shippedProjectNum, setShippedProjectNum] = useState<number | null>(null);
   const [fastTrackBusy, setFastTrackBusy] = useState(false);
   const [wsTourOpen, setWsTourOpen] = useState(false);
+  const [taskGuideAi, setTaskGuideAi] = useState<{
+    taskId: string;
+    headline: string;
+    analogy: string;
+    examples: Array<{ label: string; detail: string }>;
+    commonMistake: string;
+    source?: string;
+  } | null>(null);
+  const [taskGuideBusy, setTaskGuideBusy] = useState(false);
   const roleDropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -2396,6 +2406,104 @@ function StrictRoleDailyWorkspaceContent() {
                         <li key={bullet}>{bullet}</li>
                       ))}
                     </ul>
+
+                    {(() => {
+                      const taskGuide = buildWorkTaskGuide({
+                        roleId: progress.roleId,
+                        projectName: projectTrack.name,
+                        taskTitle: selectedTask.title,
+                        summary: selectedTask.plainEnglishSummary || selectedTask.description,
+                        bullets: taskBullets,
+                      });
+                      const currentAi = taskGuideAi?.taskId === selectedTask.id ? taskGuideAi : null;
+                      return (
+                        <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
+                          <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-1">
+                            <p className="font-mono text-[9.5px] font-black uppercase text-[var(--ink-3)]">
+                              Why Real IT Teams Do This
+                            </p>
+                            <p className="text-[11.5px] text-[var(--ink-2)] leading-snug">
+                              {taskGuide.whyCompanyNeedsIt}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-[var(--ink-2)]">
+                              {taskGuide.checkBeforeSubmit}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={taskGuideBusy}
+                              onClick={async () => {
+                                setTaskGuideBusy(true);
+                                try {
+                                  const res = await fetch("/api/ai-tutor", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      mode: "explain_work_task",
+                                      topicId: selectedTask.id,
+                                      title: selectedTask.title,
+                                      lang: progress.roleId,
+                                      prompt: `${selectedTask.plainEnglishSummary || selectedTask.description} | Steps: ${taskBullets.join("; ")}`,
+                                      fallbackAnalogy: taskGuide.whyCompanyNeedsIt,
+                                      fallbackExamples: taskGuide.stepsToComplete.map((s, idx) => ({
+                                        label: `Step ${idx + 1}`,
+                                        detail: s.replace(/^Step\s+\d+:\s*/i, ""),
+                                      })),
+                                      fallbackMistake: taskGuide.checkBeforeSubmit,
+                                    }),
+                                  });
+                                  if (res.ok) {
+                                    const d = (await res.json()) as {
+                                      source?: string;
+                                      reply?: {
+                                        headline: string;
+                                        analogy: string;
+                                        examples: Array<{ label: string; detail: string }>;
+                                        commonMistake: string;
+                                      };
+                                    };
+                                    if (d.reply) {
+                                      setTaskGuideAi({
+                                        taskId: selectedTask.id,
+                                        ...d.reply,
+                                        source: d.source,
+                                      });
+                                    }
+                                  }
+                                } finally {
+                                  setTaskGuideBusy(false);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
+                            >
+                              {taskGuideBusy ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Sparkles className="h-3 w-3 text-[var(--accent)]" />
+                              )}
+                              {taskGuideBusy ? "Explaining..." : "Ask Senior Teammate (AI Guide)"}
+                            </button>
+                          </div>
+                          {currentAi && (
+                            <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--surface)] p-2.5 space-y-1 text-[11.5px]">
+                              <div className="flex items-center justify-between gap-2">
+                                <strong className="text-[var(--ink)]">{currentAi.headline}</strong>
+                                <span className="font-mono text-[9.5px] text-[var(--ink-3)]">
+                                  {currentAi.source === "groq" ? "AI Teammate (Groq)" : "Step Guide"}
+                                </span>
+                              </div>
+                              <p className="text-[var(--ink-2)]">{currentAi.analogy}</p>
+                              {currentAi.examples.map((ex) => (
+                                <p key={ex.label} className="text-[var(--ink-2)]">
+                                  <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {showInlinePreview && (

@@ -438,6 +438,7 @@ export function AppliedTechCanvasEngine({
             </div>
 
             <BeginnerExplainCard
+              lessonTitle={lesson.title}
               searchSource={`${cur.title} ${cur.explanation} ${cur.notice ?? ""}`}
             />
 

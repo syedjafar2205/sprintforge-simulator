@@ -295,3 +295,155 @@ export function evaluateAtsResumeScore(data: AtsResumeData): {
   const score = checks.reduce((sum, c) => sum + (c.ok ? c.pts : 0), 0);
   return { score, checks };
 }
+
+export interface AtsRolePreset {
+  id: string;
+  label: string;
+  summaryText: string;
+  skillsLines: string[];
+  projectStack: string;
+  bullets: string[];
+}
+
+export const ATS_ROLE_PRESETS: AtsRolePreset[] = [
+  {
+    id: "backend",
+    label: "Backend Developer (Java / APIs / SQL)",
+    summaryText:
+      "Software Engineer focused on building reliable REST APIs, database queries, and automated tests for production web applications.",
+    skillsLines: [
+      "Java, Python, SQL (PostgreSQL)",
+      "Spring Boot, REST APIs, JSON Validation",
+      "Database Indexing, Query Tuning, Transactions",
+      "JUnit, Automated API Testing, Git & GitHub",
+      "System Design Basics, Caching, Error Handling",
+    ],
+    projectStack: "Java, Spring Boot, PostgreSQL, REST APIs",
+    bullets: [
+      "Built validated REST API endpoints with clear HTTP 400 error checks, reducing failed client requests by 45%.",
+      "Added database row locks and composite indexes, cutting query response time from 380ms to 42ms.",
+    ],
+  },
+  {
+    id: "frontend",
+    label: "Frontend Developer (React / TypeScript)",
+    summaryText:
+      "Frontend Engineer building responsive, mobile-friendly React and TypeScript interfaces with clean state management and accessibility.",
+    skillsLines: [
+      "TypeScript, JavaScript (ES6+), HTML5, CSS3",
+      "React, Next.js, Tailwind CSS, Responsive UI",
+      "REST API Integration, Form Validation, State Hooks",
+      "Playwright / End-to-End UI Testing, Git & PRs",
+      "Web Performance & Mobile Layout Optimization",
+    ],
+    projectStack: "TypeScript, React, Next.js, Tailwind CSS",
+    bullets: [
+      "Designed mobile-first React components verified at 360px to 1440px widths with zero layout overflow.",
+      "Added loading locks and inline error alerts on checkout forms, preventing 100% of duplicate submit clicks.",
+    ],
+  },
+  {
+    id: "python_ai",
+    label: "Python & AI Engineer",
+    summaryText:
+      "Python Developer skilled in data structures, backend APIs, prompt workflows, and building reliable AI-assisted applications with fallback safety.",
+    skillsLines: [
+      "Python 3, SQL, TypeScript, REST APIs",
+      "FastAPI, Data Structures & Algorithms, JSON Schemas",
+      "LLM Integration, Prompt Design, Response Caching",
+      "Automated Pytest Suites, Edge-Case Verification",
+      "Git Workflows, Rate Limiting, Clean Logging",
+    ],
+    projectStack: "Python, FastAPI, SQL, LLM APIs",
+    bullets: [
+      "Built an AI tutoring endpoint with response caching and rate limits, cutting duplicate API calls by 70%.",
+      "Solved 60+ Python algorithm and SQL problems with 100% pass rates across hidden test cases.",
+    ],
+  },
+  {
+    id: "data_sql",
+    label: "Data & SQL Analyst",
+    summaryText:
+      "Data & SQL Engineer experienced in writing fast queries, joining multi-table datasets, and fixing slow reporting pipelines.",
+    skillsLines: [
+      "SQL (PostgreSQL, SQLite), Python, Excel / CSV",
+      "JOINs, GROUP BY, HAVING, Window Functions, CTEs",
+      "B-Tree Indexing, EXPLAIN Query Plan Tuning",
+      "Data Cleaning, Schema Constraints, Integrity Checks",
+      "Reporting Dashboards, Git & Documentation",
+    ],
+    projectStack: "PostgreSQL, SQLite, Python, Query Tuning",
+    bullets: [
+      "Wrote multi-table JOIN, CTE, and window-function reports processing 10,000+ order rows with zero manual steps.",
+      "Replaced slow full-table scans with composite indexes, improving analytics query speed by 80%.",
+    ],
+  },
+  {
+    id: "qa_automation",
+    label: "QA & Automation Engineer",
+    summaryText:
+      "QA Engineer focused on catching edge-case bugs early, writing end-to-end Playwright test suites, and verifying API & mobile quality.",
+    skillsLines: [
+      "Manual QA, Test Case Design, Bug Reproduction",
+      "Playwright End-to-End Automation, TypeScript",
+      "API Status & Contract Testing, SQL Verification",
+      "Mobile 360px & Cross-Browser UI Testing",
+      "GitHub PR Gates, CI Verification, Jira Workflows",
+    ],
+    projectStack: "Playwright, TypeScript, API Testing, SQL",
+    bullets: [
+      "Automated end-to-end Playwright user flows across desktop and 360px mobile views, catching 12+ regression bugs before release.",
+      "Authored boundary test suites covering empty, zero, and duplicate inputs to ensure zero HTTP 500 crashes.",
+    ],
+  },
+];
+
+export const ATS_BULLET_SUGGESTIONS: string[] = [
+  "Built and tested REST API routes with input checks, cutting invalid-request crashes to zero.",
+  "Optimized SQL queries using composite indexes and EXPLAIN plans, improving read latency by 65%.",
+  "Designed responsive React interfaces verified at 360px mobile and desktop widths with zero overflow.",
+  "Automated end-to-end Playwright and unit test suites reaching 95% pass coverage before release.",
+  "Implemented response caching and rate limiting to keep endpoints fast under 3,000+ user traffic.",
+  "Debugged and resolved 10+ edge-case issues across API validation, authentication, and database state.",
+];
+
+const COMMON_ATS_KEYWORDS = [
+  "java", "python", "typescript", "javascript", "sql", "postgresql", "mysql",
+  "react", "next.js", "node.js", "spring boot", "fastapi", "rest", "api",
+  "docker", "kubernetes", "git", "github", "ci/cd", "playwright", "junit",
+  "pytest", "tailwind", "html", "css", "indexing", "caching", "redis",
+  "authentication", "testing", "system design", "microservices", "agile",
+];
+
+export function analyzeResumeAgainstJd(
+  data: AtsResumeData,
+  jdText: string
+): { matchPct: number; matched: string[]; missing: string[] } {
+  const jdLow = jdText.toLowerCase();
+  const resumeBlob = [
+    data.summaryText,
+    ...data.skillsLines,
+    ...data.experiences.flatMap((e) => [e.title, e.subtitleOrStack, ...e.bullets]),
+    ...data.projects.flatMap((p) => [p.title, p.subtitleOrStack, ...p.bullets]),
+    ...data.achievements,
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const targetKeywords = COMMON_ATS_KEYWORDS.filter((kw) => jdLow.includes(kw));
+  if (targetKeywords.length === 0) {
+    return { matchPct: 0, matched: [], missing: [] };
+  }
+  const matched = targetKeywords.filter((kw) => resumeBlob.includes(kw));
+  const missing = targetKeywords.filter((kw) => !resumeBlob.includes(kw));
+  const matchPct = Math.round((matched.length / targetKeywords.length) * 100);
+  return { matchPct, matched, missing };
+}
+
+export function sanitizeResumeLinksText(raw: string): string {
+  return raw
+    .replace(/(?:javascript|data|vbscript):/gi, "")
+    .replace(/[<>]/g, "")
+    .slice(0, 220);
+}
+

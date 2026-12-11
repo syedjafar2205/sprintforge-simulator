@@ -171,7 +171,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
 
     expect(appShellSrc).not.toContain("Simple View");
     expect(appShellSrc).not.toContain("Full Company View");
-    expect(appShellSrc).toContain("ESSENTIAL 5 STEPS");
+    expect(appShellSrc).toContain("ESSENTIAL STEPS");
     expect(appShellSrc).toContain("More Company Tools");
     expect(appShellSrc).toContain("Project 1 · Week 1");
 

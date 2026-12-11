@@ -38,7 +38,7 @@ const ROTATION_ROLES: RoleId[] = [
   "prod_ops",
 ];
 
-export const MAX_PROJECTS = 110;
+export const MAX_PROJECTS = 125;
 export const FOUNDATION_EXPRESS_PROJECTS = 4;
 export const EXPRESS_SPRINT_DAYS = 5;
 export const SPRINTS_PER_PROJECT = 5;
@@ -400,7 +400,7 @@ export function getProjectDifficulty(projectNumber: number): {
   }
   return {
     difficulty: "AI Live",
-    tierLabel: "Step 5: Zero-Cost AI Live Labs (Projects 101–110)",
+    tierLabel: "Step 5: Zero-Cost AI Live Labs (Projects 101–125)",
     color: "blue",
     featureScope: `Run real-time AI pipelines, security firewalls, semantic caches, and automated evals directly in your browser (Pro Only).`,
   };
@@ -424,7 +424,7 @@ export function getProjectTrack(projectNumber: number) {
     projectNumber,
     displayName:
       projectNumber > 100
-        ? `AI Live #${projectNumber - 100} (${projectNumber}/110) · ${spec.name}`
+        ? `AI Live #${projectNumber - 100} (${projectNumber}/125) · ${spec.name}`
         : `Project ${projectNumber}/100 · ${spec.name}`,
   };
 }

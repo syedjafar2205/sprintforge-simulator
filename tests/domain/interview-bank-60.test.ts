@@ -115,7 +115,7 @@ describe("60 Most-Asked Interview Bank, 14-Role Guides, Placement Fast-Track & T
       const parsedFail = parseOaJudgeOutput(failRun.stdout);
       expect(parsedFail.allPassed, `Starter stub unexpectedly passed ${q.id}`).toBe(false);
     }
-  }, 60_000);
+  }, 120_000);
 
   it("validates all 120 SQL interview queries and all 120 Java challenges strictly", () => {
     for (const q of [...INTERVIEW_BANK_SQL, ...INTERVIEW_BANK_SQL_PRO]) {

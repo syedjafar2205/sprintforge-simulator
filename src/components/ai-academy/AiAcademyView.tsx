@@ -68,9 +68,7 @@ export function AiAcademyView({
 
   const aiProjects = useMemo(
     () =>
-      [101, 102, 103, 104, 105, 106, 107, 108, 109, 110].map((num) =>
-        getDetailedProjectSpec(num)
-      ),
+      Array.from({ length: 25 }, (_, idx) => getDetailedProjectSpec(101 + idx)),
     []
   );
 
@@ -361,7 +359,7 @@ export function AiAcademyView({
         </div>
       )}
 
-      {/* TAB 2: INTERACTIVE AI & AGENT LABS (AI-101..AI-110) */}
+      {/* TAB 2: INTERACTIVE AI & AGENT LABS (AI-101..AI-125) */}
       {tab === "labs" && (
         <div className="space-y-4">
           {/* Compact Lab selector on mobile so the live workbench is visible immediately without scrolling */}
@@ -426,7 +424,7 @@ export function AiAcademyView({
         </div>
       )}
 
-      {/* TAB 3: 10 REAL-WORLD AI ENGINEERING PROJECTS (#101-#110) */}
+      {/* TAB 3: 25 REAL-WORLD AI ENGINEERING PROJECTS (#101-#125) */}
       {tab === "projects" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {aiProjects.map((proj) => (

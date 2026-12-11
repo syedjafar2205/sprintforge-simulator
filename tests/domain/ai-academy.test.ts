@@ -10,9 +10,9 @@ import { signSessionToken } from "../../src/domain/security";
 import { middleware } from "../../src/middleware";
 
 describe("AI & Agentic AI Academy (/ai-academy)", () => {
-  it("contains 5 progressive modules and 20 unique lessons with crisp mobile-safe stage labels", () => {
-    expect(AI_ACADEMY_MODULES).toHaveLength(5);
-    expect(AI_ACADEMY_LESSONS).toHaveLength(20);
+  it("contains 10 progressive modules and 40 unique lessons with crisp mobile-safe stage labels", () => {
+    expect(AI_ACADEMY_MODULES).toHaveLength(10);
+    expect(AI_ACADEMY_LESSONS).toHaveLength(40);
     expect(AI_ACADEMY_FREE_LESSON_IDS.size).toBe(4);
 
     const seenIds = new Set<string>();

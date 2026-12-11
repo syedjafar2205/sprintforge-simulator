@@ -53,11 +53,11 @@ const TRACK_PREVIEWS = [
   {
     id: "python",
     label: "Python & AI",
-    title: "Python Core, Algorithms, Machine Learning & 10 AI Live Labs",
+    title: "Python Core, Algorithms, Machine Learning & 25 AI Live Labs",
     summary:
-      "Master Python fundamentals and ML/LLM tracks visually, run Python inside WebAssembly, and test 10 real-time AI Live Labs in your browser.",
+      "Master Python fundamentals and ML/LLM tracks visually, run Python inside WebAssembly, and test 25 real-time AI Live Labs in your browser.",
     projectExample: "AI Live #1 & #2: Hybrid RAG Search & Prompt Injection Firewall",
-    skills: ["98 Python Visual Lessons", "50 Python Interview Qs", "In-Browser Python WASM", "10 AI Live Labs (Pro)"],
+    skills: ["98 Python Visual Lessons", "50 Python Interview Qs", "In-Browser Python WASM", "25 AI Live Labs (Pro)"],
   },
   {
     id: "sql",
@@ -290,8 +290,8 @@ export function LaunchExperience({
                       {
                         icon: Code2,
                         color: "var(--mint)",
-                        title: "100 Core Projects + 10 AI Live Labs",
-                        desc: "Ship Project #1 in 5 days, then unlock 99 Core Projects & 10 Real-Time AI Live Labs",
+                        title: "100 Core Projects + 25 AI Live Labs",
+                        desc: "Ship Project #1 in 5 days, then unlock 99 Core Projects & 25 Real-Time AI Live Labs",
                         action: () => jumpToSection("projects"),
                       },
                       {
@@ -872,12 +872,12 @@ export function LaunchExperience({
             <div id="projects" className="rl-reveal grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-20">
               <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[#1f1e1b] text-[#f5f2ea] p-6 sm:p-8 shadow-[var(--sh-lg)] flex flex-col justify-between gap-6">
                 <div className="space-y-3">
-                  <Mark color="yellow">100 Core Projects + 10 AI Live Labs</Mark>
+                  <Mark color="yellow">100 Core Projects + 25 AI Live Labs</Mark>
                   <h3 className="headline text-2xl sm:text-3xl text-white">
                     Choose your live project &amp; role inside a Squad Room, then ship in 5 days.
                   </h3>
                   <p className="text-sm text-[#d4cfc4] leading-relaxed">
-                    Start with Project #1 free (Days 1–5 · 15–20 mins/day), then explore all 100 core engineering projects plus 10 Real-Time Zero-Cost AI Live Labs (RAG, Prompt Security, DPDP Privacy &amp; Evals).
+                    Start with Project #1 free (Days 1–5 · 15–20 mins/day), then explore all 100 core engineering projects plus 25 Real-Time Zero-Cost AI Live Labs (RAG, Agents, Prompt Security, DPDP Privacy &amp; Evals).
                   </p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -928,10 +928,9 @@ export function LaunchExperience({
           </div>
         </section>
 
-        {/* Section 4: Staggered Feature Trio (Role Context Matrix + Edge Guard Proof + Anti-Cheat Integrity) */}
-        <section className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
-            {/* Row A: Interactive 14-Role Context Matrix */}
+        {/* Section 4: Interactive 14-Role Context Matrix */}
+        <section className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-12 sm:py-16">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rl-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-6 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[#181817] text-[#f5f2ea] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-5">
                 <div className="flex items-center justify-between">
@@ -973,147 +972,7 @@ export function LaunchExperience({
                   Train across backend, frontend, SQL, security, and QA.
                 </h2>
                 <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
-                  Click any role chip to see what that team member owns in every sprint. Beginners can start from zero with guided visual lessons, while 3rd/4th-year students jump straight into Placement Prep and Coding Exams.
-                </p>
-              </div>
-            </div>
-
-            {/* Row B: Staggered Catch -> Fix Edge Proof Card */}
-            <div className="rl-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-6 space-y-3 order-2 lg:order-1 lg:pr-4">
-                <Label>Verified Engineering Habits</Label>
-                <h2 className="headline text-2xl sm:text-4xl">
-                  Automated checks catch edge-case bugs before you ship.
-                </h2>
-                <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
-                  414 interactive visual lessons, 40 timed browser coding exams, and 10 MNC Qualifier Mocks (300 Qs) bridge beginners from zero to production readiness—right inside Chrome.
-                </p>
-                <div className="pt-2">
-                  <Button
-                    type="button"
-                    size="md"
-                    variant="accent"
-                    accentColor="blue"
-                    onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                  >
-                    Create Free Account
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-
-              <div className="lg:col-span-6 order-1 lg:order-2 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-4">
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--coral)]/25 p-4 flex items-center justify-between">
-                  <div>
-                    <p className="font-mono text-[10.5px] font-black text-[var(--danger)]">
-                      EDGE CASE DETECTED
-                    </p>
-                    <p className="text-sm font-extrabold text-[var(--ink)]">
-                      POST /checkout with qty = -3 decremented inventory!
-                    </p>
-                  </div>
-                  <span className="font-mono text-xs font-black px-2 py-1 rounded bg-[var(--danger)] text-white">
-                    FAIL
-                  </span>
-                </div>
-
-                <div className="flex justify-center" aria-hidden="true">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[11px] font-black text-[#111]">
-                    &darr; Super Hint Guard Applied
-                  </span>
-                </div>
-
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--mint)]/35 p-4 flex items-center justify-between">
-                  <div>
-                    <p className="font-mono text-[10.5px] font-black text-[var(--success)]">
-                      ALL ASSERTIONS PASSING · HASHED TO PORTFOLIO
-                    </p>
-                    <p className="text-sm font-extrabold text-[var(--ink)]">
-                      HTTP 400 Rejected Cleanly · Zero Negative DB Write
-                    </p>
-                  </div>
-                  <span className="font-mono text-xs font-black px-2 py-1 rounded bg-[var(--success)] text-white">
-                    PASS
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Row C: 14-Slot Daily Squad Rooms, Guided Walkthrough & Day-5 Verified Ship */}
-            <div className="rl-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-6 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Mark color="yellow" className="!text-[10.5px]">
-                    Room #104 · 11/14 Joined
-                  </Mark>
-                  <span className="font-mono text-[11px] font-extrabold text-[var(--ink-2)]">
-                    3 AI Co-Workers Ready
-                  </span>
-                </div>
-
-                {/* 14-Seat Visual Occupancy Graphic */}
-                <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-extrabold">
-                    <span>Rolling 14-Slot Daily Squad</span>
-                    <span className="font-mono text-[var(--success)]">Zero Waiting ✓</span>
-                  </div>
-                  <div
-                    className="grid gap-1"
-                    style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}
-                    aria-hidden="true"
-                  >
-                    {Array.from({ length: 14 }).map((_, i) => (
-                      <span
-                        key={i}
-                        className={`h-2.5 rounded-full border ${
-                          i < 11
-                            ? "border-[var(--ink)] bg-[var(--acid)]"
-                            : "border-[var(--ink)] bg-[var(--yellow)]"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Guided Walkthrough Steps Visual */}
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  {[
-                    { n: "1", title: "Tour & Pick Project", bg: "var(--yellow)" },
-                    { n: "2", title: "Visual + Playground", bg: "var(--acid)" },
-                    { n: "3", title: "Ship Day 1–5", bg: "var(--mint)" },
-                  ].map((s) => (
-                    <div
-                      key={s.n}
-                      className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] p-2.5 space-y-1"
-                    >
-                      <span
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--ink)] font-mono text-[11px] font-black text-[#111]"
-                        style={{ backgroundColor: s.bg }}
-                      >
-                        {s.n}
-                      </span>
-                      <p className="text-[11px] font-extrabold text-[var(--ink)] leading-tight">
-                        {s.title}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181817] text-[#f5f2ea] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold">5/5 Days Complete → Shipped Badge &amp; Verified ATS Bullets</span>
-                  <span className="font-mono text-[10px] font-black rounded bg-[var(--acid)] text-[#111] px-2 py-0.5 shrink-0">
-                    DAY 5 SHIP
-                  </span>
-                </div>
-              </div>
-
-              <div className="lg:col-span-6 space-y-3 lg:pl-4">
-                <Label>Guided From Minute One</Label>
-                <h2 className="headline text-2xl sm:text-4xl">
-                  Interactive walkthroughs, 14-slot squads &amp; AI teammates.
-                </h2>
-                <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
-                  New learners get a spotlight tour of the Lobby and Workspace, then pick their own role inside a 14-seat Squad Room (never forced or auto-assigned). AI teammates stand by for standups and chat from Day 1.
+                  Click any role chip to see what that team member owns in every sprint. Beginners can start from zero with guided visual lessons, while 3rd/4th-year students jump straight into Coding Arena, AI &amp; Agentic AI, and Timed Exams.
                 </p>
               </div>
             </div>
@@ -1123,7 +982,7 @@ export function LaunchExperience({
         {/* Section 5: Interactive Curriculum Tracks (#tracks) */}
         <section
           id="tracks"
-          className="border-b-2 border-[var(--ink)] bg-[var(--canvas)] py-14 sm:py-20 scroll-mt-20"
+          className="border-b-2 border-[var(--ink)] bg-[var(--canvas)] py-12 sm:py-16 scroll-mt-20"
         >
           <div className="rl-reveal max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -1134,7 +993,7 @@ export function LaunchExperience({
                 </h2>
               </div>
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
-                10 MNC Qualifier Mocks (300 Qs), 40 auto-graded coding exams, 120 interview Qs, 414 animated lessons (Track 1 SQL Free), and 10 Zero-Cost AI Live Labs.
+                360 Coding Arena problems, 40 AI &amp; Agentic AI visual lessons, 25 Interactive AI Labs, 414 core lessons, and 10 MNC Qualifier Mocks.
               </p>
             </div>
 
@@ -1200,62 +1059,9 @@ export function LaunchExperience({
           </div>
         </section>
 
-        {/* Section 6: Campus Trust & Anti-Cheat Badges + Bottom Split Callout CTA */}
-        <section className="bg-[var(--paper)] py-14 sm:py-20">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
-            {/* 3 Double-Ring Trust Badges (Adapted from reference into RoleLoop tactile style) */}
-            <div className="rl-reveal text-center space-y-6">
-              <div className="space-y-2">
-                <Label>Built For Real Campus Labs</Label>
-                <h2 className="headline text-2xl sm:text-3xl">
-                  Zero-install reliability, duplicate checks, and encrypted auth.
-                </h2>
-              </div>
-
-              <div className="flex flex-wrap justify-center gap-4 sm:gap-10">
-                {[
-                  {
-                    icon: Cpu,
-                    title: "4GB Lab Ready",
-                    sub: "Runs inside Chrome",
-                    bg: "var(--yellow)",
-                  },
-                  {
-                    icon: Lock,
-                    title: "Quality & Dupe Guard",
-                    sub: "Code audit & similarity checks",
-                    bg: "var(--mint)",
-                  },
-                  {
-                    icon: Users,
-                    title: "Campus-NAT Safe",
-                    sub: "Exam pause & cohorts",
-                    bg: "var(--lavender)",
-                  },
-                ].map((badge) => {
-                  const Icon = badge.icon;
-                  return (
-                    <div
-                      key={badge.title}
-                      className="h-36 w-36 sm:h-40 sm:w-40 rounded-full border-2 border-[var(--ink)] bg-[var(--canvas)] p-2 shadow-[var(--sh)] flex items-center justify-center"
-                    >
-                      <div
-                        className="h-full w-full rounded-full border-2 border-[var(--ink)] flex flex-col items-center justify-center p-3 text-center gap-1 text-[#111]"
-                        style={{ backgroundColor: badge.bg }}
-                      >
-                        <Icon className="h-6 w-6" />
-                        <span className="text-xs font-black leading-tight">{badge.title}</span>
-                        <span className="text-[10.5px] font-bold leading-tight opacity-85">
-                          {badge.sub}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Bottom Callout CTA Band */}
+        {/* Bottom Callout CTA Band */}
+        <section className="bg-[var(--paper)] py-12 sm:py-16">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rl-reveal rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6 text-[#111]">
               <div className="space-y-2 max-w-2xl">
                 <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#2b2a27]">
@@ -1299,7 +1105,7 @@ export function LaunchExperience({
             <div className="md:col-span-4 space-y-3">
               <RoleLoopBrand size={28} />
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-sm">
-                The simulated software engineering workspace for students and colleges. Master 14 roles across 100 core projects, 10 AI Live Labs &amp; 10 placement mocks with verified proof.
+                The simulated software engineering workspace for students and colleges. Master 14 roles across 100 core projects, 25 AI Live Labs, 360 Coding Arena problems &amp; 40 AI lessons with verified proof.
               </p>
               <a
                 href="mailto:support@roleloop.in"
@@ -1320,7 +1126,7 @@ export function LaunchExperience({
                   </li>
                   <li>
                     <button type="button" onClick={() => jumpToSection("projects")} className="hover:text-[var(--ink)] hover:underline text-left">
-                      100 Projects + 10 AI Labs
+                      100 Projects + 25 AI Labs
                     </button>
                   </li>
                   <li>
@@ -1364,12 +1170,12 @@ export function LaunchExperience({
                   </li>
                   <li>
                     <Link href="/ai-projects" className="hover:text-[var(--ink)] hover:underline">
-                      10 AI Live Labs
+                      25 AI Live Labs
                     </Link>
                   </li>
                   <li>
                     <Link href="/projects" className="hover:text-[var(--ink)] hover:underline">
-                      110 Real Projects
+                      125 Real Projects
                     </Link>
                   </li>
                   <li>

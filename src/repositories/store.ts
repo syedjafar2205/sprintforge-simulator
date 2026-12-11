@@ -1455,7 +1455,7 @@ export function selectStudentProject(userId: string, projectNumber: number) {
   const safeProject = Math.max(1, Math.min(MAX_PROJECTS, Math.floor(Number(projectNumber) || 1)));
   if (safeProject > 1 && !getUserPlanStatus(user).canAccessAllProjects) {
     throw new Error(
-      "RoleLoop Pro (₹199/mo) is required to open Projects 2–100 and AI Live Labs (101–110) from the roadmap."
+      "RoleLoop Pro (₹199/mo) is required to open Projects 2–100 and AI Live Labs (101–125) from the roadmap."
     );
   }
   const progress = getOrCreateStudentProgress(userId);

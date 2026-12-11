@@ -117,8 +117,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     ["/contact", "Get in touch with the RoleLoop team"],
     ["/tracks", "12 Visual Courses"],
     ["/tracks/sql", "SQL & Databases — Interactive Visual Syllabus"],
-    ["/projects", "100 Core Projects + 10 AI Live Labs"],
-    ["/ai-projects", "10 Real-World AI Engineering Labs"],
+    ["/projects", "100 Core Projects + 25 AI Live Labs"],
+    ["/ai-projects", "25 Real-World AI Engineering Labs"],
     ["/mock-tests", "Practice Real MNC Placement Aptitude & Coding Tests"],
   ] as const) {
     await page.goto(route);
@@ -268,9 +268,10 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Verify Pro user can browse all 10 Zero-Cost AI Live Labs & run live interactive RAG test
   await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await page.getByRole("button", { name: /^AI Live Labs \(10\)$/i }).click();
+  await page.getByRole("button", { name: /^AI Live Labs \(25\)$/i }).click();
   await expect(page.locator("body")).toContainText("AI Live #1: Hybrid RAG Search");
-  await expect(page.locator("body")).toContainText("AI Live #10: Technical Answer");
+  await page.getByRole("button", { name: /Show All 25 Projects/i }).click();
+  await expect(page.locator("body")).toContainText("AI Live #25: Golden AI Eval");
   await page.getByRole("button", { name: /^Open Project/i }).first().click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("AI-101 · Live AI Lab");
@@ -281,7 +282,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Sidebar links navigate cleanly between 100-Project Roadmap and My Role Workspace + Switch Project 1 back
   await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await page.getByRole("button", { name: /^All 110$/i }).click();
+  await page.getByRole("button", { name: /^All 125$/i }).click();
   await page.getByRole("button", { name: /^(Open|Continue) Project/i }).first().click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 1 of 4");
@@ -375,7 +376,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  await expect(page.locator("aside")).toContainText("ESSENTIAL 5 STEPS");
+  await expect(page.locator("aside")).toContainText("ESSENTIAL STEPS");
   await expect(page.locator("aside")).toContainText("More Company Tools");
 
   // Expected outcome preview stays hidden until explicitly clicked
@@ -567,6 +568,8 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   }
   await trackSelect.selectOption("sysdesign");
   await expect(page.locator("svg[aria-label*='System design architecture diagram']")).toBeVisible();
+  await page.locator("svg[aria-label*='System design architecture diagram'] [role='button']").first().click();
+  await expect(page.locator("body")).toContainText(/Traffic:|Idle in this step/i);
   await expect(page.getByRole("button", { name: /Play lesson animation/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Replay step/i })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Pause stage/i })).toHaveCount(0);
@@ -591,15 +594,17 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /^Back$/i }).first().click();
   await page.waitForURL(/\/learn/);
 
-  // Coding Qs displays Live Console Output box (with stdout + case trace) right after running code & Coding Exam supports Java cleanly
-  await page.goto("/playground");
-  await page.getByLabel("Practice Workspace").selectOption("bank");
-  await page.locator("textarea").first().fill(
+  // Coding Arena (/challenges) displays Live Test Cases + Console Output & Coding Playground Exam supports Java cleanly
+  await page.goto("/challenges");
+  await page.getByRole("button", { name: /1\. Two Sum Order Pair/i }).click();
+  await page.locator("#arena-code-editor").fill(
     "def solve(nums, target):\n    seen = {}\n    print('checking target =', target)\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i\n    return []"
   );
-  await page.getByRole("button", { name: /Run & Verify Tests/i }).click();
-  await expect(page.locator("body")).toContainText("Live Console Output");
+  await page.getByRole("button", { name: /Run & Check/i }).click();
+  await expect(page.locator("body")).toContainText("Console Output");
   await expect(page.locator("body")).toContainText("checking target =");
+  await page.goto("/playground");
+  await expect(page.getByLabel("Practice Workspace").locator('option[value="bank"]')).toHaveCount(0);
   await page.getByLabel("Practice Workspace").selectOption("exam");
   await page.getByLabel("Exam Language Filter").selectOption("java");
   await expect(page.locator("body")).toContainText("Two-Sum Order Pairs (Java)");
@@ -799,7 +804,7 @@ test("Student email OTP verification registration and password-only login work e
   await freshWsTour.getByRole("button", { name: /^Next$/i }).click();
   await expect(freshWsTour).toContainText("Step 2 of 5");
   await freshWsTour.getByRole("button", { name: /^Skip Tour$/i }).click();
-  await expect(page.locator("aside")).toContainText("ESSENTIAL 5 STEPS");
+  await expect(page.locator("aside")).toContainText("ESSENTIAL STEPS");
   await page.locator("aside").getByRole("button", { name: /More Company Tools/i }).click();
   await expect(page.locator("aside")).toContainText("14-Role Pipeline Locked");
   await expect(page.locator("aside")).toContainText(/Project 1 Free.*2–100/i);
@@ -852,15 +857,13 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).toContainText("Sum =");
   const modeSelect = page.getByLabel("Practice Workspace");
   await expect(modeSelect.locator('option[value="exam"]')).toContainText(/🔒 Pro/);
-  await expect(modeSelect.locator('option[value="bank"]')).toContainText(/🔒 Pro/);
+  await expect(modeSelect.locator('option[value="bank"]')).toHaveCount(0);
   await modeSelect.selectOption("exam");
   await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
   await expect(page.getByRole("link", { name: /Unlock Everything for ₹199\/mo/i })).toHaveAttribute(
     "href",
     "/pricing?upgrade=pro"
   );
-  await modeSelect.selectOption("bank");
-  await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
   await page.getByRole("button", { name: /Use Free Browser IDE Consoles/i }).click();
   await expect(page.locator("body")).toContainText(/Python 3\.12|JavaScript \/ TypeScript|Java 17/i);
 
@@ -895,13 +898,13 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /2\. Repeat Buyers Detection/i }).click();
   await expect(page.locator("body")).toContainText(/RoleLoop Pro/i);
 
-  // Dedicated AI & Agentic AI Academy (/ai-academy): 20 visual lessons, 10 interactive labs, 10 AI projects & mobile check
+  // Dedicated AI & Agentic AI Academy (/ai-academy): 40 visual lessons, 25 interactive labs, 25 AI projects & mobile check
   await page.goto("/ai-academy");
   await expect(page).toHaveURL(/\/ai-academy/);
   await expect(page.getByRole("heading", { name: /AI & Agentic AI Academy/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Visual Lessons \(20\)$/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Interactive AI Labs \(10\)$/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^AI Real Projects \(10\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visual Lessons \(40\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Interactive AI Labs \(25\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^AI Real Projects \(25\)$/i })).toBeVisible();
   await expect(page.locator("body")).toContainText("What Is AI vs Normal Code?");
   for (const vp of [
     { width: 390, height: 844 },
@@ -916,7 +919,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByLabel(/1\. Choose AI Level/i).selectOption("1");
   await expect(page.locator("body")).toContainText(/Unlock Full AI & Agentic Track/i);
-  await page.getByRole("button", { name: /^Interactive AI Labs \(10\)$/i }).click();
+  await page.getByRole("button", { name: /^Interactive AI Labs \(25\)$/i }).click();
   await expect(page.locator("body")).toContainText("Hybrid RAG & Grounded Citations");
   await page.getByRole("button", { name: /AI-102/i }).click();
   await expect(page.locator("body")).toContainText(/Pro Only · AI-102/i);

@@ -6,14 +6,14 @@ import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 
 export const metadata: Metadata = {
-  title: "110 Real-World Software & AI Engineering Projects | RoleLoop",
+  title: "125 Real-World Software & AI Engineering Projects | RoleLoop",
   description:
-    "Explore 100 full-stack real-world company projects plus 10 real-time AI Live Labs (RAG, Prompt Security, DPDP Privacy, Tool Calling). Start Project #1 free.",
+    "Explore 100 full-stack real-world company projects plus 25 real-time AI Live Labs (RAG, Prompt Security, DPDP Privacy, Tool Calling, Agentic AI). Start Project #1 free.",
   alternates: { canonical: "https://www.roleloop.in/projects" },
 };
 
 export default function PublicProjectsCatalogPage() {
-  const allProjects = Array.from({ length: 110 }, (_, idx) =>
+  const allProjects = Array.from({ length: 125 }, (_, idx) =>
     getDetailedProjectSpec(idx + 1)
   );
   const aiLabs = allProjects.slice(100);
@@ -25,7 +25,7 @@ export default function PublicProjectsCatalogPage() {
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#111]">
             <Layers className="h-3.5 w-3.5" />
-            100 Core Projects + 10 AI Live Labs
+            100 Core Projects + 25 AI Live Labs
           </span>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
             Build Real Production Fixes Across 14 Team Roles — Zero Toy Clones.
@@ -33,7 +33,7 @@ export default function PublicProjectsCatalogPage() {
           <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
             Every RoleLoop project mirrors a genuine engineering problem: flash-sale overbooking,
             UPI double-debit ledgers, grounded RAG citations, prompt firewalls, and canary
-            rollbacks. Start <strong>Project #1 free</strong>, or unlock all 110 with Pro.
+            rollbacks. Start <strong>Project #1 free</strong>, or unlock all 125 with Pro.
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
             <Link
@@ -48,7 +48,7 @@ export default function PublicProjectsCatalogPage() {
               className="btn press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline bg-[var(--surface)]"
             >
               <Cpu className="h-4 w-4" />
-              See 10 AI Live Labs (#101–#110)
+              See 25 AI Live Labs (#101–#125)
             </Link>
           </div>
         </section>
@@ -57,7 +57,7 @@ export default function PublicProjectsCatalogPage() {
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
-              Featured: 10 Real-Time Zero-Cost AI Live Labs (#101–#110)
+              Featured: 25 Real-Time Zero-Cost AI Live Labs (#101–#125)
             </h2>
             <Link href="/ai-projects" className="text-xs font-extrabold underline text-[var(--ink)]">
               Full AI Labs Breakdown →

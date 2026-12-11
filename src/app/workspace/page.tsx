@@ -1591,10 +1591,10 @@ function StrictRoleDailyWorkspaceContent() {
               <Card className="p-2.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 shadow-[var(--sh-sm)]">
                 <div className="min-w-0">
                   <Label className="hidden sm:inline-block">
-                    Beginner to Production + Zero-Cost AI Live Labs (1 → 110)
+                    Beginner to Production + Zero-Cost AI Live Labs (1 → 125)
                   </Label>
                   <h1 className="headline text-base sm:text-xl lg:text-2xl leading-tight truncate">
-                    100 Real-World Problem-Solving Projects + 10 AI Live Labs
+                    100 Real-World Problem-Solving Projects + 25 AI Live Labs
                   </h1>
                 </div>
                 <div className="flex flex-wrap gap-1.5 shrink-0">
@@ -1608,9 +1608,9 @@ function StrictRoleDailyWorkspaceContent() {
                         className="justify-center !h-8 !px-2.5 text-[11px] sm:text-xs whitespace-nowrap"
                       >
                         {tier === "all"
-                          ? "All 110"
+                          ? "All 125"
                           : tier === "AI Live"
-                            ? "AI Live Labs (10)"
+                            ? "AI Live Labs (25)"
                             : tier}
                       </Button>
                     )
@@ -1879,7 +1879,7 @@ function StrictRoleDailyWorkspaceContent() {
                     onClick={() => setShowLockedProjectsCatalog((v) => !v)}
                     className="shrink-0 !h-8 text-xs"
                   >
-                    {showLockedProjectsCatalog ? "Hide Pro Catalog" : "Preview Projects 2–110 (Pro)"}
+                    {showLockedProjectsCatalog ? "Hide Pro Catalog" : "Preview Projects 2–125 (Pro)"}
                   </Button>
                 )}
               </div>
@@ -1931,9 +1931,9 @@ function StrictRoleDailyWorkspaceContent() {
                         className="justify-center !h-8 !px-2.5 text-[11px] sm:text-xs whitespace-nowrap"
                       >
                         {tier === "all"
-                          ? "All 110"
+                          ? "All 125"
                           : tier === "AI Live"
-                            ? "AI Live Labs (10)"
+                            ? "AI Live Labs (25)"
                             : tier}
                       </Button>
                     )
@@ -1946,8 +1946,8 @@ function StrictRoleDailyWorkspaceContent() {
                     type="search"
                     value={projectSearch}
                     onChange={(e) => setProjectSearch(e.target.value)}
-                    aria-label="Search 110 projects"
-                    placeholder="Search 110 projects by name, domain, stack (SQL, AI Live, RAG, UPI) or #..."
+                    aria-label="Search 125 projects"
+                    placeholder="Search 125 projects by name, domain, stack (SQL, AI Live, RAG, UPI) or #..."
                     className="rl-input !pl-8 !py-2 text-xs bg-[var(--surface)]"
                   />
                 </div>
@@ -2294,7 +2294,7 @@ function StrictRoleDailyWorkspaceContent() {
                 ))}
               </div>
 
-              {/* Real-Time Zero-Cost AI Live Lab Workbench (Pro Projects #101-#110) */}
+              {/* Real-Time Zero-Cost AI Live Lab Workbench (Pro Projects #101-#125) */}
               {isAiLiveLabProject(progress.projectNumber) && (
                 <AiLiveLabWorkbench
                   projectNumber={progress.projectNumber}

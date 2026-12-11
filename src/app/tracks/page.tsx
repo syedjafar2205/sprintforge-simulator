@@ -44,7 +44,7 @@ export default function PublicTracksHubPage() {
               href="/ai-projects"
               className="btn press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline bg-[var(--surface)]"
             >
-              Explore 10 AI Live Labs →
+              Explore 25 AI Live Labs →
             </Link>
           </div>
         </section>
@@ -102,7 +102,7 @@ export default function PublicTracksHubPage() {
               <Sparkles className="h-3.5 w-3.5" /> Preparing for Campus Placements?
             </p>
             <p className="text-sm font-bold text-[var(--ink-2)]">
-              Also check out our 10 MNC Placement Qualifier Mock Tests (300 Qs) and 110 Real-World Projects.
+              Also check out our 10 MNC Placement Qualifier Mock Tests (300 Qs) and 125 Real-World Projects.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
@@ -110,7 +110,7 @@ export default function PublicTracksHubPage() {
               Mock Tests (300 Qs)
             </Link>
             <Link href="/projects" className="btn btn-primary press !h-10 px-4 text-xs font-extrabold no-underline">
-              110 Projects →
+              125 Projects →
             </Link>
           </div>
         </section>

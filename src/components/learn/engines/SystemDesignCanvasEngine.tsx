@@ -442,10 +442,48 @@ export function SystemDesignCanvasEngine({
   const uid = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement | null>(null);
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
+  const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
+  const [clickPulseNonce, setClickPulseNonce] = React.useState(0);
+  const prevLessonRef = useRef(lesson.id);
+
+  useEffect(() => {
+    if (prevLessonRef.current !== lesson.id) {
+      prevLessonRef.current = lesson.id;
+      setSelectedNodeId(null);
+    }
+  }, [lesson.id]);
 
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
   const cur = lesson.steps[clamped] ?? null;
+
+  function handleNodeClick(nodeId: string) {
+    setSelectedNodeId(nodeId);
+    setClickPulseNonce((n) => n + 1);
+    const curNode = cur?.nodes.find((n) => n.id === nodeId);
+    const isFocusedHere =
+      curNode &&
+      (curNode.state === "active" ||
+        curNode.state === "cached" ||
+        curNode.state === "hot" ||
+        cur?.packets.some((p) => p.fromId === nodeId || p.toId === nodeId));
+    if (!isFocusedHere) {
+      const targetStep = lesson.steps.findIndex((step, idx) => {
+        if (idx === clamped) return false;
+        const match = step.nodes.find((n) => n.id === nodeId);
+        return Boolean(
+          match &&
+            (match.state === "active" ||
+              match.state === "cached" ||
+              match.state === "hot" ||
+              step.packets.some((p) => p.fromId === nodeId || p.toId === nodeId))
+        );
+      });
+      if (targetStep >= 0) {
+        onStepChange(targetStep);
+      }
+    }
+  }
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -534,10 +572,10 @@ export function SystemDesignCanvasEngine({
             </div>
           </div>
 
-          {/* Pure Isometric SVG Stage (No hover tooltips or jitter — replay/step driven) */}
+          {/* Interactive Isometric SVG Stage (Click any node to pulse packets & jump to its step) */}
           <div className="bg-[var(--paper)] p-2 sm:p-3">
             <svg
-              key={`${lesson.id}-${clamped}-${replayNonce}`}
+              key={`${lesson.id}-${clamped}-${replayNonce}-${clickPulseNonce}`}
               ref={svgRef}
               viewBox="0 0 820 440"
               className="w-full h-auto block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] select-none"
@@ -768,17 +806,34 @@ export function SystemDesignCanvasEngine({
                 const subLines = splitNodeLines(node.sub, 22);
                 const cx = pos.cx;
                 const cy = pos.cy;
+                const isSelected = selectedNodeId === node.id;
 
-                // Glow color under active/cached/hot entities
-                const floorGlow = isDown
-                  ? ""
-                  : node.state === "hot"
-                    ? "#e5534b"
-                    : node.state === "cached" || node.state === "added"
-                      ? "#4caf50"
-                      : node.state === "active"
-                        ? "#8196f5"
-                        : "";
+                const interactiveProps = {
+                  role: "button" as const,
+                  tabIndex: 0,
+                  "aria-label": `Inspect ${node.label}`,
+                  onClick: () => handleNodeClick(node.id),
+                  onKeyDown: (e: React.KeyboardEvent<SVGGElement>) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleNodeClick(node.id);
+                    }
+                  },
+                  style: { cursor: "pointer", outline: "none" },
+                };
+
+                // Glow color under active/cached/hot entities or clicked node
+                const floorGlow = isSelected
+                  ? "#2563eb"
+                  : isDown
+                    ? ""
+                    : node.state === "hot"
+                      ? "#e5534b"
+                      : node.state === "cached" || node.state === "added"
+                        ? "#4caf50"
+                        : node.state === "active"
+                          ? "#8196f5"
+                          : "";
 
                 // Floating top status / visual CPU percentage meter bar
                 const renderTopStatusBadge = (topAnchorY: number) => {
@@ -891,7 +946,7 @@ export function SystemDesignCanvasEngine({
                         ? "#b2d491"
                         : "#c4b6e0";
                   return (
-                    <g key={node.id}>
+                    <g key={node.id} {...interactiveProps}>
                       {floorGlow && (
                         <ellipse
                           cx={cx}
@@ -994,7 +1049,7 @@ export function SystemDesignCanvasEngine({
                     { dx: 22, dy: 4, shirt: "#fa9387" },
                   ];
                   return (
-                    <g key={node.id} opacity={node.state === "idle" ? 0.65 : 1}>
+                    <g key={node.id} opacity={node.state === "idle" ? 0.65 : 1} {...interactiveProps}>
                       <g filter={`url(#${shadowId})`}>
                         <polygon
                           points={`${cx},${cy - 20} ${cx + 66},${cy + 2} ${cx},${cy + 24} ${cx - 66},${cy + 2}`}
@@ -1047,7 +1102,7 @@ export function SystemDesignCanvasEngine({
 
                 if (archetype === "device") {
                   return (
-                    <g key={node.id}>
+                    <g key={node.id} {...interactiveProps}>
                       {floorGlow && (
                         <ellipse
                           cx={cx}
@@ -1120,7 +1175,7 @@ export function SystemDesignCanvasEngine({
 
                 if (archetype === "queue") {
                   return (
-                    <g key={node.id}>
+                    <g key={node.id} {...interactiveProps}>
                       <g filter={`url(#${shadowId})`}>
                         <rect
                           x={cx - 72}
@@ -1168,7 +1223,7 @@ export function SystemDesignCanvasEngine({
                 const depth = 9;
 
                 return (
-                  <g key={node.id}>
+                  <g key={node.id} {...interactiveProps}>
                     {floorGlow && (
                       <polygon
                         points={`${cx},${cy - ry - 6} ${cx + rx + 10},${cy} ${cx},${cy + ry + depth + 6} ${cx - rx - 10},${cy}`}
@@ -1356,38 +1411,84 @@ export function SystemDesignCanvasEngine({
             </svg>
           </div>
 
-          {/* Bottom-Left Shape-Matched Packet Legend */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {lesson.packetLegend.map((item) => {
-                const meta = PACKET_META[item.kind];
-                return (
-                  <span
-                    key={`${item.kind}-${item.label}`}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]"
-                  >
-                    {meta.shape === "square" ? (
-                      <span
-                        className="h-2.5 w-2.5 rounded-[2px] border border-black shrink-0"
-                        style={{ backgroundColor: meta.pillBg }}
-                      />
-                    ) : meta.shape === "cross" ? (
-                      <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-[#e5534b] text-[8px] font-black text-white border border-black shrink-0">
-                        ×
-                      </span>
-                    ) : meta.shape === "ping" ? (
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#f4fbef] border-2 border-[#2f8a43] shrink-0" />
-                    ) : (
-                      <span
-                        className="h-2.5 w-2.5 rounded-full border border-black shrink-0"
-                        style={{ backgroundColor: meta.pillBg }}
-                      />
-                    )}
-                    {item.label}
-                  </span>
-                );
-              })}
+          {/* Bottom-Left Shape-Matched Packet Legend + Interactive Component Inspector */}
+          <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {lesson.packetLegend.map((item) => {
+                  const meta = PACKET_META[item.kind];
+                  return (
+                    <span
+                      key={`${item.kind}-${item.label}`}
+                      className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]"
+                    >
+                      {meta.shape === "square" ? (
+                        <span
+                          className="h-2.5 w-2.5 rounded-[2px] border border-black shrink-0"
+                          style={{ backgroundColor: meta.pillBg }}
+                        />
+                      ) : meta.shape === "cross" ? (
+                        <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-[#e5534b] text-[8px] font-black text-white border border-black shrink-0">
+                          ×
+                        </span>
+                      ) : meta.shape === "ping" ? (
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#f4fbef] border-2 border-[#2f8a43] shrink-0" />
+                      ) : (
+                        <span
+                          className="h-2.5 w-2.5 rounded-full border border-black shrink-0"
+                          style={{ backgroundColor: meta.pillBg }}
+                        />
+                      )}
+                      {item.label}
+                    </span>
+                  );
+                })}
+              </div>
+              <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                Tip: Click any diagram component to pulse traffic or inspect
+              </span>
             </div>
+
+            {(() => {
+              const selNode = selectedNodeId
+                ? cur.nodes.find((n) => n.id === selectedNodeId)
+                : null;
+              if (!selNode) return null;
+              const touching = cur.packets.filter(
+                (p) => p.fromId === selNode.id || p.toId === selNode.id
+              );
+              return (
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--accent)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-extrabold text-[var(--ink)]">
+                        {selNode.label}
+                      </span>
+                      {selNode.loadPill && (
+                        <Mark color="yellow" className="!text-[9.5px]">
+                          {selNode.loadPill}
+                        </Mark>
+                      )}
+                      <span className="font-mono text-[10.5px] text-[var(--ink-2)]">
+                        {selNode.sub}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[10.5px] text-[var(--ink-3)]">
+                      {touching.length > 0
+                        ? `Traffic: ${touching.map((p) => p.label).join(" · ")}`
+                        : "Idle in this step — click another active component or step forward."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedNodeId(null)}
+                    className="btn press !h-7 !px-2 text-[10.5px]"
+                  >
+                    Clear
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         </div>
 

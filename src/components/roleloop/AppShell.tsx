@@ -98,6 +98,8 @@ function SidebarNavLinks({
   const coreHrefs = new Set([
     "/",
     "/learn",
+    "/ai-academy",
+    "/challenges",
     "/playground",
     "/workspace",
     "/portfolio",
@@ -158,7 +160,7 @@ function SidebarNavLinks({
   return (
     <div className="space-y-1.5">
       <p className="px-2.5 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-        ESSENTIAL 5 STEPS
+        ESSENTIAL STEPS
       </p>
       <div className="space-y-0.5">{primaryLinks.map(renderLink)}</div>
 
@@ -830,7 +832,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main key={pathname} className="rl-page-enter flex-1 p-3 pb-24 sm:p-4 sm:pb-20 lg:p-5 lg:pb-12 max-w-[1480px] w-full mx-auto min-w-0">
+        <main key={pathname} className="rl-page-enter flex-1 p-3 pb-24 sm:p-4 sm:pb-24 lg:p-5 lg:pb-24 max-w-[1480px] w-full mx-auto min-w-0">
           {children}
         </main>
       </div>

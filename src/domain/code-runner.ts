@@ -103,7 +103,7 @@ export function runHiddenUnitTests(
   const lower = code.toLowerCase();
 
   const isAiLabCode =
-    /\b(evaluateRagMatch|inspectPromptFirewall|dispatchToolCall|redactPii|guardAgentLoop|semanticSimilarity|evaluatePromptConfig|triageSupportTicket|auditPrPatch|scoreAtsAnswer|search_rag|inspect_prompt|dispatch_tool|redact_dpdp_pii|run_agent_guard|similarity|run_eval|route_ticket|audit_ai_patch|score_ats_answer)\b/.test(
+    /\b(evaluateRagMatch|inspectPromptFirewall|dispatchToolCall|redactPii|guardAgentLoop|semanticSimilarity|evaluatePromptConfig|triageSupportTicket|auditPrPatch|scoreAtsAnswer|guardReactLoop|verifyAgentHandoff|verifyClaimAgainstSource|compactContextWindow|chunkDocument|cosineSimilarity|repairAndValidateJson|checkSamplingConfig|resolvePromptPrecedence|routeStreamingModel|retrieveScopedMemory|gateAgentMutation|sanitizeMcpTarget|reconcileOcrReceipt|calcEvalAndFinOps|search_rag|inspect_prompt|dispatch_tool|redact_dpdp_pii|run_agent_guard|similarity|run_eval|route_ticket|audit_ai_patch|score_ats_answer|step_react_guard|verify_handoff|verify_claim|compact_context|chunk_document|cosine_sim|repair_and_validate|check_sampling_fit|resolve_precedence|route_stream|retrieve_memory|gate_mutation|sanitize_mcp_url|reconcile_receipt|calc_eval_finops)\b/.test(
       code
     );
   if (isAiLabCode) {

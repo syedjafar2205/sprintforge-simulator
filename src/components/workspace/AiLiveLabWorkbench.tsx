@@ -159,7 +159,7 @@ export function AiLiveLabWorkbench({
           </select>
         </div>
 
-        <div className="md:col-span-7 flex justify-end">
+        <div className="md:col-span-7 flex justify-start">
           <Button
             type="button"
             variant="primary"

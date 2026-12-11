@@ -7,9 +7,9 @@ import { AI_LIVE_LAB_SPECS } from "../../domain/ai-live-labs";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 
 export const metadata: Metadata = {
-  title: "10 Real-Time AI Engineering Projects (RAG, Firewall, Evals) | RoleLoop",
+  title: "25 Real-Time AI Engineering Projects (RAG, Firewall, Evals) | RoleLoop",
   description:
-    "Build 10 real-world 2026 AI engineering projects directly in your browser: Hybrid RAG Search, Prompt Injection Firewall, DPDP Privacy Proxy, Token Loop Breaker & ATS Scorer.",
+    "Build 25 real-world 2026 AI engineering projects directly in your browser: Hybrid RAG Search, Prompt Injection Firewall, DPDP Privacy Proxy, Agentic Workflows, Guardrails & Evals.",
   alternates: { canonical: "https://www.roleloop.in/ai-projects" },
 };
 
@@ -25,10 +25,10 @@ export default function PublicAiProjectsPage() {
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#111]">
             <Cpu className="h-3.5 w-3.5" />
-            Projects #101–#110 · Real-Time In-Browser AI Labs
+            Projects #101–#125 · Real-Time In-Browser AI Labs
           </span>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
-            10 Real-World AI Engineering Labs Built for 2026 Tech Interviews.
+            25 Real-World AI Engineering Labs Built for 2026 Tech Interviews.
           </h1>
           <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
             Stop building basic ChatGPT wrappers. Ship production AI safety, retrieval, privacy,
@@ -41,7 +41,7 @@ export default function PublicAiProjectsPage() {
               className="btn btn-primary press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline"
             >
               <Lock className="h-4 w-4" />
-              Unlock All 10 AI Live Labs (Pro ₹199/mo) →
+              Unlock All 25 AI Live Labs (Pro ₹199/mo) →
             </Link>
             <Link
               href="/?login=required"

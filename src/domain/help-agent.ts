@@ -605,11 +605,11 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     phrases: ["mock interview", "interview prep", "interview questions"],
     keywords: ["interview", "mock", "hr", "viva"],
     boostPaths: ["/workspace", "/playground"],
-    title: "Mock Interview & 120 Interview Coding Qs",
+    title: "Mock Interview & 360 Coding Arena Challenges",
     steps: [
       "1. In Workspace, open the 'Mock Interview' tab to practice role-specific behavioral and architecture answers.",
-      "2. In Coding Playground, switch 'Practice Workspace' to 'Coding Qs · Interview Bank' for 120 auto-tested Java, Python & SQL questions.",
-      "3. Both unlock with RoleLoop Pro (₹199/mo) or a Campus license.",
+      "2. Open Coding Arena (/challenges) to solve 360 real-time Python, Java & SQL problems (120 per language) with hidden test cases.",
+      "3. Both unlock completely with RoleLoop Pro (from ₹199/mo) or a Campus license.",
     ],
     actions: [
       { label: "Open Coding Playground", href: "/playground" },
@@ -637,7 +637,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "AI & Agentic AI Academy (Basics to Multi-Agent)",
     steps: [
       "1. Open AI & Agentic AI from More Company Tools in the left sidebar.",
-      "2. Watch Module 1 (4 Free lessons: how AI reads tokens, context windows & hallucinations) or explore all 20 animated lessons covering Prompts, RAG, Tool Calling & Multi-Agent workflows.",
+      "2. Watch Module 1 (4 Free lessons: how AI reads tokens, context windows & hallucinations) or explore all 40 animated lessons covering Prompts, RAG, Tool Calling & Multi-Agent workflows.",
       "3. Switch to the Interactive AI Labs tab to test Hybrid RAG, Prompt Injection Shield, and Tool-Calling dispatchers live.",
     ],
     actions: [
@@ -666,11 +666,11 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     phrases: ["coding exam", "40 exams", "120 questions", "auto-graded"],
     keywords: ["exam", "40", "120", "question", "oa", "challenge"],
     boostPaths: ["/playground"],
-    title: "40 Auto-Graded Exams & 120 Interview Qs",
+    title: "40 Auto-Graded Exams & 360 Coding Challenges",
     steps: [
-      "1. In Coding Playground, change the 'Practice Workspace' dropdown at top left to 'Coding Exam' or 'Coding Qs · Interview Bank'.",
-      "2. Free Starter lets you browse all 40 exams & 120 questions.",
-      "3. Upgrade to RoleLoop Pro (₹199/mo) to run hidden test cases and save verified exam scores to your portfolio.",
+      "1. In Coding Playground, switch 'Practice Workspace' to 'Coding Exam' for 40 Auto-Graded timed exams.",
+      "2. Open Coding Arena (/challenges) for 360 Basic-to-Pro coding problems across Python, Java, and SQL.",
+      "3. Upgrade to RoleLoop Pro (₹199/mo, ₹499/3mo, or ₹999/yr) to unlock all exams and challenges and save verified scores to your portfolio.",
     ],
     actions: [
       { label: "Browse Exams & Qs", href: "/playground" },
@@ -696,8 +696,8 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     keywords: ["price", "pro", "free", "lock", "trial", "5-day", "razorpay", "billing", "199"],
     title: "What Is Free vs RoleLoop Pro (₹199/mo)?",
     steps: [
-      "• FREE (5-Day Starter): Project #1 (Days 1–5), Visual Track 1 (57 SQL lessons), and all 5 Coding Playground consoles.",
-      "• PRO (₹199/mo): All 100 real projects, all 14 IT roles, all 12 Visual Tracks (414 lessons), 40 Coding Exams, 120 Interview Qs, Company Tools, and your live Verified Portfolio.",
+      "• FREE (5-Day Starter): Project #1 (Days 1–5), Visual Track 1 (57 SQL lessons), 4 AI lessons + AI-101 Lab, 15 Easy Coding Arena problems, and all 5 Coding Playground consoles.",
+      "• PRO (₹199/mo · ₹499/3mo · ₹999/yr): All 125 real projects & AI live labs, all 14 IT roles, 454 visual lessons, 40 Coding Exams, 360 Coding Arena Qs, Company Tools, and your live Verified Portfolio.",
       "• Tap 'Switch to Pro' in the top bar anytime to pay safely via Razorpay (UPI/Card).",
     ],
     actions: [{ label: "View Plans & Upgrade", action: "open_pricing" }],
@@ -855,7 +855,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     steps: [
       "1. Visual Learning Hub (/learn): Understand SQL, Java, Python, Algorithms & System Design with animated step-by-step diagrams first.",
       "2. Real Role Workspace (/workspace): Pick a live project & a real IT role (Backend, Frontend, QA, DevOps, BA, Data, AppSec, SRE) and ship daily 15-minute engineering tickets with AI teammates & CI checks.",
-      "3. Browser IDE & Placement Prep (/playground & /qualifier): Practice Java, Python, JS/TS, SQL & HTML in-browser, solve 120 interview questions, take 10 MNC Qualifier Mock Tests, and export a Verified Portfolio with ATS Resume Bullets.",
+      "3. Browser IDE & Placement Prep (/challenges, /playground & /qualifier): Practice Java, Python, JS/TS, SQL & HTML in-browser, solve 360 coding problems, take 10 MNC Qualifier Mock Tests, and export a Verified Portfolio with ATS Resume Bullets.",
     ],
     followUps: [
       "How do I start Day 1?",

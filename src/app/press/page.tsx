@@ -15,8 +15,8 @@ const FACT_SHEET = [
   { label: "Platform Name", value: "RoleLoop" },
   { label: "Domain", value: "https://www.roleloop.in" },
   { label: "Category", value: "Interactive Engineering Workplace Simulator & Career Readiness Platform" },
-  { label: "Core Curriculum", value: "100 Projects · 500 Sprints · 14 IT Team Roles" },
-  { label: "Learning & Prep", value: "414 Visual Lessons · 12 Tracks · 120 Coding Qs · 40 Timed Exams" },
+  { label: "Core Curriculum", value: "125 Projects (100 Core + 25 AI Labs) · 14 IT Team Roles" },
+  { label: "Learning & Prep", value: "454 Visual Lessons · 360 Coding Arena Qs · 40 Timed Exams · 10 Qualifier Mocks" },
   { label: "Media Contact", value: "support@roleloop.in" },
 ];
 

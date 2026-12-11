@@ -7,6 +7,7 @@ import {
 
 export async function POST(request: Request) {
   const parsed = await parseBoundedJson<{
+    planId?: string;
     amount?: number;
     currency?: string;
     receipt?: string;

@@ -1477,6 +1477,64 @@ function LobbyPageContent() {
           </div>
         </div>
 
+        {/* Tier 1.5: Guided Next Recommended Step Strip */}
+        {(() => {
+          const nextStepCta = needsProjectSelection
+            ? {
+                badge: "NEXT STEP · DAY 1",
+                title: "Choose Project #1 (ShopFast Commerce) to unlock your live sprint",
+                href: "/workspace",
+                cta: "Pick Project #1 →",
+              }
+            : needsRoleSelection
+              ? {
+                  badge: "NEXT STEP · CHOOSE ROLE",
+                  title: "Select your starting engineering seat to open Day 1",
+                  href: "/workspace",
+                  cta: "Choose Role →",
+                }
+              : lobbyStats?.todayDone
+                ? {
+                    badge: `DAY ${lobbyStats.currentCalendarDay} SHIPPED ✓`,
+                    title: "Daily task complete! Sharpen skills in Coding Arena or AI & Agentic AI",
+                    href: "/challenges",
+                    cta: "Solve Next Challenge →",
+                  }
+                : {
+                    badge: `NEXT STEP · PROJECT #${lobbyStats?.projectNumber ?? 1} · DAY ${lobbyStats?.currentCalendarDay ?? 1}`,
+                    title: lobbyStats?.todayTitle || "Complete today's 15-minute engineering sprint task",
+                    href: "/workspace",
+                    cta: "Continue Sprint →",
+                  };
+          const daysDone = lobbyStats?.completedCount ?? 0;
+          const totalDays = lobbyStats?.totalWorkingDays ?? 5;
+          const rolesDone = lobbyStats?.rolesCoveredCount ?? 1;
+          return (
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Mark color="acid" className="!text-[10px]">
+                    {nextStepCta.badge}
+                  </Mark>
+                  <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
+                    Readiness: {daysDone}/{totalDays} days · {rolesDone}/14 roles
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)] truncate">
+                  {nextStepCta.title}
+                </p>
+              </div>
+              <Link
+                href={nextStepCta.href}
+                prefetch={false}
+                className="btn btn-primary press !h-9 px-3.5 text-xs shrink-0 w-full sm:w-auto justify-center"
+              >
+                {nextStepCta.cta}
+              </Link>
+            </div>
+          );
+        })()}
+
         {/* Tier 2: Highlighted Numbered 3-Step Getting Started Bar */}
         <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--blue)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1523,7 +1581,7 @@ function LobbyPageContent() {
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--blue)] animate-pulse shrink-0" />
                 </p>
                 <p className="text-[11px] font-semibold text-[var(--ink-2)] truncate">
-                  {lobbyProLocked ? "57 SQL visuals free · 3 mins" : "414 interactive visuals · 3 mins"}
+                  {lobbyProLocked ? "57 SQL visuals free · 3 mins" : "454 interactive visuals · 3 mins"}
                 </p>
               </div>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />

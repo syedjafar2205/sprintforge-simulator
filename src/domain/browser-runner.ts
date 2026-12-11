@@ -441,14 +441,17 @@ export function prepareJavaForSandbox(code: string): { ok: true; js: string } | 
       "let $1 ="
     )
     .replace(
-      /\b(?:final\s+)?(?:int|long|double|float|String|boolean|char|var|List<[^>]+>|Map<[^>]+>|Set<[^>]+>|ArrayList<[^>]*>|HashMap<[^>]*>|HashSet<[^>]*>|Stack<[^>]*>|Queue<[^>]*>)\s+(\w+)\s*([=;])/g,
+      /\b(?:final\s+)?(?:int|long|double|float|String|StringBuilder|boolean|char|var|List<[^>]+>|Map<[^>]+>|Set<[^>]+>|Deque<[^>]+>|ArrayList<[^>]*>|HashMap<[^>]*>|HashSet<[^>]*>|Stack<[^>]*>|Queue<[^>]*>|ArrayDeque<[^>]*>|LinkedList<[^>]*>|PriorityQueue<[^>]*>)\s+(\w+)\s*([=;])/g,
       "let $1 $2"
     )
-    // Collection constructors & common Java stdlib bridges
+    // Collection & builder constructors + common Java stdlib bridges
     .replace(/new\s+ArrayList(?:<[^>]*>)?\s*\(\s*\)/g, "new ArrayList()")
     .replace(/new\s+HashMap(?:<[^>]*>)?\s*\(\s*\)/g, "new HashMap()")
     .replace(/new\s+HashSet(?:<[^>]*>)?\s*\(\s*\)/g, "new HashSet()")
     .replace(/new\s+Stack(?:<[^>]*>)?\s*\(\s*\)/g, "new Stack()")
+    .replace(/new\s+(?:ArrayDeque|LinkedList)(?:<[^>]*>)?\s*\(\s*\)/g, "new ArrayDeque()")
+    .replace(/new\s+PriorityQueue(?:<[^>]*>)?\s*\(([^)]*)\)/g, "new PriorityQueue($1)")
+    .replace(/new\s+StringBuilder\s*\(([^)]*)\)/g, "new StringBuilder($1)")
     .replace(/\.length\(\)/g, ".length")
     .replace(/\.toCharArray\(\)/g, '.split("")')
     .replace(/\.charAt\(/g, ".charAt(")
@@ -519,6 +522,63 @@ export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserR
           },
           toString: (arr) => JSON.stringify(arr),
           fill: (arr, val) => arr.fill(val),
+          asList: (...items) => new ArrayList(...items),
+        };
+        class StringBuilder {
+          constructor(init = "") { this._s = String(init ?? ""); }
+          append(v) { this._s += String(v); return this; }
+          reverse() { this._s = this._s.split("").reverse().join(""); return this; }
+          charAt(i) { return this._s.charAt(i); }
+          setCharAt(i, c) { this._s = this._s.slice(0, i) + String(c) + this._s.slice(i + 1); }
+          deleteCharAt(i) { this._s = this._s.slice(0, i) + this._s.slice(i + 1); return this; }
+          toString() { return this._s; }
+          get length() { return this._s.length; }
+        }
+        class ArrayDeque extends Array {
+          offer(v) { this.push(v); return true; }
+          add(v) { this.push(v); return true; }
+          addLast(v) { this.push(v); }
+          addFirst(v) { this.unshift(v); }
+          offerFirst(v) { this.unshift(v); return true; }
+          poll() { return this.shift(); }
+          pollFirst() { return this.shift(); }
+          removeFirst() { return this.shift(); }
+          pollLast() { return super.pop(); }
+          removeLast() { return super.pop(); }
+          peek() { return this[0]; }
+          peekFirst() { return this[0]; }
+          peekLast() { return this[this.length - 1]; }
+          push(v) { this.unshift(v); }
+          pop() { return this.shift(); }
+          isEmpty() { return this.length === 0; }
+          size() { return this.length; }
+        }
+        class PriorityQueue {
+          constructor(cmp) {
+            this._items = [];
+            this._cmp = typeof cmp === "function" ? cmp : (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+          }
+          offer(v) { this._items.push(v); this._items.sort(this._cmp); return true; }
+          add(v) { return this.offer(v); }
+          poll() { return this._items.shift(); }
+          peek() { return this._items[0]; }
+          isEmpty() { return this._items.length === 0; }
+          size() { return this._items.length; }
+        }
+        const Collections = {
+          sort: (list, cmp) => Array.isArray(list) ? list.sort(cmp || ((a, b) => a - b)) : list,
+          reverse: (list) => Array.isArray(list) ? list.reverse() : list,
+          max: (list) => Math.max(...list),
+          min: (list) => Math.min(...list),
+          swap: (list, i, j) => { const t = list[i]; list[i] = list[j]; list[j] = t; },
+        };
+        const Character = {
+          isDigit: (c) => /^\\d$/.test(String(c)),
+          isLetter: (c) => /^[A-Za-z]$/.test(String(c)),
+          isLetterOrDigit: (c) => /^[A-Za-z0-9]$/.test(String(c)),
+          isWhitespace: (c) => /^\\s$/.test(String(c)),
+          toLowerCase: (c) => String(c).toLowerCase(),
+          toUpperCase: (c) => String(c).toUpperCase(),
         };
         class ArrayList extends Array {
           add(v) { this.push(v); return true; }
@@ -560,10 +620,15 @@ export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserR
         try {
           const fn = new Function(
             "System", "Arrays", "ArrayList", "Stack", "HashMap", "HashSet", "Integer", "Double", "Scanner",
+            "StringBuilder", "ArrayDeque", "PriorityQueue", "Collections", "Character",
             "nums", "arr", "target",
             code + "\\n; if (typeof main === 'function') { const __res = main([]); if (__res !== undefined) System.out.println('Returned: ' + JSON.stringify(__res)); }"
           );
-          const __top = fn(System, Arrays, ArrayList, Stack, HashMap, HashSet, Integer, Double, Scanner, nums, arr, target);
+          const __top = fn(
+            System, Arrays, ArrayList, Stack, HashMap, HashSet, Integer, Double, Scanner,
+            StringBuilder, ArrayDeque, PriorityQueue, Collections, Character,
+            nums, arr, target
+          );
           if (__top !== undefined) System.out.println("Returned: " + JSON.stringify(__top));
           flushLine();
           const durationMs = Math.max(1, Math.round(performance.now() - startTime));

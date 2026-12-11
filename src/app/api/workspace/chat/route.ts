@@ -7,6 +7,7 @@ import {
 } from "../../../../domain/security";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
+import { callConfiguredLlm } from "../../../../lib/llm-client";
 import {
   ensurePostgresSeededOnce,
   flushPendingPgWrites,
@@ -116,28 +117,62 @@ export async function POST(request: Request) {
     const shouldBotReply =
       Boolean(body.autoReplyType) || body.includeBotReply !== false;
     let replyMsg = null;
+    let replyMode: "llm" | "builtin" = "builtin";
     if (shouldBotReply) {
-      const botReplies = buildAiTeamChatReplies({
-        text,
-        autoReplyType: body.autoReplyType,
-        projectName: ws.projectTrack.name,
-        roleName: ws.roleDef.name,
-        taskTitle: sanitizeText(
-          body.taskTitle ?? ws.dailyState.todayTask?.title ?? ws.projectTrack.name,
-          120
-        ),
-        calendarDay: ws.dailyState.currentCalendarDay,
-      });
-      for (const r of botReplies) {
-        replyMsg = postSquadMessage({
-          channelKey: channel,
-          userId: r.userId,
-          senderName: r.senderName,
-          roleBadge: r.roleBadge,
-          badgeColor: r.badgeColor,
-          text: r.text,
-          isAutoReply: true,
+      const taskTitle = sanitizeText(
+        body.taskTitle ?? ws.dailyState.todayTask?.title ?? ws.projectTrack.name,
+        120
+      );
+      let usedLlm = false;
+      if (!body.autoReplyType) {
+        const aiText = await callConfiguredLlm({
+          systemPrompt:
+            "You are Arjun, a pragmatic Senior Tech Lead inside a simulated IT sprint squad room. Reply concisely in 2-3 practical sentences with concrete implementation or debugging guidance tied to the student's active project and task.",
+          userPrompt: [
+            `Project: ${ws.projectTrack.name}`,
+            `Student Role: ${ws.roleDef.name}`,
+            `Sprint Calendar Day: ${ws.dailyState.currentCalendarDay}`,
+            `Active Task: ${taskTitle}`,
+            `Student Message: ${text}`,
+          ].join("\n"),
+          timeoutMs: 4500,
+          maxTokens: 220,
+          temperature: 0.4,
         });
+        if (aiText) {
+          usedLlm = true;
+          replyMode = "llm";
+          replyMsg = postSquadMessage({
+            channelKey: channel,
+            userId: "ai-tech-lead",
+            senderName: "Arjun · Senior Tech Lead (AI)",
+            roleBadge: "Tech Lead",
+            badgeColor: "blue",
+            text: sanitizeText(aiText, 900),
+            isAutoReply: true,
+          });
+        }
+      }
+      if (!usedLlm) {
+        const botReplies = buildAiTeamChatReplies({
+          text,
+          autoReplyType: body.autoReplyType,
+          projectName: ws.projectTrack.name,
+          roleName: ws.roleDef.name,
+          taskTitle,
+          calendarDay: ws.dailyState.currentCalendarDay,
+        });
+        for (const r of botReplies) {
+          replyMsg = postSquadMessage({
+            channelKey: channel,
+            userId: r.userId,
+            senderName: r.senderName,
+            roleBadge: r.roleBadge,
+            badgeColor: r.badgeColor,
+            text: r.text,
+            isAutoReply: true,
+          });
+        }
       }
     }
 
@@ -145,6 +180,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       userMessage: userMsg,
       replyMessage: replyMsg,
+      replyMode,
       messages: listSquadMessages(channel),
     });
   } catch (err) {

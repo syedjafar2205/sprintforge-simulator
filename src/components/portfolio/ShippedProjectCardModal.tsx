@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Award, Check, Copy, Download, Sparkles, X } from "lucide-react";
+import { Award, Check, Copy, Download, Share2, Sparkles, X } from "lucide-react";
+import { buildLinkedInShareUrl } from "../../domain/portfolio-share";
 import { Button, Mark } from "../roleloop/ui";
 
 interface ShippedProjectCardModalProps {
@@ -129,6 +130,19 @@ export function ShippedProjectCardModal({
             <Download className="h-3.5 w-3.5" />
             Download Badge (.SVG)
           </Button>
+          <a
+            href={buildLinkedInShareUrl({
+              username: githubUsername,
+              studentName,
+              projectTitle: projectName,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn press flex-1 justify-center text-xs bg-[var(--acid)] text-[#111]"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Share on LinkedIn
+          </a>
           <Link
             href={`/portfolio/${githubUsername}`}
             className="btn press flex-1 justify-center text-xs"
@@ -159,7 +173,7 @@ export function ShippedProjectCardModal({
               <div className="flex flex-wrap gap-1.5 font-mono text-[10px] font-bold">
                 <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">UPI Locks</span>
                 <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">SQL Audit</span>
-                <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">Projects 2–100</span>
+                <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">Projects 2–125</span>
               </div>
               <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 text-xs shrink-0">
                 Start Project #{projectNumber + 1} on Pro (₹199/mo) →

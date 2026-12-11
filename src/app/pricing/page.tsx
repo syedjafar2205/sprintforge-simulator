@@ -160,14 +160,26 @@ export default function PricingPage() {
         }}
       />
 
-      <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-2)]">
-        <span>
-          <strong className="text-[var(--ink)]">Starter:</strong> 5 days free inside Project 1 (no card required).{" "}
-          <strong className="text-[var(--ink)]">Pro (₹199/mo):</strong> 100 projects, 14 roles, 414 visuals &amp; verified portfolio.
-        </span>
-        <Link href="/?portal=institute" className="font-bold underline text-[var(--accent)] min-w-0 max-w-full whitespace-normal">
-          Onboarding a College Batch (100–2,000+ students)? Institute Portal &rarr;
-        </Link>
+      <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--ink-2)] shadow-[var(--sh-sm)]">
+        <div className="space-y-1">
+          <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+            For Colleges &amp; Placement Cells (B2B Bulk Licensing)
+          </p>
+          <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
+            Onboarding 100–3,000+ students? Launch a tracked Campus Batch + Recruiter Shortlist.
+          </p>
+          <p className="text-[11px]">
+            Includes instant student code onboarding, Cohort Progress Tracker, and live ATS Recruiter Shortlist links.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link href="/recruiter/VIT-2026" className="btn press !h-9 px-3 text-xs bg-[var(--surface)]">
+            View Recruiter Shortlist Demo
+          </Link>
+          <Link href="/?portal=institute" className="btn btn-primary press !h-9 px-3.5 text-xs">
+            Apply for Campus Pilot &rarr;
+          </Link>
+        </div>
       </div>
     </div>
   );

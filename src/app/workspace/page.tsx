@@ -200,6 +200,9 @@ function StrictRoleDailyWorkspaceContent() {
   const searchParams = useSearchParams();
   const { triggerScreenLoad } = useScreenTransition();
   const tabParam = searchParams.get("tab");
+  const projectParamRaw = searchParams.get("project");
+  const requestedProjectNum = projectParamRaw ? Number(projectParamRaw) : NaN;
+  const didApplyProjectParamRef = useRef(false);
   const initialTab =
     tabParam === "roadmap" ||
     tabParam === "standups" ||
@@ -469,6 +472,25 @@ function StrictRoleDailyWorkspaceContent() {
     }
     void loadWorkspace();
   }, [loadWorkspace, syncRepoFromWorkspace]);
+
+  useEffect(() => {
+    if (didApplyProjectParamRef.current) return;
+    if (!data) return;
+    if (!Number.isInteger(requestedProjectNum) || requestedProjectNum < 1 || requestedProjectNum > 125) {
+      return;
+    }
+    didApplyProjectParamRef.current = true;
+    const planOk = (data.planStatus ?? getUserPlanStatus(data.user)).canAccessAllProjects;
+    if (requestedProjectNum > 1 && !planOk) {
+      router.replace("/pricing?upgrade=pro");
+      return;
+    }
+    if (data.progress.projectNumber !== requestedProjectNum || data.user.projectSelected === false) {
+      void handleSelectProject(requestedProjectNum);
+    } else {
+      router.replace("/workspace", { scroll: false });
+    }
+  });
 
   if (loadError) {
     return (
@@ -1512,8 +1534,8 @@ function StrictRoleDailyWorkspaceContent() {
             </h2>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
               Your Free Starter plan unlocks Project 1 Daily Work (Days 1–5) and the Browser IDE.
-              Upgrade to RoleLoop Pro (₹199/mo) for full squad standups, peer PR reviews, mock interviews,
-              all 100 projects, 414 visual lessons, and company tools.
+              Upgrade to RoleLoop Pro (from ₹199/mo) for full squad standups, peer PR reviews, mock interviews,
+              all 125 projects &amp; AI labs, 454 visual lessons, and company tools.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link href="/pricing?upgrade=pro" className="btn btn-primary press">

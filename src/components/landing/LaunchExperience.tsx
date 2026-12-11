@@ -48,7 +48,7 @@ const TRACK_PREVIEWS = [
     summary:
       "Learn Java control flow, OOP, and algorithms with animated step-by-step diagrams, then run Java 17 code and backend tasks in the browser.",
     projectExample: "ShopFast Commerce: Flash-Sale Overbooking & Coupon Guard",
-    skills: ["99 Java Visual Lessons", "50 Java Interview Qs", "Browser Java 17 Runner", "Timed Backend Exams"],
+    skills: ["99 Java Visual Lessons", "120 Java Coding Arena Qs", "Browser Java Runner", "Timed Backend Exams"],
   },
   {
     id: "python",
@@ -57,7 +57,7 @@ const TRACK_PREVIEWS = [
     summary:
       "Master Python fundamentals and ML/LLM tracks visually, run Python inside WebAssembly, and test 25 real-time AI Live Labs in your browser.",
     projectExample: "AI Live #1 & #2: Hybrid RAG Search & Prompt Injection Firewall",
-    skills: ["98 Python Visual Lessons", "50 Python Interview Qs", "In-Browser Python WASM", "25 AI Live Labs (Pro)"],
+    skills: ["98 Python Visual Lessons", "120 Python Coding Arena Qs", "In-Browser Python WASM", "25 AI Live Labs (Pro)"],
   },
   {
     id: "sql",
@@ -66,7 +66,7 @@ const TRACK_PREVIEWS = [
     summary:
       "Watch database rows filter, join, group, and update live in SQL Visual Lessons (Track 1 Free!), then practice real SQL queries in the playground.",
     projectExample: "UPI PulseGuard: Failed Payment & Double-Debit Ledger",
-    skills: ["57 SQL Visual Lessons (Free!)", "20 SQL Interview Drills", "Live Browser SQL Studio", "Joins & Aggregations"],
+    skills: ["57 SQL Visual Lessons (Free!)", "120 SQL Coding Arena Qs", "Live Browser SQL Studio", "Joins & Aggregations"],
   },
   {
     id: "frontend",
@@ -880,15 +880,31 @@ export function LaunchExperience({
                     Start with Project #1 free (Days 1–5 · 15–20 mins/day), then explore all 100 core engineering projects plus 25 Real-Time Zero-Cost AI Live Labs (RAG, Agents, Prompt Security, DPDP Privacy &amp; Evals).
                   </p>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {["ShopFast Commerce", "UPI PulseGuard", "AI Live #1 · RAG", "AI Live #2 · Shield"].map((proj) => (
-                    <div
-                      key={proj}
-                      className="rounded-[var(--r)] border border-white/20 bg-white/5 px-3 py-2 text-xs font-bold text-[var(--yellow)]"
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {["ShopFast Commerce", "UPI PulseGuard", "AI Live #1 · RAG", "AI Live #2 · Shield"].map((proj) => (
+                      <div
+                        key={proj}
+                        className="rounded-[var(--r)] border border-white/20 bg-white/5 px-3 py-2 text-xs font-bold text-[var(--yellow)]"
+                      >
+                        {proj}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <Link
+                      href="/portfolio/priya_strict"
+                      className="btn press bg-[var(--yellow)] text-[#111] !h-10 px-4 text-xs sm:text-sm font-extrabold"
                     >
-                      {proj}
-                    </div>
-                  ))}
+                      View Verified Student Portfolio &rarr;
+                    </Link>
+                    <Link
+                      href="/projects"
+                      className="btn press bg-white/10 text-white border border-white/25 hover:bg-white/15 !h-10 px-4 text-xs sm:text-sm font-extrabold"
+                    >
+                      Browse All 125 Projects
+                    </Link>
+                  </div>
                 </div>
               </div>
 

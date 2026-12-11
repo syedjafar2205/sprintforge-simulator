@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildUiPreviewSrcdoc,
+  prepareJavaForSandbox,
   stripLightweightTypeScript,
 } from "../../src/domain/browser-runner";
 import {
@@ -56,5 +57,33 @@ describe("Zero-Install Browser Coding Runners & Starters", () => {
       `export function Card({ stock }: { stock: number }) { if (stock <= 0) return <span>Out of Stock</span>; }`
     );
     expect(tsxPreview).toContain("Test Stock = 0");
+  });
+
+  it("prepares Java stdlib constructs (StringBuilder, ArrayDeque, PriorityQueue, Collections, Character) cleanly", () => {
+    const javaCode = `
+      import java.util.*;
+      public class Solution {
+        public static void main(String[] args) {
+          StringBuilder sb = new StringBuilder("abc");
+          ArrayDeque<Integer> q = new ArrayDeque<>();
+          PriorityQueue<Integer> pq = new PriorityQueue<>();
+          ArrayList<Integer> numsList = new ArrayList<>();
+          numsList.add(3);
+          numsList.add(1);
+          Collections.sort(numsList);
+          boolean ok = Character.isDigit('5');
+          System.out.println(sb.toString() + ok + q.isEmpty() + pq.isEmpty());
+        }
+      }
+    `;
+    const prep = prepareJavaForSandbox(javaCode);
+    expect(prep.ok).toBe(true);
+    if (prep.ok) {
+      expect(prep.js).toContain("new StringBuilder(\"abc\")");
+      expect(prep.js).toContain("new ArrayDeque()");
+      expect(prep.js).toContain("new PriorityQueue()");
+      expect(prep.js).toContain("Collections.sort");
+      expect(prep.js).toContain("Character.isDigit");
+    }
   });
 });

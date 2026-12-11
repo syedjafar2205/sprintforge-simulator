@@ -468,7 +468,7 @@ export function AiAcademyView({
                   {proj.techStack.slice(0, 3).join(" · ")}
                 </span>
                 <Link
-                  href={proUnlocked ? `/workspace` : "/pricing?upgrade=pro"}
+                  href={proUnlocked ? `/workspace?project=${proj.projectNumber}` : "/pricing?upgrade=pro"}
                   className="btn press !h-8 px-3 text-xs shrink-0"
                 >
                   {proUnlocked ? "Build in Workspace →" : "🔒 Pro Project"}

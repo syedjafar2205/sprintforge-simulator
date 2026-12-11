@@ -7,6 +7,7 @@ import {
   type HelpUserContext,
 } from "../../../domain/help-agent";
 import { parseBoundedJson, readVerifiedSessionFromRequest } from "../../../domain/security";
+import { callConfiguredLlm } from "../../../lib/llm-client";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -24,7 +25,7 @@ Real RoleLoop facts (NEVER invent fake features):
 - What RoleLoop is & how it helps students: RoleLoop is an interactive IT company sprint simulator & visual learning platform that helps students become placement-ready by combining Visual Learning Hub (/learn), live 14-role IT company projects with AI teammates (/workspace), an in-browser 5-language IDE & coding/aptitude prep (/playground & /qualifier), and a Verified Portfolio with ATS Resume Bullets.
 - Sidebar core steps: Lobby (/), Visual Learning Hub (/learn), AI & Agentic AI (/ai-academy), Coding Arena (/challenges), Coding Playground (/playground), My Role Workspace (/workspace), Verified Portfolio (/portfolio/...), plus More Company Tools (Team Workflow /flow, 125 Real Projects /workspace?tab=roadmap, Company Tools /tools, Qualifier Test /qualifier, Plan & Billing /pricing).
 - Free 5-Day Starter includes Project #1 (ShopFast Commerce, Days 1-5), Track 1 SQL Visual Lessons (57 lessons, free), and 5 Browser IDE Consoles (Java, Python, JS/TS, SQL, HTML with 5-line starters).
-- Pro Plan is ₹199/mo (Razorpay): unlocks Tracks 2-12 (414 visual lessons total), 40 AI Academy lessons & 25 AI Live Labs, Projects 2-125, all 14 IT team roles, 10 Qualifier Mocks (300 Qs), 40 Auto-Graded Exams, 360 Coding Arena Qs, Standup, Squad Chat, Mock Interview, Company Tools, and Verified Portfolio ATS Score.`;
+- Pro Plan is ₹199/mo, ₹499/3mo, or ₹999/yr (Razorpay): unlocks Tracks 2-12 (454 visual lessons total including AI Academy & Agentic AI), 25 AI Live Labs, Projects 2-125, all 14 IT team roles, 10 Qualifier Mocks (300 Qs), 40 Auto-Graded Exams, 360 Coding Arena Qs, Standup, Squad Chat, Mock Interview, Company Tools, and Verified Portfolio ATS Score.`;
 
 function buildActionsForRoute(route?: string): HelpActionLink[] | undefined {
   if (!route) return undefined;
@@ -56,10 +57,6 @@ async function queryExternalLlm(
   ctx?: HelpUserContext,
   history?: Array<{ question?: string; title?: string }>
 ): Promise<HelpReply | null> {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!geminiKey && !groqKey && !openaiKey) return null;
 
   const userPrompt = [
     `Current page: ${pathname}`,
@@ -79,68 +76,16 @@ async function queryExternalLlm(
     .join("\n");
 
   try {
-    let rawJsonText = "";
-    if (geminiKey) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-          geminiKey
-        )}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(8500),
-          body: JSON.stringify({
-            contents: [
-              {
-                role: "user",
-                parts: [{ text: `${SYSTEM_PROMPT}\n\n${userPrompt}` }],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.45,
-              maxOutputTokens: 750,
-              responseMimeType: "application/json",
-            },
-          }),
-        }
-      );
-      if (!res.ok) return null;
-      const json = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      rawJsonText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-    } else if (groqKey || openaiKey) {
-      const endpoint = groqKey
-        ? "https://api.groq.com/openai/v1/chat/completions"
-        : "https://api.openai.com/v1/chat/completions";
-      const apiKey = groqKey || openaiKey!;
-      const model = groqKey ? "llama-3.3-70b-versatile" : "gpt-4o-mini";
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        signal: AbortSignal.timeout(8500),
-        body: JSON.stringify({
-          model,
-          temperature: 0.45,
-          max_tokens: 750,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: userPrompt },
-          ],
-        }),
-      });
-      if (!res.ok) return null;
-      const json = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      rawJsonText = json.choices?.[0]?.message?.content ?? "";
-    }
+    const rawJsonText = await callConfiguredLlm({
+      systemPrompt: SYSTEM_PROMPT,
+      userPrompt,
+      timeoutMs: 8500,
+      maxTokens: 750,
+      temperature: 0.45,
+      jsonMode: true,
+    });
 
-    if (!rawJsonText.trim()) return null;
+    if (!rawJsonText) return null;
     const parsed = JSON.parse(rawJsonText) as {
       title?: string;
       answer?: string;

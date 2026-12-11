@@ -161,7 +161,7 @@ export const PLAYGROUND_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "1 · Mode & Language",
     title: "Choose Consoles, Exams or Qs",
     description:
-      "Switch between free Browser Code Consoles (Java, Python, JS/TS, SQL, HTML), 40 Auto-Graded Coding Exams, or 120 Interview Coding Questions.",
+      "Switch between free Browser Code Consoles (Java, Python, JS/TS, SQL, HTML) and 40 Auto-Graded Coding Exams (or jump to Coding Arena for 360 challenges).",
   },
   {
     id: "pg-starters",

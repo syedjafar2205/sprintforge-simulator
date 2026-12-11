@@ -158,7 +158,17 @@ export default async function PortfolioPage({
               <div className="shrink-0">
                 <PortfolioActions
                   username={portfolio.user.githubUsername}
+                  studentName={portfolio.user.name}
+                  projectTitle={projectSpec?.name}
+                  atsScore={portfolio.atsScore.totalPoints}
+                  verificationHash={portfolio.verificationHash}
                   resumeBullets={resumeBullets}
+                  deliverables={portfolio.dailyDeliverables.map((d) => ({
+                    day: d.calendarDay,
+                    roleName: d.roleName,
+                    taskTitle: d.title,
+                    notes: d.starSummary ?? undefined,
+                  }))}
                 />
               </div>
             </div>

@@ -13,6 +13,8 @@ import {
   PRICING_PLANS,
   getStudentSessionPlanClaim,
   getUserPlanStatus,
+  resolveProDurationDaysFromAmountPaise,
+  resolveProPlanOption,
 } from "../domain/plans";
 import {
   DEFAULT_SESSION_TTL_MS,
@@ -105,6 +107,7 @@ export async function resolveAuthenticatedStudent(request: Request): Promise<
 export async function handleCreateOrderRequest(
   request: Request,
   body: {
+    planId?: string;
     amount?: number;
     currency?: string;
     receipt?: string;
@@ -137,7 +140,8 @@ export async function handleCreateOrderRequest(
     );
   }
 
-  const requiredProPaise = PRICING_PLANS.pro.priceInr * 100;
+  const selectedPlan = resolveProPlanOption(body.planId);
+  const requiredProPaise = selectedPlan.priceInr * 100;
   const requestedAmount =
     body.amount !== undefined ? Number(body.amount) : requiredProPaise;
   if (
@@ -146,7 +150,9 @@ export async function handleCreateOrderRequest(
     requestedAmount !== requiredProPaise
   ) {
     return NextResponse.json(
-      { error: `Invalid order amount. RoleLoop Pro requires exact payment of ₹${PRICING_PLANS.pro.priceInr}.` },
+      {
+        error: `Invalid order amount. ${selectedPlan.name} requires exact payment of ₹${selectedPlan.priceInr}.`,
+      },
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
@@ -173,7 +179,7 @@ export async function handleCreateOrderRequest(
       notes: {
         userId: student.id,
         email: student.email,
-        plan: "pro_monthly",
+        plan: selectedPlan.id,
       },
     });
     if (process.env.DATABASE_URL && !process.env.VITEST) {
@@ -300,6 +306,7 @@ export async function handleVerifyPaymentRequest(
     }
   }
 
+  const durationDays = resolveProDurationDaysFromAmountPaise(recordedAmount);
   let upgraded: User;
   try {
     upgraded = activateStudentProSubscription({
@@ -307,6 +314,7 @@ export async function handleVerifyPaymentRequest(
       email: student.email,
       razorpayOrderId: orderId,
       razorpayPaymentId: paymentId,
+      durationDays,
     });
   } catch (err) {
     const message =

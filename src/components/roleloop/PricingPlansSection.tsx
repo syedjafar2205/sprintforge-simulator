@@ -4,7 +4,9 @@ import React, { useState } from "react";
 import { CheckCircle2, CreditCard, Lock, Sparkles, XCircle, Zap } from "lucide-react";
 import {
   PRICING_PLANS,
+  PRO_PLAN_OPTIONS,
   getUserPlanStatus,
+  type ProPlanOptionId,
   type UserPlanStatus,
 } from "../../domain/plans";
 import type { User } from "../../domain/types";
@@ -68,9 +70,11 @@ export function PricingPlansSection({
 
   const [trialBusy, setTrialBusy] = useState(false);
   const [proBusy, setProBusy] = useState(false);
+  const [selectedProPlanId, setSelectedProPlanId] = useState<ProPlanOptionId>("pro_monthly");
   const [campusEventCode, setCampusEventCode] = useState("");
   const [showCampusCodeInput, setShowCampusCodeInput] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const activeProOption = PRO_PLAN_OPTIONS[selectedProPlanId];
 
   const isSignedInStudent = Boolean(currentUser && currentUser.userType === "student");
   const isProActive = Boolean(
@@ -186,7 +190,8 @@ export function PricingPlansSection({
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify({
-          amount: PRICING_PLANS.pro.priceInr * 100,
+          planId: activeProOption.id,
+          amount: activeProOption.priceInr * 100,
           currency: "INR",
         }),
       });
@@ -227,10 +232,10 @@ export function PricingPlansSection({
 
       const razorpay = new window.Razorpay({
         key: resolvedKeyId,
-        amount: orderJson.amount ?? orderJson.amountPaise ?? PRICING_PLANS.pro.priceInr * 100,
+        amount: orderJson.amount ?? orderJson.amountPaise ?? activeProOption.priceInr * 100,
         currency: orderJson.currency ?? "INR",
-        name: "RoleLoop Pro",
-        description: "Monthly Full Access · 100 Projects, 14 Roles & Visual Hub",
+        name: `RoleLoop Pro · ${activeProOption.name}`,
+        description: `${activeProOption.shortLabel} Full Access · 125 Projects, 14 Roles, 454 Visual Lessons & 360 Arena Qs`,
         order_id: resolvedOrderId,
         prefill: orderJson.prefill ?? {},
         theme: { color: "#2645e8" },
@@ -285,7 +290,7 @@ export function PricingPlansSection({
             }
             setStatusMsg({
               ok: true,
-              text: "Payment verified! RoleLoop Pro (₹199/mo) is now active. Entering Workspace...",
+              text: `Payment verified! RoleLoop Pro (₹${activeProOption.priceInr}${activeProOption.periodLabel}) is now active. Entering Workspace...`,
             });
             setProBusy(false);
             if (onPaymentSuccess) {
@@ -342,7 +347,7 @@ export function PricingPlansSection({
           </h2>
         )}
         <p className={compactHeader ? "text-[11px] sm:text-xs text-[var(--ink-2)]" : "text-xs sm:text-sm text-[var(--ink-2)]"}>
-          Start 5 days free in Project 1, or unlock all 100 projects, 14 roles, 414 visuals &amp; exams for under ₹7/day.
+          Start 5 days free in Project 1, or unlock all 125 projects, 14 roles, 454 visuals &amp; 360 coding challenges from under ₹7/day.
         </p>
       </div>
 
@@ -541,25 +546,57 @@ export function PricingPlansSection({
               <span className="font-extrabold text-sm">{proPlan.name}</span>
             </div>
             <span className="rounded-full border-2 border-[#181816] bg-[var(--acid)] px-2.5 py-0.5 text-[11px] font-extrabold">
-              {proPlan.pill}
+              {activeProOption.pill}
             </span>
           </div>
 
           <div className={compactHeader ? "p-3.5 flex-1 flex flex-col justify-between gap-2.5" : "p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5"}>
             <div className={compactHeader ? "space-y-2" : "space-y-4"}>
+              {/* Duration Switcher: 1 Month (₹199) | 3 Months (₹499) | 1 Year (₹999) */}
+              <div
+                role="tablist"
+                aria-label="Choose Pro duration"
+                className="grid grid-cols-3 gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1"
+              >
+                {(Object.values(PRO_PLAN_OPTIONS) as Array<(typeof PRO_PLAN_OPTIONS)[ProPlanOptionId]>).map((opt) => {
+                  const activeOpt = opt.id === activeProOption.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeOpt}
+                      onClick={() => setSelectedProPlanId(opt.id)}
+                      className={`rounded-[var(--r-sm)] px-1.5 py-1.5 text-center transition-all cursor-pointer ${
+                        activeOpt
+                          ? "bg-[var(--accent)] text-white border-2 border-[var(--ink)] shadow-[1px_1px_0_var(--ink)]"
+                          : "border-2 border-transparent text-[var(--ink)] hover:bg-[var(--surface)]"
+                      }`}
+                    >
+                      <span className="block text-[10.5px] font-extrabold leading-tight">
+                        {opt.shortLabel}
+                      </span>
+                      <span className="block font-mono text-[10px] font-bold opacity-90">
+                        ₹{opt.priceInr}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className={compactHeader ? "flex items-center justify-between gap-2 pb-1.5 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
                 <div className="flex items-center gap-1.5 flex-wrap justify-center">
                   <span className="text-xs font-bold line-through text-[#c22b1e]">
-                    ₹{proPlan.originalPriceInr}
+                    ₹{activeProOption.originalPriceInr}
                   </span>
                   <Mark color="coral" className="!text-[9.5px]">
-                    {proPlan.offerTag}
+                    {activeProOption.offerTag}
                   </Mark>
                 </div>
                 <p className={compactHeader ? "headline text-2xl sm:text-3xl font-extrabold text-[var(--ink)]" : "headline text-4xl sm:text-5xl font-extrabold text-[var(--ink)]"}>
-                  ₹{proPlan.priceInr}
+                  ₹{activeProOption.priceInr}
                   <span className="text-xs font-bold text-[var(--ink-2)] ml-1">
-                    {proPlan.periodLabel}
+                    {activeProOption.periodLabel}
                   </span>
                 </p>
                 {!compactHeader && (
@@ -598,8 +635,10 @@ export function PricingPlansSection({
                   {proBusy
                     ? "Opening Razorpay Checkout..."
                     : isSignedInStudent
-                      ? "Pay ₹199/mo & Unlock Pro ->"
-                      : proPlan.ctaLabel}
+                      ? `Pay ₹${activeProOption.priceInr}${activeProOption.periodLabel} & Unlock Pro ->`
+                      : activeProOption.id === "pro_monthly"
+                        ? proPlan.ctaLabel
+                        : `Unlock ${activeProOption.shortLabel} for ₹${activeProOption.priceInr} ->`}
                 </Button>
                 <p className="text-[10.5px] font-semibold text-center text-[var(--ink-3)] flex items-center justify-center gap-1.5">
                   <CreditCard className="h-3.5 w-3.5" />

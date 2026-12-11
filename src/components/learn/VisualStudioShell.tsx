@@ -706,9 +706,9 @@ export function VisualStudioShell({
             </h1>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
               Your 5-Day Free Starter account includes Project 1 Sprint Simulator
-              plus the Browser IDE (`Java, Python, JS/TS, SQL, HTML`). Upgrade to
-              RoleLoop Pro for <strong>₹199/mo</strong> to unlock all interactive
-              visual lessons, 120 interview questions, 40 coding exams &amp; 100
+              plus Track 1 Visual SQL (57 lessons) and the Browser IDE (`Java, Python, JS/TS, SQL, HTML`). Upgrade to
+              RoleLoop Pro from <strong>₹199/mo</strong> to unlock all 454 visual lessons
+              (including 40 AI &amp; Agentic AI), 360 Coding Arena challenges, 40 exams &amp; 125
               projects.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">

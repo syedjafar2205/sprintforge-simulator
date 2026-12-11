@@ -1279,7 +1279,7 @@ export function submitStudentDailyTask(
     }
     if (plan.trialExpired) {
       throw new Error(
-        "Your 5-day Free Starter trial has ended. Upgrade to RoleLoop Pro (₹199/mo) at /pricing to unlock all 100 projects, 414 Visual Lessons & 40 Exams."
+        "Your 5-day Free Starter trial has ended. Upgrade to RoleLoop Pro (₹199/mo) at /pricing to unlock all 125 projects, 454 Visual Lessons, 360 Coding Arena Qs & 40 Exams."
       );
     }
   }
@@ -4094,6 +4094,7 @@ export function activateStudentProSubscription(input: {
   email?: string;
   razorpayOrderId: string;
   razorpayPaymentId: string;
+  durationDays?: number;
 }): User {
   const state = getState();
   const cleanEmail = (input.email ?? "").trim().toLowerCase();
@@ -4140,8 +4141,10 @@ export function activateStudentProSubscription(input: {
   const nowIso = new Date(nowMs).toISOString();
   const prevEndMs = user.proExpiresAt ? Date.parse(user.proExpiresAt) : NaN;
   const baseMs = Number.isFinite(prevEndMs) && prevEndMs > nowMs ? prevEndMs : nowMs;
+  const safeDurationDays =
+    input.durationDays === 365 ? 365 : input.durationDays === 90 ? 90 : PRO_MONTHLY_DURATION_DAYS;
   const nextExpiresIso = new Date(
-    baseMs + PRO_MONTHLY_DURATION_DAYS * 86_400_000
+    baseMs + safeDurationDays * 86_400_000
   ).toISOString();
 
   user.planTier = "pro";
@@ -4156,8 +4159,12 @@ export function activateStudentProSubscription(input: {
   }
   pushNotification(
     user.id,
-    "RoleLoop Pro Activated (₹199/mo) ✓",
-    "All 100 Projects, 14 Roles, 414 Visual Lessons, 120 Interview Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
+    safeDurationDays >= 365
+      ? "RoleLoop 1-Year Pro Pass Activated ✓"
+      : safeDurationDays >= 90
+        ? "RoleLoop 3-Month Placement Sprint Activated ✓"
+        : "RoleLoop Pro Activated (₹199/mo) ✓",
+    "All 125 Projects & AI Live Labs, 14 Roles, 454 Visual Lessons, 360 Coding Arena Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
   );
   persistStateIfLocal(state);
   return user;

@@ -3,6 +3,75 @@ import type { User } from "./types";
 export const FREE_STARTER_TRIAL_DAYS = 5;
 export const MAX_FREE_TRIAL_DAYS_PROJECT1 = 5;
 export const PRO_MONTHLY_DURATION_DAYS = 30;
+export const PRO_QUARTERLY_DURATION_DAYS = 90;
+export const PRO_ANNUAL_DURATION_DAYS = 365;
+
+export type ProPlanOptionId = "pro_monthly" | "pro_quarterly" | "pro_annual";
+
+export interface ProPlanOption {
+  id: ProPlanOptionId;
+  name: string;
+  shortLabel: string;
+  priceInr: number;
+  originalPriceInr: number;
+  durationDays: number;
+  periodLabel: string;
+  offerTag: string;
+  pill: string;
+}
+
+export const PRO_PLAN_OPTIONS: Record<ProPlanOptionId, ProPlanOption> = {
+  pro_monthly: {
+    id: "pro_monthly",
+    name: "1 Month Pro",
+    shortLabel: "1 Month",
+    priceInr: 199,
+    originalPriceInr: 300,
+    durationDays: PRO_MONTHLY_DURATION_DAYS,
+    periodLabel: "/mo",
+    offerTag: "LAUNCH OFFER · SAVE ₹101",
+    pill: "34% OFF",
+  },
+  pro_quarterly: {
+    id: "pro_quarterly",
+    name: "3-Month Placement Sprint",
+    shortLabel: "3 Months",
+    priceInr: 499,
+    originalPriceInr: 900,
+    durationDays: PRO_QUARTERLY_DURATION_DAYS,
+    periodLabel: "/ 3 mo",
+    offerTag: "SAVE ₹401 · ₹166/MO",
+    pill: "MOST POPULAR",
+  },
+  pro_annual: {
+    id: "pro_annual",
+    name: "1-Year Campus Pass",
+    shortLabel: "1 Year",
+    priceInr: 999,
+    originalPriceInr: 3600,
+    durationDays: PRO_ANNUAL_DURATION_DAYS,
+    periodLabel: "/ yr",
+    offerTag: "SAVE 72% · ₹83/MO",
+    pill: "BEST VALUE",
+  },
+};
+
+export function resolveProPlanOption(planId?: string): ProPlanOption {
+  if (planId === "pro_quarterly") return PRO_PLAN_OPTIONS.pro_quarterly;
+  if (planId === "pro_annual") return PRO_PLAN_OPTIONS.pro_annual;
+  return PRO_PLAN_OPTIONS.pro_monthly;
+}
+
+export function resolveProDurationDaysFromAmountPaise(amountPaise?: number): number {
+  if (!Number.isFinite(amountPaise)) return PRO_MONTHLY_DURATION_DAYS;
+  if ((amountPaise ?? 0) >= PRO_PLAN_OPTIONS.pro_annual.priceInr * 100) {
+    return PRO_ANNUAL_DURATION_DAYS;
+  }
+  if ((amountPaise ?? 0) >= PRO_PLAN_OPTIONS.pro_quarterly.priceInr * 100) {
+    return PRO_QUARTERLY_DURATION_DAYS;
+  }
+  return PRO_MONTHLY_DURATION_DAYS;
+}
 
 export const PRICING_PLANS = {
   freeTrial: {
@@ -17,14 +86,14 @@ export const PRICING_PLANS = {
     ctaLabel: "Start Day 1 Free →",
     features: [
       { text: "Visual Learning Track 1 Free (57 SQL & DB Visual Lessons)", included: true },
-      { text: "Project 1 Sprint Simulator (5 Days Access)", included: true },
-      { text: "Browser IDE (Java, Python, JS/TS, SQL, HTML)", included: true },
-      { text: "Visual Learning Tracks 2–12 (Java, Python, System Design & More)", included: false },
-      { text: "120 Interview Coding Questions & 40 Auto-Graded Exams", included: false },
-      { text: "All 100 Real-World Projects & 500 Sprints", included: false },
-      { text: "Full 14-Role Company Rotation", included: false },
-      { text: "Interactive Company Tools Lab (Sprint Board, Code Review Gate, SQL Lab)", included: false },
-      { text: "Verified Work Portfolio & Recruiter JD Match", included: false },
+      { text: "AI Academy Starter (4 Free Visual Lessons + Live AI-101 Lab)", included: true },
+      { text: "Coding Arena Starter (15 Easy Challenges · Python/Java/SQL)", included: true },
+      { text: "Project 1 Sprint Simulator (5 Days Access) + Browser IDE", included: true },
+      { text: "360 Coding Arena Problems & 40 Auto-Graded Exams", included: false },
+      { text: "All 125 Real Projects (100 Core + 25 Live AI Labs)", included: false },
+      { text: "Full 14-Role Company Rotation & Company Tools Lab", included: false },
+      { text: "10 Weekly Qualifier Placement Mocks (300 Qs)", included: false },
+      { text: "Verified Public Portfolio & Recruiter JD Match", included: false },
     ],
   },
   pro: {
@@ -36,17 +105,17 @@ export const PRICING_PLANS = {
     savingsInr: 101,
     periodLabel: "/mo",
     offerTag: "LAUNCH OFFER · SAVE ₹101/MO",
-    billingNote: "Billed monthly · Cancel anytime · Instant full access",
+    billingNote: "Flexible passes: ₹199/mo · ₹499/3mo · ₹999/yr · Instant full access",
     ctaLabel: "Unlock Everything for ₹199/mo ->",
     features: [
-      { text: "All 100 Real-World Company Projects (Easy -> Production)", included: true },
+      { text: "All 125 Real Projects (100 Core Sprints + 25 Live AI Labs)", included: true },
       { text: "Complete 14-Role Company Rotation (BA, UI/UX, Dev, QA, DevOps, Security)", included: true },
-      { text: "414 Visual Learning Lessons Across All 12 Tech Tracks", included: true },
-      { text: "120 Interview Coding Questions & 40 Auto-Graded Exams (Java/Py/JS/SQL)", included: true },
-      { text: "Interactive Tools Lab (Sprint Board, Code Review Gate, Design Spec, SQL Lab, API Tester, Bug Monitor)", included: true },
-      { text: "Daily Animated Previews, Super Hints & Line-by-Line Expected Results", included: true },
-      { text: "Role-Specific Mock Interviews & Squad Standup Reviews", included: true },
-      { text: "Verified Public Portfolio Link + ATS Recruiter JD Score", included: true },
+      { text: "454 Visual Learning Lessons (414 Core Tracks + 40 AI & Agentic AI)", included: true },
+      { text: "360 Coding Arena Challenges (Py/Java/SQL) & 40 Auto-Graded Exams", included: true },
+      { text: "10 Weekly Qualifier Placement Mocks (300 Aptitude + Coding Qs)", included: true },
+      { text: "Interactive Company Tools Lab (Sprint Board, Code Review Gate, SQL Lab, API Tester, Bug Monitor)", included: true },
+      { text: "Daily Animated Previews, Super Hints & Mock Interviews", included: true },
+      { text: "Verified Public Portfolio, Shareable Proof + ATS Recruiter JD Score", included: true },
     ],
   },
 } as const;

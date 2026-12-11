@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Code2,
   Lightbulb,
   Lock,
@@ -30,6 +31,18 @@ import {
   getPlacementLadderStats,
   inferLadderPattern,
 } from "../../domain/coding-ladder";
+import {
+  COMPANY_TARGET_FILTERS,
+  COMPANY_OA_PRESET_SPECS,
+  buildCompanyOaExam,
+  buildOaAttemptSummary,
+  formatOaCountdown,
+  isOaTimeCritical,
+  filterByCompanyTarget,
+  companyFilterCounts,
+  type CompanyTargetFilterId,
+  type CompanyOaExam,
+} from "../../domain/company-targeting";
 import {
   INTERVIEW_BANK_ALL,
   canUnlockHint1,
@@ -106,6 +119,7 @@ export function CodingArena({
     [attempts]
   );
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>("Easy");
+  const [companyFilter, setCompanyFilter] = useState<CompanyTargetFilterId>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("problem");
@@ -124,12 +138,68 @@ export function CodingArena({
     sqlPlan?: string;
   } | null>(null);
 
+  const companyCounts = useMemo(
+    () => companyFilterCounts(INTERVIEW_BANK_ALL),
+    []
+  );
+
+  // --- Company OA Simulator state (timed exam built from real bank questions) ---
+  const [oaExam, setOaExam] = useState<CompanyOaExam | null>(null);
+  const [oaSecondsLeft, setOaSecondsLeft] = useState<number | null>(null);
+  const [oaIdx, setOaIdx] = useState(0);
+
+  const oaSummary = useMemo(
+    () => (oaExam ? buildOaAttemptSummary(oaExam.questions, attempts) : null),
+    [oaExam, attempts]
+  );
+
+  useEffect(() => {
+    if (oaSecondsLeft === null || oaSecondsLeft <= 0) return;
+    const t = window.setInterval(() => {
+      setOaSecondsLeft((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [oaSecondsLeft === null]);
+
+  function startCompanyOa(presetId: string) {
+    const exam = buildCompanyOaExam(presetId, INTERVIEW_BANK_ALL);
+    if (!exam || exam.questions.length === 0) return;
+    setOaExam(exam);
+    setOaSecondsLeft(exam.durationMinutes * 60);
+    setOaIdx(0);
+    setLang(exam.questions[0]!.lang);
+    setActiveId(exam.questions[0]!.id);
+    setLeftTab("problem");
+    setResultState(null);
+  }
+
+  function exitCompanyOa() {
+    setOaExam(null);
+    setOaSecondsLeft(null);
+    setOaIdx(0);
+    setActiveId(null);
+  }
+
+  function nextOaQuestion() {
+    if (!oaExam) return;
+    const nextIdx = Math.min(oaIdx + 1, oaExam.questions.length - 1);
+    setOaIdx(nextIdx);
+    const q = oaExam.questions[nextIdx];
+    if (q) {
+      setLang(q.lang);
+      setActiveId(q.id);
+      setLeftTab("problem");
+      setResultState(null);
+    }
+  }
+
   const langQuestions = useMemo(
     () =>
-      INTERVIEW_BANK_ALL.filter((q) => q.lang === lang).sort(
-        (a, b) => a.number - b.number
-      ),
-    [lang]
+      filterByCompanyTarget(
+        INTERVIEW_BANK_ALL.filter((q) => q.lang === lang),
+        companyFilter
+      ).sort((a, b) => a.number - b.number),
+    [lang, companyFilter]
   );
 
   const difficultyCounts = useMemo(() => {
@@ -316,8 +386,8 @@ export function CodingArena({
   if (!activeQuestion) {
     const langStats = stats.byLang[lang];
     return (
-      <div className="space-y-4 pb-16 lg:pb-4">
-        <Card className="p-4 sm:p-5 space-y-4">
+    <div className="space-y-4 pb-16 lg:pb-4">
+      <Card className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -367,7 +437,7 @@ export function CodingArena({
             })}
           </div>
 
-          {/* Clean Search + Step-by-Step Difficulty Progression (no clutter "All" button) */}
+          {/* Clean Search + Target Company Filter + Difficulty Progression */}
           <div className="flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between">
             <div className="relative flex-1 lg:max-w-md min-w-0">
               <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -380,6 +450,26 @@ export function CodingArena({
                 className="rl-input !pl-8 !py-1.5 text-xs w-full"
               />
             </div>
+
+            <label className="sr-only" htmlFor="company-target-filter">Filter by target company category</label>
+            <select
+              id="company-target-filter"
+              aria-label="Filter by target company category"
+              value={companyFilter}
+              onChange={(e) => {
+                setCompanyFilter(e.target.value as CompanyTargetFilterId);
+                setSearchQuery("");
+              }}
+              className="h-9 w-full lg:w-auto rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--ink)]"
+            >
+              {COMPANY_TARGET_FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.id === "all"
+                    ? `All Companies (${companyCounts.all})`
+                    : `${f.label} (${companyCounts[f.id]})`}
+                </option>
+              ))}
+            </select>
 
             <div
               role="tablist"
@@ -436,6 +526,37 @@ export function CodingArena({
               <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] tabular-nums">
                 {lang.toUpperCase()}: {ladderStats.byLang[lang].solved}/{ladderStats.byLang[lang].total} Solved · Total: {ladderStats.solvedTotal}/{ladderStats.total}
               </span>
+            </div>
+          )}
+
+          {/* Company OA Simulator launcher (real bank questions, strict countdown) */}
+          {COMPANY_TARGET_FILTERS.length > 0 && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[var(--ink)]">
+                  Company OA Simulator · 8 Real Coding Questions, Strict Countdown
+                </span>
+                <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
+                  Pass 6/8 to clear the screening round
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                {COMPANY_OA_PRESET_SPECS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => startCompanyOa(p.id)}
+                    className="text-left rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--mint)] px-2.5 py-2 transition-colors cursor-pointer min-w-0"
+                  >
+                    <span className="block text-[11px] font-extrabold text-[var(--ink)] truncate">
+                      {p.title}
+                    </span>
+                    <span className="block font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                      {p.durationMinutes} min · {p.companyLabel}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </Card>
@@ -539,6 +660,48 @@ export function CodingArena({
 
   return (
     <div className="space-y-4 pb-16 lg:pb-4">
+      {oaExam && oaSecondsLeft !== null && (
+        <div
+          className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
+            isOaTimeCritical(oaSecondsLeft) ? "bg-[var(--coral)]/30 animate-pulse" : "bg-[var(--mint)]/40"
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Clock className="h-4 w-4 shrink-0 text-[var(--ink)]" />
+            <span className="text-xs font-extrabold text-[var(--ink)] truncate">
+              {oaExam.spec.title} · Question {Math.min(oaIdx + 1, oaExam.questions.length)}/{oaExam.questions.length}
+            </span>
+            {oaSummary && (
+              <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
+                Passed {oaSummary.passed}/{oaSummary.total}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <span
+              className={`font-mono text-sm font-black tabular-nums px-2 py-0.5 rounded border-2 border-[var(--ink)] ${
+                isOaTimeCritical(oaSecondsLeft) ? "bg-[var(--coral)] text-[#111]" : "bg-[var(--surface)] text-[var(--ink)]"
+              }`}
+            >
+              {formatOaCountdown(oaSecondsLeft)}
+            </span>
+            {oaIdx < oaExam.questions.length - 1 ? (
+              <Button type="button" size="sm" variant="primary" onClick={nextOaQuestion} className="!h-8 text-[11px]">
+                Next Question →
+              </Button>
+            ) : (
+              <Button type="button" size="sm" variant="primary" onClick={exitCompanyOa} className="!h-8 text-[11px]">
+                Finish OA
+              </Button>
+            )}
+            <Button type="button" size="sm" onClick={exitCompanyOa} className="!h-8 text-[11px]">
+              Exit
+            </Button>
+          </div>
+        </div>
+      )}
       <Card className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Button

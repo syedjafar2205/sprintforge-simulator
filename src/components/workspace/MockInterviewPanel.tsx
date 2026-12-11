@@ -5,6 +5,7 @@ import { Award, CheckCircle2, Lightbulb, Mic, RefreshCw, XCircle } from "lucide-
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { TechInterviewEngineView } from "./TechInterviewEngineView";
 import { buildRoleInterviewQuestions } from "../../domain/role-interviews";
+import { buildHrBehavioralQuestions, type HrBehavioralPrompt } from "../../domain/company-targeting";
 import type { InterviewScoreRecord, RoleId } from "../../domain/types";
 
 export function MockInterviewPanel({
@@ -43,7 +44,10 @@ export function MockInterviewPanel({
   const [micNote, setMicNote] = useState<{ questionId: string; text: string; isError?: boolean } | null>(null);
   const [history, setHistory] = useState<InterviewScoreRecord[]>([]);
   const [saving, setSaving] = useState(false);
-  const [engineMode, setEngineMode] = useState<"role" | "tech_loop">("role");
+  const [engineMode, setEngineMode] = useState<"role" | "tech_loop" | "hr_star">("role");
+  const [hrQuestions, setHrQuestions] = useState<HrBehavioralPrompt[]>(() =>
+    buildHrBehavioralQuestions({ projectName: "", roleName: "", attemptSeed: 0 })
+  );
   const userSwitchedRef = useRef(false);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
   const baseAnswerRef = useRef<string>("");
@@ -312,7 +316,9 @@ export function MockInterviewPanel({
           <h2 className="headline text-lg sm:text-xl mt-0.5">
             {engineMode === "tech_loop"
               ? "Tech-Selected End-to-End 4-Round Interview Readiness"
-              : `${projectName} · ${roleName} Interview Drill`}
+              : engineMode === "hr_star"
+                ? "HR & Behavioral Round · STAR Method Drill"
+                : `${projectName} · ${roleName} Interview Drill`}
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -334,6 +340,24 @@ export function MockInterviewPanel({
           >
             End-to-End 4-Round Loop
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={engineMode === "hr_star" ? "primary" : "default"}
+            onClick={() => {
+              setEngineMode("hr_star");
+              setHrQuestions(
+                buildHrBehavioralQuestions({
+                  projectName,
+                  roleName,
+                  attemptSeed: questionSetIdx,
+                })
+              );
+            }}
+            className="!h-8 text-xs"
+          >
+            HR &amp; Behavioral (STAR)
+          </Button>
           {engineMode === "role" && (
             <Button
               type="button"
@@ -351,6 +375,188 @@ export function MockInterviewPanel({
 
       {engineMode === "tech_loop" ? (
         <TechInterviewEngineView onScoreSaved={(scores) => setHistory(scores)} />
+      ) : engineMode === "hr_star" ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            let hits = 0;
+            const feedback: string[] = [];
+            for (const q of hrQuestions) {
+              const ans = (answers[q.id] ?? "").toLowerCase();
+              const matchedTerms = q.keywords.filter((kw) => ans.includes(kw));
+              const matched = ans.length >= 20 && matchedTerms.length >= 2;
+              if (matched) {
+                hits += 1;
+                feedback.push(
+                  `${q.id.toUpperCase()}: Strong STAR structure (matched: ${matchedTerms.slice(0, 4).join(", ")}). Rubric: ${q.conceptDeepDive.slice(0, 90)}...`
+                );
+              } else {
+                feedback.push(
+                  `${q.id.toUpperCase()}: Cover Situation, Task, Action, and a measured Result (keywords: ${q.keywords.slice(0, 5).join(", ")}).`
+                );
+              }
+            }
+            const q1Lower = (answers[hrQuestions[0]!.id] ?? "").toLowerCase();
+            const sCheck = {
+              situation:
+                q1Lower.includes("situation") || q1Lower.includes("when") || q1Lower.length >= 30,
+              action:
+                q1Lower.includes("action") || q1Lower.includes("i ") || q1Lower.includes("built") || q1Lower.includes("fixed"),
+              result:
+                q1Lower.includes("result") || q1Lower.includes("%") || q1Lower.includes("ms") || q1Lower.includes("zero"),
+            };
+            setStarCheck(sCheck);
+            const total = Math.round((hits / hrQuestions.length) * 100);
+            setScore({ total, feedback, mode: "builtin" });
+          }}
+          className="space-y-4"
+        >
+          <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs space-y-1">
+            <Label>HR Round Grading Rubric (STAR Method)</Label>
+            <p className="text-[var(--ink-2)]">
+              Interviewers score: <strong>Situation</strong> (context + stakes) → <strong>Task</strong> (your responsibility) →{" "}
+              <strong>Action</strong> (what YOU did) → <strong>Result</strong> (quantified metric: %, ms, count, zero errors).
+              Answer in ~90 seconds each, ending on the metric. Used by Amazon (Leadership Principles) and Google (Googleyness).
+            </p>
+          </div>
+          {hrQuestions.map((q) => {
+            const isOpen = Boolean(revealedConcepts[q.id]);
+            return (
+              <div
+                key={q.id}
+                className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-2"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="text-xs font-extrabold leading-snug flex-1 min-w-0">{q.prompt}</p>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleVoiceDictate(q.id)}
+                      className={`inline-flex items-center gap-1 rounded border border-[var(--ink)] px-2 py-0.5 text-[10px] font-bold shrink-0 cursor-pointer ${
+                        listeningId === q.id
+                          ? "bg-[var(--coral)] text-[#111] animate-pulse"
+                          : "bg-[var(--surface)] hover:bg-[var(--mint)]"
+                      }`}
+                    >
+                      <Mic className="h-3 w-3" />
+                      {listeningId === q.id ? "Stop Mic" : "Speak"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRevealedConcepts((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                      }
+                      className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold shrink-0 hover:bg-[var(--yellow)]"
+                    >
+                      <Lightbulb className="h-3 w-3" />
+                      {isOpen ? "Hide STAR Guide" : "Learn STAR Guide"}
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-[var(--ink-2)]">
+                  <strong>Why HR Asks This:</strong> {q.whyAsked}
+                </p>
+                {isOpen && (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] p-2.5 text-[11px] space-y-1">
+                    <p className="font-bold text-[var(--accent)]">STAR Rubric: {q.conceptDeepDive}</p>
+                    <p className="text-[var(--ink-2)]">
+                      <strong>Model STAR Answer:</strong> &ldquo;{q.sample}&rdquo;
+                    </p>
+                  </div>
+                )}
+                {micNote && micNote.questionId === q.id && (
+                  <p
+                    className={`rounded-[var(--r-sm)] border px-2.5 py-1.5 text-[11px] font-semibold ${
+                      micNote.isError
+                        ? "border-[var(--ink)] bg-[var(--coral)]/25 text-[var(--ink)]"
+                        : "border-[var(--ink)] bg-[var(--yellow)]/45 text-[var(--ink)]"
+                    }`}
+                  >
+                    {micNote.text}
+                  </p>
+                )}
+                <textarea
+                  rows={2}
+                  value={answers[q.id] ?? ""}
+                  onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                  placeholder="Answer with Situation → Task → Action → Result (end on a quantified metric)..."
+                  className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-2.5 text-xs"
+                  required
+                />
+              </div>
+            );
+          })}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" variant="primary" disabled={saving}>
+              <Award className="h-4 w-4" />
+              Grade STAR Answers (Instant, Free)
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                userSwitchedRef.current = true;
+                setQuestionSetIdx((prev) => prev + 1);
+                setHrQuestions(
+                  buildHrBehavioralQuestions({
+                    projectName,
+                    roleName,
+                    attemptSeed: questionSetIdx + 1,
+                  })
+                );
+                setAnswers({});
+                setScore(null);
+                setStarCheck(null);
+                setRevealedConcepts({});
+              }}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              New HR Questions
+            </Button>
+          </div>
+          {score && (
+            <Card
+              variant="accent"
+              accentColor={score.total >= 67 ? "acid" : "orange"}
+              className="p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold">
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4" />
+                  HR Round Readiness Score: {score.total}%
+                </span>
+                {starCheck && (
+                  <div className="flex flex-wrap gap-1.5 text-[10px]">
+                    {(
+                      [
+                        ["Situation", starCheck.situation],
+                        ["Action", starCheck.action],
+                        ["Result / Metric", starCheck.result],
+                      ] as const
+                    ).map(([lbl, ok]) => (
+                      <span
+                        key={lbl}
+                        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border border-[var(--ink)] ${
+                          ok ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-[var(--coral)] text-[#111]"
+                        }`}
+                      >
+                        {ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                        {lbl}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <ul className="list-disc pl-4 text-xs space-y-1.5">
+                {score.feedback.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--ink)]/15 text-[10.5px] font-mono font-bold">
+                <span>Grader: Built-In STAR Rubric · Instant Offline (Free)</span>
+              </div>
+            </Card>
+          )}
+        </form>
       ) : (
       <>
 

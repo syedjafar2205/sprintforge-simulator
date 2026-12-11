@@ -241,7 +241,8 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   const moreToolsToggle = page.locator("aside").getByRole("button", { name: /More Company Tools/i });
   await moreToolsToggle.click();
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("aside")).toContainText("100-Project Roadmap");
+  await expect(page.locator("aside")).toContainText("125 Real Projects");
+  await expect(page.locator("aside")).toContainText("Team Workflow");
 
   // Pro user checks Verified Portfolio & More Company Tools stays expanded
   await page.locator("aside").getByRole("link", { name: /Verified Portfolio/i }).click();
@@ -257,7 +258,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Pro user opens Roadmap from sidebar & returns to My Role Workspace cleanly
   await page.goto("/");
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
-  await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
+  await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("body")).toContainText("100 Real-World Problem-Solving Projects");
@@ -266,7 +267,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("body")).toContainText("Project 2 of 4");
 
   // Verify Pro user can browse all 10 Zero-Cost AI Live Labs & run live interactive RAG test
-  await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
+  await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /^AI Live Labs \(25\)$/i }).click();
   await expect(page.locator("body")).toContainText("AI Live #1: Hybrid RAG Search");
@@ -279,14 +280,14 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /Unknown Policy \(Must Refuse\)/i }).click();
   await expect(page.locator("body")).toContainText("ABSTAINED");
 
-  // Sidebar links navigate cleanly between 100-Project Roadmap and My Role Workspace + Switch Project 1 back
-  await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
+  // Sidebar links navigate cleanly between 125 Real Projects and My Role Workspace + Switch Project 1 back
+  await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /^All 125$/i }).click();
   await page.getByRole("button", { name: /^(Open|Continue) Project/i }).first().click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 1 of 4");
-  await page.locator("aside").getByRole("link", { name: /100-Project Roadmap/i }).click();
+  await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.locator("aside").getByRole("link", { name: /^My Role Workspace$/i }).click();
   await expect(page.locator("body")).toContainText("Daily Work");
@@ -590,7 +591,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
 
   // Rapidly switching tabs never overlaps two loader overlays at once & deterministic Back returns cleanly
   await page.locator("aside").first().getByRole("link", { name: /^Company Tools$/i }).click({ noWaitAfter: true });
-  await page.locator("aside").first().getByRole("link", { name: /^Delivery Flow$/i }).click();
+  await page.locator("aside").first().getByRole("link", { name: /^Team Workflow$/i }).click();
   const visibleLoaders = await page.locator('[role="status"]').filter({ hasText: /Loading/i }).count();
   expect(visibleLoaders).toBeLessThanOrEqual(1);
   await page.waitForURL(/\/flow/);
@@ -674,7 +675,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await helpDialogMobile.getByRole("button", { name: /Close Help Guide/i }).click();
 
   await page.getByRole("button", { name: /Open navigation/i }).click();
-  await page.locator("aside").last().getByRole("link", { name: /100-Project Roadmap/i }).click();
+  await page.locator("aside").last().getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /Open navigation/i }).click();
   await page.locator("aside").last().getByRole("link", { name: /^My Role Workspace$/i }).click();
@@ -815,8 +816,8 @@ test("Student email OTP verification registration and password-only login work e
   await freshWsTour.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(page.locator("aside")).toContainText("ESSENTIAL STEPS");
   await page.locator("aside").getByRole("button", { name: /More Company Tools/i }).click();
-  await expect(page.locator("aside")).toContainText("14-Role Pipeline Locked");
-  await expect(page.locator("aside")).toContainText(/Project 1 Free.*2–100/i);
+  await expect(page.locator("aside")).toContainText("14-Role Workflow Locked");
+  await expect(page.locator("aside")).toContainText(/Project 1 Free.*2–125/i);
   await expect(page.locator("aside")).toContainText("Track 1 Free");
   await expect(page.locator("aside")).toContainText("Tools Lab Locked");
   await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro/i);

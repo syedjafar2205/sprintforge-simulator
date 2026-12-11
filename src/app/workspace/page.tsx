@@ -1586,7 +1586,7 @@ function StrictRoleDailyWorkspaceContent() {
           />
         ) : viewTab === "roadmap" ? (
           <div className="space-y-4">
-            {/* Dedicated Sticky 100-Project Roadmap Header & Tier Filter (Mobile, Tablet & Desktop) */}
+            {/* Dedicated Sticky 125 Real Projects Header & Tier Filter (Mobile, Tablet & Desktop) */}
             <div className="sticky top-[48px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1.5 pb-1.5 bg-[var(--paper)]">
               <Card className="p-2.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 shadow-[var(--sh-sm)]">
                 <div className="min-w-0">

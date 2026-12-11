@@ -59,7 +59,7 @@ export default function SprintDeliveryFlowPage() {
   const dropdownBarRef = useRef<HTMLDivElement>(null);
   const didSyncInitialStageRef = useRef(false);
 
-  useScreenReady(Boolean(data || loadError), "Loading Sprint Delivery Flow...");
+  useScreenReady(Boolean(data || loadError), "Loading Team Workflow...");
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -111,8 +111,8 @@ export default function SprintDeliveryFlowPage() {
       .catch((err) => {
         setLoadError(
           err instanceof Error
-            ? `Could not load Sprint Delivery Flow (${err.message}).`
-            : "Could not load Sprint Delivery Flow."
+            ? `Could not load Team Workflow (${err.message}).`
+            : "Could not load Team Workflow."
         );
       });
   }, []);
@@ -184,7 +184,7 @@ export default function SprintDeliveryFlowPage() {
 
   if (loadError) {
     return (
-      <AppShell groupName="Delivery Flow" phaseNumber={1} sprintNumber={1}>
+      <AppShell groupName="Team Workflow" phaseNumber={1} sprintNumber={1}>
         <Card className="p-6 max-w-lg mx-auto my-8 space-y-3 text-center">
           <Label>Connection Issue</Label>
           <p className="text-sm font-bold text-[var(--danger)]">{loadError}</p>
@@ -198,7 +198,7 @@ export default function SprintDeliveryFlowPage() {
 
   if (!data || !activeStep || !studentStep) {
     return (
-      <AppShell groupName="Delivery Flow" phaseNumber={1} sprintNumber={1}>
+      <AppShell groupName="Team Workflow" phaseNumber={1} sprintNumber={1}>
         <div className="min-h-[60vh]" aria-hidden="true" />
       </AppShell>
     );
@@ -237,7 +237,7 @@ export default function SprintDeliveryFlowPage() {
                   ? "All 14 IT Company Roles · What Each Job Does"
                   : viewMode === "products"
                     ? "10 Real Company Products · Basic to Advanced Guide"
-                    : `Delivery Flow · ${activeProductGuide.name}`}
+                    : `Team Workflow · ${activeProductGuide.name}`}
               </span>
             </h1>
             <p className="text-xs text-[var(--ink-2)] max-w-3xl">
@@ -276,7 +276,7 @@ export default function SprintDeliveryFlowPage() {
             </div>
             <LobbyTourButton
               onClick={() => setFlowTourOpen(true)}
-              ariaLabel="Start Delivery Flow Tour"
+              ariaLabel="Start Team Workflow Tour"
             />
           </div>
         </div>
@@ -356,7 +356,7 @@ export default function SprintDeliveryFlowPage() {
                     }}
                     className="w-full sm:w-auto justify-center"
                   >
-                    See 14-Role Delivery Flow for {activeProductGuide.name} &rarr;
+                    See 14-Role Team Workflow for {activeProductGuide.name} &rarr;
                   </Button>
                 </div>
               </Card>
@@ -946,7 +946,7 @@ export default function SprintDeliveryFlowPage() {
       <LobbyWalkthrough
         open={flowTourOpen}
         steps={FLOW_WALKTHROUGH_STEPS}
-        dialogLabel="Delivery Flow Walkthrough"
+        dialogLabel="Team Workflow Walkthrough"
         onClose={() => setFlowTourOpen(false)}
       />
     </AppShell>

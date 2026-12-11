@@ -247,7 +247,7 @@ function findProjectAnswer(q: string, ctx?: HelpUserContext): HelpReply | null {
     ],
     actions: [
       { label: "Open My Role Workspace", href: "/workspace" },
-      { label: "View 100-Project Roadmap", href: "/workspace?tab=roadmap" },
+      { label: "View 125 Real Projects", href: "/workspace?tab=roadmap" },
     ],
     mode: "smart_local",
   };
@@ -294,7 +294,7 @@ function findRoleGuideAnswer(q: string): HelpReply | null {
         ],
         actions: [
           { label: `Study ${def.shortLabel} Track`, href: guide.learnHref },
-          { label: "See 14-Role Delivery Flow", href: "/flow" },
+          { label: "See 14-Role Team Workflow", href: "/flow" },
         ],
         mode: "smart_local",
       };
@@ -552,7 +552,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     ],
     actions: [
       { label: "Open Workspace", href: "/workspace" },
-      { label: "See 14-Role Delivery Flow", href: "/flow" },
+      { label: "See 14-Role Team Workflow", href: "/flow" },
     ],
   },
   {
@@ -732,17 +732,17 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
   },
   {
     id: "sidebar-tools",
-    phrases: ["more company tools", "100-project roadmap", "delivery flow", "company tools"],
-    keywords: ["sidebar", "menu", "roadmap", "flow", "tools", "100"],
-    title: "Finding Roadmap, Delivery Flow & Company Tools",
+    phrases: ["more company tools", "125 real projects", "100-project roadmap", "team workflow", "delivery flow", "company tools"],
+    keywords: ["sidebar", "menu", "roadmap", "flow", "workflow", "tools", "125", "100"],
+    title: "Finding 125 Real Projects, Team Workflow & Company Tools",
     steps: [
-      "1. The left sidebar highlights your 5 main daily pages at the top.",
-      "2. Click 'More Company Tools (4)' at the bottom of the menu to open Delivery Flow, 100-Project Roadmap, Company Tools, and Plan & Billing.",
+      "1. The left sidebar highlights your 7 essential steps at the top (Lobby, Visual Learning Hub, AI & Agentic AI, Coding Arena, Coding Playground, My Role Workspace, Verified Portfolio).",
+      "2. Click 'More Company Tools (5)' at the bottom of the menu to open Team Workflow, 125 Real Projects, Company Tools, Qualifier Test, and Plan & Billing.",
       "3. On mobile phones, tap the menu button (≡) at the top left to open the sidebar.",
     ],
     actions: [
-      { label: "100-Project Roadmap", href: "/workspace?tab=roadmap" },
-      { label: "14-Role Delivery Flow", href: "/flow" },
+      { label: "125 Real Projects", href: "/workspace?tab=roadmap" },
+      { label: "Team Workflow", href: "/flow" },
     ],
   },
   {
@@ -873,7 +873,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     keywords: ["tour", "walkthrough", "guide", "explain", "buttons"],
     title: "Interactive Page Tours Are Everywhere",
     steps: [
-      "1. Look for the 'Tour' button with a compass icon in the header bar of Lobby, Visual Hub, Playground, Workspace, Delivery Flow, Company Tools, and Portfolio.",
+      "1. Look for the 'Tour' button with a compass icon in the header bar of Lobby, Visual Hub, Playground, Workspace, Team Workflow, Company Tools, and Portfolio.",
       "2. Clicking 'Tour' spotlights each main button step by step so you always know what to click next.",
     ],
   },
@@ -920,7 +920,7 @@ function getPageName(pathname: string): string {
   if (pathname.startsWith("/challenges")) return "Coding Arena";
   if (pathname.startsWith("/ai-academy")) return "AI & Agentic AI";
   if (pathname.startsWith("/playground")) return "Coding Playground";
-  if (pathname.startsWith("/flow")) return "Delivery Flow";
+  if (pathname.startsWith("/flow")) return "Team Workflow";
   if (pathname.startsWith("/tools")) return "Company Tools";
   if (pathname.startsWith("/portfolio")) return "Verified Portfolio";
   if (pathname.startsWith("/pricing")) return "Plans & Billing";

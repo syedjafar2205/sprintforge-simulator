@@ -612,7 +612,7 @@ export default function InstituteDashboardPage() {
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-xs font-bold">
-                      <span>100-Project Roadmap Progress</span>
+                      <span>125 Real Projects Progress</span>
                       <span>{sprintPct}%</span>
                     </div>
                     <div className="h-3 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] overflow-hidden">

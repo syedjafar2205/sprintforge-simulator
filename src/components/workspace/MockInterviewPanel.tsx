@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Award, CheckCircle2, Lightbulb, Mic, RefreshCw, XCircle } from "lucide-react";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { TechInterviewEngineView } from "./TechInterviewEngineView";
 import { buildRoleInterviewQuestions } from "../../domain/role-interviews";
-import { buildHrBehavioralQuestions, type HrBehavioralPrompt } from "../../domain/company-targeting";
+import {
+  buildHrBehavioralQuestions,
+  evaluateHrBehavioralAnswers,
+} from "../../domain/company-targeting";
 import type { InterviewScoreRecord, RoleId } from "../../domain/types";
 
 export function MockInterviewPanel({
@@ -45,8 +48,14 @@ export function MockInterviewPanel({
   const [history, setHistory] = useState<InterviewScoreRecord[]>([]);
   const [saving, setSaving] = useState(false);
   const [engineMode, setEngineMode] = useState<"role" | "tech_loop" | "hr_star">("role");
-  const [hrQuestions, setHrQuestions] = useState<HrBehavioralPrompt[]>(() =>
-    buildHrBehavioralQuestions({ projectName: "", roleName: "", attemptSeed: 0 })
+  const hrQuestions = useMemo(
+    () =>
+      buildHrBehavioralQuestions({
+        projectName,
+        roleName,
+        attemptSeed: questionSetIdx,
+      }),
+    [projectName, roleName, questionSetIdx]
   );
   const userSwitchedRef = useRef(false);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
@@ -204,6 +213,22 @@ export function MockInterviewPanel({
     }
   }
 
+  function switchEngineMode(nextMode: "role" | "tech_loop" | "hr_star") {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    setListeningId(null);
+    setMicNote(null);
+    setEngineMode(nextMode);
+    setScore(null);
+    setStarCheck(null);
+    setFollowUpAnswer("");
+    setFollowUpChecked(false);
+    setRevealedConcepts({});
+  }
+
   function switchQuestionSet() {
     userSwitchedRef.current = true;
     setQuestionSetIdx((prev) => prev + 1);
@@ -213,6 +238,58 @@ export function MockInterviewPanel({
     setFollowUpChecked(false);
     setStarCheck(null);
     setRevealedConcepts({});
+  }
+
+  async function evaluateHrInterview(e: React.FormEvent) {
+    e.preventDefault();
+    const resEval = evaluateHrBehavioralAnswers(hrQuestions, answers);
+    const nextRevealed: Record<string, boolean> = {};
+    for (const q of hrQuestions) nextRevealed[q.id] = true;
+    setRevealedConcepts(nextRevealed);
+    setStarCheck(resEval.starCheck);
+    setFollowUpAnswer("");
+    setFollowUpChecked(false);
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/workspace/interview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          taskTitle: "HR & Behavioral (STAR) Round",
+          score: resEval.total,
+          feedback: resEval.feedback,
+          projectName,
+          roleName,
+          qaPairs: hrQuestions.map((q) => ({
+            id: q.id,
+            prompt: q.prompt,
+            answer: answers[q.id] ?? "",
+            keywords: q.keywords,
+          })),
+        }),
+      });
+      if (res.ok) {
+        const d = (await res.json()) as {
+          scores?: InterviewScoreRecord[];
+          evaluation?: {
+            total: number;
+            feedback: string[];
+            mode: "llm" | "builtin";
+            followUpQuestion?: string;
+            followUpHint?: string;
+          };
+        };
+        if (d.scores) setHistory(d.scores);
+        if (d.evaluation) {
+          setScore(d.evaluation);
+          return;
+        }
+      }
+    } finally {
+      setSaving(false);
+    }
+    setScore({ total: resEval.total, feedback: resEval.feedback, mode: "builtin" });
   }
 
   async function evaluateInterview(e: React.FormEvent) {
@@ -326,7 +403,7 @@ export function MockInterviewPanel({
             type="button"
             size="sm"
             variant={engineMode === "role" ? "primary" : "default"}
-            onClick={() => setEngineMode("role")}
+            onClick={() => switchEngineMode("role")}
             className="!h-8 text-xs"
           >
             Sprint Role Drill
@@ -335,7 +412,7 @@ export function MockInterviewPanel({
             type="button"
             size="sm"
             variant={engineMode === "tech_loop" ? "primary" : "default"}
-            onClick={() => setEngineMode("tech_loop")}
+            onClick={() => switchEngineMode("tech_loop")}
             className="!h-8 text-xs"
           >
             End-to-End 4-Round Loop
@@ -344,16 +421,7 @@ export function MockInterviewPanel({
             type="button"
             size="sm"
             variant={engineMode === "hr_star" ? "primary" : "default"}
-            onClick={() => {
-              setEngineMode("hr_star");
-              setHrQuestions(
-                buildHrBehavioralQuestions({
-                  projectName,
-                  roleName,
-                  attemptSeed: questionSetIdx,
-                })
-              );
-            }}
+            onClick={() => switchEngineMode("hr_star")}
             className="!h-8 text-xs"
           >
             HR &amp; Behavioral (STAR)
@@ -376,47 +444,13 @@ export function MockInterviewPanel({
       {engineMode === "tech_loop" ? (
         <TechInterviewEngineView onScoreSaved={(scores) => setHistory(scores)} />
       ) : engineMode === "hr_star" ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            let hits = 0;
-            const feedback: string[] = [];
-            for (const q of hrQuestions) {
-              const ans = (answers[q.id] ?? "").toLowerCase();
-              const matchedTerms = q.keywords.filter((kw) => ans.includes(kw));
-              const matched = ans.length >= 20 && matchedTerms.length >= 2;
-              if (matched) {
-                hits += 1;
-                feedback.push(
-                  `${q.id.toUpperCase()}: Strong STAR structure (matched: ${matchedTerms.slice(0, 4).join(", ")}). Rubric: ${q.conceptDeepDive.slice(0, 90)}...`
-                );
-              } else {
-                feedback.push(
-                  `${q.id.toUpperCase()}: Cover Situation, Task, Action, and a measured Result (keywords: ${q.keywords.slice(0, 5).join(", ")}).`
-                );
-              }
-            }
-            const q1Lower = (answers[hrQuestions[0]!.id] ?? "").toLowerCase();
-            const sCheck = {
-              situation:
-                q1Lower.includes("situation") || q1Lower.includes("when") || q1Lower.length >= 30,
-              action:
-                q1Lower.includes("action") || q1Lower.includes("i ") || q1Lower.includes("built") || q1Lower.includes("fixed"),
-              result:
-                q1Lower.includes("result") || q1Lower.includes("%") || q1Lower.includes("ms") || q1Lower.includes("zero"),
-            };
-            setStarCheck(sCheck);
-            const total = Math.round((hits / hrQuestions.length) * 100);
-            setScore({ total, feedback, mode: "builtin" });
-          }}
-          className="space-y-4"
-        >
+        <form onSubmit={(e) => void evaluateHrInterview(e)} className="space-y-4">
           <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs space-y-1">
             <Label>HR Round Grading Rubric (STAR Method)</Label>
             <p className="text-[var(--ink-2)]">
               Interviewers score: <strong>Situation</strong> (context + stakes) → <strong>Task</strong> (your responsibility) →{" "}
               <strong>Action</strong> (what YOU did) → <strong>Result</strong> (quantified metric: %, ms, count, zero errors).
-              Answer in ~90 seconds each, ending on the metric. Used by Amazon (Leadership Principles) and Google (Googleyness).
+              Answer in ~90 seconds each, ending on the metric. Standard behavioral structure tested across product engineering &amp; campus placement HR rounds.
             </p>
           </div>
           {hrQuestions.map((q) => {
@@ -489,26 +523,9 @@ export function MockInterviewPanel({
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" variant="primary" disabled={saving}>
               <Award className="h-4 w-4" />
-              Grade STAR Answers (Instant, Free)
+              {saving ? "Grading & Saving..." : "Grade STAR & Save Proof"}
             </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                userSwitchedRef.current = true;
-                setQuestionSetIdx((prev) => prev + 1);
-                setHrQuestions(
-                  buildHrBehavioralQuestions({
-                    projectName,
-                    roleName,
-                    attemptSeed: questionSetIdx + 1,
-                  })
-                );
-                setAnswers({});
-                setScore(null);
-                setStarCheck(null);
-                setRevealedConcepts({});
-              }}
-            >
+            <Button type="button" onClick={switchQuestionSet}>
               <RefreshCw className="h-3.5 w-3.5" />
               New HR Questions
             </Button>
@@ -552,7 +569,12 @@ export function MockInterviewPanel({
                 ))}
               </ul>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--ink)]/15 text-[10.5px] font-mono font-bold">
-                <span>Grader: Built-In STAR Rubric · Instant Offline (Free)</span>
+                <span>
+                  Grader:{" "}
+                  {score.mode === "llm"
+                    ? "Live AI · STAR Behavioral"
+                    : "Built-In STAR Rubric · Instant Offline"}
+                </span>
               </div>
             </Card>
           )}

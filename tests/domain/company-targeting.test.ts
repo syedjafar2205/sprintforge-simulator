@@ -6,11 +6,11 @@ import {
   inferCompanyTargets,
   COMPANY_TARGET_FILTERS,
   buildHrBehavioralQuestions,
+  evaluateHrBehavioralAnswers,
   companyFilterCounts,
   buildOaAttemptSummary,
   formatOaCountdown,
   isOaTimeCritical,
-  type CompanyTargetFilterId,
 } from "../../src/domain/company-targeting";
 import { INTERVIEW_BANK_ALL } from "../../src/domain/interview-bank-60";
 import type { InterviewBankQuestion } from "../../src/domain/interview-bank-types";
@@ -90,7 +90,7 @@ describe("Company OA Timed Exam Presets (built from REAL bank questions)", () =>
     for (const spec of COMPANY_OA_PRESET_SPECS) {
       expect(spec.title.length).toBeGreaterThan(3);
       // Nominative-fair-use safety disclaimer must be present on every preset
-      expect(spec.disclaimer).toContain("not endorsed by");
+      expect(spec.disclaimer).toContain("not affiliated with");
       expect(spec.disclaimer).toContain("respective owners");
     }
   });
@@ -114,6 +114,27 @@ describe("Company OA Timed Exam Presets (built from REAL bank questions)", () =>
       // Mixed difficulty like a real OA
       const diffs = new Set(exam!.questions.map((q) => q.difficulty));
       expect(diffs.size).toBeGreaterThanOrEqual(2);
+    }
+
+    const amazon = buildCompanyOaExam("amazon_sde_45", INTERVIEW_BANK_ALL, "python")!;
+    const google = buildCompanyOaExam("google_swe_60", INTERVIEW_BANK_ALL, "python")!;
+    expect(amazon.questions).toHaveLength(8);
+    expect(google.questions).toHaveLength(8);
+    expect(amazon.questions.every((q) => q.lang === "python")).toBe(true);
+    expect(google.questions.every((q) => q.lang === "python")).toBe(true);
+    const amazonIds = new Set(amazon.questions.map((q) => q.id));
+    const shared = google.questions.filter((q) => amazonIds.has(q.id));
+    expect(shared.length).toBeLessThan(8);
+  });
+
+  test("supports language-scoped OAs for Python, Java, and SQL", () => {
+    for (const lang of ["python", "java", "sql"] as const) {
+      for (const spec of COMPANY_OA_PRESET_SPECS) {
+        const exam = buildCompanyOaExam(spec.id, INTERVIEW_BANK_ALL, lang)!;
+        expect(exam.lang).toBe(lang);
+        expect(exam.questions).toHaveLength(8);
+        expect(exam.questions.every((q) => q.lang === lang)).toBe(true);
+      }
     }
   });
 
@@ -250,5 +271,21 @@ describe("HR & Behavioral STAR Interview Mode", () => {
     expect(joined).toContain("deadline");
     expect(joined).toContain("failure");
     expect(joined).toContain("why should we hire");
+  });
+
+  test("evaluateHrBehavioralAnswers grades STAR signals across all 3 responses", () => {
+    const qs = buildHrBehavioralQuestions({
+      projectName: "Payments",
+      roleName: "Backend Developer",
+      attemptSeed: 0,
+    });
+    const res = evaluateHrBehavioralAnswers(qs, {
+      [qs[0]!.id]: "Situation: our API conflicted before release and risked missing the deadline.",
+      [qs[1]!.id]: "Action: I fixed the root cause regression and added postmortem guardrails.",
+      [qs[2]!.id]: "Why should we hire me? Result: reduced defects by 45% with zero rollbacks.",
+    });
+    expect(res.total).toBe(100);
+    expect(res.starCheck).toEqual({ situation: true, action: true, result: true });
+    expect(res.feedback).toHaveLength(3);
   });
 });

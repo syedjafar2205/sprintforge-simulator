@@ -1,7 +1,7 @@
-import type { InterviewBankQuestion } from "./interview-bank-types";
+import type { InterviewBankQuestion, InterviewBankLang } from "./interview-bank-types";
 
 /**
- * Company-target categorization, timed OA exam presets, and HR behavioral bank.
+ * Company-target pattern categorization, timed OA exam presets, and HR behavioral bank.
  *
  * Trademark note (nominative fair use): company names are referenced purely as
  * educational interview-pattern categories. RoleLoop is an independent platform
@@ -9,6 +9,9 @@ import type { InterviewBankQuestion } from "./interview-bank-types";
  * logos are used. Every OA exam is assembled from RoleLoop's own 360-question
  * Coding Arena bank.
  */
+
+export const OA_DISCLAIMER =
+  "Independent educational practice pattern. Company names are referenced solely to describe interview styles (nominative fair use); RoleLoop is not affiliated with or endorsed by these companies, and all trademarks belong to their respective owners.";
 
 export type CompanyTargetFilterId =
   | "all"
@@ -23,20 +26,20 @@ export interface CompanyTargetFilter {
 }
 
 export const COMPANY_TARGET_FILTERS: CompanyTargetFilter[] = [
-  { id: "all", label: "All Companies", matchKeywords: ["*"] },
+  { id: "all", label: "All Interview Patterns", matchKeywords: ["*"] },
   {
     id: "top_product",
-    label: "Top Product (Amazon / Google / Meta)",
+    label: "Top Product Pattern (Amazon / Google / Meta)",
     matchKeywords: ["amazon", "google", "meta", "microsoft", "faang"],
   },
   {
     id: "unicorn_startups",
-    label: "Unicorn Startups (Flipkart / Swiggy / Razorpay)",
+    label: "Unicorn & Startups Pattern (Flipkart / Swiggy / Razorpay)",
     matchKeywords: ["flipkart", "swiggy", "razorpay", "zerodha", "startup"],
   },
   {
     id: "mass_recruiters",
-    label: "Mass Recruiters (TCS / Infosys / Wipro)",
+    label: "Mass Recruiters Pattern (TCS NQT / Infosys / Wipro)",
     matchKeywords: ["tcs", "infosys", "wipro", "nqt", "accenture", "cognizant", "capgemini", "zoho"],
   },
 ];
@@ -112,11 +115,7 @@ export function inferCompanyTargets(q: InterviewBankQuestion): CompanyTargetFilt
 
   if (targets.length === 0) {
     // Guaranteed fallback so every one of the 360 questions is filterable.
-    if (q.lang === "sql") {
-      targets.push(q.difficulty === "Easy" ? "mass_recruiters" : "unicorn_startups");
-    } else {
-      targets.push(q.difficulty === "Easy" ? "mass_recruiters" : "unicorn_startups");
-    }
+    targets.push(q.difficulty === "Easy" ? "mass_recruiters" : "unicorn_startups");
   }
   return targets;
 }
@@ -141,107 +140,156 @@ export interface CompanyOaPresetSpec {
   durationMinutes: number;
   passingCount: number;
   questionMix: { easy: number; medium: number; hard: number };
+  /** Topics prioritized first so each preset builds a distinct question set. */
+  priorityTopics: string[];
+  /** Reverse tie-break order so presets sharing a category diverge cleanly. */
+  reverseTieBreak?: boolean;
   disclaimer: string;
 }
-
-const OA_DISCLAIMER =
-  "Independent practice simulation. Company names are referenced for educational categorization only (nominative fair use); RoleLoop is not endorsed by or affiliated with these companies, and all trademarks belong to their respective owners. Questions are RoleLoop's own Coding Arena problems mapped to the interview patterns each company is publicly known for.";
 
 export const COMPANY_OA_PRESET_SPECS: CompanyOaPresetSpec[] = [
   {
     id: "amazon_sde_45",
-    title: "Amazon SDE OA Simulator",
-    companyLabel: "Top Product · SDE-1 Pattern",
+    title: "SDE-1 OA Pattern (Amazon Style)",
+    companyLabel: "Top Product · Sliding Window, LRU & Trees",
     targetFilter: "top_product",
     durationMinutes: 45,
     passingCount: 6,
     questionMix: { easy: 2, medium: 4, hard: 2 },
+    priorityTopics: ["sliding window", "lru", "two sum", "heap", "top k", "islands", "oranges", "tree", "stock"],
+    reverseTieBreak: false,
     disclaimer: OA_DISCLAIMER,
   },
   {
     id: "google_swe_60",
-    title: "Google SWE OA Simulator",
-    companyLabel: "Top Product · SWE L3 Pattern",
+    title: "SWE L3 OA Pattern (Google Style)",
+    companyLabel: "Top Product · Graphs, DP & Intervals",
     targetFilter: "top_product",
     durationMinutes: 60,
     passingCount: 6,
     questionMix: { easy: 1, medium: 3, hard: 4 },
+    priorityTopics: ["dijkstra", "trie", "dp", "knapsack", "edit distance", "word break", "intervals", "median", "topological", "union-find", "histogram"],
+    reverseTieBreak: true,
     disclaimer: OA_DISCLAIMER,
   },
   {
     id: "mass_recruiter_30",
-    title: "Mass Recruiter Aptitude + Coding OA",
-    companyLabel: "Campus Drive · TCS NQT / Infosys / Wipro Pattern",
+    title: "Campus Coding OA (TCS NQT / Infosys Style)",
+    companyLabel: "Mass Recruiter · Fundamentals, Strings & Arrays",
     targetFilter: "mass_recruiters",
     durationMinutes: 30,
     passingCount: 6,
     questionMix: { easy: 3, medium: 4, hard: 1 },
+    priorityTopics: ["palindrome", "prime", "gcd", "fibonacci", "rotate", "vowels", "anagram", "group by"],
+    reverseTieBreak: false,
     disclaimer: OA_DISCLAIMER,
   },
 ];
 
 export interface CompanyOaExam {
   spec: CompanyOaPresetSpec;
+  lang: InterviewBankLang | "mixed";
   durationMinutes: number;
   questions: InterviewBankQuestion[];
 }
 
-function pickByDifficulty(
+function topicScore(q: InterviewBankQuestion, priorityTopics: string[]): number {
+  const hay = haystack(q);
+  let score = 0;
+  for (const kw of priorityTopics) {
+    if (hay.includes(kw)) score += 1;
+  }
+  return score;
+}
+
+function pickFromPoolByDifficulty(
   pool: InterviewBankQuestion[],
   difficulty: "Easy" | "Medium" | "Hard",
   count: number,
-  taken: Set<string>
+  taken: Set<string>,
+  spec: CompanyOaPresetSpec,
+  preferredLang?: InterviewBankLang
 ): InterviewBankQuestion[] {
   if (count <= 0) return [];
   const candidates = pool
     .filter((q) => q.difficulty === difficulty && !taken.has(q.id))
-    .sort((a, b) => a.number - b.number);
-  // Round-robin across languages so each OA feels like a mixed-bank exam.
+    .sort((a, b) => {
+      const diffScore = topicScore(b, spec.priorityTopics) - topicScore(a, spec.priorityTopics);
+      if (diffScore !== 0) return diffScore;
+      return spec.reverseTieBreak ? b.number - a.number : a.number - b.number;
+    });
+
+  if (preferredLang) {
+    const chosen = candidates.slice(0, count);
+    for (const q of chosen) taken.add(q.id);
+    return chosen;
+  }
+
+  // Round-robin across languages when no preferred language is specified.
   const byLang: Record<string, InterviewBankQuestion[]> = { python: [], java: [], sql: [] };
   for (const q of candidates) (byLang[q.lang] ??= []).push(q);
   const langs = ["python", "java", "sql"];
   const picked: InterviewBankQuestion[] = [];
   let idx = 0;
   while (picked.length < count) {
-    const lang = langs[idx % langs.length]!;
-    const list = byLang[lang]!;
+    const l = langs[idx % langs.length]!;
+    const list = byLang[l]!;
     if (list.length > 0) {
       const q = list.shift()!;
       picked.push(q);
       taken.add(q.id);
     }
     idx += 1;
-    if (idx > candidates.length + 6) break; // defensive: avoid infinite loop
+    if (idx > candidates.length + 6) break;
   }
   return picked;
 }
 
 export function buildCompanyOaExam(
   presetId: string,
-  bank: InterviewBankQuestion[]
+  bank: InterviewBankQuestion[],
+  preferredLang?: InterviewBankLang
 ): CompanyOaExam | null {
   const spec = COMPANY_OA_PRESET_SPECS.find((p) => p.id === presetId);
   if (!spec) return null;
 
-  const pool = filterByCompanyTarget(bank, spec.targetFilter);
+  const total = spec.questionMix.easy + spec.questionMix.medium + spec.questionMix.hard;
+  const categoryPool = filterByCompanyTarget(bank, spec.targetFilter);
+  const langScopedPool = preferredLang
+    ? categoryPool.filter((q) => q.lang === preferredLang)
+    : categoryPool;
+  // Use the language-matched category pool when it has enough problems; otherwise expand to all problems in that language.
+  const pool =
+    preferredLang && langScopedPool.length < total
+      ? bank.filter((q) => q.lang === preferredLang)
+      : langScopedPool;
+
   const taken = new Set<string>();
   const questions = [
-    ...pickByDifficulty(pool, "Easy", spec.questionMix.easy, taken),
-    ...pickByDifficulty(pool, "Medium", spec.questionMix.medium, taken),
-    ...pickByDifficulty(pool, "Hard", spec.questionMix.hard, taken),
+    ...pickFromPoolByDifficulty(pool, "Easy", spec.questionMix.easy, taken, spec, preferredLang),
+    ...pickFromPoolByDifficulty(pool, "Medium", spec.questionMix.medium, taken, spec, preferredLang),
+    ...pickFromPoolByDifficulty(pool, "Hard", spec.questionMix.hard, taken, spec, preferredLang),
   ];
-  // Guarantee exactly 8 unique, genuinely solvable questions.
-  const total = spec.questionMix.easy + spec.questionMix.medium + spec.questionMix.hard;
+
   if (questions.length < total) {
     const filler = pool
       .filter((q) => !taken.has(q.id))
-      .sort((a, b) => a.number - b.number)
+      .sort((a, b) => (spec.reverseTieBreak ? b.number - a.number : a.number - b.number))
       .slice(0, total - questions.length);
     for (const q of filler) taken.add(q.id);
     questions.push(...filler);
   }
-  questions.sort((a, b) => a.number - b.number);
-  return { spec, durationMinutes: spec.durationMinutes, questions: questions.slice(0, total) };
+
+  // Sort Easy -> Medium -> Hard so the OA progresses naturally just like a real assessment.
+  const diffRank: Record<InterviewBankQuestion["difficulty"], number> = { Easy: 0, Medium: 1, Hard: 2 };
+  questions.sort((a, b) => diffRank[a.difficulty] - diffRank[b.difficulty] || a.number - b.number);
+
+  return {
+    spec,
+    lang: preferredLang ?? "mixed",
+    durationMinutes: spec.durationMinutes,
+    questions: questions.slice(0, total),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -293,7 +341,6 @@ export function buildOaAttemptSummary(
     if (Boolean(att.solvedIndependently && !att.solutionViewed)) passed += 1;
   }
   const total = examQuestions.length;
-  // A student is "OA ready" when they independently solve 6 of 8 (75%).
   const passing = Math.ceil(total * 0.75);
   return {
     attempted,
@@ -316,7 +363,7 @@ export function isOaTimeCritical(secondsLeft: number): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// HR & Behavioral (STAR Method) interview bank
+// HR & Behavioral (STAR Method) interview bank + rubric evaluator
 // ---------------------------------------------------------------------------
 
 export interface HrBehavioralPrompt {
@@ -415,4 +462,59 @@ export function buildHrBehavioralQuestions(input: {
         "Situation: Most candidates show marks; I show verified proof-of-work. Action: I completed real company-style sprints, passed a 4-round readiness loop, and can walk through my PRs, tests, and metrics today. Result: I ramp up fast — in my last sprint I shipped a validated feature with zero production defects, and I intend to do the same in my first 30 days here.",
     },
   ];
+}
+
+export interface HrStarEvaluation {
+  total: number;
+  feedback: string[];
+  starCheck: {
+    situation: boolean;
+    action: boolean;
+    result: boolean;
+  };
+}
+
+/** Grade all HR behavioral answers against STAR coverage + keyword depth. */
+export function evaluateHrBehavioralAnswers(
+  questions: HrBehavioralPrompt[],
+  answers: Record<string, string>
+): HrStarEvaluation {
+  let hits = 0;
+  const feedback: string[] = [];
+  for (const q of questions) {
+    const ans = (answers[q.id] ?? "").toLowerCase();
+    const matchedTerms = q.keywords.filter((kw) => ans.includes(kw));
+    const matched = ans.trim().length >= 20 && matchedTerms.length >= 2;
+    if (matched) {
+      hits += 1;
+      feedback.push(
+        `${q.id.toUpperCase()}: Strong STAR structure (matched: ${matchedTerms.slice(0, 4).join(", ")}).`
+      );
+    } else {
+      feedback.push(
+        `${q.id.toUpperCase()}: Cover Situation, Task, Action, and a measured Result (keywords: ${q.keywords.slice(0, 5).join(", ")}).`
+      );
+    }
+  }
+
+  const combined = questions.map((q) => (answers[q.id] ?? "").toLowerCase()).join(" ");
+  const starCheck = {
+    situation:
+      combined.includes("situation") ||
+      combined.includes("when") ||
+      combined.includes("problem") ||
+      combined.includes("context"),
+    action:
+      combined.includes("action") ||
+      /\bi\s+(built|fixed|wrote|resolved|added|reproduced|led|aligned|tested)\b/i.test(combined),
+    result:
+      combined.includes("result") ||
+      /%/.test(combined) ||
+      /\d+\s*(ms|s|x|defects|errors|users|days)/i.test(combined) ||
+      combined.includes("zero") ||
+      combined.includes("shipped on time"),
+  };
+
+  const total = questions.length > 0 ? Math.round((hits / questions.length) * 100) : 0;
+  return { total, feedback, starCheck };
 }

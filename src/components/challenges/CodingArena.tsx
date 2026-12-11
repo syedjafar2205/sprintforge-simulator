@@ -34,6 +34,7 @@ import {
 import {
   COMPANY_TARGET_FILTERS,
   COMPANY_OA_PRESET_SPECS,
+  OA_DISCLAIMER,
   buildCompanyOaExam,
   buildOaAttemptSummary,
   formatOaCountdown,
@@ -139,31 +140,38 @@ export function CodingArena({
   } | null>(null);
 
   const companyCounts = useMemo(
-    () => companyFilterCounts(INTERVIEW_BANK_ALL),
-    []
+    () => companyFilterCounts(INTERVIEW_BANK_ALL.filter((q) => q.lang === lang)),
+    [lang]
   );
 
   // --- Company OA Simulator state (timed exam built from real bank questions) ---
   const [oaExam, setOaExam] = useState<CompanyOaExam | null>(null);
   const [oaSecondsLeft, setOaSecondsLeft] = useState<number | null>(null);
   const [oaIdx, setOaIdx] = useState(0);
+  const [oaUpgradeNotice, setOaUpgradeNotice] = useState(false);
 
   const oaSummary = useMemo(
     () => (oaExam ? buildOaAttemptSummary(oaExam.questions, attempts) : null),
     [oaExam, attempts]
   );
 
+  const oaTimerActive = Boolean(oaExam) && oaSecondsLeft !== null && oaSecondsLeft > 0;
   useEffect(() => {
-    if (oaSecondsLeft === null || oaSecondsLeft <= 0) return;
+    if (!oaTimerActive) return;
     const t = window.setInterval(() => {
       setOaSecondsLeft((prev) => (prev === null ? null : Math.max(0, prev - 1)));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [oaSecondsLeft === null]);
+  }, [oaTimerActive]);
 
   function startCompanyOa(presetId: string) {
-    const exam = buildCompanyOaExam(presetId, INTERVIEW_BANK_ALL);
+    if (planLoaded && !proUnlocked) {
+      setOaUpgradeNotice(true);
+      return;
+    }
+    const exam = buildCompanyOaExam(presetId, INTERVIEW_BANK_ALL, lang);
     if (!exam || exam.questions.length === 0) return;
+    setOaUpgradeNotice(false);
     setOaExam(exam);
     setOaSecondsLeft(exam.durationMinutes * 60);
     setOaIdx(0);
@@ -178,19 +186,25 @@ export function CodingArena({
     setOaSecondsLeft(null);
     setOaIdx(0);
     setActiveId(null);
+    setResultState(null);
   }
 
-  function nextOaQuestion() {
+  function jumpToOaQuestion(targetIdx: number) {
     if (!oaExam) return;
-    const nextIdx = Math.min(oaIdx + 1, oaExam.questions.length - 1);
-    setOaIdx(nextIdx);
-    const q = oaExam.questions[nextIdx];
+    const bounded = Math.max(0, Math.min(targetIdx, oaExam.questions.length - 1));
+    setOaIdx(bounded);
+    const q = oaExam.questions[bounded];
     if (q) {
       setLang(q.lang);
       setActiveId(q.id);
       setLeftTab("problem");
       setResultState(null);
     }
+  }
+
+  function nextOaQuestion() {
+    if (!oaExam) return;
+    jumpToOaQuestion(oaIdx + 1);
   }
 
   const langQuestions = useMemo(
@@ -451,10 +465,10 @@ export function CodingArena({
               />
             </div>
 
-            <label className="sr-only" htmlFor="company-target-filter">Filter by target company category</label>
+            <label className="sr-only" htmlFor="company-target-filter">Filter by interview pattern category</label>
             <select
               id="company-target-filter"
-              aria-label="Filter by target company category"
+              aria-label="Filter by interview pattern category"
               value={companyFilter}
               onChange={(e) => {
                 setCompanyFilter(e.target.value as CompanyTargetFilterId);
@@ -465,7 +479,7 @@ export function CodingArena({
               {COMPANY_TARGET_FILTERS.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.id === "all"
-                    ? `All Companies (${companyCounts.all})`
+                    ? `All Interview Patterns (${companyCounts.all})`
                     : `${f.label} (${companyCounts[f.id]})`}
                 </option>
               ))}
@@ -529,16 +543,24 @@ export function CodingArena({
             </div>
           )}
 
-          {/* Company OA Simulator launcher (real bank questions, strict countdown) */}
+          {/* Company OA Pattern Simulator (real bank questions in selected language, strict countdown) */}
           {COMPANY_TARGET_FILTERS.length > 0 && (
             <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-[var(--ink)]">
-                  Company OA Simulator · 8 Real Coding Questions, Strict Countdown
+                  Timed OA Pattern Simulator · 8 {lang.toUpperCase()} Questions, Strict Countdown
                 </span>
-                <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
-                  Pass 6/8 to clear the screening round
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
+                    Pass 6/8 to clear screening
+                  </span>
+                  {planLoaded && !proUnlocked && (
+                    <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#111]">
+                      <Lock className="h-2.5 w-2.5" />
+                      Pro
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                 {COMPANY_OA_PRESET_SPECS.map((p) => (
@@ -551,12 +573,28 @@ export function CodingArena({
                     <span className="block text-[11px] font-extrabold text-[var(--ink)] truncate">
                       {p.title}
                     </span>
-                    <span className="block font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                    <span className="block font-mono text-[10px] font-bold text-[var(--ink-2)] truncate">
                       {p.durationMinutes} min · {p.companyLabel}
                     </span>
                   </button>
                 ))}
               </div>
+              {oaUpgradeNotice && planLoaded && !proUnlocked && (
+                <div
+                  role="status"
+                  className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <span className="font-bold text-[var(--ink)]">
+                    Timed 8-question OA Pattern Simulators unlock with RoleLoop Pro (₹199/mo). Free accounts include 15 starter problems below.
+                  </span>
+                  <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-7 text-[11px]">
+                    Unlock Pro →
+                  </Link>
+                </div>
+              )}
+              <p className="text-[10px] text-[var(--ink-3)] leading-snug">
+                {OA_DISCLAIMER}
+              </p>
             </div>
           )}
         </Card>
@@ -660,48 +698,85 @@ export function CodingArena({
 
   return (
     <div className="space-y-4 pb-16 lg:pb-4">
-      {oaExam && oaSecondsLeft !== null && (
+      {oaExam && oaSecondsLeft !== null ? (
         <div
-          className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
-            isOaTimeCritical(oaSecondsLeft) ? "bg-[var(--coral)]/30 animate-pulse" : "bg-[var(--mint)]/40"
+          className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3.5 py-2.5 space-y-2 ${
+            oaSecondsLeft === 0
+              ? "bg-[var(--yellow)]/45"
+              : isOaTimeCritical(oaSecondsLeft)
+                ? "bg-[var(--coral)]/30 animate-pulse"
+                : "bg-[var(--mint)]/40"
           }`}
           role="status"
           aria-live="polite"
         >
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <Clock className="h-4 w-4 shrink-0 text-[var(--ink)]" />
-            <span className="text-xs font-extrabold text-[var(--ink)] truncate">
-              {oaExam.spec.title} · Question {Math.min(oaIdx + 1, oaExam.questions.length)}/{oaExam.questions.length}
-            </span>
-            {oaSummary && (
-              <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
-                Passed {oaSummary.passed}/{oaSummary.total}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <Clock className="h-4 w-4 shrink-0 text-[var(--ink)]" />
+              <span className="text-xs font-extrabold text-[var(--ink)] truncate">
+                {oaExam.spec.title} · Q{Math.min(oaIdx + 1, oaExam.questions.length)}/{oaExam.questions.length} ({activeQuestion.lang.toUpperCase()})
               </span>
-            )}
+              {oaSummary && (
+                <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
+                  {oaSecondsLeft === 0
+                    ? `Time's Up! Final Score: ${oaSummary.passed}/${oaSummary.total} (${oaSummary.readyForNextRound ? "Cleared" : "Keep Practicing"})`
+                    : `Passed ${oaSummary.passed}/${oaSummary.total}`}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <span
+                className={`font-mono text-sm font-black tabular-nums px-2 py-0.5 rounded border-2 border-[var(--ink)] ${
+                  isOaTimeCritical(oaSecondsLeft) ? "bg-[var(--coral)] text-[#111]" : "bg-[var(--surface)] text-[var(--ink)]"
+                }`}
+              >
+                {formatOaCountdown(oaSecondsLeft)}
+              </span>
+              {oaIdx < oaExam.questions.length - 1 ? (
+                <Button type="button" size="sm" variant="primary" onClick={nextOaQuestion} className="!h-8 text-[11px]">
+                  Next Question →
+                </Button>
+              ) : (
+                <Button type="button" size="sm" variant="primary" onClick={exitCompanyOa} className="!h-8 text-[11px]">
+                  Finish OA
+                </Button>
+              )}
+              <Button type="button" size="sm" onClick={exitCompanyOa} className="!h-8 text-[11px]">
+                Exit OA
+              </Button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <span
-              className={`font-mono text-sm font-black tabular-nums px-2 py-0.5 rounded border-2 border-[var(--ink)] ${
-                isOaTimeCritical(oaSecondsLeft) ? "bg-[var(--coral)] text-[#111]" : "bg-[var(--surface)] text-[var(--ink)]"
-              }`}
-            >
-              {formatOaCountdown(oaSecondsLeft)}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="OA questions navigator">
+              {oaExam.questions.map((oq, i) => {
+                const oqAttempt = attempts[oq.id];
+                const oqSolved = Boolean(oqAttempt?.solvedIndependently && !oqAttempt?.solutionViewed);
+                const isCurr = i === oaIdx;
+                return (
+                  <button
+                    key={oq.id}
+                    type="button"
+                    onClick={() => jumpToOaQuestion(i)}
+                    className={`h-7 px-2 rounded border-2 border-[var(--ink)] font-mono text-[10.5px] font-black cursor-pointer ${
+                      isCurr
+                        ? "bg-[var(--accent)] text-white"
+                        : oqSolved
+                          ? "bg-[var(--acid)] text-[#111]"
+                          : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper-2)]"
+                    }`}
+                  >
+                    Q{i + 1}{oqSolved ? "✓" : ""}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-[10px] text-[var(--ink-3)] leading-tight">
+              {oaExam.spec.disclaimer}
             </span>
-            {oaIdx < oaExam.questions.length - 1 ? (
-              <Button type="button" size="sm" variant="primary" onClick={nextOaQuestion} className="!h-8 text-[11px]">
-                Next Question →
-              </Button>
-            ) : (
-              <Button type="button" size="sm" variant="primary" onClick={exitCompanyOa} className="!h-8 text-[11px]">
-                Finish OA
-              </Button>
-            )}
-            <Button type="button" size="sm" onClick={exitCompanyOa} className="!h-8 text-[11px]">
-              Exit
-            </Button>
           </div>
         </div>
-      )}
+      ) : (
       <Card className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Button
@@ -746,6 +821,7 @@ export function CodingArena({
           </Button>
         </div>
       </Card>
+      )}
 
       {isLocked ? (
         <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4">

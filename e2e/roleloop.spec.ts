@@ -456,11 +456,21 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: "Hide menu" }).click();
   await page.getByRole("button", { name: "Show menu" }).click();
 
-  // Mock Interview non-repeating switch
+  // Mock Interview non-repeating switch + HR & Behavioral (STAR) tab with zero score bleed
   await page.getByRole("button", { name: "Mock Interview" }).click();
   await expect(page.locator("body")).toContainText("Why Interviewers Ask This");
   await page.getByRole("button", { name: /New Questions/i }).click();
   await expect(page.locator("body")).toContainText("Round #2");
+  await page.getByRole("button", { name: /HR & Behavioral \(STAR\)/i }).click();
+  await expect(page.locator("body")).toContainText("HR Round Grading Rubric (STAR Method)");
+  await expect(page.locator("body")).not.toContainText("HR Round Readiness Score");
+  const hrInputs = page.locator("textarea[placeholder*='Situation']");
+  await expect(hrInputs).toHaveCount(3);
+  await hrInputs.nth(0).fill("Situation: API conflict blocked deadline so I listened and resolved timeline trade-offs cleanly.");
+  await hrInputs.nth(1).fill("Task & Action: I owned fixing the root cause regression and added postmortem unit tests.");
+  await hrInputs.nth(2).fill("Result: shipped on time with 40% faster latency and zero defects; ready to ship Day 1.");
+  await page.getByRole("button", { name: /Grade STAR & Save Proof/i }).click();
+  await expect(page.locator("body")).toContainText("HR Round Readiness Score: 100%");
 
   // AI Team Standup + Squad Chat + Peer Review cards
   await page.getByRole("button", { name: /Standup/i }).click();
@@ -604,10 +614,21 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /^Back$/i }).first().click();
   await page.waitForURL(/\/learn/);
 
-  // Coding Arena (/challenges) removes "All" button in favor of step-by-step Easy/Medium/Hard/Solved tabs + AI Academy Labs dropdown
+  // Coding Arena (/challenges): interview pattern dropdown + timed OA simulator with nominative disclaimer + Python solve
   await page.goto("/challenges");
   await expect(page.getByRole("tab", { name: /^All$/i })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /Easy \(/i })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("body")).toContainText("Independent educational practice pattern");
+  const patternSelect = page.getByLabel("Filter by interview pattern category");
+  await patternSelect.selectOption("top_product");
+  await expect(page.locator("body")).toContainText("Top Product Pattern");
+  await patternSelect.selectOption("all");
+
+  await page.getByRole("button", { name: /SDE-1 OA Pattern \(Amazon Style\)/i }).click();
+  await expect(page.locator("body")).toContainText("Q1/8 (PYTHON)");
+  await expect(page.getByRole("group", { name: /OA questions navigator/i }).getByRole("button")).toHaveCount(8);
+  await page.getByRole("button", { name: /Exit OA/i }).click();
+
   await page.getByRole("button", { name: /1\. Two Sum Order Pair/i }).click();
   await page.locator("#arena-code-editor").fill(
     "def solve(nums, target):\n    seen = {}\n    print('checking target =', target)\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i\n    return []"

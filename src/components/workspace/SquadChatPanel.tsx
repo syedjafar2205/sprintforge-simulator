@@ -249,18 +249,18 @@ export function SquadChatPanel({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void postStudentMessage(draft, askBotOnSend ? "review" : undefined);
+          void postStudentMessage(draft);
         }}
         className="space-y-2"
       >
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
           <Input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Chat with your AI squadmates (@Arjun, @Meera, @Priya) or classmates..."
-            className="text-xs"
+            className="text-xs min-w-0 flex-1"
           />
-          <Button type="submit" variant="primary" size="sm" disabled={sending}>
+          <Button type="submit" variant="primary" size="sm" disabled={sending} className="shrink-0">
             <Send className="h-3.5 w-3.5" />
             Send
           </Button>

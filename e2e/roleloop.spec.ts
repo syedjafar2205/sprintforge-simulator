@@ -261,12 +261,8 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("body")).toContainText("100 Real-World Problem-Solving Projects");
-  // Clicking a 30-Day Placement Track milestone previews it in-place without navigating away unexpectedly
-  await page.getByRole("button", { name: /PROJECT #2/i }).click();
-  await expect(page).toHaveURL(/\/workspace\?tab=roadmap/);
-  await expect(page.getByRole("button", { name: /^Open Project #2 →$/i })).toBeVisible();
-  await page.getByRole("button", { name: /^Open Project #2 →$/i }).click();
+  await expect(page.locator("body")).toContainText("125 Real Projects");
+  await page.getByRole("button", { name: /^Open Project #2$/i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 2 of 4");
 
@@ -277,7 +273,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("body")).toContainText("AI Live #1: Hybrid RAG Search");
   await page.getByRole("button", { name: /Show All 25 Projects/i }).click();
   await expect(page.locator("body")).toContainText("AI Live #25: Golden AI Eval");
-  await page.getByRole("button", { name: /^Open Project/i }).first().click();
+  await page.getByRole("button", { name: /^Open Project #/i }).first().click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("AI-101 · Live AI Lab");
   await expect(page.locator("body")).toContainText("Real-Time · ₹0 Local Engine");
@@ -288,8 +284,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByLabel("Filter projects by tier").selectOption("all");
-  await page.getByRole("button", { name: /PROJECT #1/i }).click();
-  await page.getByRole("button", { name: /^Open Project #1 →$/i }).click();
+  await page.getByRole("button", { name: /^Open Project #1$/i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 1 of 4");
   await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();

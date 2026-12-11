@@ -261,9 +261,12 @@ function StrictRoleDailyWorkspaceContent() {
   const [showAllProjects, setShowAllProjects] = useState(false);
   const [showLockedProjectsCatalog, setShowLockedProjectsCatalog] = useState(false);
   const [selectingInlineRoleId, setSelectingInlineRoleId] = useState<RoleId | null>(null);
+  const [pendingRoleId, setPendingRoleId] = useState<RoleId>("backend");
+  const [roleTrackFilter, setRoleTrackFilter] = useState<
+    "all" | "popular" | "coding" | "data_sec" | "qa_ops" | "product_design"
+  >("all");
   const [mobileBriefStepsOpen, setMobileBriefStepsOpen] = useState(false);
   const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
-  const [selectedCoreNum, setSelectedCoreNum] = useState<number | null>(null);
   const [showRolePicker, setShowRolePicker] = useState(false);
   const [superHintOpen, setSuperHintOpen] = useState(false);
   const [shippedModalOpen, setShippedModalOpen] = useState(false);
@@ -279,7 +282,11 @@ function StrictRoleDailyWorkspaceContent() {
       data.user.projectSelected === false &&
       data.progress.completedProjectsCount === 0 &&
       data.dailyState.completedTasks.length === 0;
-    if (projectPending) return;
+    const rolePending =
+      data.user.roleSelected === false &&
+      data.progress.completedProjectsCount === 0 &&
+      data.dailyState.completedTasks.length === 0;
+    if (projectPending || rolePending) return;
     const todayIncomplete =
       data.dailyState.todayTask && data.dailyState.todayTask.status !== "completed";
     if (!todayIncomplete) return;
@@ -975,7 +982,6 @@ function StrictRoleDailyWorkspaceContent() {
   }
 
   async function handleSelectProject(projectNumber: number) {
-    setSelectedCoreNum(null);
     if (projectNumber === progress.projectNumber && user.projectSelected !== false) {
       setViewTab("daily");
       router.replace("/workspace", { scroll: false });
@@ -1610,17 +1616,17 @@ function StrictRoleDailyWorkspaceContent() {
           />
         ) : viewTab === "roadmap" ? (
           <div className="space-y-4">
-            {/* Dedicated Sticky 125 Real Projects Header, Search & Category Dropdown (Mobile, Tablet & Desktop) */}
+            {/* Minimal & Rich Sticky Header, Search & Category Filter (Mobile, Tablet & Desktop) */}
             <div className="sticky top-[48px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1.5 pb-1.5 bg-[var(--paper)]">
               <Card className="p-3 sm:p-4 space-y-2.5 shadow-[var(--sh-sm)]">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                   <div className="min-w-0">
-                    <Label className="hidden sm:inline-block">
-                      Beginner to Production + Zero-Cost AI Live Labs (1 → 125)
-                    </Label>
-                    <h1 className="headline text-base sm:text-xl leading-tight truncate">
-                      100 Real-World Problem-Solving Projects + 25 AI Live Labs
+                    <h1 className="headline text-lg sm:text-xl leading-tight">
+                      125 Real Projects
                     </h1>
+                    <p className="text-[11.5px] sm:text-xs text-[var(--ink-2)] truncate">
+                      Pick any project to open in Workspace — #1–#4 cover core skills, #101–#125 are Live AI Labs.
+                    </p>
                   </div>
                   <span className="font-mono text-[11px] font-extrabold text-[var(--ink-2)] shrink-0">
                     Showing {visibleRoadmapProjects.length} of {filteredRoadmap.length}
@@ -1635,7 +1641,7 @@ function StrictRoleDailyWorkspaceContent() {
                       value={projectSearch}
                       onChange={(e) => setProjectSearch(e.target.value)}
                       aria-label="Search 125 projects"
-                      placeholder="Search 125 projects by name, domain, stack (SQL, AI, UPI) or #..."
+                      placeholder="Search project #, domain, or stack (SQL, AI, React, UPI)..."
                       className="rl-input !pl-8 !py-1.5 !h-9 text-xs bg-[var(--paper-2)] w-full"
                     />
                   </div>
@@ -1657,159 +1663,18 @@ function StrictRoleDailyWorkspaceContent() {
                     className="h-9 sm:w-56 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
                   >
                     <option value="all">All 125 Projects</option>
-                    <option value="Easy">Easy · Foundation (1–15)</option>
+                    <option value="Easy">Easy · Starter (1–15)</option>
                     <option value="Intermediate">Intermediate · Applied (16–50)</option>
                     <option value="Advanced">Advanced · Scale &amp; Security (51–80)</option>
                     <option value="Production">Production · SRE &amp; Systems (81–100)</option>
                     <option value="AI & 2026">AI &amp; 2026 Track</option>
-                    <option value="AI Live">AI Live Labs (25 · #101–#125)</option>
+                    <option value="AI Live">AI Live Labs (#101–#125)</option>
                   </select>
                 </div>
               </Card>
             </div>
 
-            {/* Visual Animated 30-Day Placement Path (Projects 1 -> 4) */}
-            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] space-y-3 overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Mark color="yellow" className="!text-[10px]">
-                    30-Day Placement Track
-                  </Mark>
-                  <span className="text-xs font-extrabold text-[var(--ink)]">
-                    Core Path: Ship Projects #1 &rarr; #4 First
-                  </span>
-                </div>
-                <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                  Tap a card to preview · 5 Days / Project
-                </span>
-              </div>
-
-              <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {roadmap.slice(0, 4).map((milestone, idx) => {
-                  const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
-                  const isLockedMilestone =
-                    !effectiveRoadmapPlan.canAccessAllProjects && milestone.projectNumber > 1;
-                  const isActive = milestone.status === "active";
-                  const isDone = milestone.status === "completed";
-                  const isPreviewSelected = selectedCoreNum === milestone.projectNumber;
-                  return (
-                    <button
-                      key={milestone.projectNumber}
-                      type="button"
-                      onClick={() =>
-                        setSelectedCoreNum((prev) =>
-                          prev === milestone.projectNumber ? null : milestone.projectNumber
-                        )
-                      }
-                      aria-pressed={isPreviewSelected}
-                      className={`group relative text-left rounded-[var(--r)] border-2 p-3 transition-all duration-200 cursor-pointer ${
-                        isPreviewSelected
-                          ? "border-[var(--ink)] bg-[var(--surface)] ring-2 ring-[var(--accent)] shadow-[var(--sh)] -translate-y-0.5"
-                          : isActive
-                            ? "border-[var(--ink)] bg-[var(--yellow)]/30 shadow-[var(--sh-sm)] hover:-translate-y-0.5"
-                            : isDone
-                              ? "border-[var(--ink)] bg-[var(--mint)]/30 hover:-translate-y-0.5"
-                              : isLockedMilestone
-                                ? "border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] opacity-85 hover:border-[var(--ink)]"
-                                : "border-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--surface)] hover:-translate-y-0.5"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black">
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full border border-[var(--ink)] ${
-                              isActive
-                                ? "bg-[var(--blue)] animate-pulse ring-4 ring-[var(--blue)]/25"
-                                : isDone
-                                  ? "bg-[var(--acid)]"
-                                  : "bg-[var(--surface)]"
-                            }`}
-                          />
-                          PROJECT #{idx + 1}
-                        </span>
-                        <span className="font-mono text-[9.5px] font-bold text-[var(--ink-2)]">
-                          {isDone
-                            ? "Shipped ✓"
-                            : isActive
-                              ? "Active ●"
-                              : isLockedMilestone
-                                ? "🔒 Pro"
-                                : "Ready"}
-                        </span>
-                      </div>
-                      <p className="text-xs font-extrabold text-[var(--ink)] line-clamp-1">
-                        {milestone.name.split(":")[0]}
-                      </p>
-                      <p className="text-[10.5px] font-medium text-[var(--ink-2)] line-clamp-1 mt-0.5">
-                        {milestone.domain}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedCoreNum !== null && (() => {
-                const picked = roadmap.find((r) => r.projectNumber === selectedCoreNum);
-                if (!picked) return null;
-                const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
-                const lockedPicked =
-                  !effectiveRoadmapPlan.canAccessAllProjects && picked.projectNumber > 1;
-                return (
-                  <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Mark color={picked.color} className="!text-[10px]">
-                          Project #{picked.projectNumber} · {picked.difficulty}
-                        </Mark>
-                        <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
-                          {picked.domain}
-                        </span>
-                      </div>
-                      <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
-                        {picked.name}
-                      </p>
-                      <p className="text-xs text-[var(--ink-2)] leading-snug">
-                        {picked.coreLearning || picked.keyDeliverable || picked.featureScope}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => setSelectedCoreNum(null)}
-                        className="!h-9 !px-2.5 text-xs"
-                      >
-                        Close
-                      </Button>
-                      {lockedPicked ? (
-                        <Link
-                          href="/pricing?upgrade=pro"
-                          className="btn press !h-9 !px-3.5 text-xs bg-[var(--yellow)] text-[#111]"
-                        >
-                          <Lock className="h-3.5 w-3.5" />
-                          Unlock Pro &rarr;
-                        </Link>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="primary"
-                          disabled={busy}
-                          onClick={() => void handleSelectProject(picked.projectNumber)}
-                          className="!h-9 !px-3.5 text-xs whitespace-nowrap"
-                        >
-                          {picked.status === "active"
-                            ? "Continue Project →"
-                            : `Open Project #${picked.projectNumber} →`}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {visibleRoadmapProjects.map((item) => {
                 const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
                 const proRequiredForItem =
@@ -1821,8 +1686,10 @@ function StrictRoleDailyWorkspaceContent() {
                   key={item.projectNumber}
                   variant={item.status === "active" ? "accent" : "flat"}
                   accentColor={item.status === "active" ? "surface" : undefined}
-                  className={`p-3.5 flex flex-col justify-between gap-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--sh)] ${
-                    item.status === "active" ? "border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-sm)]" : ""
+                  className={`p-3.5 flex flex-col justify-between gap-2.5 transition-all duration-150 ${
+                    item.status === "active"
+                      ? "border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-sm)]"
+                      : "hover:border-[var(--ink)] hover:shadow-[var(--sh-sm)]"
                   } ${lockedItem ? "opacity-85" : ""}`}
                 >
                   <div className="space-y-2">
@@ -1830,30 +1697,34 @@ function StrictRoleDailyWorkspaceContent() {
                       <Mark color={item.color} className="!text-[10px]">
                         #{item.projectNumber} · {item.difficulty}
                       </Mark>
-                      <span className="label text-[10px]">
+                      <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
                         {proRequiredForItem ? (
                           <span className="inline-flex items-center gap-1 text-[#b91c1c]">
-                            <Lock className="h-3 w-3" /> Pro Only
+                            <Lock className="h-3 w-3" /> Pro
                           </span>
                         ) : item.status === "active" ? (
-                          <span className="inline-flex items-center gap-1 text-[var(--blue)] font-extrabold">
+                          <span className="inline-flex items-center gap-1 text-[var(--blue)]">
                             <span className="h-1.5 w-1.5 rounded-full bg-[var(--blue)] animate-pulse" />
-                            Active Now
+                            Active
                           </span>
                         ) : item.status === "completed" ? (
-                          "Completed ✓"
+                          "Done ✓"
+                        ) : item.projectNumber === 1 ? (
+                          "Free Starter"
                         ) : (
-                          "Available · 5 Days"
+                          "5 Days"
                         )}
                       </span>
                     </div>
-                    <div>
-                      <p className="text-[10.5px] font-mono font-bold text-[var(--ink-3)]">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-mono font-bold text-[var(--ink-3)] truncate">
                         {item.domain}
                       </p>
-                      <h3 className="text-sm font-extrabold leading-snug">{item.name}</h3>
+                      <h3 className="text-sm font-extrabold leading-snug text-[var(--ink)]">
+                        {item.name}
+                      </h3>
                     </div>
-                    <p className="text-xs text-[var(--ink-2)] leading-relaxed line-clamp-2">
+                    <p className="text-xs text-[var(--ink-2)] leading-snug line-clamp-2">
                       {item.featureScope}
                     </p>
                     {(item.techStack?.length ?? 0) > 0 && (
@@ -1869,37 +1740,22 @@ function StrictRoleDailyWorkspaceContent() {
                       </div>
                     )}
                     {isExpanded && (
-                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1.5 text-[11px]">
-                        {(item.coreLearning || item.keyDeliverable) && (
-                          <p className="text-[var(--ink-2)] leading-snug">
-                            {item.coreLearning && (
-                              <>
-                                <strong className="text-[var(--ink)]">Builds:</strong>{" "}
-                                {item.coreLearning.replace(/^(Foundation|Applied Feature|Scale & Security|Production SRE):\s*/i, "")}
-                                {item.keyDeliverable ? " · " : ""}
-                              </>
-                            )}
-                            {item.keyDeliverable && (
-                              <>
-                                <strong className="text-[var(--ink)]">Ship:</strong> {item.keyDeliverable}
-                              </>
-                            )}
+                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-[11px] text-[var(--ink-2)] space-y-1">
+                        {item.coreLearning && (
+                          <p>
+                            <strong className="text-[var(--ink)]">You learn:</strong>{" "}
+                            {item.coreLearning.replace(/^(Foundation|Applied Feature|Scale & Security|Production SRE):\s*/i, "")}
                           </p>
                         )}
-                        <p className="font-extrabold text-[var(--ink)] pt-1 border-t border-[var(--line-soft)]">
-                          5-Sprint Breakdown ({item.assignedRoleName})
-                        </p>
-                        <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-2)]">
-                          <li><strong>Sprint 1:</strong> BRD edge rules, API schema &amp; PostgreSQL indexes</li>
-                          <li><strong>Sprint 2:</strong> Core logic + clean validation guards</li>
-                          <li><strong>Sprint 3:</strong> Security checks, mobile layout &amp; error states</li>
-                          <li><strong>Sprint 4:</strong> Unit tests &amp; end-to-end regression suite</li>
-                          <li><strong>Sprint 5:</strong> Monitoring, release checklist &amp; interview prep</li>
-                        </ul>
+                        {item.keyDeliverable && (
+                          <p>
+                            <strong className="text-[var(--ink)]">You ship:</strong> {item.keyDeliverable}
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
-                  <div className="pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                  <div className="pt-2 border-t border-[var(--line-soft)] flex items-center justify-between gap-2 text-[11px]">
                     <button
                       type="button"
                       onClick={() =>
@@ -1907,28 +1763,30 @@ function StrictRoleDailyWorkspaceContent() {
                           prev === item.projectNumber ? null : item.projectNumber
                         )
                       }
-                      className="font-bold text-[var(--accent)] underline"
+                      className="font-mono font-bold text-[var(--ink-2)] hover:text-[var(--ink)]"
                     >
-                      {isExpanded ? "Hide Details" : "View Details & Plan"}
+                      {isExpanded ? "Hide Plan ↑" : "Plan ↓"}
                     </button>
-                    <div className="flex items-center gap-2">
-                      {proRequiredForItem ? (
-                        <Link href="/pricing?upgrade=pro" className="btn press !h-7 !px-2 text-[10px] font-extrabold text-[var(--accent)]">
-                          Unlock Pro →
-                        </Link>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={item.status === "active" ? "primary" : "default"}
-                          disabled={busy}
-                          onClick={() => void handleSelectProject(item.projectNumber)}
-                          className="!h-7 !px-2.5 text-[10px] font-extrabold whitespace-nowrap"
-                        >
-                          {item.status === "active" ? "Continue Project →" : "Open Project →"}
-                        </Button>
-                      )}
-                    </div>
+                    {proRequiredForItem ? (
+                      <Link
+                        href="/pricing?upgrade=pro"
+                        className="btn press !h-8 !px-3 text-[11px] font-extrabold bg-[var(--yellow)] text-[#111]"
+                      >
+                        Unlock Pro &rarr;
+                      </Link>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={item.status === "active" ? "primary" : "default"}
+                        disabled={busy}
+                        onClick={() => void handleSelectProject(item.projectNumber)}
+                        aria-label={`Open Project #${item.projectNumber}`}
+                        className="!h-8 !px-3 text-[11px] font-extrabold whitespace-nowrap"
+                      >
+                        {item.status === "active" ? "Continue →" : "Open →"}
+                      </Button>
+                    )}
                   </div>
                 </Card>
                 );
@@ -2096,22 +1954,21 @@ function StrictRoleDailyWorkspaceContent() {
                         {lockedProj ? (
                           <Link
                             href="/pricing?upgrade=pro"
-                            className="btn press w-full justify-center text-xs !h-9 bg-[var(--yellow)] text-[#111]"
+                            className="inline-flex items-center justify-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] text-[#111] h-8 px-3 text-xs font-extrabold"
                           >
                             <Lock className="h-3.5 w-3.5" />
-                            Unlock Pro (₹199/mo) to Select →
+                            Pro Plan →
                           </Link>
                         ) : (
                           <Button
                             type="button"
-                            variant="primary"
+                            size="sm"
+                            variant={item.projectNumber === 1 ? "primary" : "default"}
                             disabled={busy}
                             onClick={() => void handleSelectProject(item.projectNumber)}
-                            className="w-full justify-center text-xs !h-9"
+                            className="w-full justify-center text-xs !h-8"
                           >
-                            {busy
-                              ? "Launching Day 1..."
-                              : `Select Project #${item.projectNumber} & Start Day 1 →`}
+                            {busy ? "Opening..." : `Open Project #${item.projectNumber} →`}
                           </Button>
                         )}
                       </Card>
@@ -2136,55 +1993,143 @@ function StrictRoleDailyWorkspaceContent() {
             )}
           </div>
           );
-        })() : needsRoleSelection ? (
+        })() : needsRoleSelection ? (() => {
+          const ROLE_GROUP_MAP: Record<
+            "popular" | "coding" | "data_sec" | "qa_ops" | "product_design",
+            RoleId[]
+          > = {
+            popular: ["backend", "frontend", "data_eng", "auto_qa"],
+            coding: ["backend", "frontend", "designer"],
+            data_sec: ["data_eng", "security", "prod_ops"],
+            qa_ops: ["manual_qa", "auto_qa", "test_lead", "devops"],
+            product_design: ["ba", "po", "ui_ux", "scrum_master"],
+          };
+          const roleTrackOptions: Array<{
+            id: typeof roleTrackFilter;
+            label: string;
+          }> = [
+            { id: "all", label: "All Roles (14)" },
+            { id: "popular", label: "Most Popular (4)" },
+            { id: "coding", label: "Coding & APIs (3)" },
+            { id: "data_sec", label: "Data & Security (3)" },
+            { id: "qa_ops", label: "Testing & DevOps (4)" },
+            { id: "product_design", label: "Product & UI/UX (4)" },
+          ];
+          const allRoleIds = Object.keys(ROLE_CATALOG) as RoleId[];
+          const visibleRoleIds =
+            roleTrackFilter === "all"
+              ? allRoleIds
+              : allRoleIds.filter((id) => ROLE_GROUP_MAP[roleTrackFilter].includes(id));
+          const activePickedDef = ROLE_CATALOG[pendingRoleId] ?? ROLE_CATALOG.backend;
+          return (
           <div className="space-y-4">
-            <Card variant="accent" accentColor="yellow" className="p-4 sm:p-6 space-y-2">
-              <Mark color="surface" className="!text-[10px]">
-                Step 2 of Day 1 · {projectTrack.displayName}
-              </Mark>
-              <h1 className="headline text-xl sm:text-2xl text-[var(--ink)]">
-                Choose Your Role to Start Day 1
-              </h1>
-              <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-                Pick the team seat you want to work in for <strong>{projectTrack.name}</strong>. Your workspace, code editor, and daily checks will load for the role you select.
-              </p>
+            <Card variant="accent" accentColor="yellow" className="p-4 sm:p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Mark color="surface" className="!text-[10px]">
+                      Step 2 · {projectTrack.displayName}
+                    </Mark>
+                    <button
+                      type="button"
+                      onClick={() => setViewTab("roadmap")}
+                      className="text-[11px] font-bold text-[var(--accent)] hover:underline"
+                    >
+                      Change Project
+                    </button>
+                  </div>
+                  <h1 className="headline text-xl sm:text-2xl text-[var(--ink)]">
+                    Choose Your Team Role
+                  </h1>
+                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+                    Tap any role card below for <strong>{projectTrack.name}</strong>, then start Day 1.
+                  </p>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={selectingInlineRoleId !== null}
+                  onClick={() => void handleInlineSelectRole(pendingRoleId)}
+                  className="inline-flex w-full sm:w-auto justify-center shrink-0 !h-10 px-4 text-xs whitespace-nowrap"
+                >
+                  {selectingInlineRoleId
+                    ? "Starting Day 1..."
+                    : `Start Day 1 as ${activePickedDef.name} →`}
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {roleTrackOptions.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setRoleTrackFilter(opt.id)}
+                    className={`rounded-[var(--r-sm)] border px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer ${
+                      roleTrackFilter === opt.id
+                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                        : "border-[var(--ink)]/30 bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </Card>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {visibleRoleIds.map((rId) => {
                 const def = ROLE_CATALOG[rId];
-                const busyRole = selectingInlineRoleId === rId;
+                const isSelected = pendingRoleId === rId;
+                const isPopular = ROLE_GROUP_MAP.popular.includes(rId);
                 return (
-                  <Card key={rId} variant="accent" accentColor="surface" className="p-4 flex flex-col justify-between gap-3">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-3 w-3 rounded-full border border-[var(--ink)] shrink-0"
-                          style={{ backgroundColor: `var(--${def.color})` }}
-                        />
-                        <h2 className="text-sm sm:text-base font-extrabold text-[var(--ink)]">
-                          {def.name}
-                        </h2>
+                  <button
+                    key={rId}
+                    type="button"
+                    onClick={() => setPendingRoleId(rId)}
+                    aria-pressed={isSelected}
+                    className={`text-left rounded-[var(--r)] border-2 p-3.5 flex flex-col justify-between gap-2 transition-all cursor-pointer ${
+                      isSelected
+                        ? "border-[var(--ink)] bg-[var(--surface)] ring-2 ring-[var(--accent)] shadow-[var(--sh-sm)]"
+                        : "border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink)]"
+                    }`}
+                  >
+                    <div className="space-y-1.5 w-full">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="h-3 w-3 rounded-full border border-[var(--ink)] shrink-0"
+                            style={{ backgroundColor: `var(--${def.color})` }}
+                          />
+                          <h2 className="text-sm font-extrabold text-[var(--ink)] truncate">
+                            {def.name}
+                          </h2>
+                        </div>
+                        {isSelected ? (
+                          <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--acid)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#111] shrink-0">
+                            <Check className="h-3 w-3" />
+                            Selected
+                          </span>
+                        ) : isPopular ? (
+                          <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-2)] shrink-0">
+                            Popular
+                          </span>
+                        ) : null}
                       </div>
                       <p className="text-xs text-[var(--ink-2)] leading-snug">
                         {def.description}
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      disabled={selectingInlineRoleId !== null}
-                      onClick={() => void handleInlineSelectRole(rId)}
-                      className="w-full justify-center text-xs !h-9"
-                    >
-                      {busyRole ? "Selecting Role..." : `Start Day 1 as ${def.name} →`}
-                    </Button>
-                  </Card>
+                    <p className="font-mono text-[10.5px] font-bold text-[var(--ink-3)] pt-1 border-t border-[var(--line-soft)] w-full truncate">
+                      Ships: {def.deliverableType}
+                    </p>
+                  </button>
                 );
               })}
             </div>
           </div>
-        ) : (
+          );
+        })() : (
         <div className="space-y-3">
           <SquadPulseBar
             roomSummary={data.rollingRoomSummary}

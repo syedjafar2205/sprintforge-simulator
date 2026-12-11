@@ -7,70 +7,88 @@ export interface LlmCallOptions {
   jsonMode?: boolean;
 }
 
+function readCleanEnvKey(name: string): string | undefined {
+  const raw = process.env[name];
+  if (!raw) return undefined;
+  const cleaned = raw.trim().replace(/^["']+|["']+$/g, "").trim();
+  return cleaned || undefined;
+}
+
 /**
- * Queries Gemini, Groq, or OpenAI if an API key is configured in server env.
- * Returns null cleanly when no key is set or the upstream request times out.
+ * Queries Gemini (2.5 Flash -> 2.5 Flash Lite), Groq (Llama 3.3 70B -> 3.1 8B),
+ * or OpenAI when API keys are configured in server env.
+ * Never throws; returns null when no key is set or all providers fail.
  */
 export async function callConfiguredLlm({
   systemPrompt,
   userPrompt,
-  timeoutMs = 8000,
+  timeoutMs = 4500,
   maxTokens = 750,
   temperature = 0.45,
   jsonMode = false,
 }: LlmCallOptions): Promise<string | null> {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  const geminiKey = readCleanEnvKey("GEMINI_API_KEY");
+  const groqKey = readCleanEnvKey("GROQ_API_KEY");
+  const openaiKey = readCleanEnvKey("OPENAI_API_KEY");
   if (!geminiKey && !groqKey && !openaiKey) return null;
 
   if (geminiKey) {
-    try {
-      const generationConfig: Record<string, unknown> = {
-        temperature,
-        maxOutputTokens: maxTokens,
-      };
-      if (jsonMode) {
-        generationConfig.responseMimeType = "application/json";
-      }
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-          geminiKey
-        )}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(timeoutMs),
-          body: JSON.stringify({
-            contents: [
-              {
-                role: "user",
-                parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }],
-              },
-            ],
-            generationConfig,
-          }),
-        }
-      );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    const geminiModels = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+    for (const model of geminiModels) {
+      try {
+        const generationConfig: Record<string, unknown> = {
+          temperature,
+          maxOutputTokens: maxTokens,
         };
-        const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-        if (text.trim()) return text.trim();
+        if (jsonMode) {
+          generationConfig.responseMimeType = "application/json";
+        }
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+            geminiKey
+          )}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(timeoutMs),
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }],
+                },
+              ],
+              generationConfig,
+            }),
+          }
+        );
+        if (res.ok) {
+          const json = (await res.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+          if (text.trim()) return text.trim();
+        }
+      } catch {
+        // Try next model / provider
       }
-    } catch {
-      // Fall through cleanly to next configured provider (Groq / OpenAI)
     }
   }
 
   const openAiCompatibleProviders: Array<{ endpoint: string; apiKey: string; model: string }> = [];
   if (groqKey) {
-    openAiCompatibleProviders.push({
-      endpoint: "https://api.groq.com/openai/v1/chat/completions",
-      apiKey: groqKey,
-      model: "llama-3.3-70b-versatile",
-    });
+    openAiCompatibleProviders.push(
+      {
+        endpoint: "https://api.groq.com/openai/v1/chat/completions",
+        apiKey: groqKey,
+        model: "llama-3.3-70b-versatile",
+      },
+      {
+        endpoint: "https://api.groq.com/openai/v1/chat/completions",
+        apiKey: groqKey,
+        model: "llama-3.1-8b-instant",
+      }
+    );
   }
   if (openaiKey) {
     openAiCompatibleProviders.push({
@@ -110,7 +128,7 @@ export async function callConfiguredLlm({
       const text = json.choices?.[0]?.message?.content ?? "";
       if (text.trim()) return text.trim();
     } catch {
-      // Try next provider or let caller use built-in fallback
+      // Try next provider or fall back cleanly
     }
   }
 

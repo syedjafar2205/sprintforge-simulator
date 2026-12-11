@@ -124,34 +124,59 @@ export async function POST(request: Request) {
         120
       );
       let usedLlm = false;
-      if (!body.autoReplyType) {
-        const aiText = await callConfiguredLlm({
-          systemPrompt:
-            "You are Arjun, a pragmatic Senior Tech Lead inside a simulated IT sprint squad room. Reply concisely in 2-3 practical sentences with concrete implementation or debugging guidance tied to the student's active project and task.",
-          userPrompt: [
-            `Project: ${ws.projectTrack.name}`,
-            `Student Role: ${ws.roleDef.name}`,
-            `Sprint Calendar Day: ${ws.dailyState.currentCalendarDay}`,
-            `Active Task: ${taskTitle}`,
-            `Student Message: ${text}`,
-          ].join("\n"),
-          timeoutMs: 4500,
-          maxTokens: 220,
-          temperature: 0.4,
+      const persona =
+        body.autoReplyType === "qa"
+          ? {
+              userId: "bot-qa",
+              senderName: "Meera · QA Engineer (AI)",
+              roleBadge: "QA",
+              badgeColor: "coral" as const,
+              personaInstruction:
+                "You are Meera, a pragmatic QA Engineer. Give 2-3 concrete edge cases or test assertions the student should verify for their active task.",
+            }
+          : body.autoReplyType === "blocker"
+            ? {
+                userId: "bot-pm",
+                senderName: "Priya · Product Manager (AI)",
+                roleBadge: "PM",
+                badgeColor: "yellow" as const,
+                personaInstruction:
+                  "You are Priya, a pragmatic Product Manager & Scrum Lead. Help unblock the student with clear scope priority and the next concrete step.",
+              }
+            : {
+                userId: "ai-tech-lead",
+                senderName: "Arjun · Senior Tech Lead (AI)",
+                roleBadge: "LEAD",
+                badgeColor: "blue" as const,
+                personaInstruction:
+                  "You are Arjun, a pragmatic Senior Tech Lead inside a simulated IT sprint squad room. Reply concisely in 2-3 practical sentences with concrete implementation, SQL, or debugging guidance tied to the student's active project and task.",
+              };
+
+      const aiText = await callConfiguredLlm({
+        systemPrompt: persona.personaInstruction,
+        userPrompt: [
+          `Project: ${ws.projectTrack.name}`,
+          `Student Role: ${ws.roleDef.name}`,
+          `Sprint Calendar Day: ${ws.dailyState.currentCalendarDay}`,
+          `Active Task: ${taskTitle}`,
+          `Student Message: ${text}`,
+        ].join("\n"),
+        timeoutMs: 4200,
+        maxTokens: 240,
+        temperature: 0.4,
+      });
+      if (aiText) {
+        usedLlm = true;
+        replyMode = "llm";
+        replyMsg = postSquadMessage({
+          channelKey: channel,
+          userId: persona.userId,
+          senderName: persona.senderName,
+          roleBadge: persona.roleBadge,
+          badgeColor: persona.badgeColor,
+          text: sanitizeText(aiText, 900),
+          isAutoReply: true,
         });
-        if (aiText) {
-          usedLlm = true;
-          replyMode = "llm";
-          replyMsg = postSquadMessage({
-            channelKey: channel,
-            userId: "ai-tech-lead",
-            senderName: "Arjun · Senior Tech Lead (AI)",
-            roleBadge: "Tech Lead",
-            badgeColor: "blue",
-            text: sanitizeText(aiText, 900),
-            isAutoReply: true,
-          });
-        }
       }
       if (!usedLlm) {
         const botReplies = buildAiTeamChatReplies({

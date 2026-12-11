@@ -82,9 +82,9 @@ export const TOOL_GUIDES: Record<
     whyWeUse:
       "All user orders, products, and money records live safely inside database tables—engineers run SQL queries and add Indexes so searches stay fast (<2ms).",
     howToUse: [
-      "1. View your Tables (`products`, `orders`) and how they connect together.",
-      "2. Run simple SQL (`SELECT`, `CREATE INDEX`, `EXPLAIN ANALYZE`) cleanly inside your browser.",
-      "3. Check returned rows and speed (`latency`) to make sure there are zero slow scans.",
+      "1. View your tables (products, orders) and how they connect together.",
+      "2. Run SQL queries (SELECT, CREATE INDEX, EXPLAIN ANALYZE) inside your browser.",
+      "3. Check returned rows and latency to make sure there are zero slow scans.",
     ],
     demoLabel: "Try Example: Run Fast Indexed Query",
   },
@@ -93,9 +93,9 @@ export const TOOL_GUIDES: Record<
     whyWeUse:
       "Developers and QA testers use the API Sandbox to test backend URLs directly—checking both normal requests (200 OK) and bad/empty inputs (400 Bad Request).",
     howToUse: [
-      "1. Pick a saved URL endpoint or type your method (`GET` / `POST`) and route.",
-      "2. Edit JSON inputs (for example try `{ qty: 0 }` to test error protection!).",
-      "3. Click Send and check whether the server responds with the right status code.",
+      "1. Pick a saved URL endpoint or choose GET / POST and type a route.",
+      "2. Edit JSON inputs (try { qty: 0 } to test error protection).",
+      "3. Click Send and verify whether the server returns the expected status code.",
     ],
     demoLabel: "Try Example: Test Bad Input Protection (400)",
   },

@@ -79,14 +79,19 @@ async function queryExternalLlm(
     const rawJsonText = await callConfiguredLlm({
       systemPrompt: SYSTEM_PROMPT,
       userPrompt,
-      timeoutMs: 8500,
+      timeoutMs: 4200,
       maxTokens: 750,
       temperature: 0.45,
       jsonMode: true,
     });
 
     if (!rawJsonText) return null;
-    const parsed = JSON.parse(rawJsonText) as {
+    const stripped = rawJsonText
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+    const jsonMatch = stripped.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : stripped) as {
       title?: string;
       answer?: string;
       steps?: unknown;

@@ -510,7 +510,7 @@ export function AppShell({
       color: "lavender",
       section: "LEARN & BUILD LABS",
       locked: false,
-      badge: isProLocked ? "4 Free · 20 Lessons" : undefined,
+      badge: isProLocked ? "4 Free · 40 Lessons" : undefined,
     },
     {
       href: "/qualifier",

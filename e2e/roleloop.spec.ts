@@ -300,6 +300,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Minimal Top-Bar Role Switcher Dropdown, Role Loader, Fixed Top-Bar Alignment & Multi-Role Day 1
   const switchRoleBtn = page.getByRole("button", { name: /Explore Other Roles/i });
   const wsTourBtn = page.getByRole("button", { name: /Start Workspace Walkthrough/i });
+  await page.evaluate(() => window.scrollTo(0, 0));
   const baseSwitchBox = await switchRoleBtn.boundingBox();
   const baseTourBox = await wsTourBtn.boundingBox();
   expect(baseSwitchBox).not.toBeNull();
@@ -335,6 +336,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.unroute("**/api/daily");
 
   // Top bar controls stay pinned across short & long role names (<= 2px horizontal/vertical drift)
+  await page.evaluate(() => window.scrollTo(0, 0));
   const afterLongSwitchBox = await switchRoleBtn.boundingBox();
   const afterLongTourBox = await wsTourBtn.boundingBox();
   expect(afterLongSwitchBox).not.toBeNull();
@@ -352,10 +354,17 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
 
   await switchRoleBtn.click();
   await roleListbox.getByRole("option", { name: /Product Owner/i }).click();
-  await expect(page.locator("body")).toContainText("Product Owner");
+  await expect(page.locator("header")).toContainText("Product Owner");
+  await expect(
+    page.getByRole("status", { name: /Loading Product Owner workspace/i })
+  ).toHaveCount(0);
   await switchRoleBtn.click();
   await roleListbox.getByRole("option", { name: /Business Analyst/i }).click();
-  await expect(page.locator("body")).toContainText("Business Analyst");
+  await expect(page.locator("header")).toContainText("Business Analyst");
+  await expect(
+    page.getByRole("status", { name: /Loading Business Analyst workspace/i })
+  ).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
   const afterShortSwitchBox = await switchRoleBtn.boundingBox();
   expect(afterShortSwitchBox).not.toBeNull();
   expect(Math.abs(afterShortSwitchBox!.y - baseSwitchBox!.y)).toBeLessThanOrEqual(2);

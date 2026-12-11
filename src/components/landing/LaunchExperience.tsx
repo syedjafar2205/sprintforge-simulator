@@ -12,15 +12,18 @@ import {
   Code2,
   Cpu,
   Database,
+  FileText,
   GitBranch,
   GraduationCap,
   Layers,
   Lock,
   Maximize2,
   Menu,
+  Mic,
   Play,
   ShieldCheck,
   Sparkles,
+  Trophy,
   Users,
   Wrench,
   X,
@@ -1001,8 +1004,240 @@ export function LaunchExperience({
           </div>
         </section>
 
+        {/* Section 6: Verified Placement Outcomes (ATS Resume + Digital Certificate + Core Edge) */}
+        <section className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-12 sm:py-16">
+          <div className="rl-reveal max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-2">
+                <Label>Verified Placement Outcomes</Label>
+                <h2 className="headline text-2xl sm:text-4xl">
+                  Graduate with a 100/100 ATS Resume &amp; Verified Certificate.
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
+                Every sprint project, passed coding exam, and Core CS drill feeds directly into recruiter-ready placement proof.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+              {/* Left Outcome Card: Google Navy-Serif Editable 1-Page ATS Resume Preview */}
+              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-5 sm:p-6 shadow-[var(--sh-lg)] flex flex-col justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--lavender)] text-[#111]">
+                      <FileText className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-[var(--ink)]">
+                        Editable 1-Page ATS Resume Studio
+                      </p>
+                      <p className="text-[11px] font-semibold text-[var(--ink-2)]">
+                        Google Navy-Serif Format · Pro Export
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded border-2 border-[var(--ink)] bg-[var(--acid)] px-2.5 py-0.5 font-mono text-[10.5px] font-black text-[#111]">
+                    100 / 100 ATS READY
+                  </span>
+                </div>
+
+                {/* Crisp White Paper A4 Mini Sheet */}
+                <div
+                  className="rounded-[var(--r)] border-2 border-[#181816] bg-white text-[#111] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-2.5 flex-1"
+                  style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+                >
+                  <div className="text-center space-y-0.5 border-b border-[#0A2463]/20 pb-2">
+                    <p className="text-base sm:text-lg font-bold tracking-wide text-[#0A2463]">
+                      PRIYA SHARMA
+                    </p>
+                    <p className="text-[10px] sm:text-[11px] text-[#333]">
+                      +91 98765 43210 | priya@vitstudent.ac.in | github.com/priya_strict
+                    </p>
+                  </div>
+                  <div className="space-y-1 text-[10.5px] sm:text-[11px]">
+                    <p className="font-bold uppercase tracking-wider text-[#0A2463] border-b border-[#0A2463] pb-0.5">
+                      OBJECTIVE
+                    </p>
+                    <p className="text-[#222] leading-snug">
+                      Computer Science Engineer with verified full-stack sprints &amp; SQL optimization ready for SDE-1 roles.
+                    </p>
+                  </div>
+                  <div className="space-y-1 text-[10.5px] sm:text-[11px]">
+                    <div className="flex items-baseline justify-between gap-2 font-bold uppercase tracking-wider text-[#0A2463] border-b border-[#0A2463] pb-0.5">
+                      <span>EDUCATION</span>
+                      <span className="text-[10px] italic font-normal text-[#333]">2022 – 2026</span>
+                    </div>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 font-bold text-[#111]">
+                      <span>VELLORE INSTITUTE OF TECHNOLOGY</span>
+                      <span className="font-normal text-[#333]">B.Tech CSE · 8.9 CGPA</span>
+                    </div>
+                  </div>
+                  <div className="space-y-1 text-[10.5px] sm:text-[11px]">
+                    <p className="font-bold uppercase tracking-wider text-[#0A2463] border-b border-[#0A2463] pb-0.5">
+                      VERIFIED EXPERIENCE &amp; SKILLS
+                    </p>
+                    <ul className="list-disc pl-4 space-y-0.5 text-[#222]">
+                      <li>Engineered atomic flash-sale locks &amp; cut SQL P95 latency by 64% (94% test coverage).</li>
+                    </ul>
+                    <ul className="grid grid-cols-2 gap-x-4 list-disc pl-4 pt-1 text-[10px] text-[#222]">
+                      <li>Java, Python, TypeScript</li>
+                      <li>PostgreSQL &amp; Indexing</li>
+                      <li>React, Next.js &amp; APIs</li>
+                      <li>OS, DBMS, CN &amp; OOPs</li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                  <span className="font-semibold text-[var(--ink-2)]">
+                    Reorder sections ↑↓ · Add/Edit items · 1-Click PDF
+                  </span>
+                  <Link
+                    href="/portfolio/priya_strict"
+                    className="font-extrabold text-[var(--accent)] hover:underline inline-flex items-center gap-1"
+                  >
+                    Preview Portfolio &amp; Resume →
+                  </Link>
+                </div>
+              </div>
+
+              {/* Right Outcome Card: Ivory Gold-Seal Digital Certificate Preview */}
+              <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-5 sm:p-6 shadow-[var(--sh-lg)] flex flex-col justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+                      <Award className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-[var(--ink)]">
+                        Verified Digital Certificate
+                      </p>
+                      <p className="text-[11px] font-semibold text-[var(--ink-2)]">
+                        Issued Only Upon Real Completion · LinkedIn &amp; QR Ready
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded border-2 border-[var(--ink)] bg-[var(--mint)] px-2.5 py-0.5 font-mono text-[10.5px] font-black text-[#111]">
+                    TAMPER-PROOF QR
+                  </span>
+                </div>
+
+                {/* Crisp Ivory Double-Framed Mini Certificate */}
+                <div className="rounded-[var(--r)] border-2 border-[#181816] bg-[#fcfaf3] text-[#181816] p-3 sm:p-4 shadow-[var(--sh-sm)] flex-1 flex">
+                  <div className="w-full rounded-lg border-2 border-[#181816] bg-[#fffdf8] p-4 flex flex-col justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181816]/15 pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="h-6 w-6 rounded border border-[#181816] bg-[#ffd426] font-black text-[10px] flex items-center justify-center">
+                          RL
+                        </span>
+                        <span className="text-xs font-black">RoleLoop Verified</span>
+                      </div>
+                      <span className="rounded-full border border-[#181816] bg-[#d7f57a] px-2 py-0.5 font-mono text-[9.5px] font-black">
+                        ✓ CODE &amp; TEST VERIFIED
+                      </span>
+                    </div>
+
+                    <div className="text-center space-y-1.5 py-1">
+                      <p className="font-mono text-[9.5px] font-extrabold uppercase tracking-widest text-[#2645e8]">
+                        Certificate of Engineering Readiness
+                      </p>
+                      <p className="text-lg sm:text-xl font-black tracking-tight border-b-2 border-[#181816] inline-block px-4 pb-0.5">
+                        Priya Sharma
+                      </p>
+                      <p className="text-[10.5px] font-semibold text-[#555249]">
+                        Passed live sprint checks, SQL optimization &amp; placement evaluation in
+                      </p>
+                      <span className="inline-block rounded border-2 border-[#181816] bg-[#ffd426] px-3 py-1 text-[11px] font-black">
+                        Full-Stack Engineering &amp; Core CS
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#181816]/15 text-[10px]">
+                      <div className="min-w-0">
+                        <p className="font-serif italic font-bold text-xs">
+                          RoleLoop Evaluation Engine
+                        </p>
+                        <p className="font-mono text-[#555249]">ATS 94/100 · 18 Solo Solves</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="h-9 w-9 shrink-0 rounded-full border-2 border-[#181816] bg-[#ffd426] font-mono text-[8.5px] font-black flex items-center justify-center text-center leading-tight">
+                          100%
+                          <br />
+                          PRO
+                        </span>
+                        <span className="rounded border border-[#181816] bg-white px-2 py-1 font-mono text-[9px] font-bold whitespace-nowrap shrink-0">
+                          ID: RL-2026
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                  <span className="font-semibold text-[var(--ink-2)]">
+                    Watermarked Demo until Project #1 or Exam milestone is complete
+                  </span>
+                  <Link
+                    href="/tracks/core_cs"
+                    className="font-extrabold text-[var(--accent)] hover:underline inline-flex items-center gap-1"
+                  >
+                    Explore Core CS Syllabus →
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Clean Highlight Cards for New Placement Features */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {[
+                {
+                  icon: Cpu,
+                  bg: "var(--lavender)",
+                  title: "Core CS Visual Track",
+                  desc: "16 animated OS, DBMS, CN & OOPs lessons plus a rapid-fire interview check.",
+                },
+                {
+                  icon: Code2,
+                  bg: "var(--mint)",
+                  title: "Must-Do (75) + 360 Arena",
+                  desc: "Focused 25-per-language placement ladder across Python, Java & SQL.",
+                },
+                {
+                  icon: Mic,
+                  bg: "var(--yellow)",
+                  title: "Voice Mock Interviewer",
+                  desc: "Speak answers via mic with instant engineering rubric grading & follow-up probes.",
+                },
+                {
+                  icon: Trophy,
+                  bg: "var(--acid)",
+                  title: "Campus XP Leaderboard",
+                  desc: "Track daily streaks, compare Top-10 college ranks & share score cards cleanly.",
+                },
+              ].map((feat) => {
+                const Icon = feat.icon;
+                return (
+                  <div
+                    key={feat.title}
+                    className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-2"
+                  >
+                    <span
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-[#111]"
+                      style={{ backgroundColor: feat.bg }}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <h3 className="text-sm font-extrabold text-[var(--ink)]">{feat.title}</h3>
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">{feat.desc}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* Bottom Callout CTA Band */}
-        <section className="bg-[var(--paper)] py-12 sm:py-16">
+        <section className="bg-[var(--canvas)] py-12 sm:py-16">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rl-reveal rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6 text-[#111]">
               <div className="space-y-2 max-w-2xl">
@@ -1067,9 +1302,9 @@ export function LaunchExperience({
                     </button>
                   </li>
                   <li>
-                    <button type="button" onClick={() => jumpToSection("projects")} className="hover:text-[var(--ink)] hover:underline text-left">
-                      100 Projects + 25 AI Labs
-                    </button>
+                    <Link href="/projects" className="hover:text-[var(--ink)] hover:underline">
+                      125 Real Projects &amp; AI Labs
+                    </Link>
                   </li>
                   <li>
                     <button
@@ -1107,7 +1342,7 @@ export function LaunchExperience({
                   ))}
                   <li>
                     <Link href="/tracks" className="hover:text-[var(--ink)] hover:underline">
-                      All 12 Visual Courses
+                      All 13 Visual Courses
                     </Link>
                   </li>
                   <li>

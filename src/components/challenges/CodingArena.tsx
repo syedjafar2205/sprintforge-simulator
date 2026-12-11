@@ -26,6 +26,11 @@ import {
   buildQualifierWhatsAppUrl,
 } from "../../domain/gamification";
 import {
+  buildPlacementLadder75,
+  getPlacementLadderStats,
+  inferLadderPattern,
+} from "../../domain/coding-ladder";
+import {
   INTERVIEW_BANK_ALL,
   canUnlockHint1,
   canUnlockHint2,
@@ -48,7 +53,7 @@ export interface CodingArenaProps {
   proUnlocked: boolean;
 }
 
-type DifficultyFilter = "Easy" | "Medium" | "Hard" | "Solved";
+type DifficultyFilter = "Top75" | "Easy" | "Medium" | "Hard" | "Solved";
 type LeftTab = "problem" | "explanation";
 
 const LANG_TABS: Array<{ id: InterviewBankLang; label: string }> = [
@@ -83,13 +88,21 @@ export function CodingArena({
   onUpdateAttempts,
   proUnlocked,
 }: CodingArenaProps) {
+  const [lang, setLang] = useState<InterviewBankLang>("python");
   const freeIds = useMemo(() => buildFreeChallengeIdSet(INTERVIEW_BANK_ALL), []);
+  const ladderMap = useMemo(() => buildPlacementLadder75(INTERVIEW_BANK_ALL), []);
+  const ladderStats = useMemo(
+    () => getPlacementLadderStats(INTERVIEW_BANK_ALL, attempts),
+    [attempts]
+  );
+  const ladderIdsByLang = useMemo(
+    () => new Set(ladderMap[lang].map((e) => e.question.id)),
+    [ladderMap, lang]
+  );
   const stats = useMemo(
     () => getInterviewBankStats(INTERVIEW_BANK_ALL, attempts),
     [attempts]
   );
-
-  const [lang, setLang] = useState<InterviewBankLang>("python");
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>("Easy");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -118,7 +131,7 @@ export function CodingArena({
   );
 
   const difficultyCounts = useMemo(() => {
-    const counts = { Easy: 0, Medium: 0, Hard: 0, Solved: 0 };
+    const counts = { Top75: ladderMap[lang].length, Easy: 0, Medium: 0, Hard: 0, Solved: 0 };
     for (const q of langQuestions) {
       counts[q.difficulty] += 1;
       const att = attempts[q.id];
@@ -129,7 +142,7 @@ export function CodingArena({
       if (isPracticed) counts.Solved += 1;
     }
     return counts;
-  }, [langQuestions, attempts]);
+  }, [langQuestions, attempts, ladderMap, lang]);
 
   const filteredQuestions = useMemo(() => {
     const term = searchQuery.trim().toLowerCase();
@@ -141,14 +154,16 @@ export function CodingArena({
         return (
           q.title.toLowerCase().includes(term) ||
           q.companyPattern.toLowerCase().includes(term) ||
+          inferLadderPattern(q).toLowerCase().includes(term) ||
           String(q.number) === term ||
           `#${q.number}`.includes(term)
         );
       }
+      if (difficultyFilter === "Top75") return ladderIdsByLang.has(q.id);
       if (difficultyFilter === "Solved") return isPracticed;
       return q.difficulty === difficultyFilter;
     });
-  }, [langQuestions, attempts, difficultyFilter, searchQuery]);
+  }, [langQuestions, attempts, difficultyFilter, searchQuery, ladderIdsByLang]);
 
   const activeQuestion = useMemo(() => {
     if (!activeId) return null;
@@ -367,20 +382,22 @@ export function CodingArena({
             <div
               role="tablist"
               aria-label="Step-by-step difficulty progression"
-              className="grid grid-cols-2 min-[400px]:grid-cols-4 sm:inline-flex items-center gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1 w-full lg:w-auto"
+              className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:inline-flex items-center gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1 w-full lg:w-auto"
             >
-              {(["Easy", "Medium", "Hard", "Solved"] as DifficultyFilter[]).map(
+              {(["Top75", "Easy", "Medium", "Hard", "Solved"] as DifficultyFilter[]).map(
                 (diff) => {
                   const selected = !searchQuery.trim() && difficultyFilter === diff;
                   const count = difficultyCounts[diff];
                   const activeTone =
-                    diff === "Easy"
-                      ? "bg-[var(--mint)] text-[#111]"
-                      : diff === "Medium"
-                        ? "bg-[var(--yellow)] text-[#111]"
-                        : diff === "Hard"
-                          ? "bg-[var(--coral)] text-[#111]"
-                          : "bg-[var(--acid)] text-[#111]";
+                    diff === "Top75"
+                      ? "bg-[var(--lavender)] text-[#111]"
+                      : diff === "Easy"
+                        ? "bg-[var(--mint)] text-[#111]"
+                        : diff === "Medium"
+                          ? "bg-[var(--yellow)] text-[#111]"
+                          : diff === "Hard"
+                            ? "bg-[var(--coral)] text-[#111]"
+                            : "bg-[var(--acid)] text-[#111]";
                   return (
                     <button
                       key={diff}
@@ -397,13 +414,28 @@ export function CodingArena({
                           : "border-2 border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
                       }`}
                     >
-                      {diff === "Solved" ? `Solved ✓ (${count})` : `${diff} (${count})`}
+                      {diff === "Solved"
+                        ? `Solved ✓ (${count})`
+                        : diff === "Top75"
+                          ? `Top 75 (${count})`
+                          : `${diff} (${count})`}
                     </button>
                   );
                 }
               )}
             </div>
           </div>
+
+          {!searchQuery.trim() && difficultyFilter === "Top75" && (
+            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--lavender)]/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-extrabold text-[var(--ink)]">
+                30-Day Placement Must-Do Ladder · Curated {ladderStats.total} Patterns
+              </span>
+              <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] tabular-nums">
+                {lang.toUpperCase()}: {ladderStats.byLang[lang].solved}/{ladderStats.byLang[lang].total} Solved · All 3 Tracks: {ladderStats.solvedTotal}/{ladderStats.total}
+              </span>
+            </div>
+          )}
         </Card>
 
         {/* Clean Challenge List */}
@@ -448,6 +480,7 @@ export function CodingArena({
                         {q.difficulty}
                       </Mark>
                       <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] truncate">
+                        {difficultyFilter === "Top75" ? `${inferLadderPattern(q)} · ` : ""}
                         {q.companyPattern}
                       </span>
                     </div>

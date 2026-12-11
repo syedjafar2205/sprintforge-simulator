@@ -1061,18 +1061,26 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
 }
 }
 
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
 @media print {
-  body[data-print-resume="1"] > :not(.rl-ats-resume-portal) {
+  body[data-print-resume="1"] > :not(.rl-ats-resume-portal),
+  body[data-print-cert="1"] > :not(.rl-cert-portal) {
     display: none !important;
   }
-  body[data-print-resume="1"] .rl-ats-resume-portal {
+  body[data-print-resume="1"] .rl-ats-resume-portal,
+  body[data-print-cert="1"] .rl-cert-portal {
     position: static !important;
     inset: auto !important;
     background: #ffffff !important;
     padding: 0 !important;
     overflow: visible !important;
   }
-  body[data-print-resume="1"] .rl-ats-resume-sheet {
+  body[data-print-resume="1"] .rl-ats-resume-sheet,
+  body[data-print-cert="1"] .rl-cert-sheet {
     box-shadow: none !important;
     border: none !important;
     max-width: 100% !important;

@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildPlacementLadder75,
+  buildPlacementLadderIdSet,
+  getPlacementLadderStats,
+  inferLadderPattern,
+} from "../../src/domain/coding-ladder";
+import { INTERVIEW_BANK_ALL } from "../../src/domain/interview-bank-60";
+import {
+  buildDefaultAtsResumeData,
+  evaluateAtsResumeScore,
+} from "../../src/domain/ats-resume";
+import { signSessionToken } from "../../src/domain/security";
+import { GET as getLeaderboard } from "../../src/app/api/leaderboard/route";
+import { registerStudent, resetStoreForTests } from "../../src/repositories/store";
+
+describe("Top 75 Ladder, Privacy-Safe Leaderboard API & Editable 100% ATS Resume Studio", () => {
+  it("selects 75 balanced Must-Do placement challenges (25 Py + 25 Java + 25 SQL) and infers patterns", () => {
+    const map = buildPlacementLadder75(INTERVIEW_BANK_ALL);
+    expect(map.python).toHaveLength(25);
+    expect(map.java).toHaveLength(25);
+    expect(map.sql).toHaveLength(25);
+
+    const idSet = buildPlacementLadderIdSet(INTERVIEW_BANK_ALL);
+    expect(idSet.size).toBe(75);
+
+    const stats = getPlacementLadderStats(INTERVIEW_BANK_ALL, {
+      [map.python[0]!.question.id]: {
+        questionId: map.python[0]!.question.id,
+        attemptsRun: 1,
+        hintsUnlocked: 0,
+        solutionViewed: false,
+        solvedIndependently: true,
+        updatedAt: new Date().toISOString(),
+      },
+    });
+    expect(stats.total).toBe(75);
+    expect(stats.solvedTotal).toBe(1);
+    expect(stats.byLang.python.solved).toBe(1);
+    expect(inferLadderPattern(map.sql[0]!.question).length).toBeGreaterThan(3);
+  });
+
+  it("scores verified RoleLoop ATS resumes at 100/100 and penalizes missing metrics or contact", () => {
+    const clean = buildDefaultAtsResumeData({
+      username: "priya_strict",
+      studentName: "Priya Sharma",
+      college: "VIT Vellore",
+      graduationYear: 2026,
+      projectTitle: "ShopFast Flash-Sale Engine",
+      techStack: ["Next.js", "PostgreSQL", "Redis"],
+      rolesCoveredCount: 4,
+      oaPassedCount: 6,
+      independentSolves: 18,
+      atsScore: 94,
+      verificationHash: "PROOF-PRIYA98VIT",
+      resumeBullets: [
+        "Engineered idempotent checkout inventory guards eliminating 100% of flash-sale overbooking.",
+        "Optimized PostgreSQL composite indexes cutting P95 latency by 64% across concurrent APIs.",
+        "Automated Playwright regression & OWASP API checks achieving 94% coverage.",
+      ],
+    });
+    const fullAudit = evaluateAtsResumeScore(clean);
+    expect(fullAudit.score).toBe(100);
+    expect(fullAudit.checks.every((c) => c.ok)).toBe(true);
+
+    const weak = {
+      ...clean,
+      email: "bad-email",
+      experiences: [
+        {
+          id: "e1",
+          title: "Intern",
+          subtitleOrStack: "Co",
+          dateOrMeta: "2026",
+          bullets: ["worked on coding tasks"],
+        },
+      ],
+      projects: [],
+    };
+    const weakAudit = evaluateAtsResumeScore(weak);
+    expect(weakAudit.score).toBeLessThan(80);
+  });
+
+  it("enforces authentication on GET /api/leaderboard and never leaks PII fields", async () => {
+    resetStoreForTests();
+    const unauth = await getLeaderboard(new Request("http://localhost/api/leaderboard"));
+    expect(unauth.status).toBe(401);
+
+    const reg = registerStudent({
+      name: "Aarav Verma",
+      email: "aarav.secret@vitstudent.ac.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+      requirePlanSelection: false,
+    });
+    reg.user.college = "VIT Vellore";
+    const cookie = `roleloop_session=${signSessionToken({
+      id: reg.user.id,
+      type: "student",
+      planState: "pro",
+    })}`;
+
+    const res = await getLeaderboard(
+      new Request("http://localhost/api/leaderboard", { headers: { cookie } })
+    );
+    expect(res.status).toBe(200);
+    const jsonText = await res.text();
+    const parsed = JSON.parse(jsonText) as {
+      ok: boolean;
+      myCollegeTop10: Array<{ handle: string; displayName: string }>;
+      allCampusTop10: Array<{ handle: string }>;
+    };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.myCollegeTop10.length).toBeGreaterThanOrEqual(1);
+    expect(parsed.myCollegeTop10[0]?.displayName).toBe("Aarav V.");
+    // Zero PII leakage check
+    expect(jsonText).not.toContain("aarav.secret@vitstudent.ac.in");
+    expect(jsonText).not.toContain("passwordHash");
+  });
+});

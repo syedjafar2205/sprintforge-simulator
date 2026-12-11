@@ -48,6 +48,7 @@ import {
 import {
   computeVerifiedAtsScore,
 } from "../domain/portfolio-export";
+import { computeStudentStreakAndXp } from "../domain/gamification";
 import {
   clearFailedLogins,
   decryptAtRest,
@@ -5199,5 +5200,131 @@ export function removeInstitutionByAdmin(institutionId: string): {
     removedName: inst.name,
     removedCode: inst.code,
     reassignedStudents,
+  };
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  displayName: string;
+  handle: string;
+  college: string;
+  xp: number;
+  streakDays: number;
+  rankLabel: string;
+  isCurrentUser: boolean;
+}
+
+export interface StudentLeaderboardSnapshot {
+  viewerCollege: string;
+  myOverallRank: number | null;
+  totalStudents: number;
+  myCollegeRank: number | null;
+  collegeStudentCount: number;
+  allCampusTop10: LeaderboardEntry[];
+  myCollegeTop10: LeaderboardEntry[];
+}
+
+function formatSafeDisplayName(name: string, githubUsername: string): string {
+  const cleaned = name.replace(/\s*\(Interactive Demo\)/gi, "").trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]} ${parts[parts.length - 1]![0]?.toUpperCase() ?? ""}.`;
+  }
+  return cleaned || githubUsername || "Learner";
+}
+
+/**
+ * Computes ₹0 privacy-safe campus & global XP leaderboard from existing student progress & tool state.
+ * Never exposes emails, phone numbers, or internal IDs.
+ */
+export function getStudentLeaderboardSnapshot(
+  viewerUserId: string
+): StudentLeaderboardSnapshot {
+  const state = getState();
+  const students = state.users.filter((u) => u.userType === "student");
+
+  const scored = students.map((u) => {
+    const prog = state.studentProgress[u.id];
+    const ws = state.toolWorkspaces?.[u.id];
+    const shippedDaysCount = prog
+      ? prog.tasks.filter((t) => t.status === "completed").length
+      : 0;
+    const codingSolvedCount = ws
+      ? Object.values(ws.interviewBankAttempts ?? {}).filter(
+          (a) => a?.solvedIndependently || (a?.solutionViewed && (a?.attemptsRun ?? 0) > 0)
+        ).length
+      : 0;
+    const examsPassedCount = ws
+      ? Object.values(ws.oaResults ?? {}).filter((o) => o?.passed).length
+      : 0;
+    const mocksQualifiedCount = ws
+      ? Object.values(ws.qualifierAttempts ?? {}).filter((q) => q?.qualified).length
+      : 0;
+    const visualLessonsDone = ws && Array.isArray(ws.masteredTopicIds)
+      ? ws.masteredTopicIds.length
+      : 0;
+    const rolesCoveredCount =
+      prog && Array.isArray(prog.rolesExperienced) && prog.rolesExperienced.length > 0
+        ? prog.rolesExperienced.length
+        : 1;
+
+    const stats = computeStudentStreakAndXp({
+      shippedDaysCount,
+      codingSolvedCount,
+      examsPassedCount,
+      mocksQualifiedCount,
+      visualLessonsDone,
+      rolesCoveredCount,
+    });
+
+    return {
+      userId: u.id,
+      displayName: formatSafeDisplayName(u.name, u.githubUsername),
+      handle: u.githubUsername,
+      college: (u.college || "Open Cohort").trim(),
+      xp: stats.xp,
+      streakDays: stats.streakDays,
+      rankLabel: stats.rankLabel,
+    };
+  });
+
+  scored.sort((a, b) => {
+    if (b.xp !== a.xp) return b.xp - a.xp;
+    if (b.streakDays !== a.streakDays) return b.streakDays - a.streakDays;
+    return a.handle.localeCompare(b.handle);
+  });
+
+  const viewer = students.find((u) => u.id === viewerUserId);
+  const viewerCollege = (viewer?.college || "Open Cohort").trim();
+  const normalizedViewerCollege = viewerCollege.toLowerCase();
+
+  const myOverallIdx = scored.findIndex((s) => s.userId === viewerUserId);
+  const collegeEntries = scored.filter(
+    (s) => s.college.toLowerCase() === normalizedViewerCollege
+  );
+  const myCollegeIdx = collegeEntries.findIndex((s) => s.userId === viewerUserId);
+
+  const toPublicEntry = (
+    item: (typeof scored)[number],
+    idx: number
+  ): LeaderboardEntry => ({
+    rank: idx + 1,
+    displayName: item.displayName,
+    handle: item.handle,
+    college: item.college,
+    xp: item.xp,
+    streakDays: item.streakDays,
+    rankLabel: item.rankLabel,
+    isCurrentUser: item.userId === viewerUserId,
+  });
+
+  return {
+    viewerCollege,
+    myOverallRank: myOverallIdx >= 0 ? myOverallIdx + 1 : null,
+    totalStudents: scored.length,
+    myCollegeRank: myCollegeIdx >= 0 ? myCollegeIdx + 1 : null,
+    collegeStudentCount: collegeEntries.length,
+    allCampusTop10: scored.slice(0, 10).map(toPublicEntry),
+    myCollegeTop10: collegeEntries.slice(0, 10).map(toPublicEntry),
   };
 }

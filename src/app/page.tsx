@@ -27,6 +27,7 @@ import { computeStudentStreakAndXp } from "../domain/gamification";
 import { ResetPasswordCard } from "../components/auth/ResetPasswordCard";
 import { StudentAuthCard } from "../components/auth/StudentAuthCard";
 import { AppShell } from "../components/roleloop/AppShell";
+import { LeaderboardModal } from "../components/roleloop/LeaderboardModal";
 import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverlay";
 import { LobbyTourButton, LobbyWalkthrough } from "../components/roleloop/LobbyWalkthrough";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
@@ -158,6 +159,7 @@ function LobbyPageContent() {
     inMatchCount: number;
     activeHumansTotal: number;
   } | null>(null);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadGroups = useCallback(async (knownStudent?: User) => {
@@ -1548,9 +1550,16 @@ function LobbyPageContent() {
                     {nextStepCta.badge}
                   </Mark>
                   {lobbyStats && (
-                    <Mark color="yellow" className="!text-[10px]">
-                      🔥 {lobbyStats.streakDays}d Streak · {lobbyStats.xp} XP · {lobbyStats.rankLabel}
-                    </Mark>
+                    <button
+                      type="button"
+                      onClick={() => setLeaderboardOpen(true)}
+                      title="Open Live Campus & Weekly XP Leaderboard"
+                      className="cursor-pointer hover:opacity-90 active:scale-[0.99] transition"
+                    >
+                      <Mark color="yellow" className="!text-[10px]">
+                        🔥 {lobbyStats.streakDays}d Streak · {lobbyStats.xp} XP · Leaderboard →
+                      </Mark>
+                    </button>
                   )}
                   <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
                     Readiness: {daysDone}/{totalDays} days · {rolesDone}/14 roles
@@ -1617,7 +1626,7 @@ function LobbyPageContent() {
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--blue)] animate-pulse shrink-0" />
                 </p>
                 <p className="text-[11px] font-semibold text-[var(--ink-2)] truncate">
-                  {lobbyProLocked ? "57 SQL visuals free · 3 mins" : "454 interactive visuals · 3 mins"}
+                  {lobbyProLocked ? "57 SQL visuals free · 3 mins" : "470 interactive visuals · 3 mins"}
                 </p>
               </div>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -2125,6 +2134,10 @@ function LobbyPageContent() {
       <LobbyWalkthrough
         open={walkthroughOpen}
         onClose={() => handleCloseWalkthrough()}
+      />
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
       />
     </AppShell>
   );

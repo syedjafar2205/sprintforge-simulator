@@ -25,6 +25,7 @@ import {
   buildQualifierWhatsAppUrl,
 } from "../../domain/gamification";
 import { AppShell } from "../../components/roleloop/AppShell";
+import { LeaderboardModal } from "../../components/roleloop/LeaderboardModal";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../domain/plans";
@@ -72,6 +73,7 @@ export default function QualifierTestPage() {
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
   const [savingNotice, setSavingNotice] = useState<string | null>(null);
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
 
   useScreenReady(loaded, "Loading Qualifier Tests...");
 
@@ -259,6 +261,13 @@ export default function QualifierTestPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Mark color="mint">Placement Readiness Series</Mark>
                   <Mark color="yellow">10 Mocks · 300 Placement Qs</Mark>
+                  <button
+                    type="button"
+                    onClick={() => setLeaderboardOpen(true)}
+                    className="cursor-pointer hover:opacity-90"
+                  >
+                    <Mark color="lavender">Campus XP Rank →</Mark>
+                  </button>
                 </div>
                 <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
                   <ClipboardCheck className="h-5 w-5 shrink-0" />
@@ -1024,6 +1033,10 @@ export default function QualifierTestPage() {
           </div>
         )}
       </div>
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+      />
     </AppShell>
   );
 }

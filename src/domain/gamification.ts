@@ -61,12 +61,16 @@ export function buildQualifierShareCardText(params: {
   return [
     `RoleLoop Placement Qualifier #${params.mockNumber} — ${status}`,
     `${params.title}: ${params.score}/${params.total} (Aptitude ${params.aptitudeScore}/15 · Coding ${params.codingScore}/15)`,
-    `Practice free Visual CS + 360 Coding Challenges + Live Company Sprints: https://www.roleloop.in/mock-tests`,
+    `Practice Visual Core CS + 360 Coding Challenges + Live Company Sprints on RoleLoop Pro: https://www.roleloop.in/mock-tests`,
   ].join("\n");
 }
 
 export function buildQualifierWhatsAppUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+export function buildAchievementLinkedInUrl(text: string): string {
+  return `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(text)}`;
 }
 
 export function buildCodingArenaShareText(params: {

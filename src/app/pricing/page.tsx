@@ -179,8 +179,8 @@ export default function PricingPage() {
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]">
-        <div className="max-w-7xl mx-auto w-full h-[48px] px-3 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-7xl mx-auto w-full h-[48px] px-2.5 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
             <Link
               href="/"
@@ -190,9 +190,13 @@ export default function PricingPage() {
               <RoleLoopBrand size={22} />
             </Link>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href="/?login=required" className="btn btn-primary press !h-8 text-xs">
-              Sign In / Register
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <Link
+              href="/?login=required"
+              className="btn btn-primary press !h-8 !px-2.5 sm:!px-3 text-[11px] sm:text-xs whitespace-nowrap"
+            >
+              <span className="sm:hidden">Sign In</span>
+              <span className="hidden sm:inline">Sign In / Register</span>
             </Link>
             <ThemeToggle />
           </div>

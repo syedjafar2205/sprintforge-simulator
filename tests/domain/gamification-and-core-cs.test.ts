@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildAchievementLinkedInUrl,
   buildCodingArenaShareText,
   buildQualifierShareCardText,
   buildQualifierWhatsAppUrl,
   computeStudentStreakAndXp,
 } from "../../src/domain/gamification";
+import { PRO_PLAN_OPTIONS } from "../../src/domain/plans";
 import {
   loadVisualTrack,
   resolveLegacyTrackAndModule,
@@ -50,7 +52,17 @@ describe("Zero-Cost Gamification (Streak, XP & Share Cards) & Core CS Track", ()
     });
     expect(qText).toContain("QUALIFIED ✓");
     expect(qText).toContain("24/30");
+    expect(qText).toContain("RoleLoop Pro");
+    expect(qText).not.toContain("Practice free");
     expect(buildQualifierWhatsAppUrl(qText)).toContain("https://wa.me/?text=");
+    expect(buildAchievementLinkedInUrl(qText)).toContain(
+      "https://www.linkedin.com/feed/?shareActive=true&text="
+    );
+
+    // Pro tier price integrity guard (₹199/mo · ₹499/3mo · ₹999/yr)
+    expect(PRO_PLAN_OPTIONS.pro_monthly.priceInr).toBe(199);
+    expect(PRO_PLAN_OPTIONS.pro_quarterly.priceInr).toBe(499);
+    expect(PRO_PLAN_OPTIONS.pro_annual.priceInr).toBe(999);
 
     const cText = buildCodingArenaShareText({
       lang: "python",

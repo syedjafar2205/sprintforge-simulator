@@ -144,9 +144,9 @@ export default async function PortfolioPage({
                 </Mark>
               )}
             </div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col gap-3">
               <div className="space-y-1 min-w-0">
-                <h1 className="headline text-2xl sm:text-3xl truncate">
+                <h1 className="headline text-2xl sm:text-3xl break-words">
                   {portfolio.user.name.replace(/\s*\(Interactive Demo\)/gi, "").trim()}
                 </h1>
                 <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
@@ -155,7 +155,7 @@ export default async function PortfolioPage({
                   {portfolio.user.graduationYear})
                 </p>
               </div>
-              <div className="shrink-0">
+              <div className="w-full min-w-0">
                 <PortfolioActions
                   username={portfolio.user.githubUsername}
                   studentName={portfolio.user.name}

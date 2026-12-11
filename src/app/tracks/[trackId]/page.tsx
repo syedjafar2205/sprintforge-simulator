@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Lock } from "lucide-react";
 import { PublicPageChrome } from "../../../components/landing/PublicPageChrome";
+import { CoreCsRapidFireQuiz } from "../../../components/learn/CoreCsRapidFireQuiz";
 import {
   VISUAL_TRACK_CATALOG,
   loadVisualTrack,
@@ -72,7 +73,7 @@ export default async function PublicTrackDetailPage({
             className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink-2)] hover:text-[var(--ink)] no-underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            All 12 Visual Courses
+            All {VISUAL_TRACK_CATALOG.length} Visual Courses
           </Link>
         </div>
 
@@ -121,8 +122,8 @@ export default async function PublicTrackDetailPage({
               className="btn btn-primary press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline"
             >
               {isFree
-                ? "Sign In Free & Launch Track 1 →"
-                : "Unlock All 12 Tracks (Pro ₹199/mo) →"}
+                ? "Sign In & Launch Track 1 →"
+                : `Unlock All ${VISUAL_TRACK_CATALOG.length} Tracks (Pro ₹199/mo) →`}
             </Link>
             <Link
               href="/?login=required"
@@ -167,6 +168,8 @@ export default async function PublicTrackDetailPage({
             ))}
           </div>
         </section>
+
+        {meta.id === "core_cs" && <CoreCsRapidFireQuiz />}
       </div>
     </PublicPageChrome>
   );

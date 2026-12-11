@@ -36,6 +36,7 @@ import {
 import { useScreenReady } from "../roleloop/ScreenLoader";
 import { Button, Mark } from "../roleloop/ui";
 import { CourseDrawer } from "./CourseDrawer";
+import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
 import { AlgoCanvasEngine } from "./engines/AlgoCanvasEngine";
 import { AppliedTechCanvasEngine } from "./engines/AppliedTechCanvasEngine";
@@ -916,25 +917,25 @@ export function VisualStudioShell({
         {!fullHubAllowed && trackId !== "sql" ? (
           <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-md)] space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Mark color="yellow">Track 1 (SQL DB) is Free · Tracks 2–12 are Pro</Mark>
+              <Mark color="yellow">Track 1 (SQL DB) Starter · Tracks 2–13 are Pro</Mark>
               <Mark color="coral">₹199/mo · Save ₹101</Mark>
             </div>
             <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
               Unlock {activeMeta.name} ({activeMeta.lessonCount} Visual Lessons) with RoleLoop Pro
             </h2>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-              Your 5-Day Free Starter includes all <strong>57 lessons of Track 1 (SQL &amp; Databases)</strong> so beginners learn visually from Day 1. Upgrade to RoleLoop Pro for <strong>₹199/mo</strong> to unlock Java, Python, System Design &amp; all 12 Visual Tracks.
+              Upgrade to RoleLoop Pro for <strong>₹199/mo</strong> to unlock Java, Python, System Design, Core CS (OS/DBMS/CN/OOPs) &amp; all 13 Visual Tracks.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <a href="/pricing?upgrade=pro" className="btn btn-primary press">
-                Unlock All 12 Tracks for ₹199/mo →
+                Unlock All 13 Tracks for ₹199/mo →
               </a>
               <Button
                 type="button"
                 variant="default"
                 onClick={() => handleSelectTrack("sql")}
               >
-                Back to Free Track 1 (SQL DB)
+                Back to Track 1 (SQL DB)
               </Button>
             </div>
 
@@ -1073,6 +1074,11 @@ export function VisualStudioShell({
                     : undefined
                 }
               />
+            )}
+            {trackId === "core_cs" && fullHubAllowed && (
+              <div className="mt-4">
+                <CoreCsRapidFireQuiz compact />
+              </div>
             )}
           </div>
         ) : loadError ? (

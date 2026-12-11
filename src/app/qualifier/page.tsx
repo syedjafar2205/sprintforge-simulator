@@ -20,6 +20,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  buildAchievementLinkedInUrl,
   buildQualifierShareCardText,
   buildQualifierWhatsAppUrl,
 } from "../../domain/gamification";
@@ -506,6 +507,14 @@ export default function QualifierTestPage() {
                               className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--acid)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
                             >
                               WhatsApp
+                            </a>
+                            <a
+                              href={buildAchievementLinkedInUrl(shareTxt)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
+                            >
+                              LinkedIn
                             </a>
                           </div>
                         </div>

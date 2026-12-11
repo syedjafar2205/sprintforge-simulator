@@ -808,9 +808,9 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator(".pipe-node, svg").first()).toBeVisible();
   // Switching to Track 2 (Java) on Free Starter shows Pro lock + visible syllabus without losing access to Track 1
   await page.getByLabel("Select tech to learn").selectOption("java");
-  await expect(page.locator("body")).toContainText("Unlock All 12 Tracks for ₹199/mo");
+  await expect(page.locator("body")).toContainText("Unlock All 13 Tracks for ₹199/mo");
   await expect(page.locator("body")).toContainText(/Course Syllabus Preview/i);
-  await page.getByRole("button", { name: /Back to Free Track 1/i }).click();
+  await page.getByRole("button", { name: /Back to Track 1 \(SQL DB\)/i }).click();
   await expect(page.locator("body")).toContainText("Track 1 Free");
 
   // Navigate to Workspace & reload without localStorage -> Clean sidebar + Pro locks render from frame 1!

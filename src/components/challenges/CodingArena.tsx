@@ -21,6 +21,7 @@ import {
   Terminal,
 } from "lucide-react";
 import {
+  buildAchievementLinkedInUrl,
   buildCodingArenaShareText,
   buildQualifierWhatsAppUrl,
 } from "../../domain/gamification";
@@ -849,6 +850,14 @@ export function CodingArena({
                             className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
                           >
                             WhatsApp
+                          </a>
+                          <a
+                            href={buildAchievementLinkedInUrl(solveMsg)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
+                          >
+                            LinkedIn
                           </a>
                         </>
                       );

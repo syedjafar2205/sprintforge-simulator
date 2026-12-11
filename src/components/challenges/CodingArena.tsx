@@ -41,7 +41,7 @@ export interface CodingArenaProps {
   proUnlocked: boolean;
 }
 
-type DifficultyFilter = "All" | "Easy" | "Medium" | "Hard" | "Solved";
+type DifficultyFilter = "Easy" | "Medium" | "Hard" | "Solved";
 type LeftTab = "problem" | "explanation";
 
 const LANG_TABS: Array<{ id: InterviewBankLang; label: string }> = [
@@ -83,7 +83,7 @@ export function CodingArena({
   );
 
   const [lang, setLang] = useState<InterviewBankLang>("python");
-  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>("All");
+  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>("Easy");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("problem");
@@ -109,27 +109,36 @@ export function CodingArena({
     [lang]
   );
 
+  const difficultyCounts = useMemo(() => {
+    const counts = { Easy: 0, Medium: 0, Hard: 0, Solved: 0 };
+    for (const q of langQuestions) {
+      counts[q.difficulty] += 1;
+      const att = attempts[q.id];
+      const isSolved = Boolean(att?.solvedIndependently && !att.solutionViewed);
+      const isPracticed = Boolean(
+        isSolved || (att?.solutionViewed && (att?.attemptsRun ?? 0) > 0)
+      );
+      if (isPracticed) counts.Solved += 1;
+    }
+    return counts;
+  }, [langQuestions, attempts]);
+
   const filteredQuestions = useMemo(() => {
     const term = searchQuery.trim().toLowerCase();
     return langQuestions.filter((q) => {
       const att = attempts[q.id];
       const isSolved = Boolean(att?.solvedIndependently && !att.solutionViewed);
       const isPracticed = Boolean(isSolved || (att?.solutionViewed && (att?.attemptsRun ?? 0) > 0));
-      if (difficultyFilter === "Solved" && !isPracticed) return false;
-      if (
-        difficultyFilter !== "All" &&
-        difficultyFilter !== "Solved" &&
-        q.difficulty !== difficultyFilter
-      ) {
-        return false;
+      if (term) {
+        return (
+          q.title.toLowerCase().includes(term) ||
+          q.companyPattern.toLowerCase().includes(term) ||
+          String(q.number) === term ||
+          `#${q.number}`.includes(term)
+        );
       }
-      if (!term) return true;
-      return (
-        q.title.toLowerCase().includes(term) ||
-        q.companyPattern.toLowerCase().includes(term) ||
-        String(q.number) === term ||
-        `#${q.number}`.includes(term)
-      );
+      if (difficultyFilter === "Solved") return isPracticed;
+      return q.difficulty === difficultyFilter;
     });
   }, [langQuestions, attempts, difficultyFilter, searchQuery]);
 
@@ -319,7 +328,7 @@ export function CodingArena({
                   type="button"
                   onClick={() => {
                     setLang(t.id);
-                    setDifficultyFilter("All");
+                    setDifficultyFilter("Easy");
                   }}
                   className={`h-9 px-1.5 sm:px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer text-center whitespace-nowrap ${
                     isActive
@@ -333,9 +342,9 @@ export function CodingArena({
             })}
           </div>
 
-          {/* Clean Search + Difficulty Pills (all 5 fit cleanly in 1 row on 360px mobile) */}
-          <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
-            <div className="relative flex-1 max-w-md">
+          {/* Clean Search + Step-by-Step Difficulty Progression (no clutter "All" button) */}
+          <div className="flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between">
+            <div className="relative flex-1 lg:max-w-md min-w-0">
               <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
@@ -347,22 +356,40 @@ export function CodingArena({
               />
             </div>
 
-            <div className="grid grid-cols-5 sm:flex gap-1 sm:gap-1.5 w-full sm:w-auto">
-              {(["All", "Easy", "Medium", "Hard", "Solved"] as DifficultyFilter[]).map(
+            <div
+              role="tablist"
+              aria-label="Step-by-step difficulty progression"
+              className="grid grid-cols-2 min-[400px]:grid-cols-4 sm:inline-flex items-center gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1 w-full lg:w-auto"
+            >
+              {(["Easy", "Medium", "Hard", "Solved"] as DifficultyFilter[]).map(
                 (diff) => {
-                  const selected = difficultyFilter === diff;
+                  const selected = !searchQuery.trim() && difficultyFilter === diff;
+                  const count = difficultyCounts[diff];
+                  const activeTone =
+                    diff === "Easy"
+                      ? "bg-[var(--mint)] text-[#111]"
+                      : diff === "Medium"
+                        ? "bg-[var(--yellow)] text-[#111]"
+                        : diff === "Hard"
+                          ? "bg-[var(--coral)] text-[#111]"
+                          : "bg-[var(--acid)] text-[#111]";
                   return (
                     <button
                       key={diff}
                       type="button"
-                      onClick={() => setDifficultyFilter(diff)}
-                      className={`h-8 px-1 sm:px-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap ${
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setSearchQuery("");
+                        setDifficultyFilter(diff);
+                      }}
+                      className={`h-8 px-2.5 rounded-[var(--r-sm)] text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap transition-all ${
                         selected
-                          ? "bg-[var(--yellow)] text-[#111]"
-                          : "bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--paper-2)]"
+                          ? `${activeTone} border-2 border-[var(--ink)] shadow-[1px_1px_0_var(--ink)]`
+                          : "border-2 border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
                       }`}
                     >
-                      {diff === "Solved" ? "Solved ✓" : diff}
+                      {diff === "Solved" ? `Solved ✓ (${count})` : `${diff} (${count})`}
                     </button>
                   );
                 }
@@ -375,17 +402,19 @@ export function CodingArena({
         {filteredQuestions.length === 0 ? (
           <Card className="p-6 text-center space-y-2">
             <p className="text-sm font-bold text-[var(--ink)]">
-              No challenges match your filter yet.
+              {difficultyFilter === "Solved"
+                ? "No solved challenges in this language yet — start with Easy Step #1!"
+                : "No challenges match your search yet."}
             </p>
             <Button
               type="button"
               size="sm"
               onClick={() => {
                 setSearchQuery("");
-                setDifficultyFilter("All");
+                setDifficultyFilter("Easy");
               }}
             >
-              Show All {langStats.total} Challenges
+              Back to Easy Step
             </Button>
           </Card>
         ) : (

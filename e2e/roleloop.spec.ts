@@ -262,14 +262,18 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("body")).toContainText("100 Real-World Problem-Solving Projects");
-  await page.getByRole("button", { name: /^Open Project/i }).first().click();
+  // Clicking a 30-Day Placement Track milestone previews it in-place without navigating away unexpectedly
+  await page.getByRole("button", { name: /PROJECT #2/i }).click();
+  await expect(page).toHaveURL(/\/workspace\?tab=roadmap/);
+  await expect(page.getByRole("button", { name: /^Open Project #2 →$/i })).toBeVisible();
+  await page.getByRole("button", { name: /^Open Project #2 →$/i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 2 of 4");
 
-  // Verify Pro user can browse all 10 Zero-Cost AI Live Labs & run live interactive RAG test
+  // Verify Pro user can browse all 25 Zero-Cost AI Live Labs via category dropdown & run live interactive RAG test
   await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await page.getByRole("button", { name: /^AI Live Labs \(25\)$/i }).click();
+  await page.getByLabel("Filter projects by tier").selectOption("AI Live");
   await expect(page.locator("body")).toContainText("AI Live #1: Hybrid RAG Search");
   await page.getByRole("button", { name: /Show All 25 Projects/i }).click();
   await expect(page.locator("body")).toContainText("AI Live #25: Golden AI Eval");
@@ -283,8 +287,9 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Sidebar links navigate cleanly between 125 Real Projects and My Role Workspace + Switch Project 1 back
   await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await page.getByRole("button", { name: /^All 125$/i }).click();
-  await page.getByRole("button", { name: /^(Open|Continue) Project/i }).first().click();
+  await page.getByLabel("Filter projects by tier").selectOption("all");
+  await page.getByRole("button", { name: /PROJECT #1/i }).click();
+  await page.getByRole("button", { name: /^Open Project #1 →$/i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 1 of 4");
   await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
@@ -604,15 +609,23 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /^Back$/i }).first().click();
   await page.waitForURL(/\/learn/);
 
-  // Coding Arena (/challenges) displays Live Test Cases + Console Output & Coding Playground Exam supports Java cleanly
+  // Coding Arena (/challenges) removes "All" button in favor of step-by-step Easy/Medium/Hard/Solved tabs + AI Academy Labs dropdown
   await page.goto("/challenges");
+  await expect(page.getByRole("tab", { name: /^All$/i })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /Easy \(/i })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: /1\. Two Sum Order Pair/i }).click();
   await page.locator("#arena-code-editor").fill(
     "def solve(nums, target):\n    seen = {}\n    print('checking target =', target)\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i\n    return []"
   );
   await page.getByRole("button", { name: /Run & Check/i }).click();
-  await expect(page.locator("body")).toContainText("Console Output");
+  await expect(page.locator("body")).toContainText("Console Output", { timeout: 45_000 });
   await expect(page.locator("body")).toContainText("checking target =");
+
+  await page.goto("/ai-academy");
+  await page.getByRole("button", { name: /Interactive AI Labs \(25\)/i }).click();
+  await page.getByLabel("Choose Interactive AI Lab").selectOption("125");
+  await expect(page.locator("body")).toContainText("AI-125");
+
   await page.goto("/playground");
   await expect(page.getByLabel("Practice Workspace").locator('option[value="bank"]')).toHaveCount(0);
   await page.getByLabel("Practice Workspace").selectOption("exam");
@@ -621,12 +634,13 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
-  // Qualifier Test: 10 Campus & Industry mocks (15 Aptitude + 15 Coding), weekly IST auto-drop, live timer, submit scorecard & explanation review
+  // Qualifier Test: Minimal Mock Dropdown (1..10), weekly auto-drop, live timer, submit scorecard & explanation review
   await page.goto("/qualifier");
   await expect(page.locator("body")).toContainText("Qualifier Test — Campus & Industry Placement Mocks");
   await expect(page.locator("body")).toContainText("Weekly Auto-Drop");
-  await expect(page.locator("body")).toContainText("Qualifier Mock #1");
-  await expect(page.locator("body")).toContainText("Qualifier Mock #10");
+  const qualSelect = page.getByLabel("Select Qualifier Mock");
+  await expect(qualSelect).toContainText("Qualifier Mock #1");
+  await expect(qualSelect).toContainText("Qualifier Mock #10");
   await expect(page.getByRole("button", { name: /Demo: Preview Week #/i })).toHaveCount(0);
   await page.getByRole("button", { name: /Start Qualifier Test/i }).first().click();
   await expect(page.locator("body")).toContainText("Section A · Aptitude");
@@ -650,7 +664,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/workspace", "/workspace?tab=quality", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {
+    for (const route of ["/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/ai-academy", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
       const hasOverflow = await page.evaluate(
@@ -905,6 +919,7 @@ test("Student email OTP verification registration and password-only login work e
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: /All SQL \(120\)/i }).click();
+  await page.getByRole("tab", { name: /Medium \(/i }).click();
   await page.getByRole("button", { name: /2\. Repeat Buyers Detection/i }).click();
   await expect(page.locator("body")).toContainText(/RoleLoop Pro/i);
 
@@ -931,7 +946,7 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).toContainText(/Unlock Full AI & Agentic Track/i);
   await page.getByRole("button", { name: /^Interactive AI Labs \(25\)$/i }).click();
   await expect(page.locator("body")).toContainText("Hybrid RAG & Grounded Citations");
-  await page.getByRole("button", { name: /AI-102/i }).click();
+  await page.getByLabel("Choose Interactive AI Lab").selectOption("102");
   await expect(page.locator("body")).toContainText(/Pro Only · AI-102/i);
 
   // Once Free Trial is claimed once, ₹0 Free Trial option is permanently blocked server-side & checkout CTA uses Pay button

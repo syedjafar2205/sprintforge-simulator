@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   Award,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Clock,
   Flag,
@@ -280,130 +282,214 @@ export default function QualifierTestPage() {
               </div>
             </div>
 
-            {/* Weekly Auto-Refresh Status & Archive Switcher */}
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {/* Weekly Auto-Refresh Status & Minimal Week Selector */}
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--ink)]">
                   <span className="h-2 w-2 rounded-full bg-[#16a34a] animate-pulse shrink-0" />
                   Weekly Auto-Drop · Week #{selectedWeek}
-                  {selectedWeek === weekInfo.currentWeek ? " (Live Now)" : " (Archive)"}
+                  {selectedWeek === weekInfo.currentWeek ? " (Live)" : " (Archive)"}
                 </span>
                 <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
-                  · Fresh 300 Placement Qs every Monday 04:00 AM IST (Next in {weekInfo.countdownLabel})
+                  · Fresh 300 Qs every Monday 04:00 AM IST ({weekInfo.countdownLabel})
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {Array.from(
-                  {
-                    length: Math.max(1, weekInfo.currentWeek),
-                  },
-                  (_, i) => i + 1
-                ).map((wk) => (
-                  <button
-                    key={wk}
-                    type="button"
-                    onClick={() => {
-                      setSelectedWeek(wk);
-                      const targetMocks = getQualifierMocksForWeek(wk);
-                      setActiveMockId(targetMocks[0]!.id);
-                    }}
-                    className={`rounded-[var(--r-sm)] border px-2.5 py-1 font-mono text-[11px] font-extrabold transition-colors cursor-pointer ${
-                      selectedWeek === wk
-                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
-                        : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
-                    }`}
-                  >
-                    Week #{wk}
-                    {wk === weekInfo.currentWeek ? " ●" : ""}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2 shrink-0">
+                <label htmlFor="qualifier-week-select" className="font-mono text-[10px] font-extrabold uppercase text-[var(--ink-3)]">
+                  Week
+                </label>
+                <select
+                  id="qualifier-week-select"
+                  aria-label="Select qualifier week"
+                  value={selectedWeek}
+                  onChange={(e) => {
+                    const wk = Number(e.target.value);
+                    setSelectedWeek(wk);
+                    const targetMocks = getQualifierMocksForWeek(wk);
+                    setActiveMockId(targetMocks[0]!.id);
+                  }}
+                  className="h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer"
+                >
+                  {Array.from(
+                    { length: Math.max(1, weekInfo.currentWeek) },
+                    (_, i) => i + 1
+                  ).map((wk) => (
+                    <option key={wk} value={wk}>
+                      Week #{wk} {wk === weekInfo.currentWeek ? "(Live Now)" : "(Archive)"}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* 10 Mock Tests Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {weeklyMocks.map((mock) => {
-                const locked = !canUseAllMocks;
-                const saved = attempts[mock.id];
-                const aptCount = mock.questions.filter((q) => q.section === "aptitude").length;
-                const codeCount = mock.questions.filter((q) => q.section === "coding").length;
-                return (
-                  <Card
-                    key={mock.id}
-                    variant={saved?.qualified ? "accent" : "default"}
-                    accentColor={
-                      saved?.qualified ? "mint" : "surface"
-                    }
-                    className={`p-4 flex flex-col justify-between gap-3 ${
-                      locked ? "opacity-90" : ""
-                    }`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Mark color="surface" className="!text-[10px]">
-                          {`MOCK #${mock.mockNumber} · ${mock.companyPattern}`}
+            {/* Minimal, Rich Mock Test Dropdown & Focused Launcher */}
+            {(() => {
+              const selectedIdx = Math.max(
+                0,
+                weeklyMocks.findIndex((m) => m.id === activeMockId)
+              );
+              const selectedMock = weeklyMocks[selectedIdx] ?? weeklyMocks[0]!;
+              const locked = !canUseAllMocks;
+              const saved = attempts[selectedMock.id];
+              const aptCount = selectedMock.questions.filter((q) => q.section === "aptitude").length;
+              const codeCount = selectedMock.questions.filter((q) => q.section === "coding").length;
+              return (
+                <Card className="p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <label
+                        htmlFor="qualifier-mock-select"
+                        className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]"
+                      >
+                        Select Qualifier Mock (1 to {weeklyMocks.length})
+                      </label>
+                      <select
+                        id="qualifier-mock-select"
+                        aria-label="Select Qualifier Mock"
+                        value={selectedMock.id}
+                        onChange={(e) => setActiveMockId(e.target.value)}
+                        className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)] cursor-pointer"
+                      >
+                        {weeklyMocks.map((mock) => {
+                          const att = attempts[mock.id];
+                          const statusTag = att
+                            ? att.qualified
+                              ? ` · ✓ ${att.score}/${att.total}`
+                              : ` · ${att.score}/${att.total}`
+                            : "";
+                          return (
+                            <option key={mock.id} value={mock.id}>
+                              {mock.title} ({mock.companyPattern}){statusTag}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={selectedIdx <= 0}
+                        onClick={() => {
+                          const prev = weeklyMocks[selectedIdx - 1];
+                          if (prev) setActiveMockId(prev.id);
+                        }}
+                        className="!h-10 !px-3 text-xs"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        Prev
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={selectedIdx >= weeklyMocks.length - 1}
+                        onClick={() => {
+                          const next = weeklyMocks[selectedIdx + 1];
+                          if (next) setActiveMockId(next.id);
+                        }}
+                        className="!h-10 !px-3 text-xs"
+                      >
+                        Next
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Quick 10-Mock Strip (#1..#10) */}
+                  <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+                    {weeklyMocks.map((mock) => {
+                      const isCurrent = mock.id === selectedMock.id;
+                      const att = attempts[mock.id];
+                      return (
+                        <button
+                          key={mock.id}
+                          type="button"
+                          onClick={() => setActiveMockId(mock.id)}
+                          aria-label={`Select Mock #${mock.mockNumber}`}
+                          className={`h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] font-mono text-[11px] font-extrabold transition-all cursor-pointer flex items-center justify-center gap-0.5 ${
+                            isCurrent
+                              ? "bg-[var(--accent)] text-white shadow-[1px_1px_0_var(--ink)]"
+                              : att?.qualified
+                                ? "bg-[var(--mint)] text-[#111]"
+                                : att
+                                  ? "bg-[var(--yellow)]/50 text-[#111]"
+                                  : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper-2)]"
+                          }`}
+                        >
+                          #{mock.mockNumber}
+                          {att?.qualified ? "✓" : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Focused Selected Mock Details */}
+                  <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Mark color="surface" className="!text-[10px]">
+                        {`MOCK #${selectedMock.mockNumber} · ${selectedMock.companyPattern}`}
+                      </Mark>
+                      {saved ? (
+                        <Mark
+                          color={saved.qualified ? "acid" : "coral"}
+                          className="!text-[10px]"
+                        >
+                          {saved.qualified
+                            ? `Qualified ✓ ${saved.score}/${saved.total}`
+                            : `Score ${saved.score}/${saved.total}`}
                         </Mark>
-                        {saved ? (
-                          <Mark
-                            color={saved.qualified ? "acid" : "coral"}
-                            className="!text-[10px]"
-                          >
-                            {saved.qualified
-                              ? `Qualified ✓ ${saved.score}/${saved.total}`
-                              : `Score ${saved.score}/${saved.total}`}
-                          </Mark>
-                        ) : locked ? (
-                          <Mark color="yellow" className="!text-[10px]">
-                            <Lock className="h-3 w-3" />
-                            Pro
-                          </Mark>
-                        ) : (
-                          <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                            {mock.durationMinutes} min · {aptCount} Apt + {codeCount} Code
-                          </span>
-                        )}
-                      </div>
-
-                      <div>
-                        <h2 className="text-sm sm:text-base font-extrabold text-[var(--ink)]">
-                          {mock.title}
-                        </h2>
-                        <p className="text-xs text-[var(--ink-2)] mt-0.5 leading-relaxed">
-                          {mock.subtitle}
-                        </p>
-                      </div>
-
-                      {saved && (
-                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono font-bold">
-                          <span>Aptitude: {saved.aptitudeScore}/15</span>
-                          <span>Coding &amp; CS: {saved.codingScore}/15</span>
-                          <span>Time: {formatTimer(saved.timeSpentSec)}</span>
-                        </div>
+                      ) : locked ? (
+                        <Mark color="yellow" className="!text-[10px]">
+                          <Lock className="h-3 w-3" />
+                          Pro
+                        </Mark>
+                      ) : (
+                        <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
+                          {selectedMock.durationMinutes} min · {aptCount} Apt + {codeCount} Code
+                        </span>
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
-                        Pass Cutoff: {mock.passingScore}/30
+                    <div>
+                      <h2 className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
+                        {selectedMock.title}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-[var(--ink-2)] mt-1 leading-relaxed">
+                        {selectedMock.subtitle}
+                      </p>
+                    </div>
+
+                    {saved && (
+                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold">
+                        <span>Aptitude: {saved.aptitudeScore}/15</span>
+                        <span>Coding &amp; CS: {saved.codingScore}/15</span>
+                        <span>Time: {formatTimer(saved.timeSpentSec)}</span>
+                      </div>
+                    )}
+
+                    <div className="pt-2 border-t border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <span className="font-mono text-xs font-bold text-[var(--ink-3)]">
+                        Pass Cutoff: {selectedMock.passingScore}/30 · 45-min Live Exam
                       </span>
 
                       {locked ? (
                         <Link
                           href="/pricing?upgrade=pro"
-                          className="btn press !h-8 !px-3 text-xs bg-[var(--yellow)] text-[#111]"
+                          className="btn press !h-10 !px-4 text-xs bg-[var(--yellow)] text-[#111] w-full sm:w-auto justify-center"
                         >
                           <Lock className="h-3.5 w-3.5" />
                           Unlock Pro &rarr;
                         </Link>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
                           {saved && (
                             <Button
                               type="button"
                               size="sm"
-                              onClick={() => openReview(mock)}
-                              className="!h-8 !px-2.5 text-xs"
+                              onClick={() => openReview(selectedMock)}
+                              className="!h-10 !px-3.5 text-xs flex-1 sm:flex-none justify-center"
                             >
                               Review Answers
                             </Button>
@@ -412,8 +498,8 @@ export default function QualifierTestPage() {
                             type="button"
                             size="sm"
                             variant="primary"
-                            onClick={() => startMockTest(mock)}
-                            className="!h-8 !px-3 text-xs"
+                            onClick={() => startMockTest(selectedMock)}
+                            className="!h-10 !px-4 text-xs flex-1 sm:flex-none justify-center"
                           >
                             <Play className="h-3.5 w-3.5" />
                             {saved ? "Retake Test" : "Start Qualifier Test"}
@@ -421,10 +507,10 @@ export default function QualifierTestPage() {
                         </div>
                       )}
                     </div>
-                  </Card>
-                );
-              })}
-            </div>
+                  </div>
+                </Card>
+              );
+            })()}
           </>
         )}
 

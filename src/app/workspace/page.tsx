@@ -260,6 +260,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [selectingInlineRoleId, setSelectingInlineRoleId] = useState<RoleId | null>(null);
   const [mobileBriefStepsOpen, setMobileBriefStepsOpen] = useState(false);
   const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
+  const [selectedCoreNum, setSelectedCoreNum] = useState<number | null>(null);
   const [showRolePicker, setShowRolePicker] = useState(false);
   const [superHintOpen, setSuperHintOpen] = useState(false);
   const [shippedModalOpen, setShippedModalOpen] = useState(false);
@@ -952,6 +953,7 @@ function StrictRoleDailyWorkspaceContent() {
   }
 
   async function handleSelectProject(projectNumber: number) {
+    setSelectedCoreNum(null);
     if (projectNumber === progress.projectNumber && user.projectSelected !== false) {
       setViewTab("daily");
       router.replace("/workspace", { scroll: false });
@@ -1586,35 +1588,60 @@ function StrictRoleDailyWorkspaceContent() {
           />
         ) : viewTab === "roadmap" ? (
           <div className="space-y-4">
-            {/* Dedicated Sticky 125 Real Projects Header & Tier Filter (Mobile, Tablet & Desktop) */}
+            {/* Dedicated Sticky 125 Real Projects Header, Search & Category Dropdown (Mobile, Tablet & Desktop) */}
             <div className="sticky top-[48px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1.5 pb-1.5 bg-[var(--paper)]">
-              <Card className="p-2.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 shadow-[var(--sh-sm)]">
-                <div className="min-w-0">
-                  <Label className="hidden sm:inline-block">
-                    Beginner to Production + Zero-Cost AI Live Labs (1 → 125)
-                  </Label>
-                  <h1 className="headline text-base sm:text-xl lg:text-2xl leading-tight truncate">
-                    100 Real-World Problem-Solving Projects + 25 AI Live Labs
-                  </h1>
+              <Card className="p-3 sm:p-4 space-y-2.5 shadow-[var(--sh-sm)]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <Label className="hidden sm:inline-block">
+                      Beginner to Production + Zero-Cost AI Live Labs (1 → 125)
+                    </Label>
+                    <h1 className="headline text-base sm:text-xl leading-tight truncate">
+                      100 Real-World Problem-Solving Projects + 25 AI Live Labs
+                    </h1>
+                  </div>
+                  <span className="font-mono text-[11px] font-extrabold text-[var(--ink-2)] shrink-0">
+                    Showing {visibleRoadmapProjects.length} of {filteredRoadmap.length}
+                  </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5 shrink-0">
-                  {(["all", "AI Live", "AI & 2026", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
-                    (tier) => (
-                      <Button
-                        key={tier}
-                        size="sm"
-                        variant={tierFilter === tier ? "primary" : "default"}
-                        onClick={() => setTierFilter(tier)}
-                        className="justify-center !h-8 !px-2.5 text-[11px] sm:text-xs whitespace-nowrap"
-                      >
-                        {tier === "all"
-                          ? "All 125"
-                          : tier === "AI Live"
-                            ? "AI Live Labs (25)"
-                            : tier}
-                      </Button>
-                    )
-                  )}
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={projectSearch}
+                      onChange={(e) => setProjectSearch(e.target.value)}
+                      aria-label="Search 125 projects"
+                      placeholder="Search 125 projects by name, domain, stack (SQL, AI, UPI) or #..."
+                      className="rl-input !pl-8 !py-1.5 !h-9 text-xs bg-[var(--paper-2)] w-full"
+                    />
+                  </div>
+                  <select
+                    aria-label="Filter projects by tier"
+                    value={tierFilter}
+                    onChange={(e) =>
+                      setTierFilter(
+                        e.target.value as
+                          | "all"
+                          | "AI Live"
+                          | "AI & 2026"
+                          | "Easy"
+                          | "Intermediate"
+                          | "Advanced"
+                          | "Production"
+                      )
+                    }
+                    className="h-9 sm:w-56 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
+                  >
+                    <option value="all">All 125 Projects</option>
+                    <option value="Easy">Easy · Foundation (1–15)</option>
+                    <option value="Intermediate">Intermediate · Applied (16–50)</option>
+                    <option value="Advanced">Advanced · Scale &amp; Security (51–80)</option>
+                    <option value="Production">Production · SRE &amp; Systems (81–100)</option>
+                    <option value="AI & 2026">AI &amp; 2026 Track</option>
+                    <option value="AI Live">AI Live Labs (25 · #101–#125)</option>
+                  </select>
                 </div>
               </Card>
             </div>
@@ -1622,7 +1649,7 @@ function StrictRoleDailyWorkspaceContent() {
             {/* Visual Animated 30-Day Placement Path (Projects 1 -> 4) */}
             <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] space-y-3 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Mark color="yellow" className="!text-[10px]">
                     30-Day Placement Track
                   </Mark>
@@ -1631,7 +1658,7 @@ function StrictRoleDailyWorkspaceContent() {
                   </span>
                 </div>
                 <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                  5 Days / Project · Step-by-Step Progression
+                  Tap a card to preview · 5 Days / Project
                 </span>
               </div>
 
@@ -1642,24 +1669,27 @@ function StrictRoleDailyWorkspaceContent() {
                     !effectiveRoadmapPlan.canAccessAllProjects && milestone.projectNumber > 1;
                   const isActive = milestone.status === "active";
                   const isDone = milestone.status === "completed";
+                  const isPreviewSelected = selectedCoreNum === milestone.projectNumber;
                   return (
                     <button
                       key={milestone.projectNumber}
                       type="button"
-                      disabled={busy || isLockedMilestone}
-                      onClick={() => {
-                        if (!isLockedMilestone) {
-                          void handleSelectProject(milestone.projectNumber);
-                        }
-                      }}
-                      className={`group relative text-left rounded-[var(--r)] border-2 p-3 transition-all duration-200 ${
-                        isActive
-                          ? "border-[var(--ink)] bg-[var(--yellow)]/30 shadow-[var(--sh)] -translate-y-0.5"
-                          : isDone
-                            ? "border-[var(--ink)] bg-[var(--mint)]/30 hover:-translate-y-0.5"
-                            : isLockedMilestone
-                              ? "border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] opacity-75 cursor-not-allowed"
-                              : "border-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--surface)] hover:-translate-y-0.5"
+                      onClick={() =>
+                        setSelectedCoreNum((prev) =>
+                          prev === milestone.projectNumber ? null : milestone.projectNumber
+                        )
+                      }
+                      aria-pressed={isPreviewSelected}
+                      className={`group relative text-left rounded-[var(--r)] border-2 p-3 transition-all duration-200 cursor-pointer ${
+                        isPreviewSelected
+                          ? "border-[var(--ink)] bg-[var(--surface)] ring-2 ring-[var(--accent)] shadow-[var(--sh)] -translate-y-0.5"
+                          : isActive
+                            ? "border-[var(--ink)] bg-[var(--yellow)]/30 shadow-[var(--sh-sm)] hover:-translate-y-0.5"
+                            : isDone
+                              ? "border-[var(--ink)] bg-[var(--mint)]/30 hover:-translate-y-0.5"
+                              : isLockedMilestone
+                                ? "border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] opacity-85 hover:border-[var(--ink)]"
+                                : "border-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--surface)] hover:-translate-y-0.5"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5 mb-1.5">
@@ -1681,8 +1711,8 @@ function StrictRoleDailyWorkspaceContent() {
                             : isActive
                               ? "Active ●"
                               : isLockedMilestone
-                                ? "Pro"
-                                : "Ready →"}
+                                ? "🔒 Pro"
+                                : "Ready"}
                         </span>
                       </div>
                       <p className="text-xs font-extrabold text-[var(--ink)] line-clamp-1">
@@ -1695,18 +1725,66 @@ function StrictRoleDailyWorkspaceContent() {
                   );
                 })}
               </div>
-            </div>
 
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={projectSearch}
-                onChange={(e) => setProjectSearch(e.target.value)}
-                aria-label="Search 100 projects"
-                placeholder="Search 100 projects by name, domain, stack (SQL, AI, UPI) or #..."
-                className="rl-input !pl-8 !py-2 text-xs bg-[var(--surface)]"
-              />
+              {selectedCoreNum !== null && (() => {
+                const picked = roadmap.find((r) => r.projectNumber === selectedCoreNum);
+                if (!picked) return null;
+                const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
+                const lockedPicked =
+                  !effectiveRoadmapPlan.canAccessAllProjects && picked.projectNumber > 1;
+                return (
+                  <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Mark color={picked.color} className="!text-[10px]">
+                          Project #{picked.projectNumber} · {picked.difficulty}
+                        </Mark>
+                        <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
+                          {picked.domain}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
+                        {picked.name}
+                      </p>
+                      <p className="text-xs text-[var(--ink-2)] leading-snug">
+                        {picked.coreLearning || picked.keyDeliverable || picked.featureScope}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setSelectedCoreNum(null)}
+                        className="!h-9 !px-2.5 text-xs"
+                      >
+                        Close
+                      </Button>
+                      {lockedPicked ? (
+                        <Link
+                          href="/pricing?upgrade=pro"
+                          className="btn press !h-9 !px-3.5 text-xs bg-[var(--yellow)] text-[#111]"
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                          Unlock Pro &rarr;
+                        </Link>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="primary"
+                          disabled={busy}
+                          onClick={() => void handleSelectProject(picked.projectNumber)}
+                          className="!h-9 !px-3.5 text-xs whitespace-nowrap"
+                        >
+                          {picked.status === "active"
+                            ? "Continue Project →"
+                            : `Open Project #${picked.projectNumber} →`}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1868,8 +1946,8 @@ function StrictRoleDailyWorkspaceContent() {
                   </h1>
                   <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
                     {effectivePlan.canAccessAllProjects
-                      ? "All 100 core projects + 10 Zero-Cost AI Live Labs are unlocked on your plan. Pick any project below to launch Day 1!"
-                      : "Start Project #1 (ShopFast Commerce) free in 1 click — Days 1–5 take ~15 minutes/day. Or expand below to preview Projects 2–100 & AI Live Labs (Pro)."}
+                      ? "All 100 core projects + 25 Zero-Cost AI Live Labs are unlocked on your plan. Pick any project below to launch Day 1!"
+                      : "Start Project #1 (ShopFast Commerce) free in 1 click — Days 1–5 take ~15 minutes/day. Or expand below to preview Projects 2–125 & AI Live Labs (Pro)."}
                   </p>
                 </div>
                 {!effectivePlan.canAccessAllProjects && (
@@ -1920,36 +1998,43 @@ function StrictRoleDailyWorkspaceContent() {
 
             {showFullCatalog && (
               <>
-                <div className="flex flex-wrap gap-1.5">
-                  {(["all", "AI Live", "AI & 2026", "Easy", "Intermediate", "Advanced", "Production"] as const).map(
-                    (tier) => (
-                      <Button
-                        key={tier}
-                        size="sm"
-                        variant={tierFilter === tier ? "primary" : "default"}
-                        onClick={() => setTierFilter(tier)}
-                        className="justify-center !h-8 !px-2.5 text-[11px] sm:text-xs whitespace-nowrap"
-                      >
-                        {tier === "all"
-                          ? "All 125"
-                          : tier === "AI Live"
-                            ? "AI Live Labs (25)"
-                            : tier}
-                      </Button>
-                    )
-                  )}
-                </div>
-
-                <div className="relative">
-                  <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={projectSearch}
-                    onChange={(e) => setProjectSearch(e.target.value)}
-                    aria-label="Search 125 projects"
-                    placeholder="Search 125 projects by name, domain, stack (SQL, AI Live, RAG, UPI) or #..."
-                    className="rl-input !pl-8 !py-2 text-xs bg-[var(--surface)]"
-                  />
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={projectSearch}
+                      onChange={(e) => setProjectSearch(e.target.value)}
+                      aria-label="Search 125 projects"
+                      placeholder="Search 125 projects by name, domain, stack (SQL, AI Live, RAG, UPI) or #..."
+                      className="rl-input !pl-8 !py-1.5 !h-9 text-xs bg-[var(--surface)] w-full"
+                    />
+                  </div>
+                  <select
+                    aria-label="Filter projects by tier"
+                    value={tierFilter}
+                    onChange={(e) =>
+                      setTierFilter(
+                        e.target.value as
+                          | "all"
+                          | "AI Live"
+                          | "AI & 2026"
+                          | "Easy"
+                          | "Intermediate"
+                          | "Advanced"
+                          | "Production"
+                      )
+                    }
+                    className="h-9 sm:w-56 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
+                  >
+                    <option value="all">All 125 Projects</option>
+                    <option value="Easy">Easy · Foundation (1–15)</option>
+                    <option value="Intermediate">Intermediate · Applied (16–50)</option>
+                    <option value="Advanced">Advanced · Scale &amp; Security (51–80)</option>
+                    <option value="Production">Production · SRE &amp; Systems (81–100)</option>
+                    <option value="AI & 2026">AI &amp; 2026 Track</option>
+                    <option value="AI Live">AI Live Labs (25 · #101–#125)</option>
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[780px] overflow-y-auto pr-1">

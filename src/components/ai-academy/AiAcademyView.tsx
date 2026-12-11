@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   Bot,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Cpu,
   FlaskConical,
   Lock,
@@ -359,70 +361,90 @@ export function AiAcademyView({
         </div>
       )}
 
-      {/* TAB 2: INTERACTIVE AI & AGENT LABS (AI-101..AI-125) */}
-      {tab === "labs" && (
-        <div className="space-y-4">
-          {/* Compact Lab selector on mobile so the live workbench is visible immediately without scrolling */}
-          <Card className="p-3 md:hidden bg-[var(--paper-2)]">
-            <label
-              htmlFor="ai-lab-mobile-select"
-              className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
-            >
-              Pick Interactive AI Lab
-            </label>
-            <select
-              id="ai-lab-mobile-select"
-              value={selectedLabNum}
-              onChange={(e) => setSelectedLabNum(Number(e.target.value))}
-              className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
-            >
-              {labList.map((spec) => {
-                const isFreeLab = spec.projectNumber === 101;
-                return (
-                  <option key={spec.projectNumber} value={spec.projectNumber}>
-                    {!proUnlocked && !isFreeLab ? "🔒 " : ""}
-                    {spec.code} · {spec.shortTitle} {isFreeLab ? "(Free Try)" : ""}
-                  </option>
-                );
-              })}
-            </select>
-          </Card>
+      {/* TAB 2: INTERACTIVE AI & AGENT LABS (AI-101..AI-125) — Minimal Rich Dropdown Selector */}
+      {tab === "labs" && (() => {
+        const activeLabIdx = Math.max(
+          0,
+          labList.findIndex((s) => s.projectNumber === selectedLabNum)
+        );
+        const currentLabSpec = labList[activeLabIdx] ?? labList[0];
+        const isCurrentFree = currentLabSpec?.projectNumber === 101;
+        return (
+          <div className="space-y-3.5">
+            <Card className="p-3.5 sm:p-4 bg-[var(--surface)] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <Mark color="lavender" className="!text-[10px]">
+                    Interactive AI Labs · {activeLabIdx + 1} / {labList.length}
+                  </Mark>
+                  <Mark color={isCurrentFree ? "mint" : proUnlocked ? "acid" : "yellow"} className="!text-[10px]">
+                    {isCurrentFree ? "Free Try" : proUnlocked ? "Pro Unlocked ✓" : "🔒 Pro Lab"}
+                  </Mark>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={activeLabIdx <= 0}
+                    onClick={() => {
+                      const prev = labList[activeLabIdx - 1];
+                      if (prev) setSelectedLabNum(prev.projectNumber);
+                    }}
+                    className="!h-8 !px-2.5 text-xs"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Prev
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={activeLabIdx >= labList.length - 1}
+                    onClick={() => {
+                      const next = labList[activeLabIdx + 1];
+                      if (next) setSelectedLabNum(next.projectNumber);
+                    }}
+                    className="!h-8 !px-2.5 text-xs"
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
 
-          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {labList.map((spec) => {
-              const active = selectedLabNum === spec.projectNumber;
-              const isFreeLab = spec.projectNumber === 101;
-              return (
-                <button
-                  key={spec.projectNumber}
-                  type="button"
-                  onClick={() => setSelectedLabNum(spec.projectNumber)}
-                  className={`text-left rounded-[var(--r)] border-2 border-[var(--ink)] p-3 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                    active
-                      ? "bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
-                      : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper-2)]"
-                  }`}
+              <div>
+                <label
+                  htmlFor="ai-lab-select"
+                  className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <span className="font-mono text-[10px] font-bold uppercase opacity-75">
-                      {spec.code} · {isFreeLab ? "Free Try" : "Pro Lab"}
-                    </span>
-                    <p className="text-xs font-extrabold truncate">{spec.shortTitle}</p>
-                  </div>
-                  {!proUnlocked && !isFreeLab && (
-                    <Lock className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  Choose Real-Time AI Lab (AI-101 to AI-125)
+                </label>
+                <select
+                  id="ai-lab-select"
+                  aria-label="Choose Interactive AI Lab"
+                  value={selectedLabNum}
+                  onChange={(e) => setSelectedLabNum(Number(e.target.value))}
+                  className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)] cursor-pointer"
+                >
+                  {labList.map((spec) => {
+                    const isFreeLab = spec.projectNumber === 101;
+                    return (
+                      <option key={spec.projectNumber} value={spec.projectNumber}>
+                        {!proUnlocked && !isFreeLab ? "🔒 " : ""}
+                        {spec.code} · {spec.shortTitle} {isFreeLab ? "(Free Try)" : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </Card>
 
-          <AiLiveLabWorkbench
-            projectNumber={selectedLabNum}
-            canUseProLabs={proUnlocked || selectedLabNum === 101}
-          />
-        </div>
-      )}
+            <AiLiveLabWorkbench
+              projectNumber={selectedLabNum}
+              canUseProLabs={proUnlocked || selectedLabNum === 101}
+            />
+          </div>
+        );
+      })()}
 
       {/* TAB 3: 25 REAL-WORLD AI ENGINEERING PROJECTS (#101-#125) */}
       {tab === "projects" && (

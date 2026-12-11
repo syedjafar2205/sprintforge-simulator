@@ -679,7 +679,7 @@ export function LaunchExperience({
 
                   <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--ink)]">
                     <span className="leading-snug">
-                      Visual Hub · Coding Exam · AI Squad · Company Tools · Qualifier · ATS Portfolio
+                      Visual Hub · AI &amp; Agentic AI · Coding Arena · Coding Exam · AI Squad · ATS Portfolio
                     </span>
                     <button
                       type="button"

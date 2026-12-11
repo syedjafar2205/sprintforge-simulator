@@ -674,7 +674,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "Coding Arena & Top 75 Placement Pattern Ladder",
     steps: [
       "1. Open Coding Arena directly under Essential Steps in the left sidebar.",
-      "2. Pick Python, Java, or SQL — click 'Top 75' for a curated must-do placement ladder or step through Easy, Medium & Hard.",
+      "2. Pick Python, Java, or SQL — click 'Must-Do (25)' for a curated 75-problem placement ladder or step through Easy, Medium & Hard.",
       "3. Pro (₹199/mo) unlocks all 360 Basic-to-Pro problems, test cases, and step-by-step explanations.",
     ],
     actions: [

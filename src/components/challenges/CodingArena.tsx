@@ -419,7 +419,7 @@ export function CodingArena({
                       {diff === "Solved"
                         ? `Solved ✓ (${count})`
                         : diff === "Top75"
-                          ? `Top 75 (${count})`
+                          ? `Must-Do (${count})`
                           : `${diff} (${count})`}
                     </button>
                   );
@@ -431,10 +431,10 @@ export function CodingArena({
           {!searchQuery.trim() && difficultyFilter === "Top75" && (
             <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--lavender)]/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-extrabold text-[var(--ink)]">
-                30-Day Placement Must-Do Ladder · Curated {ladderStats.total} Patterns
+                30-Day Must-Do Placement Ladder · {ladderStats.byLang[lang].total} in {lang.toUpperCase()} ({ladderStats.total} Across Py, Java &amp; SQL)
               </span>
               <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] tabular-nums">
-                {lang.toUpperCase()}: {ladderStats.byLang[lang].solved}/{ladderStats.byLang[lang].total} Solved · All 3 Tracks: {ladderStats.solvedTotal}/{ladderStats.total}
+                {lang.toUpperCase()}: {ladderStats.byLang[lang].solved}/{ladderStats.byLang[lang].total} Solved · Total: {ladderStats.solvedTotal}/{ladderStats.total}
               </span>
             </div>
           )}

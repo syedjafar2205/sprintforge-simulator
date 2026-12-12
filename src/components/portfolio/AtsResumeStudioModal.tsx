@@ -52,6 +52,10 @@ export function AtsResumeStudioModal({
   const [jdInput, setJdInput] = useState("");
   const [selectedPresetId, setSelectedPresetId] = useState("");
   const [improvingItemId, setImprovingItemId] = useState<string | null>(null);
+  const jdAnalysis = useMemo(
+    () => (jdInput.trim() ? analyzeResumeAgainstJd(data, jdInput) : null),
+    [data, jdInput]
+  );
 
   useEffect(() => {
     if (!open || typeof window === "undefined") return;
@@ -63,6 +67,20 @@ export function AtsResumeStudioModal({
           setData({
             ...defaultData,
             ...parsed,
+            skillsLines: Array.isArray(parsed.skillsLines) ? parsed.skillsLines : defaultData.skillsLines,
+            experiences: Array.isArray(parsed.experiences)
+              ? parsed.experiences.map((item) => ({
+                  ...item,
+                  bullets: Array.isArray(item.bullets) ? item.bullets : [],
+                }))
+              : defaultData.experiences,
+            projects: Array.isArray(parsed.projects)
+              ? parsed.projects.map((item) => ({
+                  ...item,
+                  bullets: Array.isArray(item.bullets) ? item.bullets : [],
+                }))
+              : defaultData.projects,
+            achievements: Array.isArray(parsed.achievements) ? parsed.achievements : defaultData.achievements,
             enabledSections: {
               ...defaultData.enabledSections,
               ...(parsed.enabledSections ?? {}),
@@ -259,10 +277,6 @@ export function AtsResumeStudioModal({
   if (!open || typeof document === "undefined") return null;
 
   const audit = evaluateAtsResumeScore(data);
-  const jdAnalysis = useMemo(
-    () => (jdInput.trim() ? analyzeResumeAgainstJd(data, jdInput) : null),
-    [data, jdInput]
-  );
   const isNavy = data.templateStyle === "google_navy_serif";
   const headingColor = isNavy ? "#0A2463" : "#111111";
   const sheetFontFamily =

@@ -105,6 +105,11 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText("404");
   await expect(page.locator("body")).not.toContainText("Saturday Off");
   await expect(page.locator("body")).not.toContainText("Sunday Off");
+  await page.getByRole("button", { name: /ATS Resume Studio/i }).click();
+  await expect(page.getByRole("dialog", { name: /1-Page ATS Resume Preview/i })).toBeVisible();
+  await page.getByLabel("Apply 1-click ATS role preset").selectOption("backend");
+  await expect(page.locator("body")).toContainText("ATS READY");
+  await page.getByRole("button", { name: /Close ATS Resume Preview/i }).click();
 
   // Public legal & company pages render cleanly in RoleLoop theme
   for (const [route, expectedHeading] of [

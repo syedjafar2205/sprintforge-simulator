@@ -677,6 +677,13 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await patternSelect.selectOption("top_product");
   await expect(page.locator("body")).toContainText("Top Product Pattern");
   await patternSelect.selectOption("all");
+  // Sticky controls (language tabs + search + pattern dropdown + difficulty tabs) stay pinned when scrolling down problems
+  await page.evaluate(() => window.scrollTo(0, 700));
+  const stickyPatternBox = await patternSelect.boundingBox();
+  expect(stickyPatternBox).not.toBeNull();
+  expect(stickyPatternBox!.y).toBeGreaterThanOrEqual(50);
+  expect(stickyPatternBox!.y).toBeLessThanOrEqual(240);
+  await page.evaluate(() => window.scrollTo(0, 0));
 
   await page.getByRole("button", { name: /SDE-1 OA Pattern \(Amazon Style\)/i }).click();
   await expect(page.locator("body")).toContainText("Q1/8 (PYTHON)");

@@ -639,71 +639,76 @@ export function CodingArena({
     const langStats = stats.byLang[lang];
     return (
     <div className="space-y-4 pb-16 lg:pb-4">
-      <Card className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Mark color="surface">Coding Arena</Mark>
-                <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
-                  {stats.independentSolves + stats.guidedPracticeSolves} / {stats.totalQuestions} Solved
-                </span>
-              </div>
-              <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-                <Code2 className="h-5 w-5 shrink-0" />
-                Basic to Pro Coding Challenges
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--ink-2)]">
-                120 real-time problems per language (Python, Java, SQL) with step-by-step explanations and test cases.
-              </p>
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Mark color="surface">Coding Arena</Mark>
+              <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
+                {stats.independentSolves + stats.guidedPracticeSolves} / {stats.totalQuestions} Solved
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <LobbyTourButton
-                onClick={() => setChTourOpen(true)}
-                ariaLabel="Start Coding Arena Walkthrough"
-              />
-              {planLoaded && !proUnlocked && (
-                <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
-                  <Sparkles className="h-4 w-4" />
-                  Unlock All {stats.totalQuestions} · ₹199/mo
-                </Link>
-              )}
-            </div>
+            <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
+              <Code2 className="h-5 w-5 shrink-0" />
+              Basic to Pro Coding Challenges
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--ink-2)]">
+              120 real-time problems per language (Python, Java, SQL) with step-by-step explanations and test cases.
+            </p>
           </div>
-
-          {/* 3 Clean Language Tabs (sticky interactive bar on scroll) */}
-          <div
-            data-tour="ch-langs"
-            className="sticky top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm py-1.5 -mx-1 px-1 rounded-[var(--r)] grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto"
-          >
-            {LANG_TABS.map((t) => {
-              const s = stats.byLang[t.id];
-              const isActive = lang === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setLang(t.id);
-                    setDifficultyFilter("Easy");
-                  }}
-                  className={`h-9 px-1.5 sm:px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer text-center whitespace-nowrap ${
-                    isActive
-                      ? "bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
-                      : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-                  }`}
-                >
-                  {t.label} ({s.independent + s.guided}/{s.total})
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <LobbyTourButton
+              onClick={() => setChTourOpen(true)}
+              ariaLabel="Start Coding Arena Walkthrough"
+            />
+            {planLoaded && !proUnlocked && (
+              <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
+                <Sparkles className="h-4 w-4" />
+                Unlock All {stats.totalQuestions} · ₹199/mo
+              </Link>
+            )}
           </div>
+        </div>
+      </Card>
 
-          {/* Clean Search + Target Company Filter + Difficulty Progression */}
-          <div
-            data-tour="ch-filters"
-            className="flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between"
-          >
-            <div className="relative flex-1 lg:max-w-md min-w-0">
+      {/* Sticky Interactive Controls: Language Tabs + Search + Pattern Dropdown + Difficulty Progression */}
+      <Card
+        data-tour="ch-sticky-controls"
+        className="sticky top-[56px] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
+      >
+        <div
+          data-tour="ch-langs"
+          className="grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto"
+        >
+          {LANG_TABS.map((t) => {
+            const s = stats.byLang[t.id];
+            const isActive = lang === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setLang(t.id);
+                  setDifficultyFilter("Easy");
+                }}
+                className={`h-9 px-1.5 sm:px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer text-center whitespace-nowrap ${
+                  isActive
+                    ? "bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
+                    : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
+                }`}
+              >
+                {t.label} ({s.independent + s.guided}/{s.total})
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          data-tour="ch-filters"
+          className="flex flex-col lg:flex-row gap-2 lg:items-center justify-between"
+        >
+          <div className="grid grid-cols-2 sm:flex sm:flex-1 gap-2 min-w-0">
+            <div className="relative sm:flex-1 lg:max-w-md min-w-0">
               <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
@@ -711,7 +716,7 @@ export function CodingArena({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search challenges"
                 placeholder={`Search ${lang.toUpperCase()} #1–#${langStats.total} or topic...`}
-                className="rl-input !pl-8 !py-1.5 text-xs w-full"
+                className="rl-input h-9 !pl-8 !py-1.5 text-xs w-full"
               />
             </div>
 
@@ -724,7 +729,7 @@ export function CodingArena({
                 setCompanyFilter(e.target.value as CompanyTargetFilterId);
                 setSearchQuery("");
               }}
-              className="h-9 w-full lg:w-auto rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--ink)]"
+              className="h-9 w-full sm:w-auto rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--ink)] min-w-0"
             >
               {COMPANY_TARGET_FILTERS.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -734,49 +739,54 @@ export function CodingArena({
                 </option>
               ))}
             </select>
-
-            <div
-              role="tablist"
-              aria-label="Step-by-step difficulty progression"
-              className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:inline-flex items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full lg:w-auto"
-            >
-              {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
-                (diff) => {
-                  const selected = !searchQuery.trim() && difficultyFilter === diff;
-                  const count = difficultyCounts[diff];
-                  return (
-                    <button
-                      key={diff}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => {
-                        setSearchQuery("");
-                        setDifficultyFilter(diff);
-                      }}
-                      className={`h-8 px-2.5 rounded-[var(--r-sm)] text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap transition-colors ${
-                        selected
-                          ? diff === "Solved"
-                            ? "bg-[#12804a] text-white"
-                            : diff === "Weak"
-                              ? "bg-[#b91c1c] text-white"
-                              : "bg-[var(--accent)] text-white"
-                          : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
-                      }`}
-                    >
-                      {diff === "Solved"
-                        ? `Solved ✓ (${count})`
-                        : diff === "Top75"
-                          ? `Must-Do (${count})`
-                          : diff === "Weak"
-                            ? `Weak Spots (${count})`
-                            : `${diff} (${count})`}
-                    </button>
-                  );
-                }
-              )}
-            </div>
           </div>
+
+          <div
+            role="tablist"
+            aria-label="Step-by-step difficulty progression"
+            className="flex sm:inline-flex items-center gap-1 overflow-x-auto flex-nowrap rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full lg:w-auto max-w-full"
+          >
+            {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
+              (diff) => {
+                const selected = !searchQuery.trim() && difficultyFilter === diff;
+                const count = difficultyCounts[diff];
+                return (
+                  <button
+                    key={diff}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => {
+                      setSearchQuery("");
+                      setDifficultyFilter(diff);
+                    }}
+                    className={`h-8 px-2.5 rounded-[var(--r-sm)] text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap shrink-0 transition-colors ${
+                      selected
+                        ? diff === "Solved"
+                          ? "bg-[#12804a] text-white"
+                          : diff === "Weak"
+                            ? "bg-[#b91c1c] text-white"
+                            : "bg-[var(--accent)] text-white"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
+                    }`}
+                  >
+                    {diff === "Solved"
+                      ? `Solved ✓ (${count})`
+                      : diff === "Top75"
+                        ? `Must-Do (${count})`
+                        : diff === "Weak"
+                          ? `Weak Spots (${count})`
+                          : `${diff} (${count})`}
+                  </button>
+                );
+              }
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {((!searchQuery.trim() && difficultyFilter === "Top75") || COMPANY_TARGET_FILTERS.length > 0) && (
+        <Card className="p-3.5 sm:p-4 space-y-3">
 
           {!searchQuery.trim() && difficultyFilter === "Top75" && (
             <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -875,6 +885,7 @@ export function CodingArena({
             </div>
           )}
         </Card>
+      )}
 
         {oaReport && (
           <Card className="p-4 sm:p-5 space-y-3 border-2 border-[var(--ink)]">

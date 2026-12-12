@@ -700,6 +700,7 @@ declare global {
   interface Window {
     loadPyodide?: (opts: { indexURL: string }) => Promise<PyodideInstance>;
     __roleloopPyodide?: PyodideInstance;
+    __roleloopPyodidePromise?: Promise<PyodideInstance | null>;
     initSqlJs?: (opts?: { locateFile?: (file: string) => string }) => Promise<{
       Database: new () => {
         run: (sql: string) => void;
@@ -708,30 +709,87 @@ declare global {
       };
     }>;
     __roleloopSqlJs?: Awaited<ReturnType<NonNullable<Window["initSqlJs"]>>>;
+    __roleloopSqlJsPromise?: Promise<Awaited<ReturnType<NonNullable<Window["initSqlJs"]>>> | null>;
   }
+}
+
+const PYODIDE_MIRROR_BASES = [
+  "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/",
+  "https://fastly.jsdelivr.net/pyodide/v0.27.2/full/",
+  "https://unpkg.com/pyodide@0.27.2/",
+];
+
+const SQLJS_MIRROR_BASES = [
+  "https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/",
+  "https://fastly.jsdelivr.net/npm/sql.js@1.10.3/dist/",
+  "https://unpkg.com/sql.js@1.10.3/dist/",
+];
+
+/**
+ * Loads an external browser runtime script across multiple CDN mirrors with timeout failover.
+ */
+async function loadScriptFromMirrors(
+  mirrorBases: string[],
+  scriptFile: string,
+  errorLabel: string,
+  timeoutMs = 12_000
+): Promise<string> {
+  for (const base of mirrorBases) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = `${base}${scriptFile}`;
+        script.async = true;
+        const timer = window.setTimeout(() => {
+          script.remove();
+          reject(new Error(`${errorLabel} timeout (${base})`));
+        }, timeoutMs);
+        script.onload = () => {
+          window.clearTimeout(timer);
+          resolve();
+        };
+        script.onerror = () => {
+          window.clearTimeout(timer);
+          script.remove();
+          reject(new Error(`${errorLabel} (${base})`));
+        };
+        document.head.appendChild(script);
+      });
+      return base;
+    } catch {
+      // Try next CDN mirror cleanly
+    }
+  }
+  throw new Error(errorLabel);
 }
 
 async function getPyodide(): Promise<PyodideInstance | null> {
   if (typeof window === "undefined") return null;
   if (window.__roleloopPyodide) return window.__roleloopPyodide;
+  if (window.__roleloopPyodidePromise) return window.__roleloopPyodidePromise;
 
-  if (!window.loadPyodide) {
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js";
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("Pyodide CDN unavailable"));
-      document.head.appendChild(script);
-    });
+  const loadPromise = (async () => {
+    let activeBase = PYODIDE_MIRROR_BASES[0];
+    if (!window.loadPyodide) {
+      activeBase = await loadScriptFromMirrors(
+        PYODIDE_MIRROR_BASES,
+        "pyodide.js",
+        "Pyodide CDN unavailable"
+      );
+    }
+    if (!window.loadPyodide) return null;
+    const pyodide = await window.loadPyodide({ indexURL: activeBase });
+    window.__roleloopPyodide = pyodide;
+    return pyodide;
+  })();
+
+  window.__roleloopPyodidePromise = loadPromise;
+  try {
+    return await loadPromise;
+  } catch (err) {
+    window.__roleloopPyodidePromise = undefined;
+    throw err;
   }
-
-  if (!window.loadPyodide) return null;
-  const pyodide = await window.loadPyodide({
-    indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/",
-  });
-  window.__roleloopPyodide = pyodide;
-  return pyodide;
 }
 
 /**
@@ -791,23 +849,32 @@ export async function runPythonInPyodide(
 async function getSqlJs() {
   if (typeof window === "undefined") return null;
   if (window.__roleloopSqlJs) return window.__roleloopSqlJs;
+  if (window.__roleloopSqlJsPromise) return window.__roleloopSqlJsPromise;
 
-  if (!window.initSqlJs) {
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js";
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("sql.js CDN unavailable"));
-      document.head.appendChild(script);
+  const loadPromise = (async () => {
+    let activeBase = SQLJS_MIRROR_BASES[0];
+    if (!window.initSqlJs) {
+      activeBase = await loadScriptFromMirrors(
+        SQLJS_MIRROR_BASES,
+        "sql-wasm.js",
+        "sql.js CDN unavailable"
+      );
+    }
+    if (!window.initSqlJs) return null;
+    const SQL = await window.initSqlJs({
+      locateFile: (file) => `${activeBase}${file}`,
     });
+    window.__roleloopSqlJs = SQL;
+    return SQL;
+  })();
+
+  window.__roleloopSqlJsPromise = loadPromise;
+  try {
+    return await loadPromise;
+  } catch (err) {
+    window.__roleloopSqlJsPromise = undefined;
+    throw err;
   }
-  if (!window.initSqlJs) return null;
-  const SQL = await window.initSqlJs({
-    locateFile: (file) => `https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/${file}`,
-  });
-  window.__roleloopSqlJs = SQL;
-  return SQL;
 }
 
 /**

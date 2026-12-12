@@ -29,6 +29,7 @@ import {
   buildCodingArenaShareText,
   buildQualifierWhatsAppUrl,
 } from "../../domain/gamification";
+import { downloadShareableProofCardPng } from "../../domain/proof-card-canvas";
 import {
   buildPlacementLadder75,
   getPlacementLadderStats,
@@ -62,7 +63,11 @@ import {
 } from "../../domain/interview-bank-60";
 import { runJavaInSandbox, runPythonInPyodide } from "../../domain/browser-runner";
 import { buildOaJudgeScript, parseOaJudgeOutput, type OaChallenge, type OaJudgeCaseLog } from "../../domain/oa-judge";
-import type { InterviewBankAttempt } from "../../domain/types";
+import {
+  enqueueWrongAnswers,
+  markReviewItemResult,
+} from "../../domain/spaced-repetition";
+import type { InterviewBankAttempt, SpacedRepetitionItem } from "../../domain/types";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 
@@ -71,9 +76,11 @@ export interface CodingArenaProps {
   onUpdateAttempts: (next: Record<string, InterviewBankAttempt>) => void;
   proUnlocked: boolean;
   planLoaded?: boolean;
+  wrongQueue?: SpacedRepetitionItem[];
+  onUpdateWrongQueue?: (next: SpacedRepetitionItem[]) => void;
 }
 
-type DifficultyFilter = "Top75" | "Easy" | "Medium" | "Hard" | "Solved";
+type DifficultyFilter = "Top75" | "Easy" | "Medium" | "Hard" | "Solved" | "Weak";
 type LeftTab = "problem" | "explanation";
 
 const LANG_TABS: Array<{ id: InterviewBankLang; label: string }> = [
@@ -127,6 +134,8 @@ export function CodingArena({
   onUpdateAttempts,
   proUnlocked,
   planLoaded = true,
+  wrongQueue = [],
+  onUpdateWrongQueue,
 }: CodingArenaProps) {
   const [lang, setLang] = useState<InterviewBankLang>("python");
   const freeIds = useMemo(() => buildFreeChallengeIdSet(INTERVIEW_BANK_ALL), []);
@@ -172,6 +181,8 @@ export function CodingArena({
   const [oaExam, setOaExam] = useState<CompanyOaExam | null>(null);
   const [oaSecondsLeft, setOaSecondsLeft] = useState<number | null>(null);
   const [oaIdx, setOaIdx] = useState(0);
+  const [oaStrictMode, setOaStrictMode] = useState(true);
+  const [oaTabSwitches, setOaTabSwitches] = useState(0);
   const [oaUpgradeNotice, setOaUpgradeNotice] = useState(false);
   const [oaReport, setOaReport] = useState<OaFinalReport | null>(null);
   const [aiTutorByQ, setAiTutorByQ] = useState<Record<string, ArenaAiTutorReply>>({});
@@ -191,6 +202,20 @@ export function CodingArena({
     return () => window.clearInterval(t);
   }, [oaTimerActive]);
 
+  useEffect(() => {
+    if (!oaExam || !oaStrictMode) return;
+    const onVis = () => {
+      if (document.hidden) setOaTabSwitches((c) => c + 1);
+    };
+    const onBlur = () => setOaTabSwitches((c) => c + 1);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [oaExam, oaStrictMode]);
+
   function startCompanyOa(presetId: string) {
     if (planLoaded && !proUnlocked) {
       setOaUpgradeNotice(true);
@@ -203,13 +228,20 @@ export function CodingArena({
     setOaExam(exam);
     setOaSecondsLeft(exam.durationMinutes * 60);
     setOaIdx(0);
+    setOaTabSwitches(0);
     setLang(exam.questions[0]!.lang);
     setActiveId(exam.questions[0]!.id);
     setLeftTab("problem");
     setResultState(null);
+    if (oaStrictMode && typeof document !== "undefined") {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
   }
 
   function finishCompanyOa() {
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
     if (!oaExam) {
       exitCompanyOa();
       return;
@@ -227,6 +259,9 @@ export function CodingArena({
   }
 
   function exitCompanyOa() {
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
     setOaExam(null);
     setOaSecondsLeft(null);
     setOaIdx(0);
@@ -261,10 +296,28 @@ export function CodingArena({
     [lang, companyFilter]
   );
 
+  const activeWeakIds = useMemo(
+    () =>
+      new Set(
+        wrongQueue
+          .filter((item) => item.source === "arena" && !item.resolved)
+          .map((item) => item.id)
+      ),
+    [wrongQueue]
+  );
+
   const difficultyCounts = useMemo(() => {
-    const counts = { Top75: ladderMap[lang].length, Easy: 0, Medium: 0, Hard: 0, Solved: 0 };
+    const counts = {
+      Top75: ladderMap[lang].length,
+      Easy: 0,
+      Medium: 0,
+      Hard: 0,
+      Solved: 0,
+      Weak: 0,
+    };
     for (const q of langQuestions) {
       counts[q.difficulty] += 1;
+      if (activeWeakIds.has(q.id)) counts.Weak += 1;
       const att = attempts[q.id];
       const isSolved = Boolean(att?.solvedIndependently && !att.solutionViewed);
       const isPracticed = Boolean(
@@ -273,7 +326,7 @@ export function CodingArena({
       if (isPracticed) counts.Solved += 1;
     }
     return counts;
-  }, [langQuestions, attempts, ladderMap, lang]);
+  }, [langQuestions, attempts, ladderMap, lang, activeWeakIds]);
 
   const filteredQuestions = useMemo(() => {
     const term = searchQuery.trim().toLowerCase();
@@ -292,9 +345,10 @@ export function CodingArena({
       }
       if (difficultyFilter === "Top75") return ladderIdsByLang.has(q.id);
       if (difficultyFilter === "Solved") return isPracticed;
+      if (difficultyFilter === "Weak") return activeWeakIds.has(q.id);
       return q.difficulty === difficultyFilter;
     });
-  }, [langQuestions, attempts, difficultyFilter, searchQuery, ladderIdsByLang]);
+  }, [langQuestions, attempts, difficultyFilter, searchQuery, ladderIdsByLang, activeWeakIds]);
 
   const activeQuestion = useMemo(() => {
     if (!activeId) return null;
@@ -341,6 +395,25 @@ export function CodingArena({
     onUpdateAttempts({ ...attempts, [questionId]: nextEntry });
   }
 
+  function recordArenaSpacedRepetition(q: InterviewBankQuestion, passed: boolean) {
+    if (!onUpdateWrongQueue) return;
+    if (passed) {
+      onUpdateWrongQueue(markReviewItemResult(wrongQueue, q.id, true));
+    } else {
+      onUpdateWrongQueue(
+        enqueueWrongAnswers(wrongQueue, [
+          {
+            id: q.id,
+            source: "arena",
+            title: q.title,
+            topic: q.companyPattern,
+            lang: q.lang,
+          },
+        ])
+      );
+    }
+  }
+
   async function handleRunCheck(q: InterviewBankQuestion) {
     const attempt = attempts[q.id];
     const currentCode = drafts[q.id] ?? attempt?.lastCode ?? q.starterCode;
@@ -384,6 +457,7 @@ export function CodingArena({
               (attempt?.solvedIndependently ?? false) ||
               (parsed.allPassed && !(attempt?.solutionViewed ?? false)),
           });
+          recordArenaSpacedRepetition(q, parsed.allPassed);
         } else {
           setResultState({
             passed: false,
@@ -398,6 +472,7 @@ export function CodingArena({
             attemptsRun: nextRunCount,
             lastCode: currentCode,
           });
+          recordArenaSpacedRepetition(q, false);
         }
         return;
       }
@@ -421,6 +496,7 @@ export function CodingArena({
             (attempt?.solvedIndependently ?? false) ||
             (sqlRes.passed && !(attempt?.solutionViewed ?? false)),
         });
+        recordArenaSpacedRepetition(q, sqlRes.passed);
         return;
       }
 
@@ -445,6 +521,7 @@ export function CodingArena({
           (attempt?.solvedIndependently ?? false) ||
           (javaRes.passed && !(attempt?.solutionViewed ?? false)),
       });
+      recordArenaSpacedRepetition(q, javaRes.passed);
     } finally {
       setRunning(false);
     }
@@ -605,7 +682,7 @@ export function CodingArena({
               aria-label="Step-by-step difficulty progression"
               className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:inline-flex items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full lg:w-auto"
             >
-              {(["Top75", "Easy", "Medium", "Hard", "Solved"] as DifficultyFilter[]).map(
+              {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
                 (diff) => {
                   const selected = !searchQuery.trim() && difficultyFilter === diff;
                   const count = difficultyCounts[diff];
@@ -623,7 +700,9 @@ export function CodingArena({
                         selected
                           ? diff === "Solved"
                             ? "bg-[#12804a] text-white"
-                            : "bg-[var(--accent)] text-white"
+                            : diff === "Weak"
+                              ? "bg-[#b91c1c] text-white"
+                              : "bg-[var(--accent)] text-white"
                           : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
                       }`}
                     >
@@ -631,7 +710,9 @@ export function CodingArena({
                         ? `Solved ✓ (${count})`
                         : diff === "Top75"
                           ? `Must-Do (${count})`
-                          : `${diff} (${count})`}
+                          : diff === "Weak"
+                            ? `Weak Spots (${count})`
+                            : `${diff} (${count})`}
                     </button>
                   );
                 }
@@ -644,9 +725,31 @@ export function CodingArena({
               <span className="font-extrabold text-[var(--ink)]">
                 30-Day Must-Do Placement Ladder · {ladderStats.byLang[lang].total} in {lang.toUpperCase()} ({ladderStats.total} Across Py, Java &amp; SQL)
               </span>
-              <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] tabular-nums">
-                {lang.toUpperCase()}: {ladderStats.byLang[lang].solved}/{ladderStats.byLang[lang].total} Solved · Total: {ladderStats.solvedTotal}/{ladderStats.total}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] tabular-nums">
+                  {lang.toUpperCase()}: {ladderStats.byLang[lang].solved}/{ladderStats.byLang[lang].total} Solved · Total: {ladderStats.solvedTotal}/{ladderStats.total}
+                </span>
+                {ladderStats.solvedTotal > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadShareableProofCardPng({
+                        studentName: "Placement Challenger",
+                        username: "verified_solver",
+                        headline: `Top-75 Placement Ladder (${ladderStats.solvedTotal}/${ladderStats.total} Solved)`,
+                        subheadline: "Python, Java & PostgreSQL Automated Judge Milestone",
+                        statBadges: [
+                          `${ladderStats.solvedTotal}/${ladderStats.total} Top-75 Solved`,
+                          `${lang.toUpperCase()}: ${ladderStats.byLang[lang].solved}/${ladderStats.byLang[lang].total}`,
+                        ],
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-0.5 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer"
+                  >
+                    Share 1200×630 Card (.png)
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -657,7 +760,16 @@ export function CodingArena({
                 <span className="text-xs font-extrabold text-[var(--ink)]">
                   Timed OA Pattern Simulator · 8 {lang.toUpperCase()} Questions, Strict Countdown
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[var(--ink)] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={oaStrictMode}
+                      onChange={(e) => setOaStrictMode(e.target.checked)}
+                      className="accent-[var(--accent)]"
+                    />
+                    <span>Strict Full-Screen + Tab Guard</span>
+                  </label>
                   <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
                     Pass 6/8 to clear screening
                   </span>
@@ -898,6 +1010,17 @@ export function CodingArena({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {oaStrictMode && (
+                <span
+                  className={`font-mono text-[10px] font-extrabold px-2 py-0.5 rounded border ${
+                    oaTabSwitches > 0
+                      ? "border-[#d4291b] bg-[#d4291b]/15 text-[#b91c1c] dark:text-[#fca5a5]"
+                      : "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                  }`}
+                >
+                  Tab Switches: {oaTabSwitches}
+                </span>
+              )}
               <span
                 className={`font-mono text-sm font-black tabular-nums px-2 py-0.5 rounded border ${
                   isOaTimeCritical(oaSecondsLeft)

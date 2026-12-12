@@ -1061,6 +1061,18 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
 }
 }
 
+.rl-inline-preview-video::-webkit-media-controls,
+.rl-inline-preview-video::-webkit-media-controls-enclosure,
+.rl-inline-preview-video::-webkit-media-controls-panel,
+.rl-inline-preview-video::-webkit-media-controls-start-playback-button,
+.rl-inline-preview-video::-webkit-media-controls-play-button,
+.rl-inline-preview-video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  -webkit-appearance: none !important;
+}
+
 @page {
   size: A4 portrait;
   margin: 8mm 10mm;

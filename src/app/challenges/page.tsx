@@ -6,7 +6,11 @@ import { AppShell } from "../../components/roleloop/AppShell";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { getUserPlanStatus } from "../../domain/plans";
-import type { InterviewBankAttempt, User } from "../../domain/types";
+import type {
+  InterviewBankAttempt,
+  SpacedRepetitionItem,
+  User,
+} from "../../domain/types";
 
 export default function CodingArenaPage() {
   const [arenaUser, setArenaUser] = useState<User | null>(() => {
@@ -28,9 +32,46 @@ export default function CodingArenaPage() {
       return false;
     }
   });
-  const [userIdScope, setUserIdScope] = useState("anon");
-  const [attempts, setAttempts] = useState<Record<string, InterviewBankAttempt>>({});
-  const [ready, setReady] = useState(false);
+  const [userIdScope, setUserIdScope] = useState(() => {
+    if (typeof window === "undefined") return "anon";
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      const u = raw ? (JSON.parse(raw) as User) : null;
+      return u?.id || "anon";
+    } catch {
+      return "anon";
+    }
+  });
+  const [attempts, setAttempts] = useState<Record<string, InterviewBankAttempt>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const rawUser = localStorage.getItem("roleloop_user");
+      const u = rawUser ? (JSON.parse(rawUser) as User) : null;
+      if (!u?.id) return {};
+      const rawBank = localStorage.getItem(`roleloop_pg_bank_${u.id}`);
+      const parsed = rawBank ? (JSON.parse(rawBank) as Record<string, InterviewBankAttempt>) : null;
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
+  const [ready, setReady] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return Boolean(localStorage.getItem("roleloop_user"));
+  });
+  const [wrongQueue, setWrongQueue] = useState<SpacedRepetitionItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const rawUser = localStorage.getItem("roleloop_user");
+      const u = rawUser ? (JSON.parse(rawUser) as User) : null;
+      if (!u?.id) return [];
+      const rawQ = localStorage.getItem(`roleloop_wrong_queue_${u.id}`);
+      const parsed = rawQ ? (JSON.parse(rawQ) as SpacedRepetitionItem[]) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
 
   useScreenReady(ready, "Loading Coding Arena...");
 
@@ -54,7 +95,12 @@ export default function CodingArenaPage() {
       .then(
         ([dailyData, toolsData]: [
           { user?: User } | null,
-          { workspace?: { interviewBankAttempts?: Record<string, InterviewBankAttempt> } } | null,
+          {
+            workspace?: {
+              interviewBankAttempts?: Record<string, InterviewBankAttempt>;
+              wrongAnswerQueue?: SpacedRepetitionItem[];
+            };
+          } | null,
         ]) => {
           const uid = dailyData?.user?.id || "anon";
           setUserIdScope(uid);
@@ -85,6 +131,23 @@ export default function CodingArenaPage() {
               ? toolsData.workspace.interviewBankAttempts
               : {};
           setAttempts({ ...localAttempts, ...cloudAttempts });
+
+          let localQ: SpacedRepetitionItem[] = [];
+          try {
+            const rawQ = localStorage.getItem(`roleloop_wrong_queue_${uid}`);
+            if (rawQ) {
+              const parsedQ = JSON.parse(rawQ) as SpacedRepetitionItem[];
+              if (Array.isArray(parsedQ)) localQ = parsedQ;
+            }
+          } catch {
+            // ignore storage errors
+          }
+          const cloudQ = Array.isArray(toolsData?.workspace?.wrongAnswerQueue)
+            ? toolsData!.workspace!.wrongAnswerQueue!
+            : [];
+          const qMap = new Map<string, SpacedRepetitionItem>();
+          for (const item of [...localQ, ...cloudQ]) qMap.set(item.id, item);
+          setWrongQueue(Array.from(qMap.values()));
         }
       )
       .finally(() => setReady(true));
@@ -107,6 +170,23 @@ export default function CodingArenaPage() {
     }).catch(() => {});
   }
 
+  function handleUpdateWrongQueue(nextQueue: SpacedRepetitionItem[]) {
+    setWrongQueue(nextQueue);
+    try {
+      localStorage.setItem(`roleloop_wrong_queue_${userIdScope}`, JSON.stringify(nextQueue));
+    } catch {
+      // ignore storage errors
+    }
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_state",
+        patch: { wrongAnswerQueue: nextQueue },
+      }),
+    }).catch(() => {});
+  }
+
   return (
     <AppShell
       groupName="Coding Arena"
@@ -119,6 +199,8 @@ export default function CodingArenaPage() {
         onUpdateAttempts={handleUpdateAttempts}
         proUnlocked={proUnlocked}
         planLoaded={ready}
+        wrongQueue={wrongQueue}
+        onUpdateWrongQueue={handleUpdateWrongQueue}
       />
     </AppShell>
   );

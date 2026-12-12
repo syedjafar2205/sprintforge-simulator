@@ -158,7 +158,10 @@ export async function POST(request: Request) {
     const patch = (body.patch ?? {}) as Record<string, unknown>;
     const patchKeys = Object.keys(patch).filter((k) => patch[k] !== undefined);
     const hasProOnlyFields = patchKeys.some(
-      (k) => k !== "playgroundSnippets" && k !== "masteredTopicIds"
+      (k) =>
+        k !== "playgroundSnippets" &&
+        k !== "masteredTopicIds" &&
+        k !== "wrongAnswerQueue"
     );
     if (hasProOnlyFields) {
       const proErr = enforceStudentPlanAccess(session, "pro_tools");
@@ -382,6 +385,33 @@ export async function POST(request: Request) {
         };
       }
       sanitizedPatch.qualifierAttempts = { ...cleanQualifierMap };
+    }
+
+    if (Array.isArray(patch.wrongAnswerQueue)) {
+      sanitizedPatch.wrongAnswerQueue = patch.wrongAnswerQueue
+        .slice(0, 120)
+        .filter(
+          (item): item is NonNullable<StudentToolWorkspace["wrongAnswerQueue"]>[number] =>
+            Boolean(item && typeof item === "object" && typeof item.id === "string")
+        )
+        .map((item) => ({
+          id: sanitizeText(item.id, 60),
+          source: item.source === "arena" ? ("arena" as const) : ("qualifier" as const),
+          title: sanitizeText(String(item.title ?? "Review Item"), 140),
+          topic: sanitizeText(String(item.topic ?? "Core"), 80),
+          lang:
+            item.lang === "python" ||
+            item.lang === "java" ||
+            item.lang === "sql" ||
+            item.lang === "mcq"
+              ? item.lang
+              : undefined,
+          intervalDays: item.intervalDays === 7 ? (7 as const) : (3 as const),
+          addedAt: sanitizeText(String(item.addedAt ?? new Date().toISOString()), 40),
+          nextReviewAt: sanitizeText(String(item.nextReviewAt ?? new Date().toISOString()), 40),
+          attemptsCount: Math.max(1, Math.min(200, Math.round(Number(item.attemptsCount ?? 1)))),
+          resolved: Boolean(item.resolved),
+        }));
     }
 
     const updated = saveStudentToolWorkspace(session.id, sanitizedPatch);

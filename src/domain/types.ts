@@ -104,6 +104,7 @@ export interface User {
   isSandboxTester?: boolean;
   academicStage?: "foundation" | "placement";
   skillLevel?: "zero" | "basics";
+  placementTimeline?: "30d" | "90d" | "6m";
   preferredTechStack?: string;
   careerTrack?: CareerTrackId;
   planTier?: "free_trial" | "pro";
@@ -434,6 +435,19 @@ export interface QualifierAttempt {
   completedAt: string;
 }
 
+export interface SpacedRepetitionItem {
+  id: string;
+  source: "qualifier" | "arena";
+  title: string;
+  topic: string;
+  lang?: "python" | "java" | "sql" | "mcq";
+  intervalDays: 3 | 7;
+  addedAt: string;
+  nextReviewAt: string;
+  attemptsCount: number;
+  resolved?: boolean;
+}
+
 export interface StudentToolWorkspace {
   userId: string;
   jiraCol?: "todo" | "in_progress" | "in_review" | "done";
@@ -461,6 +475,7 @@ export interface StudentToolWorkspace {
   oaResults?: OaChallengeResult[];
   interviewBankAttempts?: Record<string, InterviewBankAttempt>;
   qualifierAttempts?: Record<string, QualifierAttempt>;
+  wrongAnswerQueue?: SpacedRepetitionItem[];
   projectRepos?: Record<string, ProjectRepoSnapshot>;
   latestQualityReport?: QualityGateReport;
   updatedAt: string;

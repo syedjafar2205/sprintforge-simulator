@@ -27,7 +27,7 @@ export default function OnboardingPage() {
   const [customDept, setCustomDept] = useState("");
   const [graduationYear, setGraduationYear] = useState<number>(2027);
   const [careerTrack, setCareerTrack] = useState<CareerTrackId>("fullstack_backend");
-  const [showCustomTracks, setShowCustomTracks] = useState(false);
+  const [placementTimeline, setPlacementTimeline] = useState<"30d" | "90d" | "6m">("90d");
   const [githubUsername, setGithubUsername] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [needsPassword, setNeedsPassword] = useState(false);
@@ -149,6 +149,7 @@ export default function OnboardingPage() {
           department: effectiveDepartment,
           graduationYear,
           careerTrack,
+          placementTimeline,
           githubUsername: githubUsername.trim(),
           password:
             needsPassword && roleloopPassword.trim()
@@ -416,59 +417,59 @@ export default function OnboardingPage() {
               )}
             </div>
 
-            {skillLevel === "zero" && !showCustomTracks ? (
-              <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)]/25 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-extrabold text-[var(--ink)]">
-                  Auto-matched: Starter Builder Seat (5-Day Track) + Room Quick Match
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowCustomTracks(true)}
-                  className="text-[11px] font-bold underline text-[var(--ink)] shrink-0"
-                >
-                  Pick custom track
-                </button>
+            {/* Adaptive Onboarding Q1 & Q2: Placement Timeline + Target Role */}
+            <div className="space-y-1.5">
+              <Label>Placement Timeline (Sets your 15-Min Daily Path)</Label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  { id: "30d", label: "30 Days", hint: "Urgent Prep" },
+                  { id: "90d", label: "90 Days", hint: "Balanced Plan" },
+                  { id: "6m", label: "6 Months", hint: "Deep Mastery" },
+                ] as const).map((tl) => (
+                  <button
+                    key={tl.id}
+                    type="button"
+                    onClick={() => setPlacementTimeline(tl.id)}
+                    className={`p-2 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
+                      placementTimeline === tl.id
+                        ? "bg-[var(--ink)] text-[var(--surface)]"
+                        : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
+                    }`}
+                  >
+                    <span className="block text-xs font-black">{tl.label}</span>
+                    <span className="block text-[10px] opacity-80">{tl.hint}</span>
+                  </button>
+                ))}
               </div>
-            ) : (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label>Target Career Track</Label>
-                  {skillLevel === "zero" && (
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Target Role Focus</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {(Object.values(CAREER_TRACKS)).map((trk) => {
+                  const selected = careerTrack === trk.id;
+                  return (
                     <button
+                      key={trk.id}
                       type="button"
-                      onClick={() => setShowCustomTracks(false)}
-                      className="text-[11px] font-bold underline text-[var(--ink-2)]"
+                      onClick={() => setCareerTrack(trk.id)}
+                      className={`p-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-[var(--accent)]/15 border-[var(--accent)] shadow-[var(--sh-sm)]"
+                          : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                      }`}
                     >
-                      Use recommended starter
+                      <span className="block text-xs font-black text-[var(--ink)]">
+                        {trk.label}
+                      </span>
+                      <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] leading-snug mt-0.5">
+                        {trk.summary}
+                      </span>
                     </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {(Object.values(CAREER_TRACKS)).map((trk) => {
-                    const selected = careerTrack === trk.id;
-                    return (
-                      <button
-                        key={trk.id}
-                        type="button"
-                        onClick={() => setCareerTrack(trk.id)}
-                        className={`p-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                          selected
-                            ? "bg-[var(--acid)]/55 shadow-[var(--sh-sm)]"
-                            : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
-                        }`}
-                      >
-                        <span className="block text-xs font-black text-[var(--ink)]">
-                          {trk.label}
-                        </span>
-                        <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] leading-snug mt-0.5">
-                          {trk.summary}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                  );
+                })}
               </div>
-            )}
+            </div>
 
             <div className="space-y-1.5">
               <Label>Graduation Year</Label>

@@ -1,11 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
-import { Award, Check, FileText, Share2 } from "lucide-react";
+import { Award, Check, Download, FileText, Share2 } from "lucide-react";
 import {
   buildLinkedInShareUrl,
   buildPortfolioShareUrl,
 } from "../../domain/portfolio-share";
+import {
+  buildProofCardCaption,
+  buildWhatsAppProofUrl,
+  downloadShareableProofCardPng,
+} from "../../domain/proof-card-canvas";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -76,6 +81,24 @@ export function PortfolioActions({
     atsScore,
   });
 
+  const proofCardInput = {
+    studentName: studentName ?? username,
+    username,
+    headline: projectTitle
+      ? `Shipped ${projectTitle}`
+      : "RoleLoop Verified Engineering Portfolio",
+    subheadline: college
+      ? `${college}${graduationYear ? ` · Class of ${graduationYear}` : ""}`
+      : "14-Role Engineering Simulator",
+    statBadges: [
+      `ATS Score: ${atsScore ?? 85}/100`,
+      `${rolesCoveredCount ?? 1}/14 Roles Verified`,
+      `${independentSolves ?? 0} Coding Solves`,
+    ],
+    verificationHash,
+  };
+  const whatsAppHref = buildWhatsAppProofUrl(buildProofCardCaption(proofCardInput));
+
   return (
     <div data-tour="pf-actions" className="flex flex-wrap gap-2 print:hidden">
       <LobbyTourButton
@@ -98,6 +121,22 @@ export function PortfolioActions({
         {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
         {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
       </Button>
+      <Button
+        size="sm"
+        onClick={() => downloadShareableProofCardPng(proofCardInput)}
+      >
+        <Download className="h-3.5 w-3.5" />
+        Proof Card (1200×630)
+      </Button>
+      <a
+        href={whatsAppHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="btn press !h-8 !px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+      >
+        <Share2 className="h-3.5 w-3.5" />
+        WhatsApp
+      </a>
       <a
         href={linkedInHref}
         target="_blank"

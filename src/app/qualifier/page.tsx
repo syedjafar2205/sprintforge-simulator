@@ -35,10 +35,21 @@ import {
   getQualifierWeekInfo,
 } from "../../domain/qualifier-weekly";
 import {
+  enqueueWrongAnswers,
+  markReviewItemResult,
+  splitReviewQueue,
+} from "../../domain/spaced-repetition";
+import { QUALIFIER_ALL_QUESTIONS } from "../../domain/qualifier-tests";
+import {
   evaluateQualifierAnswers,
   type QualifierMockSpec,
 } from "../../domain/qualifier-types";
-import type { QualifierAttempt, StudentToolWorkspace, User } from "../../domain/types";
+import type {
+  QualifierAttempt,
+  SpacedRepetitionItem,
+  StudentToolWorkspace,
+  User,
+} from "../../domain/types";
 
 type QualifierView = "list" | "exam" | "review";
 type ReviewFilter = "all" | "wrong" | "aptitude" | "coding";
@@ -51,9 +62,30 @@ function formatTimer(seconds: number): string {
 }
 
 export default function QualifierTestPage() {
-  const [user, setUser] = useState<User | null>(null);
-  const [attempts, setAttempts] = useState<Record<string, QualifierAttempt>>({});
-  const [loaded, setLoaded] = useState(false);
+  const [user, setUser] = useState<User | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const saved = localStorage.getItem("roleloop_user");
+      return saved ? (JSON.parse(saved) as User) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [attempts, setAttempts] = useState<Record<string, QualifierAttempt>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem("roleloop_user");
+      const u = saved ? (JSON.parse(saved) as User) : null;
+      const rawLocal = localStorage.getItem(`roleloop_qualifier_${u?.id ?? "guest"}`);
+      return rawLocal ? (JSON.parse(rawLocal) as Record<string, QualifierAttempt>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [loaded, setLoaded] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return Boolean(localStorage.getItem("roleloop_user"));
+  });
 
   const initialWeek = useMemo(() => getQualifierWeekInfo().currentWeek, []);
   const [selectedWeek, setSelectedWeek] = useState<number>(initialWeek);
@@ -75,6 +107,14 @@ export default function QualifierTestPage() {
   const [savingNotice, setSavingNotice] = useState<string | null>(null);
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [wrongQueue, setWrongQueue] = useState<SpacedRepetitionItem[]>([]);
+  const [weakDrillOpen, setWeakDrillOpen] = useState(false);
+  const [weakDrillIdx, setWeakDrillIdx] = useState(0);
+  const [weakDrillSelected, setWeakDrillSelected] = useState<number | null>(null);
+  const [strictOaMode, setStrictOaMode] = useState(true);
+  const [oaSection, setOaSection] = useState<"aptitude" | "coding">("aptitude");
+  const [oaSectionSecs, setOaSectionSecs] = useState(20 * 60);
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [mcqTutorByQ, setMcqTutorByQ] = useState<
     Record<string, { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string; source?: string }>
   >({});
@@ -115,6 +155,25 @@ export default function QualifierTestPage() {
         }
         const serverAttempts = stateData?.workspace?.qualifierAttempts ?? {};
         setAttempts({ ...localAttempts, ...serverAttempts });
+
+        let localQueue: SpacedRepetitionItem[] = [];
+        try {
+          const rawQ = localStorage.getItem(`roleloop_wrong_queue_${scopeId}`);
+          if (rawQ) {
+            const parsedQ = JSON.parse(rawQ) as SpacedRepetitionItem[];
+            if (Array.isArray(parsedQ)) localQueue = parsedQ;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        const serverQueue = Array.isArray(stateData?.workspace?.wrongAnswerQueue)
+          ? stateData!.workspace!.wrongAnswerQueue!
+          : [];
+        const mergedMap = new Map<string, SpacedRepetitionItem>();
+        for (const item of [...localQueue, ...serverQueue]) {
+          mergedMap.set(item.id, item);
+        }
+        setWrongQueue(Array.from(mergedMap.values()));
       })
       .finally(() => {
         if (!cancelled) setLoaded(true);
@@ -139,6 +198,27 @@ export default function QualifierTestPage() {
     [weeklyMocks, activeMockId]
   );
 
+  const persistWrongQueue = useCallback(
+    (nextQueue: SpacedRepetitionItem[]) => {
+      setWrongQueue(nextQueue);
+      const scopeId = user?.id ?? "guest";
+      try {
+        localStorage.setItem(`roleloop_wrong_queue_${scopeId}`, JSON.stringify(nextQueue));
+      } catch {
+        // ignore storage errors
+      }
+      void fetch("/api/tools/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_state",
+          patch: { wrongAnswerQueue: nextQueue },
+        }),
+      }).catch(() => {});
+    },
+    [user?.id]
+  );
+
   const handleSubmitExam = useCallback(() => {
     const evalSummary = evaluateQualifierAnswers(activeMock, answers);
     const timeSpentSec = Math.max(1, activeMock.durationMinutes * 60 - secondsLeft);
@@ -157,13 +237,32 @@ export default function QualifierTestPage() {
 
     const nextAttempts = { ...attempts, [activeMock.id]: attempt };
     setAttempts(nextAttempts);
+
+    // Auto-enqueue every missed or skipped question into the Day-3 / Day-7 Weak-Spots Review Queue
+    const wrongEntries = activeMock.questions
+      .filter((q) => answers[q.id] !== q.answerIndex)
+      .map((q) => ({
+        id: q.id,
+        source: "qualifier" as const,
+        title: q.prompt,
+        topic: `${q.companyTag} · ${q.topic}`,
+        lang: "mcq" as const,
+      }));
+    const updatedQueue = enqueueWrongAnswers(wrongQueue, wrongEntries);
+    setWrongQueue(updatedQueue);
+
     setReviewFilter("all");
     setView("review");
     setSavingNotice(null);
 
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+
     const scopeId = user?.id ?? "guest";
     try {
       localStorage.setItem(`roleloop_qualifier_${scopeId}`, JSON.stringify(nextAttempts));
+      localStorage.setItem(`roleloop_wrong_queue_${scopeId}`, JSON.stringify(updatedQueue));
     } catch {
       // ignore storage errors
     }
@@ -173,7 +272,10 @@ export default function QualifierTestPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "save_state",
-        patch: { qualifierAttempts: nextAttempts },
+        patch: {
+          qualifierAttempts: nextAttempts,
+          wrongAnswerQueue: updatedQueue,
+        },
       }),
     })
       .then((res) => {
@@ -184,9 +286,9 @@ export default function QualifierTestPage() {
       .catch(() => {
         setSavingNotice("Saved locally on this device.");
       });
-  }, [activeMock, answers, attempts, secondsLeft, user?.id]);
+  }, [activeMock, answers, attempts, secondsLeft, user?.id, wrongQueue]);
 
-  // Live countdown timer during active exam
+  // Live countdown timer + Strict OA Sectional Timer & Tab-Switch Proctoring
   useEffect(() => {
     if (view !== "exam") return;
     if (secondsLeft <= 0) {
@@ -195,9 +297,38 @@ export default function QualifierTestPage() {
     }
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+      if (strictOaMode) {
+        setOaSectionSecs((prev) => {
+          if (prev <= 1) {
+            if (oaSection === "aptitude") {
+              setOaSection("coding");
+              setQIdx(15);
+              return 25 * 60;
+            }
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [view, secondsLeft, handleSubmitExam]);
+  }, [view, secondsLeft, strictOaMode, oaSection, handleSubmitExam]);
+
+  useEffect(() => {
+    if (view !== "exam" || !strictOaMode) return;
+    const onVis = () => {
+      if (document.hidden) {
+        setTabSwitchCount((c) => c + 1);
+      }
+    };
+    const onBlur = () => setTabSwitchCount((c) => c + 1);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [view, strictOaMode]);
 
   function startMockTest(mock: QualifierMockSpec) {
     if (!canUseAllMocks) return;
@@ -206,8 +337,14 @@ export default function QualifierTestPage() {
     setMarkedIds({});
     setQIdx(0);
     setSecondsLeft(mock.durationMinutes * 60);
+    setOaSection("aptitude");
+    setOaSectionSecs(20 * 60);
+    setTabSwitchCount(0);
     setSavingNotice(null);
     setView("exam");
+    if (strictOaMode && typeof document !== "undefined") {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
   }
 
   function openReview(mock: QualifierMockSpec) {
@@ -535,45 +672,104 @@ export default function QualifierTestPage() {
                       );
                     })()}
 
-                    <div className="pt-2 border-t border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                      <span className="font-mono text-xs font-bold text-[var(--ink-3)]">
-                        Pass Cutoff: {selectedMock.passingScore}/30 · 45-min Live Exam
-                      </span>
+                    <div className="pt-2 border-t border-[var(--line-soft)] flex flex-col gap-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-[var(--ink-3)]">
+                          Pass Cutoff: {selectedMock.passingScore}/30 · 45-min Live Exam
+                        </span>
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={strictOaMode}
+                            onChange={(e) => setStrictOaMode(e.target.checked)}
+                            className="accent-[var(--accent)]"
+                          />
+                          <span>Strict Full-Screen Company OA Mode (Sectional Timers + Tab Guard)</span>
+                        </label>
+                      </div>
 
-                      {locked ? (
-                        <Link
-                          href="/pricing?upgrade=pro"
-                          className="btn press !h-10 !px-4 text-xs bg-[var(--yellow)] text-[#111] w-full sm:w-auto justify-center"
-                        >
-                          <Lock className="h-3.5 w-3.5" />
-                          Unlock Pro &rarr;
-                        </Link>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
-                          {saved && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {locked ? (
+                          <Link
+                            href="/pricing?upgrade=pro"
+                            className="btn press !h-10 !px-4 text-xs bg-[var(--yellow)] text-[#111] w-full sm:w-auto justify-center ml-auto"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            Unlock Pro &rarr;
+                          </Link>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2 w-full justify-end">
+                            {saved && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => openReview(selectedMock)}
+                                className="!h-10 !px-3.5 text-xs flex-1 sm:flex-none justify-center"
+                              >
+                                Review Answers
+                              </Button>
+                            )}
                             <Button
                               type="button"
                               size="sm"
-                              onClick={() => openReview(selectedMock)}
-                              className="!h-10 !px-3.5 text-xs flex-1 sm:flex-none justify-center"
+                              variant="primary"
+                              onClick={() => startMockTest(selectedMock)}
+                              className="!h-10 !px-4 text-xs flex-1 sm:flex-none justify-center"
                             >
-                              Review Answers
+                              <Play className="h-3.5 w-3.5" />
+                              {saved
+                                ? strictOaMode
+                                  ? "Retake in Strict OA Mode"
+                                  : "Retake Test"
+                                : strictOaMode
+                                  ? "Start Strict OA Mode"
+                                  : "Start Qualifier Test"}
                             </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="primary"
-                            onClick={() => startMockTest(selectedMock)}
-                            className="!h-10 !px-4 text-xs flex-1 sm:flex-none justify-center"
-                          >
-                            <Play className="h-3.5 w-3.5" />
-                            {saved ? "Retake Test" : "Start Qualifier Test"}
-                          </Button>
-                        </div>
-                      )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
+                </Card>
+              );
+            })()}
+
+            {/* Weak-Spots Review Queue (Day 3 & Day 7 Spaced Repetition) */}
+            {(() => {
+              const split = splitReviewQueue(wrongQueue);
+              const qualWeak = split.active.filter((item) => item.source === "qualifier");
+              return (
+                <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                        Spaced Repetition · Weak-Spots Notebook
+                      </span>
+                      <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
+                        {split.active.length} Queued ({split.day3Count} Day-3 · {split.day7Count} Day-7 · {split.mastered.length} Mastered)
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--ink-2)]">
+                      Every wrong MCQ or failed test auto-queues here for Day 3 and Day 7 re-drills so you never repeat the same mistake in real campus OAs.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={qualWeak.length > 0 ? "primary" : "default"}
+                    disabled={qualWeak.length === 0}
+                    onClick={() => {
+                      setWeakDrillIdx(0);
+                      setWeakDrillSelected(null);
+                      setWeakDrillOpen(true);
+                    }}
+                    className="shrink-0 !h-9 text-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {qualWeak.length > 0
+                      ? `Drill Weak Spots (${qualWeak.length} Qs)`
+                      : "0 Weak MCQs Queued"}
+                  </Button>
                 </Card>
               );
             })()}
@@ -599,11 +795,24 @@ export default function QualifierTestPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {strictOaMode && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2 py-1 font-mono text-[10.5px] font-extrabold ${
+                      tabSwitchCount > 0
+                        ? "border-[#d4291b] bg-[#d4291b]/15 text-[#b91c1c] dark:text-[#fca5a5]"
+                        : "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                    }`}
+                  >
+                    <ShieldCheck className="h-3 w-3 shrink-0" />
+                    Proctor Guard · {tabSwitchCount} Tab Switches
+                  </span>
+                )}
                 <div className="inline-flex rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold">
                   <button
                     type="button"
+                    disabled={strictOaMode && oaSection === "coding"}
                     onClick={() => setQIdx(0)}
-                    className={`px-2 py-1 rounded-[calc(var(--r-sm)-3px)] ${
+                    className={`px-2 py-1 rounded-[calc(var(--r-sm)-3px)] disabled:opacity-45 ${
                       qIdx < 15 ? "bg-[var(--ink)] text-[var(--surface)]" : "text-[var(--ink-2)]"
                     }`}
                   >
@@ -611,12 +820,18 @@ export default function QualifierTestPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setQIdx(15)}
+                    onClick={() => {
+                      if (strictOaMode && oaSection === "aptitude") {
+                        setOaSection("coding");
+                        setOaSectionSecs(25 * 60);
+                      }
+                      setQIdx(15);
+                    }}
                     className={`px-2 py-1 rounded-[calc(var(--r-sm)-3px)] ${
                       qIdx >= 15 ? "bg-[var(--ink)] text-[var(--surface)]" : "text-[var(--ink-2)]"
                     }`}
                   >
-                    Coding (16–30)
+                    {strictOaMode && oaSection === "aptitude" ? "Lock & Enter Coding (16–30)" : "Coding (16–30)"}
                   </button>
                 </div>
 
@@ -631,7 +846,9 @@ export default function QualifierTestPage() {
                   }`}
                 >
                   <Clock className="h-3.5 w-3.5" />
-                  {formatTimer(secondsLeft)}
+                  {strictOaMode
+                    ? `${oaSection === "aptitude" ? "Sec A" : "Sec B"} ${formatTimer(oaSectionSecs)}`
+                    : formatTimer(secondsLeft)}
                 </span>
 
                 <Button
@@ -1116,6 +1333,143 @@ export default function QualifierTestPage() {
         open={leaderboardOpen}
         onClose={() => setLeaderboardOpen(false)}
       />
+
+      {weakDrillOpen && (() => {
+        const qualQueueItems = splitReviewQueue(wrongQueue).active.filter(
+          (i) => i.source === "qualifier"
+        );
+        const drillQuestions = qualQueueItems
+          .map((item) => ({
+            item,
+            q: QUALIFIER_ALL_QUESTIONS.find((qq) => qq.id === item.id),
+          }))
+          .filter((pair): pair is { item: SpacedRepetitionItem; q: NonNullable<typeof pair.q> } =>
+            Boolean(pair.q)
+          );
+        const currentPair = drillQuestions[weakDrillIdx] ?? drillQuestions[0];
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Weak-Spots Spaced Repetition Drill"
+            className="fixed inset-0 z-[75] bg-black/70 flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          >
+            <div className="w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 sm:p-6 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                <div>
+                  <p className="font-mono text-[10px] font-black uppercase text-[var(--accent)]">
+                    Day 3 &amp; Day 7 Spaced Repetition Drill
+                  </p>
+                  <h3 className="text-base font-extrabold text-[var(--ink)]">
+                    {currentPair
+                      ? `Weak Spot ${Math.min(weakDrillIdx + 1, drillQuestions.length)} of ${drillQuestions.length} · Next Interval: Day ${currentPair.item.intervalDays}`
+                      : "All Queued Weak Spots Mastered!"}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWeakDrillOpen(false)}
+                  className="btn press !h-8 !px-2.5 text-xs"
+                >
+                  Close
+                </button>
+              </div>
+
+              {!currentPair ? (
+                <div className="py-6 text-center space-y-3">
+                  <p className="text-sm font-bold text-[var(--ink)]">
+                    Zero weak spots left — every missed question passed your Day 3 &amp; Day 7 re-tests!
+                  </p>
+                  <Button variant="primary" onClick={() => setWeakDrillOpen(false)}>
+                    Done
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink-2)]">
+                    <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5">
+                      {currentPair.q.companyTag}
+                    </span>
+                    <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5">
+                      {currentPair.q.topic}
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-[var(--ink)] leading-relaxed">
+                    {currentPair.q.prompt}
+                  </p>
+                  {currentPair.q.codeSnippet && (
+                    <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#181816] p-3 font-mono text-xs text-[#f5f2ea] overflow-x-auto">
+                      <code>{currentPair.q.codeSnippet}</code>
+                    </pre>
+                  )}
+                  <div className="space-y-1.5">
+                    {currentPair.q.options.map((opt, idx) => {
+                      const answered = weakDrillSelected !== null;
+                      const isCorrect = idx === currentPair.q.answerIndex;
+                      const isPicked = idx === weakDrillSelected;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={answered}
+                          onClick={() => {
+                            setWeakDrillSelected(idx);
+                            const passed = idx === currentPair.q.answerIndex;
+                            const nextQueue = markReviewItemResult(
+                              wrongQueue,
+                              currentPair.q.id,
+                              passed
+                            );
+                            persistWrongQueue(nextQueue);
+                          }}
+                          className={`w-full text-left rounded-[var(--r-sm)] border-2 px-3 py-2 text-xs font-bold flex items-center gap-2 cursor-pointer ${
+                            answered
+                              ? isCorrect
+                                ? "border-[#12804a] bg-[#12804a]/12 text-[#12804a] dark:text-[#6ee7b7]"
+                                : isPicked
+                                  ? "border-[#d4291b] bg-[#d4291b]/12 text-[#b91c1c] dark:text-[#fca5a5]"
+                                  : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+                              : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)] text-[var(--ink)]"
+                          }`}
+                        >
+                          <span className="font-mono font-black">{["A", "B", "C", "D"][idx]}.</span>
+                          <span>{opt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {weakDrillSelected !== null && (
+                    <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--paper-2)] p-3 text-xs space-y-1">
+                      <p className="font-extrabold text-[var(--ink)]">
+                        {weakDrillSelected === currentPair.q.answerIndex
+                          ? currentPair.item.intervalDays === 3
+                            ? "Passed Day-3 check! Advanced to Day-7 verification."
+                            : "Passed Day-7 check! Marked Mastered and cleared from active queue."
+                          : "Missed again — reset to Day-3 review interval. Read the solution carefully:"}
+                      </p>
+                      <p className="text-[var(--ink-2)]">{currentPair.q.explanation}</p>
+                      <div className="pt-1 flex justify-end">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => {
+                            setWeakDrillSelected(null);
+                            setWeakDrillIdx((prev) =>
+                              prev + 1 < drillQuestions.length ? prev + 1 : 0
+                            );
+                          }}
+                        >
+                          Next Weak Spot →
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </AppShell>
   );
 }

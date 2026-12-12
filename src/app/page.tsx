@@ -51,6 +51,8 @@ function LobbyPageContent() {
   const searchParams = useSearchParams();
   const loginParam = searchParams.get("login");
   const sessionParam = searchParams.get("session");
+  const joinRoomParam = searchParams.get("joinRoom");
+  const [copiedSquadInviteId, setCopiedSquadInviteId] = useState<string | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [demoUsers, setDemoUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -685,8 +687,37 @@ function LobbyPageContent() {
       setInviteError(data.error ?? "Invalid invite code");
       return;
     }
+    try {
+      localStorage.removeItem("roleloop_pending_join_room");
+    } catch {
+      // ignore
+    }
     router.push(`/groups/${data.group.id}/roles`);
   }
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const rawCode = (joinRoomParam ?? "").trim();
+    if (rawCode) {
+      try {
+        localStorage.setItem("roleloop_pending_join_room", rawCode);
+      } catch {
+        // ignore
+      }
+      setInviteCode(rawCode);
+      setStartTab("invite");
+      return;
+    }
+    try {
+      const pending = localStorage.getItem("roleloop_pending_join_room");
+      if (pending) {
+        setInviteCode(pending);
+        setStartTab("invite");
+      }
+    } catch {
+      // ignore
+    }
+  }, [joinRoomParam]);
 
   async function handleQuickMatch() {
     if (quickMatchBusy) return;
@@ -1580,23 +1611,27 @@ function LobbyPageContent() {
           );
         })()}
 
-        {/* Tier 2: Highlighted Numbered 3-Step Getting Started Bar */}
-        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--blue)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
+        {/* Tier 2: Today's 15-Minute Daily 3-Step Checklist (Reduces Choice Overload + Streak Reminder) */}
+        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Mark color="yellow">Start Here (Day 1)</Mark>
-              <span className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
-                {needsProjectSelection
-                  ? "Pick Project #1 below (or watch Visual Lesson 1 first — 3 mins)"
-                  : needsRoleSelection
-                    ? "Pick your starting role below to unlock Day 1"
-                    : "Follow 3 short steps (~20 mins total)"}
+              <Mark color="yellow">Today&apos;s 3-Step Checklist (15 Mins)</Mark>
+              <span className="rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
+                {currentUser.placementTimeline === "30d"
+                  ? "30-Day Placement Sprint"
+                  : currentUser.placementTimeline === "6m"
+                    ? "6-Month Mastery Plan"
+                    : "90-Day Placement Plan"}
+              </span>
+              <span className="text-xs font-extrabold text-[var(--ink-2)]">
+                {(lobbyStats?.streakDays ?? 0) > 0
+                  ? `🔥 ${lobbyStats?.streakDays}-day streak — finish these 3 steps today to keep your streak!`
+                  : "Finish 1 Lesson → 1 Problem → 1 Sprint Ticket to start your streak today."}
               </span>
             </div>
             <div data-tour="tour-portfolio-pro" className="flex flex-wrap items-center gap-2">
               <Link
                 href={lobbyProLocked ? "/portfolio/priya_strict" : `/portfolio/${currentUser.githubUsername}`}
-                prefetch={false}
                 className="btn press !h-8 text-xs"
               >
                 <Award className="h-3.5 w-3.5" />
@@ -1614,38 +1649,36 @@ function LobbyPageContent() {
           <div data-tour="tour-start-steps" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <Link
               href="/learn"
-              prefetch={false}
-              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 hover:bg-[var(--yellow)]/45 hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
+              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] hover:border-[var(--accent)] hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
             >
-              <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] font-mono text-xs font-black flex items-center justify-center shrink-0">
+              <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] font-mono text-xs font-black flex items-center justify-center shrink-0">
                 1
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-extrabold text-[var(--ink)] truncate flex items-center gap-1.5">
-                  <span>Watch Visual Lesson</span>
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--blue)] animate-pulse shrink-0" />
+                  <span>1 Visual Lesson</span>
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
                 </p>
                 <p className="text-[11px] font-semibold text-[var(--ink-2)] truncate">
-                  {lobbyProLocked ? "57 SQL visuals free · 3 mins" : "470 interactive visuals · 3 mins"}
+                  {lobbyProLocked ? "Track 1 SQL free · 5 mins" : "470 visuals · 5 mins"}
                 </p>
               </div>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
             </Link>
 
             <Link
-              href="/playground"
-              prefetch={false}
-              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] hover:bg-[var(--acid)]/30 hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
+              href="/challenges"
+              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] hover:border-[var(--accent)] hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
             >
-              <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] font-mono text-xs font-black flex items-center justify-center shrink-0">
+              <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] font-mono text-xs font-black flex items-center justify-center shrink-0">
                 2
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-extrabold text-[var(--ink)] truncate">
-                  Try 5-Line Practice
+                  1 Arena Problem
                 </p>
                 <p className="text-[11px] font-medium text-[var(--ink-2)] truncate">
-                  Run Java, Python, JS or SQL
+                  Python, Java, or SQL · 5 mins
                 </p>
               </div>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -1653,18 +1686,25 @@ function LobbyPageContent() {
 
             <Link
               href="/workspace"
-              prefetch={false}
-              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--blue)]/10 hover:bg-[var(--blue)]/20 hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
+              className="group rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] hover:border-[var(--accent)] hover:-translate-y-0.5 shadow-[var(--sh-sm)] p-3 no-underline transition-all flex items-center gap-3"
             >
-              <span className="h-7 w-7 rounded-full border-2 border-[var(--ink)] bg-[var(--blue)] text-white font-mono text-xs font-black flex items-center justify-center shrink-0">
-                3
+              <span
+                className={`h-7 w-7 rounded-full border-2 border-[var(--ink)] font-mono text-xs font-black flex items-center justify-center shrink-0 ${
+                  lobbyStats?.todayDone
+                    ? "bg-[var(--mint)] text-[#111]"
+                    : "bg-[var(--accent)] text-white"
+                }`}
+              >
+                {lobbyStats?.todayDone ? "✓" : "3"}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-extrabold text-[var(--ink)] truncate">
-                  Solve Day {lobbyStats?.currentCalendarDay ?? 1} Task
+                  {lobbyStats?.todayDone
+                    ? `Day ${lobbyStats?.currentCalendarDay ?? 1} Ticket Done`
+                    : `1 Sprint Ticket (Day ${lobbyStats?.currentCalendarDay ?? 1})`}
                 </p>
                 <p className="text-[11px] font-medium text-[var(--ink-2)] truncate">
-                  15-min project fix &amp; submit
+                  Real IT project fix · 5–10 mins
                 </p>
               </div>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -1824,7 +1864,6 @@ function LobbyPageContent() {
               ) : (
                 <Link
                   href="/workspace"
-                  prefetch={false}
                   className="group block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 hover:bg-[var(--yellow)]/45 p-3 space-y-1.5 no-underline transition-all shadow-[var(--sh-sm)]"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1860,7 +1899,6 @@ function LobbyPageContent() {
             ) : (
               <Link
                 href="/workspace"
-                prefetch={false}
                 className="btn btn-primary press w-full justify-center text-xs sm:text-sm"
               >
                 Continue Day {lobbyStats?.currentCalendarDay ?? 1} in Workspace
@@ -1989,19 +2027,35 @@ function LobbyPageContent() {
                             ))}
                           </div>
                         </div>
-                        <div className="flex gap-2">
-                          <Link
-                            href={`/groups/${room.group.id}/roles`}
-                            className="btn btn-primary press flex-1 text-xs !h-8"
+                        <div className="space-y-1.5">
+                          <div className="flex gap-2">
+                            <Link
+                              href={`/groups/${room.group.id}/roles`}
+                              className="btn btn-primary press flex-1 text-xs !h-8"
+                            >
+                              Pick My Seat
+                            </Link>
+                            <Link
+                              href={`/groups/${room.group.id}/workspace`}
+                              className="btn press flex-1 text-xs !h-8"
+                            >
+                              View Squad
+                            </Link>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const link = `${window.location.origin}/?joinRoom=${encodeURIComponent(room.group.inviteCode)}`;
+                              void navigator.clipboard?.writeText(link).catch(() => {});
+                              setCopiedSquadInviteId(room.group.id);
+                              setTimeout(() => setCopiedSquadInviteId(null), 2200);
+                            }}
+                            className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-1 text-[10.5px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                           >
-                            Pick My Seat
-                          </Link>
-                          <Link
-                            href={`/groups/${room.group.id}/workspace`}
-                            className="btn press flex-1 text-xs !h-8"
-                          >
-                            View Squad
-                          </Link>
+                            {copiedSquadInviteId === room.group.id
+                              ? `Invite Link Copied! (Code: ${room.group.inviteCode})`
+                              : `Copy Friend Invite Link · Join Room #${room.roomNumber} Together`}
+                          </button>
                         </div>
                       </div>
                     ))}

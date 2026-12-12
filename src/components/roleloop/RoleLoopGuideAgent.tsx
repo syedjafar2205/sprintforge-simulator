@@ -651,7 +651,6 @@ export function RoleLoopGuideAgent({
                                   <Link
                                     key={act.label}
                                     href={act.href}
-                                    prefetch={false}
                                     onClick={() => setOpen(false)}
                                     className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1 text-[10.5px] font-extrabold text-[#111] no-underline hover:opacity-90"
                                   >

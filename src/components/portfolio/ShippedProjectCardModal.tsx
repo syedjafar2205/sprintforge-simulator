@@ -4,6 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Award, Check, Copy, Download, Share2, Sparkles, X } from "lucide-react";
 import { buildLinkedInShareUrl } from "../../domain/portfolio-share";
+import {
+  buildProofCardCaption,
+  buildWhatsAppProofUrl,
+  downloadShareableProofCardPng,
+} from "../../domain/proof-card-canvas";
 import { Button, Mark } from "../roleloop/ui";
 
 interface ShippedProjectCardModalProps {
@@ -46,27 +51,31 @@ export function ShippedProjectCardModal({
   }
 
   function handleDownloadBadge() {
-    const safeName = studentName.replace(/[<>&"']/g, "");
-    const safeProj = projectName.replace(/[<>&"']/g, "");
-    const safeRole = roleName.replace(/[<>&"']/g, "");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="440" viewBox="0 0 840 440">
-  <rect width="840" height="440" rx="24" fill="#fffdf6" stroke="#111111" stroke-width="6"/>
-  <rect x="28" y="28" width="784" height="384" rx="16" fill="#fef08a" stroke="#111111" stroke-width="3"/>
-  <text x="56" y="88" font-family="monospace" font-size="20" font-weight="900" fill="#111111">ROLELOOP VERIFIED PROJECT BADGE</text>
-  <text x="56" y="156" font-family="sans-serif" font-size="40" font-weight="900" fill="#111111">Project #${projectNumber}: ${safeProj}</text>
-  <text x="56" y="206" font-family="sans-serif" font-size="24" font-weight="700" fill="#222222">Shipped by ${safeName} (@${githubUsername})</text>
-  <text x="56" y="248" font-family="monospace" font-size="18" font-weight="700" fill="#333333">Role: ${safeRole} · 14-Slot Squad Room #${roomNumber ?? 1}</text>
-  <rect x="56" y="300" width="380" height="58" rx="10" fill="#111111"/>
-  <text x="78" y="336" font-family="monospace" font-size="18" font-weight="900" fill="#bef264">5/5 WORKING DAYS VERIFIED ✓</text>
-</svg>`;
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `roleloop-project-${projectNumber}-${githubUsername}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadShareableProofCardPng(
+      {
+        studentName,
+        username: githubUsername,
+        headline: `Project #${projectNumber}: ${projectName}`,
+        subheadline: `Role: ${roleName} · 14-Slot Squad Room #${roomNumber ?? 1}`,
+        statBadges: [
+          "5/5 Working Days Verified",
+          `Role: ${roleName}`,
+          "Automated Audit Passed",
+        ],
+      },
+      `roleloop-project-${projectNumber}-${githubUsername}-1200x630.png`
+    );
   }
+
+  const whatsAppShareUrl = buildWhatsAppProofUrl(
+    buildProofCardCaption({
+      studentName,
+      username: githubUsername,
+      headline: `Shipped Project #${projectNumber}: ${projectName}`,
+      subheadline: `Completed 5/5 working days as ${roleName} on RoleLoop`,
+      statBadges: ["5/5 Days Verified", `Room #${roomNumber ?? 1}`],
+    })
+  );
 
   return (
     <div
@@ -128,8 +137,17 @@ export function ShippedProjectCardModal({
             className="flex-1 justify-center"
           >
             <Download className="h-3.5 w-3.5" />
-            Download Badge (.SVG)
+            1200×630 Card (.png)
           </Button>
+          <a
+            href={whatsAppShareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn press flex-1 justify-center text-xs bg-[var(--surface)] text-[var(--ink)]"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            WhatsApp
+          </a>
           <a
             href={buildLinkedInShareUrl({
               username: githubUsername,

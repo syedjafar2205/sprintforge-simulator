@@ -124,11 +124,57 @@ export function VisualStudioShell({
   const [sandboxCode, setSandboxCode] = useState("");
   const [sandboxDefaultCode, setSandboxDefaultCode] = useState("");
 
-  const [userScope, setUserScope] = useState("anon");
-  const [planAllowed, setPlanAllowed] = useState(true);
-  const [fullHubAllowed, setFullHubAllowed] = useState(true);
-  const [completedIds, setCompletedIds] = useState<string[]>([]);
-  const [learnReady, setLearnReady] = useState(false);
+  const [userScope, setUserScope] = useState(() => {
+    if (typeof window === "undefined") return "anon";
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      const u = raw ? (JSON.parse(raw) as User) : null;
+      return u?.id || "anon";
+    } catch {
+      return "anon";
+    }
+  });
+  const [planAllowed, setPlanAllowed] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      const u = raw ? (JSON.parse(raw) as User) : null;
+      if (!u) return true;
+      const ps = getUserPlanStatus(u);
+      return ps.canUseVisualHub || ps.canUseStarterVisualTrack;
+    } catch {
+      return true;
+    }
+  });
+  const [fullHubAllowed, setFullHubAllowed] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      const u = raw ? (JSON.parse(raw) as User) : null;
+      return u ? getUserPlanStatus(u).canUseVisualHub : true;
+    } catch {
+      return true;
+    }
+  });
+  const [completedIds, setCompletedIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const rawUser = localStorage.getItem("roleloop_user");
+      const u = rawUser ? (JSON.parse(rawUser) as User) : null;
+      const uid = u?.id || "anon";
+      const raw = localStorage.getItem(`roleloop_learn_done_${uid}`);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+      return Array.isArray(parsed)
+        ? parsed.filter((x): x is string => typeof x === "string")
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const [learnReady, setLearnReady] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return Boolean(localStorage.getItem("roleloop_user"));
+  });
 
   const completedIdsRef = useRef<string[]>([]);
   const postedInFlightRef = useRef<Set<string>>(new Set());

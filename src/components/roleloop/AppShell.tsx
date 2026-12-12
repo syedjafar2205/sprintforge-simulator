@@ -123,7 +123,6 @@ function SidebarNavLinks({
       <Link
         key={item.href + item.label}
         href={item.href}
-        prefetch={false}
         onClick={() => onNavigate(item.href)}
         className={`flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-1.5 text-[13.5px] font-bold transition-colors no-underline ${
           isActive

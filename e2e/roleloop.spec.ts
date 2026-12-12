@@ -65,7 +65,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.getByRole("button", { name: /Close pricing popup/i }).click();
   await expect(pricingDialog).toHaveCount(0);
 
-  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024): headline first cleanly above the clean preview video
+  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024): clean hero video on top with zero overflow
   const heroHeading = page.locator("h1");
   for (const vp of [
     { width: 360, height: 800 },
@@ -82,10 +82,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     const vBox = await heroVideo.boundingBox();
     expect(hBox).not.toBeNull();
     expect(vBox).not.toBeNull();
-    expect(hBox!.y).toBeLessThan(vBox!.y);
-    if (vp.height >= 750) {
-      expect(vBox!.y).toBeLessThan(vp.height * 0.85);
-    }
+    expect(vBox!.y).toBeLessThan(hBox!.y);
+    expect(vBox!.y).toBeLessThan(vp.height * 0.55);
     expect(vBox!.width).toBeGreaterThan(260);
     expect(vBox!.width).toBeLessThanOrEqual(vp.width);
     expect(vBox!.height).toBeLessThanOrEqual(vp.height * 0.72);
@@ -252,8 +250,9 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.getByRole("link", { name: /Open My Role Workspace/i }).first()).toBeVisible();
   await expect(page.locator("header")).toContainText(/Pro Active/i);
 
-  // Beginner Lobby shows Start Here (Day 1) 3-step guide + Sample Portfolio preview, clean sidebar without view toggle, and More Company Tools stays expanded across clicks
-  await expect(page.locator("body")).toContainText("Start Here (Day 1)");
+  // Beginner Lobby shows Today's 3-Step Checklist (15 Mins) + Peer Invite Link, clean sidebar without view toggle, and More Company Tools stays expanded across clicks
+  await expect(page.locator("body")).toContainText("Today's 3-Step Checklist (15 Mins)");
+  await expect(page.locator("body")).toContainText("Copy Friend Invite Link");
   await expect(page.locator("aside")).toContainText("Project 1 · Week 1");
   await expect(page.locator("aside")).not.toContainText("Full Company View");
   await expect(page.locator("aside")).not.toContainText("Simple View");
@@ -690,9 +689,11 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   const qualSelect = page.getByLabel("Select Qualifier Mock");
   await expect(qualSelect).toContainText("Qualifier Mock #1");
   await expect(qualSelect).toContainText("Qualifier Mock #10");
+  await expect(page.locator("body")).toContainText("Spaced Repetition · Weak-Spots Notebook");
   await expect(page.getByRole("button", { name: /Demo: Preview Week #/i })).toHaveCount(0);
-  await page.getByRole("button", { name: /Start Qualifier Test/i }).first().click();
+  await page.getByRole("button", { name: /Start Strict OA Mode|Start Qualifier Test/i }).first().click();
   await expect(page.locator("body")).toContainText("Section A · Aptitude");
+  await expect(page.locator("body")).toContainText("Proctor Guard");
   await expect(page.getByLabel("Exam countdown timer")).toBeVisible();
   await page.getByRole("button", { name: /25%/i }).first().click();
   await page.getByRole("button", { name: /Coding \(16–30\)/i }).click();
@@ -823,7 +824,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Riya Nair");
   await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
-  await page.getByRole("button", { name: /Pick custom track/i }).click();
+  await page.getByRole("button", { name: /30 Days/i }).click();
   await page.getByRole("button", { name: /Fullstack \/ Backend Track/i }).click();
   await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();

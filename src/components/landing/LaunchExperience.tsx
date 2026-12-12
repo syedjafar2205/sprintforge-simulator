@@ -147,6 +147,14 @@ export function LaunchExperience({
   const [activeRolePillId, setActiveRolePillId] =
     useState<(typeof ROLE_CONTEXT_PILLS)[number]["id"]>("be");
   const navRef = useRef<HTMLDivElement>(null);
+  const inlineVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const v = inlineVideoRef.current;
+    if (!v) return;
+    v.muted = true;
+    v.play().catch(() => {});
+  }, []);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -571,12 +579,12 @@ export function LaunchExperience({
           </div>
         )}
 
-        {/* Section 1: Wide Edge-to-Edge Split Hero (Headline First on Mobile, Clean Live Video Preview) */}
+        {/* Section 1: Wide Edge-to-Edge Split Hero (Live Video First on Mobile Top, Clean No-Chrome Autoplay) */}
         <section className="relative border-b-2 border-[var(--ink)] bg-[var(--paper)]">
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3.5 sm:pt-10 lg:pt-12 pb-6 sm:pb-14 lg:pb-16">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-10 lg:pt-12 pb-6 sm:pb-14 lg:pb-16">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 lg:gap-10 items-center">
-              {/* Editorial Pitch & CTAs (First on Mobile & Left on Desktop) */}
-              <div className="lg:col-span-5 space-y-3 sm:space-y-5 text-left">
+              {/* Editorial Pitch & CTAs (Second on Mobile below Video, Left on Desktop) */}
+              <div className="lg:col-span-5 order-2 lg:order-1 space-y-3 sm:space-y-5 text-left">
                 <div className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider text-[#111] shadow-[var(--sh-sm)]">
                   <Sparkles className="h-3.5 w-3.5" />
                   Simulated Engineering Workplace · 14 Roles
@@ -634,8 +642,8 @@ export function LaunchExperience({
                 </div>
               </div>
 
-              {/* Main Product Walkthrough Video Showcase (Clean Borderless Autoplay Below Headline on Mobile, Right on Desktop) */}
-              <div id="showcase" className="lg:col-span-7 min-w-0 space-y-2.5 sm:space-y-3 scroll-mt-24">
+              {/* Main Product Walkthrough Video Showcase (First on Mobile Top, Right on Desktop) */}
+              <div id="showcase" className="lg:col-span-7 order-1 lg:order-2 min-w-0 space-y-2.5 sm:space-y-3 scroll-mt-24">
                 <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] overflow-hidden">
                   {/* Window Chrome */}
                   <div className="border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-2">
@@ -664,24 +672,29 @@ export function LaunchExperience({
                     </button>
                   </div>
 
-                  {/* Clean Auto-Playing Preview (Tap video or Full View for playback controls) */}
-                  <div
+                  {/* Clean Auto-Playing Preview (No native WebKit/Safari play or scrub controls) */}
+                  <button
+                    type="button"
                     onClick={() => setDemoVideoOpen(true)}
-                    className="bg-[#141413] w-full flex items-center justify-center cursor-pointer group"
-                    title="Click to open Full View with playback controls"
+                    aria-label="Preview Inside RoleLoop walkthrough in Full View"
+                    className="relative bg-[#141413] w-full flex items-center justify-center cursor-pointer border-0 p-0 appearance-none block focus:outline-none"
                   >
                     <video
+                      ref={inlineVideoRef}
                       src="/demo-walkthrough.mp4"
                       poster="/demo-poster.jpg"
                       autoPlay
                       muted
                       loop
                       playsInline
-                      preload="metadata"
-                      className="w-full aspect-video max-h-[62dvh] sm:max-h-[68dvh] object-contain block bg-[#141413]"
+                      preload="auto"
+                      disablePictureInPicture
+                      disableRemotePlayback
+                      controlsList="nodownload noplaybackrate noremoteplayback"
+                      className="rl-inline-preview-video pointer-events-none w-full aspect-video max-h-[62dvh] sm:max-h-[68dvh] object-contain block bg-[#141413]"
                       aria-label="Inside RoleLoop Live Walkthrough"
                     />
-                  </div>
+                  </button>
 
                   <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--ink)]">
                     <span className="leading-snug">

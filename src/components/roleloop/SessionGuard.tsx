@@ -103,7 +103,12 @@ export function SessionGuard() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
-    serverAuthenticatedRef.current = false;
+    const hasLocalSessionHint = Boolean(
+      localStorage.getItem("roleloop_user") || localStorage.getItem("roleloop_institute")
+    );
+    // Preserve responsiveness during fast client-side route transitions while /api/auth confirms in background
+    serverAuthenticatedRef.current =
+      hasLocalSessionHint && !isPublicUnauthenticatedPath(pathname);
 
     const getLatestSharedActivityTs = (): number => {
       return Math.max(lastActivityRef.current, readStoredActiveTs());

@@ -4844,6 +4844,7 @@ export function completeStudentOnboarding(
     githubUsername?: string;
     careerTrack?: CareerTrackId;
     skillLevel?: "zero" | "basics";
+    placementTimeline?: "30d" | "90d" | "6m";
     password?: string;
   }
 ): { user: User; redirectTo: string } {
@@ -4905,6 +4906,15 @@ export function completeStudentOnboarding(
     user.skillLevel = input.skillLevel;
   } else if (!user.skillLevel) {
     user.skillLevel = "zero";
+  }
+  if (
+    input.placementTimeline === "30d" ||
+    input.placementTimeline === "90d" ||
+    input.placementTimeline === "6m"
+  ) {
+    user.placementTimeline = input.placementTimeline;
+  } else if (!user.placementTimeline) {
+    user.placementTimeline = "90d";
   }
 
   if (input.password && input.password.trim() && !user.passwordHash) {

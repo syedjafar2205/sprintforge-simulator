@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { RoleLoopBrand, RoleLoopLogo } from "../roleloop/RoleLoopLogo";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
 import { Button, Label, Mark, ThemeToggle } from "../roleloop/ui";
 
@@ -148,6 +149,9 @@ export function LaunchExperience({
   const [heroControlsVisible, setHeroControlsVisible] = useState(false);
   const [heroVideoPlaying, setHeroVideoPlaying] = useState(true);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
+  const demoDialogRef = useRef<HTMLDivElement>(null);
+  const demoCloseBtnRef = useRef<HTMLButtonElement>(null);
+  useDialogFocusTrap(demoVideoOpen, demoDialogRef, demoCloseBtnRef);
   const [activeTrackId, setActiveTrackId] =
     useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
   const [activeRolePillId, setActiveRolePillId] =
@@ -1584,6 +1588,8 @@ export function LaunchExperience({
 
       {demoVideoOpen && (
         <div
+          ref={demoDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Inside RoleLoop Full-Screen Product Tour"
@@ -1603,10 +1609,11 @@ export function LaunchExperience({
                 </span>
               </div>
               <button
+                ref={demoCloseBtnRef}
                 type="button"
                 aria-label="Close demo video"
                 onClick={() => setDemoVideoOpen(false)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--yellow)] shrink-0"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--yellow)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
               >
                 <X className="h-4 w-4" />
               </button>

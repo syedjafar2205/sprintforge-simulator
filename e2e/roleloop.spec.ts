@@ -60,12 +60,27 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(heroVideoControls.getByRole("button", { name: /Play walkthrough video/i })).toBeVisible();
   await heroVideoControls.getByRole("button", { name: /Play walkthrough video/i }).click();
   await expect(heroVideoControls.getByRole("button", { name: /Pause walkthrough video/i })).toBeVisible();
-  await page.getByRole("button", { name: /Open full-screen walkthrough video/i }).click();
+  const fullViewBtn = page.getByRole("button", { name: /Open full-screen walkthrough video/i });
+  await fullViewBtn.focus();
+  await page.keyboard.press("Enter");
   const demoDialog = page.getByRole("dialog", { name: /Inside RoleLoop Full-Screen Product Tour/i });
   await expect(demoDialog).toBeVisible();
   await expect(demoDialog.locator("video")).toHaveAttribute("controls", "");
-  await page.getByRole("button", { name: /Close demo video/i }).click();
+  // Accessibility check: focus moves into walkthrough dialog on open and stays inside across Tab presses
+  const focusInsideInitial = await demoDialog.evaluate((dlg) =>
+    dlg.contains(document.activeElement)
+  );
+  expect(focusInsideInitial).toBe(true);
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("Tab");
+    const stillInside = await demoDialog.evaluate((dlg) =>
+      dlg.contains(document.activeElement)
+    );
+    expect(stillInside).toBe(true);
+  }
+  await page.keyboard.press("Escape");
   await expect(demoDialog).toHaveCount(0);
+  await expect(fullViewBtn).toBeFocused();
   const demoVidRes = await page.request.get("/demo-walkthrough.mp4");
   expect(demoVidRes.status()).toBe(200);
   const demoPosterRes = await page.request.get("/demo-poster.jpg");

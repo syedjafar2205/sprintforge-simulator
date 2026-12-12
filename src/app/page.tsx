@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -30,6 +30,7 @@ import { MandatoryPlanOverlay } from "../components/roleloop/MandatoryPlanOverla
 import { LobbyTourButton, LobbyWalkthrough } from "../components/roleloop/LobbyWalkthrough";
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
+import { useDialogFocusTrap } from "../components/roleloop/useDialogFocusTrap";
 import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT, SESSION_INVALIDATED_EVENT } from "../components/roleloop/SessionGuard";
 import {
@@ -77,6 +78,12 @@ function LobbyPageContent() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [portalMode, setPortalMode] = useState<"student" | "institute">("student");
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
+  const authDialogRef = useRef<HTMLDivElement>(null);
+  const authCloseBtnRef = useRef<HTMLButtonElement>(null);
+  const pricingDialogRef = useRef<HTMLDivElement>(null);
+  const pricingCloseBtnRef = useRef<HTMLButtonElement>(null);
+  useDialogFocusTrap(authModalOpen, authDialogRef, authCloseBtnRef);
+  useDialogFocusTrap(pricingModalOpen, pricingDialogRef, pricingCloseBtnRef);
   const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
   const [saveInstLogin, setSaveInstLogin] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
@@ -1023,6 +1030,8 @@ function LobbyPageContent() {
 
         {authModalOpen && (
           <div
+            ref={authDialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="RoleLoop Account Access"
@@ -1037,6 +1046,7 @@ function LobbyPageContent() {
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
                 <RoleLoopBrand size={20} />
                 <button
+                  ref={authCloseBtnRef}
                   type="button"
                   onClick={closeAuthModal}
                   aria-label="Close sign in dialog"
@@ -1426,6 +1436,8 @@ function LobbyPageContent() {
 
           {pricingModalOpen && (
             <div
+              ref={pricingDialogRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label="RoleLoop Pricing Plans"
@@ -1440,6 +1452,7 @@ function LobbyPageContent() {
                     Choose Your RoleLoop Plan
                   </span>
                   <button
+                    ref={pricingCloseBtnRef}
                     type="button"
                     onClick={() => setPricingModalOpen(false)}
                     aria-label="Close pricing popup"

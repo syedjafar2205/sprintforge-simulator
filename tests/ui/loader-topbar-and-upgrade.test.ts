@@ -389,7 +389,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       path.join(process.cwd(), "src/components/roleloop/AppShell.tsx"),
       "utf8"
     );
-    expect(appShellRaw).toContain("text-[#111]\">Need Help?");
+    expect(appShellRaw).toContain("text-[var(--ink)]\">Need Help?");
     expect(appShellRaw).toContain("hideWordmarkOnXs");
 
     const publicChromeRaw = fs.readFileSync(

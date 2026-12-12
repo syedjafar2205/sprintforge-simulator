@@ -534,8 +534,8 @@ export function SystemDesignCanvasEngine({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      {/* Left 7 Columns: Integrated Telemetry Stage Card + Bottom Timeline Rail */}
-      <div className="lg:col-span-7 min-w-0 space-y-3">
+      {/* Left 7 Columns: Integrated Telemetry Stage Card + Bottom Timeline Rail (sticky on desktop so reading right explanation never leaves an empty left column) */}
+      <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[66px] lg:max-h-[calc(100dvh-76px)] lg:overflow-y-auto rl-sidebar-scroll">
         <div
           ref={stageWrapperRef}
           className={
@@ -1569,15 +1569,15 @@ export function SystemDesignCanvasEngine({
 
           {cur.callout && (
             <div
-              className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-2 text-xs font-bold text-[#111] leading-snug ${
+              className={`rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 px-3 py-2 text-xs font-bold text-[var(--ink)] leading-snug bg-[var(--paper-2)] ${
                 cur.calloutTitle === "Watch out"
-                  ? "bg-[var(--coral)]"
+                  ? "border-l-[var(--coral)]"
                   : cur.calloutTitle === "Good to know"
-                    ? "bg-[#e8efd9]"
-                    : "bg-[var(--yellow)]"
+                    ? "border-l-[var(--acid)]"
+                    : "border-l-[var(--accent)]"
               }`}
             >
-              <span className="font-black uppercase tracking-wide text-[10px] mr-1.5">
+              <span className="font-black uppercase tracking-wide text-[10px] text-[var(--accent)] mr-1.5">
                 {cur.calloutTitle ?? "Key idea"}:
               </span>
               {cur.callout}

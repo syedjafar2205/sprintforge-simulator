@@ -32,6 +32,7 @@ import {
   LEARN_WALKTHROUGH_STEPS,
   LobbyTourButton,
   LobbyWalkthrough,
+  useFirstTimeScreenTour,
 } from "../roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../roleloop/ScreenLoader";
 import { Button, Mark } from "../roleloop/ui";
@@ -113,17 +114,6 @@ export function VisualStudioShell({
   const [paused, setPaused] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
 
-  const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
-  const [learnTourOpen, setLearnTourOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [loadingAllTracks, setLoadingAllTracks] = useState(false);
-
-  const [sandboxOpen, setSandboxOpen] = useState(false);
-  const [sandboxLang, setSandboxLang] = useState<SandboxLang>("sql");
-  const [sandboxCode, setSandboxCode] = useState("");
-  const [sandboxDefaultCode, setSandboxDefaultCode] = useState("");
-
   const [userScope, setUserScope] = useState(() => {
     if (typeof window === "undefined") return "anon";
     try {
@@ -134,6 +124,20 @@ export function VisualStudioShell({
       return "anon";
     }
   });
+  const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
+  const [learnTourOpen, setLearnTourOpen, closeLearnTour] = useFirstTimeScreenTour(
+    "learn",
+    true,
+    userScope
+  );
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loadingAllTracks, setLoadingAllTracks] = useState(false);
+
+  const [sandboxOpen, setSandboxOpen] = useState(false);
+  const [sandboxLang, setSandboxLang] = useState<SandboxLang>("sql");
+  const [sandboxCode, setSandboxCode] = useState("");
+  const [sandboxDefaultCode, setSandboxDefaultCode] = useState("");
   const [planAllowed, setPlanAllowed] = useState(() => {
     if (typeof window === "undefined") return true;
     try {
@@ -800,7 +804,7 @@ export function VisualStudioShell({
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#111]">
+              <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
                 {fullHubAllowed
                   ? `Visual Learning · ${TRACK_SHORT_LABELS[trackId]}`
                   : trackId === "sql"
@@ -833,11 +837,10 @@ export function VisualStudioShell({
             <Button
               type="button"
               size="sm"
-              variant="accent"
-              accentColor="yellow"
+              variant="primary"
               data-tour="learn-topics"
               onClick={() => setCourseDrawerOpen(true)}
-              className="!h-9 !px-3.5 text-xs font-extrabold border-2 border-[var(--ink)] shadow-[var(--sh-sm)] whitespace-nowrap"
+              className="!h-9 !px-3.5 text-xs font-extrabold whitespace-nowrap"
             >
               <Layers className="h-3.5 w-3.5 shrink-0" />
               <span>
@@ -961,10 +964,10 @@ export function VisualStudioShell({
           </div>
         )}
 
-        {/* Tier 2: Muted Sub-Heading Selection & Lesson Stepper Bar */}
+        {/* Tier 2: Sticky Interactive Track/Module/Lesson Selector & Prev/Next Bar */}
         <div
           data-tour="learn-selectors"
-          className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end"
+          className="md:sticky md:top-[56px] z-30 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)]/95 backdrop-blur-sm px-3 py-2.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end shadow-[var(--sh-sm)]"
         >
           <div className="md:col-span-3 min-w-0 space-y-1">
             <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
@@ -1277,7 +1280,7 @@ export function VisualStudioShell({
         open={learnTourOpen}
         steps={LEARN_WALKTHROUGH_STEPS}
         dialogLabel="Visual Learning Hub Walkthrough"
-        onClose={() => setLearnTourOpen(false)}
+        onClose={() => closeLearnTour()}
       />
 
       {/* Live Browser Execution Drawer */}

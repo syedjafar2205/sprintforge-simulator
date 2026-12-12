@@ -49,6 +49,12 @@ export async function GET(request: Request) {
       { status: 401 }
     );
   }
+  if (!(await checkDistributedRateLimit(`daily-get:${session.id}`, 180, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many workspace requests. Please wait a moment." },
+      { status: 429 }
+    );
+  }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
     await ensurePostgresSeededOnce();
@@ -77,6 +83,12 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Student authentication required" },
       { status: 401 }
+    );
+  }
+  if (!(await checkDistributedRateLimit(`daily-get:${session.id}`, 180, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many workspace requests. Please wait a moment." },
+      { status: 429 }
     );
   }
   const effectiveUserId = session.id;

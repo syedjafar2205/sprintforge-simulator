@@ -43,7 +43,7 @@ export function FlowBlueprintDiagram({
                 onClick={() => onSelectStage(st.stageNumber)}
                 className={`rounded-[var(--r-sm)] border px-2.5 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer ${
                   active
-                    ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)]"
+                    ? "border-[var(--ink)] bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
                 }`}
               >
@@ -76,7 +76,7 @@ export function FlowBlueprintDiagram({
                 }}
                 className={`flex-1 min-w-0 text-left rounded-[var(--r)] border-2 p-3 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                   isFiltered || containsSelected
-                    ? "border-[var(--ink)] bg-[var(--yellow)]/35 shadow-[var(--sh-sm)]"
+                    ? "border-[var(--ink)] border-t-4 border-t-[var(--accent)] bg-[var(--surface)] shadow-[var(--sh-sm)]"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
                 }`}
               >

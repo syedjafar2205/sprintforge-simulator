@@ -5,6 +5,24 @@ import { describe, expect, it } from "vitest";
 import { POST as postToolsState, GET as getToolsState } from "../../src/app/api/tools/state/route";
 import { PortfolioActions } from "../../src/components/portfolio/PortfolioActions";
 import { insertEditorSnippet } from "../../src/components/roleloop/CodeEditorBox";
+import {
+  LobbyTourButton,
+  LOBBY_WALKTHROUGH_STEPS,
+  WORKSPACE_WALKTHROUGH_STEPS,
+  LEARN_WALKTHROUGH_STEPS,
+  PLAYGROUND_WALKTHROUGH_STEPS,
+  FLOW_WALKTHROUGH_STEPS,
+  TOOLS_WALKTHROUGH_STEPS,
+  PORTFOLIO_WALKTHROUGH_STEPS,
+  CHALLENGES_WALKTHROUGH_STEPS,
+  AI_ACADEMY_WALKTHROUGH_STEPS,
+  QUALIFIER_WALKTHROUGH_STEPS,
+  useFirstTimeScreenTour,
+} from "../../src/components/roleloop/LobbyWalkthrough";
+import { StudentAuthCard } from "../../src/components/auth/StudentAuthCard";
+import { SqlCanvasEngine } from "../../src/components/learn/engines/SqlCanvasEngine";
+import { AlgoCanvasEngine } from "../../src/components/learn/engines/AlgoCanvasEngine";
+import { SystemDesignCanvasEngine } from "../../src/components/learn/engines/SystemDesignCanvasEngine";
 import { shouldDisplayLoaderOverlay } from "../../src/components/roleloop/ScreenLoader";
 import {
   buildDefaultAtsResumeData,
@@ -242,5 +260,44 @@ describe("Spaced Repetition Queue, Proof Cards & Adaptive Onboarding", () => {
     const res = insertEditorSnippet("def solve", 9, 9, "()", 1);
     expect(res.nextValue).toBe("def solve()");
     expect(res.nextCursor).toBe(10);
+  });
+
+  it("disables browser strong-password popup triggers on student account creation", () => {
+    const signupHtml = renderToStaticMarkup(
+      React.createElement(StudentAuthCard, {
+        mode: "register",
+        onModeChange: () => {},
+        googleOAuthEnabled: false,
+        githubOAuthEnabled: false,
+        onAuthComplete: () => {},
+        onForgotPassword: () => {},
+      })
+    );
+    expect(signupHtml).toContain('id="signup-password"');
+    expect(signupHtml).toContain('autoComplete="off"');
+    expect(signupHtml).not.toContain('new-password');
+  });
+
+  it("exports up-to-date walkthrough tours and auto-open hook across all 10 major screens", () => {
+    const allTours = [
+      LOBBY_WALKTHROUGH_STEPS,
+      WORKSPACE_WALKTHROUGH_STEPS,
+      LEARN_WALKTHROUGH_STEPS,
+      PLAYGROUND_WALKTHROUGH_STEPS,
+      FLOW_WALKTHROUGH_STEPS,
+      TOOLS_WALKTHROUGH_STEPS,
+      PORTFOLIO_WALKTHROUGH_STEPS,
+      CHALLENGES_WALKTHROUGH_STEPS,
+      AI_ACADEMY_WALKTHROUGH_STEPS,
+      QUALIFIER_WALKTHROUGH_STEPS,
+    ];
+    for (const steps of allTours) {
+      expect(steps.length).toBeGreaterThanOrEqual(2);
+    }
+    expect(typeof useFirstTimeScreenTour).toBe("function");
+    expect(typeof LobbyTourButton).toBe("function");
+    expect(typeof SqlCanvasEngine).toBe("function");
+    expect(typeof AlgoCanvasEngine).toBe("function");
+    expect(typeof SystemDesignCanvasEngine).toBe("function");
   });
 });

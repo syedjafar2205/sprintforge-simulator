@@ -12,6 +12,7 @@ import {
   Play,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
@@ -20,6 +21,7 @@ import {
   LobbyTourButton,
   LobbyWalkthrough,
   PLAYGROUND_WALKTHROUGH_STEPS,
+  useFirstTimeScreenTour,
 } from "../../components/roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
@@ -245,6 +247,14 @@ export default function ZeroInstallPlaygroundPage() {
   const [output, setOutput] = useState<{ ok: boolean; text: string; durationMs?: number } | null>(null);
   const [stdinInput, setStdinInput] = useState("");
   const [copiedOutput, setCopiedOutput] = useState(false);
+  const [aiReviewLoading, setAiReviewLoading] = useState(false);
+  const [aiReview, setAiReview] = useState<{
+    headline: string;
+    analogy: string;
+    examples: Array<{ label: string; detail: string }>;
+    complexityTip: string;
+    source?: string;
+  } | null>(null);
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop">("mobile");
   const [snippetTitle, setSnippetTitle] = useState("");
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
@@ -263,9 +273,13 @@ export default function ZeroInstallPlaygroundPage() {
   const [userIdScope, setUserIdScope] = useState("anon");
   const [playgroundUser, setPlaygroundUser] = useState<User | null>(null);
   const [proExamsAllowed, setProExamsAllowed] = useState(false);
-  const [pgTourOpen, setPgTourOpen] = useState(false);
   const [handoffLessonTitle, setHandoffLessonTitle] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [pgTourOpen, setPgTourOpen, closePgTour] = useFirstTimeScreenTour(
+    "playground",
+    ready,
+    userIdScope
+  );
 
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
 
@@ -616,6 +630,73 @@ export default function ZeroInstallPlaygroundPage() {
     }).catch(() => {});
   }
 
+  async function handleFreeAiCodeCheck() {
+    if (aiReviewLoading || !currentCode.trim()) return;
+    setAiReviewLoading(true);
+    const hasErr = Boolean(output && !output.ok);
+    const tutorLang = lang === "html" ? "js" : lang;
+    const topicTitle = oaMode ? activeChallenge.title : STARTERS[lang].label;
+    try {
+      const res = await fetch("/api/ai-tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: hasErr ? "debug_code" : "review_code",
+          lang: tutorLang,
+          title: topicTitle,
+          prompt: oaMode
+            ? activeChallenge.prompt
+            : `Review and improve this ${lang.toUpperCase()} sandbox code clearly for a beginner.`,
+          userCode: currentCode.slice(0, 3500),
+          errorOutput: hasErr ? output?.text.slice(0, 900) : undefined,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          reply?: {
+            headline: string;
+            analogy: string;
+            examples: Array<{ label: string; detail: string }>;
+            complexityTip: string;
+            source?: string;
+          };
+        };
+        if (json.reply) {
+          setAiReview(json.reply);
+          return;
+        }
+      }
+    } catch {
+      // fallback below keeps ₹0 cost and works offline
+    } finally {
+      setAiReviewLoading(false);
+    }
+
+    setAiReview({
+      headline: hasErr
+        ? `Quick Fix Guide (${lang.toUpperCase()})`
+        : `Clean Code & Speed Check (${lang.toUpperCase()})`,
+      analogy: hasErr
+        ? "Look closely at line indentation, spelling, and missing brackets/quotes around text values."
+        : "Keep logic inside small helper functions, avoid nested loops over huge lists when a lookup map works, and handle empty input safely first.",
+      examples: [
+        {
+          label: "Step 1 · Input Check",
+          detail: "Always test empty or single-item inputs first before indexing items[0].",
+        },
+        {
+          label: "Step 2 · Speed Check",
+          detail: "One single loop runs in O(n) time — fast even on 100,000+ records.",
+        },
+      ],
+      complexityTip:
+        lang === "sql"
+          ? "Filter rows with indexed WHERE clauses and pick explicit columns instead of SELECT *."
+          : "Run with small test inputs first, then verify edge cases cleanly.",
+      source: "fallback",
+    });
+  }
+
   const liveHtmlDoc = useMemo(
     () => (lang === "html" ? buildUiPreviewSrcdoc(currentCode) : ""),
     [lang, currentCode]
@@ -632,7 +713,7 @@ export default function ZeroInstallPlaygroundPage() {
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="cyan">Interactive IDE</Mark>
+              <Mark color="surface">Interactive IDE</Mark>
             </div>
             <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
               <Code2 className="h-5 w-5 shrink-0" />
@@ -657,10 +738,10 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         </div>
 
-        {/* Tier 2: Classic Rich Dropdown Switcher */}
+        {/* Tier 2: Sticky Interactive Dropdown Switcher */}
         <div
           data-tour="pg-controls"
-          className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end shadow-[var(--sh-sm)]"
+          className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)]/95 backdrop-blur-sm p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end shadow-[var(--sh-sm)]"
         >
           <div className={oaMode ? "md:col-span-12" : "md:col-span-6"}>
             <label
@@ -924,7 +1005,7 @@ export default function ZeroInstallPlaygroundPage() {
         )}
 
         {!oaMode && handoffLessonTitle && (
-          <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)]/35 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold text-[var(--ink)]">
               Loaded practice code from Visual Lesson: {handoffLessonTitle}
             </span>
@@ -952,13 +1033,11 @@ export default function ZeroInstallPlaygroundPage() {
                   key={item.title}
                   type="button"
                   size="sm"
-                  variant="accent"
-                  accentColor="yellow"
                   onClick={() => {
                     updateCode(item.code);
                     setOutput(null);
                   }}
-                  className="!h-8 text-xs"
+                  className="!h-8 text-xs bg-[var(--paper-2)] hover:bg-[var(--surface)]"
                 >
                   {item.title}
                 </Button>
@@ -1055,6 +1134,16 @@ export default function ZeroInstallPlaygroundPage() {
                   : oaMode
                     ? "Submit Exam Solution"
                     : "Run Code"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={aiReviewLoading}
+                onClick={() => void handleFreeAiCodeCheck()}
+                className="!min-h-[42px] shrink-0"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                {aiReviewLoading ? "Checking..." : "Free AI Bug & Speed Check"}
               </Button>
               <input
                 value={snippetTitle}
@@ -1171,6 +1260,41 @@ export default function ZeroInstallPlaygroundPage() {
               </Card>
             )}
 
+            {aiReview && (
+              <Card className="p-4 space-y-2 border-l-4 border-l-[var(--accent)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)]">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                    {aiReview.headline}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                      {aiReview.source === "groq" ? "AI Tutor (Free)" : "Guided Feedback"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAiReview(null)}
+                      className="text-[11px] font-bold text-[var(--ink-3)] hover:text-[var(--ink)] underline cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+                <p className="text-xs text-[var(--ink-2)] leading-relaxed">{aiReview.analogy}</p>
+                <div className="space-y-1">
+                  {aiReview.examples.map((ex) => (
+                    <p key={ex.label} className="text-xs text-[var(--ink-2)] break-words">
+                      <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
+                    </p>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[var(--ink-2)] pt-1 border-t border-[var(--line-soft)]">
+                  <strong className="text-[var(--ink)]">Speed &amp; Clean Tip:</strong>{" "}
+                  {aiReview.complexityTip}
+                </p>
+              </Card>
+            )}
+
             <Card variant="flat" className="p-4 space-y-2.5 bg-[var(--paper-2)]">
               <Label>Saved Browser Snippets ({savedSnippets.length})</Label>
               {savedSnippets.length === 0 ? (
@@ -1223,7 +1347,7 @@ export default function ZeroInstallPlaygroundPage() {
         open={pgTourOpen}
         steps={PLAYGROUND_WALKTHROUGH_STEPS}
         dialogLabel="Coding Playground Walkthrough"
-        onClose={() => setPgTourOpen(false)}
+        onClose={() => closePgTour()}
       />
     </AppShell>
   );

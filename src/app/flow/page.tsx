@@ -21,6 +21,7 @@ import {
   FLOW_WALKTHROUGH_STEPS,
   LobbyTourButton,
   LobbyWalkthrough,
+  useFirstTimeScreenTour,
 } from "../../components/roleloop/LobbyWalkthrough";
 import { FlowBlueprintDiagram } from "../../components/flow/FlowBlueprintDiagram";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
@@ -55,7 +56,11 @@ export default function SprintDeliveryFlowPage() {
   const [viewMode, setViewMode] = useState<"pipeline" | "roles" | "products">("pipeline");
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
   const [openDropdown, setOpenDropdown] = useState<null | "product" | "role">(null);
-  const [flowTourOpen, setFlowTourOpen] = useState(false);
+  const [flowTourOpen, setFlowTourOpen, closeFlowTour] = useFirstTimeScreenTour(
+    "flow",
+    Boolean(data),
+    data?.user.id
+  );
   const dropdownBarRef = useRef<HTMLDivElement>(null);
   const didSyncInitialStageRef = useRef(false);
 
@@ -493,10 +498,10 @@ export default function SprintDeliveryFlowPage() {
         })() : (
         <>
 
-        {/* Minimal & Rich Interactive Bar: Rich Product Dropdown + Rich All-14-Roles Dropdown + Step Pager */}
+        {/* Minimal & Rich Sticky Interactive Bar: Product Dropdown + All-14-Roles Dropdown + Step Pager */}
         <div
           ref={dropdownBarRef}
-          className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5 text-xs relative z-30"
+          className="sticky top-[56px] rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5 text-xs z-30"
         >
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             {/* Rich Custom Product Dropdown */}
@@ -546,7 +551,7 @@ export default function SprintDeliveryFlowPage() {
                         }}
                         className={`w-full text-left rounded-[var(--r-sm)] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors ${
                           selected
-                            ? "bg-[var(--yellow)]/45 border border-[var(--ink)] text-[var(--ink)]"
+                            ? "bg-[var(--accent-soft)] border border-[var(--accent)] text-[var(--ink)]"
                             : "hover:bg-[var(--paper-2)] text-[var(--ink)] border border-transparent"
                         }`}
                       >
@@ -579,7 +584,7 @@ export default function SprintDeliveryFlowPage() {
                 className={`h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 text-xs font-extrabold inline-flex items-center gap-2 transition-all ${
                   openDropdown === "role"
                     ? "bg-[var(--ink)] text-[var(--surface)]"
-                    : "bg-[var(--yellow)]/40 text-[var(--ink)] hover:bg-[var(--yellow)]/60 shadow-[0_1px_0_var(--ink)]"
+                    : "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-2)] shadow-[0_1px_0_var(--ink)]"
                 }`}
               >
                 <span className="font-mono text-[10px] opacity-80 uppercase">Role</span>
@@ -623,7 +628,7 @@ export default function SprintDeliveryFlowPage() {
                         }}
                         className={`w-full text-left rounded-[var(--r-sm)] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors ${
                           isCurrent
-                            ? "bg-[var(--yellow)]/50 border border-[var(--ink)] text-[var(--ink)]"
+                            ? "bg-[var(--accent-soft)] border border-[var(--accent)] text-[var(--ink)]"
                             : "hover:bg-[var(--paper-2)] text-[var(--ink)] border border-transparent"
                         }`}
                       >
@@ -743,7 +748,7 @@ export default function SprintDeliveryFlowPage() {
                               isSelected
                                 ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh)] ring-2 ring-[var(--accent)]"
                                 : isStudentRole
-                                  ? "border-[var(--ink)] bg-[var(--yellow)]/30 hover:bg-[var(--surface)]"
+                                  ? "border-[var(--ink)] border-l-4 border-l-[var(--accent)] bg-[var(--surface)] hover:bg-[var(--paper-2)]"
                                   : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)] hover:bg-[var(--surface)]"
                             }`}
                           >
@@ -800,8 +805,12 @@ export default function SprintDeliveryFlowPage() {
           <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-[76px] space-y-4">
             <Card
               variant="accent"
-              accentColor={activeStep.relationToStudent === "current" ? "yellow" : "surface"}
-              className="p-4 sm:p-5 space-y-4"
+              accentColor="surface"
+              className={`p-4 sm:p-5 space-y-4 ${
+                activeStep.relationToStudent === "current"
+                  ? "border-l-4 border-l-[var(--accent)]"
+                  : ""
+              }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>
@@ -834,12 +843,12 @@ export default function SprintDeliveryFlowPage() {
                     {activeStep.diagramNodes.map((node, i) => (
                       <div
                         key={node}
-                        className={`rounded border border-[var(--ink)] px-2 py-1.5 text-[10px] font-mono font-bold ${
+                        className={`rounded border px-2 py-1.5 text-[10px] font-mono font-bold ${
                           i === 0
-                            ? "bg-[var(--paper-2)]"
+                            ? "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
                             : i === 1
-                              ? "bg-[var(--yellow)]/50 text-[#111]"
-                              : "bg-[var(--acid)]/50 text-[#111]"
+                              ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]"
+                              : "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
                         }`}
                       >
                         {i + 1}. {node}
@@ -896,7 +905,7 @@ export default function SprintDeliveryFlowPage() {
                   <p className="font-semibold text-[var(--ink)]">{activeStep.handsOffTo}</p>
                 </div>
 
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--coral)]/25 p-3 space-y-1">
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--danger)] bg-[var(--paper-2)] p-3 space-y-1">
                   <p className="font-extrabold text-[11px] flex items-center gap-1.5 text-[var(--danger)]">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                     What Breaks in Production If This Step Is Skipped
@@ -947,7 +956,7 @@ export default function SprintDeliveryFlowPage() {
         open={flowTourOpen}
         steps={FLOW_WALKTHROUGH_STEPS}
         dialogLabel="Team Workflow Walkthrough"
-        onClose={() => setFlowTourOpen(false)}
+        onClose={() => closeFlowTour()}
       />
     </AppShell>
   );

@@ -69,6 +69,12 @@ import {
 } from "../../domain/spaced-repetition";
 import type { InterviewBankAttempt, SpacedRepetitionItem } from "../../domain/types";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
+import {
+  CHALLENGES_WALKTHROUGH_STEPS,
+  LobbyTourButton,
+  LobbyWalkthrough,
+  useFirstTimeScreenTour,
+} from "../roleloop/LobbyWalkthrough";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 
 export interface CodingArenaProps {
@@ -188,6 +194,10 @@ export function CodingArena({
   const [oaReport, setOaReport] = useState<OaFinalReport | null>(null);
   const [aiTutorByQ, setAiTutorByQ] = useState<Record<string, ArenaAiTutorReply>>({});
   const [aiTutorLoading, setAiTutorLoading] = useState(false);
+  const [chTourOpen, setChTourOpen, closeChTour] = useFirstTimeScreenTour(
+    "challenges",
+    planLoaded
+  );
 
   const oaSummary = useMemo(
     () => (oaExam ? buildOaAttemptSummary(oaExam.questions, attempts) : null),
@@ -611,16 +621,25 @@ export function CodingArena({
                 120 real-time problems per language (Python, Java, SQL) with step-by-step explanations and test cases.
               </p>
             </div>
-            {planLoaded && !proUnlocked && (
-              <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
-                <Sparkles className="h-4 w-4" />
-                Unlock All {stats.totalQuestions} · ₹199/mo
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <LobbyTourButton
+                onClick={() => setChTourOpen(true)}
+                ariaLabel="Start Coding Arena Walkthrough"
+              />
+              {planLoaded && !proUnlocked && (
+                <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
+                  <Sparkles className="h-4 w-4" />
+                  Unlock All {stats.totalQuestions} · ₹199/mo
+                </Link>
+              )}
+            </div>
           </div>
 
-          {/* 3 Clean Language Tabs (single clean row on mobile 360px+) */}
-          <div className="grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto">
+          {/* 3 Clean Language Tabs (sticky interactive bar on scroll) */}
+          <div
+            data-tour="ch-langs"
+            className="sticky top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm py-1.5 -mx-1 px-1 rounded-[var(--r)] grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto"
+          >
             {LANG_TABS.map((t) => {
               const s = stats.byLang[t.id];
               const isActive = lang === t.id;
@@ -645,7 +664,10 @@ export function CodingArena({
           </div>
 
           {/* Clean Search + Target Company Filter + Difficulty Progression */}
-          <div className="flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between">
+          <div
+            data-tour="ch-filters"
+            className="flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between"
+          >
             <div className="relative flex-1 lg:max-w-md min-w-0">
               <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -899,7 +921,10 @@ export function CodingArena({
             </Button>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div
+            data-tour="ch-list"
+            className="grid grid-cols-1 md:grid-cols-2 gap-2.5"
+          >
             {filteredQuestions.map((q) => {
               const att = attempts[q.id];
               const isSolved = Boolean(
@@ -953,6 +978,12 @@ export function CodingArena({
             })}
           </div>
         )}
+        <LobbyWalkthrough
+          open={chTourOpen}
+          steps={CHALLENGES_WALKTHROUGH_STEPS}
+          dialogLabel="Coding Arena Walkthrough"
+          onClose={() => closeChTour()}
+        />
       </div>
     );
   }
@@ -1080,7 +1111,10 @@ export function CodingArena({
           </div>
         </div>
       ) : (
-      <Card className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+      <Card
+        data-tour="ch-editor"
+        className="sticky top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-[var(--sh-sm)]"
+      >
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Button
             type="button"
@@ -1697,6 +1731,13 @@ export function CodingArena({
         </div>
         </div>
       )}
+
+      <LobbyWalkthrough
+        open={chTourOpen}
+        steps={CHALLENGES_WALKTHROUGH_STEPS}
+        dialogLabel="Coding Arena Walkthrough"
+        onClose={() => closeChTour()}
+      />
     </div>
   );
 }

@@ -1504,7 +1504,7 @@ function LobbyPageContent() {
       currentUser={currentUser}
       headerRight={
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          <Mark color="mint" className="hidden lg:inline-flex !text-[11px] !py-1 !px-2.5 max-w-[140px]">
+          <Mark color="surface" className="hidden lg:inline-flex !text-[11px] !py-1 !px-2.5 max-w-[140px]">
             <UserCheck className="h-3 w-3 shrink-0" />
             <span className="truncate">@{currentUser.githubUsername}</span>
           </Mark>
@@ -1531,13 +1531,13 @@ function LobbyPageContent() {
                   {assignedRoleDef.name}
                 </Mark>
               ) : (
-                <Mark color="yellow" className="!text-[10px]">
+                <Mark color="surface" className="!text-[10px]">
                   {needsProjectSelection
                     ? "Step 1: Project · Role Not Selected Yet"
                     : "Step 2: Role Not Selected Yet"}
                 </Mark>
               )}
-              <Mark color={lobbyProLocked ? "yellow" : "acid"} className="!text-[10px]">
+              <Mark color="surface" className="!text-[10px]">
                 {lobbyPlan.badgeLabel}
               </Mark>
             </div>
@@ -1606,7 +1606,7 @@ function LobbyPageContent() {
             <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Mark color="acid" className="!text-[10px]">
+                  <Mark color="blue" className="!text-[10px]">
                     {nextStepCta.badge}
                   </Mark>
                   {lobbyStats && (
@@ -1616,7 +1616,7 @@ function LobbyPageContent() {
                       title="Open Live Campus & Weekly XP Leaderboard"
                       className="cursor-pointer hover:opacity-90 active:scale-[0.99] transition"
                     >
-                      <Mark color="yellow" className="!text-[10px]">
+                      <Mark color="surface" className="!text-[10px]">
                         🔥 {lobbyStats.streakDays}d Streak · {lobbyStats.xp} XP · Leaderboard →
                       </Mark>
                     </button>
@@ -1643,7 +1643,7 @@ function LobbyPageContent() {
         <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Mark color="yellow">Today&apos;s 3-Step Checklist (15 Mins)</Mark>
+              <Mark color="blue">Today&apos;s 3-Step Checklist (15 Mins)</Mark>
               <span className="rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
                 {currentUser.placementTimeline === "30d"
                   ? "30-Day Placement Sprint"

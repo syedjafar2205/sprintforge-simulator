@@ -544,8 +544,8 @@ export function SqlCanvasEngine({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      {/* Left 7 Columns: 3-Zone SQL Canvas + Bottom Step Bar */}
-      <div className="lg:col-span-7 min-w-0 space-y-3">
+      {/* Left 7 Columns: 3-Zone SQL Canvas + Bottom Step Bar (sticky on desktop so reading right explanation never leaves an empty left column) */}
+      <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[66px] lg:max-h-[calc(100dvh-76px)] lg:overflow-y-auto rl-sidebar-scroll">
         <div
           ref={stageWrapperRef}
           className={
@@ -1338,7 +1338,7 @@ export function SqlCanvasEngine({
           />
 
           {cur.callout && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-bold leading-snug">
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] text-[var(--ink)] px-3 py-2 text-xs font-bold leading-snug">
               {cur.callout}
             </div>
           )}

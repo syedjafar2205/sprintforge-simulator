@@ -108,6 +108,10 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).toContainText(/Full-Stack|PostgreSQL SQL queries/i);
 
   await page.goto("/portfolio/priya_strict");
+  const pfTourDialog = page.getByRole("dialog", { name: /Verified Portfolio Walkthrough/i });
+  await expect(pfTourDialog).toBeVisible();
+  await pfTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(pfTourDialog).toHaveCount(0);
   await expect(page.locator("body")).toContainText("Priya Sharma");
   await expect(page.locator("body")).toContainText("PROOF-PRIYA98VIT");
   await expect(page.locator("body")).not.toContainText("404");
@@ -192,6 +196,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
 
   // Register a real student via OTP + Individual Solo onboarding (starts Free Starter)
   await page.getByRole("button", { name: /^Sign up$/i }).click();
+  await expect(page.locator("#signup-password")).toHaveAttribute("autocomplete", "off");
   await page.getByLabel("Email", { exact: true }).fill(proEmail);
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   const otpProm = page.waitForResponse(
@@ -557,6 +562,10 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("aside")).not.toContainText("300 Qs");
   await expect(page.getByText("Get the RoleLoop Mobile App")).toHaveCount(0);
   await page.goto("/flow");
+  const flowTourDialog = page.getByRole("dialog", { name: /Team Workflow Walkthrough/i });
+  await expect(flowTourDialog).toBeVisible();
+  await flowTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(flowTourDialog).toHaveCount(0);
   await expect(page.locator("body")).toContainText("Visual SDLC Architecture Blueprint");
   await expect(page.getByRole("button", { name: /All 5 Stages/i })).toHaveCount(0);
   const stageTabs = page.getByRole("tablist", { name: /Delivery stages 1 to 5/i }).getByRole("tab");
@@ -573,6 +582,10 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
 
   // Tools + GitHub Git & Merge Lab + Cross-Role Sandbox (single clean dropdown across all 7 tools)
   await page.goto("/tools?tool=github");
+  const toolsTourDialog = page.getByRole("dialog", { name: /Company Tools Walkthrough/i });
+  await expect(toolsTourDialog).toBeVisible();
+  await toolsTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(toolsTourDialog).toHaveCount(0);
   await expect(page.locator("body")).toContainText("Cross-Role Sandbox");
   const disabledToolOpts = await page.getByLabel("Select company tool").locator("option[disabled]").count();
   expect(disabledToolOpts).toBe(0);
@@ -586,11 +599,15 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByLabel("Select company tool").selectOption("sentry");
   await expect(page.locator("body")).toContainText("Cross-Role Sandbox · Open for Exploration");
 
-  // Visual Learning Hub highlights Browse Topics + Tour and renders animated SVG nodes cleanly
+  // Visual Learning Hub auto-opens first-time Tour, supports sticky left visual stage (no left gap on scroll) & renders animated SVG nodes cleanly
   await page.goto("/learn?track=backend");
   await expect(page.getByRole("button", { name: /Browse Topics/i })).toBeVisible();
-  await page.getByRole("button", { name: /Start Visual Learning Tour/i }).click();
   const learnTourDialog = page.getByRole("dialog", { name: /Visual Learning Hub Walkthrough/i });
+  await expect(learnTourDialog).toBeVisible();
+  await learnTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(learnTourDialog).toHaveCount(0);
+  // Can replay anytime from Tour button
+  await page.getByRole("button", { name: /Start Visual Learning Tour/i }).click();
   await expect(learnTourDialog).toBeVisible();
   await learnTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(learnTourDialog).toHaveCount(0);
@@ -647,8 +664,12 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /^Back$/i }).first().click();
   await page.waitForURL(/\/learn/);
 
-  // Coding Arena (/challenges): interview pattern dropdown + timed OA simulator with nominative disclaimer + Python solve
+  // Coding Arena (/challenges): first-time Tour auto-opens, interview pattern dropdown + timed OA simulator + Python solve
   await page.goto("/challenges");
+  const chTourDialog = page.getByRole("dialog", { name: /Coding Arena Walkthrough/i });
+  await expect(chTourDialog).toBeVisible();
+  await chTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(chTourDialog).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /^All$/i })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /Easy \(/i })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("body")).toContainText("Independent educational practice pattern");
@@ -682,20 +703,34 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.getByRole("button", { name: /AI Complexity & Clean Code Review/i })).toBeVisible();
 
   await page.goto("/ai-academy");
+  const aiTourDialog = page.getByRole("dialog", { name: /AI & Agentic AI Walkthrough/i });
+  await expect(aiTourDialog).toBeVisible();
+  await aiTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(aiTourDialog).toHaveCount(0);
   await page.getByRole("button", { name: /Interactive AI Labs \(25\)/i }).click();
   await page.getByLabel("Choose Interactive AI Lab").selectOption("125");
   await expect(page.locator("body")).toContainText("AI-125");
 
   await page.goto("/playground");
+  const pgTourDialog = page.getByRole("dialog", { name: /Coding Playground Walkthrough/i });
+  await expect(pgTourDialog).toBeVisible();
+  await pgTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(pgTourDialog).toHaveCount(0);
   await expect(page.getByLabel("Practice Workspace").locator('option[value="bank"]')).toHaveCount(0);
+  await page.getByRole("button", { name: /Free AI Bug & Speed Check/i }).click();
+  await expect(page.locator("body")).toContainText(/AI Tutor \(Free\)|Guided Feedback/i);
   await page.getByLabel("Practice Workspace").selectOption("exam");
   await page.getByLabel("Exam Language Filter").selectOption("java");
   await expect(page.locator("body")).toContainText("Two-Sum Order Pairs (Java)");
   await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
-  // Qualifier Test: Minimal Mock Dropdown (1..10), weekly auto-drop, live timer, submit scorecard & explanation review
+  // Qualifier Test: first-time Tour auto-opens, Minimal Mock Dropdown (1..10), weekly auto-drop, live timer, submit scorecard & explanation review
   await page.goto("/qualifier");
+  const qfTourDialog = page.getByRole("dialog", { name: /Qualifier Test Walkthrough/i });
+  await expect(qfTourDialog).toBeVisible();
+  await qfTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
+  await expect(qfTourDialog).toHaveCount(0);
   await expect(page.locator("body")).toContainText("Qualifier Test — Campus & Industry Placement Mocks");
   await expect(page.locator("body")).toContainText("Weekly Auto-Drop");
   const qualSelect = page.getByLabel("Select Qualifier Mock");
@@ -703,7 +738,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(qualSelect).toContainText("Qualifier Mock #10");
   await expect(page.locator("body")).toContainText("Spaced Repetition · Weak-Spots Notebook");
   await expect(page.getByRole("button", { name: /Demo: Preview Week #/i })).toHaveCount(0);
-  await page.getByRole("button", { name: /Start Strict OA Mode|Start Qualifier Test/i }).first().click();
+  await page.getByRole("button", { name: /^Start Strict OA Mode$|^Start Qualifier Test$/i }).first().click();
   await expect(page.locator("body")).toContainText("Section A · Aptitude");
   await expect(page.locator("body")).toContainText("Proctor Guard");
   await expect(page.getByLabel("Exam countdown timer")).toBeVisible();
@@ -746,7 +781,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.getByRole("button", { name: /Code & Run/i })).toBeVisible();
   await expect(page.getByRole("toolbar", { name: /Mobile quick code symbols/i })).toBeVisible();
   await page.goto("/qualifier");
-  await page.getByRole("button", { name: /Start Strict OA Mode|Retake in Strict OA Mode|Start Qualifier Test|Retake Test/i }).first().click();
+  await page.getByRole("button", { name: /^Start Strict OA Mode$|^Retake in Strict OA Mode$|^Start Qualifier Test$|^Retake Test$/i }).first().click();
   await expect(page.getByRole("button", { name: /Question Map/i })).toBeVisible();
 
   await page.goto("/");

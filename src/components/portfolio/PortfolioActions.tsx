@@ -15,6 +15,7 @@ import {
   LobbyTourButton,
   LobbyWalkthrough,
   PORTFOLIO_WALKTHROUGH_STEPS,
+  useFirstTimeScreenTour,
 } from "../roleloop/LobbyWalkthrough";
 import { Button } from "../roleloop/ui";
 import { AtsResumeStudioModal } from "./AtsResumeStudioModal";
@@ -62,7 +63,11 @@ export function PortfolioActions({
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
-  const [tourOpen, setTourOpen] = useState(false);
+  const [tourOpen, setTourOpen, closeTour] = useFirstTimeScreenTour(
+    "portfolio",
+    true,
+    username
+  );
 
   async function handleCopyShareUrl() {
     const shareUrl = buildPortfolioShareUrl(
@@ -165,7 +170,7 @@ export function PortfolioActions({
         steps={PORTFOLIO_WALKTHROUGH_STEPS}
         open={tourOpen}
         dialogLabel="Verified Portfolio Walkthrough"
-        onClose={() => setTourOpen(false)}
+        onClose={() => closeTour()}
       />
 
       <AtsResumeStudioModal

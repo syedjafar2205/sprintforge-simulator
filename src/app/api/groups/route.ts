@@ -49,6 +49,12 @@ export async function GET(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!(await checkDistributedRateLimit(`groups-get:${session.id}`, 180, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many squad requests. Please wait a moment." },
+      { status: 429 }
+    );
+  }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId");
   if (groupId) {
@@ -131,6 +137,12 @@ export async function POST(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  if (!(await checkDistributedRateLimit(`groups-get:${session.id}`, 180, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many squad requests. Please wait a moment." },
+      { status: 429 }
+    );
   }
   if (!(await checkDistributedRateLimit(`groups-post:${session.id}`, 60, 60_000))) {
     return NextResponse.json(

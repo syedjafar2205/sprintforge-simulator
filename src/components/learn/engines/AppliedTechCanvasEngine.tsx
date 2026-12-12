@@ -134,8 +134,8 @@ export function AppliedTechCanvasEngine({
       <TelemetryStrip cards={cur.telemetry} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left 7 Columns: 3D Extruded Animated Node Pipeline + Inspector + Timeline */}
-        <div className="lg:col-span-7 min-w-0 space-y-3">
+        {/* Left 7 Columns: 3D Extruded Animated Node Pipeline + Inspector + Timeline (sticky on desktop so left column never shows blank scroll gap) */}
+        <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[66px] lg:max-h-[calc(100dvh-76px)] lg:overflow-y-auto rl-sidebar-scroll">
           <div
             ref={stageWrapperRef}
             className={
@@ -361,9 +361,9 @@ export function AppliedTechCanvasEngine({
               {cur.stateInspect.map((item, idx) => (
                 <div
                   key={`${item.key}-${idx}`}
-                  className={`flex items-center justify-between gap-2 rounded-[var(--r-sm)] border-2 px-2.5 py-1.5 font-mono text-xs ${
+                  className={`flex items-center justify-between gap-2 rounded-[var(--r-sm)] border px-2.5 py-1.5 font-mono text-xs ${
                     item.highlight
-                      ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] font-black shadow-[var(--sh-sm)]"
+                      ? "border-[var(--ink)] border-l-4 border-l-[var(--accent)] bg-[var(--surface)] text-[var(--ink)] font-black shadow-[var(--sh-sm)]"
                       : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] font-semibold"
                   }`}
                 >
@@ -443,8 +443,8 @@ export function AppliedTechCanvasEngine({
             />
 
             {cur.notice && (
-              <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-bold leading-snug">
-                <span className="font-black uppercase tracking-wide text-[10px] mr-1.5">
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] text-[var(--ink)] px-3 py-2 text-xs font-bold leading-snug">
+                <span className="font-black uppercase tracking-wide text-[10px] text-[var(--accent)] mr-1.5">
                   Notice:
                 </span>
                 {cur.notice}

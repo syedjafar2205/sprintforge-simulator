@@ -415,7 +415,7 @@ export function RoleLoopGuideAgent({
                 title="Past chats"
                 className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                   showThreads
-                    ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
                 }`}
               >
@@ -652,7 +652,7 @@ export function RoleLoopGuideAgent({
                                     key={act.label}
                                     href={act.href}
                                     onClick={() => setOpen(false)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1 text-[10.5px] font-extrabold text-[#111] no-underline hover:opacity-90"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--accent)] px-2.5 py-1 text-[10.5px] font-extrabold text-white no-underline hover:opacity-90"
                                   >
                                     <span>{act.label}</span>
                                     <ArrowRight className="h-3 w-3 shrink-0" />
@@ -670,7 +670,7 @@ export function RoleLoopGuideAgent({
                                       if (act.action === "open_support") onOpenSupport();
                                       else if (act.action === "open_pricing") onOpenPricing();
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111]"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
                                   >
                                     {act.label}
                                   </button>
@@ -690,7 +690,7 @@ export function RoleLoopGuideAgent({
                                   type="button"
                                   disabled={thinking}
                                   onClick={() => void askQuestion(q)}
-                                  className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] transition-colors cursor-pointer disabled:opacity-60 text-left break-words"
+                                  className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 text-left break-words"
                                 >
                                   {q}
                                 </button>
@@ -713,7 +713,7 @@ export function RoleLoopGuideAgent({
                           key={item.label}
                           type="button"
                           onClick={() => void askQuestion(item.query)}
-                          className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 text-left text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] transition-colors cursor-pointer"
+                          className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 text-left text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors cursor-pointer"
                         >
                           {item.label}
                         </button>
@@ -724,7 +724,7 @@ export function RoleLoopGuideAgent({
 
                 {thinking && (
                   <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-2)]">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--accent)] text-white">
                       <Bot className="h-3.5 w-3.5" />
                     </span>
                     <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex items-center gap-1.5">
@@ -780,10 +780,10 @@ export function RoleLoopGuideAgent({
             aria-expanded={open}
             aria-label="Ask RoleLoop Help Guide (drag to move)"
             title="Ask any RoleLoop question or drag to move"
-            className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
+            className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
           >
             <GripHorizontal className="h-3.5 w-3.5 opacity-55 shrink-0 hidden sm:inline" />
-            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--accent)] shrink-0" />
             <span>Ask Help</span>
           </button>
         </div>

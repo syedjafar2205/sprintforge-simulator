@@ -18,26 +18,27 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "open-workspace",
     targetSelector: '[data-tour="tour-open-workspace"]',
-    badge: "1 · Main Coding Desk",
-    title: "Open My Role Workspace",
+    badge: "1 · Project → Role → Workspace",
+    title: "Enroll in Your Project & Role First",
     description:
-      "Tap here whenever you are ready to solve today's 15-minute task, edit code in your browser, and run automated checks for your role.",
+      "Follow the 3-step launch path: pick a real company project, select your starting engineering seat, and open your Role Workspace to start Day 1.",
   },
   {
     id: "start-steps",
     targetSelector: '[data-tour="tour-start-steps"]',
-    badge: "2 · Day 1 Path",
-    title: "Follow 3 Short Steps (1 → 2 → 3)",
+    fallbackSelector: '[data-tour="tour-daily-mission"]',
+    badge: "2 · 15-Min Checklist",
+    title: "Today's 3-Step Checklist (1 → 2 → 3)",
     description:
-      "Start with Step 1 (3-min visual lesson), try 5-line beginner code in Step 2 (Coding Playground), then finish Step 3 (today's short project task).",
+      "Do 1 short Visual Lesson, 1 Arena coding problem, and 1 Sprint Ticket per day — structured cleanly so beginners never feel overwhelmed.",
   },
   {
     id: "portfolio-pro",
     targetSelector: '[data-tour="tour-portfolio-pro"]',
-    badge: "3 · End Goal & Pro",
-    title: "Sample Portfolio & Pro Access",
+    badge: "3 · Verified Proof",
+    title: "Verified Portfolio & Sample Resume",
     description:
-      "Preview what your verified resume link looks like once Project 1 is done, or unlock Tracks 2–12 and all 100 company projects with Pro.",
+      "Preview your verified public link and 1-page A4 ATS Resume Studio right here — proof cards and certificates unlock automatically as you complete tasks.",
   },
   {
     id: "daily-mission",
@@ -45,7 +46,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "4 · Daily Progress",
     title: "Your 5-Day Express Mission (D1–D5)",
     description:
-      "Project 1 finishes in 5 short days (~15–20 mins/day). Track your D1 to D5 progress here and continue today's ticket with one click.",
+      "Each project finishes in 5 short days (~15–20 mins/day). Track D1 to D5 progress here and jump straight into today's engineering ticket.",
   },
   {
     id: "daily-squad",
@@ -54,7 +55,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "5 · Team Practice",
     title: "14-Slot Daily Squad Room",
     description:
-      'Tap "Auto-Join Best Room" to enter an active 14-seat squad immediately. AI teammates cover open seats so you can code right away without waiting.',
+      'Tap "Pick My Seat" inside any open room to join a 14-seat company squad immediately, with AI teammates covering open roles.',
   },
   {
     id: "squad-tabs",
@@ -62,7 +63,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "6 · Room Modes",
     title: "Open Rooms, College Code & Private",
     description:
-      'Switch tabs to join public "Open Rooms", enter your teacher\'s "College Code" batch, or create an invite-only "Private" friend squad.',
+      'Switch tabs to join public "Open Rooms", enter your teacher\'s "College Code" batch, or create a shareable "Private" friend squad.',
   },
   {
     id: "sidebar-nav",
@@ -71,7 +72,7 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "7 · Navigation Menu",
     title: "Sidebar & More Company Tools",
     description:
-      'Use this sidebar anytime to move between Visual Learning Hub, Coding Playground, My Role Workspace, Verified Portfolio, or expand More Company Tools.',
+      'Move effortlessly across Visual Learning Hub, AI & Agentic AI, Coding Arena, Playground, My Role Workspace, Qualifier Test, and Verified Portfolio.',
   },
 ];
 
@@ -82,7 +83,7 @@ export const WORKSPACE_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "1 · Switch Roles",
     title: "Explore All 14 Team Roles",
     description:
-      "See which engineering role you are on today, or switch across all 14 company seats (Backend, Frontend, SQL, QA, Security, Product) once unlocked.",
+      "See your active engineering seat today, or explore across all 14 IT delivery roles (Backend, Frontend, SQL, QA, AppSec, Product) as you progress.",
   },
   {
     id: "ws-tabs",
@@ -90,32 +91,32 @@ export const WORKSPACE_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "2 · Workspace Tabs",
     title: "Daily Work, Code Audit & Team",
     description:
-      "Move between 1. Daily Work, 2. Code Audit & CI Gate, Standup, Squad Chat, and Mock Interview from this single top bar.",
+      "Switch smoothly between 1. Daily Work, 2. Code Audit & CI Gate, Standup, Squad Chat, and Mock Interview from the sticky top bar.",
   },
   {
     id: "ws-brief",
     targetSelector: '[data-tour="ws-brief"]',
-    badge: "3 · Read Brief",
-    title: "Understand Today's Short Task",
+    badge: "3 · Real IT Task Guide",
+    title: "Step-by-Step Problem Breakdown",
     description:
-      'Read the short problem summary and steps here. Stuck on code structure or edge cases? Tap "Super Hint" anytime for a guided example.',
+      'Every task explains the exact problem, sample input/output, and checklist clearly. Stuck? Tap "Super Hint" or Ask Help for free AI guidance.',
   },
   {
     id: "ws-editor",
     targetSelector: '[data-tour="ws-editor"]',
-    badge: "4 · Write & Test",
-    title: "Edit Code & Run Browser Checks",
+    badge: "4 · Mobile & Desktop Editor",
+    title: "Write & Test Code in Your Browser",
     description:
-      "Write or fix the starter code right inside your browser and run automated checks immediately — zero setup required.",
+      "Edit code right inside your browser (with quick symbol keys on mobile) and run deterministic unit tests immediately — zero setup required.",
   },
   {
     id: "ws-submit",
     targetSelector: '[data-tour="ws-submit"]',
     fallbackSelector: '[data-tour="ws-editor"]',
-    badge: "5 · Submit & Ship",
-    title: "Submit Day Work & Earn Proof",
+    badge: "5 · Submit & Unlock Proof",
+    title: "Ship Day Work & Build Proof",
     description:
-      "Click Submit Work when ready. Passing checks updates your 5-day track, notifies your 14-slot squad, and adds verified proof to your portfolio.",
+      "Click Submit Work when checks pass. Completed deliverables update your 5-day track and feed directly into your A4 ATS Resume & Proof Card.",
   },
 ];
 
@@ -123,34 +124,34 @@ export const LEARN_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "learn-topics",
     targetSelector: '[data-tour="learn-topics"]',
-    badge: "1 · Topics First",
-    title: "Browse All Topics & Modules",
+    badge: "1 · All 470+ Lessons",
+    title: "Browse Topics & Zero-Basics Guide",
     description:
-      "Start here! Tap Browse Topics to jump straight to any module or lesson inside your active track with your completion progress shown clearly.",
+      "Tap Browse Topics to jump directly to any module or lesson, or open the Zero-Experience Guide if you are starting programming from day one.",
   },
   {
     id: "learn-selectors",
     targetSelector: '[data-tour="learn-selectors"]',
-    badge: "2 · Switch Course",
+    badge: "2 · Sticky Switcher",
     title: "Pick Tech Track, Module & Lesson",
     description:
-      "Switch between 12 visual tracks (SQL DB free, plus Java, Python, System Design & Web with Pro) or step cleanly using Prev and Next.",
+      "This interactive bar stays handy as you scroll so you can switch across SQL, Python, Java, System Design, Web & Core CS anytime.",
   },
   {
     id: "learn-canvas",
     targetSelector: '[data-tour="learn-canvas"]',
-    badge: "3 · Visual Animation",
-    title: "Watch Every Concept Come Alive",
+    badge: "3 · Interactive Diagrams",
+    title: "Step Through Live Visuals & Examples",
     description:
-      "Press Play or step through Step 1 -> Step 2 -> Step 3 on the left visual stage while reading the plain explanation on the right.",
+      "Your left visual stage stays pinned beside the right explanation! Watch code execute step-by-step with plain symbol translations and live examples.",
   },
   {
     id: "learn-practice",
     targetSelector: '[data-tour="learn-practice"]',
-    badge: "4 · Practice Code",
-    title: "Jump Into Coding Playground",
+    badge: "4 · Run It Live",
+    title: "Practice Directly in Coding Playground",
     description:
-      "Once a visual concept clicks, open Practice Coding to run your own live code inside the browser.",
+      "Carry the active lesson's code straight into Practice Coding to tweak inputs and run it yourself inside the browser.",
   },
 ];
 
@@ -159,27 +160,27 @@ export const PLAYGROUND_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     id: "pg-controls",
     targetSelector: '[data-tour="pg-controls"]',
     badge: "1 · Mode & Language",
-    title: "Choose Consoles, Exams or Qs",
+    title: "Free Consoles & Timed Coding Exams",
     description:
-      "Switch between free Browser Code Consoles (Java, Python, JS/TS, SQL, HTML) and 40 Auto-Graded Coding Exams (or jump to Coding Arena for 360 challenges).",
+      "This sticky control bar lets you switch anytime between Browser Code Consoles (Java, Python, JS/TS, SQL, HTML) and Auto-Graded Coding Exams.",
   },
   {
     id: "pg-starters",
     targetSelector: '[data-tour="pg-starters"]',
     fallbackSelector: '[data-tour="pg-controls"]',
-    badge: "2 · Instant Win",
+    badge: "2 · Zero-Setup Start",
     title: "Try First 5-Line Programs",
     description:
-      "Tap any starter program button to load clean example code immediately, then tap Run Code to see instant output.",
+      "New to syntax? Tap any starter program to load clean working code in 1 second, then press Run Code.",
   },
   {
     id: "pg-editor",
     targetSelector: '[data-tour="pg-editor"]',
     fallbackSelector: '[data-tour="pg-controls"]',
-    badge: "3 · Write & Run",
-    title: "Edit Code & Check Output",
+    badge: "3 · Run + Free AI Review",
+    title: "Execute Code & Get Free AI Feedback",
     description:
-      "Type or edit your code here, tap Run Code anytime, and save useful snippets to your personal library.",
+      'Write or paste code on mobile or desktop, tap Run Code, and click "Free AI Bug & Speed Check" to get instant beginner-friendly feedback.',
   },
 ];
 
@@ -187,18 +188,18 @@ export const FLOW_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "flow-tabs",
     targetSelector: '[data-tour="flow-tabs"]',
-    badge: "1 · View Modes",
-    title: "14-Role Flow, All Roles & 10 Products",
+    badge: "1 · Sticky Flow Bar",
+    title: "Switch Products, Roles & Flow Modes",
     description:
-      "Switch between the end-to-end 14-Role SDLC Flow diagram, detailed responsibilities for All 14 Roles, and the 10 Real Company Products.",
+      "Use the sticky top dropdowns to inspect any of 10 company products, jump to any of the 14 engineering seats, or switch between Flow, All Roles, and Products.",
   },
   {
     id: "flow-content",
     targetSelector: '[data-tour="flow-content"]',
-    badge: "2 · Inspect Role Output",
-    title: "See How Every Team Seat Connects",
+    badge: "2 · Upstream → Downstream",
+    title: "See Exactly How Real Teams Ship",
     description:
-      "Click any role on the flow chart or list to inspect what deliverable it produces and jump directly to its daily task or visual guide.",
+      "Click any role across Stages 1–5 to inspect what code or spec it receives, what it produces, what breaks in production if skipped, and open its tool.",
   },
 ];
 
@@ -206,18 +207,18 @@ export const TOOLS_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "tools-picker",
     targetSelector: '[data-tour="tools-picker"]',
-    badge: "1 · Pick a Tool",
-    title: "Recommended & All 7 Company Tools",
+    badge: "1 · Sticky Tool Switcher",
+    title: "Switch All 7 Realistic Company Tools",
     description:
-      "Switch between Sprint Board, PR Gate, UI Spec, Copy Studio, SQL Lab, API Sandbox, and Bug Monitor — or run the 1-click guided demo.",
+      "Move cleanly between Sprint Board, PR Gate, UI Spec, Copy Studio, DB Studio, API Sandbox, and Bug Monitor — or click the 1-click guided demo.",
   },
   {
     id: "tools-stage",
     targetSelector: '[data-tour="tools-stage"]',
-    badge: "2 · Hands-On Lab",
-    title: "Practice Realistic Team Workflows",
+    badge: "2 · Hands-On Delivery",
+    title: "Practice Real Engineering Workflows",
     description:
-      "Test queries, approve PR diffs, inspect layouts, and check bug traces right here — your state saves automatically to your project.",
+      "Run SQL queries, review pull requests, test REST endpoints, and resolve production stack traces right here with automatic state saving.",
   },
 ];
 
@@ -225,20 +226,150 @@ export const PORTFOLIO_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "pf-actions",
     targetSelector: '[data-tour="pf-actions"]',
-    badge: "1 · Resume Export",
-    title: "Copy ATS Resume Bullets",
+    badge: "1 · A4 Resume & Proof",
+    title: "1-Page A4 ATS Resume Studio & Share",
     description:
-      "Copy ATS-ready resume bullets directly from the top of your verified portfolio anytime.",
+      "Customize colors, edit bullets, check your live ATS keyword score, and export a crisp single-page A4 PDF — plus download your Proof Card once tasks are done.",
   },
   {
     id: "pf-proof",
     targetSelector: '[data-tour="pf-proof"]',
-    badge: "2 · Verified Proof",
-    title: "Projects, Exam Scores & JD Matcher",
+    badge: "2 · Verified Recruiter Link",
+    title: "Live Projects, Scores & JD Matcher",
     description:
-      "Recruiters inspect completed projects, anti-cheat metrics, and match your verified proof against real job descriptions below.",
+      "Hiring managers inspect your completed projects, anti-cheat metrics, coding challenge solves, and match your verified proof directly against job descriptions.",
   },
 ];
+
+export const CHALLENGES_WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: "ch-langs",
+    targetSelector: '[data-tour="ch-langs"]',
+    badge: "1 · Sticky Language Bar",
+    title: "Python, Java & SQL (360 Problems)",
+    description:
+      "Switch between Python, Java, and SQL tracks anytime using the sticky bar, or launch timed company OA simulations.",
+  },
+  {
+    id: "ch-filters",
+    targetSelector: '[data-tour="ch-filters"]',
+    fallbackSelector: '[data-tour="ch-langs"]',
+    badge: "2 · Interview Patterns",
+    title: "Filter Must-Do, Difficulty & Weak Spots",
+    description:
+      "Focus on Must-Do placement sets, Easy-to-Hard progression, specific interview patterns, or revisit your Weak Spots queue.",
+  },
+  {
+    id: "ch-list",
+    targetSelector: '[data-tour="ch-list"]',
+    fallbackSelector: '[data-tour="ch-editor"]',
+    badge: "3 · Practice & Verify",
+    title: "Solve With Real Test Cases & Free AI",
+    description:
+      "Tap any challenge to write your solution, test against hidden edge cases in your browser, and learn the clean optimal approach.",
+  },
+];
+
+export const AI_ACADEMY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: "ai-tabs",
+    targetSelector: '[data-tour="ai-tabs"]',
+    badge: "1 · AI Learning Track",
+    title: "Visual Lessons, Live AI Labs & Projects",
+    description:
+      "Master how LLMs, Prompt Engineering, Hybrid RAG, Tool Calling, and Multi-Agent systems work from zero to building real AI apps.",
+  },
+  {
+    id: "ai-selectors",
+    targetSelector: '[data-tour="ai-selectors"]',
+    fallbackSelector: '[data-tour="ai-tabs"]',
+    badge: "2 · Sticky Module Picker",
+    title: "Switch Levels & Topics Without Losing Place",
+    description:
+      "Pick any AI module or visual topic here, or switch to Interactive AI Labs to test live prompts and retrieval pipelines.",
+  },
+  {
+    id: "ai-stage",
+    targetSelector: '[data-tour="ai-stage"]',
+    fallbackSelector: '[data-tour="ai-tabs"]',
+    badge: "3 · Interactive Trace",
+    title: "Pinned Visual Diagram + Step Explanation",
+    description:
+      "Watch each AI pipeline animate on the pinned left stage while reading clear beginner examples and live code traces on the right.",
+  },
+];
+
+export const QUALIFIER_WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: "qf-week",
+    targetSelector: '[data-tour="qf-week"]',
+    badge: "1 · Weekly Live Mocks",
+    title: "Fresh 2024–2026 Company OA Questions",
+    description:
+      "New campus aptitude and coding MCQ sets rotate weekly, reflecting real recent campus and product company screening tests.",
+  },
+  {
+    id: "qf-launcher",
+    targetSelector: '[data-tour="qf-launcher"]',
+    badge: "2 · Practice or Strict OA",
+    title: "Pick Mock #1–#10 & Mode",
+    description:
+      "Choose standard timed practice or Strict OA Proctoring (sectional locks & tab-switch counter) to build real exam stamina.",
+  },
+  {
+    id: "qf-actions",
+    targetSelector: '[data-tour="qf-actions"]',
+    fallbackSelector: '[data-tour="qf-launcher"]',
+    badge: "3 · Weak-Spots Queue",
+    title: "Day-3 & Day-7 Wrong-Answer Drill",
+    description:
+      "Every missed MCQ enters your Weak Spots spaced-repetition drill so you lock concepts in before your real placement test.",
+  },
+];
+
+/**
+ * Auto-opens a screen walkthrough exactly once per browser user (per screen ID),
+ * while allowing the user to replay it anytime via LobbyTourButton.
+ */
+export function useFirstTimeScreenTour(
+  tourId: string,
+  ready: boolean,
+  _scopeId = "anon"
+): [boolean, React.Dispatch<React.SetStateAction<boolean>>, () => void] {
+  const [open, setOpen] = useState(false);
+  const autoTriggeredRef = React.useRef(false);
+
+  useEffect(() => {
+    if (!ready || autoTriggeredRef.current) return;
+    const key = `roleloop_tour_v2_done_${tourId}`;
+    try {
+      if (localStorage.getItem(key) === "1") {
+        autoTriggeredRef.current = true;
+        return;
+      }
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      autoTriggeredRef.current = true;
+      setOpen(true);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [tourId, ready]);
+
+  const closeTour = useCallback(() => {
+    autoTriggeredRef.current = true;
+    setOpen(false);
+    const key = `roleloop_tour_v2_done_${tourId}`;
+    try {
+      localStorage.setItem(key, "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, [tourId]);
+
+  return [open, setOpen, closeTour];
+}
 
 interface TargetRect {
   top: number;
@@ -461,7 +592,7 @@ export function LobbyWalkthrough({
       {targetRect ? (
         <div
           aria-hidden="true"
-          className="fixed print:hidden rounded-[10px] border-[3px] border-[var(--yellow)] pointer-events-none transition-[top,left,width,height] duration-150 ease-out"
+          className="fixed print:hidden rounded-[10px] border-[3px] border-[var(--accent)] pointer-events-none transition-[top,left,width,height] duration-150 ease-out"
           style={{
             top: `${targetRect.top}px`,
             left: `${targetRect.left}px`,
@@ -490,7 +621,7 @@ export function LobbyWalkthrough({
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black text-[#111]">
+            <span className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--accent)] bg-[var(--accent)] px-2 py-0.5 font-mono text-[10px] font-black text-white">
               <Sparkles className="h-3 w-3" />
               {currentStep.badge}
             </span>
@@ -598,13 +729,13 @@ export function LobbyTourButton({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`btn btn-tour-blink press !h-8 !px-2.5 text-xs font-black bg-[var(--yellow)] text-[#111] whitespace-nowrap relative ${className}`}
+      className={`btn btn-tour-blink press !h-8 !px-2.5 text-xs font-black bg-[var(--surface)] text-[var(--ink)] border-2 border-[var(--ink)] hover:bg-[var(--paper-2)] whitespace-nowrap relative ${className}`}
     >
       <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#dc2626] opacity-85" />
         <span className="relative inline-flex rounded-full h-2 w-2 bg-[#dc2626]" />
       </span>
-      <Compass className="h-3.5 w-3.5 shrink-0 text-[#111]" />
+      <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
       <span>{label}</span>
     </button>
   );

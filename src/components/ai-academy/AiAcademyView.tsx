@@ -22,6 +22,12 @@ import { getDetailedProjectSpec } from "../../domain/projects-100";
 import { LiveSandboxDrawer, type SandboxLang } from "../learn/LiveSandboxDrawer";
 import { AppliedTechCanvasEngine } from "../learn/engines/AppliedTechCanvasEngine";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
+import {
+  AI_ACADEMY_WALKTHROUGH_STEPS,
+  LobbyTourButton,
+  LobbyWalkthrough,
+  useFirstTimeScreenTour,
+} from "../roleloop/LobbyWalkthrough";
 import { AiLiveLabWorkbench } from "../workspace/AiLiveLabWorkbench";
 
 export interface AiAcademyViewProps {
@@ -40,6 +46,10 @@ export function AiAcademyView({
   onSaveMasteredTopicIds,
 }: AiAcademyViewProps) {
   const [tab, setTab] = useState<AcademyTab>("lessons");
+  const [aiTourOpen, setAiTourOpen, closeAiTour] = useFirstTimeScreenTour(
+    "ai_academy",
+    planLoaded
+  );
   const [moduleIdx, setModuleIdx] = useState(0);
   const [lessonIdx, setLessonIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
@@ -193,10 +203,10 @@ export function AiAcademyView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="cyan">AI Academy</Mark>
-              <Mark color="acid">
+              <Mark color="surface">AI Academy</Mark>
+              <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
                 {masteredAiCount} / {AI_ACADEMY_LESSONS.length} Lessons Done
-              </Mark>
+              </span>
             </div>
             <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
               <Bot className="h-5 w-5 shrink-0" />
@@ -206,16 +216,25 @@ export function AiAcademyView({
               Start from zero to master how AI works, Prompt Engineering, RAG, Tool-Calling Agents, and Multi-Agent Systems.
             </p>
           </div>
-          {!effectivePro && (
-            <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
-              <Sparkles className="h-4 w-4" />
-              Unlock Full AI Track · ₹199/mo
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <LobbyTourButton
+              onClick={() => setAiTourOpen(true)}
+              ariaLabel="Start AI Academy Tour"
+            />
+            {!effectivePro && (
+              <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
+                <Sparkles className="h-4 w-4" />
+                Unlock Full AI Track · ₹199/mo
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* 3 Clean View Tabs (1 compact row on mobile & desktop) */}
-        <div className="grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto">
+        <div
+          data-tour="ai-tabs"
+          className="grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto"
+        >
           <button
             type="button"
             onClick={() => setTab("lessons")}
@@ -257,7 +276,10 @@ export function AiAcademyView({
       {/* TAB 1: VISUAL LESSONS (Modules 1-5) */}
       {tab === "lessons" && (
         <div className="space-y-4">
-          <Card className="p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 bg-[var(--paper-2)]">
+          <Card
+            data-tour="ai-selectors"
+            className="md:sticky md:top-[56px] z-30 p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 bg-[var(--paper-2)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
+          >
             <div>
               <label
                 htmlFor="ai-module-select"
@@ -309,8 +331,8 @@ export function AiAcademyView({
           {lessonLocked ? (
             <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                <Mark color="yellow">RoleLoop Pro</Mark>
-                <Mark color="cyan">{activeModule.title}</Mark>
+                <Mark color="surface">RoleLoop Pro</Mark>
+                <Mark color="blue">{activeModule.title}</Mark>
               </div>
               <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
                 {activeLesson.title}
@@ -328,7 +350,7 @@ export function AiAcademyView({
               </div>
             </Card>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2" data-tour="ai-stage">
               {masteredSet.has(activeLesson.id) && (
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)] px-1">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -491,6 +513,13 @@ export function AiAcademyView({
         onCodeChange={setSandboxCode}
         defaultCode={sandboxDefaultCode}
         lessonTitle={activeLesson.title}
+      />
+
+      <LobbyWalkthrough
+        open={aiTourOpen}
+        steps={AI_ACADEMY_WALKTHROUGH_STEPS}
+        dialogLabel="AI & Agentic AI Walkthrough"
+        onClose={() => closeAiTour()}
       />
     </div>
   );

@@ -21,6 +21,7 @@ import {
   LobbyTourButton,
   LobbyWalkthrough,
   TOOLS_WALKTHROUGH_STEPS,
+  useFirstTimeScreenTour,
 } from "../../components/roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Mark } from "../../components/roleloop/ui";
@@ -67,7 +68,11 @@ function CompanyToolsContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [toolsTourOpen, setToolsTourOpen] = useState(false);
+  const [toolsTourOpen, setToolsTourOpen, closeToolsTour] = useFirstTimeScreenTour(
+    "tools",
+    Boolean(ws && activeTool),
+    ws?.user.id
+  );
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -495,17 +500,22 @@ function CompanyToolsContent() {
                 : "space-y-3"
             }
           >
-            <Card className="p-3 sm:p-4 space-y-3 shadow-[var(--sh-sm)]" data-tour="tools-picker">
+            <Card
+              className={`p-3 sm:p-4 space-y-3 shadow-[var(--sh-sm)] ${
+                !isFullscreen ? "md:sticky md:top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm" : ""
+              }`}
+              data-tour="tools-picker"
+            >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <Mark color="yellow" className="!text-[10px]">
+                  <Mark color="surface" className="!text-[10px]">
                     Company Tools
                   </Mark>
                   <span className="text-xs font-extrabold text-[var(--ink)] truncate">
                     {ws.roleDef.name} · Sprint {ws.progress.sprintNumber}/5
                   </span>
                   {crossRoleBanner && !crossRoleBanner.isPrimary ? (
-                    <Mark color="cyan" className="!text-[10px]">
+                    <Mark color="blue" className="!text-[10px]">
                       Cross-Role Sandbox · Open for Exploration
                     </Mark>
                   ) : (
@@ -519,8 +529,7 @@ function CompanyToolsContent() {
                   <Button
                     type="button"
                     size="sm"
-                    variant="accent"
-                    accentColor="yellow"
+                    variant="primary"
                     onClick={handleRunToolDemo}
                     className="!h-8 px-3 text-xs flex-1 sm:flex-initial justify-center"
                   >
@@ -605,12 +614,12 @@ function CompanyToolsContent() {
               </div>
 
               {demoNotice && (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] px-3 py-1.5 text-xs font-extrabold">
+                <div className="rounded-[var(--r-sm)] border border-[#12804a]/40 border-l-4 border-l-[#12804a] bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7] px-3 py-1.5 text-xs font-extrabold">
                   {demoNotice}
                 </div>
               )}
               {copiedToast && (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] text-[#111] px-3 py-1 text-xs font-extrabold">
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] text-[var(--ink)] px-3 py-1 text-xs font-extrabold">
                   {copiedToast}
                 </div>
               )}
@@ -760,7 +769,7 @@ function CompanyToolsContent() {
         open={toolsTourOpen}
         steps={TOOLS_WALKTHROUGH_STEPS}
         dialogLabel="Company Tools Walkthrough"
-        onClose={() => setToolsTourOpen(false)}
+        onClose={() => closeToolsTour()}
       />
     </AppShell>
   );

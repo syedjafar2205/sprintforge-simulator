@@ -653,7 +653,7 @@ export function AppShell({
             setMobileOpen(false);
             setHelpModalOpen(true);
           }}
-          className="w-full flex items-center justify-between gap-2.5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-2 text-left shadow-[2px_2px_0_var(--ink)] hover:bg-[var(--yellow)]/90 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between gap-2.5 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 text-left hover:border-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors cursor-pointer"
           aria-label="Need Help? Open Contact Support dialog"
         >
           <span className="flex items-center gap-2.5 min-w-0">
@@ -661,9 +661,9 @@ export function AppShell({
               <span className="rl-help-dot-ring absolute inset-0 rounded-full bg-emerald-600" />
               <span className="rl-help-dot relative h-2.5 w-2.5 rounded-full bg-emerald-600" />
             </span>
-            <span className="truncate text-[13px] font-black text-[#111]">Need Help?</span>
+            <span className="truncate text-[13px] font-black text-[var(--ink)]">Need Help?</span>
           </span>
-          <span className="shrink-0 rounded-md border border-[var(--ink)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
+          <span className="shrink-0 rounded-md border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-2)]">
             Contact
           </span>
         </button>
@@ -763,7 +763,7 @@ export function AppShell({
               savedPlanStatus?.tier === "pro" ? (
                 <Link
                   href="/pricing"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-2.5 py-1.5 text-[12px] font-black text-[#111] no-underline whitespace-nowrap shrink-0"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[#12804a]/40 bg-[#12804a]/10 px-2.5 py-1.5 text-[12px] font-black text-[#12804a] dark:text-[#6ee7b7] hover:bg-[#12804a]/15 no-underline whitespace-nowrap shrink-0"
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   <span>Pro Active ✓</span>

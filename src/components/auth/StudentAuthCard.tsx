@@ -371,7 +371,9 @@ export function StudentAuthCard({
                 <Label htmlFor="signup-email">Email</Label>
                 <Input
                   id="signup-email"
+                  name="rl_signup_email"
                   type="email"
+                  autoComplete="email"
                   placeholder="aarav@college.edu"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -382,9 +384,12 @@ export function StudentAuthCard({
                 <Label htmlFor="signup-password">Password</Label>
                 <Input
                   id="signup-password"
+                  name="rl_create_secret_key"
                   type="password"
-                  autoComplete="new-password"
+                  autoComplete="off"
                   data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-bwignore="true"
                   data-form-type="other"
                   minLength={8}
                   placeholder="Create password"
@@ -561,9 +566,11 @@ export function StudentAuthCard({
               </div>
               <Input
                 id="login-pass"
+                name="rl_login_secret_key"
                 type="password"
                 autoComplete="current-password"
                 data-lpignore="true"
+                data-1p-ignore="true"
                 placeholder="Enter password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

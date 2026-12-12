@@ -27,6 +27,12 @@ import {
 } from "../../domain/gamification";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { LeaderboardModal } from "../../components/roleloop/LeaderboardModal";
+import {
+  LobbyTourButton,
+  LobbyWalkthrough,
+  QUALIFIER_WALKTHROUGH_STEPS,
+  useFirstTimeScreenTour,
+} from "../../components/roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../domain/plans";
@@ -120,6 +126,11 @@ export default function QualifierTestPage() {
     Record<string, { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string; source?: string }>
   >({});
   const [mcqTutorLoadingId, setMcqTutorLoadingId] = useState<string | null>(null);
+  const [qfTourOpen, setQfTourOpen, closeQfTour] = useFirstTimeScreenTour(
+    "qualifier",
+    loaded && view === "list",
+    user?.id
+  );
 
   useScreenReady(loaded, "Loading Qualifier Tests...");
 
@@ -402,14 +413,14 @@ export default function QualifierTestPage() {
             <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--blue)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Mark color="mint">Placement Readiness Series</Mark>
-                  <Mark color="yellow">10 Mocks · 300 Placement Qs</Mark>
+                  <Mark color="surface">Placement Readiness Series</Mark>
+                  <Mark color="surface">10 Mocks · 300 Placement Qs</Mark>
                   <button
                     type="button"
                     onClick={() => setLeaderboardOpen(true)}
                     className="cursor-pointer hover:opacity-90"
                   >
-                    <Mark color="lavender">Campus XP Rank →</Mark>
+                    <Mark color="blue">Campus XP Rank →</Mark>
                   </button>
                 </div>
                 <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
@@ -425,6 +436,10 @@ export default function QualifierTestPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <LobbyTourButton
+                  onClick={() => setQfTourOpen(true)}
+                  ariaLabel="Open Qualifier Guided Tour"
+                />
                 <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 text-xs">
                   <p className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
                     Your Progress
@@ -442,8 +457,11 @@ export default function QualifierTestPage() {
               </div>
             </div>
 
-            {/* Weekly Auto-Refresh Status & Minimal Week Selector */}
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+            {/* Sticky Weekly Auto-Refresh Status & Minimal Week Selector */}
+            <div
+              data-tour="qf-week"
+              className="sticky top-[56px] z-30 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)]/95 backdrop-blur-sm px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs shadow-[var(--sh-sm)]"
+            >
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--ink)]">
                   <span className="h-2 w-2 rounded-full bg-[#16a34a] animate-pulse shrink-0" />
@@ -495,7 +513,7 @@ export default function QualifierTestPage() {
               const aptCount = selectedMock.questions.filter((q) => q.section === "aptitude").length;
               const codeCount = selectedMock.questions.filter((q) => q.section === "coding").length;
               return (
-                <Card className="p-4 sm:p-5 space-y-4">
+                <Card className="p-4 sm:p-5 space-y-4" data-tour="qf-launcher">
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div className="flex-1 min-w-0 space-y-1">
                       <label
@@ -572,9 +590,9 @@ export default function QualifierTestPage() {
                             isCurrent
                               ? "bg-[var(--accent)] text-white shadow-[1px_1px_0_var(--ink)]"
                               : att?.qualified
-                                ? "bg-[var(--mint)] text-[#111]"
+                                ? "bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7] border-[#12804a]/50"
                                 : att
-                                  ? "bg-[var(--yellow)]/50 text-[#111]"
+                                  ? "bg-[var(--paper-2)] text-[var(--ink)] border-[var(--ink)]"
                                   : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper-2)]"
                           }`}
                         >
@@ -689,11 +707,14 @@ export default function QualifierTestPage() {
                         </label>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div
+                        data-tour="qf-actions"
+                        className="flex flex-wrap items-center justify-between gap-2"
+                      >
                         {locked ? (
                           <Link
                             href="/pricing?upgrade=pro"
-                            className="btn press !h-10 !px-4 text-xs bg-[var(--yellow)] text-[#111] w-full sm:w-auto justify-center ml-auto"
+                            className="btn btn-primary press !h-10 !px-4 text-xs w-full sm:w-auto justify-center ml-auto"
                           >
                             <Lock className="h-3.5 w-3.5" />
                             Unlock Pro &rarr;
@@ -889,7 +910,7 @@ export default function QualifierTestPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Main Active Question Card */}
               <div className="lg:col-span-8 min-w-0">
-                <Card className="p-4 sm:p-5 space-y-4">
+                <Card className="p-4 sm:p-5 space-y-4" data-tour="qf-launcher">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Mark
@@ -1485,6 +1506,12 @@ export default function QualifierTestPage() {
           </div>
         );
       })()}
+      <LobbyWalkthrough
+        open={qfTourOpen}
+        steps={QUALIFIER_WALKTHROUGH_STEPS}
+        dialogLabel="Qualifier Test Walkthrough"
+        onClose={() => closeQfTour()}
+      />
     </AppShell>
   );
 }

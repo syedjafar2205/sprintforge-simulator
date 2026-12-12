@@ -1024,8 +1024,8 @@ export function AlgoCanvasEngine({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      {/* Left 7 Columns: Isometric Stage + Bottom Stepper Rail */}
-      <div className="lg:col-span-7 min-w-0 space-y-3">
+      {/* Left 7 Columns: Isometric Stage + Bottom Stepper Rail (sticky on desktop so left diagram stays alongside explanation) */}
+      <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[66px] lg:max-h-[calc(100dvh-76px)] lg:overflow-y-auto rl-sidebar-scroll">
         <div
           ref={stageWrapperRef}
           className={
@@ -1450,8 +1450,8 @@ export function AlgoCanvasEngine({
           />
 
           {cur.notice && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-bold leading-snug">
-              <span className="font-black uppercase tracking-wide text-[10px] mr-1.5">
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] text-[var(--ink)] px-3 py-2 text-xs font-bold leading-snug">
+              <span className="font-black uppercase tracking-wide text-[10px] text-[var(--accent)] mr-1.5">
                 Notice:
               </span>
               {cur.notice}
@@ -1525,7 +1525,7 @@ export function AlgoCanvasEngine({
                   onClick={() => onAlgoLangChange("java")}
                   className={`px-2 py-1 text-[10px] font-black transition-colors ${
                     effectiveLang === "java"
-                      ? "bg-[var(--yellow)] text-[#111]"
+                      ? "bg-[var(--accent)] text-white"
                       : "text-[var(--ink-2)] hover:bg-[var(--hover)]"
                   }`}
                 >
@@ -1536,7 +1536,7 @@ export function AlgoCanvasEngine({
                   onClick={() => onAlgoLangChange("python")}
                   className={`border-l-2 border-[var(--ink)] px-2 py-1 text-[10px] font-black transition-colors ${
                     effectiveLang === "python"
-                      ? "bg-[var(--yellow)] text-[#111]"
+                      ? "bg-[var(--accent)] text-white"
                       : "text-[var(--ink-2)] hover:bg-[var(--hover)]"
                   }`}
                 >

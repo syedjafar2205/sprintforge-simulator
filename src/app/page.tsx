@@ -60,7 +60,13 @@ function LobbyPageContent() {
   const [githubOAuthEnabled, setGithubOAuthEnabled] = useState(false);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
 
-  useScreenReady(authChecked, "Securing your RoleLoop session...");
+  const hasCachedSessionHint =
+    typeof window !== "undefined" &&
+    Boolean(
+      localStorage.getItem("roleloop_user") ||
+        localStorage.getItem("roleloop_institute")
+    );
+  useScreenReady(!hasCachedSessionHint || authChecked, "Securing your RoleLoop session...");
   const { triggerScreenLoad, setGateState } = useScreenTransition();
   const [authBusy, setAuthBusy] = useState<
     | null
@@ -404,6 +410,14 @@ function LobbyPageContent() {
       setAuthChecked(true);
       if (sessionParam === "expired") {
         setSessionExpiredNotice(true);
+        if (typeof window !== "undefined") {
+          const cleanUrl = new URL(window.location.href);
+          if (cleanUrl.searchParams.has("session")) {
+            cleanUrl.searchParams.delete("session");
+            const nextPath = `${cleanUrl.pathname}${cleanUrl.searchParams.toString() ? `?${cleanUrl.searchParams.toString()}` : ""}${cleanUrl.hash}`;
+            window.history.replaceState(window.history.state, "", nextPath || "/");
+          }
+        }
       }
       if (loginParam === "required") {
         setLoginRequiredNotice(true);
@@ -437,6 +451,10 @@ function LobbyPageContent() {
       if (params.get("session") === "expired") {
         setSessionExpiredNotice(true);
         setAuthModalOpen(true);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("session");
+        const nextPath = `${cleanUrl.pathname}${cleanUrl.searchParams.toString() ? `?${cleanUrl.searchParams.toString()}` : ""}${cleanUrl.hash}`;
+        window.history.replaceState(window.history.state, "", nextPath || "/");
       }
       if (params.get("mode") === "register") {
         setPortalMode("student");
@@ -1531,7 +1549,6 @@ function LobbyPageContent() {
 
             <Link
               href="/workspace"
-              prefetch={false}
               data-tour="tour-open-workspace"
               className="btn btn-primary press text-xs"
             >
@@ -1602,7 +1619,6 @@ function LobbyPageContent() {
               </div>
               <Link
                 href={nextStepCta.href}
-                prefetch={false}
                 className="btn btn-primary press !h-9 px-3.5 text-xs shrink-0 w-full sm:w-auto justify-center"
               >
                 {nextStepCta.cta}
@@ -1772,7 +1788,7 @@ function LobbyPageContent() {
               </div>
 
               {needsProjectSelection ? (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 p-3 space-y-2.5">
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
                       Step 1 · Select Live Project First
@@ -1799,7 +1815,7 @@ function LobbyPageContent() {
                         <Link
                           key={proj.num}
                           href="/pricing?upgrade=pro"
-                          className="w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-2 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)]/25 no-underline"
+                          className="w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-2 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--ink)] hover:border-[var(--accent)] no-underline"
                         >
                           <span className="truncate">{proj.name}</span>
                           <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
@@ -1827,7 +1843,7 @@ function LobbyPageContent() {
                   </div>
                 </div>
               ) : needsRoleSelection ? (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 p-3 space-y-2.5">
+                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
                       Step 2 · Pick Your Starting Role
@@ -1864,7 +1880,7 @@ function LobbyPageContent() {
               ) : (
                 <Link
                   href="/workspace"
-                  className="group block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/25 hover:bg-[var(--yellow)]/45 p-3 space-y-1.5 no-underline transition-all shadow-[var(--sh-sm)]"
+                  className="group block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] hover:border-[var(--accent)] p-3 space-y-1.5 no-underline transition-all shadow-[var(--sh-sm)]"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink)]">
@@ -1949,7 +1965,7 @@ function LobbyPageContent() {
 
               {startTab === "open" && (
                 <div id="daily-squad-rooms" data-tour="tour-daily-squad" className="space-y-3">
-                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)]/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Mark color="acid" className="!text-[10px]">
@@ -2115,7 +2131,7 @@ function LobbyPageContent() {
 
           {startTab === "create" && (
             lobbyProLocked ? (
-              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div>
                   <p className="font-extrabold text-sm text-[var(--ink)]">
                     Private Friend Squads require RoleLoop Pro (₹199/mo)

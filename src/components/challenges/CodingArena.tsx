@@ -157,6 +157,7 @@ export function CodingArena({
   const [searchQuery, setSearchQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("problem");
+  const [mobileSolvePane, setMobileSolvePane] = useState<"both" | "problem" | "code">("both");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [copiedSolve, setCopiedSolve] = useState(false);
   const [running, setRunning] = useState(false);
@@ -1169,9 +1170,34 @@ export function CodingArena({
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="space-y-3">
+          {/* Mobile quick focus switcher so phone students can read Problem or jump straight to Editor cleanly */}
+          <div className="grid grid-cols-3 gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 lg:hidden">
+            {(
+              [
+                { id: "both", label: "Split View" },
+                { id: "problem", label: "Read Problem" },
+                { id: "code", label: "Code & Run" },
+              ] as const
+            ).map((mPane) => (
+              <button
+                key={mPane.id}
+                type="button"
+                onClick={() => setMobileSolvePane(mPane.id)}
+                className={`h-8 rounded text-[11px] font-extrabold cursor-pointer ${
+                  mobileSolvePane === mPane.id
+                    ? "bg-[var(--ink)] text-[var(--surface)]"
+                    : "text-[var(--ink-2)]"
+                }`}
+              >
+                {mPane.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* LEFT: Problem & Explanation (stacked naturally on mobile) */}
-          <Card className="lg:col-span-5 p-4 space-y-3.5">
+          <Card className={`lg:col-span-5 p-4 space-y-3.5 ${mobileSolvePane === "code" ? "hidden lg:block" : "block"}`}>
             <div className="space-y-1">
               <span className="font-mono text-[10.5px] font-bold uppercase text-[var(--ink-3)]">
                 {activeQuestion.lang.toUpperCase()} · {activeQuestion.companyPattern}
@@ -1436,7 +1462,7 @@ export function CodingArena({
           </Card>
 
           {/* RIGHT: Code Editor, Run/Reset, and Clean Results */}
-          <div className="lg:col-span-7 space-y-3">
+          <div className={`lg:col-span-7 space-y-3 ${mobileSolvePane === "problem" ? "hidden lg:block" : "block"}`}>
             <Card className="p-3.5 sm:p-4 space-y-3">
               <CodeEditorBox
                 id="arena-code-editor"
@@ -1668,6 +1694,7 @@ export function CodingArena({
               </Card>
             )}
           </div>
+        </div>
         </div>
       )}
     </div>

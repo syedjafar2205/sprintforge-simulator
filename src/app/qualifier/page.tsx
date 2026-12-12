@@ -115,6 +115,7 @@ export default function QualifierTestPage() {
   const [oaSection, setOaSection] = useState<"aptitude" | "coding">("aptitude");
   const [oaSectionSecs, setOaSectionSecs] = useState(20 * 60);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [mcqTutorByQ, setMcqTutorByQ] = useState<
     Record<string, { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string; source?: string }>
   >({});
@@ -871,6 +872,20 @@ export default function QualifierTestPage() {
               </div>
             </div>
 
+            <div className="flex lg:hidden items-center justify-between gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setMobilePaletteOpen((prev) => !prev)}
+                className="!h-8 text-xs w-full justify-between"
+              >
+                <span>Question Map ({answeredTotal}/30 Done)</span>
+                <span className="font-mono text-[10px]">
+                  {mobilePaletteOpen ? "Hide Grid ▲" : "Jump to Q1–30 ▼"}
+                </span>
+              </Button>
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Main Active Question Card */}
               <div className="lg:col-span-8 min-w-0">
@@ -1017,7 +1032,7 @@ export default function QualifierTestPage() {
               </div>
 
               {/* Right Question Palette */}
-              <div className="lg:col-span-4 min-w-0">
+              <div className={`lg:col-span-4 min-w-0 ${mobilePaletteOpen ? "block" : "hidden lg:block"}`}>
                 <Card className="p-3.5 space-y-3">
                   <div className="flex items-center justify-between">
                     <Label>Question Palette (30)</Label>

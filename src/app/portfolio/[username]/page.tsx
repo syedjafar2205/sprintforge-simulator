@@ -117,7 +117,7 @@ export default async function PortfolioPage({
     <PortfolioShell username={username} isInstituteView={isInstituteView}>
       <div className="space-y-5">
         {/* Themed RoleLoop Verified Work Portfolio Header */}
-        <Card className="p-4 sm:p-5 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--yellow)]/16 shadow-[var(--sh)]">
+        <Card className="p-4 sm:p-5 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] shadow-[var(--sh)]">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <Mark color="blue">
@@ -166,6 +166,8 @@ export default async function PortfolioPage({
                   rolesCoveredCount={portfolio.rolesCoveredCount}
                   oaPassedCount={portfolio.oaPassedCount}
                   independentSolves={portfolio.interviewBankStats.independentSolves}
+                  completedProjectsCount={Math.max(0, portfolio.currentProjectNumber - 1)}
+                  completedSubtasksCount={portfolio.completedSubtasks.length}
                   atsScore={portfolio.atsScore.totalPoints}
                   verificationHash={portfolio.verificationHash}
                   resumeBullets={resumeBullets}

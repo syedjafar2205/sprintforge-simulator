@@ -2,6 +2,35 @@
 
 import React, { useMemo, useRef } from "react";
 
+export function insertEditorSnippet(
+  value: string,
+  start: number,
+  end: number,
+  snippet: string,
+  cursorOffset?: number
+): { nextValue: string; nextCursor: number } {
+  const safeStart = Math.max(0, Math.min(start, value.length));
+  const safeEnd = Math.max(safeStart, Math.min(end, value.length));
+  const nextValue = value.slice(0, safeStart) + snippet + value.slice(safeEnd);
+  const offset = typeof cursorOffset === "number" ? cursorOffset : snippet.length;
+  return {
+    nextValue,
+    nextCursor: safeStart + Math.max(0, Math.min(offset, snippet.length)),
+  };
+}
+
+const MOBILE_QUICK_KEYS: Array<{ label: string; snippet: string; offset?: number; aria: string }> = [
+  { label: "Tab", snippet: "  ", aria: "Insert 2-space indent" },
+  { label: "()", snippet: "()", offset: 1, aria: "Insert parentheses" },
+  { label: "{}", snippet: "{}", offset: 1, aria: "Insert curly braces" },
+  { label: "[]", snippet: "[]", offset: 1, aria: "Insert square brackets" },
+  { label: "\"\"", snippet: "\"\"", offset: 1, aria: "Insert quotes" },
+  { label: ":", snippet: ":", aria: "Insert colon" },
+  { label: ";", snippet: ";", aria: "Insert semicolon" },
+  { label: "=", snippet: "=", aria: "Insert equals sign" },
+  { label: "->", snippet: "->", aria: "Insert arrow" },
+];
+
 export interface CodeEditorBoxProps {
   id?: string;
   value: string;
@@ -89,45 +118,78 @@ export function CodeEditorBox({
     }
   }
 
+  function handleInsertQuickKey(snippet: string, offset?: number) {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? start;
+    const { nextValue, nextCursor } = insertEditorSnippet(value, start, end, snippet, offset);
+    onChange(nextValue);
+    requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  }
+
   return (
-    <div
-      className={`rl-code-box flex w-full bg-[#1E1E1E] text-[#D4D4D4] font-mono overflow-hidden ${className}`}
-    >
+    <div className={`rl-code-box flex flex-col w-full bg-[#1E1E1E] text-[#D4D4D4] font-mono overflow-hidden ${className}`}>
+      <div className="flex w-full min-w-0 flex-1">
+        <div
+          ref={gutterRef}
+          aria-hidden="true"
+          className="select-none shrink-0 bg-[#181818] text-[#6E7681] border-r border-[#333] py-3 px-2 text-right text-[11px] leading-6 overflow-hidden"
+          style={{ minWidth: "2.35rem" }}
+        >
+          {Array.from({ length: lineCount }, (_, idx) => (
+            <div key={idx}>{idx + 1}</div>
+          ))}
+        </div>
+        <textarea
+          id={id}
+          ref={textareaRef}
+          rows={rows}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onPaste={(e) => {
+            if (disablePaste) {
+              e.preventDefault();
+              onPasteBlocked?.();
+              return;
+            }
+            const text = e.clipboardData?.getData("text") ?? "";
+            if (text.length > 0 && onPasteChars) onPasteChars(text.length);
+          }}
+          onScroll={syncScroll}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          aria-label={ariaLabel}
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
+          wrap="soft"
+          className="rl-code-textarea w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-2.5 sm:px-3 text-sm sm:text-xs leading-6 font-mono whitespace-pre-wrap break-words overflow-y-auto overflow-x-hidden focus:outline-none resize-y"
+        />
+      </div>
+      {/* Mobile / Touch Quick Code Keys */}
       <div
-        ref={gutterRef}
-        aria-hidden="true"
-        className="select-none shrink-0 bg-[#181818] text-[#6E7681] border-r border-[#333] py-3 px-2 text-right text-[11px] leading-6 overflow-hidden"
-        style={{ minWidth: "2.35rem" }}
+        role="toolbar"
+        aria-label="Mobile quick code symbols"
+        className="flex md:hidden items-center gap-1.5 px-2 py-1.5 bg-[#181818] border-t border-[#333] overflow-x-auto"
       >
-        {Array.from({ length: lineCount }, (_, idx) => (
-          <div key={idx}>{idx + 1}</div>
+        {MOBILE_QUICK_KEYS.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            aria-label={item.aria}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => handleInsertQuickKey(item.snippet, item.offset)}
+            className="shrink-0 rounded border border-[#444] bg-[#252526] active:bg-[#37373d] px-2.5 py-1 text-xs font-bold text-[#E5E7EB] cursor-pointer"
+          >
+            {item.label}
+          </button>
         ))}
       </div>
-      <textarea
-        id={id}
-        ref={textareaRef}
-        rows={rows}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onPaste={(e) => {
-          if (disablePaste) {
-            e.preventDefault();
-            onPasteBlocked?.();
-            return;
-          }
-          const text = e.clipboardData?.getData("text") ?? "";
-          if (text.length > 0 && onPasteChars) onPasteChars(text.length);
-        }}
-        onScroll={syncScroll}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        aria-label={ariaLabel}
-        spellCheck={false}
-        autoCapitalize="none"
-        autoCorrect="off"
-        wrap="soft"
-        className="rl-code-textarea w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-2.5 sm:px-3 text-xs leading-6 font-mono whitespace-pre-wrap break-words overflow-y-auto overflow-x-hidden focus:outline-none resize-y"
-      />
     </div>
   );
 }

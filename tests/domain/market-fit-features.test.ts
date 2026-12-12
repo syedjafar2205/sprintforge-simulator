@@ -1,6 +1,12 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { POST as postToolsState, GET as getToolsState } from "../../src/app/api/tools/state/route";
+import { PortfolioActions } from "../../src/components/portfolio/PortfolioActions";
+import { insertEditorSnippet } from "../../src/components/roleloop/CodeEditorBox";
+import { shouldDisplayLoaderOverlay } from "../../src/components/roleloop/ScreenLoader";
+import { computeResumeA4Fit } from "../../src/domain/ats-resume";
 import { buildProofCardCaption, buildWhatsAppProofUrl } from "../../src/domain/proof-card-canvas";
 import { signSessionToken } from "../../src/domain/security";
 import {
@@ -133,5 +139,80 @@ describe("Spaced Repetition Queue, Proof Cards & Adaptive Onboarding", () => {
     expect(caption).toContain("www.roleloop.in/portfolio/priya_strict");
     const waUrl = buildWhatsAppProofUrl(caption);
     expect(waUrl.startsWith("https://wa.me/?text=")).toBe(true);
+  });
+
+  it("auto-fits ATS Resume onto a single A4 page when content grows or shrinks", () => {
+    const light = computeResumeA4Fit(640, 1020);
+    expect(light.densityMode).toBe("spacious");
+    expect(light.fitScale).toBe(1);
+    expect(light.sectionGapPx).toBeGreaterThan(11);
+
+    const balanced = computeResumeA4Fit(920, 1020);
+    expect(balanced.densityMode).toBe("balanced");
+    expect(balanced.fitScale).toBe(1);
+
+    const dense = computeResumeA4Fit(1450, 1020);
+    expect(dense.densityMode).toBe("compact");
+    expect(dense.fitScale).toBeLessThan(0.75);
+    expect(dense.fitScale).toBeGreaterThanOrEqual(0.56);
+    expect(Math.round(1450 * dense.fitScale)).toBeLessThanOrEqual(1020);
+  });
+
+  it("shows ScreenLoader strictly while condition is loading and hides immediately once ready", () => {
+    expect(
+      shouldDisplayLoaderOverlay({
+        pathChangedThisRender: false,
+        hasPendingGates: true,
+        navigatingHold: false,
+      })
+    ).toBe(true);
+    expect(
+      shouldDisplayLoaderOverlay({
+        pathChangedThisRender: true,
+        hasPendingGates: false,
+        navigatingHold: false,
+      })
+    ).toBe(true);
+    expect(
+      shouldDisplayLoaderOverlay({
+        pathChangedThisRender: false,
+        hasPendingGates: false,
+        navigatingHold: false,
+      })
+    ).toBe(false);
+  });
+
+  it("keeps Proof Card and Digital Certificate hidden before completing a task or project", () => {
+    const beforeHtml = renderToStaticMarkup(
+      React.createElement(PortfolioActions, {
+        username: "new_student",
+        studentName: "New Student",
+        completedProjectsCount: 0,
+        completedSubtasksCount: 0,
+        deliverables: [],
+        resumeBullets: ["Sample bullet"],
+      })
+    );
+    expect(beforeHtml).not.toContain("Proof Card (1200×630)");
+    expect(beforeHtml).not.toContain("Digital Certificate");
+
+    const afterHtml = renderToStaticMarkup(
+      React.createElement(PortfolioActions, {
+        username: "done_student",
+        studentName: "Done Student",
+        completedProjectsCount: 1,
+        completedSubtasksCount: 0,
+        deliverables: [{ day: 1, roleName: "Frontend", taskTitle: "Hero Grid" }],
+        resumeBullets: ["Shipped Project 1"],
+      })
+    );
+    expect(afterHtml).toContain("Proof Card (1200×630)");
+    expect(afterHtml).toContain("Digital Certificate");
+  });
+
+  it("inserts mobile quick code symbols cleanly between paired delimiters", () => {
+    const res = insertEditorSnippet("def solve", 9, 9, "()", 1);
+    expect(res.nextValue).toBe("def solve()");
+    expect(res.nextCursor).toBe(10);
   });
 });

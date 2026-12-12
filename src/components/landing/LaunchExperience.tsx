@@ -147,14 +147,6 @@ export function LaunchExperience({
   const [activeRolePillId, setActiveRolePillId] =
     useState<(typeof ROLE_CONTEXT_PILLS)[number]["id"]>("be");
   const navRef = useRef<HTMLDivElement>(null);
-  const inlineVideoRef = useRef<HTMLVideoElement | null>(null);
-
-  useEffect(() => {
-    const v = inlineVideoRef.current;
-    if (!v) return;
-    v.muted = true;
-    v.play().catch(() => {});
-  }, []);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -335,10 +327,7 @@ export function LaunchExperience({
                           onClick={item.action}
                           className="press w-full text-left flex items-start gap-3 rounded-[var(--r)] p-2.5 border border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors"
                         >
-                          <span
-                            className="h-9 w-9 rounded-[var(--r-sm)] border-2 border-[var(--ink)] flex items-center justify-center shrink-0 text-[#111]"
-                            style={{ backgroundColor: item.color }}
-                          >
+                          <span className="h-9 w-9 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-center shrink-0 text-[var(--ink)]">
                             <Icon className="h-4.5 w-4.5" />
                           </span>
                           <span className="min-w-0">
@@ -390,8 +379,8 @@ export function LaunchExperience({
                       onClick={() => setOpenMenu(null)}
                       className="press flex items-start gap-3 rounded-[var(--r)] border border-transparent hover:border-[var(--ink)] p-2.5 hover:bg-[var(--paper-2)] no-underline text-[var(--ink)] transition-colors"
                     >
-                      <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] flex items-center justify-center shrink-0">
-                        <Award className="h-4 w-4 text-[#111]" />
+                      <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-center shrink-0">
+                        <Award className="h-4 w-4 text-[var(--ink)]" />
                       </span>
                       <span>
                         <span className="block text-[13px] font-extrabold">
@@ -407,8 +396,8 @@ export function LaunchExperience({
                       onClick={() => setOpenMenu(null)}
                       className="press flex items-start gap-3 rounded-[var(--r)] border border-transparent hover:border-[var(--ink)] p-2.5 hover:bg-[var(--paper-2)] no-underline text-[var(--ink)] transition-colors"
                     >
-                      <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--blue)] flex items-center justify-center shrink-0">
-                        <Building2 className="h-4 w-4 text-[#111]" />
+                      <span className="h-8 w-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-center shrink-0">
+                        <Building2 className="h-4 w-4 text-[var(--ink)]" />
                       </span>
                       <span>
                         <span className="block text-[13px] font-extrabold">
@@ -557,7 +546,7 @@ export function LaunchExperience({
         {/* Session Notice Banner */}
         {sessionNotice && (
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold text-[#111] shadow-[var(--sh-sm)]">
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)]">
               <span>
                 {sessionNotice === "session_expired"
                   ? "Session Expired — You were logged out after 5 minutes of inactivity. Sign in again to continue."
@@ -672,27 +661,17 @@ export function LaunchExperience({
                     </button>
                   </div>
 
-                  {/* Clean Auto-Playing Preview (No native WebKit/Safari play or scrub controls) */}
+                  {/* Crisp Zero-Chrome Preview Poster (zero iOS/WebKit native play, 00:00, PiP, or scrub bars; tap anywhere for Full View player) */}
                   <button
                     type="button"
                     onClick={() => setDemoVideoOpen(true)}
                     aria-label="Preview Inside RoleLoop walkthrough in Full View"
-                    className="relative bg-[#141413] w-full flex items-center justify-center cursor-pointer border-0 p-0 appearance-none block focus:outline-none"
+                    className="relative bg-[#141413] w-full flex items-center justify-center cursor-pointer border-0 p-0 appearance-none block focus:outline-none overflow-hidden"
                   >
-                    <video
-                      ref={inlineVideoRef}
-                      src="/demo-walkthrough.mp4"
-                      poster="/demo-poster.jpg"
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      preload="auto"
-                      disablePictureInPicture
-                      disableRemotePlayback
-                      controlsList="nodownload noplaybackrate noremoteplayback"
-                      className="rl-inline-preview-video pointer-events-none w-full aspect-video max-h-[62dvh] sm:max-h-[68dvh] object-contain block bg-[#141413]"
-                      aria-label="Inside RoleLoop Live Walkthrough"
+                    <img
+                      src="/demo-poster.jpg"
+                      alt="Inside RoleLoop Live Walkthrough Preview"
+                      className="w-full aspect-video max-h-[62dvh] sm:max-h-[68dvh] object-contain block bg-[#141413]"
                     />
                   </button>
 
@@ -1040,7 +1019,7 @@ export function LaunchExperience({
               <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-5 sm:p-6 shadow-[var(--sh-lg)] flex flex-col justify-between gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--lavender)] text-[#111]">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] text-[var(--ink)]">
                       <FileText className="h-4 w-4" />
                     </span>
                     <div>
@@ -1121,7 +1100,7 @@ export function LaunchExperience({
               <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-5 sm:p-6 shadow-[var(--sh-lg)] flex flex-col justify-between gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] text-[var(--ink)]">
                       <Award className="h-4 w-4" />
                     </span>
                     <div>
@@ -1237,10 +1216,7 @@ export function LaunchExperience({
                     key={feat.title}
                     className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-2"
                   >
-                    <span
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-[#111]"
-                      style={{ backgroundColor: feat.bg }}
-                    >
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] text-[var(--ink)]">
                       <Icon className="h-4 w-4" />
                     </span>
                     <h3 className="text-sm font-extrabold text-[var(--ink)]">{feat.title}</h3>
@@ -1255,15 +1231,15 @@ export function LaunchExperience({
         {/* Bottom Callout CTA Band */}
         <section className="bg-[var(--canvas)] py-12 sm:py-16">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="rl-reveal rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6 text-[#111]">
+            <div className="rl-reveal rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6 text-[var(--ink)]">
               <div className="space-y-2 max-w-2xl">
-                <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#2b2a27]">
+                <Mark color="yellow" className="!text-[10.5px]">
                   5-Day Free Starter · Instant Campus Codes
-                </span>
-                <h2 className="display text-2xl sm:text-4xl text-[#111]">
+                </Mark>
+                <h2 className="display text-2xl sm:text-4xl text-[var(--ink)]">
                   Ready to build verified engineering proof?
                 </h2>
-                <p className="text-sm font-medium text-[#2b2a27]">
+                <p className="text-sm font-medium text-[var(--ink-2)]">
                   Sign up in 10 seconds with Google or Email OTP—or launch a free 50-student campus batch audit.
                 </p>
               </div>

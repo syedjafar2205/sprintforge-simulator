@@ -30,6 +30,8 @@ export function PortfolioActions({
   rolesCoveredCount,
   oaPassedCount,
   independentSolves,
+  completedProjectsCount,
+  completedSubtasksCount,
   atsScore,
   verificationHash,
   resumeBullets,
@@ -44,6 +46,8 @@ export function PortfolioActions({
   rolesCoveredCount?: number;
   oaPassedCount?: number;
   independentSolves?: number;
+  completedProjectsCount?: number;
+  completedSubtasksCount?: number;
   atsScore?: number;
   verificationHash?: string;
   resumeBullets: string[];
@@ -98,6 +102,10 @@ export function PortfolioActions({
     verificationHash,
   };
   const whatsAppHref = buildWhatsAppProofUrl(buildProofCardCaption(proofCardInput));
+  const hasCompletedTaskOrProject =
+    (deliverables?.length ?? 0) > 0 ||
+    (completedSubtasksCount ?? 0) > 0 ||
+    (completedProjectsCount ?? 0) > 0;
 
   return (
     <div data-tour="pf-actions" className="flex flex-wrap gap-2 print:hidden">
@@ -113,30 +121,36 @@ export function PortfolioActions({
         <FileText className="h-3.5 w-3.5" />
         ATS Resume Studio (PDF)
       </Button>
-      <Button size="sm" onClick={() => setCertOpen(true)}>
-        <Award className="h-3.5 w-3.5" />
-        Digital Certificate
-      </Button>
+      {hasCompletedTaskOrProject && (
+        <Button size="sm" onClick={() => setCertOpen(true)}>
+          <Award className="h-3.5 w-3.5" />
+          Digital Certificate
+        </Button>
+      )}
       <Button size="sm" onClick={handleCopyShareUrl}>
         {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
         {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
       </Button>
-      <Button
-        size="sm"
-        onClick={() => downloadShareableProofCardPng(proofCardInput)}
-      >
-        <Download className="h-3.5 w-3.5" />
-        Proof Card (1200×630)
-      </Button>
-      <a
-        href={whatsAppHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="btn press !h-8 !px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
-      >
-        <Share2 className="h-3.5 w-3.5" />
-        WhatsApp
-      </a>
+      {hasCompletedTaskOrProject && (
+        <>
+          <Button
+            size="sm"
+            onClick={() => downloadShareableProofCardPng(proofCardInput)}
+          >
+            <Download className="h-3.5 w-3.5" />
+            Proof Card (1200×630)
+          </Button>
+          <a
+            href={whatsAppHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn press !h-8 !px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            WhatsApp
+          </a>
+        </>
+      )}
       <a
         href={linkedInHref}
         target="_blank"

@@ -175,6 +175,22 @@ export function VisualStudioShell({
     if (typeof window === "undefined") return false;
     return Boolean(localStorage.getItem("roleloop_user"));
   });
+  const [showZeroGuide, setShowZeroGuide] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const dismissed = localStorage.getItem("roleloop_zero_guide_dismissed") === "1";
+      if (dismissed) return;
+      const rawUser = localStorage.getItem("roleloop_user");
+      const u = rawUser ? (JSON.parse(rawUser) as User) : null;
+      if (u?.skillLevel === "zero" || completedIds.length === 0) {
+        setShowZeroGuide(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [completedIds.length]);
 
   const completedIdsRef = useRef<string[]>([]);
   const postedInFlightRef = useRef<Set<string>>(new Set());
@@ -854,8 +870,96 @@ export function VisualStudioShell({
               <span className="hidden min-[400px]:inline">Practice Coding</span>
               <span className="min-[400px]:hidden">Code</span>
             </Link>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                const next = !showZeroGuide;
+                setShowZeroGuide(next);
+                try {
+                  if (!next) localStorage.setItem("roleloop_zero_guide_dismissed", "1");
+                  else localStorage.removeItem("roleloop_zero_guide_dismissed");
+                } catch {}
+              }}
+              className="!h-9 !px-2.5 text-xs whitespace-nowrap"
+            >
+              {showZeroGuide ? "Hide Zero-Basics" : "Zero-Experience Guide"}
+            </Button>
           </div>
         </div>
+
+        {/* First-Principles Starter Guide for Zero-Knowledge Beginners */}
+        {showZeroGuide && (
+          <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Mark color="yellow">New to Coding? Start Here</Mark>
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
+                  No coding or tech background needed — understand the 4 building blocks in 2 minutes:
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowZeroGuide(false);
+                  try {
+                    localStorage.setItem("roleloop_zero_guide_dismissed", "1");
+                  } catch {}
+                }}
+                aria-label="Hide Zero-Experience Guide"
+                className="text-xs font-bold text-[var(--ink-3)] hover:text-[var(--ink)] underline cursor-pointer"
+              >
+                Got it, Hide
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+                <p className="font-extrabold text-[var(--ink)]">1. What is Code?</p>
+                <p className="text-[11px] text-[var(--ink-2)] leading-snug">
+                  Exact step-by-step instructions (like a cooking recipe) turning an Input into an Output.
+                </p>
+              </div>
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+                <p className="font-extrabold text-[var(--ink)]">2. What is SQL / Data?</p>
+                <p className="text-[11px] text-[var(--ink-2)] leading-snug">
+                  Think of an Excel sheet: rows are items/users, columns are price/name. SQL searches and filters rows cleanly.
+                </p>
+              </div>
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+                <p className="font-extrabold text-[var(--ink)]">3. Screen + Server + DB</p>
+                <p className="text-[11px] text-[var(--ink-2)] leading-snug">
+                  You tap a button on screen &rarr; API sends a safe request &rarr; Database saves or checks the item.
+                </p>
+              </div>
+              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 flex flex-col justify-between gap-2">
+                <div>
+                  <p className="font-extrabold text-[var(--ink)]">4. Try Your First Line</p>
+                  <p className="text-[11px] text-[var(--ink-2)] leading-snug">
+                    Run your very first Python print in 1 tap on your phone or PC right now.
+                  </p>
+                </div>
+                <Link
+                  href="/playground?lang=python&from=learn"
+                  onClick={() => {
+                    try {
+                      window.sessionStorage.setItem(
+                        "roleloop_pg_handoff",
+                        JSON.stringify({
+                          lang: "python",
+                          title: "Your First Line of Code (Zero-Experience Starter)",
+                          code: 'name = "Future Engineer"\nprint("Hello", name, "- you just ran real Python!")',
+                        })
+                      );
+                    } catch {}
+                  }}
+                  className="btn btn-primary press !h-7 !px-2 text-[11px] justify-center"
+                >
+                  Run 1st Line Free →
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Tier 2: Muted Sub-Heading Selection & Lesson Stepper Bar */}
         <div

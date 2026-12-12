@@ -656,3 +656,30 @@ export function sanitizeResumeLinksText(raw: string): string {
     .replace(/[<>]/g, "")
     .slice(0, 220);
 }
+
+export const A4_PRINT_TARGET_HEIGHT_PX = 1020;
+
+export function computeResumeA4Fit(
+  naturalContentHeightPx: number,
+  targetHeightPx: number = A4_PRINT_TARGET_HEIGHT_PX
+): {
+  fitScale: number;
+  densityMode: "spacious" | "balanced" | "compact";
+  sectionGapPx: number;
+} {
+  if (!Number.isFinite(naturalContentHeightPx) || naturalContentHeightPx <= 0) {
+    return { fitScale: 1, densityMode: "balanced", sectionGapPx: 11 };
+  }
+  if (naturalContentHeightPx <= targetHeightPx * 0.78) {
+    return { fitScale: 1, densityMode: "spacious", sectionGapPx: 15 };
+  }
+  if (naturalContentHeightPx <= targetHeightPx) {
+    return { fitScale: 1, densityMode: "balanced", sectionGapPx: 11 };
+  }
+  const rawScale = targetHeightPx / naturalContentHeightPx;
+  return {
+    fitScale: Math.max(0.56, Math.min(1, Number(rawScale.toFixed(3)))),
+    densityMode: "compact",
+    sectionGapPx: 8,
+  };
+}

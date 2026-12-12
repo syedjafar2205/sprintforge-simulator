@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowDown,
@@ -32,6 +32,7 @@ import {
   ATS_SECTION_LABELS,
   analyzeResumeAgainstJd,
   buildDefaultAtsResumeData,
+  computeResumeA4Fit,
   evaluateAtsResumeScore,
   sanitizeResumeLinksText,
   type AtsIconStyle,
@@ -91,6 +92,12 @@ export function AtsResumeStudioModal({
   const [jdInput, setJdInput] = useState("");
   const [selectedPresetId, setSelectedPresetId] = useState("");
   const [improvingItemId, setImprovingItemId] = useState<string | null>(null);
+  const sheetInnerRef = useRef<HTMLDivElement | null>(null);
+  const [a4Fit, setA4Fit] = useState<{
+    fitScale: number;
+    densityMode: "spacious" | "balanced" | "compact";
+    sectionGapPx: number;
+  }>({ fitScale: 1, densityMode: "balanced", sectionGapPx: 11 });
 
   const jdAnalysis = useMemo(
     () => (jdInput.trim() ? analyzeResumeAgainstJd(data, jdInput) : null),
@@ -101,6 +108,28 @@ export function AtsResumeStudioModal({
     () => evaluateAtsResumeScore(data, jdInput),
     [data, jdInput]
   );
+
+  // Auto-fit entire resume dynamically onto 1 single A4 page when sections/bullets are added or removed
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = sheetInnerRef.current;
+    if (!el) return;
+    const prevZoom = el.style.zoom;
+    el.style.zoom = "1";
+    const measuredHeight = el.scrollHeight;
+    const computed = computeResumeA4Fit(measuredHeight);
+    el.style.zoom = String(computed.fitScale);
+    setA4Fit((prev) =>
+      prev.fitScale === computed.fitScale &&
+      prev.densityMode === computed.densityMode &&
+      prev.sectionGapPx === computed.sectionGapPx
+        ? prev
+        : computed
+    );
+    return () => {
+      if (el) el.style.zoom = prevZoom;
+    };
+  }, [open, data, mobilePane]);
 
   useEffect(() => {
     if (!open || typeof window === "undefined") return;
@@ -673,7 +702,7 @@ export function AtsResumeStudioModal({
         </div>
 
         {/* Single-Screen Split Pane: Scrollable Left Editor | Full A4 Single-Page Preview */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+        <div className="rl-ats-resume-grid grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
           {/* Left Editor Panel */}
           <div
             className={`print:hidden lg:col-span-5 lg:max-h-[calc(100dvh-145px)] lg:overflow-y-auto rl-sidebar-scroll rounded-[var(--r-lg)] border-2 border-[#181816] bg-[var(--surface)] p-3.5 shadow-xl space-y-3 text-xs ${
@@ -1291,16 +1320,21 @@ export function AtsResumeStudioModal({
 
           {/* Right Single-Screen True A4 Sheet Preview */}
           <div
-            className={`lg:col-span-7 lg:max-h-[calc(100dvh-145px)] lg:overflow-y-auto rl-sidebar-scroll ${
+            className={`lg:col-span-7 lg:max-h-[calc(100dvh-145px)] lg:overflow-y-auto rl-sidebar-scroll print:!max-h-none print:!overflow-visible ${
               mobilePane === "preview" ? "block" : "hidden lg:block"
             }`}
           >
             <div
-              className="rl-ats-resume-sheet w-full max-w-[740px] min-h-[920px] print:min-h-0 mx-auto rounded-[var(--r-lg)] border-2 border-[#181816] bg-white text-[#111111] px-6 py-5 sm:px-9 sm:py-7 shadow-2xl space-y-2.5"
+              className="rl-ats-resume-sheet w-full max-w-[740px] min-h-[1046px] print:min-h-0 mx-auto rounded-[var(--r-lg)] border-2 border-[#181816] bg-white text-[#111111] px-6 py-5 sm:px-8 sm:py-6 shadow-2xl overflow-hidden print:overflow-visible"
               style={{ fontFamily: sheetFontFamily }}
             >
+              <div
+                ref={sheetInnerRef}
+                className="rl-ats-resume-inner w-full"
+                style={{ zoom: a4Fit.fitScale }}
+              >
               {/* Centered Header + Tagline + Selectable Contact Icons */}
-              <header className="text-center space-y-1 pb-1">
+              <header className="text-center space-y-1 pb-1.5">
                 <h2 className="text-[22px] sm:text-[25px] font-bold tracking-tight text-[#111111] break-words leading-tight">
                   {data.fullName || "Your Full Name"}
                 </h2>
@@ -1391,8 +1425,12 @@ export function AtsResumeStudioModal({
               </header>
 
               {/* Resume Body Sections */}
-              <div className="space-y-2.5">
+              <div
+                className="flex flex-col"
+                style={{ rowGap: `${a4Fit.sectionGapPx}px` }}
+              >
                 {data.sectionOrder.map((key) => renderSheetSection(key))}
+              </div>
               </div>
             </div>
           </div>

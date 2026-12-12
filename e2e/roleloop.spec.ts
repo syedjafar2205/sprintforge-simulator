@@ -40,9 +40,9 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).toContainText("Zero coding experience needed for Day 1");
   await expect(page.locator("body")).toContainText("Inside RoleLoop");
   await expect(page.locator("body")).not.toContainText(/Anti-Paste Guard|Anti-paste verified/i);
-  const heroVideo = page.locator('#showcase video[src="/demo-walkthrough.mp4"]');
-  await expect(heroVideo).toBeVisible();
-  await expect(heroVideo).not.toHaveAttribute("controls");
+  const heroPoster = page.locator('#showcase img[src="/demo-poster.jpg"]');
+  await expect(heroPoster).toBeVisible();
+  await expect(page.locator("#showcase video")).toHaveCount(0);
   await page.getByRole("button", { name: /Open full-screen walkthrough video/i }).click();
   const demoDialog = page.getByRole("dialog", { name: /Inside RoleLoop Full-Screen Product Tour/i });
   await expect(demoDialog).toBeVisible();
@@ -79,7 +79,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     );
     expect(landingOverflow).toBe(false);
     const hBox = await heroHeading.boundingBox();
-    const vBox = await heroVideo.boundingBox();
+    const vBox = await heroPoster.boundingBox();
     expect(hBox).not.toBeNull();
     expect(vBox).not.toBeNull();
     expect(vBox!.y).toBeLessThan(hBox!.y);
@@ -156,6 +156,14 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   });
   await page.goto("/");
   await page.waitForTimeout(300);
+  await expect(page.locator("body")).not.toContainText(/Session Expired/i);
+
+  // Visiting /?session=expired cleans URL back to / so browser refresh lands on clean root URL
+  await page.goto("/?session=expired");
+  await expect(page.locator("body")).toContainText(/Session Expired/i);
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("body")).not.toContainText(/Session Expired/i);
 
   // Protected /flow route must reject unauthenticated access cleanly
@@ -724,6 +732,17 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
     }
   }
   await page.setViewportSize({ width: 360, height: 800 });
+  // Mobile 360px interactive verification for Learning (Zero-Experience Guide), Coding (Quick Keys Toolbar), & Exam (Question Map)
+  await page.goto("/learn");
+  await expect(page.locator("body")).toContainText(/New to Coding\? Start Here|Zero-Experience Guide/i);
+  await page.goto("/challenges");
+  await page.locator('button:has-text("Easy"):has-text("Solve")').first().click();
+  await expect(page.getByRole("button", { name: /Code & Run/i })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: /Mobile quick code symbols/i })).toBeVisible();
+  await page.goto("/qualifier");
+  await page.getByRole("button", { name: /Start Strict OA Mode|Retake in Strict OA Mode|Start Qualifier Test|Retake Test/i }).first().click();
+  await expect(page.getByRole("button", { name: /Question Map/i })).toBeVisible();
+
   await page.goto("/");
   // 360px Mobile AI Help popup fits strictly inside viewport without overlapping or overflowing
   const mobileAskBtn = page.getByRole("button", { name: /Ask RoleLoop Help Guide/i });

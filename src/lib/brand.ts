@@ -14,6 +14,11 @@ export const ROLELOOP_SOCIAL_LINKS = [
     label: "Instagram",
     href: "https://www.instagram.com/roleloop.in/",
   },
+  {
+    id: "youtube",
+    label: "YouTube",
+    href: "https://www.youtube.com/@RoleLoop",
+  },
 ] as const;
 
 export function buildRoleLoopOrganizationGraph(

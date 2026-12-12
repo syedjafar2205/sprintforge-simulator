@@ -20,6 +20,7 @@ const FACT_SHEET = [
   { label: "Learning & Prep", value: "454 Visual Lessons · 360 Coding Arena Qs · 40 Timed Exams · 10 Qualifier Mocks" },
   { label: "Official LinkedIn", value: "https://www.linkedin.com/company/roleloop" },
   { label: "Official Instagram", value: "https://www.instagram.com/roleloop.in/" },
+  { label: "Official YouTube", value: "https://www.youtube.com/@RoleLoop" },
   { label: "Media Contact", value: "support@roleloop.in" },
 ];
 

@@ -43,6 +43,7 @@ describe("Public SEO Curriculum & Showcase Pages", () => {
     expect(org.sameAs).toEqual([
       "https://www.linkedin.com/company/roleloop",
       "https://www.instagram.com/roleloop.in/",
+      "https://www.youtube.com/@RoleLoop",
     ]);
     expect(ROLELOOP_SOCIAL_LINKS.map((s) => s.href)).toEqual(org.sameAs);
     expect(app).toBeDefined();

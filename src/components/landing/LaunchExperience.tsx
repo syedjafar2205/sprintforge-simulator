@@ -20,7 +20,9 @@ import {
   Maximize2,
   Menu,
   Mic,
+  Pause,
   Play,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -29,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { RoleLoopBrand, RoleLoopLogo } from "../roleloop/RoleLoopLogo";
+import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
 import { Button, Label, Mark, ThemeToggle } from "../roleloop/ui";
 
 export interface OpenAuthModalOptions {
@@ -142,11 +145,68 @@ export function LaunchExperience({
   const [openMenu, setOpenMenu] = useState<"platform" | "resources" | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [demoVideoOpen, setDemoVideoOpen] = useState(false);
+  const [heroControlsVisible, setHeroControlsVisible] = useState(false);
+  const [heroVideoPlaying, setHeroVideoPlaying] = useState(true);
+  const heroVideoRef = useRef<HTMLVideoElement>(null);
   const [activeTrackId, setActiveTrackId] =
     useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
   const [activeRolePillId, setActiveRolePillId] =
     useState<(typeof ROLE_CONTEXT_PILLS)[number]["id"]>("be");
   const navRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    vid.muted = true;
+    const playRes = vid.play();
+    if (playRes && typeof playRes.catch === "function") {
+      playRes.catch(() => {
+        setHeroVideoPlaying(false);
+      });
+    }
+  }, []);
+
+  function handleHeroVideoClick() {
+    setHeroControlsVisible(true);
+    const vid = heroVideoRef.current;
+    if (vid && vid.paused) {
+      const p = vid.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {});
+      }
+      setHeroVideoPlaying(true);
+    }
+  }
+
+  function handleToggleHeroPlay(e: React.MouseEvent) {
+    e.stopPropagation();
+    setHeroControlsVisible(true);
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      const p = vid.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {});
+      }
+      setHeroVideoPlaying(true);
+    } else {
+      vid.pause();
+      setHeroVideoPlaying(false);
+    }
+  }
+
+  function handleRestartHeroVideo(e: React.MouseEvent) {
+    e.stopPropagation();
+    setHeroControlsVisible(true);
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    vid.currentTime = 0;
+    const p = vid.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => {});
+    }
+    setHeroVideoPlaying(true);
+  }
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -661,19 +721,58 @@ export function LaunchExperience({
                     </button>
                   </div>
 
-                  {/* Crisp Zero-Chrome Preview Poster (zero iOS/WebKit native play, 00:00, PiP, or scrub bars; tap anywhere for Full View player) */}
-                  <button
-                    type="button"
-                    onClick={() => setDemoVideoOpen(true)}
-                    aria-label="Preview Inside RoleLoop walkthrough in Full View"
-                    className="relative bg-[#141413] w-full flex items-center justify-center cursor-pointer border-0 p-0 appearance-none block focus:outline-none overflow-hidden"
+                  {/* Auto-playing muted hero walkthrough video: zero controls on initial launch; click/tap reveals sticky bottom-left controls (never centered on mobile) */}
+                  <div
+                    onClick={handleHeroVideoClick}
+                    className="relative bg-[#141413] w-full flex items-center justify-center cursor-pointer overflow-hidden select-none"
                   >
-                    <img
-                      src="/demo-poster.jpg"
-                      alt="Inside RoleLoop Live Walkthrough Preview"
-                      className="w-full aspect-video max-h-[62dvh] sm:max-h-[68dvh] object-contain block bg-[#141413]"
+                    <video
+                      ref={heroVideoRef}
+                      src="/demo-walkthrough.mp4"
+                      poster="/demo-poster.jpg"
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="auto"
+                      disablePictureInPicture
+                      aria-label="Inside RoleLoop Live Walkthrough"
+                      onPlay={() => setHeroVideoPlaying(true)}
+                      onPause={() => setHeroVideoPlaying(false)}
+                      className="rl-hero-inline-video w-full aspect-video max-h-[62dvh] sm:max-h-[68dvh] object-contain block bg-[#141413]"
                     />
-                  </button>
+                    {heroControlsVisible && (
+                      <div
+                        role="group"
+                        aria-label="Hero walkthrough video controls"
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute bottom-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--paper)]/95 backdrop-blur-sm px-2 py-1 shadow-[var(--sh-sm)]"
+                      >
+                        <button
+                          type="button"
+                          onClick={handleToggleHeroPlay}
+                          aria-label={heroVideoPlaying ? "Pause walkthrough video" : "Play walkthrough video"}
+                          className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-extrabold text-white cursor-pointer hover:opacity-95"
+                        >
+                          {heroVideoPlaying ? (
+                            <Pause className="h-3 w-3 shrink-0" />
+                          ) : (
+                            <Play className="h-3 w-3 shrink-0" />
+                          )}
+                          <span>{heroVideoPlaying ? "Pause" : "Play"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleRestartHeroVideo}
+                          aria-label="Restart walkthrough video"
+                          title="Restart video"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--yellow)] cursor-pointer"
+                        >
+                          <RotateCcw className="h-3 w-3 shrink-0" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
                   <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--ink)]">
                     <span className="leading-snug">
@@ -1276,12 +1375,15 @@ export function LaunchExperience({
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-sm">
                 The simulated software engineering workspace for students and colleges. Master 14 roles across 100 core projects, 25 AI Live Labs, 360 Coding Arena problems &amp; 40 AI lessons with verified proof.
               </p>
-              <a
-                href="mailto:support@roleloop.in"
-                className="inline-block text-xs sm:text-sm font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)]"
-              >
-                support@roleloop.in
-              </a>
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href="mailto:support@roleloop.in"
+                  className="inline-block text-xs sm:text-sm font-extrabold text-[var(--ink)] underline hover:text-[var(--accent)]"
+                >
+                  support@roleloop.in
+                </a>
+                <RoleLoopSocialLinks />
+              </div>
             </div>
 
             <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-6 text-xs sm:text-[13px]">

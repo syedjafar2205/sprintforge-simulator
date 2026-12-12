@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { middleware } from "../../src/middleware";
 import sitemap from "../../src/app/sitemap";
 import robots from "../../src/app/robots";
+import { buildRoleLoopOrganizationGraph, ROLELOOP_SOCIAL_LINKS } from "../../src/lib/brand";
 import { VISUAL_TRACK_CATALOG } from "../../src/domain/visual-syllabus/catalog";
 
 describe("Public SEO Curriculum & Showcase Pages", () => {
@@ -26,6 +27,26 @@ describe("Public SEO Curriculum & Showcase Pages", () => {
     expect(allow).toContain("/projects");
     expect(allow).toContain("/ai-projects");
     expect(allow).toContain("/mock-tests");
+    expect(allow).toContain("/about");
+    expect(allow).toContain("/press");
+    expect(allow).toContain("/pricing");
+  });
+
+  it("emits RoleLoop Organization & SoftwareApplication schema with official social sameAs links", () => {
+    const graph = buildRoleLoopOrganizationGraph("https://www.roleloop.in");
+    const org = graph["@graph"].find((n) => n["@type"] === "Organization") as Record<string, unknown>;
+    const app = graph["@graph"].find((n) => n["@type"] === "SoftwareApplication") as Record<string, unknown>;
+
+    expect(org).toBeDefined();
+    expect(org.name).toBe("RoleLoop");
+    expect(org.url).toBe("https://www.roleloop.in/");
+    expect(org.sameAs).toEqual([
+      "https://www.linkedin.com/company/roleloop",
+      "https://www.instagram.com/roleloop.in/",
+    ]);
+    expect(ROLELOOP_SOCIAL_LINKS.map((s) => s.href)).toEqual(org.sameAs);
+    expect(app).toBeDefined();
+    expect(app.name).toBe("RoleLoop");
   });
 
   it("allows Googlebot/unauthenticated traffic onto read-only SEO routes while keeping app routes locked", async () => {

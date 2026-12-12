@@ -52,10 +52,10 @@ export default function AboutPage() {
             Stop studying software like a spectator. Start shipping like an engineering squad.
           </h1>
           <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            Millions of computer science students graduate knowing syntax, yet freeze on Day 1 at their
+            Millions of students graduate knowing syntax, yet freeze on Day 1 at their
             first engineering job—because college syllabi rarely teach ticket triage, pull-request reviews,
-            database concurrency bugs, QA edge testing, or production deployments. RoleLoop exists to close
-            that exact gap.
+            database concurrency bugs, QA edge testing, or production deployments. RoleLoop (roleloop.in)
+            exists to close that exact gap.
           </p>
         </section>
 

@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
+import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
 import { ThemeToggle } from "../roleloop/ui";
 
 const NAV_LINKS = [
@@ -114,6 +115,7 @@ export function PublicPageChrome({
               <p className="font-mono text-[11px] font-bold text-[var(--ink-3)]">
                 roleloop.in &middot; support@roleloop.in
               </p>
+              <RoleLoopSocialLinks />
             </div>
 
             <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-6 text-xs">

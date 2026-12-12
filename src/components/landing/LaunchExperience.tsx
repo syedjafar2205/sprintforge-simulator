@@ -571,41 +571,41 @@ export function LaunchExperience({
           </div>
         )}
 
-        {/* Section 1: Wide Edge-to-Edge Split Hero + Live Walkthrough Video First on Mobile */}
+        {/* Section 1: Wide Edge-to-Edge Split Hero (Headline First on Mobile, Clean Live Video Preview) */}
         <section className="relative border-b-2 border-[var(--ink)] bg-[var(--paper)]">
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-10 lg:pt-12 pb-8 sm:pb-14 lg:pb-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 items-center">
-              {/* Editorial Pitch & CTAs (Second on Mobile/Tablet so Video shows first, Left on Desktop) */}
-              <div className="lg:col-span-5 order-2 lg:order-1 space-y-4 sm:space-y-5 text-left">
-                <div className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3.5 py-1.5 font-mono text-[11px] font-black uppercase tracking-wider text-[#111] shadow-[var(--sh-sm)]">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3.5 sm:pt-10 lg:pt-12 pb-6 sm:pb-14 lg:pb-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 lg:gap-10 items-center">
+              {/* Editorial Pitch & CTAs (First on Mobile & Left on Desktop) */}
+              <div className="lg:col-span-5 space-y-3 sm:space-y-5 text-left">
+                <div className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider text-[#111] shadow-[var(--sh-sm)]">
                   <Sparkles className="h-3.5 w-3.5" />
                   Simulated Engineering Workplace · 14 Roles
                 </div>
 
-                <h1 className="display text-4xl sm:text-5xl lg:text-[56px] leading-[1.04] tracking-tight text-[var(--ink)]">
+                <h1 className="display text-[30px] sm:text-5xl lg:text-[56px] leading-[1.06] tracking-tight text-[var(--ink)]">
                   Real Company Workflow.
-                  <span className="block text-[var(--ink-3)] mt-1.5">
+                  <span className="block text-[var(--ink-3)] mt-1 sm:mt-1.5">
                     Zero Toy Clones.
                   </span>
                 </h1>
 
-                <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-xl">
+                <p className="text-[13px] sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-xl">
                   Pick your live project and role after a guided walkthrough, learn visually first, and ship real code inside 14-slot squads—with pull requests, SQL sandboxes, automated audits, and verified portfolio proof.
                 </p>
 
-                <p className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-1.5 text-xs sm:text-[13px] font-extrabold text-[var(--ink)]">
+                <p className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 sm:px-3 py-1.5 text-[11.5px] sm:text-[13px] font-extrabold text-[var(--ink)]">
                   <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                   Zero coding experience needed for Day 1 — Track 1 (57 SQL lessons) &amp; Project 1 Day 1–5 are free.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-0.5 sm:pt-1">
                   <Button
                     type="button"
                     variant="accent"
                     accentColor="blue"
                     size="lg"
                     onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                    className="!h-12 px-6 text-sm sm:text-base"
+                    className="!h-11 sm:!h-12 px-5 sm:px-6 text-sm sm:text-base"
                   >
                     Get Started
                     <ArrowRight className="h-4 w-4" />
@@ -615,14 +615,14 @@ export function LaunchExperience({
                     type="button"
                     size="lg"
                     onClick={() => onOpenAuth({ portal: "institute", instituteTab: "login" })}
-                    className="!h-12 px-5 text-sm"
+                    className="!h-11 sm:!h-12 px-4 sm:px-5 text-sm"
                   >
                     <Building2 className="h-4 w-4" />
                     Institute Portal
                   </Button>
                 </div>
 
-                <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold text-[var(--ink-2)]">
+                <div className="pt-1 sm:pt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11.5px] sm:text-xs font-bold text-[var(--ink-2)]">
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
                     Runs in browser on 4GB lab PCs
@@ -634,11 +634,11 @@ export function LaunchExperience({
                 </div>
               </div>
 
-              {/* Main Product Walkthrough Video Showcase (First on Mobile/Tablet top screen, Right on Desktop) */}
-              <div id="showcase" className="lg:col-span-7 order-1 lg:order-2 min-w-0 space-y-2.5 sm:space-y-3 scroll-mt-24">
+              {/* Main Product Walkthrough Video Showcase (Clean Borderless Autoplay Below Headline on Mobile, Right on Desktop) */}
+              <div id="showcase" className="lg:col-span-7 min-w-0 space-y-2.5 sm:space-y-3 scroll-mt-24">
                 <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] overflow-hidden">
                   {/* Window Chrome */}
-                  <div className="border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
                         <span className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-[var(--coral)] border border-[var(--ink)]" />
@@ -657,19 +657,22 @@ export function LaunchExperience({
                       type="button"
                       onClick={() => setDemoVideoOpen(true)}
                       aria-label="Open full-screen walkthrough video"
-                      className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)] shrink-0"
+                      className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--yellow)] shrink-0 cursor-pointer"
                     >
                       <Maximize2 className="h-3 w-3" />
                       Full View
                     </button>
                   </div>
 
-                  {/* Responsive Video Container (Portrait + Landscape Mobile, Tablet & Desktop) */}
-                  <div className="bg-[#141413] w-full flex items-center justify-center">
+                  {/* Clean Auto-Playing Preview (Tap video or Full View for playback controls) */}
+                  <div
+                    onClick={() => setDemoVideoOpen(true)}
+                    className="bg-[#141413] w-full flex items-center justify-center cursor-pointer group"
+                    title="Click to open Full View with playback controls"
+                  >
                     <video
                       src="/demo-walkthrough.mp4"
                       poster="/demo-poster.jpg"
-                      controls
                       autoPlay
                       muted
                       loop

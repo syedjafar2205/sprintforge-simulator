@@ -42,9 +42,11 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText(/Anti-Paste Guard|Anti-paste verified/i);
   const heroVideo = page.locator('#showcase video[src="/demo-walkthrough.mp4"]');
   await expect(heroVideo).toBeVisible();
+  await expect(heroVideo).not.toHaveAttribute("controls");
   await page.getByRole("button", { name: /Open full-screen walkthrough video/i }).click();
   const demoDialog = page.getByRole("dialog", { name: /Inside RoleLoop Full-Screen Product Tour/i });
   await expect(demoDialog).toBeVisible();
+  await expect(demoDialog.locator("video")).toHaveAttribute("controls", "");
   await page.getByRole("button", { name: /Close demo video/i }).click();
   await expect(demoDialog).toHaveCount(0);
   const demoVidRes = await page.request.get("/demo-walkthrough.mp4");
@@ -63,7 +65,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.getByRole("button", { name: /Close pricing popup/i }).click();
   await expect(pricingDialog).toHaveCount(0);
 
-  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024) fit cleanly with zero overflow & bounded video
+  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024): headline first cleanly above the clean preview video
+  const heroHeading = page.locator("h1");
   for (const vp of [
     { width: 360, height: 800 },
     { width: 375, height: 812 },
@@ -75,9 +78,14 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
       () => document.documentElement.scrollWidth > window.innerWidth
     );
     expect(landingOverflow).toBe(false);
+    const hBox = await heroHeading.boundingBox();
     const vBox = await heroVideo.boundingBox();
+    expect(hBox).not.toBeNull();
     expect(vBox).not.toBeNull();
-    expect(vBox!.y).toBeLessThan(vp.height * 0.55);
+    expect(hBox!.y).toBeLessThan(vBox!.y);
+    if (vp.height >= 750) {
+      expect(vBox!.y).toBeLessThan(vp.height * 0.85);
+    }
     expect(vBox!.width).toBeGreaterThan(260);
     expect(vBox!.width).toBeLessThanOrEqual(vp.width);
     expect(vBox!.height).toBeLessThanOrEqual(vp.height * 0.72);

@@ -54,6 +54,34 @@ const DOMAIN_BADGES: Record<AppliedVisualLesson["domainKind"], { label: string; 
   core_cs: { label: "Core CS · OS / DBMS / CN / OOPs", color: "lavender" },
 };
 
+function findMatchedLinesForStage(
+  code: string,
+  stage: { label: string; sub: string } | undefined,
+  stageIdx: number,
+  totalStages: number
+): number[] {
+  const lines = code.split("\n");
+  if (lines.length === 0 || !stage) return [];
+  const rawTokens = `${stage.label} ${stage.sub}`
+    .toLowerCase()
+    .split(/[^a-z0-9_]+/)
+    .filter((t) => t.length >= 3 && !["the", "and", "for", "with", "into", "from"].includes(t));
+  const matched: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const low = lines[i]!.toLowerCase();
+    if (rawTokens.some((tok) => low.includes(tok))) {
+      matched.push(i + 1);
+    }
+  }
+  if (matched.length > 0) return matched.slice(0, 3);
+  const safeTotal = Math.max(1, totalStages);
+  const targetLine = Math.min(
+    lines.length,
+    Math.max(1, Math.floor((stageIdx / safeTotal) * lines.length) + 1)
+  );
+  return [targetLine];
+}
+
 /**
  * Interactive Visual Canvas for Backend APIs, JS & React, DevOps, ML, and LLMs.
  * Renders 3D-extruded pipeline cards with domain-specific active-only SVG micro-animations.
@@ -74,6 +102,7 @@ export function AppliedTechCanvasEngine({
   const { stageWrapperRef, isFullscreen, toggleFullscreen } = useStageFullscreen();
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
+  const [hoveredCodeLine, setHoveredCodeLine] = useState<number | null>(null);
   const clearHoverTimerRef = useRef<number | null>(null);
 
   const scheduleHoverItem = useCallback((nextId: string | null) => {
@@ -107,6 +136,7 @@ export function AppliedTechCanvasEngine({
   useEffect(() => {
     setSelectedItemId(null);
     setHoveredItemId(null);
+    setHoveredCodeLine(null);
   }, [lesson.id, clamped]);
 
   if (!cur) return null;
@@ -125,6 +155,27 @@ export function AppliedTechCanvasEngine({
   const activeIdx = stages.findIndex(
     (s) => s.state === "active" || s.state === "error"
   );
+  const inspId = hoveredItemId ?? selectedItemId;
+  const inspIdx = inspId ? stages.findIndex((s, i) => `stage-${s.id}-${i}` === inspId) : -1;
+  const linkedCodeLines =
+    inspIdx >= 0
+      ? findMatchedLinesForStage(cur.code, stages[inspIdx], inspIdx, stages.length)
+      : [];
+  const effectiveActiveLines =
+    cur.activeLines && cur.activeLines.length > 0
+      ? cur.activeLines
+      : findMatchedLinesForStage(
+          cur.code,
+          stages[activeIdx >= 0 ? activeIdx : 0],
+          activeIdx >= 0 ? activeIdx : 0,
+          stages.length
+        );
+  const hoveredLineStageIdx =
+    hoveredCodeLine !== null
+      ? stages.findIndex((s, i) =>
+          findMatchedLinesForStage(cur.code, s, i, stages.length).includes(hoveredCodeLine)
+        )
+      : -1;
 
   const sandboxLang: "python" | "javascript" =
     lesson.codeLang === "python" ? "python" : "javascript";
@@ -200,7 +251,8 @@ export function AppliedTechCanvasEngine({
                 <div className="flex items-center justify-start lg:justify-center min-w-max mx-auto px-1">
                   {stages.map((st, idx) => {
                     const itemId = `stage-${st.id}-${idx}`;
-                    const isSelected = selectedItemId === itemId;
+                    const isSelected =
+                      selectedItemId === itemId || hoveredLineStageIdx === idx;
                     const iconId = resolvePipelineIconId(
                       st.id,
                       st.label,
@@ -455,7 +507,10 @@ export function AppliedTechCanvasEngine({
           <LineCodeCard
             langLabel={lesson.codeLang.toUpperCase()}
             code={cur.code}
-            activeLines={cur.activeLines}
+            activeLines={effectiveActiveLines}
+            linkedHoverLines={linkedCodeLines}
+            hoveredLine={hoveredCodeLine}
+            onLineHover={setHoveredCodeLine}
             footer={
               lesson.runnableSnippet ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -23,7 +23,7 @@ export default function PublicAiProjectsPage() {
     <PublicPageChrome activePath="/ai-projects">
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-8">
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#111]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[var(--ink)]">
             <Cpu className="h-3.5 w-3.5" />
             Projects #101–#125 · Real-Time In-Browser AI Labs
           </span>
@@ -60,7 +60,7 @@ export default function PublicAiProjectsPage() {
               className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 shadow-[var(--sh-sm)] space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[#111]">
+                <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink)]">
                   {lab.code} · Project #{lab.projectNumber}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink)]">

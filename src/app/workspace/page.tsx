@@ -1063,8 +1063,8 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Tier 1: Streamlined Top Project Header & Navigation Tabs */}
-            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] space-y-2">
+            {/* Tier 1: Sticky Top Project Header & Navigation Tabs */}
+            <div className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)]/95 backdrop-blur-sm px-3.5 py-2.5 shadow-[var(--sh-sm)] space-y-2">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-xs min-w-0">
                 <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0 flex-1 lg:overflow-hidden">
                   <Mark color="surface" className="max-w-full lg:shrink-0 whitespace-normal sm:whitespace-nowrap leading-snug">
@@ -1073,7 +1073,7 @@ function StrictRoleDailyWorkspaceContent() {
                       : `Project ${progress.projectNumber}`}
                   </Mark>
                   <Mark
-                    color={needsProjectSelection || needsRoleSelection ? "yellow" : roleDef.color}
+                    color={needsProjectSelection || needsRoleSelection ? "surface" : roleDef.color}
                     title={
                       needsProjectSelection
                         ? "Choose a project first"
@@ -1239,7 +1239,7 @@ function StrictRoleDailyWorkspaceContent() {
                                 </span>
                                 <span className="flex items-center gap-1 shrink-0">
                                   {doneToday && (
-                                    <span className="rounded bg-[var(--acid)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#111]">
+                                    <span className="rounded border border-[#12804a]/40 bg-[#12804a]/10 px-1.5 py-0.5 font-mono text-[9px] font-black text-[#12804a] dark:text-[#6ee7b7]">
                                       Done ✓
                                     </span>
                                   )}
@@ -2623,6 +2623,36 @@ function StrictRoleDailyWorkspaceContent() {
                     <form noValidate onSubmit={handleSubmitTask} className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Label htmlFor="daily-notes">{editorLabel}</Label>
+                        {showCodeOrSqlEditor && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono">
+                            <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-bold text-[var(--ink-2)]">
+                              {liveRepoFiles.length > 0
+                                ? `${liveRepoFiles.length} Repo Files Synced`
+                                : "Multi-File Repo Ready"}
+                            </span>
+                            {ideTestStatus && (
+                              <span
+                                className={`rounded border px-2 py-0.5 font-bold ${
+                                  ideTestStatus.allPassed
+                                    ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                                    : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
+                                }`}
+                              >
+                                {ideTestStatus.summary}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewTab("quality");
+                                router.replace("/workspace?tab=quality", { scroll: false });
+                              }}
+                              className="rounded border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-0.5 font-bold text-[var(--accent)] cursor-pointer"
+                            >
+                              Open CI Gate →
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       <div data-tour="ws-editor">

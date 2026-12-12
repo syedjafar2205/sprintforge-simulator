@@ -23,7 +23,7 @@ export default function PublicMockTestsPage() {
     <PublicPageChrome activePath="/mock-tests">
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-8">
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#111]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[var(--ink)]">
             <ClipboardCheck className="h-3.5 w-3.5" />
             10 Placement Qualifier Mocks · 300 Verified Questions
           </span>
@@ -116,7 +116,7 @@ export default function PublicMockTestsPage() {
                   <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-extrabold text-[var(--ink-3)]">
                     <Timer className="h-3.5 w-3.5" /> {mock.durationMinutes} min · {mock.questions.length} Qs
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#111]">
+                  <span className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink)]">
                     <Lock className="h-3 w-3" /> Pro Required
                   </span>
                 </div>

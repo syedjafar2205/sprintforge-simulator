@@ -476,7 +476,7 @@ export default function SuperAdminPage() {
           </Card>
         ) : (
           <>
-            <Card variant="accent" accentColor="yellow" className="p-6 space-y-4">
+            <Card variant="accent" accentColor="surface" className="p-6 space-y-4 border-l-4 border-l-[var(--accent)]">
               <h1 className="display text-3xl">
                 Commercial Licensing &amp; Campus Approvals
               </h1>
@@ -792,7 +792,7 @@ export default function SuperAdminPage() {
             </section>
 
             {/* Grant Full Pro Access by Email (Owner / VIP / Manual Unlock Without Payment) */}
-            <Card variant="accent" accentColor="yellow" className="p-5 space-y-3">
+            <Card variant="accent" accentColor="surface" className="p-5 space-y-3 border-l-4 border-l-[var(--accent)]">
               <div className="space-y-1">
                 <Label className="flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5" />

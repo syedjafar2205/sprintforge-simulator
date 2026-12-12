@@ -36,13 +36,25 @@ import {
 import {
   buildOaJudgeScript,
   judgeSqlOaChallenge,
-  OA_CHALLENGES,
   parseOaJudgeOutput,
   type OaJudgeOutcome,
-} from "../../domain/oa-judge";
-import { INTERVIEW_BANK_ALL } from "../../domain/interview-bank-60";
+  type PublicOaChallenge,
+} from "../../domain/oa-judge-runtime";
 import type { OaChallengeResult, User } from "../../domain/types";
 import { getUserPlanStatus } from "../../domain/plans";
+
+const FALLBACK_OA_CHALLENGE: PublicOaChallenge = {
+  id: "oa-two-sum-js",
+  title: "1. Two-Sum Order Pairs (JS)",
+  lang: "js",
+  difficulty: "Easy",
+  prompt:
+    "Implement solve(nums, target) returning sorted 0-based indices [i, j] (i < j) whose values sum to target, or [] if none.",
+  starterCode: `function solve(nums, target) {\n  // TODO: return sorted [i, j] with i < j where nums[i] + nums[j] === target\n  return null;\n}`,
+  cases: [
+    { label: "Sample 1", argsJson: "[[2, 7, 11, 15], 9]", expectedJson: "[0, 1]", hidden: false },
+  ],
+};
 
 type PlaygroundLang = "java" | "python" | "js" | "sql" | "html";
 
@@ -261,11 +273,11 @@ export default function ZeroInstallPlaygroundPage() {
   const [oaMode, setOaMode] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState("");
   const [showAllCatalog, setShowAllCatalog] = useState(false);
+  const [oaChallenges, setOaChallenges] = useState<PublicOaChallenge[]>([FALLBACK_OA_CHALLENGE]);
+  const [totalArenaCount, setTotalArenaCount] = useState<number>(360);
   const [oaLangFilter, setOaLangFilter] = useState<"all" | "js" | "python" | "java" | "sql">("all");
-  const [selectedOaId, setSelectedOaId] = useState(OA_CHALLENGES[0].id);
-  const [oaCodeById, setOaCodeById] = useState<Record<string, string>>(() =>
-    Object.fromEntries(OA_CHALLENGES.map((c) => [c.id, c.starterCode]))
-  );
+  const [selectedOaId, setSelectedOaId] = useState(FALLBACK_OA_CHALLENGE.id);
+  const [oaCodeById, setOaCodeById] = useState<Record<string, string>>({});
   const [oaResults, setOaResults] = useState<OaChallengeResult[]>([]);
   const [oaOutcome, setOaOutcome] = useState<OaJudgeOutcome | null>(null);
   const [runCount, setRunCount] = useState(0);
@@ -344,8 +356,22 @@ export default function ZeroInstallPlaygroundPage() {
       fetch("/api/tools/state")
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
+      fetch("/api/playground/oa")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
     ])
-      .then(([dailyData, t]: [{ user?: User } | null, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[] } } | null]) => {
+      .then(
+        ([dailyData, t, oaCatalogData]: [
+          { user?: User } | null,
+          { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[] } } | null,
+          { challenges?: PublicOaChallenge[]; totalArenaCount?: number } | null,
+        ]) => {
+          if (Array.isArray(oaCatalogData?.challenges) && oaCatalogData.challenges.length > 0) {
+            setOaChallenges(oaCatalogData.challenges);
+          }
+          if (typeof oaCatalogData?.totalArenaCount === "number") {
+            setTotalArenaCount(oaCatalogData.totalArenaCount);
+          }
         const uid = dailyData?.user?.id || "anon";
         setUserIdScope(uid);
         if (dailyData?.user) {
@@ -409,14 +435,14 @@ export default function ZeroInstallPlaygroundPage() {
   const filteredOaChallenges = useMemo(
     () =>
       oaLangFilter === "all"
-        ? OA_CHALLENGES
-        : OA_CHALLENGES.filter((c) => c.lang === oaLangFilter),
-    [oaLangFilter]
+        ? oaChallenges
+        : oaChallenges.filter((c) => c.lang === oaLangFilter),
+    [oaChallenges, oaLangFilter]
   );
 
   const activeChallenge = useMemo(
-    () => OA_CHALLENGES.find((c) => c.id === selectedOaId) ?? OA_CHALLENGES[0],
-    [selectedOaId]
+    () => oaChallenges.find((c) => c.id === selectedOaId) ?? oaChallenges[0] ?? FALLBACK_OA_CHALLENGE,
+    [oaChallenges, selectedOaId]
   );
 
   const currentCode = oaMode
@@ -717,12 +743,12 @@ export default function ZeroInstallPlaygroundPage() {
             </div>
             <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
               <Code2 className="h-5 w-5 shrink-0" />
-              Coding Playground &amp; {OA_CHALLENGES.length} Timed Exams
+              Coding Playground &amp; {oaChallenges.length} Timed Exams
             </h1>
             <p className="text-xs font-medium text-[var(--ink-2)]">
               Write and run quick snippets here, or open{" "}
               <Link href="/challenges" className="font-extrabold text-[var(--accent)] underline">
-                Coding Arena ({INTERVIEW_BANK_ALL.length} Problems)
+                Coding Arena ({totalArenaCount} Problems)
               </Link>{" "}
               for 120 Basic-to-Pro challenges per language.
             </p>
@@ -771,7 +797,7 @@ export default function ZeroInstallPlaygroundPage() {
                 Code Consoles · Java 17, Python 3.12, JS/TS, SQL &amp; HTML
               </option>
               <option value="exam">
-                Coding Exam · Auto-Graded ({oaResults.filter((r) => r.passed === r.total).length}/{OA_CHALLENGES.length} Passed){!proExamsAllowed ? " · 🔒 Pro" : ""}
+                Coding Exam · Auto-Graded ({oaResults.filter((r) => r.passed === r.total).length}/{oaChallenges.length} Passed){!proExamsAllowed ? " · 🔒 Pro" : ""}
               </option>
             </select>
           </div>
@@ -811,17 +837,17 @@ export default function ZeroInstallPlaygroundPage() {
           <div className="space-y-4">
             <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
               <div className="flex flex-wrap items-center gap-2">
-                <Mark color="yellow">RoleLoop Pro Feature</Mark>
+                <Mark color="surface">RoleLoop Pro Feature</Mark>
                 <Mark color="coral">
                   <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
                 </Mark>
               </div>
               <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
-                Unlock All {OA_CHALLENGES.length} Auto-Graded Coding Exams
+                Unlock All {oaChallenges.length} Auto-Graded Coding Exams
               </h2>
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
                 All 5 Browser IDE consoles (Java 17, Python 3.12, JS/TS, SQL &amp; HTML/CSS) stay
-                free on your 5-Day Starter plan. Browse all {OA_CHALLENGES.length} exams below — unlock Pro for{" "}
+                free on your 5-Day Starter plan. Browse all {oaChallenges.length} exams below — unlock Pro for{" "}
                 <strong>₹199/mo</strong>.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
@@ -842,7 +868,7 @@ export default function ZeroInstallPlaygroundPage() {
             <Card className="p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>
-                  All {OA_CHALLENGES.length} Auto-Graded Coding Exams (Locked on Free)
+                  All {oaChallenges.length} Auto-Graded Coding Exams (Locked on Free)
                 </Label>
                 <Link href="/pricing?upgrade=pro" className="text-xs font-extrabold text-[var(--accent)] underline">
                   Upgrade to Unlock All →
@@ -861,7 +887,7 @@ export default function ZeroInstallPlaygroundPage() {
               </div>
               {(() => {
                 const qTerm = catalogSearch.trim().toLowerCase();
-                const filteredExams = OA_CHALLENGES.map((ex, idx) => ({ ex, num: idx + 1 })).filter(
+                const filteredExams = oaChallenges.map((ex, idx) => ({ ex, num: idx + 1 })).filter(
                   ({ ex, num }) =>
                     !qTerm ||
                     ex.title.toLowerCase().includes(qTerm) ||
@@ -889,7 +915,7 @@ export default function ZeroInstallPlaygroundPage() {
                               {ex.title}
                             </p>
                           </div>
-                          <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                          <span className="inline-flex items-center gap-1 rounded bg-[var(--paper-2)] border border-[var(--line-mid)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[var(--ink)] shrink-0">
                             <Lock className="h-3 w-3" />
                             Pro
                           </span>
@@ -918,7 +944,7 @@ export default function ZeroInstallPlaygroundPage() {
         <>
 
         {oaMode && (
-          <Card variant="accent" accentColor="yellow" className="p-4 space-y-3">
+          <Card variant="accent" accentColor="surface" className="p-4 space-y-3 border-l-4 border-l-[var(--accent)]">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
               <div className="lg:col-span-5">
                 <Label>
@@ -936,8 +962,8 @@ export default function ZeroInstallPlaygroundPage() {
                     setOaLangFilter(k);
                     const firstMatch =
                       k === "all"
-                        ? OA_CHALLENGES[0]
-                        : OA_CHALLENGES.find((x) => x.lang === k);
+                        ? oaChallenges[0]
+                        : oaChallenges.find((x) => x.lang === k);
                     if (firstMatch && firstMatch.id !== selectedOaId && k !== "all") {
                       setSelectedOaId(firstMatch.id);
                       setLang(firstMatch.lang);
@@ -947,7 +973,7 @@ export default function ZeroInstallPlaygroundPage() {
                   }}
                   className="sm:col-span-4 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
                 >
-                  <option value="all">All Languages ({OA_CHALLENGES.length})</option>
+                  <option value="all">All Languages ({oaChallenges.length})</option>
                   <option value="js">JavaScript / TS</option>
                   <option value="python">Python 3.12</option>
                   <option value="java">Java 17</option>
@@ -958,7 +984,7 @@ export default function ZeroInstallPlaygroundPage() {
                   value={selectedOaId}
                   onChange={(e) => {
                     const ch =
-                      OA_CHALLENGES.find((x) => x.id === e.target.value) ?? OA_CHALLENGES[0];
+                      oaChallenges.find((x) => x.id === e.target.value) ?? oaChallenges[0];
                     setSelectedOaId(ch.id);
                     setLang(ch.lang);
                     setOutput(null);

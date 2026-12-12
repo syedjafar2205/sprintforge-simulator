@@ -44,7 +44,7 @@ export default function AboutPage() {
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-10">
         {/* Hero */}
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
             <Sparkles className="h-3.5 w-3.5" />
             About RoleLoop
           </span>
@@ -128,12 +128,12 @@ export default function AboutPage() {
         </section>
 
         {/* CTA Banner */}
-        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 sm:p-8 shadow-[var(--sh)] flex flex-wrap items-center justify-between gap-4">
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-4 border-l-[var(--accent)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh)] flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#181816]">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
               Ready to step inside your first sprint team?
             </h2>
-            <p className="text-xs sm:text-sm font-semibold text-[#2b2a27]">
+            <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
               Inspect a live verified student portfolio or compare plans directly.
             </p>
           </div>

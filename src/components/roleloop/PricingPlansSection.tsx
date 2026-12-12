@@ -332,7 +332,7 @@ export function PricingPlansSection({
     <div className={compactHeader ? "space-y-2.5" : "space-y-5"}>
       <div className={compactHeader ? "flex flex-wrap items-center justify-between gap-2" : "text-center max-w-2xl mx-auto space-y-2"}>
         <div className={compactHeader ? "flex items-center gap-2 flex-wrap" : "flex justify-center"}>
-          <Mark color="yellow">Plan &amp; Billing</Mark>
+          <Mark color="surface">Plan &amp; Billing</Mark>
           {compactHeader && (
             <h2 className="headline text-lg sm:text-xl">
               Simple Student-Friendly Pricing
@@ -536,14 +536,14 @@ export function PricingPlansSection({
             highlightPro ? "ring-4 ring-[var(--accent)]/35" : ""
           }`}
         >
-          <div className={compactHeader ? "px-4 py-2 border-b-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-between gap-2 text-[#181816]" : "px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--yellow)] flex items-center justify-between gap-2 text-[#181816]"}>
+          <div className={compactHeader ? "px-4 py-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-between gap-2 text-[var(--ink)]" : "px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-between gap-2 text-[var(--ink)]"}>
             <div className="flex items-center gap-2">
-              <span className="h-4 w-4 rounded-full border-2 border-[#181816] inline-flex items-center justify-center bg-white">
-                <span className="h-2 w-2 rounded-full bg-[#2645e8]" />
+              <span className="h-4 w-4 rounded-full border-2 border-[var(--ink)] inline-flex items-center justify-center bg-white">
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
               </span>
               <span className="font-extrabold text-sm">{proPlan.name}</span>
             </div>
-            <span className="rounded-full border-2 border-[#181816] bg-[var(--acid)] px-2.5 py-0.5 text-[11px] font-extrabold">
+            <span className="rounded-full border border-[var(--accent)] bg-[var(--accent)] text-white px-2.5 py-0.5 text-[11px] font-extrabold">
               {activeProOption.pill}
             </span>
           </div>

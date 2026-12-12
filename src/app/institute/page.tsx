@@ -409,14 +409,14 @@ export default function InstituteDashboardPage() {
             <span className="truncate">{data?.institution.name ?? "Institute Portal"}</span>
           </Mark>
           {data?.institution.code && (
-            <Mark color="yellow" className="hidden lg:inline-flex shrink-0">Code: {data.institution.code}</Mark>
+            <Mark color="surface" className="hidden lg:inline-flex shrink-0">Code: {data.institution.code}</Mark>
           )}
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Link
             href={`/recruiter/${encodeURIComponent(data?.institution.code ?? "VIT-2026")}?stage=1`}
             target="_blank"
-            className="btn press !h-9 !px-2 sm:!px-2.5 text-xs bg-[var(--yellow)] text-[#111] shrink-0"
+            className="btn press !h-9 !px-2 sm:!px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] shrink-0"
           >
             <span className="hidden md:inline">Live Stage Screen</span>
             <span className="md:hidden">Stage</span>
@@ -961,7 +961,7 @@ export default function InstituteDashboardPage() {
 
           {/* Academic Integrity · Solo High-Paste Risk Alerts */}
           {(data?.pasteRiskAlerts?.length ?? 0) > 0 && (
-            <Card variant="accent" accentColor="yellow" className="p-5 space-y-3 mt-4">
+            <Card variant="accent" accentColor="surface" className="p-5 space-y-3 mt-4 border-l-4 border-l-[#b45309]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5" />

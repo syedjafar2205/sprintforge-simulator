@@ -106,7 +106,7 @@ export function HelpCenterClient() {
               onClick={() => setActiveCategory(cat)}
               className={`rounded-full border px-3 py-1 text-xs font-extrabold transition-colors ${
                 activeCategory === cat
-                  ? "border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)]"
+                  ? "border-[var(--ink)] bg-[var(--accent)] text-white"
                   : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)]"
               }`}
             >

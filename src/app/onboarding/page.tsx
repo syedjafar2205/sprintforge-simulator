@@ -336,7 +336,7 @@ export default function OnboardingPage() {
                 }}
                 className={`p-3 rounded-[var(--r)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
                   joiningMode === "solo"
-                    ? "bg-[var(--yellow)]/50 shadow-[var(--sh-sm)]"
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
                     : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
                 }`}
               >

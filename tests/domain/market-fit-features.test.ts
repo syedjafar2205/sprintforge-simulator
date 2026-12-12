@@ -1,7 +1,11 @@
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { POST as postChallengeSolution } from "../../src/app/api/challenges/solution/route";
+import { GET as getQualifierMocks, POST as postQualifierMocks } from "../../src/app/api/qualifier/mocks/route";
 import { POST as postToolsState, GET as getToolsState } from "../../src/app/api/tools/state/route";
 import { PortfolioActions } from "../../src/components/portfolio/PortfolioActions";
 import { insertEditorSnippet } from "../../src/components/roleloop/CodeEditorBox";
@@ -39,6 +43,7 @@ import {
 } from "../../src/domain/spaced-repetition";
 import {
   activateStudentFreeTrial,
+  activateStudentProSubscription,
   completeStudentOnboarding,
   registerStudent,
   resetStoreForTests,
@@ -299,5 +304,127 @@ describe("Spaced Repetition Queue, Proof Cards & Adaptive Onboarding", () => {
     expect(typeof SqlCanvasEngine).toBe("function");
     expect(typeof AlgoCanvasEngine).toBe("function");
     expect(typeof SystemDesignCanvasEngine).toBe("function");
+  });
+
+  it("never bundles solution keys into CodingArena, Playground, or QualifierClient and gates them behind authenticated server APIs", async () => {
+    const root = process.cwd();
+    const arenaSrc = fs.readFileSync(path.join(root, "src/components/challenges/CodingArena.tsx"), "utf8");
+    const pgSrc = fs.readFileSync(path.join(root, "src/app/playground/page.tsx"), "utf8");
+    const qualClientSrc = fs.readFileSync(path.join(root, "src/components/qualifier/QualifierClient.tsx"), "utf8");
+
+    expect(arenaSrc).not.toContain("INTERVIEW_BANK_ALL");
+    expect(pgSrc).not.toContain("from \"../../domain/oa-judge\"");
+    expect(pgSrc).not.toContain("INTERVIEW_BANK_ALL");
+    expect(qualClientSrc).not.toContain("QUALIFIER_ALL_QUESTIONS");
+    expect(qualClientSrc).not.toContain("from \"../../domain/qualifier-weekly\"");
+
+    // Unauthenticated challenge solution request must return 401
+    const unauthSol = await postChallengeSolution(
+      new Request("http://localhost/api/challenges/solution", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId: "iq-py-01" }),
+      })
+    );
+    expect(unauthSol.status).toBe(401);
+
+    // Unauthenticated qualifier mocks request must return 401
+    const unauthQual = await getQualifierMocks(
+      new Request("http://localhost/api/qualifier/mocks?week=1")
+    );
+    expect(unauthQual.status).toBe(401);
+
+    // Authenticated GET /api/qualifier/mocks strips answerIndex & explanation completely
+    resetStoreForTests();
+    const reg = registerStudent({
+      name: "Security Checker",
+      email: `sec_${Date.now()}@testmail.in`,
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+      requirePlanSelection: false,
+      requireOnboarding: false,
+    });
+    const token = signSessionToken({
+      id: reg.user.id,
+      type: "student",
+      planState: "pro",
+    });
+    const qualRes = await getQualifierMocks(
+      new Request("http://localhost/api/qualifier/mocks?week=1", {
+        headers: { cookie: `roleloop_session=${token}` },
+      })
+    );
+    expect(qualRes.status).toBe(200);
+    const qualJson = (await qualRes.json()) as {
+      mocks: Array<{ questions: Array<Record<string, unknown>> }>;
+    };
+    expect(qualJson.mocks.length).toBe(10);
+    for (const q of qualJson.mocks[0]!.questions) {
+      expect("answerIndex" in q).toBe(false);
+      expect("explanation" in q).toBe(false);
+    }
+
+    // POST /api/challenges/solution rejects until Hint 1 & Hint 2 are unlocked
+    const lockedSol = await postChallengeSolution(
+      new Request("http://localhost/api/challenges/solution", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `roleloop_session=${token}`,
+        },
+        body: JSON.stringify({ questionId: "iq-py-01" }),
+      })
+    );
+    expect(lockedSol.status).toBe(403);
+
+    // Free store user must get 403 even with spoofed planState token
+    const freeSubmit = await postQualifierMocks(
+      new Request("http://localhost/api/qualifier/mocks", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `roleloop_session=${token}`,
+        },
+        body: JSON.stringify({
+          action: "submit",
+          week: 1,
+          mockId: "qualifier-mock-1",
+          answers: {},
+        }),
+      })
+    );
+    expect(freeSubmit.status).toBe(403);
+
+    // Server-side grading on POST /api/qualifier/mocks returns evalSummary & solutions cleanly for verified Pro users
+    activateStudentProSubscription({
+      userId: reg.user.id,
+      razorpayOrderId: "order_test_qual_01",
+      razorpayPaymentId: "pay_test_qual_01",
+    });
+    const submitRes = await postQualifierMocks(
+      new Request("http://localhost/api/qualifier/mocks", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `roleloop_session=${token}`,
+        },
+        body: JSON.stringify({
+          action: "submit",
+          week: 1,
+          mockId: "qualifier-mock-1",
+          answers: {},
+        }),
+      })
+    );
+    expect(submitRes.status).toBe(200);
+    const submitJson = (await submitRes.json()) as {
+      ok: boolean;
+      evalSummary: { total: number; score: number };
+      solutions: Record<string, { answerIndex: number; explanation: string }>;
+    };
+    expect(submitJson.ok).toBe(true);
+    expect(submitJson.evalSummary.total).toBe(30);
+    expect(Object.keys(submitJson.solutions).length).toBe(30);
   });
 });

@@ -51,7 +51,6 @@ import {
 } from "../../domain/company-targeting";
 import { buildQuestionDeepGuide } from "../../domain/deep-teaching";
 import {
-  INTERVIEW_BANK_ALL,
   canUnlockHint1,
   canUnlockHint2,
   canUnlockSolution,
@@ -60,9 +59,9 @@ import {
   getInterviewBankStats,
   type InterviewBankLang,
   type InterviewBankQuestion,
-} from "../../domain/interview-bank-60";
+} from "../../domain/interview-bank-types";
 import { runJavaInSandbox, runPythonInPyodide } from "../../domain/browser-runner";
-import { buildOaJudgeScript, parseOaJudgeOutput, type OaChallenge, type OaJudgeCaseLog } from "../../domain/oa-judge";
+import { buildOaJudgeScript, parseOaJudgeOutput, type OaChallenge, type OaJudgeCaseLog } from "../../domain/oa-judge-runtime";
 import {
   enqueueWrongAnswers,
   markReviewItemResult,
@@ -78,6 +77,7 @@ import {
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 
 export interface CodingArenaProps {
+  questions: InterviewBankQuestion[];
   attempts: Record<string, InterviewBankAttempt>;
   onUpdateAttempts: (next: Record<string, InterviewBankAttempt>) => void;
   proUnlocked: boolean;
@@ -136,6 +136,7 @@ interface OaFinalReport {
 }
 
 export function CodingArena({
+  questions,
   attempts,
   onUpdateAttempts,
   proUnlocked,
@@ -144,20 +145,23 @@ export function CodingArena({
   onUpdateWrongQueue,
 }: CodingArenaProps) {
   const [lang, setLang] = useState<InterviewBankLang>("python");
-  const freeIds = useMemo(() => buildFreeChallengeIdSet(INTERVIEW_BANK_ALL), []);
-  const ladderMap = useMemo(() => buildPlacementLadder75(INTERVIEW_BANK_ALL), []);
+  const freeIds = useMemo(() => buildFreeChallengeIdSet(questions), [questions]);
+  const ladderMap = useMemo(() => buildPlacementLadder75(questions), [questions]);
   const ladderStats = useMemo(
-    () => getPlacementLadderStats(INTERVIEW_BANK_ALL, attempts),
-    [attempts]
+    () => getPlacementLadderStats(questions, attempts),
+    [questions, attempts]
   );
   const ladderIdsByLang = useMemo(
     () => new Set(ladderMap[lang].map((e) => e.question.id)),
     [ladderMap, lang]
   );
   const stats = useMemo(
-    () => getInterviewBankStats(INTERVIEW_BANK_ALL, attempts),
-    [attempts]
+    () => getInterviewBankStats(questions, attempts),
+    [questions, attempts]
   );
+  const [fetchedSolutions, setFetchedSolutions] = useState<Record<string, string>>({});
+  const [solutionLoading, setSolutionLoading] = useState(false);
+  const [solutionError, setSolutionError] = useState<string | null>(null);
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>("Easy");
   const [companyFilter, setCompanyFilter] = useState<CompanyTargetFilterId>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -180,8 +184,8 @@ export function CodingArena({
   } | null>(null);
 
   const companyCounts = useMemo(
-    () => companyFilterCounts(INTERVIEW_BANK_ALL.filter((q) => q.lang === lang)),
-    [lang]
+    () => companyFilterCounts(questions.filter((q) => q.lang === lang)),
+    [questions, lang]
   );
 
   // --- Company OA Simulator state (timed exam built from real bank questions) ---
@@ -232,7 +236,7 @@ export function CodingArena({
       setOaUpgradeNotice(true);
       return;
     }
-    const exam = buildCompanyOaExam(presetId, INTERVIEW_BANK_ALL, lang);
+    const exam = buildCompanyOaExam(presetId, questions, lang);
     if (!exam || exam.questions.length === 0) return;
     setOaUpgradeNotice(false);
     setOaReport(null);
@@ -301,10 +305,10 @@ export function CodingArena({
   const langQuestions = useMemo(
     () =>
       filterByCompanyTarget(
-        INTERVIEW_BANK_ALL.filter((q) => q.lang === lang),
+        questions.filter((q) => q.lang === lang),
         companyFilter
       ).sort((a, b) => a.number - b.number),
-    [lang, companyFilter]
+    [questions, lang, companyFilter]
   );
 
   const activeWeakIds = useMemo(
@@ -363,8 +367,8 @@ export function CodingArena({
 
   const activeQuestion = useMemo(() => {
     if (!activeId) return null;
-    return INTERVIEW_BANK_ALL.find((q) => q.id === activeId) ?? null;
-  }, [activeId]);
+    return questions.find((q) => q.id === activeId) ?? null;
+  }, [questions, activeId]);
 
   const activeIndexInLang = useMemo(() => {
     if (!activeQuestion) return -1;
@@ -404,6 +408,37 @@ export function CodingArena({
       updatedAt: new Date().toISOString(),
     };
     onUpdateAttempts({ ...attempts, [questionId]: nextEntry });
+  }
+
+  async function loadServerSolution(questionId: string) {
+    if (fetchedSolutions[questionId] || solutionLoading) return;
+    setSolutionLoading(true);
+    setSolutionError(null);
+    try {
+      const res = await fetch("/api/challenges/solution", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        referenceSolution?: string;
+        error?: string;
+      };
+      if (res.ok && json.ok && typeof json.referenceSolution === "string") {
+        setFetchedSolutions((prev) => ({
+          ...prev,
+          [questionId]: json.referenceSolution!,
+        }));
+        saveAttemptPatch(questionId, { solutionViewed: true });
+      } else {
+        setSolutionError(json.error ?? "Unlock Hint 1 & Hint 2 first.");
+      }
+    } catch {
+      setSolutionError("Network error while loading verified solution.");
+    } finally {
+      setSolutionLoading(false);
+    }
   }
 
   function recordArenaSpacedRepetition(q: InterviewBankQuestion, passed: boolean) {
@@ -1452,22 +1487,36 @@ export function CodingArena({
                   {attempt?.solutionViewed ? (
                     <div className="w-full space-y-1.5">
                       <Label className="text-[10px]">Reference Solution</Label>
-                      <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181818] text-[#E5E7EB] p-3 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
-                        {activeQuestion.referenceSolution}
-                      </pre>
+                      {fetchedSolutions[activeQuestion.id] || activeQuestion.referenceSolution ? (
+                        <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181818] text-[#E5E7EB] p-3 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
+                          {fetchedSolutions[activeQuestion.id] ?? activeQuestion.referenceSolution}
+                        </pre>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={solutionLoading}
+                          onClick={() => void loadServerSolution(activeQuestion.id)}
+                        >
+                          {solutionLoading ? "Loading Solution..." : "Load Verified Solution"}
+                        </Button>
+                      )}
+                      {solutionError && (
+                        <p className="text-[11px] font-bold text-[#b91c1c]">{solutionError}</p>
+                      )}
                     </div>
                   ) : (
                     <Button
                       type="button"
                       size="sm"
-                      disabled={!solutionUnlocked}
-                      onClick={() =>
-                        saveAttemptPatch(activeQuestion.id, { solutionViewed: true })
-                      }
+                      disabled={!solutionUnlocked || solutionLoading}
+                      onClick={() => void loadServerSolution(activeQuestion.id)}
                     >
-                      {solutionUnlocked
-                        ? "View Reference Solution"
-                        : "Unlock Hints 1 & 2 to View Solution"}
+                      {solutionLoading
+                        ? "Unlocking..."
+                        : solutionUnlocked
+                          ? "View Reference Solution"
+                          : "Unlock Hints 1 & 2 to View Solution"}
                     </Button>
                   )}
                 </div>

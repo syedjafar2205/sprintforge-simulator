@@ -44,7 +44,7 @@ export function PublicPageChrome({
                     href={item.href}
                     className={`rounded-full px-3 py-1.5 border transition-colors no-underline ${
                       active
-                        ? "border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)] shadow-[var(--sh-sm)]"
+                        ? "border-[var(--ink)] bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
                         : "border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/75"
                     }`}
                   >
@@ -87,7 +87,7 @@ export function PublicPageChrome({
                 href={item.href}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors no-underline ${
                   active
-                    ? "border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)]"
+                    ? "border-[var(--ink)] bg-[var(--accent)] text-white"
                     : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)]"
                 }`}
               >

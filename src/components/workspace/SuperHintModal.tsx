@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { Button, Label, Mark } from "../roleloop/ui";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import type { DailySubItem, RoleId } from "../../domain/types";
 
 export interface SuperHintModalProps {
@@ -642,18 +643,15 @@ export function SuperHintModal({
   expectedResultExample,
 }: SuperHintModalProps) {
   const [copiedExample, setCopiedExample] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, undefined, onClose);
 
   useEffect(() => {
     if (!open) {
       setCopiedExample(false);
-      return;
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -662,6 +660,8 @@ export function SuperHintModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto"
       role="dialog"
       aria-modal="true"

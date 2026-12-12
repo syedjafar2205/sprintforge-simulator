@@ -17,6 +17,7 @@ function isShareableAssetPath(pathname: string): boolean {
     pathname === "/favicon.ico" ||
     pathname.startsWith("/favicon-") ||
     pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
     pathname === "/demo-walkthrough.mp4" ||
     pathname === "/demo-poster.jpg" ||
     pathname === "/opengraph-image" ||
@@ -83,6 +84,7 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/favicon.ico" ||
     pathname.startsWith("/favicon-") ||
     pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
     pathname === "/demo-walkthrough.mp4" ||
     pathname === "/demo-poster.jpg" ||
     pathname === "/opengraph-image" ||
@@ -250,6 +252,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|favicon-.*\\.png|manifest\\.webmanifest|demo-walkthrough\\.mp4|demo-poster\\.jpg|icon\\.svg|apple-icon).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|favicon-.*\\.png|manifest\\.webmanifest|sw\\.js|demo-walkthrough\\.mp4|demo-poster\\.jpg|icon\\.svg|apple-icon).*)",
   ],
 };

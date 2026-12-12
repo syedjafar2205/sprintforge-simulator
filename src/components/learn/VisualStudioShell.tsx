@@ -36,6 +36,7 @@ import {
 } from "../roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../roleloop/ScreenLoader";
 import { Button, Mark } from "../roleloop/ui";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { CourseDrawer } from "./CourseDrawer";
 import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
@@ -114,16 +115,7 @@ export function VisualStudioShell({
   const [paused, setPaused] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
 
-  const [userScope, setUserScope] = useState(() => {
-    if (typeof window === "undefined") return "anon";
-    try {
-      const raw = localStorage.getItem("roleloop_user");
-      const u = raw ? (JSON.parse(raw) as User) : null;
-      return u?.id || "anon";
-    } catch {
-      return "anon";
-    }
-  });
+  const [userScope, setUserScope] = useState("anon");
   const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
   const [learnTourOpen, setLearnTourOpen, closeLearnTour] = useFirstTimeScreenTour(
     "learn",
@@ -138,67 +130,46 @@ export function VisualStudioShell({
   const [sandboxLang, setSandboxLang] = useState<SandboxLang>("sql");
   const [sandboxCode, setSandboxCode] = useState("");
   const [sandboxDefaultCode, setSandboxDefaultCode] = useState("");
-  const [planAllowed, setPlanAllowed] = useState(() => {
-    if (typeof window === "undefined") return true;
-    try {
-      const raw = localStorage.getItem("roleloop_user");
-      const u = raw ? (JSON.parse(raw) as User) : null;
-      if (!u) return true;
-      const ps = getUserPlanStatus(u);
-      return ps.canUseVisualHub || ps.canUseStarterVisualTrack;
-    } catch {
-      return true;
-    }
-  });
-  const [fullHubAllowed, setFullHubAllowed] = useState(() => {
-    if (typeof window === "undefined") return true;
-    try {
-      const raw = localStorage.getItem("roleloop_user");
-      const u = raw ? (JSON.parse(raw) as User) : null;
-      return u ? getUserPlanStatus(u).canUseVisualHub : true;
-    } catch {
-      return true;
-    }
-  });
-  const [completedIds, setCompletedIds] = useState<string[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const rawUser = localStorage.getItem("roleloop_user");
-      const u = rawUser ? (JSON.parse(rawUser) as User) : null;
-      const uid = u?.id || "anon";
-      const raw = localStorage.getItem(`roleloop_learn_done_${uid}`);
-      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-      return Array.isArray(parsed)
-        ? parsed.filter((x): x is string => typeof x === "string")
-        : [];
-    } catch {
-      return [];
-    }
-  });
-  const [learnReady, setLearnReady] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return Boolean(localStorage.getItem("roleloop_user"));
-  });
+  const [planAllowed, setPlanAllowed] = useState(true);
+  const [fullHubAllowed, setFullHubAllowed] = useState(true);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [learnReady, setLearnReady] = useState(false);
   const [showZeroGuide, setShowZeroGuide] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      const dismissed = localStorage.getItem("roleloop_zero_guide_dismissed") === "1";
-      if (dismissed) return;
       const rawUser = localStorage.getItem("roleloop_user");
       const u = rawUser ? (JSON.parse(rawUser) as User) : null;
-      if (u?.skillLevel === "zero" || completedIds.length === 0) {
+      const uid = u?.id || "anon";
+      setUserScope(uid);
+      if (u) {
+        const ps = getUserPlanStatus(u);
+        setPlanAllowed(ps.canUseVisualHub || ps.canUseStarterVisualTrack);
+        setFullHubAllowed(ps.canUseVisualHub);
+        setLearnReady(true);
+      }
+      const rawDone = localStorage.getItem(`roleloop_learn_done_${uid}`);
+      const parsedDone = rawDone ? (JSON.parse(rawDone) as unknown) : null;
+      const doneArr = Array.isArray(parsedDone)
+        ? parsedDone.filter((x): x is string => typeof x === "string")
+        : [];
+      if (doneArr.length > 0) setCompletedIds(doneArr);
+      const dismissed = localStorage.getItem("roleloop_zero_guide_dismissed") === "1";
+      if (!dismissed && (u?.skillLevel === "zero" || doneArr.length === 0)) {
         setShowZeroGuide(true);
       }
     } catch {
       // ignore storage errors
     }
-  }, [completedIds.length]);
+  }, []);
 
   const completedIdsRef = useRef<string[]>([]);
   const postedInFlightRef = useRef<Set<string>>(new Set());
+  const searchDialogRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useDialogFocusTrap(searchOpen, searchDialogRef, searchInputRef, () => setSearchOpen(false));
 
   useEffect(() => {
     completedIdsRef.current = completedIds;
@@ -1303,6 +1274,8 @@ export function VisualStudioShell({
       {/* Search All Visual Lessons Modal (Ctrl+K) */}
       {searchOpen && (
         <div
+          ref={searchDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 pt-12 sm:pt-20"
           role="dialog"
           aria-modal="true"

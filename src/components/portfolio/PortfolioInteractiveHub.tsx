@@ -710,7 +710,7 @@ export function PortfolioInteractiveHub({
                     <a
                       href={dd.prUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="btn press text-xs inline-flex"
                     >
                       View Submitted PR
@@ -741,7 +741,7 @@ export function PortfolioInteractiveHub({
                     <a
                       href={sub.prUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="btn press text-xs shrink-0"
                     >
                       View PR

@@ -30,10 +30,11 @@ export async function POST(req: NextRequest) {
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
+    const stripCtl = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
     const body = parsed.data;
-    const name = String(body?.name ?? "").trim();
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const topic = String(body?.topic ?? "").trim();
+    const name = stripCtl(String(body?.name ?? ""));
+    const email = stripCtl(String(body?.email ?? "")).toLowerCase();
+    const topic = stripCtl(String(body?.topic ?? ""));
     const message = String(body?.message ?? "").trim();
 
     if (name.length < 2 || name.length > 80) {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Award, Bell, BookOpen, Bot, ChevronDown, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Terminal, Wrench, X } from "lucide-react";
@@ -13,7 +13,8 @@ import { RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
-import { Label, Mark, ThemeToggle } from "./ui";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
+import { ThemeToggle, Label, Mark } from "./ui";
 
 function getMainProjectName(raw: string): string {
   const strippedPrefix = raw.replace(/^Project\s+\d+\/\d+\s*[·\-]\s*/i, "").trim();
@@ -211,7 +212,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [moreToolsOpen, setMoreToolsOpen] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
+    if (!appShellMountedOnce || typeof window === "undefined") return false;
     try {
       const saved = window.sessionStorage.getItem("roleloop_more_tools_open");
       if (saved === "1") return true;
@@ -235,18 +236,11 @@ export function AppShell({
     razorpayConfigured?: boolean;
   } | null>(null);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const upgradeDialogRef = useRef<HTMLDivElement | null>(null);
+  const helpDialogRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!upgradeModalOpen && !helpModalOpen) return;
-    function onEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setUpgradeModalOpen(false);
-        setHelpModalOpen(false);
-      }
-    }
-    window.addEventListener("keydown", onEsc);
-    return () => window.removeEventListener("keydown", onEsc);
-  }, [upgradeModalOpen, helpModalOpen]);
+  useDialogFocusTrap(upgradeModalOpen, upgradeDialogRef, undefined, () => setUpgradeModalOpen(false));
+  useDialogFocusTrap(helpModalOpen, helpDialogRef, undefined, () => setHelpModalOpen(false));
 
   async function openUpgradeModal() {
     setUpgradeModalOpen(true);
@@ -841,6 +835,8 @@ export function AppShell({
 
       {upgradeModalOpen && (
         <div
+          ref={upgradeDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Upgrade to RoleLoop Pro"
@@ -889,6 +885,8 @@ export function AppShell({
 
       {helpModalOpen && (
         <div
+          ref={helpDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Contact RoleLoop Support"

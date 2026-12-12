@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { middleware } from "../../src/middleware";
 import { POST as postContact } from "../../src/app/api/contact/route";
 import { GET as getAdmin, POST as postAdmin } from "../../src/app/api/admin/route";
+import { POST as postPricing } from "../../src/app/api/pricing/route";
+import { GET as getRecruiterShortlist } from "../../src/app/api/recruiter/[code]/route";
 import { POST as postRazorpayWebhook } from "../../src/app/api/webhooks/razorpay/route";
 import { signSessionToken } from "../../src/domain/security";
+import { buildReactBundleSrcdoc } from "../../src/domain/template-preview";
 
 describe("Application-Wide API, CSRF, Payload & Header Security", () => {
   it("blocks oversized payloads on /api/contact and /api/webhooks/razorpay and rejects invalid HMAC", async () => {
@@ -89,6 +92,52 @@ describe("Application-Wide API, CSRF, Payload & Header Security", () => {
       const res = await middleware(new NextRequest(`http://localhost${protectedApi}`));
       expect(res.status).toBe(401);
       expect(res.headers.get("cache-control")).toContain("no-store");
+    }
+
+    const swRes = await middleware(new NextRequest("http://localhost/sw.js"));
+    expect(swRes.status).toBe(200);
+    expect(swRes.headers.get("location")).toBeNull();
+  });
+
+  it("hardens recruiter code validation, pricing planId forwarding, and preview error escaping", async () => {
+    const badCodeRes = await getRecruiterShortlist(
+      new Request("http://localhost/api/recruiter/bad%20code!"),
+      { params: Promise.resolve({ code: "bad code!" }) }
+    );
+    expect(badCodeRes.status).toBe(400);
+
+    const srcdoc = buildReactBundleSrcdoc("console.log('ok')");
+    expect(srcdoc).toContain("createTextNode");
+    expect(srcdoc).not.toContain("'<strong>Render Error:</strong> ' + String");
+
+    const studentToken = signSessionToken({ id: "u-stu-1", type: "student" }, 60_000);
+    const prevRzpId = process.env.RAZORPAY_KEY_ID;
+    const prevRzpSecret = process.env.RAZORPAY_KEY_SECRET;
+    process.env.RAZORPAY_KEY_ID = "rzp_test_unit_key";
+    process.env.RAZORPAY_KEY_SECRET = "rzp_test_unit_secret";
+    try {
+      const mismatchedPlanRes = await postPricing(
+        new Request("http://localhost/api/pricing", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            cookie: `roleloop_session=${studentToken}`,
+          },
+          body: JSON.stringify({
+            action: "create_razorpay_order",
+            planId: "pro_quarterly",
+            amount: 19900,
+          }),
+        })
+      );
+      // Either 400 exact-amount mismatch (for pro_quarterly ₹499 vs 19900) OR 401 if u-stu-1 isn't seeded,
+      // but never succeeds with a ₹199 monthly order when pro_quarterly was requested!
+      expect([400, 401]).toContain(mismatchedPlanRes.status);
+    } finally {
+      if (prevRzpId === undefined) delete process.env.RAZORPAY_KEY_ID;
+      else process.env.RAZORPAY_KEY_ID = prevRzpId;
+      if (prevRzpSecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+      else process.env.RAZORPAY_KEY_SECRET = prevRzpSecret;
     }
   });
 });

@@ -416,6 +416,7 @@ export default function InstituteDashboardPage() {
           <Link
             href={`/recruiter/${encodeURIComponent(data?.institution.code ?? "VIT-2026")}?stage=1`}
             target="_blank"
+            rel="noopener noreferrer"
             className="btn press !h-9 !px-2 sm:!px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] shrink-0"
           >
             <span className="hidden md:inline">Live Stage Screen</span>

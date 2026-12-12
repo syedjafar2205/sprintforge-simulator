@@ -18,69 +18,40 @@ export function CodingArenaClient({
 }: {
   publicBank: InterviewBankQuestion[];
 }) {
-  const [arenaUser, setArenaUser] = useState<User | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = localStorage.getItem("roleloop_user");
-      return raw ? (JSON.parse(raw) as User) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [proUnlocked, setProUnlocked] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      const raw = localStorage.getItem("roleloop_user");
-      const u = raw ? (JSON.parse(raw) as User) : null;
-      return u ? getUserPlanStatus(u).canUseExamsAndQuestions : false;
-    } catch {
-      return false;
-    }
-  });
-  const [userIdScope, setUserIdScope] = useState(() => {
-    if (typeof window === "undefined") return "anon";
-    try {
-      const raw = localStorage.getItem("roleloop_user");
-      const u = raw ? (JSON.parse(raw) as User) : null;
-      return u?.id || "anon";
-    } catch {
-      return "anon";
-    }
-  });
-  const [attempts, setAttempts] = useState<Record<string, InterviewBankAttempt>>(() => {
-    if (typeof window === "undefined") return {};
-    try {
-      const rawUser = localStorage.getItem("roleloop_user");
-      const u = rawUser ? (JSON.parse(rawUser) as User) : null;
-      if (!u?.id) return {};
-      const rawBank = localStorage.getItem(`roleloop_pg_bank_${u.id}`);
-      const parsed = rawBank ? (JSON.parse(rawBank) as Record<string, InterviewBankAttempt>) : null;
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch {
-      return {};
-    }
-  });
-  const [ready, setReady] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return Boolean(localStorage.getItem("roleloop_user"));
-  });
-  const [wrongQueue, setWrongQueue] = useState<SpacedRepetitionItem[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const rawUser = localStorage.getItem("roleloop_user");
-      const u = rawUser ? (JSON.parse(rawUser) as User) : null;
-      if (!u?.id) return [];
-      const rawQ = localStorage.getItem(`roleloop_wrong_queue_${u.id}`);
-      const parsed = rawQ ? (JSON.parse(rawQ) as SpacedRepetitionItem[]) : null;
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const [arenaUser, setArenaUser] = useState<User | null>(null);
+  const [proUnlocked, setProUnlocked] = useState<boolean>(false);
+  const [userIdScope, setUserIdScope] = useState("anon");
+  const [attempts, setAttempts] = useState<Record<string, InterviewBankAttempt>>({});
+  const [ready, setReady] = useState(false);
+  const [wrongQueue, setWrongQueue] = useState<SpacedRepetitionItem[]>([]);
 
   useScreenReady(ready, "Loading Coding Arena...");
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("roleloop_user");
+      if (raw) {
+        const u = JSON.parse(raw) as User;
+        setArenaUser(u);
+        setProUnlocked(getUserPlanStatus(u).canUseExamsAndQuestions);
+        const uid = u?.id || "anon";
+        setUserIdScope(uid);
+        const rawBank = localStorage.getItem(`roleloop_pg_bank_${uid}`);
+        if (rawBank) {
+          const parsed = JSON.parse(rawBank) as Record<string, InterviewBankAttempt>;
+          if (parsed && typeof parsed === "object") setAttempts(parsed);
+        }
+        const rawQ = localStorage.getItem(`roleloop_wrong_queue_${uid}`);
+        if (rawQ) {
+          const parsedQ = JSON.parse(rawQ) as SpacedRepetitionItem[];
+          if (Array.isArray(parsedQ)) setWrongQueue(parsedQ);
+        }
+        setReady(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     void Promise.all([
       fetch("/api/daily").then(async (r) => {
         if (r.status === 402) {

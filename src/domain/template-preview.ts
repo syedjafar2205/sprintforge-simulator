@@ -217,7 +217,14 @@ ${PREVIEW_CSP}
     } catch (err) {
       var r = document.getElementById("root");
       if (r) {
-        r.innerHTML = '<div style="padding:12px;border:2px solid #b91c1c;background:#fef2f2;color:#991b1b;border-radius:6px;font-family:monospace;font-size:12px"><strong>Render Error:</strong> ' + String(err && err.message ? err.message : err) + '</div>';
+        var box = document.createElement("div");
+        box.style.cssText = "padding:12px;border:2px solid #b91c1c;background:#fef2f2;color:#991b1b;border-radius:6px;font-family:monospace;font-size:12px";
+        var strong = document.createElement("strong");
+        strong.textContent = "Render Error: ";
+        box.appendChild(strong);
+        box.appendChild(document.createTextNode(String(err && err.message ? err.message : err)));
+        r.innerHTML = "";
+        r.appendChild(box);
       }
     }
   </script>

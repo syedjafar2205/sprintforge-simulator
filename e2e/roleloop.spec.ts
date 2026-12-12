@@ -85,6 +85,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   expect(demoVidRes.status()).toBe(200);
   const demoPosterRes = await page.request.get("/demo-poster.jpg");
   expect(demoPosterRes.status()).toBe(200);
+  const swRes = await page.request.get("/sw.js", { maxRedirects: 0 });
+  expect(swRes.status()).toBe(200);
 
   await page.locator("header").getByRole("button", { name: /^Pricing$/i }).click();
   const pricingDialog = page.getByRole("dialog", { name: /RoleLoop Pricing Plans/i });
@@ -154,16 +156,23 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText("Saturday Off");
   await expect(page.locator("body")).not.toContainText("Sunday Off");
   await expect(page.getByRole("button", { name: /GitHub Bundle/i })).toHaveCount(0);
-  await page.getByRole("button", { name: /ATS Resume Studio/i }).click();
+  const atsBtn = page.getByRole("button", { name: /ATS Resume Studio/i });
+  await atsBtn.focus();
+  await page.keyboard.press("Enter");
   const atsDialog = page.getByRole("dialog", { name: /1-Page ATS Resume Preview/i });
   await expect(atsDialog).toBeVisible();
+  expect(await atsDialog.evaluate((dlg) => dlg.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Tab");
+  expect(await atsDialog.evaluate((dlg) => dlg.contains(document.activeElement))).toBe(true);
   await expect(atsDialog).toContainText("WORK EXPERIENCE");
   await expect(atsDialog).toContainText("PROJECT");
   await atsDialog.getByRole("button", { name: /Select resume color Classic Navy/i }).click();
   await atsDialog.getByLabel("Resume Icon Style").selectOption("plain_ats");
   await atsDialog.getByLabel("Apply 1-click ATS role preset").selectOption("backend");
   await expect(atsDialog).toContainText("ATS READY");
-  await page.getByRole("button", { name: /Close ATS Resume Preview/i }).click();
+  await page.keyboard.press("Escape");
+  await expect(atsDialog).toHaveCount(0);
+  await expect(atsBtn).toBeFocused();
 
   // Public legal & company pages render cleanly in RoleLoop theme
   for (const [route, expectedHeading] of [

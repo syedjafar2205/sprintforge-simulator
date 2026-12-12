@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { Award, Check, Copy, Download, Share2, Sparkles, X } from "lucide-react";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { buildLinkedInShareUrl } from "../../domain/portfolio-share";
 import {
   buildProofCardCaption,
@@ -35,6 +36,9 @@ export function ShippedProjectCardModal({
   hasProAccess,
 }: ShippedProjectCardModalProps) {
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, undefined, onClose);
 
   if (!open) return null;
 
@@ -79,6 +83,8 @@ export function ShippedProjectCardModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={`Project ${projectNumber} Shipped`}

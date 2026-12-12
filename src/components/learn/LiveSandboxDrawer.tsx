@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Play, RotateCcw, Sparkles, Terminal, Trash2, X } from "lucide-react";
 import {
   runJavaInSandbox,
@@ -11,6 +11,7 @@ import {
 } from "../../domain/browser-runner";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 import { Button, Label, Mark } from "../roleloop/ui";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 
 export type SandboxLang = "java" | "python" | "sql" | "javascript";
 
@@ -52,22 +53,13 @@ export function LiveSandboxDrawer({
     durationMs?: number;
     fallbackNote?: string;
   } | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, undefined, onClose);
 
   useEffect(() => {
     setResult(null);
   }, [lang, lessonTitle, defaultCode]);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -176,6 +168,8 @@ export function LiveSandboxDrawer({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
       aria-modal="true"

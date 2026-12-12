@@ -22,14 +22,18 @@ function getVisibleFocusables(container: HTMLElement): HTMLElement[] {
 
 /**
  * Moves keyboard focus inside an open modal dialog, traps Tab / Shift+Tab inside it,
- * and restores focus back to the triggering control when the dialog closes.
+ * optionally closes on Escape in the capture phase, and restores focus back to the
+ * triggering control when the dialog closes.
  */
 export function useDialogFocusTrap(
   open: boolean,
   dialogRef: RefObject<HTMLElement | null>,
-  initialFocusRef?: RefObject<HTMLElement | null>
+  initialFocusRef?: RefObject<HTMLElement | null>,
+  onEscape?: () => void
 ) {
   const prevFocusedRef = useRef<HTMLElement | null>(null);
+  const onEscapeRef = useRef(onEscape);
+  onEscapeRef.current = onEscape;
 
   useEffect(() => {
     if (!open) {
@@ -51,6 +55,12 @@ export function useDialogFocusTrap(
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && onEscapeRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        onEscapeRef.current();
+        return;
+      }
       if (e.key !== "Tab") return;
       const box = dialogRef.current;
       if (!box) return;
@@ -78,9 +88,9 @@ export function useDialogFocusTrap(
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [open, dialogRef, initialFocusRef]);
 }

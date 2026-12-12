@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import { Lock, LogOut, Sparkles } from "lucide-react";
 import type { UserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
 import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { Button, Label, Mark } from "./ui";
@@ -118,6 +119,9 @@ export function MandatoryPlanOverlay({
 }: MandatoryPlanOverlayProps) {
   const isExpired = Boolean(planStatus.trialExpired);
   const isIpBlocked = false;
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(true, dialogRef);
 
   async function handleSignOut() {
     try {
@@ -148,6 +152,8 @@ export function MandatoryPlanOverlay({
 
       {/* Centered, non-dismissible Pricing Selection Overlay */}
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Choose Your RoleLoop Plan"

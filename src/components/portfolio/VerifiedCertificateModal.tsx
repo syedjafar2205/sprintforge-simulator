@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Award, CheckCircle2, Lock, Printer, Share2, SlidersHorizontal, X } from "lucide-react";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { buildAchievementLinkedInUrl } from "../../domain/gamification";
 import { buildPortfolioShareUrl } from "../../domain/portfolio-share";
 
@@ -73,6 +74,9 @@ export function VerifiedCertificateModal({
   );
   const [issuedDate, setIssuedDate] = useState(defaultDate);
   const [accent, setAccent] = useState<CertAccent>("gold");
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, undefined, onClose);
   const [showCustomize, setShowCustomize] = useState(isEarned);
   const [showMetrics, setShowMetrics] = useState({
     ats: true,
@@ -120,9 +124,14 @@ export function VerifiedCertificateModal({
 
   return createPortal(
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Verified Digital Certificate Studio"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="rl-cert-portal fixed inset-0 z-[72] bg-black/70 overflow-y-auto p-3 sm:p-6 flex items-start justify-center"
     >
       <div className="w-full max-w-[960px] space-y-3">

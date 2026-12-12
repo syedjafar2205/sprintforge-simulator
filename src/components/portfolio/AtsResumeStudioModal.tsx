@@ -42,6 +42,7 @@ import {
   type AtsResumeTemplateStyle,
   type DefaultAtsResumeSeed,
 } from "../../domain/ats-resume";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 
 export interface AtsResumeStudioModalProps {
   open: boolean;
@@ -92,7 +93,10 @@ export function AtsResumeStudioModal({
   const [jdInput, setJdInput] = useState("");
   const [selectedPresetId, setSelectedPresetId] = useState("");
   const [improvingItemId, setImprovingItemId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const sheetInnerRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, undefined, onClose);
   const [a4Fit, setA4Fit] = useState<{
     fitScale: number;
     densityMode: "spacious" | "balanced" | "compact";
@@ -586,9 +590,14 @@ export function AtsResumeStudioModal({
 
   return createPortal(
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="1-Page ATS Resume Preview"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="rl-ats-resume-portal fixed inset-0 z-[72] bg-black/75 overflow-y-auto p-2 sm:p-4 flex items-start justify-center"
     >
       <div className="w-full max-w-[1220px] space-y-2.5">

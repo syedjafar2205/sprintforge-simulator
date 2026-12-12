@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Flame, Loader2, Trophy, Users, X } from "lucide-react";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
 interface LeaderboardEntry {
   rank: number;
@@ -36,6 +37,9 @@ export function LeaderboardModal({
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<LeaderboardPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, undefined, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -70,9 +74,14 @@ export function LeaderboardModal({
 
   return createPortal(
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Campus and Weekly XP Leaderboard"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-[75] bg-black/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
     >
       <div className="w-full max-w-[560px] rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-2xl p-4 sm:p-5 space-y-4">

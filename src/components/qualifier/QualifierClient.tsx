@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Award,
@@ -27,6 +27,7 @@ import {
 } from "../../domain/gamification";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { LeaderboardModal } from "../../components/roleloop/LeaderboardModal";
+import { useDialogFocusTrap } from "../../components/roleloop/useDialogFocusTrap";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -66,42 +67,23 @@ function formatTimer(seconds: number): string {
 
 export interface QualifierClientProps {
   initialWeek: number;
+  initialNowMs?: number;
   initialMocks: RedactedQualifierMockSpec[];
   allRedactedQuestions: RedactedQualifierQuestion[];
 }
 
 export function QualifierClient({
   initialWeek,
+  initialNowMs = 0,
   initialMocks,
   allRedactedQuestions,
 }: QualifierClientProps) {
-  const [user, setUser] = useState<User | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const saved = localStorage.getItem("roleloop_user");
-      return saved ? (JSON.parse(saved) as User) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [attempts, setAttempts] = useState<Record<string, QualifierAttempt>>(() => {
-    if (typeof window === "undefined") return {};
-    try {
-      const saved = localStorage.getItem("roleloop_user");
-      const u = saved ? (JSON.parse(saved) as User) : null;
-      const rawLocal = localStorage.getItem(`roleloop_qualifier_${u?.id ?? "guest"}`);
-      return rawLocal ? (JSON.parse(rawLocal) as Record<string, QualifierAttempt>) : {};
-    } catch {
-      return {};
-    }
-  });
-  const [loaded, setLoaded] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return Boolean(localStorage.getItem("roleloop_user"));
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [attempts, setAttempts] = useState<Record<string, QualifierAttempt>>({});
+  const [loaded, setLoaded] = useState(false);
 
   const [selectedWeek, setSelectedWeek] = useState<number>(initialWeek);
-  const [clockTickMs, setClockTickMs] = useState<number>(() => Date.now());
+  const [clockTickMs, setClockTickMs] = useState<number>(initialNowMs);
   const [mocksByWeek, setMocksByWeek] = useState<Record<number, RedactedQualifierMockSpec[]>>({
     [initialWeek]: initialMocks,
   });
@@ -144,16 +126,28 @@ export function QualifierClient({
     loaded && view === "list",
     user?.id
   );
+  const weakDrillDialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(weakDrillOpen, weakDrillDialogRef, undefined, () => setWeakDrillOpen(false));
 
   useScreenReady(loaded, "Loading Qualifier Tests...");
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("roleloop_user");
-      if (saved) setUser(JSON.parse(saved) as User);
+      if (saved) {
+        const parsedUser = JSON.parse(saved) as User;
+        setUser(parsedUser);
+        const rawLocal = localStorage.getItem(`roleloop_qualifier_${parsedUser.id ?? "guest"}`);
+        if (rawLocal) {
+          setAttempts(JSON.parse(rawLocal) as Record<string, QualifierAttempt>);
+        }
+        setLoaded(true);
+      }
     } catch {
       // ignore storage errors
     }
+    setClockTickMs(Date.now());
 
     let cancelled = false;
     void Promise.all([
@@ -1493,9 +1487,14 @@ export function QualifierClient({
         const currentWeakSol = currentPair ? solutionsByQ[currentPair.q.id] : undefined;
         return (
           <div
+            ref={weakDrillDialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Weak-Spots Spaced Repetition Drill"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setWeakDrillOpen(false);
+            }}
             className="fixed inset-0 z-[75] bg-black/70 flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
           >
             <div className="w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 sm:p-6 shadow-2xl space-y-4">

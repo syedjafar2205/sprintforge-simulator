@@ -186,7 +186,7 @@ export async function POST(request: Request) {
   const serverIsPro = dbUser
     ? getUserPlanStatus(dbUser).hasProAccess
     : session.planState === "pro";
-  const effectiveIsPro = Boolean(serverIsPro || parsed.data.context?.isPro);
+  const effectiveIsPro = Boolean(serverIsPro);
   const ctx: HelpUserContext = {
     ...(parsed.data.context ?? {}),
     isPro: effectiveIsPro,

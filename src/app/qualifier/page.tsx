@@ -10,7 +10,8 @@ import {
 export const dynamic = "force-dynamic";
 
 export default function QualifierTestPage() {
-  const weekInfo = getQualifierWeekInfo();
+  const initialNowMs = Date.now();
+  const weekInfo = getQualifierWeekInfo(initialNowMs);
   const initialMocks = getQualifierMocksForWeek(weekInfo.currentWeek).map(
     redactQualifierMock
   );
@@ -29,6 +30,7 @@ export default function QualifierTestPage() {
   return (
     <QualifierClient
       initialWeek={weekInfo.currentWeek}
+      initialNowMs={initialNowMs}
       initialMocks={initialMocks}
       allRedactedQuestions={allRedactedQuestions}
     />

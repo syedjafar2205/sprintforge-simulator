@@ -68,6 +68,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const parsed = await parseBoundedJson<{
     action?: "activate_free_trial" | "create_razorpay_order" | "verify_razorpay_payment";
+    planId?: string;
     campusEventCode?: string;
     amount?: number;
     currency?: string;
@@ -87,6 +88,7 @@ export async function POST(request: Request) {
   try {
     if (body.action === "create_razorpay_order") {
       return await handleCreateOrderRequest(request, {
+        planId: body.planId,
         amount: body.amount,
         currency: body.currency,
         receipt: body.receipt,

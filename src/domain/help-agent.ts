@@ -990,11 +990,16 @@ function getPageName(pathname: string): string {
   return "Lobby";
 }
 
-export function getQuickHelpChipsForPath(pathname: string): QuickHelpChip[] {
+export function getQuickHelpChipsForPath(
+  pathname: string,
+  isPro?: boolean
+): QuickHelpChip[] {
   if (pathname.startsWith("/learn")) {
     return [
       { label: "Where are all topics?", query: "topics" },
-      { label: "Why are Java/Python locked?", query: "free vs pro" },
+      ...(isPro
+        ? [{ label: "Core CS & Interview Quiz", query: "core cs" }]
+        : [{ label: "Why are Java/Python locked?", query: "free vs pro" }]),
       { label: "How do I practice this code?", query: "playground" },
     ];
   }
@@ -1009,20 +1014,24 @@ export function getQuickHelpChipsForPath(pathname: string): QuickHelpChip[] {
     return [
       { label: "What is Agentic AI?", query: "agentic ai" },
       { label: "How does RAG work?", query: "ai academy" },
-      { label: "Free vs Pro AI lessons", query: "free vs pro" },
+      ...(isPro
+        ? [{ label: "How do AI Live Labs work?", query: "run live ai test" }]
+        : [{ label: "Free vs Pro AI lessons", query: "free vs pro" }]),
     ];
   }
   if (pathname.startsWith("/challenges")) {
     return [
       { label: "How does Coding Arena work?", query: "coding arena" },
-      { label: "Free vs Pro challenges", query: "free vs pro" },
+      ...(isPro
+        ? [{ label: "Top 75 Placement Ladder", query: "top 75" }]
+        : [{ label: "Free vs Pro challenges", query: "free vs pro" }]),
       { label: "Go to Coding Playground", query: "playground" },
     ];
   }
   if (pathname.startsWith("/playground")) {
     return [
       { label: "How do I run code?", query: "run code playground" },
-      { label: "How do Exams & 120 Qs unlock?", query: "40 exams 120 questions" },
+      { label: "How do Exams & 360 Qs work?", query: "40 exams 120 questions" },
       { label: "Where are 5-line starters?", query: "5-line" },
     ];
   }
@@ -1042,7 +1051,7 @@ export function getQuickHelpChipsForPath(pathname: string): QuickHelpChip[] {
   }
   if (pathname.startsWith("/portfolio")) {
     return [
-      { label: "How do I download PDF?", query: "pdf certificate" },
+      { label: "How does ATS Resume PDF work?", query: "ats resume" },
       { label: "How does JD Matcher work?", query: "placement jd matcher" },
       { label: "Go to Day 1 task", query: "start day 1" },
     ];
@@ -1050,7 +1059,9 @@ export function getQuickHelpChipsForPath(pathname: string): QuickHelpChip[] {
   return [
     { label: "How do I start Day 1?", query: "start day 1" },
     { label: "How do Squad Rooms work?", query: "squad room" },
-    { label: "What is free vs ₹199 Pro?", query: "what is free vs pro" },
+    ...(isPro
+      ? [{ label: "Open Coding Arena", query: "coding arena" }]
+      : [{ label: "What is free vs ₹199 Pro?", query: "what is free vs pro" }]),
   ];
 }
 
@@ -1058,6 +1069,59 @@ interface ProbabilityCandidate {
   id: string;
   reply: HelpReply;
   probability: number;
+}
+
+export function applyProFilterToReply(
+  reply: HelpReply,
+  isPro?: boolean
+): HelpReply {
+  if (!isPro) return reply;
+
+  const cleanPricingCopy = (line: string): string =>
+    line
+      .replace(
+        /Free Starter lets you solve 15 Easy challenges \(5 per language\);\s*Pro \(₹199\/mo\) unlocks all 360\.?/gi,
+        "Your active Pro access unlocks all 360 Basic-to-Pro problems, hidden test cases, and step-by-step explanations."
+      )
+      .replace(
+        /Pro \(₹199\/mo\) unlocks all 360[^.]*\./gi,
+        "All 360 problems, hidden test cases, and step-by-step explanations are unlocked on your Pro account."
+      )
+      .replace(
+        /Upgrade to RoleLoop Pro \([^)]+\) to unlock[^.]*\./gi,
+        "All 40 exams, 360 Coding Arena problems, and verified portfolio scores are active on your Pro account."
+      )
+      .replace(
+        /Note:\s*Team Standup, Squad Chat, and Mock Interview unlock with RoleLoop Pro \([^)]+\)\.?/gi,
+        "Team Standup, Squad Chat, and Mock Interview are unlocked on your Pro account."
+      )
+      .replace(
+        /Both unlock completely with RoleLoop Pro \([^)]+\)[^.]*\./gi,
+        "Both Mock Interview and Coding Arena are unlocked on your Pro account."
+      )
+      .replace(
+        /['"]What is free vs ₹199 Pro\?['"],?\s*/gi,
+        ""
+      );
+
+  const filteredActions = reply.actions?.filter(
+    (act) =>
+      act.action !== "open_pricing" &&
+      act.href !== "/pricing" &&
+      !/unlock pro|unlock full track|upgrade to pro|see pro plan|view plans|free vs pro/i.test(
+        act.label
+      )
+  );
+
+  return {
+    ...reply,
+    answer: reply.answer ? cleanPricingCopy(reply.answer) : reply.answer,
+    steps: reply.steps.map(cleanPricingCopy),
+    actions:
+      filteredActions && filteredActions.length > 0
+        ? filteredActions
+        : undefined,
+  };
 }
 
 export function checkAllMessages(
@@ -1072,6 +1136,12 @@ export function checkAllMessages(
     .replace(/\bcompnay\b/g, "company")
     .replace(/\bcertficate\b/g, "certificate")
     .replace(/\bresum\b/g, "resume")
+    .replace(/\bresme\b/g, "resume")
+    .replace(/\bqualifer\b/g, "qualifier")
+    .replace(/\barenna\b/g, "arena")
+    .replace(/\bcodng\b/g, "coding")
+    .replace(/\bwrokspace\b/g, "workspace")
+    .replace(/\bplaygroud\b/g, "playground")
     .replace(/\binterveiw\b/g, "interview")
     .replace(/\bchalenge\b/g, "challenge")
     .replace(/\blader\b/g, "ladder");
@@ -1122,11 +1192,15 @@ export function checkAllMessages(
       title: `Hi${firstName ? ` ${firstName}` : ""}! How can I help you on ${pageName}?`,
       steps: [
         contextGreeting,
-        "Try asking: 'How do I submit Day 1?', 'What is free vs ₹199 Pro?', or 'What does API mean?'.",
+        ctx?.isPro
+          ? "Try asking: 'How do I submit Day 1?', 'Explain Binary Search with code', or 'How does ATS Resume work?'."
+          : "Try asking: 'How do I submit Day 1?', 'What is free vs ₹199 Pro?', or 'What does API mean?'.",
       ],
       actions: [
         { label: "How do I start Day 1?", suggestQuery: "How do I start Day 1?" },
-        { label: "What is free vs Pro?", suggestQuery: "What is free vs Pro?" },
+        ...(ctx?.isPro
+          ? [{ label: "Open Coding Arena", href: "/challenges" }]
+          : [{ label: "What is free vs Pro?", suggestQuery: "What is free vs Pro?" }]),
       ],
       mode: "smart_local",
     },
@@ -1447,20 +1521,35 @@ export function answerHelpQuestion(
   const firstName = ctx?.studentName ? ctx.studentName.trim().split(" ")[0] : "";
 
   if (!clean) {
-    return {
-      title: `Hi${firstName ? ` ${firstName}` : ""}! Ask Anything About RoleLoop`,
-      steps: [
-        `You're currently on ${pageName}${ctx?.activeRoleName ? ` (${ctx.activeRoleName})` : ""}.`,
-        "Ask me things like: 'How do I submit Day 1?', 'What is an API?', 'Why is Java locked?', or 'What is Pro vs Free?'.",
-      ],
-      mode: "smart_local",
-    };
+    return applyProFilterToReply(
+      {
+        title: `Hi${firstName ? ` ${firstName}` : ""}! Ask Anything About RoleLoop`,
+        steps: [
+          `You're currently on ${pageName}${ctx?.activeRoleName ? ` (${ctx.activeRoleName})` : ""}.`,
+          ctx?.isPro
+            ? "Ask me things like: 'How do I submit Day 1?', 'Explain Binary Search with code', 'How does ATS Resume work?', or 'What does a Backend Developer do?'."
+            : "Ask me things like: 'How do I submit Day 1?', 'What is an API?', 'Why is Java locked?', or 'What is Pro vs Free?'.",
+        ],
+        mode: "smart_local",
+      },
+      ctx?.isPro
+    );
   }
 
-  const splitMessage = clean
+  const normalizedWords = clean
     .toLowerCase()
+    .replace(/\bcompnay\b/g, "company")
+    .replace(/\bqualifer\b/g, "qualifier")
+    .replace(/\barenna\b/g, "arena")
+    .replace(/\bcodng\b/g, "coding")
+    .replace(/\bwrokspace\b/g, "workspace")
+    .replace(/\bplaygroud\b/g, "playground")
+    .replace(/\bresme\b/g, "resume")
     .split(/\s+|[,;?!.-]\s*/)
     .filter(Boolean);
 
-  return checkAllMessages(splitMessage, clean, pathname, ctx);
+  return applyProFilterToReply(
+    checkAllMessages(normalizedWords, clean, pathname, ctx),
+    ctx?.isPro
+  );
 }

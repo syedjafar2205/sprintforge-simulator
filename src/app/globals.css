@@ -1062,11 +1062,15 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
 }
 
 @page {
-  size: A4;
-  margin: 10mm;
+  size: A4 portrait;
+  margin: 8mm 10mm;
 }
 
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   body[data-print-resume="1"] > :not(.rl-ats-resume-portal),
   body[data-print-cert="1"] > :not(.rl-cert-portal) {
     display: none !important;
@@ -1084,6 +1088,7 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
     box-shadow: none !important;
     border: none !important;
     max-width: 100% !important;
+    min-height: 0 !important;
     padding: 0 !important;
   }
 }

@@ -7,10 +7,16 @@ import {
   ArrowUp,
   CheckCircle2,
   Copy,
+  ExternalLink,
   Eye,
   FileText,
+  Globe,
+  Linkedin,
   Loader2,
+  Mail,
+  MapPin,
   Pencil,
+  Phone,
   Plus,
   Printer,
   RotateCcw,
@@ -21,12 +27,14 @@ import {
 } from "lucide-react";
 import {
   ATS_BULLET_SUGGESTIONS,
+  ATS_COLOR_PRESETS,
   ATS_ROLE_PRESETS,
   ATS_SECTION_LABELS,
   analyzeResumeAgainstJd,
   buildDefaultAtsResumeData,
   evaluateAtsResumeScore,
   sanitizeResumeLinksText,
+  type AtsIconStyle,
   type AtsResumeData,
   type AtsResumeItem,
   type AtsResumeSectionKey,
@@ -40,20 +48,57 @@ export interface AtsResumeStudioModalProps {
   seed: DefaultAtsResumeSeed;
 }
 
+/** Renders `**bold**` spans inside bullet points cleanly without dangerouslySetInnerHTML. */
+function renderRichBulletText(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-[#111111]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+/** Formats skill lines like `Languages: Java, Python` with bold category label. */
+function renderSkillLine(line: string): React.ReactNode {
+  const colonIdx = line.indexOf(":");
+  if (colonIdx > 1 && colonIdx < 34) {
+    const label = line.slice(0, colonIdx + 1);
+    const rest = line.slice(colonIdx + 1);
+    return (
+      <>
+        <strong className="font-bold text-[#111111]">{label}</strong>
+        {rest}
+      </>
+    );
+  }
+  return renderRichBulletText(line);
+}
+
 export function AtsResumeStudioModal({
   open,
   onClose,
   seed,
 }: AtsResumeStudioModalProps) {
-  const storageKey = `roleloop_ats_resume_v2:${seed.username}`;
+  const storageKey = `roleloop_ats_resume_v3:${seed.username}`;
   const defaultData = useMemo(() => buildDefaultAtsResumeData(seed), [seed]);
   const [data, setData] = useState<AtsResumeData>(defaultData);
   const [mobilePane, setMobilePane] = useState<"edit" | "preview">("preview");
   const [jdInput, setJdInput] = useState("");
   const [selectedPresetId, setSelectedPresetId] = useState("");
   const [improvingItemId, setImprovingItemId] = useState<string | null>(null);
+
   const jdAnalysis = useMemo(
     () => (jdInput.trim() ? analyzeResumeAgainstJd(data, jdInput) : null),
+    [data, jdInput]
+  );
+
+  const audit = useMemo(
+    () => evaluateAtsResumeScore(data, jdInput),
     [data, jdInput]
   );
 
@@ -67,7 +112,9 @@ export function AtsResumeStudioModal({
           setData({
             ...defaultData,
             ...parsed,
-            skillsLines: Array.isArray(parsed.skillsLines) ? parsed.skillsLines : defaultData.skillsLines,
+            skillsLines: Array.isArray(parsed.skillsLines)
+              ? parsed.skillsLines
+              : defaultData.skillsLines,
             experiences: Array.isArray(parsed.experiences)
               ? parsed.experiences.map((item) => ({
                   ...item,
@@ -80,7 +127,9 @@ export function AtsResumeStudioModal({
                   bullets: Array.isArray(item.bullets) ? item.bullets : [],
                 }))
               : defaultData.projects,
-            achievements: Array.isArray(parsed.achievements) ? parsed.achievements : defaultData.achievements,
+            achievements: Array.isArray(parsed.achievements)
+              ? parsed.achievements
+              : defaultData.achievements,
             enabledSections: {
               ...defaultData.enabledSections,
               ...(parsed.enabledSections ?? {}),
@@ -117,6 +166,7 @@ export function AtsResumeStudioModal({
     } catch {
       // ignore
     }
+    setSelectedPresetId("");
     setData(defaultData);
   }
 
@@ -153,16 +203,17 @@ export function AtsResumeStudioModal({
           id: `${listKey}-${Date.now()}`,
           title:
             listKey === "experiences"
-              ? "TECH COMPANY INC."
-              : "FULL-STACK WEB APPLICATION",
+              ? "Tech Company Solutions"
+              : "Full-Stack Cloud Project",
           subtitleOrStack:
             listKey === "experiences"
               ? "Software Engineering Intern"
-              : "TypeScript, PostgreSQL, REST APIs",
+              : "React.js, TypeScript, PostgreSQL, REST APIs",
           location: "India · Remote",
-          dateOrMeta: "2026",
+          dateOrMeta: "2025 - 2026",
+          linkUrl: listKey === "projects" ? "https://github.com" : undefined,
           bullets: [
-            "Built automated API workflow improving response latency by 40% with 100% test verification.",
+            "Built automated **REST API** workflows reducing P95 response latency by **40%** with **95%** test coverage.",
           ],
         },
       ],
@@ -176,7 +227,11 @@ export function AtsResumeStudioModal({
     }));
   }
 
-  function moveItem(listKey: "experiences" | "projects", index: number, delta: -1 | 1) {
+  function moveItem(
+    listKey: "experiences" | "projects",
+    index: number,
+    delta: -1 | 1
+  ) {
     updateData((prev) => {
       const target = index + delta;
       if (target < 0 || target >= prev[listKey].length) return prev;
@@ -187,12 +242,19 @@ export function AtsResumeStudioModal({
     });
   }
 
-  function duplicateItem(listKey: "experiences" | "projects", item: AtsResumeItem) {
+  function duplicateItem(
+    listKey: "experiences" | "projects",
+    item: AtsResumeItem
+  ) {
     updateData((prev) => ({
       ...prev,
       [listKey]: [
         ...prev[listKey],
-        { ...item, id: `${listKey}-${Date.now()}`, title: `${item.title} (Copy)` },
+        {
+          ...item,
+          id: `${listKey}-${Date.now()}`,
+          title: `${item.title} (Copy)`,
+        },
       ],
     }));
   }
@@ -203,19 +265,24 @@ export function AtsResumeStudioModal({
     if (!preset) return;
     updateData((prev) => ({
       ...prev,
+      headlineRole: preset.headlineRole,
       summaryText: preset.summaryText,
       skillsLines: preset.skillsLines,
       projects:
         prev.projects.length > 0
           ? prev.projects.map((proj, idx) =>
               idx === 0
-                ? { ...proj, subtitleOrStack: preset.projectStack, bullets: preset.bullets }
+                ? {
+                    ...proj,
+                    subtitleOrStack: preset.projectStack,
+                    bullets: preset.bullets,
+                  }
                 : proj
             )
           : [
               {
                 id: `proj-${Date.now()}`,
-                title: "VERIFIED ENGINEERING PROJECT",
+                title: "Verified Engineering Project",
                 subtitleOrStack: preset.projectStack,
                 location: "Verified Build",
                 dateOrMeta: "2026",
@@ -229,7 +296,8 @@ export function AtsResumeStudioModal({
     listKey: "experiences" | "projects",
     item: AtsResumeItem
   ) {
-    const firstBullet = item.bullets.find((b) => b.trim().length > 0) ?? item.title;
+    const firstBullet =
+      item.bullets.find((b) => b.trim().length > 0) ?? item.title;
     setImprovingItemId(item.id);
     try {
       const res = await fetch("/api/ai-tutor", {
@@ -276,85 +344,83 @@ export function AtsResumeStudioModal({
 
   if (!open || typeof document === "undefined") return null;
 
-  const audit = evaluateAtsResumeScore(data);
-  const isNavy = data.templateStyle === "google_navy_serif";
-  const headingColor = isNavy ? "#0A2463" : "#111111";
+  const accentHex =
+    /^#[0-9a-fA-F]{6}$/.test(data.accentColor)
+      ? data.accentColor
+      : data.templateStyle === "google_navy_serif"
+        ? "#0A2463"
+        : data.templateStyle === "classic_serif"
+          ? "#111111"
+          : "#0891B2";
+
   const sheetFontFamily =
-    data.templateStyle === "modern_sans"
-      ? "system-ui, -apple-system, 'Segoe UI', sans-serif"
+    data.templateStyle === "modern_executive"
+      ? "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif"
       : "Georgia, 'Times New Roman', serif";
 
   const sectionHeaderStyle: React.CSSProperties = {
-    color: headingColor,
-    borderBottomColor: headingColor,
+    color: accentHex,
+    borderBottomColor: accentHex,
   };
+
+  const parsedLinkItems = data.links
+    .split("|")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const renderSheetSection = (key: AtsResumeSectionKey) => {
     if (!data.enabledSections[key]) return null;
 
     if (key === "summary" && data.summaryText.trim()) {
       return (
-        <section key="summary" className="space-y-1.5">
+        <section key="summary" className="space-y-1">
           <h3
-            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
-            OBJECTIVE
+            SUMMARY
           </h3>
-          <p className="text-[11.5px] leading-relaxed text-[#1a1a1a]">
-            {data.summaryText}
+          <p className="text-[10.5px] leading-[1.38] text-[#1f2937]">
+            {renderRichBulletText(data.summaryText)}
           </p>
-        </section>
-      );
-    }
-
-    if (key === "education") {
-      return (
-        <section key="education" className="space-y-1">
-          <h3
-            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
-            style={sectionHeaderStyle}
-          >
-            EDUCATION
-          </h3>
-          <div className="space-y-0.5 text-[11.5px] leading-snug text-[#111]">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <strong className="uppercase">{data.educationSchool}</strong>
-              {data.educationLocation && <strong>{data.educationLocation}</strong>}
-            </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#222]">
-              <span>{data.educationDegree}</span>
-              <span className="italic">{data.educationYears}</span>
-            </div>
-          </div>
         </section>
       );
     }
 
     if (key === "experience" && data.experiences.length > 0) {
       return (
-        <section key="experience" className="space-y-2">
+        <section key="experience" className="space-y-1.5">
           <h3
-            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
-            EXPERIENCE
+            WORK EXPERIENCE
           </h3>
           {data.experiences.map((exp) => (
-            <div key={exp.id} className="space-y-1 text-[11.5px] leading-snug">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111]">
-                <strong className="uppercase">{exp.title}</strong>
-                {exp.location && <strong>{exp.location}</strong>}
+            <div key={exp.id} className="space-y-0.5 text-[10.5px] leading-[1.35]">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111111]">
+                <strong className="font-bold text-[11px]">{exp.title}</strong>
+                {exp.location && (
+                  <span className="text-[10px] text-[#374151] font-medium">
+                    {exp.location}
+                  </span>
+                )}
               </div>
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#222]">
-                <span>{exp.subtitleOrStack}</span>
-                <span className="italic">{exp.dateOrMeta}</span>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#374151]">
+                <span className="font-medium text-[#1f2937]">
+                  {exp.subtitleOrStack}
+                </span>
+                <span className="text-[10px] font-medium text-[#374151]">
+                  {exp.dateOrMeta}
+                </span>
               </div>
-              <ul className="list-disc pl-6 space-y-0.5 text-[#1a1a1a]">
+              <ul className="list-disc pl-4 space-y-0.5 pt-0.5 text-[#1f2937]">
                 {exp.bullets
                   .filter((b) => b.trim())
                   .map((b, i) => (
-                    <li key={i}>{b}</li>
+                    <li key={i} className="leading-[1.35]">
+                      {renderRichBulletText(b)}
+                    </li>
                   ))}
               </ul>
             </div>
@@ -363,28 +429,78 @@ export function AtsResumeStudioModal({
       );
     }
 
-    if (key === "projects" && data.projects.length > 0) {
+    if (key === "education") {
       return (
-        <section key="projects" className="space-y-2">
+        <section key="education" className="space-y-1">
           <h3
-            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
-            PROJECTS
+            EDUCATION
+          </h3>
+          <div className="space-y-0.5 text-[10.5px] leading-[1.35] text-[#111111]">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <strong className="font-bold text-[11px]">
+                {data.educationSchool}
+              </strong>
+              {data.educationLocation && (
+                <span className="text-[10px] text-[#374151]">
+                  {data.educationLocation}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#1f2937]">
+              <span>{data.educationDegree}</span>
+              <span className="text-[10px] font-medium text-[#374151]">
+                {data.educationYears}
+              </span>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    if (key === "projects" && data.projects.length > 0) {
+      return (
+        <section key="projects" className="space-y-1.5">
+          <h3
+            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
+            style={sectionHeaderStyle}
+          >
+            PROJECT
           </h3>
           {data.projects.map((proj) => (
-            <div key={proj.id} className="space-y-0.5 text-[11.5px] leading-snug">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111]">
-                <strong className="uppercase">{proj.title}</strong>
-                <span className="italic text-[#333]">
-                  {[proj.subtitleOrStack, proj.dateOrMeta].filter(Boolean).join(" · ")}
+            <div
+              key={proj.id}
+              className="space-y-0.5 text-[10.5px] leading-[1.35]"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111111]">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[11px]">
+                  <span>{proj.title}</span>
+                  {data.showProjectLinks && data.iconStyle !== "plain_ats" && (
+                    <ExternalLink
+                      className="h-3 w-3 shrink-0"
+                      style={{ color: accentHex }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+                <span className="text-[10px] font-medium text-[#374151]">
+                  {proj.dateOrMeta}
                 </span>
               </div>
-              <ul className="list-disc pl-6 space-y-0.5 text-[#1a1a1a]">
+              {proj.subtitleOrStack.trim() && (
+                <p className="text-[9.5px] font-medium text-[#4b5563]">
+                  Stack: {proj.subtitleOrStack}
+                </p>
+              )}
+              <ul className="list-disc pl-4 space-y-0.5 pt-0.5 text-[#1f2937]">
                 {proj.bullets
                   .filter((b) => b.trim())
                   .map((b, i) => (
-                    <li key={i}>{b}</li>
+                    <li key={i} className="leading-[1.35]">
+                      {renderRichBulletText(b)}
+                    </li>
                   ))}
               </ul>
             </div>
@@ -394,40 +510,42 @@ export function AtsResumeStudioModal({
     }
 
     if (key === "skills" && data.skillsLines.some((s) => s.trim())) {
-      const cleanSkills = data.skillsLines
-        .map((s) => s.trim())
-        .filter(Boolean);
       return (
-        <section key="skills" className="space-y-1.5">
+        <section key="skills" className="space-y-1">
           <h3
-            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
             SKILLS
           </h3>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5 list-disc pl-6 text-[11.5px] leading-snug text-[#1a1a1a]">
-            {cleanSkills.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
+          <ul className="list-disc pl-4 space-y-0.5 text-[10.5px] leading-[1.35] text-[#1f2937]">
+            {data.skillsLines
+              .filter((s) => s.trim())
+              .map((s, i) => (
+                <li key={i}>{renderSkillLine(s)}</li>
+              ))}
           </ul>
         </section>
       );
     }
 
-    if (key === "achievements" && data.achievements.some((a) => a.trim())) {
+    if (
+      key === "achievements" &&
+      data.achievements.some((a) => a.trim())
+    ) {
       return (
         <section key="achievements" className="space-y-1">
           <h3
-            className="text-[11px] font-bold uppercase tracking-wider border-b pb-0.5"
+            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
-            ACHIEVEMENTS &amp; VERIFIED PROOF
+            ACHIEVEMENT
           </h3>
-          <ul className="list-disc pl-6 space-y-0.5 text-[11.5px] leading-snug text-[#1a1a1a]">
+          <ul className="list-disc pl-4 space-y-0.5 text-[10.5px] leading-[1.35] text-[#1f2937]">
             {data.achievements
               .filter((a) => a.trim())
               .map((a, i) => (
-                <li key={i}>{a}</li>
+                <li key={i}>{renderRichBulletText(a)}</li>
               ))}
           </ul>
         </section>
@@ -442,27 +560,30 @@ export function AtsResumeStudioModal({
       role="dialog"
       aria-modal="true"
       aria-label="1-Page ATS Resume Preview"
-      className="rl-ats-resume-portal fixed inset-0 z-[72] bg-black/70 overflow-y-auto p-2.5 sm:p-5 flex items-start justify-center"
+      className="rl-ats-resume-portal fixed inset-0 z-[72] bg-black/75 overflow-y-auto p-2 sm:p-4 flex items-start justify-center"
     >
-      <div className="w-full max-w-[1160px] space-y-3">
-        {/* Top Studio Header & Live 100/100 ATS Audit Bar (Hidden when printing) */}
-        <div className="print:hidden rounded-[var(--r-lg)] border-2 border-[#181816] bg-[var(--surface)] p-3 sm:p-4 shadow-2xl space-y-3">
+      <div className="w-full max-w-[1220px] space-y-2.5">
+        {/* Compact Real-Time ATS Header Bar */}
+        <div className="print:hidden rounded-[var(--r-lg)] border-2 border-[#181816] bg-[var(--surface)] px-3 py-2.5 sm:px-4 shadow-2xl space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span
                 className={`inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2.5 py-0.5 font-mono text-xs font-black tabular-nums ${
-                  audit.score >= 90
+                  audit.score >= 85
                     ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
-                    : audit.score >= 70
+                    : audit.score >= 65
                       ? "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
                       : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
                 }`}
               >
                 {audit.score} / 100 ATS READY
               </span>
-              <span className="text-xs font-bold text-[var(--ink-2)] flex items-center gap-1">
-                <FileText className="h-3.5 w-3.5" />
-                Editable 1-Page Executive ATS Resume
+              <span className="text-xs font-bold text-[var(--ink-2)] inline-flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+                <span>1-Page A4 Resume Studio</span>
+                <span className="hidden sm:inline font-mono text-[10.5px] text-[var(--ink-3)]">
+                  · {audit.a4FillLabel}
+                </span>
               </span>
             </div>
 
@@ -471,10 +592,10 @@ export function AtsResumeStudioModal({
                 type="button"
                 onClick={handleResetToProof}
                 className="btn press !h-8 !px-2.5 text-xs"
-                title="Reset to RoleLoop verified proof"
+                title="Load Full A4 Template + Sync RoleLoop Proof"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sync RoleLoop Proof</span>
+                <span className="hidden sm:inline">Reset Full A4 Template</span>
               </button>
               <button
                 type="button"
@@ -482,7 +603,7 @@ export function AtsResumeStudioModal({
                 className="btn btn-primary press !h-8 !px-3 text-xs"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print / Save 1-Page PDF
+                Print / Save A4 PDF
               </button>
               <button
                 type="button"
@@ -496,7 +617,8 @@ export function AtsResumeStudioModal({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line-soft)]">
+          {/* Live Dynamic ATS Breakdown */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)]">
             <div className="flex flex-wrap gap-1.5 text-[10.5px] font-bold">
               {audit.checks.map((c) => (
                 <span
@@ -504,12 +626,19 @@ export function AtsResumeStudioModal({
                   title={c.tip}
                   className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border ${
                     c.ok
-                      ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
-                      : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
+                      ? "border-[#12804a]/35 bg-[#12804a]/8 text-[#12804a] dark:text-[#6ee7b7]"
+                      : "border-[#d4291b]/35 bg-[#d4291b]/8 text-[#b91c1c] dark:text-[#fca5a5]"
                   }`}
                 >
-                  {c.ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-                  {c.label}
+                  {c.ok ? (
+                    <CheckCircle2 className="h-3 w-3 shrink-0" />
+                  ) : (
+                    <XCircle className="h-3 w-3 shrink-0" />
+                  )}
+                  <span>{c.label}</span>
+                  <span className="font-mono text-[9.5px] opacity-80">
+                    ({c.pts}/{c.maxPts})
+                  </span>
                 </span>
               ))}
             </div>
@@ -519,39 +648,43 @@ export function AtsResumeStudioModal({
                 type="button"
                 onClick={() => setMobilePane("edit")}
                 className={`h-8 rounded text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer ${
-                  mobilePane === "edit" ? "bg-[var(--accent)] text-white" : "text-[var(--ink-2)]"
+                  mobilePane === "edit"
+                    ? "bg-[var(--ink)] text-[var(--surface)]"
+                    : "text-[var(--ink-2)]"
                 }`}
               >
                 <Pencil className="h-3.5 w-3.5" />
-                Edit Elements &amp; Text
+                Edit Details
               </button>
               <button
                 type="button"
                 onClick={() => setMobilePane("preview")}
                 className={`h-8 rounded text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer ${
-                  mobilePane === "preview" ? "bg-[var(--accent)] text-white" : "text-[var(--ink-2)]"
+                  mobilePane === "preview"
+                    ? "bg-[var(--ink)] text-[var(--surface)]"
+                    : "text-[var(--ink-2)]"
                 }`}
               >
                 <Eye className="h-3.5 w-3.5" />
-                Preview 1-Page Sheet
+                A4 Preview
               </button>
             </div>
           </div>
         </div>
 
-        {/* Split Studio: Left Editor | Right Printable A4 Sheet */}
+        {/* Single-Screen Split Pane: Scrollable Left Editor | Full A4 Single-Page Preview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
           {/* Left Editor Panel */}
           <div
-            className={`print:hidden lg:col-span-5 rounded-[var(--r-lg)] border-2 border-[#181816] bg-[var(--surface)] p-3.5 sm:p-4 shadow-xl space-y-3.5 text-xs ${
+            className={`print:hidden lg:col-span-5 lg:max-h-[calc(100dvh-145px)] lg:overflow-y-auto rl-sidebar-scroll rounded-[var(--r-lg)] border-2 border-[#181816] bg-[var(--surface)] p-3.5 shadow-xl space-y-3 text-xs ${
               mobilePane === "edit" ? "block" : "hidden lg:block"
             }`}
           >
-            {/* 0. 1-Click Role Preset & Job Description ATS Keyword Matcher */}
+            {/* 0. Role Preset + Live JD Checker */}
             <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2.5">
               <div className="space-y-1">
                 <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                  Quick Start · 1-Click Target Role Fill
+                  Quick Start · 1-Click Role Fill
                 </p>
                 <select
                   aria-label="Apply 1-click ATS role preset"
@@ -559,7 +692,9 @@ export function AtsResumeStudioModal({
                   onChange={(e) => applyRolePreset(e.target.value)}
                   className="w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer"
                 >
-                  <option value="">Choose a role preset to auto-fill strong bullets...</option>
+                  <option value="">
+                    Choose a role preset to tailor skills &amp; bullets...
+                  </option>
                   {ATS_ROLE_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.label}
@@ -571,11 +706,11 @@ export function AtsResumeStudioModal({
               <div className="space-y-1.5 pt-1 border-t border-[var(--line-soft)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                    Job Description Keyword Check (Optional)
+                    Paste Job Description (Updates Live ATS Score)
                   </span>
                   {jdAnalysis && (
                     <span className="font-mono text-[10.5px] font-black text-[var(--accent)]">
-                      {jdAnalysis.matchPct}% Keyword Match
+                      {jdAnalysis.matchPct}% JD Match
                     </span>
                   )}
                 </div>
@@ -583,7 +718,7 @@ export function AtsResumeStudioModal({
                   rows={2}
                   value={jdInput}
                   onChange={(e) => setJdInput(e.target.value)}
-                  placeholder="Paste any job description here to spot missing ATS skills..."
+                  placeholder="Paste any Job Description here — ATS score updates live..."
                   className="rl-input !py-1.5 text-xs w-full"
                 />
                 {jdAnalysis && jdAnalysis.missing.length > 0 && (
@@ -599,7 +734,7 @@ export function AtsResumeStudioModal({
                               ...p.skillsLines.slice(0, -1),
                               p.skillsLines.length > 0
                                 ? `${p.skillsLines[p.skillsLines.length - 1]}, ${kw}`
-                                : kw,
+                                : `Skills: ${kw}`,
                             ],
                           }))
                         }
@@ -613,11 +748,11 @@ export function AtsResumeStudioModal({
               </div>
             </div>
 
-            {/* 1. Template Style & Section Elements Order/Toggle */}
+            {/* 1. Accent Color, Icon Style & Font Picker */}
             <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                  Resume Sections &amp; Template Style
+                  Template Color, Icons &amp; Style
                 </p>
                 <select
                   aria-label="ATS Resume Font Style"
@@ -630,17 +765,105 @@ export function AtsResumeStudioModal({
                   }
                   className="rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-1 text-[11px] font-bold cursor-pointer"
                 >
-                  <option value="google_navy_serif">Google Navy Serif</option>
-                  <option value="classic_serif">Classic Black Serif</option>
-                  <option value="modern_sans">Modern Clean Sans</option>
+                  <option value="modern_executive">Modern Executive (Default)</option>
+                  <option value="google_navy_serif">Classic Executive Serif</option>
+                  <option value="classic_serif">Black Monochrome Serif</option>
                 </select>
               </div>
 
-              <div className="space-y-1">
+              {/* Color Swatches + Custom Color Input */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] font-bold text-[var(--ink-2)]">
+                  Accent Color:
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {ATS_COLOR_PRESETS.map((c) => {
+                    const active =
+                      data.accentColor.toLowerCase() === c.hex.toLowerCase();
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        title={c.label}
+                        aria-label={`Select resume color ${c.label}`}
+                        onClick={() =>
+                          updateData((p) => ({ ...p, accentColor: c.hex }))
+                        }
+                        className={`h-6 w-6 rounded-full border-2 cursor-pointer transition-transform ${
+                          active
+                            ? "border-[var(--ink)] scale-110 ring-2 ring-[var(--accent)]/40"
+                            : "border-black/25 hover:scale-105"
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      />
+                    );
+                  })}
+                  <label
+                    className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-bold cursor-pointer"
+                    title="Pick any custom hex color"
+                  >
+                    <span>Custom</span>
+                    <input
+                      type="color"
+                      aria-label="Pick custom resume accent color"
+                      value={accentHex}
+                      onChange={(e) =>
+                        updateData((p) => ({
+                          ...p,
+                          accentColor: e.target.value,
+                        }))
+                      }
+                      className="h-4 w-5 border-0 bg-transparent p-0 cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Icon Style Selector */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-[var(--line-soft)]">
+                <label className="space-y-1">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                    Contact &amp; Project Icons
+                  </span>
+                  <select
+                    aria-label="Resume Icon Style"
+                    value={data.iconStyle}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        iconStyle: e.target.value as AtsIconStyle,
+                      }))
+                    }
+                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-1 text-[11px] font-bold cursor-pointer"
+                  >
+                    <option value="clean_icons">Clean Icons (Email, Phone, Pin, In)</option>
+                    <option value="minimal_dots">Minimal Dots Only</option>
+                    <option value="plain_ats">Plain Text ATS (No Icons)</option>
+                  </select>
+                </label>
+
+                <label className="flex items-center gap-2 pt-4 font-bold text-[11px] text-[var(--ink)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={data.showProjectLinks}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        showProjectLinks: e.target.checked,
+                      }))
+                    }
+                    className="accent-[var(--accent)]"
+                  />
+                  <span>Show external link icon on projects</span>
+                </label>
+              </div>
+
+              {/* Section Order & Toggles */}
+              <div className="space-y-1 pt-1 border-t border-[var(--line-soft)]">
                 {data.sectionOrder.map((key, idx) => (
                   <div
                     key={key}
-                    className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1.5"
+                    className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1"
                   >
                     <label className="inline-flex items-center gap-2 font-bold text-[var(--ink)] cursor-pointer min-w-0">
                       <input
@@ -684,67 +907,107 @@ export function AtsResumeStudioModal({
               </div>
             </div>
 
-            {/* 2. Header Contact Fields */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label className="space-y-1">
-                <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Full Name / Headline
-                </span>
-                <input
-                  type="text"
-                  value={data.fullName}
-                  onChange={(e) =>
-                    updateData((p) => ({ ...p, fullName: e.target.value }))
-                  }
-                  className="rl-input !py-1.5 text-xs w-full"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Phone
-                </span>
-                <input
-                  type="text"
-                  value={data.phone}
-                  onChange={(e) =>
-                    updateData((p) => ({ ...p, phone: e.target.value }))
-                  }
-                  className="rl-input !py-1.5 text-xs w-full"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Email
-                </span>
-                <input
-                  type="email"
-                  value={data.email}
-                  onChange={(e) =>
-                    updateData((p) => ({ ...p, email: e.target.value }))
-                  }
-                  className="rl-input !py-1.5 text-xs w-full"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Links (GitHub / LinkedIn / Proof)
-                </span>
-                <input
-                  type="text"
-                  value={data.links}
-                  onChange={(e) =>
-                    updateData((p) => ({ ...p, links: sanitizeResumeLinksText(e.target.value) }))
-                  }
-                  className="rl-input !py-1.5 text-xs w-full"
-                />
-              </label>
+            {/* 2. Header Identity & Contact Bar */}
+            <div className="rounded-[var(--r)] border border-[var(--line-mid)] p-2.5 space-y-2">
+              <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-3)]">
+                Header Identity &amp; Contact Row
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <label className="space-y-0.5">
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    Full Name
+                  </span>
+                  <input
+                    type="text"
+                    value={data.fullName}
+                    onChange={(e) =>
+                      updateData((p) => ({ ...p, fullName: e.target.value }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    Role / Degree Tagline
+                  </span>
+                  <input
+                    type="text"
+                    value={data.headlineRole}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        headlineRole: e.target.value,
+                      }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    Email
+                  </span>
+                  <input
+                    type="email"
+                    value={data.email}
+                    onChange={(e) =>
+                      updateData((p) => ({ ...p, email: e.target.value }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    Phone
+                  </span>
+                  <input
+                    type="text"
+                    value={data.phone}
+                    onChange={(e) =>
+                      updateData((p) => ({ ...p, phone: e.target.value }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    City / Location
+                  </span>
+                  <input
+                    type="text"
+                    value={data.locationText}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        locationText: e.target.value,
+                      }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                    Links (separate with | )
+                  </span>
+                  <input
+                    type="text"
+                    value={data.links}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        links: sanitizeResumeLinksText(e.target.value),
+                      }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </label>
+              </div>
             </div>
 
-            {/* 3. Objective / Summary */}
+            {/* 3. Summary (Optional) */}
             {data.enabledSections.summary && (
               <label className="space-y-1 block">
                 <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Objective / Summary
+                  Summary (Tip: wrap words in **bold** to highlight)
                 </span>
                 <textarea
                   rows={2}
@@ -757,82 +1020,17 @@ export function AtsResumeStudioModal({
               </label>
             )}
 
-            {/* 4. Education */}
-            {data.enabledSections.education && (
-              <div className="space-y-1.5 rounded-[var(--r)] border border-[var(--line-mid)] p-2.5">
-                <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-3)]">
-                  Education
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  <input
-                    type="text"
-                    placeholder="University / College"
-                    value={data.educationSchool}
-                    onChange={(e) =>
-                      updateData((p) => ({ ...p, educationSchool: e.target.value }))
-                    }
-                    className="rl-input !py-1.5 text-xs w-full"
-                  />
-                  <input
-                    type="text"
-                    placeholder="City / Location"
-                    value={data.educationLocation}
-                    onChange={(e) =>
-                      updateData((p) => ({ ...p, educationLocation: e.target.value }))
-                    }
-                    className="rl-input !py-1.5 text-xs w-full"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  <input
-                    type="text"
-                    placeholder="Degree & CGPA"
-                    value={data.educationDegree}
-                    onChange={(e) =>
-                      updateData((p) => ({ ...p, educationDegree: e.target.value }))
-                    }
-                    className="rl-input !py-1.5 text-xs w-full"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Years / Graduation"
-                    value={data.educationYears}
-                    onChange={(e) =>
-                      updateData((p) => ({ ...p, educationYears: e.target.value }))
-                    }
-                    className="rl-input !py-1.5 text-xs w-full"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* 5. Technical Skills */}
-            {data.enabledSections.skills && (
-              <label className="space-y-1 block">
-                <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Skills (1 bullet per line — rendered in 2 columns)
-                </span>
-                <textarea
-                  rows={3}
-                  value={data.skillsLines.join("\n")}
-                  onChange={(e) =>
-                    updateData((p) => ({
-                      ...p,
-                      skillsLines: e.target.value.split("\n"),
-                    }))
-                  }
-                  className="rl-input !py-1.5 text-xs w-full"
-                />
-              </label>
-            )}
-
-            {/* 6. Dynamic Experiences & Projects */}
+            {/* 4. Dynamic Work Experience & Projects */}
             {(["experience", "projects"] as const).map((secKey) => {
               if (!data.enabledSections[secKey]) return null;
-              const listKey = secKey === "experience" ? "experiences" : "projects";
+              const listKey =
+                secKey === "experience" ? "experiences" : "projects";
               const items = data[listKey];
               return (
-                <div key={secKey} className="space-y-2 rounded-[var(--r)] border border-[var(--line-mid)] p-2.5">
+                <div
+                  key={secKey}
+                  className="space-y-2 rounded-[var(--r)] border border-[var(--line-mid)] p-2.5"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-3)]">
                       {ATS_SECTION_LABELS[secKey]} ({items.length})
@@ -840,7 +1038,7 @@ export function AtsResumeStudioModal({
                     <button
                       type="button"
                       onClick={() => addItem(listKey)}
-                      className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--accent)] text-white px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Add {secKey === "experience" ? "Role" : "Project"}
@@ -857,7 +1055,9 @@ export function AtsResumeStudioModal({
                           type="text"
                           value={item.title}
                           onChange={(e) =>
-                            updateItem(listKey, item.id, { title: e.target.value })
+                            updateItem(listKey, item.id, {
+                              title: e.target.value,
+                            })
                           }
                           placeholder="Company or Project Title"
                           className="rl-input !py-1 text-xs flex-1 min-w-[140px]"
@@ -930,19 +1130,19 @@ export function AtsResumeStudioModal({
                               dateOrMeta: e.target.value,
                             })
                           }
-                          placeholder="Dates"
+                          placeholder="Dates (e.g. July 2025 - Dec 2025)"
                           className="rl-input !py-1 text-xs w-full"
                         />
                       </div>
                       <textarea
-                        rows={3}
+                        rows={4}
                         value={item.bullets.join("\n")}
                         onChange={(e) =>
                           updateItem(listKey, item.id, {
                             bullets: e.target.value.split("\n"),
                           })
                         }
-                        placeholder="Action-verb bullets with numbers (1 per line)"
+                        placeholder="Bullets with **bold tech** & numbers (1 per line)"
                         className="rl-input !py-1 text-xs w-full"
                       />
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -952,7 +1152,10 @@ export function AtsResumeStudioModal({
                           onChange={(e) => {
                             if (!e.target.value) return;
                             updateItem(listKey, item.id, {
-                              bullets: [...item.bullets.filter((b) => b.trim()), e.target.value],
+                              bullets: [
+                                ...item.bullets.filter((b) => b.trim()),
+                                e.target.value,
+                              ],
                             });
                           }}
                           className="flex-1 min-w-[150px] rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-1 text-[10.5px] font-bold text-[var(--ink)] cursor-pointer"
@@ -960,7 +1163,7 @@ export function AtsResumeStudioModal({
                           <option value="">+ Insert proven ATS bullet...</option>
                           {ATS_BULLET_SUGGESTIONS.map((b) => (
                             <option key={b} value={b}>
-                              {b.slice(0, 68)}...
+                              {b.replace(/\*\*/g, "").slice(0, 65)}...
                             </option>
                           ))}
                         </select>
@@ -984,11 +1187,92 @@ export function AtsResumeStudioModal({
               );
             })}
 
+            {/* 5. Education */}
+            {data.enabledSections.education && (
+              <div className="space-y-1.5 rounded-[var(--r)] border border-[var(--line-mid)] p-2.5">
+                <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-3)]">
+                  Education
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="University / College"
+                    value={data.educationSchool}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        educationSchool: e.target.value,
+                      }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                  <input
+                    type="text"
+                    placeholder="City / Country"
+                    value={data.educationLocation}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        educationLocation: e.target.value,
+                      }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="Degree & CGPA (e.g. B.Tech CSE - 8.7/10)"
+                    value={data.educationDegree}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        educationDegree: e.target.value,
+                      }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Years (e.g. 2022 - 2026)"
+                    value={data.educationYears}
+                    onChange={(e) =>
+                      updateData((p) => ({
+                        ...p,
+                        educationYears: e.target.value,
+                      }))
+                    }
+                    className="rl-input !py-1.5 text-xs w-full"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* 6. Technical Skills */}
+            {data.enabledSections.skills && (
+              <label className="space-y-1 block">
+                <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                  Skills (Format as Category: Skill 1, Skill 2 — 1 per line)
+                </span>
+                <textarea
+                  rows={3}
+                  value={data.skillsLines.join("\n")}
+                  onChange={(e) =>
+                    updateData((p) => ({
+                      ...p,
+                      skillsLines: e.target.value.split("\n"),
+                    }))
+                  }
+                  className="rl-input !py-1.5 text-xs w-full"
+                />
+              </label>
+            )}
+
             {/* 7. Achievements */}
             {data.enabledSections.achievements && (
               <label className="space-y-1 block">
                 <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                  Achievements &amp; Certifications (1 per line)
+                  Achievements (1 per line — supports **bold**)
                 </span>
                 <textarea
                   rows={2}
@@ -1005,32 +1289,109 @@ export function AtsResumeStudioModal({
             )}
           </div>
 
-          {/* Right Live Executive A4 Sheet (Google Navy Serif Default) */}
+          {/* Right Single-Screen True A4 Sheet Preview */}
           <div
-            className={`lg:col-span-7 ${
+            className={`lg:col-span-7 lg:max-h-[calc(100dvh-145px)] lg:overflow-y-auto rl-sidebar-scroll ${
               mobilePane === "preview" ? "block" : "hidden lg:block"
             }`}
           >
             <div
-              className="rl-ats-resume-sheet w-full max-w-[780px] mx-auto rounded-[var(--r-lg)] border-2 border-[#181816] bg-white text-[#111] p-6 sm:p-10 shadow-2xl space-y-3.5"
+              className="rl-ats-resume-sheet w-full max-w-[740px] min-h-[920px] print:min-h-0 mx-auto rounded-[var(--r-lg)] border-2 border-[#181816] bg-white text-[#111111] px-6 py-5 sm:px-9 sm:py-7 shadow-2xl space-y-2.5"
               style={{ fontFamily: sheetFontFamily }}
             >
-              <header className="text-center space-y-1.5 pb-1">
-                <h2
-                  className="text-2xl sm:text-[28px] font-bold tracking-wide uppercase break-words leading-tight"
-                  style={{ color: headingColor }}
-                >
-                  {data.fullName || "YOUR NAME"}
+              {/* Centered Header + Tagline + Selectable Contact Icons */}
+              <header className="text-center space-y-1 pb-1">
+                <h2 className="text-[22px] sm:text-[25px] font-bold tracking-tight text-[#111111] break-words leading-tight">
+                  {data.fullName || "Your Full Name"}
                 </h2>
-                <p className="text-[11px] sm:text-xs text-[#222] break-words">
-                  {[data.phone, data.email, data.links]
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                    .join("  |  ")}
-                </p>
+                {data.headlineRole.trim() && (
+                  <p className="text-[10.5px] sm:text-[11px] font-medium text-[#374151] break-words">
+                    {data.headlineRole}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-0.5 text-[10px] text-[#222222]">
+                  {data.email.trim() && (
+                    <span className="inline-flex items-center gap-1">
+                      {data.iconStyle === "clean_icons" && (
+                        <Mail
+                          className="h-3 w-3 shrink-0"
+                          style={{ color: accentHex }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{data.email.trim()}</span>
+                    </span>
+                  )}
+
+                  {data.phone.trim() && (
+                    <span className="inline-flex items-center gap-1">
+                      {data.iconStyle === "minimal_dots" && (
+                        <span className="text-[#9ca3af]">•</span>
+                      )}
+                      {data.iconStyle === "plain_ats" && (
+                        <span className="text-[#9ca3af]">|</span>
+                      )}
+                      {data.iconStyle === "clean_icons" && (
+                        <Phone
+                          className="h-3 w-3 shrink-0"
+                          style={{ color: accentHex }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{data.phone.trim()}</span>
+                    </span>
+                  )}
+
+                  {data.locationText.trim() && (
+                    <span className="inline-flex items-center gap-1">
+                      {data.iconStyle === "minimal_dots" && (
+                        <span className="text-[#9ca3af]">•</span>
+                      )}
+                      {data.iconStyle === "plain_ats" && (
+                        <span className="text-[#9ca3af]">|</span>
+                      )}
+                      {data.iconStyle === "clean_icons" && (
+                        <MapPin
+                          className="h-3 w-3 shrink-0"
+                          style={{ color: accentHex }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{data.locationText.trim()}</span>
+                    </span>
+                  )}
+
+                  {parsedLinkItems.map((linkStr, idx) => (
+                    <span key={idx} className="inline-flex items-center gap-1">
+                      {data.iconStyle === "minimal_dots" && (
+                        <span className="text-[#9ca3af]">•</span>
+                      )}
+                      {data.iconStyle === "plain_ats" && (
+                        <span className="text-[#9ca3af]">|</span>
+                      )}
+                      {data.iconStyle === "clean_icons" &&
+                        (/linkedin/i.test(linkStr) ? (
+                          <Linkedin
+                            className="h-3 w-3 shrink-0"
+                            style={{ color: accentHex }}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Globe
+                            className="h-3 w-3 shrink-0"
+                            style={{ color: accentHex }}
+                            aria-hidden="true"
+                          />
+                        ))}
+                      <span>{linkStr}</span>
+                    </span>
+                  ))}
+                </div>
               </header>
 
-              <div className="space-y-3.5">
+              {/* Resume Body Sections */}
+              <div className="space-y-2.5">
                 {data.sectionOrder.map((key) => renderSheetSection(key))}
               </div>
             </div>

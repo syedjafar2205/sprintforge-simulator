@@ -132,8 +132,11 @@ function SidebarNavLinks({
         }`}
       >
         <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
-          style={{ backgroundColor: `var(--${item.color})`, color: "#111" }}
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-sm)] border transition-colors ${
+            isActive
+              ? "border-[var(--ink)] bg-[var(--accent)] text-white"
+              : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+          }`}
         >
           <Icon className="h-4 w-4" />
         </span>
@@ -141,7 +144,7 @@ function SidebarNavLinks({
           <span className="flex items-center justify-between gap-1.5">
             <span className="block truncate">{item.label}</span>
             {item.locked && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#111] shrink-0">
+              <span className="inline-flex items-center gap-0.5 rounded bg-[var(--paper-2)] border border-[var(--line-mid)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)] shrink-0">
                 <Lock className="h-3 w-3" />
                 Pro
               </span>

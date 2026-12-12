@@ -30,14 +30,14 @@ export const QUALIFIER_CODING_PART1: QualifierQuestion[] = [
   cq(
     "q-code-m1-01",
     1,
-    "Bitwise Pseudo-Code",
-    "Capgemini",
+    "JS Async Event Loop",
+    "Accenture",
     "Medium",
-    "What is the output of the following pseudo-code?",
-    ["0", "1", "2", "4"],
+    "What is the exact console output order when this modern JavaScript snippet executes?",
+    ["A, C, B", "A, B, C", "B, C, A", "A, B, C (random)"],
     0,
-    "a = c / b = 8 / 2 = 4. Then c = b >> a = 2 >> 4. Shifting 0010 right by 4 bits gives 0.",
-    `Integer a, b, c\nSet a = 5, b = 2, c = 8\na = c / b\nc = b >> a\nPrint c`
+    "Synchronous code (`A`) runs first. Then the microtask queue (`Promise.then` -> `C`) drains completely BEFORE the macrotask queue (`setTimeout(..., 0)` -> `B`).",
+    `console.log("A");\nsetTimeout(() => console.log("B"), 0);\nPromise.resolve().then(() => console.log("C"));`
   ),
   cq(
     "q-code-m1-02",
@@ -148,14 +148,14 @@ export const QUALIFIER_CODING_PART1: QualifierQuestion[] = [
   cq(
     "q-code-m1-10",
     1,
-    "Pointers & Memory",
+    "SQL Window Ranking",
     "Capgemini",
     "Medium",
-    "What will be printed when this C-style pointer snippet runs?",
-    ["10 20", "25 20", "25 45", "15 35"],
+    "Salaries in a department are `[90000, 90000, 80000]`. What rank sequence does `DENSE_RANK() OVER (ORDER BY salary DESC)` produce?",
+    ["1, 2, 3", "1, 1, 3", "1, 1, 2", "2, 2, 1"],
     2,
-    "*p1 = *p2 + 5 sets x = 20 + 5 = 25. Then *p2 = *p1 + *p2 sets y = 25 + 20 = 45. Final output: 25 45.",
-    `int x = 10, y = 20;\nint *p1 = &x, *p2 = &y;\n*p1 = *p2 + 5;\n*p2 = *p1 + *p2;\nprintf("%d %d", x, y);`
+    "`ROW_NUMBER()` gives `1, 2, 3`; `RANK()` leaves a gap (`1, 1, 3`); `DENSE_RANK()` assigns ties equal rank without skipping (`1, 1, 2`), making it standard for N-th highest salary queries.",
+    `SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rnk\nFROM Employees;`
   ),
   cq(
     "q-code-m1-11",
@@ -222,14 +222,18 @@ export const QUALIFIER_CODING_PART1: QualifierQuestion[] = [
   cq(
     "q-code-m2-01",
     2,
-    "C Output Tracing",
+    "REST Rate Limit & Idempotency",
     "TCS NQT",
     "Medium",
-    "What does this C code output?",
-    ["1 2 3", "3 3 3", "1 1 1", "0 1 2"],
-    0,
-    "`static int count` persists across function calls instead of re-initializing, incrementing from 1 to 2 to 3.",
-    `void step() {\n  static int count = 0;\n  count++;\n  printf("%d ", count);\n}\nint main() { step(); step(); step(); }`
+    "A client exceeds your API's 60 requests/minute quota. Which HTTP status code and header is the modern industry standard response?",
+    [
+      "500 Internal Server Error + Cache-Control",
+      "429 Too Many Requests + Retry-After",
+      "404 Not Found + Content-Length",
+      "301 Moved Permanently + Location"
+    ],
+    1,
+    "HTTP `429 Too Many Requests` paired with `Retry-After` informs callers cleanly how many seconds to wait instead of failing with ambiguous 500 errors."
   ),
   cq(
     "q-code-m2-02",

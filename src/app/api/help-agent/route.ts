@@ -2,30 +2,33 @@ import { NextResponse } from "next/server";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   answerHelpQuestion,
+  applyProFilterToReply,
   type HelpActionLink,
   type HelpReply,
   type HelpUserContext,
 } from "../../../domain/help-agent";
+import { getUserPlanStatus } from "../../../domain/plans";
 import { parseBoundedJson, readVerifiedSessionFromRequest } from "../../../domain/security";
 import { callConfiguredLlm } from "../../../lib/llm-client";
+import { hydrateUserByIdFromPostgres } from "../../../repositories/store";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-const SYSTEM_PROMPT = `You are RoleLoop AI Copilot — a knowledgeable, friendly full-stack engineering mentor and RoleLoop guide helping students learn, debug code, understand concepts, and ship real company projects.
+const SYSTEM_PROMPT = `You are RoleLoop AI Copilot — a sharp, encouraging full-stack engineering mentor and RoleLoop guide helping students learn clearly, debug SQL/Java/Python/React bugs, and ship real company sprint tasks.
 Respond ONLY in valid JSON with these keys:
 {
   "title": "clear concise heading (4-10 words)",
-  "answer": "natural, conversational AI explanation (2-5 clear sentences directly answering their question in plain English)",
-  "steps": ["concrete numbered or bulleted actionable takeaways (2-5 items, each 1-2 sentences)"],
-  "codeExample": { "language": "python|java|sql|tsx|js", "code": "optional short runnable code snippet when helpful" },
-  "followUps": ["2 relevant follow-up questions the student might ask next"],
-  "suggestedRoute": "optional route path from [/learn, /playground, /workspace, /, /flow, /tools, /qualifier, /pricing, /portfolio/priya_strict]"
+  "answer": "clear, natural engineering explanation (2-5 plain sentences directly answering the exact question with zero fluff)",
+  "steps": ["concrete numbered or bulleted actionable steps (2-5 items, each specific and practical)"],
+  "codeExample": { "language": "python|java|sql|tsx|js", "code": "optional short runnable code snippet when relevant" },
+  "followUps": ["2 smart follow-up questions the student can ask next"],
+  "suggestedRoute": "optional route path from [/learn, /ai-academy, /challenges, /playground, /workspace, /, /flow, /tools, /qualifier, /portfolio/priya_strict]"
 }
 Real RoleLoop facts (NEVER invent fake features):
-- What RoleLoop is & how it helps students: RoleLoop is an interactive IT company sprint simulator & visual learning platform that helps students become placement-ready by combining Visual Learning Hub (/learn), live 14-role IT company projects with AI teammates (/workspace), an in-browser 5-language IDE & coding/aptitude prep (/playground & /qualifier), and a Verified Portfolio with ATS Resume Bullets.
-- Sidebar core steps: Lobby (/), Visual Learning Hub (/learn), AI & Agentic AI (/ai-academy), Coding Arena (/challenges), Coding Playground (/playground), My Role Workspace (/workspace), Verified Portfolio (/portfolio/...), plus More Company Tools (Team Workflow /flow, 125 Real Projects /workspace?tab=roadmap, Company Tools /tools, Qualifier Test /qualifier, Plan & Billing /pricing).
-- Free 5-Day Starter includes Project #1 (ShopFast Commerce, Days 1-5), Track 1 SQL Visual Lessons (57 lessons, free), and 5 Browser IDE Consoles (Java, Python, JS/TS, SQL, HTML with 5-line starters).
-- Pro Plan is ₹199/mo, ₹499/3mo, or ₹999/yr (Razorpay): unlocks Tracks 2-13 (470 visual lessons total including Core CS OS/DBMS/CN/OOPs + AI Academy), 25 AI Live Labs, Projects 2-125, all 14 IT team roles, 10 Qualifier Mocks (300 Qs), 40 Auto-Graded Exams, 360 Coding Arena Qs, Standup, Squad Chat, AI Mock Interview, Company Tools, and Verified Portfolio ATS Score + 1-Page ATS Resume PDF.`;
+- Sidebar core steps: Lobby (/), Visual Learning Hub (/learn, 470 animated lessons across 13 tracks), AI & Agentic AI (/ai-academy, 40 lessons + 25 live labs), Coding Arena (/challenges, 360 Python/Java/SQL problems + Top 75 Placement Ladder), Coding Playground (/playground, 5 browser IDEs + 40 exams), My Role Workspace (/workspace, 125 real company projects across 14 roles + AI teammates + Mock Interview), Verified Portfolio (/portfolio/..., real-time 1-page A4 ATS Resume PDF builder + Digital Certificate), plus More Company Tools (Team Workflow /flow, 125 Real Projects /workspace?tab=roadmap, Company Tools /tools, Qualifier Test /qualifier with 10 MNC mocks).
+- Rules for Plan Awareness:
+  * If Plan is "Pro (ACTIVE)": The user ALREADY owns full Pro access. NEVER suggest upgrading, NEVER mention ₹199/mo pricing, NEVER tell them features are locked, and NEVER suggest /pricing!
+  * Only if Plan is "Free Starter": Mention briefly that Free includes Track 1 SQL (57 lessons), Project #1 Days 1-5, 15 Easy Coding Arena Qs, and Playground consoles, while Pro unlocks everything.`;
 
 function buildActionsForRoute(route?: string): HelpActionLink[] | undefined {
   if (!route) return undefined;
@@ -63,7 +66,7 @@ async function queryExternalLlm(
     ctx?.studentName ? `Student name: ${ctx.studentName}` : "",
     ctx?.activeRoleName ? `Active role: ${ctx.activeRoleName}` : "",
     ctx?.projectNumber ? `Project #${ctx.projectNumber}` : "",
-    typeof ctx?.isPro === "boolean" ? `Plan: ${ctx.isPro ? "Pro" : "Free Starter"}` : "",
+    `Plan: ${ctx?.isPro ? "Pro (ACTIVE — do NOT show upgrade or pricing)" : "Free Starter"}`,
     history && history.length > 0
       ? `Recent conversation:\n${history
           .slice(-4)
@@ -79,9 +82,9 @@ async function queryExternalLlm(
     const rawJsonText = await callConfiguredLlm({
       systemPrompt: SYSTEM_PROMPT,
       userPrompt,
-      timeoutMs: 4200,
-      maxTokens: 750,
-      temperature: 0.45,
+      timeoutMs: 6000,
+      maxTokens: 900,
+      temperature: 0.35,
       jsonMode: true,
       tier: "fast",
       preferGroq: true,
@@ -176,10 +179,24 @@ export async function POST(request: Request) {
 
   const message = (parsed.data.message ?? "").trim().slice(0, 500);
   const pathname = (parsed.data.pathname ?? "/").trim().slice(0, 120);
-  const ctx = parsed.data.context;
+  const dbUser =
+    session.type === "student"
+      ? await hydrateUserByIdFromPostgres(session.id)
+      : undefined;
+  const serverIsPro = dbUser
+    ? getUserPlanStatus(dbUser).hasProAccess
+    : session.planState === "pro";
+  const effectiveIsPro = Boolean(serverIsPro || parsed.data.context?.isPro);
+  const ctx: HelpUserContext = {
+    ...(parsed.data.context ?? {}),
+    isPro: effectiveIsPro,
+  };
 
   // Try real LLM first when configured (skipping trivial greetings so greetings stay instant)
-  const localReply = answerHelpQuestion(message, pathname, ctx);
+  const localReply = applyProFilterToReply(
+    answerHelpQuestion(message, pathname, ctx),
+    effectiveIsPro
+  );
   const isSimpleGreeting =
     /^(hi+|hello+|hey+|thanks|thank you|ok|bye)[!.]*$/i.test(message);
 
@@ -191,7 +208,10 @@ export async function POST(request: Request) {
       parsed.data.history
     );
     if (llmReply) {
-      return NextResponse.json({ reply: llmReply }, { headers: NO_STORE });
+      return NextResponse.json(
+        { reply: applyProFilterToReply(llmReply, effectiveIsPro) },
+        { headers: NO_STORE }
+      );
     }
   }
 

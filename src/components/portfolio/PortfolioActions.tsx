@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Award, Check, Download, FileText, Share2 } from "lucide-react";
+import { Award, Check, FileText, Share2 } from "lucide-react";
 import {
-  buildGitHubBundleFiles,
   buildLinkedInShareUrl,
   buildPortfolioShareUrl,
 } from "../../domain/portfolio-share";
@@ -52,7 +51,6 @@ export function PortfolioActions({
   }>;
 }) {
   const [copiedUrl, setCopiedUrl] = useState(false);
-  const [zipping, setZipping] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
@@ -68,35 +66,6 @@ export function PortfolioActions({
       setTimeout(() => setCopiedUrl(false), 2200);
     } catch {
       // ignore clipboard errors
-    }
-  }
-
-  async function handleDownloadRepoZip() {
-    setZipping(true);
-    try {
-      const { default: JSZip } = await import("jszip");
-      const files = buildGitHubBundleFiles({
-        username,
-        studentName,
-        projectTitle,
-        atsScore,
-        verificationHash,
-        resumeBullets,
-        deliverables,
-      });
-      const zip = new JSZip();
-      for (const [path, content] of Object.entries(files)) {
-        zip.file(path, content);
-      }
-      const blob = await zip.generateAsync({ type: "blob" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `roleloop-proof-${username}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } finally {
-      setZipping(false);
     }
   }
 
@@ -133,15 +102,11 @@ export function PortfolioActions({
         href={linkedInHref}
         target="_blank"
         rel="noopener noreferrer"
-        className="btn press !h-8 !px-2.5 text-xs bg-[var(--yellow)] text-[#111]"
+        className="btn press !h-8 !px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
       >
         <Share2 className="h-3.5 w-3.5" />
         Share on LinkedIn
       </a>
-      <Button size="sm" onClick={handleDownloadRepoZip} disabled={zipping}>
-        <Download className="h-3.5 w-3.5" />
-        {zipping ? "Packing..." : "GitHub Bundle (.zip)"}
-      </Button>
 
       <LobbyWalkthrough
         steps={PORTFOLIO_WALKTHROUGH_STEPS}

@@ -113,10 +113,16 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText("404");
   await expect(page.locator("body")).not.toContainText("Saturday Off");
   await expect(page.locator("body")).not.toContainText("Sunday Off");
+  await expect(page.getByRole("button", { name: /GitHub Bundle/i })).toHaveCount(0);
   await page.getByRole("button", { name: /ATS Resume Studio/i }).click();
-  await expect(page.getByRole("dialog", { name: /1-Page ATS Resume Preview/i })).toBeVisible();
-  await page.getByLabel("Apply 1-click ATS role preset").selectOption("backend");
-  await expect(page.locator("body")).toContainText("ATS READY");
+  const atsDialog = page.getByRole("dialog", { name: /1-Page ATS Resume Preview/i });
+  await expect(atsDialog).toBeVisible();
+  await expect(atsDialog).toContainText("WORK EXPERIENCE");
+  await expect(atsDialog).toContainText("PROJECT");
+  await atsDialog.getByRole("button", { name: /Select resume color Classic Navy/i }).click();
+  await atsDialog.getByLabel("Resume Icon Style").selectOption("plain_ats");
+  await atsDialog.getByLabel("Apply 1-click ATS role preset").selectOption("backend");
+  await expect(atsDialog).toContainText("ATS READY");
   await page.getByRole("button", { name: /Close ATS Resume Preview/i }).click();
 
   // Public legal & company pages render cleanly in RoleLoop theme

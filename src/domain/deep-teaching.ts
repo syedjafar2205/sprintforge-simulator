@@ -451,18 +451,91 @@ export interface LessonExampleItem {
   detail: string;
 }
 
+function buildTopicChecklist(fullContext: string, isSqlHint: boolean): string[] {
+  const t = fullContext.toLowerCase();
+  if (/\b(group\s+by|having)\b/.test(t)) {
+    return [
+      "SQL runs in this order: FROM -> WHERE (filters rows) -> GROUP BY (buckets) -> HAVING (filters groups) -> SELECT -> ORDER BY.",
+      "Every non-aggregated column in SELECT should be listed inside GROUP BY.",
+      "Never write COUNT(*) or SUM(...) inside WHERE — put group conditions in HAVING.",
+    ];
+  }
+  if (/\b(left\s+join|inner\s+join|right\s+join|join\s+\w+\s+on)\b/.test(t)) {
+    return [
+      "INNER JOIN keeps only matching pairs; LEFT JOIN keeps every left-side row and fills missing right columns with NULL.",
+      "To find rows with zero matches (e.g., products never ordered), filter WHERE right_table.id IS NULL after LEFT JOIN.",
+      "Always qualify duplicate column names with table aliases (e.g. s.id, m.student_id) so SQL never errors on ambiguous columns.",
+    ];
+  }
+  if (/\b(b-?tree|create\s+index|composite\s+index|explain\s+analyze|seq scan)\b/.test(t)) {
+    return [
+      "Leftmost Prefix Rule: INDEX(user_id, status) speeds up WHERE user_id = 1 AND status = 'paid', NOT status = 'paid' alone.",
+      "Put equality columns (=) first in a composite index before range columns (>, <, BETWEEN).",
+      "Indexes make reads very fast (O(log n)) while adding a tiny overhead to INSERT/UPDATE writes — index columns used in WHERE and JOIN.",
+    ];
+  }
+  if (/\b(select|from|where|order\s+by|limit|insert|update|sql)\b/.test(t) || isSqlHint) {
+    return [
+      "Text values always need single quotes ('CSE'); numbers like 85 or 100 do not use quotes.",
+      "Missing or empty values are NULL: always check with IS NULL or IS NOT NULL (never write = NULL).",
+      "Select exact needed columns instead of SELECT *, and add LIMIT when displaying top rows or tables.",
+    ];
+  }
+  if (/\b(binary search|rotated|peak)\b/.test(t)) {
+    return [
+      "Array or answer space MUST be sorted or monotonic before using Binary Search.",
+      "Compute mid = left + Math.floor((right - left) / 2) to prevent 32-bit integer overflow in Java/C++.",
+      "Always move left = mid + 1 or right = mid - 1 inside while (left <= right) so 2-element ranges never loop forever.",
+    ];
+  }
+  if (/\b(two sum|hash\s*map|hashmap|dict|anagram|frequency)\b/.test(t)) {
+    return [
+      "Check if the complement (target - x) is already in the map BEFORE saving the current index so one index is never reused twice.",
+      "Handle duplicate keys and negative numbers naturally by keeping full values/counts as keys.",
+      "Dictionary/HashMap average lookup is O(1), turning slow O(n^2) pairs into a single O(n) scan.",
+    ];
+  }
+  if (/\b(sliding window|two pointer|substring|subarray|contiguous)\b/.test(t)) {
+    return [
+      "Advance left with Math.max(left, lastSeen + 1) so the left edge never steps backward on duplicates.",
+      "Handle empty arrays/strings first and initialize window best safely before entering the loop.",
+      "Both pointers only move forward across the array once, keeping total time O(n).",
+    ];
+  }
+  if (/\b(usestate|useeffect|react|component|props|hydration)\b/.test(t)) {
+    return [
+      "Never update React state variables directly — always pass a new value/array/object to the setter function.",
+      "Keep all React Hooks (useState, useEffect, useMemo) above any early `if (...) return null;` checks so hook order stays fixed.",
+      "Clean up timers/listeners inside `useEffect` return functions to avoid stale updates or memory leaks.",
+    ];
+  }
+  if (/\b(http|rest|api|jwt|auth|400|401|validation|idempoten)\b/.test(t)) {
+    return [
+      "Validate inputs on the server first and return HTTP 400/422 instead of trusting frontend checks or crashing with 500.",
+      "Always check session/user ownership before reading or editing records (HTTP 401 unauthenticated, 403 forbidden).",
+      "Use idempotency keys or atomic database constraints on payments/orders so double clicks never create duplicate charges.",
+    ];
+  }
+  return [
+    "Trace normal inputs AND boundary cases first: empty input ([] / ''), single item, 0, and negative values.",
+    "Track why each step changes state and verify time/memory stays efficient on large inputs (100,000+ items).",
+    "Avoid mutating shared inputs unexpectedly when callers expect clean predictable output.",
+  ];
+}
+
 /**
- * Builds topic-matched everyday examples and mistake checks dynamically from the
- * active lesson title, explanation, code/SQL snippet, and live step output.
+ * Builds topic-matched everyday examples, core rules checklist, and mistake checks
+ * dynamically from the active lesson title, explanation, code/SQL snippet, and live step output.
  */
 export function buildLessonMultiExamples(
   searchSource: string,
   primaryOutput?: string,
   lessonTitle?: string
-): { analogy: string; examples: LessonExampleItem[]; mistake: string } {
+): { analogy: string; examples: LessonExampleItem[]; mistake: string; checklist: string[] } {
   const fullContext = cleanText(`${lessonTitle ?? ""} ${searchSource}`);
   const isSqlHint = /\b(select\s+|from\s+|sql|table|rows|query)\b/i.test(fullContext);
   const chosen = selectTopicRule(fullContext, isSqlHint);
+  const checklist = buildTopicChecklist(fullContext, isSqlHint);
 
   const examples: LessonExampleItem[] = [];
   if (primaryOutput) {
@@ -473,14 +546,15 @@ export function buildLessonMultiExamples(
     detail: chosen.analogy,
   });
   examples.push({
-    label: "Best Practice",
-    detail: chosen.optimal,
+    label: "Core Rule & Best Practice",
+    detail: `${chosen.optimal} (${chosen.expectedTime} · ${chosen.expectedSpace})`,
   });
 
   return {
     analogy: chosen.analogy,
     examples: examples.slice(0, 3),
     mistake: `${chosen.mistakeInput} -> ${chosen.mistakeOutput}. ${chosen.mistakeWhy}`,
+    checklist,
   };
 }
 

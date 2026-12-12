@@ -313,7 +313,7 @@ export default function QualifierTestPage() {
                   {selectedWeek === weekInfo.currentWeek ? " (Live)" : " (Archive)"}
                 </span>
                 <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
-                  · Fresh 300 Qs every Monday 04:00 AM IST ({weekInfo.countdownLabel})
+                  · Recent 2024–2026 Company OA &amp; Tech Patterns · Rotates weekly ({weekInfo.countdownLabel})
                 </span>
               </div>
 

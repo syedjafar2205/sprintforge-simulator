@@ -40,7 +40,7 @@ describe("Top 75 Ladder, Privacy-Safe Leaderboard API & Editable 100% ATS Resume
     expect(inferLadderPattern(map.sql[0]!.question).length).toBeGreaterThan(3);
   });
 
-  it("scores verified RoleLoop ATS resumes at 100/100 and penalizes missing metrics or contact", () => {
+  it("builds a complete 1-page A4 executive template and computes honest real-time ATS scores", () => {
     const clean = buildDefaultAtsResumeData({
       username: "priya_strict",
       studentName: "Priya Sharma",
@@ -60,11 +60,15 @@ describe("Top 75 Ladder, Privacy-Safe Leaderboard API & Editable 100% ATS Resume
       ],
     });
     const fullAudit = evaluateAtsResumeScore(clean);
-    expect(clean.templateStyle).toBe("google_navy_serif");
-    expect(fullAudit.score).toBe(100);
-    expect(fullAudit.checks.every((c) => c.ok)).toBe(true);
+    expect(clean.templateStyle).toBe("modern_executive");
+    expect(clean.accentColor).toBe("#0891B2");
+    expect(clean.iconStyle).toBe("clean_icons");
+    expect(clean.projects.length).toBe(2);
+    expect(clean.experiences[0]!.bullets.length).toBeGreaterThanOrEqual(4);
+    expect(fullAudit.score).toBeGreaterThanOrEqual(90);
+    expect(fullAudit.a4FillStatus).toBe("optimal");
 
-    // Day-1 fresh account must not print embarrassing "0%" or "Solved 0" strings
+    // Day-1 fresh account still gets full editable A4 template without "0%" or "Solved 0" strings
     const fresh = buildDefaultAtsResumeData({
       username: "jafar_day1",
       studentName: "Jafar Syed",
@@ -80,12 +84,14 @@ describe("Top 75 Ladder, Privacy-Safe Leaderboard API & Editable 100% ATS Resume
         "Completed verified engineering work with 0% on-time delivery reliability.",
       ],
     });
-    expect(fresh.educationSchool).toBe("BCA ENGINEERING PROGRAM");
+    expect(fresh.educationSchool).toBe("Institute of Engineering & Technology");
+    expect(fresh.educationDegree).toContain("BCA");
     expect(fresh.experiences[0]?.bullets.join(" ")).not.toContain("0%");
     expect(fresh.achievements.join(" ")).not.toContain("Solved 0");
-    expect(evaluateAtsResumeScore(fresh).score).toBe(100);
+    expect(evaluateAtsResumeScore(fresh).score).toBeGreaterThanOrEqual(85);
 
-    const weak = {
+    // Stripping content & metrics immediately drops the real-time ATS score
+    const sparseWeak = {
       ...clean,
       email: "bad-email",
       experiences: [
@@ -98,9 +104,18 @@ describe("Top 75 Ladder, Privacy-Safe Leaderboard API & Editable 100% ATS Resume
         },
       ],
       projects: [],
+      achievements: [],
     };
-    const weakAudit = evaluateAtsResumeScore(weak);
-    expect(weakAudit.score).toBeLessThan(80);
+    const weakAudit = evaluateAtsResumeScore(sparseWeak);
+    expect(weakAudit.score).toBeLessThan(45);
+    expect(weakAudit.a4FillStatus).toBe("sparse");
+
+    // Pasting a demanding JD dynamically recalculates keyword coverage
+    const mismatchedJdAudit = evaluateAtsResumeScore(
+      clean,
+      "Looking for Kubernetes AWS Terraform Java Spring Boot Docker Redis GraphQL CI/CD Python FastAPI"
+    );
+    expect(mismatchedJdAudit.score).not.toBe(fullAudit.score);
   });
 
   it("enforces authentication on GET /api/leaderboard and never leaks PII fields", async () => {

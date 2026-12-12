@@ -229,6 +229,23 @@ export function BeginnerExplainCard({
         ))}
       </div>
 
+      {/* Complete Edge Cases & Rules Checklist so students never miss subtle details */}
+      {deepExamples.checklist.length > 0 && (
+        <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-1.5">
+          <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-2)]">
+            Key Rules &amp; Edge Cases (Do Not Miss)
+          </p>
+          <ul className="space-y-1 text-[11.5px] text-[var(--ink-2)] leading-snug">
+            {deepExamples.checklist.map((rule) => (
+              <li key={rule} className="flex items-start gap-1.5">
+                <span className="text-[var(--accent)] font-black shrink-0 mt-0.5">•</span>
+                <span className="min-w-0 break-words">{stripBackticks(rule)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-2 flex items-start gap-2 text-[11px] text-[var(--ink-2)]">
         <AlertTriangle className="h-3.5 w-3.5 text-[#b45309] dark:text-[#fbbf24] shrink-0 mt-0.5" />
         <span className="min-w-0 break-words">

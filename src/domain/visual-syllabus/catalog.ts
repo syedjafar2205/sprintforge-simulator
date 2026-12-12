@@ -11,6 +11,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "sql",
     name: "SQL & Databases",
     pillLabel: "SQL DB (57)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "3-Zone Database -> Result -> Real App canvas across Queries, Joins, Windows, B-Trees & Real Apps",
     color: "mint",
@@ -21,6 +22,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "java",
     name: "Java Zero to Hero",
     pillLabel: "Java (99)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "Start from zero (variables, loops, OOP, collections, streams & threads) through full interview algorithms with Java animations & live runner",
     color: "blue",
@@ -31,6 +33,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "python",
     name: "Python Zero to Hero",
     pillLabel: "Python (98)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "Start from zero (basics, lists, dicts, functions, OOP, decorators & async) through full interview algorithms with Python animations & live Pyodide",
     color: "yellow",
@@ -41,6 +44,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "sysdesign",
     name: "System Design",
     pillLabel: "System Design (40)",
+    level: "Intermediate",
     tagline:
       "Live packet flows, millisecond telemetry, server load meters & whole-system architectures",
     color: "cyan",
@@ -51,6 +55,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "web",
     name: "HTML, CSS & Responsive Web UI",
     pillLabel: "HTML & CSS (12)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "Semantic HTML tags, Flexbox & Grid layouts, mobile breakpoints, forms & accessible UI states",
     color: "pink",
@@ -61,6 +66,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "backend",
     name: "Backend APIs (Java & Python)",
     pillLabel: "Backend APIs (16)",
+    level: "Intermediate",
     tagline:
       "Spring Boot & FastAPI request flows, JWT auth boundaries, uploads, real-time & OpenAPI",
     color: "orange",
@@ -71,6 +77,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "js_react",
     name: "JavaScript, TypeScript & React",
     pillLabel: "JS & React (20)",
+    level: "Basics → Advanced",
     tagline:
       "Start from zero: how timers work, safe data checks, fast UI screen updates, hooks & page routing",
     color: "lavender",
@@ -81,6 +88,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "git",
     name: "Git, GitHub & Team Workflow",
     pillLabel: "Git & GitHub (12)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "Save checkpoints, work on safe branches, merge pull requests, fix conflicts & ship cleanly",
     color: "mint",
@@ -91,6 +99,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "qa_security",
     name: "QA Testing & App Security",
     pillLabel: "QA & Security (12)",
+    level: "Basics → Advanced",
     tagline:
       "Step-by-step automated tests, catching 0/empty bugs early, and blocking common hacker tricks",
     color: "orange",
@@ -101,6 +110,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "devops",
     name: "DevOps, Docker & CI/CD",
     pillLabel: "DevOps & CI (16)",
+    level: "Intermediate",
     tagline:
       "Multi-stage Docker builds, GitHub Actions, Kubernetes autoscaling, Terraform & backups",
     color: "acid",
@@ -111,6 +121,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "ml",
     name: "Machine Learning Pipelines",
     pillLabel: "Machine Learning (16)",
+    level: "Advanced",
     tagline:
       "Feature matrices, neural networks, CNNs, batch vs live inference, drift & fairness checks",
     color: "pink",
@@ -121,6 +132,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "llm",
     name: "LLMs, RAG & Agents",
     pillLabel: "LLMs & RAG (16)",
+    level: "Advanced",
     tagline:
       "Attention, embeddings, RAG retrieval, MCP tool calling, chat memory & smart model routing",
     color: "cyan",
@@ -131,6 +143,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "core_cs",
     name: "Core CS (OS, DBMS, CN & OOPs)",
     pillLabel: "Core CS (16)",
+    level: "Basics → Advanced",
     tagline:
       "Animated OS deadlocks & paging, DBMS ACID & B+ Trees, TCP/DNS networks, and OOPs SOLID",
     color: "lavender",

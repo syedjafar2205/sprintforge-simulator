@@ -19,10 +19,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import {
-  LaunchExperience,
-  type OpenAuthModalOptions,
-} from "../components/landing/LaunchExperience";
+import { LaunchExperience, type OpenAuthModalOptions } from "../components/landing/LaunchExperience";
+import { LobbyImpactShowcase } from "../components/lobby/LobbyImpactShowcase";
 import { computeStudentStreakAndXp } from "../domain/gamification";
 import { ResetPasswordCard } from "../components/auth/ResetPasswordCard";
 import { StudentAuthCard } from "../components/auth/StudentAuthCard";
@@ -982,9 +980,13 @@ function LobbyPageContent() {
   const websiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": "https://www.roleloop.in/#website",
     name: "RoleLoop",
     alternateName: ["roleloop.in", "RoleLoop Visual Learning Hub"],
     url: "https://www.roleloop.in/",
+    publisher: {
+      "@id": "https://www.roleloop.in/#organization",
+    },
   };
 
   if (!authChecked) {
@@ -1519,32 +1521,40 @@ function LobbyPageContent() {
         data-lobby-theme="blueprint"
         className="lobby-themed-stage w-full space-y-4"
       >
-        {/* Tier 1: Page Heading, Beginner Helpers & Primary Workspace CTA */}
+        {/* Tier 1: Compact Welcome Header + Streak Leaderboard + Single Primary Action */}
         <div className="lobby-hero-card rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-mono font-bold text-[var(--ink-2)]">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+              <span className="font-mono font-bold text-[var(--ink-2)] truncate">
                 {currentUser.name} · {currentUser.college}
               </span>
-              {assignedRoleDef ? (
+              {assignedRoleDef && (
                 <Mark color={assignedRoleDef.color} className="!text-[10px]">
                   {assignedRoleDef.name}
-                </Mark>
-              ) : (
-                <Mark color="surface" className="!text-[10px]">
-                  {needsProjectSelection
-                    ? "Step 1: Project · Role Not Selected Yet"
-                    : "Step 2: Role Not Selected Yet"}
                 </Mark>
               )}
               <Mark color="surface" className="!text-[10px]">
                 {lobbyPlan.badgeLabel}
               </Mark>
+              {lobbyStats && (
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardOpen(true)}
+                  title="Open Live Campus & Weekly XP Leaderboard"
+                  className="cursor-pointer hover:opacity-90 active:scale-[0.99] transition"
+                >
+                  <Mark color="yellow" className="!text-[10px]">
+                    🔥 {lobbyStats.streakDays}d Streak · {lobbyStats.xp} XP · Leaderboard →
+                  </Mark>
+                </button>
+              )}
             </div>
-            <h1 className="headline text-2xl sm:text-3xl">
-              {showSquadSwitcher
-                ? "Your Squad & Projects"
-                : `Welcome back, ${currentUser.name.split(" ")[0]}`}
+            <h1 className="headline text-2xl sm:text-3xl leading-tight">
+              {needsProjectSelection || needsRoleSelection
+                ? `Welcome, ${currentUser.name.split(" ")[0]}`
+                : showSquadSwitcher
+                  ? "Your Sprint Hub & Squads"
+                  : `Welcome back, ${currentUser.name.split(" ")[0]}`}
             </h1>
           </div>
 
@@ -1556,91 +1566,213 @@ function LobbyPageContent() {
               data-tour="tour-open-workspace"
               className="btn btn-primary press text-xs"
             >
-              {needsProjectSelection
-                ? "Step 1: Pick Project →"
-                : needsRoleSelection
-                  ? "Step 2: Pick Role →"
-                  : (
-                    <>
-                      Open My Role Workspace
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                    </>
-                  )}
+              {needsProjectSelection || needsRoleSelection ? (
+                <>
+                  Start Day 1 Below
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </>
+              ) : (
+                <>
+                  Open My Role Workspace
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </>
+              )}
             </Link>
           </div>
         </div>
 
-        {/* Tier 1.5: Guided Next Recommended Step Strip */}
-        {(() => {
-          const nextStepCta = needsProjectSelection
-            ? {
-                badge: "NEXT STEP · DAY 1",
-                title: "Choose Project #1 (ShopFast Commerce) to unlock your live sprint",
-                href: "/workspace",
-                cta: "Pick Project #1 →",
-              }
-            : needsRoleSelection
-              ? {
-                  badge: "NEXT STEP · CHOOSE ROLE",
-                  title: "Select your starting engineering seat to open Day 1",
-                  href: "/workspace",
-                  cta: "Choose Role →",
-                }
-              : lobbyStats?.todayDone
-                ? {
-                    badge: `DAY ${lobbyStats.currentCalendarDay} SHIPPED ✓`,
-                    title: "Daily task complete! Sharpen skills in Coding Arena or AI & Agentic AI",
-                    href: "/challenges",
-                    cta: "Solve Next Challenge →",
-                  }
-                : {
-                    badge: `NEXT STEP · PROJECT #${lobbyStats?.projectNumber ?? 1} · DAY ${lobbyStats?.currentCalendarDay ?? 1}`,
-                    title: lobbyStats?.todayTitle || "Complete today's 15-minute engineering sprint task",
-                    href: "/workspace",
-                    cta: "Continue Sprint →",
-                  };
-          const daysDone = lobbyStats?.completedCount ?? 0;
-          const totalDays = lobbyStats?.totalWorkingDays ?? 5;
-          const rolesDone = lobbyStats?.rolesCoveredCount ?? 1;
-          return (
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="min-w-0 space-y-0.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Mark color="blue" className="!text-[10px]">
-                    {nextStepCta.badge}
-                  </Mark>
-                  {lobbyStats && (
-                    <button
-                      type="button"
-                      onClick={() => setLeaderboardOpen(true)}
-                      title="Open Live Campus & Weekly XP Leaderboard"
-                      className="cursor-pointer hover:opacity-90 active:scale-[0.99] transition"
-                    >
-                      <Mark color="surface" className="!text-[10px]">
-                        🔥 {lobbyStats.streakDays}d Streak · {lobbyStats.xp} XP · Leaderboard →
-                      </Mark>
-                    </button>
-                  )}
-                  <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
-                    Readiness: {daysDone}/{totalDays} days · {rolesDone}/14 roles
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)] truncate">
-                  {nextStepCta.title}
+        {/* Tier 2: High-Impact Visual Split — Mission Launchpad (Left) + Interactive Platform Showcase (Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div
+            data-tour="tour-daily-mission"
+            className="lg:col-span-5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col justify-between gap-3.5 min-w-0"
+          >
+            <div className="space-y-3 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>Your Daily Mission</Label>
+                <Mark color="yellow" className="!text-[10px] whitespace-nowrap">
+                  {(lobbyStats?.totalWorkingDays ?? 5) <= 5
+                    ? `Day ${lobbyStats?.currentCalendarDay ?? 1} of ${lobbyStats?.totalWorkingDays ?? 5} · Express`
+                    : `Day ${lobbyStats?.currentCalendarDay ?? 1} of ${lobbyStats?.totalWorkingDays ?? 10}`}
+                </Mark>
+              </div>
+
+              <div>
+                <h2 className="headline text-lg sm:text-xl leading-snug">
+                  {(lobbyStats?.projectNumber ?? 1) <= 4
+                    ? `Project ${lobbyStats?.projectNumber ?? 1} of 4 · 30-Day Placement Track`
+                    : `Project ${lobbyStats?.projectNumber ?? 1}/100 · Sprint ${lobbyStats?.sprintNumber ?? 1}/5`}
+                </h2>
+                <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                  Finish 5 short sprints (~15 mins/day) to earn your verified badge.
                 </p>
               </div>
-              <Link
-                href={nextStepCta.href}
-                className="btn btn-primary press !h-9 px-3.5 text-xs shrink-0 w-full sm:w-auto justify-center"
-              >
-                {nextStepCta.cta}
-              </Link>
-            </div>
-          );
-        })()}
 
-        {/* Tier 2: Today's 15-Minute Daily 3-Step Checklist (Reduces Choice Overload + Streak Reminder) */}
-        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] p-4 shadow-[var(--sh)] space-y-3">
+              {/* Compact 5-Day Journey Pills */}
+              <div className="grid grid-cols-5 gap-1.5">
+                {[1, 2, 3, 4, 5].map((dayNum) => {
+                  const curDay = lobbyStats?.currentCalendarDay ?? 1;
+                  const doneCount = lobbyStats?.completedCount ?? 0;
+                  const isDone = dayNum <= doneCount;
+                  const isCurrent = dayNum === curDay && !isDone;
+                  return (
+                    <div
+                      key={dayNum}
+                      className={`rounded-[var(--r-sm)] border px-1.5 py-1.5 text-center font-mono text-[10px] font-extrabold ${
+                        isDone
+                          ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
+                          : isCurrent
+                            ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                            : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)]"
+                      }`}
+                    >
+                      D{dayNum}{isDone ? " ✓" : isCurrent ? " •" : ""}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {needsProjectSelection ? (
+                <div id="first-time-enroll" className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
+                      Enroll in a Project First
+                    </span>
+                    <Link
+                      href="/workspace?tab=roadmap"
+                      className="text-[10.5px] font-extrabold text-[var(--accent)] underline shrink-0"
+                    >
+                      All 100 Projects →
+                    </Link>
+                  </div>
+                  <div className="space-y-1.5">
+                    {[
+                      { num: 1, name: "Project 1 · ShopFast Commerce", stack: "Next.js · PostgreSQL", locked: false },
+                      { num: 2, name: "Project 2 · FinTrack UPI Ledger", stack: "Payments · Ledger", locked: lobbyProLocked },
+                      { num: 3, name: "Project 3 · MediBook Health", stack: "Booking · APIs", locked: lobbyProLocked },
+                    ].map((proj) =>
+                      proj.locked ? (
+                        <Link
+                          key={proj.num}
+                          href="/pricing?upgrade=pro"
+                          className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-2 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--ink)] hover:border-[var(--accent)] no-underline"
+                        >
+                          <span className="truncate">{proj.name}</span>
+                          <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                            <Lock className="h-3 w-3" />
+                            Pro
+                          </span>
+                        </Link>
+                      ) : (
+                        <button
+                          key={proj.num}
+                          type="button"
+                          disabled={selectingProjectNum !== null}
+                          onClick={() => void handleSelectStarterProject(proj.num)}
+                          className="btn btn-primary press w-full justify-between !h-9 !px-3 text-xs"
+                        >
+                          <span className="truncate">
+                            {selectingProjectNum === proj.num ? "Starting..." : proj.name}
+                          </span>
+                          <span className="font-mono text-[10px] shrink-0">
+                            {proj.num === 1 && lobbyProLocked ? "FREE · Launch →" : "Launch →"}
+                          </span>
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+              ) : needsRoleSelection ? (
+                <div id="first-time-enroll" className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
+                      Enroll in Your Engineering Role
+                    </span>
+                    <span className="font-mono text-[10px] font-bold text-[#12804a] dark:text-[#6ee7b7]">
+                      Step 2 of 2
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-[var(--ink-2)]">
+                    Tap any team role below to unlock your real Day 1 IDE &amp; sprint ticket:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {starterRoleChoices.map((rId) => {
+                      const def = ROLE_CATALOG[rId];
+                      const busyThis = selectingRoleId === rId;
+                      return (
+                        <button
+                          key={rId}
+                          type="button"
+                          disabled={selectingRoleId !== null}
+                          onClick={() => void handleSelectStarterRole(rId)}
+                          className="btn press !h-8 !px-2.5 text-[11px] font-extrabold bg-[var(--surface)]"
+                        >
+                          <span
+                            className="h-2.5 w-2.5 rounded-full border border-[var(--ink)] shrink-0"
+                            style={{ backgroundColor: `var(--${def.color})` }}
+                          />
+                          <span>{busyThis ? "Joining..." : def.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <Link
+                  href="/workspace"
+                  className="group block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] hover:border-[var(--accent)] p-3 space-y-1.5 no-underline transition-all shadow-[var(--sh-sm)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink)]">
+                      <span className="h-2 w-2 rounded-full bg-[var(--blue)] animate-pulse" />
+                      Up Next (~15 mins) · Click to Open
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </div>
+                  <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)] leading-snug">
+                    {lobbyStats?.todayTitle ?? "Open your workspace to inspect and solve today's ticket."}
+                  </p>
+                </Link>
+              )}
+            </div>
+
+            {!needsProjectSelection && (
+              needsRoleSelection ? (
+                <Link
+                  href={
+                    rollingRooms?.openRooms[0]
+                      ? `/groups/${rollingRooms.openRooms[0].group.id}/roles`
+                      : "#daily-squad-rooms"
+                  }
+                  className="btn btn-primary press w-full justify-center text-xs sm:text-sm"
+                >
+                  Or Explore All 14 Team Seats
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </Link>
+              ) : (
+                <Link
+                  href="/workspace"
+                  className="btn btn-primary press w-full justify-center text-xs sm:text-sm"
+                >
+                  Continue Day {lobbyStats?.currentCalendarDay ?? 1} in Workspace
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </Link>
+              )
+            )}
+          </div>
+
+          <LobbyImpactShowcase
+            portfolioHref={
+              lobbyProLocked
+                ? "/portfolio/priya_strict"
+                : `/portfolio/${currentUser.githubUsername}`
+            }
+            proLocked={lobbyProLocked}
+          />
+        </div>
+
+        {/* Tier 3: Today's 15-Minute Daily 3-Step Checklist */}
+        <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Mark color="blue">Today&apos;s 3-Step Checklist (15 Mins)</Mark>
@@ -1688,7 +1820,7 @@ function LobbyPageContent() {
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
                 </p>
                 <p className="text-[11px] font-semibold text-[var(--ink-2)] truncate">
-                  {lobbyProLocked ? "Track 1 SQL free · 5 mins" : "470 visuals · 5 mins"}
+                  {lobbyProLocked ? "Track 1 SQL free · 5 mins" : "434 visuals · 5 mins"}
                 </p>
               </div>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -1740,219 +1872,11 @@ function LobbyPageContent() {
           </div>
         </div>
 
-        {/* Tier 3: Balanced 2-Column Split — Today's Mission (Left) + Daily Squad Rooms (Right) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <div
-            data-tour="tour-daily-mission"
-            className="lg:col-span-5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col justify-between gap-4"
-          >
-            <div className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label>Your Daily Mission</Label>
-                <Mark color="yellow" className="!text-[10px] whitespace-nowrap">
-                  {(lobbyStats?.totalWorkingDays ?? 5) <= 5
-                    ? `Day ${lobbyStats?.currentCalendarDay ?? 1} of ${lobbyStats?.totalWorkingDays ?? 5} · Express`
-                    : `Day ${lobbyStats?.currentCalendarDay ?? 1} of ${lobbyStats?.totalWorkingDays ?? 10}`}
-                </Mark>
-              </div>
-
-              <div>
-                <h2 className="headline text-lg sm:text-xl leading-snug">
-                  {(lobbyStats?.projectNumber ?? 1) <= 4
-                    ? `Project ${lobbyStats?.projectNumber ?? 1} of 4 · 30-Day Placement Track`
-                    : `Project ${lobbyStats?.projectNumber ?? 1}/100 · Sprint ${lobbyStats?.sprintNumber ?? 1}/5`}
-                </h2>
-                <p className="text-xs text-[var(--ink-2)] mt-1">
-                  Complete all {lobbyStats?.totalWorkingDays ?? 5} short days to ship your verified badge.
-                </p>
-              </div>
-
-              {/* Visual 5-Day Mini Journey */}
-              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-extrabold text-[var(--ink-2)]">
-                  <span>Project Progress</span>
-                  <span className="font-mono">
-                    {lobbyStats?.completedCount ?? 0}/{lobbyStats?.totalWorkingDays ?? 5} Days Done
-                  </span>
-                </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {[1, 2, 3, 4, 5].map((dayNum) => {
-                    const curDay = lobbyStats?.currentCalendarDay ?? 1;
-                    const doneCount = lobbyStats?.completedCount ?? 0;
-                    const isDone = dayNum <= doneCount;
-                    const isCurrent = dayNum === curDay && !isDone;
-                    return (
-                      <div
-                        key={dayNum}
-                        className={`rounded-[var(--r-sm)] border px-1.5 py-1.5 text-center font-mono text-[10px] font-extrabold ${
-                          isDone
-                            ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
-                            : isCurrent
-                              ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
-                              : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)]"
-                        }`}
-                      >
-                        D{dayNum}{isDone ? " ✓" : isCurrent ? " •" : ""}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {needsProjectSelection ? (
-                <div id="first-time-enroll" className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
-                    <span className="rounded bg-[var(--accent)] text-white px-2 py-0.5">1. Project</span>
-                    <span className="text-[var(--ink-3)]">&rarr;</span>
-                    <span className="rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)] px-2 py-0.5">2. Role</span>
-                    <span className="text-[var(--ink-3)]">&rarr;</span>
-                    <span className="rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
-                      Step 1 · Enroll in a Project First
-                    </span>
-                    <Link
-                      href="/workspace?tab=roadmap"
-                      className="text-[10px] font-extrabold text-[var(--accent)] underline"
-                    >
-                      All 100 Projects →
-                    </Link>
-                  </div>
-                  <p className="text-xs font-medium text-[var(--ink-2)]">
-                    {lobbyProLocked
-                      ? "Start Project #1 Free now, or unlock all 100 live projects with Pro (₹199/mo):"
-                      : "All 100 live projects are unlocked on your plan. Pick one to launch Day 1:"}
-                  </p>
-                  <div className="space-y-1.5">
-                    {[
-                      { num: 1, name: "Project 1 · ShopFast Commerce", locked: false },
-                      { num: 2, name: "Project 2 · FinTrack UPI Ledger", locked: lobbyProLocked },
-                      { num: 3, name: "Project 3 · MediBook Health", locked: lobbyProLocked },
-                    ].map((proj) =>
-                      proj.locked ? (
-                        <Link
-                          key={proj.num}
-                          href="/pricing?upgrade=pro"
-                          className="w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-2 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--ink)] hover:border-[var(--accent)] no-underline"
-                        >
-                          <span className="truncate">{proj.name}</span>
-                          <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
-                            <Lock className="h-3 w-3" />
-                            Pro
-                          </span>
-                        </Link>
-                      ) : (
-                        <button
-                          key={proj.num}
-                          type="button"
-                          disabled={selectingProjectNum !== null}
-                          onClick={() => void handleSelectStarterProject(proj.num)}
-                          className="btn btn-primary press w-full justify-between !h-9 !px-3 text-xs"
-                        >
-                          <span className="truncate">
-                            {selectingProjectNum === proj.num ? "Starting..." : proj.name}
-                          </span>
-                          <span className="font-mono text-[10px] shrink-0">
-                            {proj.num === 1 && lobbyProLocked ? "FREE · Start →" : "Select →"}
-                          </span>
-                        </button>
-                      )
-                    )}
-                  </div>
-                </div>
-              ) : needsRoleSelection ? (
-                <div id="first-time-enroll" className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
-                    <span className="rounded border border-[#12804a]/40 bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7] px-2 py-0.5">1. Project ✓</span>
-                    <span className="text-[var(--ink-3)]">&rarr;</span>
-                    <span className="rounded bg-[var(--accent)] text-white px-2 py-0.5">2. Role</span>
-                    <span className="text-[var(--ink-3)]">&rarr;</span>
-                    <span className="rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
-                      Step 2 · Enroll in Your Engineering Role
-                    </span>
-                    <span className="text-[10px] font-bold text-[var(--ink-2)]">
-                      Required before Workspace
-                    </span>
-                  </div>
-                  <p className="text-xs font-medium text-[var(--ink-2)]">
-                    Choose the role you want to practice first (or explore all 14 inside Room #1):
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {starterRoleChoices.map((rId) => {
-                      const def = ROLE_CATALOG[rId];
-                      const busyThis = selectingRoleId === rId;
-                      return (
-                        <button
-                          key={rId}
-                          type="button"
-                          disabled={selectingRoleId !== null}
-                          onClick={() => void handleSelectStarterRole(rId)}
-                          className="btn press !h-7 !px-2.5 text-[11px] font-extrabold bg-[var(--surface)]"
-                        >
-                          <span
-                            className="h-2 w-2 rounded-full border border-[var(--ink)] shrink-0"
-                            style={{ backgroundColor: `var(--${def.color})` }}
-                          />
-                          <span>{busyThis ? "Joining..." : def.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <Link
-                  href="/workspace"
-                  className="group block rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] hover:border-[var(--accent)] p-3 space-y-1.5 no-underline transition-all shadow-[var(--sh-sm)]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink)]">
-                      <span className="h-2 w-2 rounded-full bg-[var(--blue)] animate-pulse" />
-                      Up Next (~15 mins) · Click to Open
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[var(--ink)] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                  </div>
-                  <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)] leading-snug">
-                    {lobbyStats?.todayTitle ?? "Open your workspace to inspect and solve today's ticket."}
-                  </p>
-                </Link>
-              )}
-            </div>
-
-            {needsProjectSelection ? (
-              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-[11px] font-semibold text-[var(--ink-2)] text-center">
-                Pick Project #1 above to start — then choose your role inside any Squad Room
-              </div>
-            ) : needsRoleSelection ? (
-              <Link
-                href={
-                  rollingRooms?.openRooms[0]
-                    ? `/groups/${rollingRooms.openRooms[0].group.id}/roles`
-                    : "#daily-squad-rooms"
-                }
-                className="btn btn-primary press w-full justify-center text-xs sm:text-sm"
-              >
-                Pick Role Inside Squad Room
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </Link>
-            ) : (
-              <Link
-                href="/workspace"
-                className="btn btn-primary press w-full justify-center text-xs sm:text-sm"
-              >
-                Continue Day {lobbyStats?.currentCalendarDay ?? 1} in Workspace
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </Link>
-            )}
-          </div>
-
-          <Card
-            data-tour="tour-squad-panel"
-            className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4"
-          >
+        {/* Tier 4: Compact Squad Room & Friend Invite Section (Zero Repetitive Prompting) */}
+        <Card
+          data-tour="tour-squad-panel"
+          className="p-4 sm:p-5 flex flex-col justify-between gap-4"
+        >
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line-soft)]">
                 <div>
@@ -1999,14 +1923,10 @@ function LobbyPageContent() {
                         </Mark>
                       </div>
                       <p className="text-xs font-semibold text-[var(--ink-2)]">
-                        {needsProjectSelection
-                          ? "Pick your live project on the left first, then tap Pick My Seat inside any Squad Room below."
-                          : needsRoleSelection
-                            ? "No role is auto-assigned. Tap Pick My Seat on any Squad Room below to choose your role."
-                            : "Tap any room below to switch seats or view your AI-assisted sprint squad."}
+                        Join a 14-seat squad room with AI teammates covering open roles, or invite friends with one link.
                       </p>
                     </div>
-                    {!needsRoleSelection && !needsProjectSelection ? (
+                    {!needsRoleSelection && !needsProjectSelection && (
                       <Button
                         variant="accent"
                         accentColor="yellow"
@@ -2017,14 +1937,7 @@ function LobbyPageContent() {
                       >
                         {quickMatchBusy ? "Matching..." : "⚡ Join Open Room →"}
                       </Button>
-                    ) : rollingRooms?.openRooms[0] ? (
-                      <Link
-                        href={`/groups/${rollingRooms.openRooms[0].group.id}/roles`}
-                        className="btn btn-primary press !h-8 text-xs shrink-0 justify-center whitespace-nowrap"
-                      >
-                        Pick Role in Room #{rollingRooms.openRooms[0].roomNumber} →
-                      </Link>
-                    ) : null}
+                    )}
                   </div>
 
                   <div
@@ -2225,7 +2138,6 @@ function LobbyPageContent() {
           )}
             </div>
         </Card>
-        </div>
       </div>
       <LobbyWalkthrough
         open={walkthroughOpen}

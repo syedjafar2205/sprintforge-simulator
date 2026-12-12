@@ -768,7 +768,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/ai-academy", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {
+    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/ai-academy", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
       const hasOverflow = await page.evaluate(
@@ -778,8 +778,16 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
     }
   }
   await page.setViewportSize({ width: 360, height: 800 });
-  // Mobile 360px interactive verification for Learning (Zero-Experience Guide), Coding (Quick Keys Toolbar), & Exam (Question Map)
+  // Mobile 360px interactive verification for Lobby Showcase, Learning (Zero-Experience Guide & Level Badges), Coding & Exam
+  await page.goto("/");
+  await expect(page.locator("body")).toContainText("See How Learning, Coding & Work Connect");
+  const showcaseTabs = page.getByRole("tablist", { name: /Preview RoleLoop platform pillars/i });
+  await showcaseTabs.getByRole("tab", { name: /Arena/i }).click();
+  await expect(page.locator("body")).toContainText("ALL TESTS PASS");
+  await showcaseTabs.getByRole("tab", { name: /ATS/i }).click();
+  await expect(page.locator("body")).toContainText("ATS READY");
   await page.goto("/learn");
+  await expect(page.locator("body")).toContainText(/Start Here · Zero to Hero/i);
   await expect(page.locator("body")).toContainText(/New to Coding\? Start Here|Zero-Experience Guide/i);
   await expect(page.locator("body")).toContainText("Plain Symbol Translator");
   await expect(page.locator("body")).toContainText("Quick 10-Second Check");
@@ -897,7 +905,8 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
 
   await page.waitForURL(/\/$/);
-  await expect(page.locator("body")).toContainText("Role Not Selected Yet");
+  await expect(page.locator("body")).toContainText("Enroll in a Project First");
+  await expect(page.locator("body")).toContainText("See How Learning, Coding & Work Connect");
   const studentTour = page.getByRole("dialog", { name: /RoleLoop Lobby Walkthrough/i });
   await expect(studentTour).toBeVisible();
   await studentTour.getByRole("button", { name: /^Skip Tour$/i }).click();
@@ -920,7 +929,7 @@ test("Student email OTP verification registration and password-only login work e
 
   // Select live Project #1 first, then starting role inside Lobby after walkthrough
   await page.getByRole("button", { name: /Project 1/i }).click();
-  await expect(page.locator("body")).toContainText(/Step 2 · Enroll in Your Engineering Role/i);
+  await expect(page.locator("body")).toContainText(/Enroll in Your Engineering Role/i);
   await page.getByRole("button", { name: /^Backend Developer$/i }).click();
   await expect(page.getByRole("link", { name: /Continue Day 1 in Workspace/i })).toBeVisible();
 

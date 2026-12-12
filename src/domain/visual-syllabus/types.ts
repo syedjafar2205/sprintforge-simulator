@@ -304,10 +304,17 @@ export interface VisualTrack<L extends AnyVisualLesson = AnyVisualLesson> {
   modules: VisualModule<L>[];
 }
 
+export type VisualTrackLevel =
+  | "Start Here · Zero to Hero"
+  | "Basics → Advanced"
+  | "Intermediate"
+  | "Advanced";
+
 export interface VisualTrackMeta {
   id: VisualTrackId;
   name: string;
   pillLabel: string;
+  level: VisualTrackLevel;
   tagline: string;
   color: RoleLoopAccent;
   moduleCount: number;

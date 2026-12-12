@@ -811,6 +811,9 @@ export function VisualStudioShell({
                     ? "Track 1 Free · SQL DB"
                     : "Locked Pro Track · Preview"}
               </span>
+              <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10px] font-black text-[#12804a] dark:text-[#6ee7b7]">
+                {activeMeta.level}
+              </span>
               {activeModule && (
                 <span className="font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink-3)] tabular-nums">
                   M{activeModule.moduleNumber} · Lesson {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}
@@ -983,7 +986,7 @@ export function VisualStudioShell({
             >
               {VISUAL_TRACK_CATALOG.map((meta) => (
                 <option key={meta.id} value={meta.id}>
-                  {TRACK_SHORT_LABELS[meta.id]} ({meta.lessonCount} lessons)
+                  {TRACK_SHORT_LABELS[meta.id]} ({meta.lessonCount}) · {meta.level}
                   {!fullHubAllowed ? (meta.id === "sql" ? " · FREE" : " · 🔒 Pro") : ""}
                 </option>
               ))}

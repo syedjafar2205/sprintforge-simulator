@@ -18,10 +18,10 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "open-workspace",
     targetSelector: '[data-tour="tour-open-workspace"]',
-    badge: "1 · Project → Role → Workspace",
-    title: "Enroll in Your Project & Role First",
+    badge: "1 · Quick Launch",
+    title: "Your Direct Path to Workspace",
     description:
-      "Follow the 3-step launch path: pick a real company project, select your starting engineering seat, and open your Role Workspace to start Day 1.",
+      "Start Day 1 or jump straight back into your active Role Workspace from the top bar in one tap.",
   },
   {
     id: "start-steps",
@@ -43,10 +43,10 @@ export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "daily-mission",
     targetSelector: '[data-tour="tour-daily-mission"]',
-    badge: "4 · Daily Progress",
-    title: "Your 5-Day Express Mission (D1–D5)",
+    badge: "4 · Visual Mission",
+    title: "Pick Project, Role & Express Track (D1–D5)",
     description:
-      "Each project finishes in 5 short days (~15–20 mins/day). Track D1 to D5 progress here and jump straight into today's engineering ticket.",
+      "Launch Project 1, pick your engineering seat, and explore Visual Hub, Coding Arena, Team Workflow & ATS Portfolio right inside the interactive preview beside it.",
   },
   {
     id: "daily-squad",

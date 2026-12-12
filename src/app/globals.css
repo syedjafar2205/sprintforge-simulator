@@ -1121,3 +1121,15 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
     page-break-inside: avoid;
   }
 }
+
+/* Suppress browser/iOS native center play/scrub overlays on the Launch Page inline hero video */
+.rl-hero-inline-video::-webkit-media-controls,
+.rl-hero-inline-video::-webkit-media-controls-enclosure,
+.rl-hero-inline-video::-webkit-media-controls-panel,
+.rl-hero-inline-video::-webkit-media-controls-play-button,
+.rl-hero-inline-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

@@ -42,9 +42,24 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText("+91 98765 43210");
   await expect(page.locator("body")).toContainText("Inside RoleLoop");
   await expect(page.locator("body")).not.toContainText(/Anti-Paste Guard|Anti-paste verified/i);
-  const heroPoster = page.locator('#showcase img[src="/demo-poster.jpg"]');
-  await expect(heroPoster).toBeVisible();
-  await expect(page.locator("#showcase video")).toHaveCount(0);
+  const heroVideo = page.locator('#showcase video[src="/demo-walkthrough.mp4"]');
+  await expect(heroVideo).toBeVisible();
+  await expect(heroVideo).not.toHaveAttribute("controls", "");
+  const heroVideoControls = page.getByRole("group", { name: /Hero walkthrough video controls/i });
+  await expect(heroVideoControls).toHaveCount(0);
+  await heroVideo.click();
+  await expect(heroVideoControls).toBeVisible();
+  const hvBox = await heroVideo.boundingBox();
+  const hcBox = await heroVideoControls.boundingBox();
+  expect(hvBox).not.toBeNull();
+  expect(hcBox).not.toBeNull();
+  // Custom controls stay strictly in bottom-left corner (never centered over video)
+  expect(hcBox!.x).toBeLessThan(hvBox!.x + hvBox!.width * 0.35);
+  expect(hcBox!.y + hcBox!.height).toBeGreaterThan(hvBox!.y + hvBox!.height * 0.65);
+  await heroVideoControls.getByRole("button", { name: /Pause walkthrough video/i }).click();
+  await expect(heroVideoControls.getByRole("button", { name: /Play walkthrough video/i })).toBeVisible();
+  await heroVideoControls.getByRole("button", { name: /Play walkthrough video/i }).click();
+  await expect(heroVideoControls.getByRole("button", { name: /Pause walkthrough video/i })).toBeVisible();
   await page.getByRole("button", { name: /Open full-screen walkthrough video/i }).click();
   const demoDialog = page.getByRole("dialog", { name: /Inside RoleLoop Full-Screen Product Tour/i });
   await expect(demoDialog).toBeVisible();
@@ -81,7 +96,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     );
     expect(landingOverflow).toBe(false);
     const hBox = await heroHeading.boundingBox();
-    const vBox = await heroPoster.boundingBox();
+    const vBox = await heroVideo.boundingBox();
     expect(hBox).not.toBeNull();
     expect(vBox).not.toBeNull();
     expect(vBox!.y).toBeLessThan(hBox!.y);
@@ -89,6 +104,12 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     expect(vBox!.width).toBeGreaterThan(260);
     expect(vBox!.width).toBeLessThanOrEqual(vp.width);
     expect(vBox!.height).toBeLessThanOrEqual(vp.height * 0.72);
+    if (vp.width === 360) {
+      const mHcBox = await heroVideoControls.boundingBox();
+      expect(mHcBox).not.toBeNull();
+      expect(mHcBox!.x).toBeLessThan(vBox!.x + vBox!.width * 0.4);
+      expect(mHcBox!.y + mHcBox!.height).toBeGreaterThan(vBox!.y + vBox!.height * 0.65);
+    }
   }
   await page.setViewportSize({ width: 1280, height: 800 });
 

@@ -226,10 +226,10 @@ export function LaunchExperience({
       }
     }
     document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
+    document.addEventListener("keydown", handleEsc, true);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
+      document.removeEventListener("keydown", handleEsc, true);
     };
   }, []);
 

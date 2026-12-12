@@ -153,12 +153,10 @@ export function PricingPlansSection({
           // ignore storage errors
         }
       }
-      const nextRoute = json.redirectTo ?? (currentUser?.skillLevel === "zero" ? "/learn" : "/workspace");
+      const nextRoute = json.redirectTo ?? "/workspace";
       setStatusMsg({
         ok: true,
-        text: nextRoute === "/learn"
-          ? "Day 1 Free unlocked! Opening Visual Learning Lesson 1..."
-          : "5-Day Free Trial activated! Opening your Project 1 Workspace...",
+        text: "5-Day Free Trial activated! Opening Project -> Role -> Workspace setup...",
       });
       setTimeout(() => {
         window.location.href = nextRoute;

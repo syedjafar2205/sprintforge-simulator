@@ -1823,7 +1823,14 @@ function StrictRoleDailyWorkspaceContent() {
           const starterProj = roadmap.find((r) => r.projectNumber === 1) ?? roadmap[0];
           return (
           <div className="space-y-4">
-            <Card variant="accent" accentColor="yellow" className="p-4 sm:p-6 space-y-3">
+            <Card className="p-4 sm:p-6 space-y-3 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
+                <span className="rounded bg-[var(--accent)] text-white px-2 py-0.5">1. Enroll Project</span>
+                <span className="text-[var(--ink-3)]">&rarr;</span>
+                <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">2. Enroll Role</span>
+                <span className="text-[var(--ink-3)]">&rarr;</span>
+                <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
+              </div>
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <Mark color="surface" className="!text-[10px]">
@@ -2033,7 +2040,14 @@ function StrictRoleDailyWorkspaceContent() {
           const activePickedDef = ROLE_CATALOG[pendingRoleId] ?? ROLE_CATALOG.backend;
           return (
           <div className="space-y-4">
-            <Card variant="accent" accentColor="yellow" className="p-4 sm:p-5 space-y-3">
+            <Card className="p-4 sm:p-5 space-y-3 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
+                <span className="rounded border border-[#12804a]/40 bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7] px-2 py-0.5">1. Project ✓</span>
+                <span className="text-[var(--ink-3)]">&rarr;</span>
+                <span className="rounded bg-[var(--accent)] text-white px-2 py-0.5">2. Enroll Role</span>
+                <span className="text-[var(--ink-3)]">&rarr;</span>
+                <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
+              </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">

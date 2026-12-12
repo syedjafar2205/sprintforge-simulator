@@ -6,7 +6,12 @@ import { POST as postToolsState, GET as getToolsState } from "../../src/app/api/
 import { PortfolioActions } from "../../src/components/portfolio/PortfolioActions";
 import { insertEditorSnippet } from "../../src/components/roleloop/CodeEditorBox";
 import { shouldDisplayLoaderOverlay } from "../../src/components/roleloop/ScreenLoader";
-import { computeResumeA4Fit } from "../../src/domain/ats-resume";
+import {
+  buildDefaultAtsResumeData,
+  computeResumeA4Fit,
+  evaluateAtsResumeScore,
+} from "../../src/domain/ats-resume";
+import { buildZeroKnowledgeLessonPack } from "../../src/domain/deep-teaching";
 import { buildProofCardCaption, buildWhatsAppProofUrl } from "../../src/domain/proof-card-canvas";
 import { signSessionToken } from "../../src/domain/security";
 import {
@@ -144,10 +149,11 @@ describe("Spaced Repetition Queue, Proof Cards & Adaptive Onboarding", () => {
   it("auto-fits ATS Resume onto a single A4 page when content grows or shrinks", () => {
     const light = computeResumeA4Fit(640, 1020);
     expect(light.densityMode).toBe("spacious");
-    expect(light.fitScale).toBe(1);
-    expect(light.sectionGapPx).toBeGreaterThan(11);
+    expect(light.fitScale).toBeGreaterThan(1);
+    expect(light.fitScale).toBeLessThanOrEqual(1.18);
+    expect(light.sectionGapPx).toBeGreaterThanOrEqual(17);
 
-    const balanced = computeResumeA4Fit(920, 1020);
+    const balanced = computeResumeA4Fit(950, 1020);
     expect(balanced.densityMode).toBe("balanced");
     expect(balanced.fitScale).toBe(1);
 
@@ -156,6 +162,28 @@ describe("Spaced Repetition Queue, Proof Cards & Adaptive Onboarding", () => {
     expect(dense.fitScale).toBeLessThan(0.75);
     expect(dense.fitScale).toBeGreaterThanOrEqual(0.56);
     expect(Math.round(1450 * dense.fitScale)).toBeLessThanOrEqual(1020);
+
+    const defData = buildDefaultAtsResumeData({
+      username: "priya_strict",
+      studentName: "Priya Sharma",
+      college: "VIT Vellore",
+      resumeBullets: [],
+    });
+    expect(defData.phone).toBe("+91 00000 00000");
+    expect(evaluateAtsResumeScore(defData).score).toBeGreaterThanOrEqual(95);
+  });
+
+  it("generates zero-knowledge symbol explanations, interactive cases & sanity check per lesson", () => {
+    const pack = buildZeroKnowledgeLessonPack(
+      "SELECT * FROM products WHERE stock = 0;",
+      "Filtering Empty Stock",
+      "Returns 2 rows"
+    );
+    expect(pack.symbols.some((s) => s.token.includes("SELECT"))).toBe(true);
+    expect(pack.symbols.some((s) => s.token.includes("WHERE"))).toBe(true);
+    expect(pack.tryCases).toHaveLength(3);
+    expect(pack.quickCheck.options).toHaveLength(2);
+    expect(pack.quickCheck.correctIdx).toBe(0);
   });
 
   it("shows ScreenLoader strictly while condition is loading and hides immediately once ready", () => {

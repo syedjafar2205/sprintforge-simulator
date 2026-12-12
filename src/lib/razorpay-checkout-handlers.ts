@@ -335,7 +335,10 @@ export async function handleVerifyPaymentRequest(
       verified: true,
       user: stripUserPassword(upgraded),
       planStatus: getUserPlanStatus(upgraded),
-      redirectTo: upgraded.roleSelected === false ? "/" : "/workspace",
+      redirectTo:
+        upgraded.projectSelected === false || upgraded.roleSelected === false
+          ? "/"
+          : "/workspace",
     },
     { status: 200, headers: NO_STORE_HEADERS }
   );

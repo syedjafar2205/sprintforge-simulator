@@ -1046,7 +1046,7 @@ export function LaunchExperience({
                       PRIYA SHARMA
                     </p>
                     <p className="text-[10px] sm:text-[11px] text-[#333]">
-                      +91 98765 43210 | priya@vitstudent.ac.in | github.com/priya_strict
+                      +91 00000 00000 | priya@vitstudent.ac.in | github.com/priya_strict
                     </p>
                   </div>
                   <div className="space-y-1 text-[10.5px] sm:text-[11px]">

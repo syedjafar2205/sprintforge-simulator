@@ -38,6 +38,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.getByRole("tab", { name: /0\. Learn Basics Visually/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/50s Live Tour|Watch 50s Demo/i);
   await expect(page.locator("body")).toContainText("Zero coding experience needed for Day 1");
+  await expect(page.locator("body")).toContainText("+91 00000 00000");
+  await expect(page.locator("body")).not.toContainText("+91 98765 43210");
   await expect(page.locator("body")).toContainText("Inside RoleLoop");
   await expect(page.locator("body")).not.toContainText(/Anti-Paste Guard|Anti-paste verified/i);
   const heroPoster = page.locator('#showcase img[src="/demo-poster.jpg"]');
@@ -217,8 +219,10 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await tourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(tourDialog).toHaveCount(0);
 
-  // Pick Project #1 & Frontend Developer role on Free Starter, verify Upgrade modal opens, then unlock Pro via /admin Grant Pro Access by Email!
+  // Pick Project #1 -> Role (Frontend Developer) -> Workspace strictly in sequence, verify Upgrade modal opens, then unlock Pro via /admin Grant Pro Access by Email!
+  await expect(page.locator("body")).toContainText("Enroll in a Project First");
   await page.getByRole("button", { name: /Project 1/i }).click();
+  await expect(page.locator("body")).toContainText("Enroll in Your Engineering Role");
   await page.getByRole("button", { name: /^Frontend Developer$/i }).click();
   await expect(page.getByRole("link", { name: /Continue Day 1 in Workspace|Open My Role Workspace/i }).first()).toBeVisible();
 
@@ -735,6 +739,8 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Mobile 360px interactive verification for Learning (Zero-Experience Guide), Coding (Quick Keys Toolbar), & Exam (Question Map)
   await page.goto("/learn");
   await expect(page.locator("body")).toContainText(/New to Coding\? Start Here|Zero-Experience Guide/i);
+  await expect(page.locator("body")).toContainText("Plain Symbol Translator");
+  await expect(page.locator("body")).toContainText("Quick 10-Second Check");
   await page.goto("/challenges");
   await page.locator('button:has-text("Easy"):has-text("Solve")').first().click();
   await expect(page.getByRole("button", { name: /Code & Run/i })).toBeVisible();
@@ -872,7 +878,7 @@ test("Student email OTP verification registration and password-only login work e
 
   // Select live Project #1 first, then starting role inside Lobby after walkthrough
   await page.getByRole("button", { name: /Project 1/i }).click();
-  await expect(page.locator("body")).toContainText(/Step 2 · Pick Your Starting Role/i);
+  await expect(page.locator("body")).toContainText(/Step 2 · Enroll in Your Engineering Role/i);
   await page.getByRole("button", { name: /^Backend Developer$/i }).click();
   await expect(page.getByRole("link", { name: /Continue Day 1 in Workspace/i })).toBeVisible();
 

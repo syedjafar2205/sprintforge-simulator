@@ -611,3 +611,189 @@ export function buildWorkTaskGuide(input: {
   };
 }
 
+export interface SymbolExplanation {
+  token: string;
+  meaning: string;
+}
+
+export interface InteractiveTryCase {
+  id: "normal" | "empty" | "mistake";
+  label: string;
+  sampleInput: string;
+  sampleOutput: string;
+  explanation: string;
+}
+
+export interface LessonQuickCheck {
+  question: string;
+  options: [string, string];
+  correctIdx: 0 | 1;
+  explanation: string;
+}
+
+export interface ZeroKnowledgeLessonPack {
+  symbols: SymbolExplanation[];
+  tryCases: InteractiveTryCase[];
+  quickCheck: LessonQuickCheck;
+}
+
+const SYMBOL_GUIDE_RULES: Array<{ test: RegExp; token: string; meaning: string }> = [
+  { test: /\bSELECT\b/i, token: "SELECT", meaning: "Picks which columns you want to display in the result." },
+  { test: /\*/i, token: "* (Star)", meaning: "Means 'ALL columns' instead of listing each column name." },
+  { test: /\bFROM\b/i, token: "FROM", meaning: "Names the table/sheet where your data lives." },
+  { test: /\bWHERE\b/i, token: "WHERE", meaning: "Filter rule: keeps only rows matching your condition." },
+  { test: /\bJOIN\b/i, token: "JOIN", meaning: "Connects rows from two tables using a matching ID." },
+  { test: /\bGROUP\s+BY\b/i, token: "GROUP BY", meaning: "Groups identical rows into buckets before counting/summing." },
+  { test: /\bHAVING\b/i, token: "HAVING", meaning: "Filters those grouped buckets after counting/summing." },
+  { test: /\bIS\s+NULL\b/i, token: "IS NULL", meaning: "Checks for empty/missing cells (never use = NULL)." },
+  { test: /;/, token: "; (Semicolon)", meaning: "Marks the end of one statement cleanly." },
+  { test: /=>|->/, token: "-> / =>", meaning: "Shows flow: takes input on the left and produces output on the right." },
+  { test: /\{\}|\{\s*[^}]+\}/, token: "{ }", meaning: "Wraps a block of steps or a key-value map/dictionary." },
+  { test: /\[\s*[^\]]*\]/, token: "[ ]", meaning: "Represents a list/array of items or looks up an index position." },
+  { test: /\([^)]*\)/, token: "( )", meaning: "Holds inputs passed into a function, rule, or query helper." },
+  { test: /==|===/, token: "== / ===", meaning: "Compares two values to ask 'are they equal?' (returns true/false)." },
+  { test: /(^|[^=!<>])=([^=]|$)/, token: "=", meaning: "Stores the right-hand value into the left-hand name (or checks equality in SQL)." },
+  { test: /\bfor\s*\(|\bfor\s+\w+\s+in\b/i, token: "for loop", meaning: "Repeats the steps inside once for every single item." },
+  { test: /\bif\s*\(|\bif\s+[^:]+:/i, token: "if", meaning: "Makes a yes/no decision: only runs the block if the rule is true." },
+];
+
+/**
+ * Generates symbol translations, 3 interactive 'What Happens If...?' cases,
+ * and a 10-second sanity check question tailored to any topic for total beginners.
+ */
+export function buildZeroKnowledgeLessonPack(
+  searchSource: string,
+  lessonTitle?: string,
+  primaryOutput?: string
+): ZeroKnowledgeLessonPack {
+  const fullContext = cleanText(`${lessonTitle ?? ""} ${searchSource}`);
+  const isSqlHint = /\b(select\s+|from\s+|sql|table|rows|query)\b/i.test(fullContext);
+  const chosen = selectTopicRule(fullContext, isSqlHint);
+
+  const symbols: SymbolExplanation[] = [];
+  for (const rule of SYMBOL_GUIDE_RULES) {
+    if (rule.test.test(fullContext)) {
+      symbols.push({ token: rule.token, meaning: rule.meaning });
+      if (symbols.length >= 4) break;
+    }
+  }
+  if (symbols.length === 0) {
+    symbols.push(
+      { token: "Input -> Step -> Output", meaning: "Every program reads input, runs one clear step at a time, and returns clean output." },
+      { token: "Rule Check", meaning: "Stops zero, empty, or wrong values safely before bad data is saved." }
+    );
+  }
+
+  const tryCases: InteractiveTryCase[] = isSqlHint
+    ? [
+        {
+          id: "normal",
+          label: "1. Normal Data",
+          sampleInput: "Table has matching rows (e.g., 4 valid records)",
+          sampleOutput: cleanText(primaryOutput || "Returns matching rows accurately"),
+          explanation: chosen.optimal,
+        },
+        {
+          id: "empty",
+          label: "2. Zero / Missing (NULL)",
+          sampleInput: "No matching rows OR missing cell value (NULL)",
+          sampleOutput: "Returns 0 rows safely (no crash); check with IS NULL if needed",
+          explanation: "Missing cells are NULL in SQL. Writing IS NULL keeps your filter safe when data is empty.",
+        },
+        {
+          id: "mistake",
+          label: "3. Common Trap",
+          sampleInput: cleanText(chosen.mistakeInput),
+          sampleOutput: cleanText(chosen.mistakeOutput),
+          explanation: chosen.mistakeWhy,
+        },
+      ]
+    : [
+        {
+          id: "normal",
+          label: "1. Normal Input",
+          sampleInput: "Valid non-empty input inside expected rules",
+          sampleOutput: cleanText(primaryOutput || chosen.optimal),
+          explanation: chosen.analogy,
+        },
+        {
+          id: "empty",
+          label: "2. Empty / 0 Input",
+          sampleInput: "Input is 0, empty list [], or blank text ''",
+          sampleOutput: "Returns safe default / HTTP 400 validation message (never crashes)",
+          explanation: "Always check empty or 0 inputs on the very first line before computing.",
+        },
+        {
+          id: "mistake",
+          label: "3. Common Trap",
+          sampleInput: cleanText(chosen.mistakeInput),
+          sampleOutput: cleanText(chosen.mistakeOutput),
+          explanation: chosen.mistakeWhy,
+        },
+      ];
+
+  let quickCheck: LessonQuickCheck = {
+    question: "Before running the main calculation, what should clean code check first?",
+    options: [
+      "Check empty, 0, or invalid inputs so it fails safely",
+      "Skip checks and hope the user never enters empty values",
+    ],
+    correctIdx: 0,
+    explanation: "Checking edge cases (empty / 0 / invalid input) first prevents unexpected crashes and wrong answers.",
+  };
+
+  if (/\b(group\s+by|having)\b/i.test(fullContext)) {
+    quickCheck = {
+      question: "You want only customers with total orders > 2. Which clause filters COUNT(*) > 2?",
+      options: [
+        "HAVING COUNT(*) > 2 (after GROUP BY)",
+        "WHERE COUNT(*) > 2 (before GROUP BY)",
+      ],
+      correctIdx: 0,
+      explanation: "WHERE filters individual rows first; HAVING filters bucket counts after GROUP BY.",
+    };
+  } else if (/\b(left\s+join|inner\s+join|join)\b/i.test(fullContext)) {
+    quickCheck = {
+      question: "You want EVERY student row shown, even if they have 0 exam records. Which JOIN keeps them?",
+      options: [
+        "LEFT JOIN (keeps unmatched left rows with NULL)",
+        "INNER JOIN (drops rows without matches)",
+      ],
+      correctIdx: 0,
+      explanation: "LEFT JOIN always preserves all rows from the left table, filling missing right cells with NULL.",
+    };
+  } else if (/\b(where|is\s+null)\b/i.test(fullContext) || isSqlHint) {
+    quickCheck = {
+      question: "In SQL, how do you safely find rows where the phone column is empty?",
+      options: [
+        "WHERE phone IS NULL",
+        "WHERE phone = NULL",
+      ],
+      correctIdx: 0,
+      explanation: "NULL means unknown/missing, so = NULL never returns true — always write IS NULL.",
+    };
+  } else if (/\b(hashmap|hash map|dictionary|dict|two sum)\b/i.test(fullContext)) {
+    quickCheck = {
+      question: "Why does a HashMap / Dictionary find a key faster than scanning a list?",
+      options: [
+        "It jumps directly by key in O(1) like a dictionary index",
+        "It sorts the entire list from scratch on every search",
+      ],
+      correctIdx: 0,
+      explanation: "A HashMap computes where each key lives directly, avoiding slow nested loops.",
+    };
+  } else if (/\b(http|rest|api|400|401|validation|idempoten)\b/i.test(fullContext)) {
+    quickCheck = {
+      question: "If a buyer submits quantity = -2, what status should the backend return?",
+      options: [
+        "HTTP 400 Bad Request with a clear error message",
+        "HTTP 500 Internal Server Crash",
+      ],
+      correctIdx: 0,
+      explanation: "Bad user input must be rejected cleanly with HTTP 400 validation errors instead of saving bad rows.",
+    };
+  }
+
+  return { symbols, tryCases, quickCheck };
+}
+

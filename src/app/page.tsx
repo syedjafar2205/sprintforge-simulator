@@ -1329,7 +1329,7 @@ function LobbyPageContent() {
                           <Label htmlFor="app-phone">Phone Number</Label>
                           <Input
                             id="app-phone"
-                            placeholder="+91 98765 43210"
+                            placeholder="+91 00000 00000"
                             value={applyPhone}
                             onChange={(e) => setApplyPhone(e.target.value)}
                             required
@@ -1466,12 +1466,14 @@ function LobbyPageContent() {
   const collegeTeams = groups.filter((g) => !g.isOpenTeam);
   const needsProjectSelection =
     currentUser.projectSelected === false && (lobbyStats?.completedCount ?? 0) === 0;
-  const needsRoleSelection = currentUser.roleSelected === false && !assignedInfo;
-  const hasAssignedRole = !needsRoleSelection && Boolean(assignedInfo || activeDailyRole);
+  const needsRoleSelection =
+    !needsProjectSelection && currentUser.roleSelected === false && !assignedInfo;
+  const isEnrollmentPending = needsProjectSelection || needsRoleSelection;
+  const hasAssignedRole = !isEnrollmentPending && Boolean(assignedInfo || activeDailyRole);
   const showSquadSwitcher =
     Boolean(activeDailyRole?.canChooseRole) ||
     !hasAssignedRole;
-  const assignedRoleDef = needsRoleSelection
+  const assignedRoleDef = isEnrollmentPending
     ? null
     : assignedInfo
       ? ROLE_CATALOG[assignedInfo.roleId]
@@ -1530,7 +1532,9 @@ function LobbyPageContent() {
                 </Mark>
               ) : (
                 <Mark color="yellow" className="!text-[10px]">
-                  Role Not Selected Yet
+                  {needsProjectSelection
+                    ? "Step 1: Project · Role Not Selected Yet"
+                    : "Step 2: Role Not Selected Yet"}
                 </Mark>
               )}
               <Mark color={lobbyProLocked ? "yellow" : "acid"} className="!text-[10px]">
@@ -1548,12 +1552,20 @@ function LobbyPageContent() {
             <LobbyTourButton onClick={() => setWalkthroughOpen(true)} />
 
             <Link
-              href="/workspace"
+              href={needsProjectSelection || needsRoleSelection ? "#first-time-enroll" : "/workspace"}
               data-tour="tour-open-workspace"
               className="btn btn-primary press text-xs"
             >
-              Open My Role Workspace
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              {needsProjectSelection
+                ? "Step 1: Pick Project →"
+                : needsRoleSelection
+                  ? "Step 2: Pick Role →"
+                  : (
+                    <>
+                      Open My Role Workspace
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                    </>
+                  )}
             </Link>
           </div>
         </div>
@@ -1788,10 +1800,17 @@ function LobbyPageContent() {
               </div>
 
               {needsProjectSelection ? (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
+                <div id="first-time-enroll" className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
+                    <span className="rounded bg-[var(--accent)] text-white px-2 py-0.5">1. Project</span>
+                    <span className="text-[var(--ink-3)]">&rarr;</span>
+                    <span className="rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)] px-2 py-0.5">2. Role</span>
+                    <span className="text-[var(--ink-3)]">&rarr;</span>
+                    <span className="rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
+                  </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
-                      Step 1 · Select Live Project First
+                      Step 1 · Enroll in a Project First
                     </span>
                     <Link
                       href="/workspace?tab=roadmap"
@@ -1843,13 +1862,20 @@ function LobbyPageContent() {
                   </div>
                 </div>
               ) : needsRoleSelection ? (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
+                <div id="first-time-enroll" className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
+                    <span className="rounded border border-[#12804a]/40 bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7] px-2 py-0.5">1. Project ✓</span>
+                    <span className="text-[var(--ink-3)]">&rarr;</span>
+                    <span className="rounded bg-[var(--accent)] text-white px-2 py-0.5">2. Role</span>
+                    <span className="text-[var(--ink-3)]">&rarr;</span>
+                    <span className="rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
+                  </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10.5px] font-black uppercase tracking-wide text-[var(--ink)]">
-                      Step 2 · Pick Your Starting Role
+                      Step 2 · Enroll in Your Engineering Role
                     </span>
                     <span className="text-[10px] font-bold text-[var(--ink-2)]">
-                      Not auto-assigned
+                      Required before Workspace
                     </span>
                   </div>
                   <p className="text-xs font-medium text-[var(--ink-2)]">

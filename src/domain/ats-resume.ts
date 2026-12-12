@@ -117,20 +117,21 @@ export function buildDefaultAtsResumeData(
 
   const filteredSeedBullets = sanitizeStarterBullets(seed.resumeBullets);
   const fullTemplateExpBullets = [
+    "Mastered interactive visual engineering lessons (System Design, SQL & Indexing, JS & React) with hands-on sandbox execution.",
     "Developed a **responsive web application** using **React.js** and **TailwindCSS**, improving user workflow speed by **18%**.",
     "Collaborated across **14 engineering roles** to implement **RESTful APIs** in **Node.js / Java**, maintaining clean API contracts.",
     "Optimized queries in **PostgreSQL** with composite indexing, reducing P95 query response time by **64%**.",
     "Integrated **JWT & session cookie authentication** with input validation, protecting **500+ active student requests**.",
-    "Participated in **automated code reviews** and **Playwright E2E tests**, improving release reliability to **99.9%**.",
+    "Participated in **automated code reviews** and **Playwright E2E tests**, boosting release quality and uptime to **99.9%**.",
   ];
 
-  // Merge up to 3 genuine RoleLoop proof bullets with rich template bullets so the 1-page A4 sheet always opens complete & balanced
+  // Merge up to 3 genuine RoleLoop proof bullets with rich template bullets so the 1-page A4 sheet opens full (95% A4 fill, 100/100 ATS)
   const mergedExpBullets: string[] = [];
   for (const b of filteredSeedBullets.slice(0, 3)) {
     mergedExpBullets.push(b);
   }
   for (const b of fullTemplateExpBullets) {
-    if (mergedExpBullets.length >= 5) break;
+    if (mergedExpBullets.length >= 6) break;
     if (!mergedExpBullets.some((existing) => existing.slice(0, 24) === b.slice(0, 24))) {
       mergedExpBullets.push(b);
     }
@@ -143,12 +144,16 @@ export function buildDefaultAtsResumeData(
       ? [
           ...filteredSeedBullets.slice(3, 5),
           "Implemented **role-based access control** and validation checks, cutting invalid API payload errors by **45%**.",
-          "Added **automated SQL & Playwright regression checks** achieving **94% test pass coverage** on mobile and desktop.",
-        ].slice(0, 4)
+          "Engineered **atomic SQL inventory & order locking**, preventing race-condition double bookings under load.",
+          "Added **automated SQL & Playwright regression checks** achieving **94% test pass coverage** across **360px mobile** and desktop.",
+          "Deployed containerized **Node.js & PostgreSQL** services with automated health probes maintaining **99.9% availability**.",
+        ].slice(0, 6)
       : [
           "Developed **ShopFast / TaskFlow** web platform to streamline daily task tracking, inventory locking, and team handoffs.",
-          "Implemented **secure authentication & input validation** (HTTP 400/401), eliminating duplicate-click & invalid quantity bugs.",
+          "Implemented **user authentication** and **HTTP 400/401 validation**, securing endpoints and preventing invalid input bugs.",
           "Designed normalized **PostgreSQL schemas** with B-Tree indexes, improving order search speed by **72%**.",
+          "Engineered **idempotent checkout workflows**, cutting duplicate submission errors by **100%** during concurrent spikes.",
+          "Enabled **14-role squad workflow** across spec, API, SQL, and QA review, boosting sprint delivery velocity by **30%**.",
           "Built responsive **React.js + TypeScript** UI verified cleanly across **360px mobile** and desktop screens.",
         ];
 
@@ -193,7 +198,7 @@ export function buildDefaultAtsResumeData(
   return {
     fullName: cleanName,
     headlineRole,
-    phone: "+91 98765 43210",
+    phone: "+91 00000 00000",
     email: `${seed.username.toLowerCase().replace(/[^a-z0-9._-]/g, "")}@gmail.com`,
     locationText: "India",
     links: `linkedin.com/in/${seed.username} | ${proofUrl}`,
@@ -657,7 +662,7 @@ export function sanitizeResumeLinksText(raw: string): string {
     .slice(0, 220);
 }
 
-export const A4_PRINT_TARGET_HEIGHT_PX = 1020;
+export const A4_PRINT_TARGET_HEIGHT_PX = 1045;
 
 export function computeResumeA4Fit(
   naturalContentHeightPx: number,
@@ -668,14 +673,24 @@ export function computeResumeA4Fit(
   sectionGapPx: number;
 } {
   if (!Number.isFinite(naturalContentHeightPx) || naturalContentHeightPx <= 0) {
-    return { fitScale: 1, densityMode: "balanced", sectionGapPx: 11 };
+    return { fitScale: 1, densityMode: "balanced", sectionGapPx: 14 };
   }
-  if (naturalContentHeightPx <= targetHeightPx * 0.78) {
-    return { fitScale: 1, densityMode: "spacious", sectionGapPx: 15 };
+  // When resume is shorter than A4 height, expand spacing & readable print zoom cleanly (up to 1.18x) so bottom paper stays balanced without blank void
+  if (naturalContentHeightPx < targetHeightPx * 0.9) {
+    const fillZoom = Math.min(
+      1.18,
+      Math.max(1, Number(((targetHeightPx * 0.92) / naturalContentHeightPx).toFixed(3)))
+    );
+    return {
+      fitScale: fillZoom,
+      densityMode: "spacious",
+      sectionGapPx: naturalContentHeightPx < targetHeightPx * 0.72 ? 22 : 17,
+    };
   }
   if (naturalContentHeightPx <= targetHeightPx) {
-    return { fitScale: 1, densityMode: "balanced", sectionGapPx: 11 };
+    return { fitScale: 1, densityMode: "balanced", sectionGapPx: 14 };
   }
+  // When user adds extra roles/projects/bullets, scale smoothly down so everything still fits 1/1 A4 page
   const rawScale = targetHeightPx / naturalContentHeightPx;
   return {
     fitScale: Math.max(0.56, Math.min(1, Number(rawScale.toFixed(3)))),

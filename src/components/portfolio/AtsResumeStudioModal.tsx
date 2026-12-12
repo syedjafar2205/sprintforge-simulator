@@ -404,12 +404,12 @@ export function AtsResumeStudioModal({
       return (
         <section key="summary" className="space-y-1">
           <h3
-            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
+            className="text-[11px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
             SUMMARY
           </h3>
-          <p className="text-[10.5px] leading-[1.38] text-[#1f2937]">
+          <p className="text-[11px] leading-[1.42] text-[#1f2937]">
             {renderRichBulletText(data.summaryText)}
           </p>
         </section>
@@ -420,15 +420,15 @@ export function AtsResumeStudioModal({
       return (
         <section key="experience" className="space-y-1.5">
           <h3
-            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
+            className="text-[11px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
             WORK EXPERIENCE
           </h3>
           {data.experiences.map((exp) => (
-            <div key={exp.id} className="space-y-0.5 text-[10.5px] leading-[1.35]">
+            <div key={exp.id} className="space-y-0.5 text-[11px] leading-[1.4]">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111111]">
-                <strong className="font-bold text-[11px]">{exp.title}</strong>
+                <strong className="font-bold text-[11.5px]">{exp.title}</strong>
                 {exp.location && (
                   <span className="text-[10px] text-[#374151] font-medium">
                     {exp.location}
@@ -462,14 +462,14 @@ export function AtsResumeStudioModal({
       return (
         <section key="education" className="space-y-1">
           <h3
-            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
+            className="text-[11px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
             EDUCATION
           </h3>
-          <div className="space-y-0.5 text-[10.5px] leading-[1.35] text-[#111111]">
+          <div className="space-y-0.5 text-[11px] leading-[1.4] text-[#111111]">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <strong className="font-bold text-[11px]">
+              <strong className="font-bold text-[11.5px]">
                 {data.educationSchool}
               </strong>
               {data.educationLocation && (
@@ -493,7 +493,7 @@ export function AtsResumeStudioModal({
       return (
         <section key="projects" className="space-y-1.5">
           <h3
-            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
+            className="text-[11px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
             PROJECT
@@ -501,10 +501,10 @@ export function AtsResumeStudioModal({
           {data.projects.map((proj) => (
             <div
               key={proj.id}
-              className="space-y-0.5 text-[10.5px] leading-[1.35]"
+              className="space-y-0.5 text-[11px] leading-[1.4]"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111111]">
-                <span className="inline-flex items-center gap-1.5 font-bold text-[11px]">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[11.5px]">
                   <span>{proj.title}</span>
                   {data.showProjectLinks && data.iconStyle !== "plain_ats" && (
                     <ExternalLink
@@ -542,12 +542,12 @@ export function AtsResumeStudioModal({
       return (
         <section key="skills" className="space-y-1">
           <h3
-            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
+            className="text-[11px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
             SKILLS
           </h3>
-          <ul className="list-disc pl-4 space-y-0.5 text-[10.5px] leading-[1.35] text-[#1f2937]">
+          <ul className="list-disc pl-4 space-y-0.5 text-[11px] leading-[1.4] text-[#1f2937]">
             {data.skillsLines
               .filter((s) => s.trim())
               .map((s, i) => (
@@ -565,12 +565,12 @@ export function AtsResumeStudioModal({
       return (
         <section key="achievements" className="space-y-1">
           <h3
-            className="text-[10.5px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
+            className="text-[11px] font-extrabold uppercase tracking-wider border-b-[1.5px] pb-0.5"
             style={sectionHeaderStyle}
           >
             ACHIEVEMENT
           </h3>
-          <ul className="list-disc pl-4 space-y-0.5 text-[10.5px] leading-[1.35] text-[#1f2937]">
+          <ul className="list-disc pl-4 space-y-0.5 text-[11px] leading-[1.4] text-[#1f2937]">
             {data.achievements
               .filter((a) => a.trim())
               .map((a, i) => (

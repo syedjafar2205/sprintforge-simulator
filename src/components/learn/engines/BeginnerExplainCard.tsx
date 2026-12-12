@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Lightbulb, Loader2, Sparkles } from "lucide-react";
-import { buildLessonMultiExamples } from "../../../domain/deep-teaching";
+import { AlertTriangle, CheckCircle2, Lightbulb, Loader2, Sparkles, XCircle } from "lucide-react";
+import {
+  buildLessonMultiExamples,
+  buildZeroKnowledgeLessonPack,
+} from "../../../domain/deep-teaching";
 
 interface GlossaryRule {
   term: string;
@@ -126,11 +129,15 @@ export function BeginnerExplainCard({
 }) {
   const [aiReply, setAiReply] = useState<TutorReplyState | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [activeTryId, setActiveTryId] = useState<"normal" | "empty" | "mistake">("normal");
+  const [quickAnswerIdx, setQuickAnswerIdx] = useState<number | null>(null);
 
-  // Reset AI Tutor output whenever the active lesson, step, or topic changes!
+  // Reset interactive zero-knowledge state whenever the active lesson, step, or topic changes
   useEffect(() => {
     setAiReply(null);
     setAiLoading(false);
+    setActiveTryId("normal");
+    setQuickAnswerIdx(null);
   }, [lessonTitle, searchSource]);
 
   const matchedTerms = useMemo(() => {
@@ -149,6 +156,13 @@ export function BeginnerExplainCard({
     () => buildLessonMultiExamples(searchSource, exampleOutput, lessonTitle),
     [searchSource, exampleOutput, lessonTitle]
   );
+
+  const zeroPack = useMemo(
+    () => buildZeroKnowledgeLessonPack(searchSource, lessonTitle, exampleOutput),
+    [searchSource, lessonTitle, exampleOutput]
+  );
+  const activeTryCase =
+    zeroPack.tryCases.find((c) => c.id === activeTryId) ?? zeroPack.tryCases[0]!;
 
   const effectiveTitle = lessonTitle || matchedTerms[0]?.term || "Current Topic";
 
@@ -213,6 +227,74 @@ export function BeginnerExplainCard({
         </button>
       </div>
 
+      {/* Plain Real-Life Idea first so total beginners understand WHY before syntax */}
+      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-1">
+        <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--accent)]">
+          Plain Real-Life Meaning
+        </p>
+        <p className="text-xs font-semibold text-[var(--ink)] leading-snug break-words">
+          {stripBackticks(deepExamples.analogy)}
+        </p>
+      </div>
+
+      {/* Tap-Friendly Interactive "What Happens If...?" Case Switcher */}
+      <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-2)]">
+            Try Inputs Live (See What Changes)
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+          {zeroPack.tryCases.map((tc) => (
+            <button
+              key={tc.id}
+              type="button"
+              onClick={() => setActiveTryId(tc.id)}
+              className={`min-h-[36px] rounded-[var(--r-sm)] border px-2.5 py-1.5 text-[11px] font-extrabold text-left sm:text-center cursor-pointer transition-colors ${
+                activeTryId === tc.id
+                  ? "border-[var(--ink)] bg-[var(--accent)] text-white"
+                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
+              }`}
+            >
+              {tc.label}
+            </button>
+          ))}
+        </div>
+        <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5 space-y-1 text-[11.5px] min-w-0">
+          <p className="font-mono text-[10.5px] text-[var(--ink)] break-words">
+            <strong>Input:</strong> {activeTryCase.sampleInput}
+          </p>
+          <p className="font-mono text-[10.5px] text-[var(--accent)] font-bold break-words">
+            <strong>Result:</strong> {activeTryCase.sampleOutput}
+          </p>
+          <p className="text-[var(--ink-2)] leading-snug break-words">
+            {stripBackticks(activeTryCase.explanation)}
+          </p>
+        </div>
+      </div>
+
+      {/* Symbol & Keyword Translator */}
+      {zeroPack.symbols.length > 0 && (
+        <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-1.5">
+          <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-2)]">
+            Plain Symbol Translator (What Each Word / Sign Means)
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {zeroPack.symbols.map((sym) => (
+              <div
+                key={sym.token}
+                className="rounded border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-1.5 text-[11px] leading-snug min-w-0"
+              >
+                <span className="font-mono font-black text-[var(--ink)] mr-1.5">
+                  {sym.token}:
+                </span>
+                <span className="text-[var(--ink-2)] break-words">{sym.meaning}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {deepExamples.examples.map((ex) => (
           <div
@@ -272,6 +354,55 @@ export function BeginnerExplainCard({
           </div>
         </div>
       )}
+
+      {/* 10-Second Sanity Check Before Next Lesson */}
+      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-2">
+        <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-2)]">
+          Quick 10-Second Check · Did This Click?
+        </p>
+        <p className="text-xs font-bold text-[var(--ink)] leading-snug break-words">
+          {zeroPack.quickCheck.question}
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          {zeroPack.quickCheck.options.map((opt, idx) => {
+            const picked = quickAnswerIdx === idx;
+            const isCorrect = idx === zeroPack.quickCheck.correctIdx;
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setQuickAnswerIdx(idx)}
+                className={`min-h-[38px] rounded-[var(--r-sm)] border px-2.5 py-1.5 text-[11px] font-bold text-left flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  picked
+                    ? isCorrect
+                      ? "border-[#12804a] bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7]"
+                      : "border-[#b45309] bg-[#fef3c7]/50 text-[#92400e] dark:text-[#fcd34d]"
+                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
+                }`}
+              >
+                {picked ? (
+                  isCorrect ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <XCircle className="h-3.5 w-3.5 shrink-0" />
+                  )
+                ) : null}
+                <span className="min-w-0 break-words">{opt}</span>
+              </button>
+            );
+          })}
+        </div>
+        {quickAnswerIdx !== null && (
+          <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug break-words">
+            <strong className="text-[var(--ink)]">
+              {quickAnswerIdx === zeroPack.quickCheck.correctIdx
+                ? "Exactly right! "
+                : "Good try — remember: "}
+            </strong>
+            {zeroPack.quickCheck.explanation}
+          </p>
+        )}
+      </div>
 
       {aiReply && (
         <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--surface)] p-2.5 space-y-1.5 text-[11.5px]">

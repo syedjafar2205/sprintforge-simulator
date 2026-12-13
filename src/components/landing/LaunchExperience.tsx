@@ -151,7 +151,9 @@ export function LaunchExperience({
   const heroVideoRef = useRef<HTMLVideoElement>(null);
   const demoDialogRef = useRef<HTMLDivElement>(null);
   const demoCloseBtnRef = useRef<HTMLButtonElement>(null);
-  useDialogFocusTrap(demoVideoOpen, demoDialogRef, demoCloseBtnRef);
+  useDialogFocusTrap(demoVideoOpen, demoDialogRef, demoCloseBtnRef, () =>
+    setDemoVideoOpen(false)
+  );
   const [activeTrackId, setActiveTrackId] =
     useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
   const [activeRolePillId, setActiveRolePillId] =
@@ -226,10 +228,10 @@ export function LaunchExperience({
       }
     }
     document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc, true);
+    window.addEventListener("keydown", handleEsc, true);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc, true);
+      window.removeEventListener("keydown", handleEsc, true);
     };
   }, []);
 
@@ -1595,6 +1597,13 @@ export function LaunchExperience({
           aria-label="Inside RoleLoop Full-Screen Product Tour"
           onClick={(e) => {
             if (e.target === e.currentTarget) setDemoVideoOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              setDemoVideoOpen(false);
+            }
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-6"
         >

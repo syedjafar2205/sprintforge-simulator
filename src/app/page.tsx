@@ -82,8 +82,12 @@ function LobbyPageContent() {
   const authCloseBtnRef = useRef<HTMLButtonElement>(null);
   const pricingDialogRef = useRef<HTMLDivElement>(null);
   const pricingCloseBtnRef = useRef<HTMLButtonElement>(null);
-  useDialogFocusTrap(authModalOpen, authDialogRef, authCloseBtnRef);
-  useDialogFocusTrap(pricingModalOpen, pricingDialogRef, pricingCloseBtnRef);
+  useDialogFocusTrap(authModalOpen, authDialogRef, authCloseBtnRef, () =>
+    setAuthModalOpen(false)
+  );
+  useDialogFocusTrap(pricingModalOpen, pricingDialogRef, pricingCloseBtnRef, () =>
+    setPricingModalOpen(false)
+  );
   const [studentAuthTab, setStudentAuthTab] = useState<"register" | "login">("login");
   const [saveInstLogin, setSaveInstLogin] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);

@@ -55,7 +55,7 @@ export function useDialogFocusTrap(
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && onEscapeRef.current) {
+      if ((e.key === "Escape" || e.code === "Escape") && onEscapeRef.current) {
         e.preventDefault();
         e.stopPropagation();
         onEscapeRef.current();
@@ -88,9 +88,9 @@ export function useDialogFocusTrap(
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("keydown", handleKeyDown, true);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [open, dialogRef, initialFocusRef]);
 }

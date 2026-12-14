@@ -3,9 +3,10 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, ChevronDown, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Terminal, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Terminal, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
+import { LEARNER_STAGE_LIST, useLearnerStage } from "../../lib/learner-stage";
 import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
 import { PricingPlansSection } from "./PricingPlansSection";
@@ -96,18 +97,12 @@ function SidebarNavLinks({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
+  const { stage, setStage, meta } = useLearnerStage();
 
-  const coreHrefs = new Set([
-    "/",
-    "/learn",
-    "/ai-academy",
-    "/challenges",
-    "/playground",
-    "/workspace",
-    "/portfolio",
-  ]);
+  const coreHrefs = new Set(meta.coreHrefs);
   const isCoreItem = (href: string) =>
-    coreHrefs.has(href) || href.startsWith("/portfolio/");
+    coreHrefs.has(href) ||
+    (coreHrefs.has("/portfolio") && href.startsWith("/portfolio/"));
   const primaryLinks = navItems.filter((item) => isCoreItem(item.href));
   const advancedLinks = navItems.filter((item) => !isCoreItem(item.href));
 
@@ -162,9 +157,41 @@ function SidebarNavLinks({
   };
 
   return (
-    <div className="space-y-1.5">
-      <p className="px-2.5 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-        ESSENTIAL STEPS
+    <div className="space-y-2">
+      {/* 3-Stage Adaptive Mode Switcher */}
+      <div className="space-y-1">
+        <p className="px-2.5 pt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+          YOUR STAGE
+        </p>
+        <div
+          role="tablist"
+          aria-label="Learner stage mode"
+          className="grid grid-cols-3 gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
+        >
+          {LEARNER_STAGE_LIST.map((s) => {
+            const active = stage === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setStage(s.id)}
+                className={`h-7 rounded-[var(--r-sm)] text-[10.5px] font-extrabold transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
+                }`}
+              >
+                {s.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <p className="px-2.5 pt-1 text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+        RECOMMENDED FOR YOU
       </p>
       <div className="space-y-0.5">{primaryLinks.map(renderLink)}</div>
 
@@ -175,7 +202,7 @@ function SidebarNavLinks({
           aria-expanded={moreOpen}
           className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--r-sm)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] hover:bg-[var(--paper)] cursor-pointer"
         >
-          <span>More Company Tools ({advancedLinks.length})</span>
+          <span>All Other Tools ({advancedLinks.length})</span>
           <ChevronDown
             className={`h-3.5 w-3.5 transition-transform ${moreOpen ? "rotate-180" : ""}`}
           />
@@ -535,6 +562,14 @@ export function AppShell({
       section: "LEARN & BUILD LABS",
       locked: isProLocked,
       badge: isProLocked ? "Tools Lab Locked" : undefined,
+    },
+    {
+      href: "/interviews",
+      label: "Fresher Interviews",
+      icon: Briefcase,
+      color: "blue",
+      section: "MY WORK & REPORTS",
+      badge: "4 Rounds · Tech to HR",
     },
     {
       href: "/qualifier",

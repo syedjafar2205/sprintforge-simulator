@@ -43,11 +43,13 @@ import {
   ThemeToggle,
 } from "../components/roleloop/ui";
 import { getUserPlanStatus, type UserPlanStatus } from "../domain/plans";
+import { LEARNER_STAGE_LIST, useLearnerStage } from "../lib/learner-stage";
 import { ROLE_CATALOG } from "../domain/roles";
 import type { Group, Institution, QualityGateReport, RoleId, User } from "../domain/types";
 
 function LobbyPageContent() {
   const router = useRouter();
+  const { stage: learnerStage, setStage: setLearnerStage, meta: learnerStageMeta } = useLearnerStage();
   const searchParams = useSearchParams();
   const loginParam = searchParams.get("login");
   const sessionParam = searchParams.get("session");
@@ -1547,7 +1549,7 @@ function LobbyPageContent() {
                 {currentUser.name} · {currentUser.college}
               </span>
               {assignedRoleDef && (
-                <Mark color={assignedRoleDef.color} className="!text-[10px]">
+                <Mark color="surface" className="!text-[10px]">
                   {assignedRoleDef.name}
                 </Mark>
               )}
@@ -1561,8 +1563,8 @@ function LobbyPageContent() {
                   title="Open Live Campus & Weekly XP Leaderboard"
                   className="cursor-pointer hover:opacity-90 active:scale-[0.99] transition"
                 >
-                  <Mark color="yellow" className="!text-[10px]">
-                    🔥 {lobbyStats.streakDays}d Streak · {lobbyStats.xp} XP · Leaderboard →
+                  <Mark color="surface" className="!text-[10px]">
+                    {lobbyStats.streakDays}d Streak · {lobbyStats.xp} XP · Leaderboard →
                   </Mark>
                 </button>
               )}
@@ -1598,6 +1600,71 @@ function LobbyPageContent() {
             </Link>
           </div>
         </div>
+
+        {/* Clean 3-Stage Adaptive Selector + Single Focused Next Step */}
+        <Card className="p-4 sm:p-5 bg-[var(--surface)] space-y-3.5 shadow-[var(--sh-sm)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <Label className="!text-[10px]">Personalized Path · Pick Your Stage</Label>
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                Choose where you are today — RoleLoop hides extra noise and shows only your next step.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {LEARNER_STAGE_LIST.map((s, idx) => {
+              const selected = learnerStage === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setLearnerStage(s.id)}
+                  className={`text-left rounded-[var(--r)] border-2 p-3 transition-colors cursor-pointer space-y-1 ${
+                    selected
+                      ? "border-[var(--accent)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
+                      : "border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-black uppercase text-[var(--ink-3)]">
+                      Stage {idx + 1}
+                    </span>
+                    {selected && (
+                      <span className="rounded bg-[var(--accent)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs font-extrabold text-[var(--ink)]">{s.title}</p>
+                  <p className="text-[11px] text-[var(--ink-2)] leading-snug">{s.subtitle}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className="font-mono text-[10px] font-extrabold uppercase text-[var(--accent)]">
+                Your Next Step · {learnerStageMeta.title}
+              </p>
+              <p className="text-sm font-extrabold text-[var(--ink)]">
+                {learnerStageMeta.nextStepTitle}
+              </p>
+              <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                {learnerStageMeta.nextStepDesc}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link href={learnerStageMeta.nextStepHref} className="btn btn-primary press text-xs">
+                {learnerStageMeta.nextStepCta}
+              </Link>
+              <Link href={learnerStageMeta.secondaryHref} className="btn press text-xs">
+                {learnerStageMeta.secondaryCta}
+              </Link>
+            </div>
+          </div>
+        </Card>
 
         {/* Tier 2: High-Impact Visual Split — Mission Launchpad (Left) + Interactive Platform Showcase (Right) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">

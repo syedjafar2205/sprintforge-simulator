@@ -198,13 +198,17 @@ export function computeVerifiedAtsScore(input: {
     25,
     mastered.length * 2 + (trackPrefixes.size >= 3 ? 5 : 0)
   );
-  const deliveryPoints = Math.min(
-    35,
-    input.dailyDeliverablesCount * 4 +
-      input.completedSubtasksCount * 5 +
-      (input.qualityPassed ? 8 : 0) +
-      (input.rolesCoveredCount >= 3 ? 5 : 0)
-  );
+  const hasShippedWork =
+    input.dailyDeliverablesCount > 0 || input.completedSubtasksCount > 0;
+  const deliveryPoints = hasShippedWork
+    ? Math.min(
+        35,
+        input.dailyDeliverablesCount * 4 +
+          input.completedSubtasksCount * 5 +
+          (input.qualityPassed ? 8 : 0) +
+          (input.rolesCoveredCount >= 3 ? 5 : 0)
+      )
+    : 0;
   const codingPoints = Math.min(
     20,
     (input.oaPassedCount ?? 0) * 4 + (input.independentSolves ?? 0) * 2

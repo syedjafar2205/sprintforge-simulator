@@ -739,18 +739,17 @@ export default function ZeroInstallPlaygroundPage() {
         <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="surface">Interactive IDE</Mark>
+              <Mark color="surface">Zero-Install Sandbox</Mark>
             </div>
             <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
               <Code2 className="h-5 w-5 shrink-0" />
-              Coding Playground &amp; {oaChallenges.length} Timed Exams
+              Browser Code Playground
             </h1>
             <p className="text-xs font-medium text-[var(--ink-2)]">
-              Write and run quick snippets here, or open{" "}
+              Practice Java, Python, JavaScript, SQL &amp; HTML right in your browser. Ready for timed coding tests? Open{" "}
               <Link href="/challenges" className="font-extrabold text-[var(--accent)] underline">
                 Coding Arena ({totalArenaCount} Problems)
-              </Link>{" "}
-              for 120 Basic-to-Pro challenges per language.
+              </Link>.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -764,73 +763,41 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         </div>
 
-        {/* Tier 2: Sticky Interactive Dropdown Switcher */}
+        {/* Tier 2: Clean Single Sticky Language Switcher */}
         <div
           data-tour="pg-controls"
-          className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)]/95 backdrop-blur-sm p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end shadow-[var(--sh-sm)]"
+          className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)]/95 backdrop-blur-sm p-3 sm:p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3 shadow-[var(--sh-sm)]"
         >
-          <div className={oaMode ? "md:col-span-12" : "md:col-span-6"}>
+          <div className="w-full sm:max-w-md">
             <label
-              htmlFor="playground-mode-select"
+              htmlFor="playground-runtime-select"
               className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1.5"
             >
-              Practice Workspace
+              Pick Language
             </label>
             <select
-              id="playground-mode-select"
-              aria-label="Practice Workspace"
-              value={oaMode ? "exam" : "console"}
+              id="playground-runtime-select"
+              aria-label="Pick Language"
+              value={lang}
               onChange={(e) => {
-                const mode = e.target.value;
+                const nextLang = e.target.value as PlaygroundLang;
+                setOaMode(false);
+                setLang(nextLang);
                 setOutput(null);
                 setOaOutcome(null);
-                if (mode === "exam") {
-                  setOaMode(true);
-                  setLang(activeChallenge.lang);
-                } else {
-                  setOaMode(false);
-                }
               }}
               className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] outline-none shadow-[var(--sh-sm)] focus:bg-[var(--canvas)] cursor-pointer"
             >
-              <option value="console">
-                Code Consoles · Java 17, Python 3.12, JS/TS, SQL &amp; HTML
-              </option>
-              <option value="exam">
-                Coding Exam · Auto-Graded ({oaResults.filter((r) => r.passed === r.total).length}/{oaChallenges.length} Passed){!proExamsAllowed ? " · 🔒 Pro" : ""}
-              </option>
+              {(["java", "python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
+                <option key={k} value={k}>
+                  {STARTERS[k].label}
+                </option>
+              ))}
             </select>
           </div>
-
-          {!oaMode && (
-            <div className="md:col-span-6">
-              <label
-                htmlFor="playground-runtime-select"
-                className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1.5"
-              >
-                Pick Language
-              </label>
-              <select
-                id="playground-runtime-select"
-                aria-label="Pick Language"
-                value={lang}
-                onChange={(e) => {
-                  const nextLang = e.target.value as PlaygroundLang;
-                  setOaMode(false);
-                  setLang(nextLang);
-                  setOutput(null);
-                  setOaOutcome(null);
-                }}
-                className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] outline-none shadow-[var(--sh-sm)] focus:bg-[var(--canvas)] cursor-pointer"
-              >
-                {(["java", "python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
-                  <option key={k} value={k}>
-                    {STARTERS[k].label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <p className="text-[11px] font-mono text-[var(--ink-3)]">
+            {STARTERS[lang].runtimeNote}
+          </p>
         </div>
 
         {!proExamsAllowed && oaMode ? (

@@ -119,7 +119,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       "utf8"
     );
     expect(playgroundSrc).toContain("const [proExamsAllowed, setProExamsAllowed] = useState(false);");
-    expect(playgroundSrc).toContain('!proExamsAllowed ? " · 🔒 Pro" : ""');
+    expect(playgroundSrc).toContain("Browser Code Playground");
+    expect(playgroundSrc).toContain('href="/challenges"');
     expect(playgroundSrc).toContain('href="/pricing?upgrade=pro"');
 
     const appShellSrc = fs.readFileSync(
@@ -171,8 +172,9 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
 
     expect(appShellSrc).not.toContain("Simple View");
     expect(appShellSrc).not.toContain("Full Company View");
-    expect(appShellSrc).toContain("ESSENTIAL STEPS");
-    expect(appShellSrc).toContain("More Company Tools");
+    expect(appShellSrc).toContain("YOUR STAGE");
+    expect(appShellSrc).toContain("RECOMMENDED FOR YOU");
+    expect(appShellSrc).toContain("All Other Tools");
     expect(appShellSrc).toContain("Project 1 · Week 1");
 
     const visualStudioSrc = fs.readFileSync(

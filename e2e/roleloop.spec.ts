@@ -318,7 +318,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("aside")).toContainText("Project 1 · Week 1");
   await expect(page.locator("aside")).not.toContainText("Full Company View");
   await expect(page.locator("aside")).not.toContainText("Simple View");
-  const moreToolsToggle = page.locator("aside").getByRole("button", { name: /More Company Tools/i });
+  const moreToolsToggle = page.locator("aside").getByRole("button", { name: /All Other Tools/i });
   await moreToolsToggle.click();
   await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("aside")).toContainText("125 Real Projects");
@@ -466,8 +466,8 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  await expect(page.locator("aside")).toContainText("ESSENTIAL STEPS");
-  await expect(page.locator("aside")).toContainText("More Company Tools");
+  await expect(page.locator("aside")).toContainText("RECOMMENDED FOR YOU");
+  await expect(page.locator("aside")).toContainText("All Other Tools");
 
   // Expected outcome preview stays hidden until explicitly clicked
   await expect(page.getByRole("button", { name: /Show Live Preview/i })).toBeVisible();
@@ -531,7 +531,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Desktop topbar has no project clutter & sidebar consolidates Plan & Billing cleanly (no duplicate Current Plan or Quality & Process Gate nav)
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
-  await expect(page.locator("aside")).toContainText("More Company Tools");
+  await expect(page.locator("aside")).toContainText("All Other Tools");
   await expect(page.locator("aside")).toContainText("Plan & Billing");
   await expect(page.locator("aside")).not.toContainText("CURRENT PLAN");
   await expect(page.locator("aside")).not.toContainText("Quality & Process Gate");
@@ -768,13 +768,10 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(pgTourDialog).toBeVisible();
   await pgTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(pgTourDialog).toHaveCount(0);
-  await expect(page.getByLabel("Practice Workspace").locator('option[value="bank"]')).toHaveCount(0);
+  await expect(page.locator("body")).toContainText("Browser Code Playground");
   await page.getByRole("button", { name: /Free AI Bug & Speed Check/i }).click();
   await expect(page.locator("body")).toContainText(/AI Tutor \(Free\)|Guided Feedback/i);
-  await page.getByLabel("Practice Workspace").selectOption("exam");
-  await page.getByLabel("Exam Language Filter").selectOption("java");
-  await expect(page.locator("body")).toContainText("Two-Sum Order Pairs (Java)");
-  await page.getByRole("button", { name: /Submit Exam Solution/i }).click();
+  await page.getByLabel("Pick Language").selectOption("java");
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
   // Qualifier Test: first-time Tour auto-opens, Minimal Mock Dropdown (1..10), weekly auto-drop, live timer, submit scorecard & explanation review
@@ -821,7 +818,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/ai-academy", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {
+    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/interviews", "/ai-academy", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
       const hasOverflow = await page.evaluate(
@@ -1007,8 +1004,8 @@ test("Student email OTP verification registration and password-only login work e
   await freshWsTour.getByRole("button", { name: /^Next$/i }).click();
   await expect(freshWsTour).toContainText("Step 2 of 5");
   await freshWsTour.getByRole("button", { name: /^Skip Tour$/i }).click();
-  await expect(page.locator("aside")).toContainText("ESSENTIAL STEPS");
-  await page.locator("aside").getByRole("button", { name: /More Company Tools/i }).click();
+  await expect(page.locator("aside")).toContainText("RECOMMENDED FOR YOU");
+  await page.locator("aside").getByRole("button", { name: /All Other Tools/i }).click();
   await expect(page.locator("aside")).toContainText("14-Role Workflow Locked");
   await expect(page.locator("aside")).toContainText(/Project 1 Free.*2–125/i);
   await expect(page.locator("aside")).toContainText("Track 1 Free");
@@ -1058,16 +1055,8 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Simple Calculator/i }).click();
   await page.getByRole("button", { name: /^Run Code$/i }).click();
   await expect(page.locator("body")).toContainText("Sum =");
-  const modeSelect = page.getByLabel("Practice Workspace");
-  await expect(modeSelect.locator('option[value="exam"]')).toContainText(/🔒 Pro/);
-  await expect(modeSelect.locator('option[value="bank"]')).toHaveCount(0);
-  await modeSelect.selectOption("exam");
-  await expect(page.locator("body")).toContainText("RoleLoop Pro Feature");
-  await expect(page.getByRole("link", { name: /Unlock Everything for ₹199\/mo/i })).toHaveAttribute(
-    "href",
-    "/pricing?upgrade=pro"
-  );
-  await page.getByRole("button", { name: /Use Free Browser IDE Consoles/i }).click();
+  await expect(page.locator("body")).toContainText("Browser Code Playground");
+  await expect(page.getByRole("link", { name: /Coding Arena/i }).first()).toBeVisible();
   await expect(page.locator("body")).toContainText(/Python 3\.12|JavaScript \/ TypeScript|Java 17/i);
 
   // Dedicated Coding Arena (/challenges): 120 Qs per language, real SQL run + explanation + zero mobile overflow

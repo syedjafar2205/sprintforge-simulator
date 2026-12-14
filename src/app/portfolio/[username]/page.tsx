@@ -120,26 +120,20 @@ export default async function PortfolioPage({
         <Card className="p-4 sm:p-5 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] shadow-[var(--sh)]">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="blue">
-                <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
+              <Mark color="surface">
+                <ShieldCheck className="h-3.5 w-3.5 mr-1 inline text-[var(--accent)]" />
                 Verified Work Portfolio · {portfolio.verificationHash}
               </Mark>
-              <Mark color="yellow">
+              <Mark color="surface">
                 {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
                   ? `Reliability Score: ${portfolio.reliabilityScore}%`
                   : `Active Project: Project #${portfolio.currentProjectNumber}`}
               </Mark>
               {portfolio.user.githubVerified && (
-                <Mark color="mint">GitHub Connected</Mark>
+                <Mark color="surface">GitHub Connected</Mark>
               )}
               {portfolio.latestQualityReport && portfolio.latestQualityReport.status !== "Pending Review" && (
-                <Mark
-                  color={
-                    portfolio.latestQualityReport.status === "Passed"
-                      ? "acid"
-                      : "coral"
-                  }
-                >
+                <Mark color="surface">
                   Quality Gate: {portfolio.latestQualityReport.status} ({portfolio.latestQualityReport.coveragePct}% Tested)
                 </Mark>
               )}
@@ -166,7 +160,11 @@ export default async function PortfolioPage({
                   rolesCoveredCount={portfolio.rolesCoveredCount}
                   oaPassedCount={portfolio.oaPassedCount}
                   independentSolves={portfolio.interviewBankStats.independentSolves}
-                  completedProjectsCount={Math.max(0, portfolio.currentProjectNumber - 1)}
+                  completedProjectsCount={
+                    portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                      ? Math.max(0, portfolio.currentProjectNumber - 1)
+                      : 0
+                  }
                   completedSubtasksCount={portfolio.completedSubtasks.length}
                   atsScore={portfolio.atsScore.totalPoints}
                   verificationHash={portfolio.verificationHash}

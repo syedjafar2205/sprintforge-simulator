@@ -261,7 +261,7 @@ export function PortfolioInteractiveHub({
                 {atsScore.totalPoints} <span className="text-xs font-bold text-[var(--ink-2)]">/ 100 pts</span>
               </p>
             </div>
-            <Mark color={atsScore.totalPoints >= 50 ? "acid" : "yellow"}>
+            <Mark color="surface">
               {atsScore.tierLabel} · {atsScore.masteredLessonsCount} Visual Lessons Mastered
             </Mark>
           </div>
@@ -286,25 +286,28 @@ export function PortfolioInteractiveHub({
         </Card>
       )}
 
-      {/* Themed RoleLoop Summary Strip */}
+      {/* Clean Minimal Portfolio Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--blue)] bg-[var(--blue)]/14 shadow-[var(--sh-sm)]">
+        <Card className="p-3.5 space-y-1 bg-[var(--surface)] shadow-[var(--sh-sm)]">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[10px]">Active Project</Label>
-            <Layers className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <Layers className="h-3.5 w-3.5 text-[var(--ink-3)]" />
           </div>
           <p className="headline text-2xl">
-            {currentProjectNumber} <span className="text-xs text-[var(--ink-2)]">/ 100</span>
+            #{currentProjectNumber}{" "}
+            <span className="text-xs text-[var(--ink-2)]">
+              {currentProjectNumber > 100 ? "AI Track" : "/ 100"}
+            </span>
           </p>
           <p className="text-[11px] text-[var(--ink-2)]">
             {rolesCoveredCount} role{rolesCoveredCount === 1 ? "" : "s"} covered
           </p>
         </Card>
 
-        <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--mint)] bg-[var(--mint)]/16 shadow-[var(--sh-sm)]">
+        <Card className="p-3.5 space-y-1 bg-[var(--surface)] shadow-[var(--sh-sm)]">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[10px]">Shipped Deliverables</Label>
-            <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" />
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--ink-3)]" />
           </div>
           <p className="headline text-2xl">{totalDeliverableCount}</p>
           <p className="text-[11px] text-[var(--ink-2)]">
@@ -314,10 +317,10 @@ export function PortfolioInteractiveHub({
           </p>
         </Card>
 
-        <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--yellow)] bg-[var(--yellow)]/22 shadow-[var(--sh-sm)]">
+        <Card className="p-3.5 space-y-1 bg-[var(--surface)] shadow-[var(--sh-sm)]">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[10px]">Coding Checks</Label>
-            <Code2 className="h-3.5 w-3.5 text-[#b45309]" />
+            <Code2 className="h-3.5 w-3.5 text-[var(--ink-3)]" />
           </div>
           <p className="headline text-2xl">
             {oaPassedCount > 0 ? oaPassedCount : independentSolves}
@@ -325,14 +328,14 @@ export function PortfolioInteractiveHub({
           <p className="text-[11px] text-[var(--ink-2)]">
             {oaPassedCount > 0 || independentSolves > 0
               ? `${oaPassedCount}/${oaTotalCount} exams · ${independentSolves} solo solves`
-              : "Run Playground exams when ready"}
+              : "Solve Coding Arena problems"}
           </p>
         </Card>
 
-        <Card className="p-3.5 space-y-1 border-t-[4px] border-t-[var(--lavender)] bg-[var(--lavender)]/18 shadow-[var(--sh-sm)]">
+        <Card className="p-3.5 space-y-1 bg-[var(--surface)] shadow-[var(--sh-sm)]">
           <div className="flex items-center justify-between gap-2">
             <Label className="!text-[10px]">Mock Interviews</Label>
-            <Mic className="h-3.5 w-3.5 text-[#7c3aed]" />
+            <Mic className="h-3.5 w-3.5 text-[var(--ink-3)]" />
           </div>
           <p className="headline text-2xl">
             {interviewAverageScore !== null ? `${interviewAverageScore}%` : "—"}

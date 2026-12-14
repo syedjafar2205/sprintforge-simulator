@@ -27,15 +27,15 @@ export const PYTHON_FOUNDATION_MODULES: VisualModule<AlgoVisualLesson>[] = [
       pLesson(
         "py-01-variables-fstrings",
         1,
-        "First Python Program & Variables",
+        "What is Python? First Program & Variables",
         "hash_buckets",
         [
           {
             tag: "CONCEPT",
-            title: "1. Write Clean Names—Python Picks the Type Automatically",
+            title: "1. What Is Python? Clean Code With Zero Boilerplate",
             explanation:
-              "In Python you don't write type labels or semicolons. Just pick a clear name like `price = 249` or `city = 'Bengaluru'` and Python handles the rest cleanly.",
-            notice: "Use lowercase_with_underscores for variable names in Python.",
+              "Python is a beginner-friendly, interpreted language powering AI, data science, and web backends. You don't write type declarations or semicolons—just pick a clear variable name like `price = 249` or `city = 'Bengaluru'` and run it line by line.",
+            notice: "Python reads like plain English and detects each variable's type automatically at runtime.",
             readoutLabel: "Python Labels",
             readoutValue: "name = 'Priya' | solved = 5 | active = True",
             javaCode: `String name = "Priya";

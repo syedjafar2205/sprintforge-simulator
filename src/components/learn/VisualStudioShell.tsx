@@ -41,6 +41,7 @@ import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
 import { CourseDrawer } from "./CourseDrawer";
 import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
+import { TopicMasteryQuiz } from "./TopicMasteryQuiz";
 import { AlgoCanvasEngine } from "./engines/AlgoCanvasEngine";
 import { AppliedTechCanvasEngine } from "./engines/AppliedTechCanvasEngine";
 import { SqlCanvasEngine } from "./engines/SqlCanvasEngine";
@@ -342,13 +343,8 @@ export function VisualStudioShell({
     "Loading Visual Learning Studio..."
   );
 
-  // Auto-completion persistence on final step without duplicate POST loops
-  useEffect(() => {
-    if (!learnReady || !activeLesson) return;
-    if (activeLesson.steps.length === 0) return;
-    if (clampedStepIdx !== activeLesson.steps.length - 1) return;
-
-    const lessonId = activeLesson.id;
+  // Explicit quiz-verified mastery persistence (opening/closing a lesson awards 0 points)
+  function handleMarkLessonMastered(lessonId: string) {
     if (
       completedIdsRef.current.includes(lessonId) ||
       postedInFlightRef.current.has(lessonId)
@@ -375,7 +371,7 @@ export function VisualStudioShell({
         patch: { masteredTopicIds: next },
       }),
     }).catch(() => {});
-  }, [learnReady, activeLesson, clampedStepIdx, userScope]);
+  }
 
   // Play-once timer: steps through the lesson from current step to the end and stops cleanly showing Replay
   useEffect(() => {
@@ -1205,6 +1201,14 @@ export function VisualStudioShell({
                 }
               />
             )}
+            <div className="mt-4">
+              <TopicMasteryQuiz
+                lesson={activeLesson}
+                trackTitle={activeMeta.name}
+                alreadyMastered={completedIds.includes(activeLesson.id)}
+                onPassQuiz={handleMarkLessonMastered}
+              />
+            </div>
             {trackId === "core_cs" && fullHubAllowed && (
               <div className="mt-4">
                 <CoreCsRapidFireQuiz compact />

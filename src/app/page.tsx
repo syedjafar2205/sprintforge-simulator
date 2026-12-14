@@ -465,7 +465,7 @@ function HomePageContent() {
     },
   };
 
-  if (!authChecked || redirecting) {
+  if (redirecting) {
     return (
       <>
         <script

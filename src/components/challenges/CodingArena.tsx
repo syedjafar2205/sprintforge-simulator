@@ -1053,7 +1053,7 @@ export function CodingArena({
                 })}
               </div>
 
-              <div
+              <nav
                 aria-label="Coding problems pagination"
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 text-xs"
               >
@@ -1106,7 +1106,7 @@ export function CodingArena({
                     Next
                   </Button>
                 </div>
-              </div>
+              </nav>
               </>
             )}
           </div>

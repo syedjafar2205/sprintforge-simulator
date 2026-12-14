@@ -71,12 +71,12 @@ export function SentryTool({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={severityFilter}
             onChange={(e) => setSeverityFilter(e.target.value as "ALL" | "FATAL" | "WARNING")}
             aria-label="Filter alert severity"
-            className="rounded bg-[#1F1A2E] border border-[#4C3F6B] px-2 py-1 text-[11px] font-semibold"
+            className="w-full sm:w-auto rounded bg-[#1F1A2E] border border-[#4C3F6B] px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold"
           >
             <option value="ALL">All Levels</option>
             <option value="FATAL">FATAL Only</option>
@@ -85,7 +85,7 @@ export function SentryTool({
           <select
             value={assignedTo}
             onChange={(e) => setAssignedTo(e.target.value)}
-            className="rounded bg-[#1F1A2E] border border-[#4C3F6B] px-2 py-1 text-[11px] font-semibold"
+            className="w-full sm:w-auto rounded bg-[#1F1A2E] border border-[#4C3F6B] px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold"
           >
             <option>You (On-Call)</option>
             <option>Backend Lead</option>
@@ -100,7 +100,7 @@ export function SentryTool({
                   : [...prev, active.id]
               )
             }
-            className="rounded border border-[#4C3F6B] bg-[#1F1A2E] px-2.5 py-1 text-[11px] font-bold text-[#D2C9F0]"
+            className="w-full sm:w-auto justify-center rounded border border-[#4C3F6B] bg-[#1F1A2E] px-2.5 py-1.5 sm:py-1 text-[11px] font-bold text-[#D2C9F0]"
           >
             {ignoredIds.includes(active.id) ? "Unignore" : "Ignore"}
           </button>
@@ -111,7 +111,7 @@ export function SentryTool({
               setSentryResolved(next);
               persistToolPatch({ sentryResolved: next });
             }}
-            className={`inline-flex items-center gap-1 rounded px-3 py-1 font-bold ${
+            className={`w-full sm:w-auto justify-center inline-flex items-center gap-1 rounded px-3 py-1.5 sm:py-1 font-bold ${
               sentryResolved ? "bg-[#22C55E] text-[#111]" : "bg-[#6C5FC7] text-white"
             }`}
           >
@@ -123,7 +123,7 @@ export function SentryTool({
 
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Issue Queue */}
-        <div className="lg:col-span-4 border-r border-[#3F335B] bg-[#181424] p-3 space-y-2">
+        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#3F335B] bg-[#181424] p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[10px] font-bold uppercase text-[#A59BC4]">
               Exception Stream ({visibleIssues.length})

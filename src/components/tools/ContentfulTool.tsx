@@ -190,7 +190,7 @@ export function ContentfulTool({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block font-bold text-[#415364] mb-1">CTA Button</label>
                 <input

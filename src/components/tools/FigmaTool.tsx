@@ -338,7 +338,7 @@ export function FigmaTool({
 
           <div className="border-t border-[#3E3E3E] pt-2.5 space-y-1.5">
             <p className="text-[10px] font-bold uppercase text-[#9E9E9E]">RoleLoop Token Swatches</p>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
                 { name: "--yellow", hex: "#FADD7C" },
                 { name: "--acid", hex: "#C8F558" },

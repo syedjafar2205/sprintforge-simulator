@@ -174,20 +174,20 @@ export function JiraTool({
 
       {/* Filter Toolbar & Optional Create Modal */}
       <div className="bg-white border-b border-[#DFE1E6] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 sm:flex-initial">
-          <div className="relative min-w-0 flex-1 sm:flex-initial">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
+          <div className="relative min-w-0 w-full sm:w-56">
             <Search className="h-3.5 w-3.5 text-[#5E6C84] absolute left-2 top-1/2 -translate-y-1/2" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search board tickets..."
-              className="rounded border border-[#DFE1E6] bg-[#FAFBFC] pl-7 pr-2.5 py-1 text-xs w-full sm:w-56 min-w-0"
+              className="rounded border border-[#DFE1E6] bg-[#FAFBFC] pl-7 pr-2.5 py-1.5 sm:py-1 text-xs w-full min-w-0"
             />
           </div>
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="rounded border border-[#DFE1E6] bg-[#FAFBFC] px-2 py-1 text-xs font-semibold"
+            className="w-full sm:w-auto rounded border border-[#DFE1E6] bg-[#FAFBFC] px-2.5 py-1.5 sm:py-1 text-xs font-semibold"
           >
             <option value="all">All Priorities</option>
             <option value="P0 Critical">P0 Critical</option>
@@ -223,12 +223,12 @@ export function JiraTool({
       {showCreate && (
         <form
           onSubmit={handleCreateIssue}
-          className="bg-[#E9F2FF] border-b border-[#B3D4FF] px-4 py-2.5 flex flex-wrap items-center gap-2 text-xs"
+          className="bg-[#E9F2FF] border-b border-[#B3D4FF] px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 text-xs"
         >
           <select
             value={newType}
             onChange={(e) => setNewType(e.target.value as "Story" | "Bug" | "Task")}
-            className="rounded border border-[#DFE1E6] bg-white px-2 py-1 font-bold"
+            className="w-full sm:w-auto rounded border border-[#DFE1E6] bg-white px-2.5 py-1.5 sm:py-1 font-bold"
           >
             <option value="Bug">Bug</option>
             <option value="Story">Story</option>
@@ -238,12 +238,12 @@ export function JiraTool({
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Describe new sprint ticket..."
-            className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] rounded border border-[#DFE1E6] bg-white px-2.5 py-1"
+            className="w-full sm:flex-1 min-w-0 rounded border border-[#DFE1E6] bg-white px-2.5 py-1.5 sm:py-1"
             required
           />
           <button
             type="submit"
-            className="rounded bg-[#0052CC] text-white px-3 py-1 font-bold"
+            className="w-full sm:w-auto rounded bg-[#0052CC] text-white px-3 py-1.5 sm:py-1 font-bold"
           >
             Add to Board
           </button>
@@ -293,7 +293,7 @@ export function JiraTool({
       ) : (
         <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* 4 Kanban Columns */}
-          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
             {(["todo", "in_progress", "in_review", "done"] as const).map((col) => {
               const companionsInCol = filteredCompanions.filter((t) => t.col === col);
               const count = (primaryMatches && jiraCol === col ? 1 : 0) + companionsInCol.length;

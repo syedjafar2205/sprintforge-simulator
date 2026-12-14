@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, GitMerge, Terminal } from "lucide-react";
+import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 import {
   createInitialGitSession,
   GIT_MERGE_SCENARIOS,
@@ -214,14 +215,15 @@ export function GitMergeLab({
             </span>
           </div>
           <div className="p-2.5 space-y-2">
-            <textarea
-              rows={11}
-              spellCheck={false}
-              value={session.fileContent}
-              onChange={(e) => updateSession({ ...session, fileContent: e.target.value })}
-              aria-label="Merge conflict file editor"
-              className="w-full rounded border border-[#30363D] bg-[#0D1117] p-2.5 font-mono text-[11px] text-[#E6EDF3] leading-relaxed"
-            />
+            <div className="rounded border border-[#30363D] overflow-hidden">
+              <CodeEditorBox
+                rows={11}
+                showWindowChrome={false}
+                value={session.fileContent}
+                onChange={(next) => updateSession({ ...session, fileContent: next })}
+                ariaLabel="Merge conflict file editor"
+              />
+            </div>
             <p className="text-[11px] text-[#8B949E]">
               <strong className="text-[#E6EDF3]">Hint:</strong> {scenario.resolutionHint}
             </p>

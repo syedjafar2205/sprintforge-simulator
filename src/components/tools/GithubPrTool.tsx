@@ -378,12 +378,12 @@ export function GithubPrTool({
                 </div>
               )}
               {inlineLine && (
-                <div className="bg-[#161B22] border-t border-[#30363D] p-2.5 flex gap-2">
+                <div className="bg-[#161B22] border-t border-[#30363D] p-2.5 flex flex-col sm:flex-row gap-2">
                   <input
                     value={inlineComment}
                     onChange={(e) => setInlineComment(e.target.value)}
                     placeholder={`Comment on "${inlineLine.slice(0, 32)}..."`}
-                    className="flex-1 rounded border border-[#30363D] bg-[#0D1117] px-2.5 py-1 text-xs"
+                    className="w-full sm:flex-1 min-w-0 rounded border border-[#30363D] bg-[#0D1117] px-2.5 py-1.5 sm:py-1 text-xs"
                   />
                   <button
                     type="button"
@@ -393,7 +393,7 @@ export function GithubPrTool({
                       setInlineLine(null);
                       setPrTab("conversation");
                     }}
-                    className="rounded bg-[#238636] text-white px-2.5 py-1 font-bold"
+                    className="w-full sm:w-auto rounded bg-[#238636] text-white px-3 py-1.5 sm:py-1 font-bold"
                   >
                     Save
                   </button>

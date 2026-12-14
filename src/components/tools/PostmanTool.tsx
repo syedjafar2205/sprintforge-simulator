@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Copy, Plus, Send, Trash2 } from "lucide-react";
+import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 
 export interface PostmanToolProps {
   projectId: string;
@@ -190,39 +191,43 @@ export function PostmanTool({
 
         {/* Request + Response Builder */}
         <div className="lg:col-span-8 p-3 sm:p-4 space-y-3 min-w-0">
-          {/* Method + URL + Send */}
-          <div className="flex flex-wrap gap-2">
-            <select
-              value={httpMethod}
-              onChange={(e) => setHttpMethod(e.target.value as "GET" | "POST" | "PUT")}
-              className="rounded border border-[#444] bg-[#262626] px-2.5 py-1.5 font-mono font-black text-[#FF6C37]"
-            >
-              <option value="GET">GET</option>
-              <option value="POST">POST</option>
-              <option value="PUT">PUT</option>
-            </select>
+          {/* Method + URL + Send (Mobile: full-width URL + Method/Send bar; Desktop: 1 row) */}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex items-center gap-2 sm:contents">
+              <select
+                aria-label="HTTP Method"
+                value={httpMethod}
+                onChange={(e) => setHttpMethod(e.target.value as "GET" | "POST" | "PUT")}
+                className="rounded border border-[#444] bg-[#262626] px-2.5 py-2 sm:py-1.5 font-mono font-black text-[#FF6C37] shrink-0 sm:order-1"
+              >
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => onRunApi(effectiveUrl)}
+                className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 rounded bg-[#097BED] hover:bg-[#1a88f8] text-white px-4 py-2 sm:py-1.5 font-bold cursor-pointer sm:order-3"
+              >
+                <Send className="h-3.5 w-3.5" /> Send
+              </button>
+            </div>
             <input
+              aria-label="API Endpoint URL"
               value={apiEndpoint}
               onChange={(e) => setApiEndpoint(e.target.value)}
-              className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] rounded border border-[#444] bg-[#161616] px-3 py-1.5 font-mono text-xs"
+              className="w-full sm:flex-1 min-w-0 rounded border border-[#444] bg-[#161616] px-3 py-2 sm:py-1.5 font-mono text-xs sm:order-2"
             />
-            <button
-              type="button"
-              onClick={() => onRunApi(effectiveUrl)}
-              className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 rounded bg-[#097BED] text-white px-4 py-1.5 font-bold"
-            >
-              <Send className="h-3.5 w-3.5" /> Send
-            </button>
           </div>
 
           {/* Request Subtabs */}
-          <div className="flex flex-wrap gap-3 sm:gap-4 border-b border-[#383838] text-[11px] font-bold">
+          <div className="flex flex-nowrap overflow-x-auto gap-4 border-b border-[#383838] text-[11px] font-bold">
             {(["params", "auth", "headers", "body"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setReqTab(t)}
-                className={`pb-2 border-b-2 capitalize ${
+                className={`shrink-0 pb-2 border-b-2 capitalize cursor-pointer ${
                   reqTab === t
                     ? "border-[#FF6C37] text-white"
                     : "border-transparent text-[#9E9E9E]"
@@ -234,19 +239,33 @@ export function PostmanTool({
           </div>
 
           {reqTab === "params" && (
-            <div className="space-y-1.5 text-[11px] font-mono">
+            <div className="space-y-2 text-[11px] font-mono">
               {queryRows.map((row, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
-                  <input
-                    value={row.key}
-                    onChange={(e) =>
-                      setQueryRows((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
-                      )
-                    }
-                    placeholder="Param key"
-                    className="col-span-5 rounded border border-[#383838] bg-[#262626] p-1.5"
-                  />
+                <div
+                  key={idx}
+                  className="flex flex-col sm:grid sm:grid-cols-12 gap-1.5 sm:items-center rounded border border-[#333] sm:border-0 bg-[#222] sm:bg-transparent p-2 sm:p-0"
+                >
+                  <div className="flex items-center gap-1.5 sm:contents">
+                    <input
+                      value={row.key}
+                      onChange={(e) =>
+                        setQueryRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
+                        )
+                      }
+                      placeholder="Param key"
+                      aria-label="Query param key"
+                      className="flex-1 min-w-0 sm:col-span-5 rounded border border-[#383838] bg-[#262626] px-2.5 py-1.5"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Remove param"
+                      onClick={() => setQueryRows((prev) => prev.filter((_, i) => i !== idx))}
+                      className="sm:hidden shrink-0 h-9 w-9 inline-flex items-center justify-center rounded border border-[#383838] bg-[#1C1C1C] text-[#9E9E9E] hover:text-[#F87171]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                   <input
                     value={row.value}
                     onChange={(e) =>
@@ -255,13 +274,14 @@ export function PostmanTool({
                       )
                     }
                     placeholder="Value"
-                    className="col-span-6 rounded border border-[#383838] bg-[#161616] p-1.5"
+                    aria-label="Query param value"
+                    className="w-full min-w-0 sm:col-span-6 rounded border border-[#383838] bg-[#161616] px-2.5 py-1.5"
                   />
                   <button
                     type="button"
                     aria-label="Remove param"
                     onClick={() => setQueryRows((prev) => prev.filter((_, i) => i !== idx))}
-                    className="col-span-1 flex justify-center text-[#9E9E9E] hover:text-[#F87171]"
+                    className="hidden sm:flex sm:col-span-1 justify-center text-[#9E9E9E] hover:text-[#F87171] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -270,9 +290,9 @@ export function PostmanTool({
               <button
                 type="button"
                 onClick={() => setQueryRows((prev) => [...prev, { key: "", value: "" }])}
-                className="inline-flex items-center gap-1 text-[10px] font-sans font-bold text-[#FF6C37]"
+                className="inline-flex items-center gap-1 text-[11px] font-sans font-bold text-[#FF6C37] py-1 cursor-pointer"
               >
-                <Plus className="h-3 w-3" /> Add Query Param
+                <Plus className="h-3.5 w-3.5" /> Add Query Param
               </button>
             </div>
           )}
@@ -283,25 +303,40 @@ export function PostmanTool({
               <input
                 value={bearerToken}
                 onChange={(e) => setBearerToken(e.target.value)}
-                className="w-full rounded border border-[#383838] bg-[#161616] px-3 py-1.5 font-mono text-xs"
+                aria-label="Bearer Token"
+                className="w-full rounded border border-[#383838] bg-[#161616] px-3 py-2 sm:py-1.5 font-mono text-xs"
               />
             </div>
           )}
 
           {reqTab === "headers" && (
-            <div className="space-y-1.5 text-[11px] font-mono">
+            <div className="space-y-2 text-[11px] font-mono">
               {headerRows.map((row, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
-                  <input
-                    value={row.key}
-                    onChange={(e) =>
-                      setHeaderRows((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
-                      )
-                    }
-                    placeholder="Header key"
-                    className="col-span-5 rounded border border-[#383838] bg-[#262626] p-1.5"
-                  />
+                <div
+                  key={idx}
+                  className="flex flex-col sm:grid sm:grid-cols-12 gap-1.5 sm:items-center rounded border border-[#333] sm:border-0 bg-[#222] sm:bg-transparent p-2 sm:p-0"
+                >
+                  <div className="flex items-center gap-1.5 sm:contents">
+                    <input
+                      value={row.key}
+                      onChange={(e) =>
+                        setHeaderRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
+                        )
+                      }
+                      placeholder="Header key"
+                      aria-label="Header key"
+                      className="flex-1 min-w-0 sm:col-span-5 rounded border border-[#383838] bg-[#262626] px-2.5 py-1.5"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Remove header"
+                      onClick={() => setHeaderRows((prev) => prev.filter((_, i) => i !== idx))}
+                      className="sm:hidden shrink-0 h-9 w-9 inline-flex items-center justify-center rounded border border-[#383838] bg-[#1C1C1C] text-[#9E9E9E] hover:text-[#F87171]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                   <input
                     value={row.value}
                     onChange={(e) =>
@@ -310,13 +345,14 @@ export function PostmanTool({
                       )
                     }
                     placeholder="Value"
-                    className="col-span-6 rounded border border-[#383838] bg-[#161616] p-1.5"
+                    aria-label="Header value"
+                    className="w-full min-w-0 sm:col-span-6 rounded border border-[#383838] bg-[#161616] px-2.5 py-1.5"
                   />
                   <button
                     type="button"
                     aria-label="Remove header"
                     onClick={() => setHeaderRows((prev) => prev.filter((_, i) => i !== idx))}
-                    className="col-span-1 flex justify-center text-[#9E9E9E] hover:text-[#F87171]"
+                    className="hidden sm:flex sm:col-span-1 justify-center text-[#9E9E9E] hover:text-[#F87171] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -325,9 +361,9 @@ export function PostmanTool({
               <button
                 type="button"
                 onClick={() => setHeaderRows((prev) => [...prev, { key: "", value: "" }])}
-                className="inline-flex items-center gap-1 text-[10px] font-sans font-bold text-[#FF6C37]"
+                className="inline-flex items-center gap-1 text-[11px] font-sans font-bold text-[#FF6C37] py-1 cursor-pointer"
               >
-                <Plus className="h-3 w-3" /> Add Custom Header
+                <Plus className="h-3.5 w-3.5" /> Add Custom Header
               </button>
             </div>
           )}
@@ -345,25 +381,29 @@ export function PostmanTool({
                       // ignore invalid JSON on format click
                     }
                   }}
-                  className="text-[10px] font-bold text-[#FF6C37]"
+                  className="text-[10px] font-bold text-[#FF6C37] cursor-pointer"
                 >
                   Beautify JSON
                 </button>
               </div>
-              <textarea
-                rows={4}
-                value={reqBody}
-                onChange={(e) => setReqBody(e.target.value)}
-                spellCheck={false}
-                className="w-full rounded border border-[#383838] bg-[#161616] p-2.5 font-mono text-xs text-[#9CDCFE]"
-              />
+              <div className="rounded border border-[#383838] overflow-hidden">
+                <CodeEditorBox
+                  rows={5}
+                  language="json"
+                  showWindowChrome={false}
+                  value={reqBody}
+                  onChange={setReqBody}
+                  onRun={() => onRunApi(effectiveUrl)}
+                  ariaLabel="JSON request body"
+                />
+              </div>
             </div>
           )}
 
           {/* Response Viewer */}
           <div className="rounded border border-[#383838] bg-[#141414] overflow-hidden">
             <div className="bg-[#252526] px-3 py-2 border-b border-[#383838] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div className="flex gap-3 font-bold">
+              <div className="flex flex-nowrap overflow-x-auto gap-3 font-bold min-w-0">
                 {(["body", "headers"] as const).map((t) => (
                   <button
                     key={t}
@@ -372,7 +412,7 @@ export function PostmanTool({
                       setShowTestResults(false);
                       setResTab(t);
                     }}
-                    className={`capitalize ${!showTestResults && resTab === t ? "text-[#FF6C37]" : "text-[#9E9E9E]"}`}
+                    className={`shrink-0 whitespace-nowrap capitalize cursor-pointer ${!showTestResults && resTab === t ? "text-[#FF6C37]" : "text-[#9E9E9E]"}`}
                   >
                     Response {t}
                   </button>
@@ -380,7 +420,7 @@ export function PostmanTool({
                 <button
                   type="button"
                   onClick={() => setShowTestResults(true)}
-                  className={showTestResults ? "text-[#6BDD9A]" : "text-[#9E9E9E]"}
+                  className={`shrink-0 whitespace-nowrap cursor-pointer ${showTestResults ? "text-[#6BDD9A]" : "text-[#9E9E9E]"}`}
                 >
                   Test Results {apiResponse ? `(${passedAssertionCount}/${assertionChecks.length})` : ""}
                 </button>
@@ -432,7 +472,11 @@ export function PostmanTool({
                 )}
               </div>
             ) : (
-              <pre className="p-3 font-mono text-[11px] text-[#CE9178] overflow-x-auto max-h-48">
+              <pre
+                className={`rl-code-scroll p-3 font-mono text-[11px] leading-5 text-[#CE9178] overflow-x-auto max-h-56 ${
+                  !apiResponse && resTab === "body" ? "whitespace-pre-wrap break-words text-[#9E9E9E]" : "whitespace-pre"
+                }`}
+              >
                 {resTab === "headers"
                   ? `content-type: application/json\nx-powered-by: RoleLoop Edge\ncache-control: no-store`
                   : apiResponse?.body ?? "// Click Send or select a Collection request to inspect live JSON response"}

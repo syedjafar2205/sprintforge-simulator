@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Check, Copy, Database, Download, Play, RotateCcw, Search } from "lucide-react";
+import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 
 export interface DbStudioToolProps {
   sqlQuery: string;
@@ -282,13 +283,17 @@ export function DbStudioTool({
             </div>
           </div>
 
-          <textarea
-            rows={4}
-            value={sqlQuery}
-            onChange={(e) => setSqlQuery(e.target.value)}
-            spellCheck={false}
-            className="w-full rounded border border-[#30363D] bg-[#0D1117] p-3 font-mono text-xs text-[#E6EDF3]"
-          />
+          <div className="rounded border border-[#30363D] overflow-hidden">
+            <CodeEditorBox
+              rows={5}
+              language="sql"
+              showWindowChrome={false}
+              value={sqlQuery}
+              onChange={setSqlQuery}
+              onRun={() => onRunSql()}
+              ariaLabel="SQL console editor"
+            />
+          </div>
 
           {sqlResult && (
             <div className="rounded border border-[#30363D] bg-[#0D1117] overflow-hidden">
@@ -331,23 +336,23 @@ export function DbStudioTool({
               </div>
               {sqlResult.rows.length > 0 && (
                 <>
-                  <div className="px-3 py-1.5 bg-[#0D1117] border-b border-[#21262D] flex items-center justify-between gap-2">
-                    <div className="relative flex-1 max-w-xs">
-                      <Search className="h-3 w-3 text-[#8B949E] absolute left-2 top-1/2 -translate-y-1/2" />
+                  <div className="px-3 py-2 bg-[#0D1117] border-b border-[#21262D] flex items-center justify-between gap-2">
+                    <div className="relative w-full sm:max-w-xs">
+                      <Search className="h-3.5 w-3.5 text-[#8B949E] absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <input
                         value={rowSearch}
                         onChange={(e) => setRowSearch(e.target.value)}
                         placeholder="Search result rows..."
-                        className="w-full rounded border border-[#30363D] bg-[#161B22] pl-6 pr-2 py-0.5 text-[10px] font-sans text-[#E6EDF3]"
+                        className="w-full rounded border border-[#30363D] bg-[#161B22] pl-8 pr-2.5 py-1 text-xs font-sans text-[#E6EDF3]"
                       />
                     </div>
                   </div>
-                  <div className="overflow-x-auto max-h-56">
+                  <div className="rl-code-scroll overflow-x-auto max-h-56">
                     <table className="w-full text-left border-collapse font-mono text-[11px]">
                       <thead>
                         <tr className="bg-[#21262D] text-[#8B949E]">
                           {Object.keys(sqlResult.rows[0]).map((col) => (
-                            <th key={col} className="px-3 py-1.5 border-b border-[#30363D]">
+                            <th key={col} className="px-3 py-1.5 border-b border-[#30363D] whitespace-nowrap">
                               {col}
                             </th>
                           ))}
@@ -357,7 +362,7 @@ export function DbStudioTool({
                         {filteredRows.map((r, idx) => (
                           <tr key={idx} className="border-b border-[#21262D] hover:bg-[#161B22]">
                             {Object.keys(sqlResult.rows[0]).map((col) => (
-                              <td key={col} className="px-3 py-1.5">
+                              <td key={col} className="px-3 py-1.5 whitespace-nowrap">
                                 {String(r[col] ?? "")}
                               </td>
                             ))}

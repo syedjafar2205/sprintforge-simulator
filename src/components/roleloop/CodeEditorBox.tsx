@@ -167,8 +167,8 @@ export function CodeEditorBox({
           spellCheck={false}
           autoCapitalize="none"
           autoCorrect="off"
-          wrap="soft"
-          className="rl-code-textarea w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-2.5 sm:px-3 text-sm sm:text-xs leading-6 font-mono whitespace-pre-wrap break-words overflow-y-auto overflow-x-hidden focus:outline-none resize-y"
+          wrap="off"
+          className="rl-code-textarea w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-2.5 sm:px-3 text-xs leading-6 font-mono whitespace-pre overflow-x-auto overflow-y-auto focus:outline-none resize-y"
         />
       </div>
       {/* Mobile / Touch Quick Code Keys */}

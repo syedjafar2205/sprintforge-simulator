@@ -113,26 +113,29 @@ export function PortfolioActions({
     (completedProjectsCount ?? 0) > 0;
 
   return (
-    <div data-tour="pf-actions" className="flex flex-wrap gap-2 print:hidden">
-      <LobbyTourButton
-        onClick={() => setTourOpen(true)}
-        ariaLabel="Start Verified Portfolio Tour"
-      />
-      <Button
-        size="sm"
-        variant="primary"
-        onClick={() => setResumeOpen(true)}
-      >
-        <FileText className="h-3.5 w-3.5" />
-        ATS Resume Studio (PDF)
-      </Button>
+    <div data-tour="pf-actions" className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 print:hidden">
+      <div className="col-span-2 sm:col-span-1 flex items-center gap-2">
+        <LobbyTourButton
+          onClick={() => setTourOpen(true)}
+          ariaLabel="Start Verified Portfolio Tour"
+        />
+        <Button
+          size="sm"
+          variant="primary"
+          className="flex-1 sm:flex-none justify-center"
+          onClick={() => setResumeOpen(true)}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          ATS Resume Studio (PDF)
+        </Button>
+      </div>
       {hasCompletedTaskOrProject && (
-        <Button size="sm" onClick={() => setCertOpen(true)}>
+        <Button size="sm" className="justify-center" onClick={() => setCertOpen(true)}>
           <Award className="h-3.5 w-3.5" />
           Digital Certificate
         </Button>
       )}
-      <Button size="sm" onClick={handleCopyShareUrl}>
+      <Button size="sm" className="justify-center" onClick={handleCopyShareUrl}>
         {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
         {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
       </Button>
@@ -140,6 +143,7 @@ export function PortfolioActions({
         <>
           <Button
             size="sm"
+            className="justify-center"
             onClick={() => downloadShareableProofCardPng(proofCardInput)}
           >
             <Download className="h-3.5 w-3.5" />
@@ -149,7 +153,7 @@ export function PortfolioActions({
             href={whatsAppHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn press !h-8 !px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+            className="btn press !h-8 !px-2.5 text-xs justify-center bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
           >
             <Share2 className="h-3.5 w-3.5" />
             WhatsApp
@@ -160,7 +164,7 @@ export function PortfolioActions({
         href={linkedInHref}
         target="_blank"
         rel="noopener noreferrer"
-        className="btn press !h-8 !px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+        className="btn press !h-8 !px-2.5 text-xs justify-center bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
       >
         <Share2 className="h-3.5 w-3.5" />
         Share on LinkedIn

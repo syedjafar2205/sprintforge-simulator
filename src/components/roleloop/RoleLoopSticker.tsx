@@ -28,6 +28,8 @@ export interface RoleLoopStickerProps {
   decorative?: boolean;
   /** Subtle framed Neo-Brutalist badge backing when true. */
   framed?: boolean;
+  /** Hide cleanly on <640px phones so mobile headers stay full-width. */
+  hideOnMobile?: boolean;
 }
 
 const STROKE = "var(--ink)";
@@ -315,18 +317,21 @@ export function RoleLoopSticker({
   label,
   decorative = true,
   framed = false,
+  hideOnMobile = false,
 }: RoleLoopStickerProps) {
+  const displayClass =
+    hideOnMobile || /\bhidden\b/.test(className) ? "hidden sm:inline-flex" : "inline-flex";
   return (
     <span
       role={decorative ? undefined : "img"}
       aria-label={decorative ? undefined : label ?? name}
       aria-hidden={decorative ? "true" : undefined}
       style={{ width: size, height: size }}
-      className={`rl-sticker-box inline-flex shrink-0 items-center justify-center select-none ${
+      className={`rl-sticker-box ${displayClass} shrink-0 items-center justify-center select-none ${
         framed
           ? "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1.5 shadow-[2px_2px_0_var(--ink)]"
           : ""
-      } ${className}`}
+      } ${className.replace(/\bhidden\b/g, "").replace(/\bsm:inline-flex\b/g, "").trim()}`}
     >
       <svg
         viewBox="0 0 64 64"

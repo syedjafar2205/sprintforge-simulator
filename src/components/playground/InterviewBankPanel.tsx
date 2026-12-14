@@ -628,7 +628,7 @@ export function InterviewBankPanel({
 
               {solutionOpen ? (
                 <div className="space-y-2">
-                  <pre className="rounded-[var(--r-sm)] bg-[#161B22] text-[#A5F3FC] p-2.5 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
+                  <pre className="rounded-[var(--r-sm)] bg-[#161B22] text-[#A5F3FC] p-2.5 text-[11px] leading-5 font-mono overflow-x-auto whitespace-pre">
                     {activeQ.referenceSolution}
                   </pre>
                   <p className="text-xs font-semibold text-[var(--ink-2)]">

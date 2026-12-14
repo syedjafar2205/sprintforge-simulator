@@ -212,27 +212,29 @@ export function LiveSandboxDrawer({
 
         <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
           {/* Language Switcher */}
+          {/* Active Language Header & Reset (locked to lesson language so code always matches runner) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  ["java", "Java 17"],
-                  ["python", "Python (Pyodide)"],
-                  ["sql", "SQL (WASM)"],
-                  ["javascript", "JS / TS (Worker)"],
-                ] as const
-              ).map(([id, label]) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--accent)] px-2.5 py-1 text-[11px] font-extrabold text-white shadow-[1px_1px_0_var(--ink)]">
+                {lang === "java"
+                  ? "Java 17"
+                  : lang === "python"
+                    ? "Python (Pyodide)"
+                    : lang === "sql"
+                      ? "SQL (WASM)"
+                      : "JS / TS (Worker)"}
+              </span>
+              {lang === "java" && isJavaAlgoContext && pythonEquivalentCode && (
                 <Button
-                  key={id}
                   type="button"
                   size="sm"
-                  variant={lang === id ? "primary" : "default"}
-                  onClick={() => onLangChange(id)}
+                  onClick={handleLoadAndRunPython}
+                  disabled={running}
                   className="!text-[11px]"
                 >
-                  {label}
+                  Switch to Python
                 </Button>
-              ))}
+              )}
             </div>
             <Button
               type="button"

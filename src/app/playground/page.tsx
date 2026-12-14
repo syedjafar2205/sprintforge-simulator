@@ -1053,7 +1053,7 @@ export default function ZeroInstallPlaygroundPage() {
             <span className="text-xs font-extrabold text-[var(--ink)]">
               First 5-Line Programs (Tap &rarr; Run):
             </span>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 w-full sm:w-auto pb-0.5">
               {getFiveLineStarters(lang).map((item) => (
                 <Button
                   key={item.title}
@@ -1063,7 +1063,7 @@ export default function ZeroInstallPlaygroundPage() {
                     updateCode(item.code);
                     setOutput(null);
                   }}
-                  className="!h-8 text-xs bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                  className="!h-8 text-xs bg-[var(--paper-2)] hover:bg-[var(--surface)] shrink-0 whitespace-nowrap"
                 >
                   {item.title}
                 </Button>
@@ -1090,12 +1090,13 @@ export default function ZeroInstallPlaygroundPage() {
                   {pastedChars > 0 ? ` · Pasted: ${pastedChars} chars` : ""}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 w-full sm:w-auto pb-0.5">
                 {!oaMode &&
                   STARTERS[lang].templates.map((tpl) => (
                   <Button
                     key={tpl.title}
                     size="sm"
+                    className="shrink-0 whitespace-nowrap"
                     onClick={() => {
                       updateCode(tpl.code);
                       setOutput(null);
@@ -1106,6 +1107,7 @@ export default function ZeroInstallPlaygroundPage() {
                 ))}
                 <Button
                   size="sm"
+                  className="shrink-0 whitespace-nowrap"
                   onClick={() => {
                     updateCode(
                       oaMode ? activeChallenge.starterCode : STARTERS[lang].code

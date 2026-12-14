@@ -1259,11 +1259,11 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
 
               <div data-tour="ws-tabs" className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line-soft)]">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-1.5 min-w-0 w-full sm:w-auto pb-0.5">
                   <Button
                     size="sm"
                     variant={viewTab === "daily" ? "primary" : "default"}
-                    className="!h-8 !px-3 text-[11px] sm:text-xs whitespace-nowrap"
+                    className="!h-8 !px-3 text-[11px] sm:text-xs whitespace-nowrap shrink-0"
                     onClick={() => {
                       setViewTab("daily");
                       router.replace("/workspace", { scroll: false });
@@ -1274,7 +1274,7 @@ function StrictRoleDailyWorkspaceContent() {
                   <Button
                     size="sm"
                     variant={viewTab === "quality" ? "primary" : "default"}
-                    className="!h-8 !px-3 text-[11px] sm:text-xs whitespace-nowrap"
+                    className="!h-8 !px-3 text-[11px] sm:text-xs whitespace-nowrap shrink-0"
                     onClick={() => {
                       setViewTab("quality");
                       router.replace("/workspace?tab=quality", { scroll: false });
@@ -1288,7 +1288,7 @@ function StrictRoleDailyWorkspaceContent() {
                   <Button
                     size="sm"
                     variant={viewTab === "standups" ? "primary" : "default"}
-                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap"
+                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap shrink-0"
                     onClick={() => {
                       setViewTab("standups");
                       router.replace("/workspace?tab=standups", { scroll: false });
@@ -1302,7 +1302,7 @@ function StrictRoleDailyWorkspaceContent() {
                   <Button
                     size="sm"
                     variant={viewTab === "chat" ? "primary" : "default"}
-                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap"
+                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap shrink-0"
                     onClick={() => {
                       setViewTab("chat");
                       router.replace("/workspace?tab=chat", { scroll: false });
@@ -1316,7 +1316,7 @@ function StrictRoleDailyWorkspaceContent() {
                   <Button
                     size="sm"
                     variant={viewTab === "interview" ? "primary" : "default"}
-                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap"
+                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap shrink-0"
                     onClick={() => {
                       setViewTab("interview");
                       router.replace("/workspace?tab=interview", { scroll: false });

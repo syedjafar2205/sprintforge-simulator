@@ -744,7 +744,7 @@ export function CodingArena({
           <div
             role="tablist"
             aria-label="Step-by-step difficulty progression"
-            className="flex sm:inline-flex items-center gap-1 overflow-x-auto flex-nowrap rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full lg:w-auto max-w-full"
+            className="grid grid-cols-3 sm:inline-flex items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full lg:w-auto max-w-full"
           >
             {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
               (diff) => {
@@ -760,7 +760,7 @@ export function CodingArena({
                       setSearchQuery("");
                       setDifficultyFilter(diff);
                     }}
-                    className={`h-8 px-2.5 rounded-[var(--r-sm)] text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap shrink-0 transition-colors ${
+                    className={`h-8 px-1.5 sm:px-2.5 rounded-[var(--r-sm)] text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
                       selected
                         ? diff === "Solved"
                           ? "bg-[#12804a] text-white"
@@ -1499,7 +1499,7 @@ export function CodingArena({
                     <div className="w-full space-y-1.5">
                       <Label className="text-[10px]">Reference Solution</Label>
                       {fetchedSolutions[activeQuestion.id] || activeQuestion.referenceSolution ? (
-                        <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181818] text-[#E5E7EB] p-3 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
+                        <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181818] text-[#E5E7EB] p-3 text-[11px] leading-5 font-mono overflow-x-auto whitespace-pre">
                           {fetchedSolutions[activeQuestion.id] ?? activeQuestion.referenceSolution}
                         </pre>
                       ) : (

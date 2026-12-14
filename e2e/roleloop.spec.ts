@@ -315,8 +315,10 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("Get Hired");
-  await expect(page.locator("aside")).toContainText("125 Real Projects");
-  await expect(page.locator("aside")).toContainText("Team Workflow");
+  await expect(page.locator("aside")).toContainText("Real-Time Projects");
+  await expect(page.locator("aside")).toContainText("My Team");
+  await expect(page.locator("aside")).toContainText("My Work");
+  await expect(page.locator("aside")).toContainText("Work Tools");
 
   // Pro user checks Verified Portfolio
   await page.locator("aside").getByRole("link", { name: /Verified Portfolio/i }).click();
@@ -327,38 +329,39 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).not.toContainText("IT MNC roles");
   await expect(page.locator("body")).not.toContainText("browser-executed");
 
-  // Pro user opens Roadmap from sidebar & returns to My Role Workspace cleanly
+  // Pro user opens Real-Time Projects from sidebar & returns to My Work cleanly
   await page.goto("/workspace");
-  await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
+  await page.locator("aside").getByRole("link", { name: /Real-Time Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await expect(page.locator("body")).toContainText("125 Real Projects");
+  await expect(page.locator("body")).toContainText("Real-Time Projects");
   await page.getByRole("button", { name: /^Open Project #2$/i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 2 · ");
 
-  // Verify Pro user can browse all 25 Zero-Cost AI Live Labs via category dropdown & open in simplified Workspace
-  await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
+  // Verify Pro user can browse all 25 Zero-Cost AI Live Labs via category pills & open in My Work
+  await page.locator("aside").getByRole("link", { name: /Real-Time Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await page.getByLabel("Filter projects by tier").selectOption("AI Live");
+  await page.getByRole("tablist", { name: "Filter projects by category" }).getByRole("tab", { name: /AI Live Labs/i }).click();
   await expect(page.locator("body")).toContainText("AI Live #1: Hybrid RAG Search");
   await page.getByRole("button", { name: /Show All 25 Projects/i }).click();
   await expect(page.locator("body")).toContainText("AI Live #25: Golden AI Eval");
   await page.getByRole("button", { name: /^Open Project #/i }).first().click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 101 · AI Live #1");
+  await expect(page.locator("body")).toContainText("5-Day Sprint Progress");
   await expect(page.locator("body")).toContainText("Simple Task");
   await expect(page.locator("body")).toContainText("Task Explanation");
 
-  // Sidebar links navigate cleanly between 125 Real Projects and My Role Workspace + Switch Project 1 back
-  await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
+  // Sidebar links navigate cleanly between Real-Time Projects and My Work + Switch Project 1 back
+  await page.locator("aside").getByRole("link", { name: /Real-Time Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await page.getByLabel("Filter projects by tier").selectOption("all");
+  await page.getByRole("tablist", { name: "Filter projects by category" }).getByRole("tab", { name: /All Projects/i }).click();
   await page.getByRole("button", { name: /^Open Project #1$/i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 1 · ");
-  await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
+  await page.locator("aside").getByRole("link", { name: /Real-Time Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await page.locator("aside").getByRole("link", { name: /^My Role Workspace$/i }).click();
+  await page.locator("aside").getByRole("link", { name: /^My Work$/i }).click();
   await expect(page.locator("body")).toContainText("Simple Task");
 
   // Simplified My Role Workspace: Left input box + Submit Work, Right Simple Task + Task Explanation (zero extra clutter)
@@ -515,8 +518,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   }
 
   // Rapidly switching tabs never overlaps two loader overlays at once & deterministic Back returns cleanly
-  await page.locator("aside").first().getByRole("link", { name: /^Company Tools$/i }).click({ noWaitAfter: true });
-  await page.locator("aside").first().getByRole("link", { name: /^Team Workflow$/i }).click();
+  await page.locator("aside").first().getByRole("link", { name: /^Work Tools$/i }).click({ noWaitAfter: true });
+  await page.locator("aside").first().getByRole("link", { name: /^My Team$/i }).click();
   const visibleLoaders = await page.locator('[role="status"]').filter({ hasText: /Loading/i }).count();
   expect(visibleLoaders).toBeLessThanOrEqual(1);
   await page.waitForURL(/\/flow/);
@@ -671,10 +674,10 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await helpDialogMobile.getByRole("button", { name: /Close Help Guide/i }).click();
 
   await page.getByRole("button", { name: /Open navigation/i }).click();
-  await page.locator("aside").last().getByRole("link", { name: /125 Real Projects/i }).click();
+  await page.locator("aside").last().getByRole("link", { name: /Real-Time Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /Open navigation/i }).click();
-  await page.locator("aside").last().getByRole("link", { name: /^My Role Workspace$/i }).click();
+  await page.locator("aside").last().getByRole("link", { name: /^My Work$/i }).click();
   await expect(page.locator("body")).toContainText("Simple Task");
 
   // Drag Ask Help to TOP of desktop viewport -> strictly opens BELOW without overlapping trigger or leaving viewport
@@ -803,9 +806,10 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("Get Hired");
-  await expect(page.locator("aside")).toContainText("Team Workflow");
-  await expect(page.locator("aside")).toContainText("125 Real Projects");
-  await expect(page.locator("aside")).toContainText("Company Tools");
+  await expect(page.locator("aside")).toContainText("Real-Time Projects");
+  await expect(page.locator("aside")).toContainText("My Team");
+  await expect(page.locator("aside")).toContainText("My Work");
+  await expect(page.locator("aside")).toContainText("Work Tools");
   await expect(page.locator("aside")).toContainText("Pro");
   await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro/i);
   await expect(page.locator("body")).toContainText("Backend Developer");

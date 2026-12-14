@@ -107,12 +107,24 @@ function SidebarNavLinks({
   const newHrefs = new Set(["/challenges", "/interviews"]);
 
   const learnLinks = navItems.filter((item) => learnHrefs.has(item.href));
-  const practiceLinks = navItems.filter(
-    (item) =>
-      practiceHrefs.has(item.href) ||
-      item.label === "Company Tools" ||
-      item.label === "Team Workflow"
-  );
+  const practiceOrder = [
+    "Coding Arena",
+    "Real-Time Projects",
+    "My Team",
+    "My Work",
+    "Work Tools",
+  ];
+  const practiceLinks = navItems
+    .filter(
+      (item) =>
+        practiceHrefs.has(item.href) ||
+        practiceOrder.includes(item.label)
+    )
+    .sort((a, b) => {
+      const ia = practiceOrder.indexOf(a.label);
+      const ib = practiceOrder.indexOf(b.label);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
   const hiredLinks = navItems.filter(
     (item) => !learnLinks.includes(item) && !practiceLinks.includes(item)
   );
@@ -496,12 +508,39 @@ export function AppShell({
       badge: isProLocked ? "Browser IDE Free" : undefined,
     },
     {
+      href: "/workspace?tab=roadmap",
+      label: "Real-Time Projects",
+      icon: Map,
+      color: "orange",
+      section: "MY WORK & REPORTS",
+      locked: isProLocked,
+      badge: isProLocked ? "Project 1 Free · 2–125 🔒 Pro" : undefined,
+    },
+    {
+      href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
+      label: "My Team",
+      icon: GitBranch,
+      color: "lavender",
+      section: "MY WORK & REPORTS",
+      locked: isProLocked,
+      badge: isProLocked ? "14-Role Team Locked" : undefined,
+    },
+    {
       href: "/workspace",
-      label: "My Role Workspace",
+      label: "My Work",
       icon: Kanban,
       color: "blue",
       section: "HOME",
       badge: isProLocked ? "Project 1 · Days 1–5" : undefined,
+    },
+    {
+      href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
+      label: "Work Tools",
+      icon: Wrench,
+      color: "blue",
+      section: "LEARN & BUILD LABS",
+      locked: isProLocked,
+      badge: isProLocked ? "Tools Lab Locked" : undefined,
     },
     {
       href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,
@@ -511,33 +550,6 @@ export function AppShell({
       section: "MY WORK & REPORTS",
       locked: false,
       badge: isProLocked ? "Sample Preview" : undefined,
-    },
-    {
-      href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
-      label: "Team Workflow",
-      icon: GitBranch,
-      color: "lavender",
-      section: "MY WORK & REPORTS",
-      locked: isProLocked,
-      badge: isProLocked ? "14-Role Workflow Locked" : undefined,
-    },
-    {
-      href: "/workspace?tab=roadmap",
-      label: "125 Real Projects",
-      icon: Map,
-      color: "orange",
-      section: "MY WORK & REPORTS",
-      locked: isProLocked,
-      badge: isProLocked ? "Project 1 Free · 2–125 🔒 Pro" : undefined,
-    },
-    {
-      href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
-      label: "Company Tools",
-      icon: Wrench,
-      color: "blue",
-      section: "LEARN & BUILD LABS",
-      locked: isProLocked,
-      badge: isProLocked ? "Tools Lab Locked" : undefined,
     },
     {
       href: "/interviews",

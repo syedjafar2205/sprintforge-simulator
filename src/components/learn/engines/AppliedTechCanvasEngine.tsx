@@ -325,121 +325,319 @@ export function AppliedTechCanvasEngine({
                 </div>
               )}
 
-              {/* Scrollable Horizontal 3D/Flat Node Track */}
-              <div className="w-full overflow-x-auto pt-5 pb-4 px-1">
-                <div
-                  className={`flex items-center justify-start lg:justify-center min-w-max mx-auto px-1 transition-transform duration-300 ${
-                    diagramStyle === "isometric"
-                      ? "py-3 [transform:perspective(1100px)_rotateX(16deg)_rotateY(-8deg)]"
-                      : ""
-                  }`}
-                >
-                  {stages.map((st, idx) => {
-                    const itemId = `stage-${st.id}-${idx}`;
-                    const isSelected =
-                      selectedItemId === itemId || hoveredLineStageIdx === idx;
-                    const iconId = resolvePipelineIconId(
-                      st.id,
-                      st.label,
-                      st.sub,
-                      domainKind
-                    );
-                    const stateClass =
-                      st.state === "active"
-                        ? "pipe-state-active"
-                        : st.state === "done"
-                          ? "pipe-state-done"
-                          : st.state === "error"
-                            ? "pipe-state-error"
-                            : "pipe-state-idle";
+              {/* Real-Time Spatial Animated SVG Architecture Canvas */}
+              {(() => {
+                const count = Math.max(1, stages.length);
+                const svgW = 760;
+                const svgH = count >= 4 ? 276 : 244;
+                const cardW = count >= 5 ? 128 : 150;
+                const cardH = 104;
+                const padX = 28;
+                const usableW = svgW - padX * 2 - cardW;
+                const coords = stages.map((_, idx) => {
+                  const x =
+                    count === 1
+                      ? (svgW - cardW) / 2
+                      : padX + (usableW * idx) / (count - 1);
+                  const y =
+                    count <= 2
+                      ? (svgH - cardH) / 2
+                      : idx % 2 === 0
+                        ? 34
+                        : svgH - cardH - 34;
+                  return { x, y, cx: x + cardW / 2, cy: y + cardH / 2 };
+                });
 
-                    const nextEdgeActive =
-                      activeIdx === idx + 1 ||
-                      (activeIdx === 0 && idx === 0) ||
-                      (st.state === "done" && idx < stages.length - 1 && stages[idx + 1]?.state === "active");
-                    const wireDone = st.state === "done" && !nextEdgeActive;
-                    const wireError = st.state === "error";
+                const truncateText = (text: string, max: number) =>
+                  text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
-                    return (
-                      <React.Fragment key={`${st.id}-${idx}`}>
-                        <button
-                          type="button"
-                          onMouseEnter={() => scheduleHoverItem(itemId)}
-                          onMouseLeave={() => scheduleHoverItem(null)}
-                          onClick={() =>
-                            setSelectedItemId((p) => (p === itemId ? null : itemId))
-                          }
-                          aria-label={`Inspect stage ${st.label}`}
-                          className={`pipe-node ${stateClass} min-w-[132px] w-[136px] sm:w-[144px] min-h-[120px] h-auto px-2 pt-3.5 pb-3 flex flex-col items-center justify-between gap-1.5 text-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--focus)] ${
-                            isSelected || hoveredItemId === itemId
-                              ? "outline-2 outline-dashed outline-[#ea580c] outline-offset-4"
-                              : ""
-                          }`}
-                        >
-                          {/* Top Floating Dark Status Pill */}
-                          {st.badge && (
-                            <span className="pointer-events-none inline-block rounded-md bg-[#242424] text-white px-2.5 py-0.5 font-mono text-[10px] font-black whitespace-nowrap shadow-sm">
-                              {st.badge}
-                            </span>
-                          )}
-
-                          {/* Active-Only Animated SVG Icon */}
-                          <div className="pointer-events-none relative z-10 flex items-center justify-center h-10 shrink-0">
-                            <PipelineNodeSvgIcon iconId={iconId} cardTone={st.state} />
-                          </div>
-
-                          {/* Title & Monospace Subtitle */}
-                          <div className="pointer-events-none relative z-10 w-full min-w-0 space-y-1">
-                            <p className="text-[12px] font-extrabold leading-snug break-words">
-                              {st.label}
-                            </p>
-                            <p
-                              className={`font-mono text-[10px] font-bold leading-snug break-words ${
-                                st.state === "idle" ? "text-[var(--ink-3)]" : "text-[#423f37]"
-                              }`}
-                            >
-                              {st.sub}
-                            </p>
-                          </div>
-                        </button>
-
-                        {/* Connector Wire + Arrow + Traveling Packet Dot */}
-                        {idx < stages.length - 1 && (
-                          <div
-                            className="relative w-5 sm:w-6 h-6 flex items-center shrink-0"
-                            aria-hidden="true"
+                return (
+                  <div className="w-full overflow-x-auto py-1">
+                    <div
+                      className={`min-w-[540px] sm:min-w-0 transition-transform duration-300 ${
+                        diagramStyle === "isometric"
+                          ? "py-2 [transform:perspective(1100px)_rotateX(15deg)_rotateY(-7deg)]"
+                          : ""
+                      }`}
+                    >
+                      <svg
+                        viewBox={`0 0 ${svgW} ${svgH}`}
+                        className="w-full h-auto block select-none"
+                        role="img"
+                        aria-label={`Animated architecture flow for ${cur.title}`}
+                      >
+                        <defs>
+                          <pattern
+                            id={`rl-grid-${lesson.id}-${clamped}`}
+                            width="20"
+                            height="20"
+                            patternUnits="userSpaceOnUse"
                           >
-                            <div
-                              className={`w-full h-0 ${
-                                wireError
-                                  ? "border-t-[3.5px] border-[#C95B53]"
-                                  : wireDone
-                                    ? "border-t-[3.5px] border-[#1E7E45]"
-                                    : nextEdgeActive
-                                      ? "border-t-[3.5px] border-[#D4AF37]"
-                                      : "border-t-[2.5px] border-dashed border-[var(--ink-3)]"
-                              }`}
-                            />
-                            <div
-                              className="absolute right-0 w-0 h-0 border-y-[5.5px] border-y-transparent border-l-[8px]"
-                              style={{
-                                borderLeftColor: wireError
-                                  ? "#C95B53"
-                                  : wireDone
-                                    ? "#1E7E45"
-                                    : "var(--ink)",
+                            <circle cx="2" cy="2" r="1" fill="currentColor" opacity="0.14" />
+                          </pattern>
+                          <filter id={`rl-glow-${lesson.id}-${clamped}`} x="-20%" y="-20%" width="140%" height="140%">
+                            <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#4F46E5" floodOpacity="0.22" />
+                          </filter>
+                        </defs>
+
+                        {/* Subtle Blueprint Grid Canvas */}
+                        <rect
+                          x="4"
+                          y="4"
+                          width={svgW - 8}
+                          height={svgH - 8}
+                          rx="14"
+                          fill={`url(#rl-grid-${lesson.id}-${clamped})`}
+                          className="text-[var(--ink-3)]"
+                        />
+
+                        {/* Curved Animated SVG Flow Paths & Traveling Data Packets */}
+                        {stages.map((st, idx) => {
+                          if (idx >= stages.length - 1) return null;
+                          const from = coords[idx]!;
+                          const to = coords[idx + 1]!;
+                          const x1 = from.x + cardW;
+                          const y1 = from.cy;
+                          const x2 = to.x;
+                          const y2 = to.cy;
+                          const midX = (x1 + x2) / 2;
+                          const pathD = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+
+                          const nextEdgeActive =
+                            activeIdx === idx + 1 ||
+                            (activeIdx === 0 && idx === 0) ||
+                            (st.state === "done" && stages[idx + 1]?.state === "active");
+                          const wireDone = st.state === "done" && !nextEdgeActive;
+                          const wireError = st.state === "error" || stages[idx + 1]?.state === "error";
+                          const strokeColor = wireError
+                            ? "#DC2626"
+                            : wireDone
+                              ? "#12804A"
+                              : nextEdgeActive
+                                ? "#4F46E5"
+                                : "#94A3B8";
+
+                          return (
+                            <g key={`edge-${st.id}-${idx}`}>
+                              <path
+                                d={pathD}
+                                fill="none"
+                                stroke={strokeColor}
+                                strokeWidth={nextEdgeActive ? 3.5 : wireDone ? 3 : 2}
+                                strokeDasharray={nextEdgeActive || (!wireDone && !wireError) ? "6 5" : undefined}
+                                strokeLinecap="round"
+                                opacity={nextEdgeActive || wireDone || wireError ? 0.95 : 0.55}
+                              />
+                              {/* Arrowhead at destination */}
+                              <polygon
+                                points={`${x2 - 8},${y2 - 5} ${x2},${y2} ${x2 - 8},${y2 + 5}`}
+                                fill={strokeColor}
+                              />
+                              {/* Real-time traveling glowing packet along curved SVG path */}
+                              {(nextEdgeActive || wireDone) && !paused && (
+                                <g>
+                                  <circle
+                                    r={nextEdgeActive ? 6.5 : 4.5}
+                                    fill={wireError ? "#F87171" : nextEdgeActive ? "#4F46E5" : "#10B981"}
+                                    stroke="#FFFFFF"
+                                    strokeWidth="2"
+                                  >
+                                    <animateMotion
+                                      dur={nextEdgeActive ? "1.4s" : "2.4s"}
+                                      repeatCount="indefinite"
+                                      path={pathD}
+                                    />
+                                  </circle>
+                                </g>
+                              )}
+                            </g>
+                          );
+                        })}
+
+                        {/* Spatial Architecture Nodes */}
+                        {stages.map((st, idx) => {
+                          const pos = coords[idx]!;
+                          const itemId = `stage-${st.id}-${idx}`;
+                          const isSelected =
+                            selectedItemId === itemId || hoveredLineStageIdx === idx;
+                          const isHovered = hoveredItemId === itemId;
+                          const isActive = st.state === "active";
+                          const isDone = st.state === "done";
+                          const isError = st.state === "error";
+
+                          const fillBg = isActive
+                            ? "#EEF2FF"
+                            : isDone
+                              ? "#ECFDF5"
+                              : isError
+                                ? "#FEF2F2"
+                                : "#FFFFFF";
+                          const strokeCol = isSelected || isHovered
+                            ? "#EA580C"
+                            : isActive
+                              ? "#4F46E5"
+                              : isDone
+                                ? "#12804A"
+                                : isError
+                                  ? "#DC2626"
+                                  : "#CBD5E1";
+
+                          return (
+                            <g
+                              key={`${st.id}-${idx}`}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`Inspect stage ${st.label}`}
+                              className="pipe-node cursor-pointer focus:outline-none"
+                              onMouseEnter={() => scheduleHoverItem(itemId)}
+                              onMouseLeave={() => scheduleHoverItem(null)}
+                              onClick={() =>
+                                setSelectedItemId((p) => (p === itemId ? null : itemId))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  setSelectedItemId((p) => (p === itemId ? null : itemId));
+                                }
                               }}
-                            />
-                            {nextEdgeActive && !paused && (
-                              <span className="pipe-packet-glide absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-[#F5D779] border-2 border-[#222222] shadow-[0_0_8px_rgba(245,215,121,0.9)] z-20" />
-                            )}
-                          </div>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-              </div>
+                            >
+                              {/* Pulsing Live Execution Halo for Active Node */}
+                              {isActive && !paused && (
+                                <rect
+                                  x={pos.x - 5}
+                                  y={pos.y - 5}
+                                  width={cardW + 10}
+                                  height={cardH + 10}
+                                  rx="15"
+                                  fill="none"
+                                  stroke="#4F46E5"
+                                  strokeWidth="2.5"
+                                  opacity="0.5"
+                                >
+                                  <animate
+                                    attributeName="opacity"
+                                    values="0.15;0.75;0.15"
+                                    dur="1.6s"
+                                    repeatCount="indefinite"
+                                  />
+                                </rect>
+                              )}
+
+                              {/* Isometric 3D Bottom Extrusion Shadow */}
+                              <rect
+                                x={pos.x + (diagramStyle === "isometric" ? 5 : 2)}
+                                y={pos.y + (diagramStyle === "isometric" ? 6 : 3)}
+                                width={cardW}
+                                height={cardH}
+                                rx="12"
+                                fill={isActive ? "#3730A3" : isDone ? "#065F46" : isError ? "#991B1B" : "#1E293B"}
+                                opacity={diagramStyle === "isometric" ? 0.25 : 0.1}
+                              />
+
+                              {/* Main Node Card */}
+                              <rect
+                                x={pos.x}
+                                y={pos.y}
+                                width={cardW}
+                                height={cardH}
+                                rx="12"
+                                fill={fillBg}
+                                stroke={strokeCol}
+                                strokeWidth={isActive || isSelected ? 2.5 : 1.75}
+                                filter={isActive ? `url(#rl-glow-${lesson.id}-${clamped})` : undefined}
+                              />
+
+                              {/* Top Accent Bar */}
+                              <rect
+                                x={pos.x}
+                                y={pos.y}
+                                width={cardW}
+                                height="6"
+                                rx="3"
+                                fill={isActive ? "#4F46E5" : isDone ? "#12804A" : isError ? "#DC2626" : "#94A3B8"}
+                              />
+
+                              {/* Step Index + Status Pill */}
+                              <text
+                                x={pos.x + 10}
+                                y={pos.y + 22}
+                                fontSize="9.5"
+                                fontWeight="800"
+                                fontFamily="monospace"
+                                fill={isActive ? "#4F46E5" : isDone ? "#12804A" : isError ? "#DC2626" : "#64748B"}
+                              >
+                                {isDone ? `✓ 0${idx + 1}` : isError ? `! 0${idx + 1}` : `0${idx + 1}`}
+                              </text>
+
+                              {st.badge && (
+                                <g>
+                                  <rect
+                                    x={pos.x + cardW - Math.min(cardW - 38, st.badge.length * 5.6 + 12)}
+                                    y={pos.y + 11}
+                                    width={Math.min(cardW - 38, st.badge.length * 5.6 + 10)}
+                                    height="15"
+                                    rx="4"
+                                    fill={isActive ? "#4F46E5" : "#1E293B"}
+                                  />
+                                  <text
+                                    x={pos.x + cardW - Math.min(cardW - 38, st.badge.length * 5.6 + 12) / 2 - 1}
+                                    y={pos.y + 21.5}
+                                    textAnchor="middle"
+                                    fontSize="8.5"
+                                    fontWeight="800"
+                                    fontFamily="monospace"
+                                    fill="#FFFFFF"
+                                  >
+                                    {truncateText(st.badge, 13)}
+                                  </text>
+                                </g>
+                              )}
+
+                              {/* Stage Title */}
+                              <text
+                                x={pos.cx}
+                                y={pos.y + 52}
+                                textAnchor="middle"
+                                fontSize="12"
+                                fontWeight="800"
+                                fill="#0F172A"
+                              >
+                                {truncateText(st.label, count >= 5 ? 16 : 19)}
+                              </text>
+
+                              {/* Stage Monospace Subtitle */}
+                              <text
+                                x={pos.cx}
+                                y={pos.y + 72}
+                                textAnchor="middle"
+                                fontSize="9.5"
+                                fontWeight="600"
+                                fontFamily="monospace"
+                                fill="#475569"
+                              >
+                                {truncateText(st.sub, count >= 5 ? 20 : 24)}
+                              </text>
+
+                              {/* Bottom Status Indicator */}
+                              <text
+                                x={pos.cx}
+                                y={pos.y + 92}
+                                textAnchor="middle"
+                                fontSize="8.5"
+                                fontWeight="800"
+                                fontFamily="monospace"
+                                fill={isActive ? "#4F46E5" : isDone ? "#12804A" : isError ? "#DC2626" : "#94A3B8"}
+                              >
+                                {isActive ? "● RUNNING LIVE" : isDone ? "● COMPLETED" : isError ? "● BLOCKED" : "○ QUEUED"}
+                              </text>
+                            </g>
+                          );
+                        })}
+                      </svg>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Optional Attention / Signal Weight Heatmap Card (Multimodal VQA, RAG, Transformers) */}
               {cur.attentionBars && cur.attentionBars.length > 0 && (

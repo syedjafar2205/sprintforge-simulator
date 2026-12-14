@@ -799,129 +799,156 @@ function StrictRoleDailyWorkspaceContent() {
         <div key={viewTab} className="rl-tab-enter">
         {viewTab === "roadmap" ? (
           <div className="space-y-4">
-            {/* Minimal & Rich Sticky Header, Search & Category Filter (Mobile, Tablet & Desktop) */}
+            {/* Step 1 of 3 Connected Journey Header + Search & Category Pills */}
             <div className="sticky top-[48px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1.5 pb-1.5 bg-[var(--paper)]">
-              <Card className="p-3 sm:p-4 space-y-2.5 shadow-[var(--sh-sm)]">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm p-3.5 sm:p-4 space-y-3 shadow-[var(--sh-sm)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <h1 className="headline text-lg sm:text-xl leading-tight">
-                      125 Real Projects
-                    </h1>
-                    <p className="text-[11.5px] sm:text-xs text-[var(--ink-2)] truncate">
-                      Pick any project to open in Workspace — #1–#4 cover core skills, #101–#125 are Live AI Labs.
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="headline text-lg sm:text-xl leading-tight text-[var(--ink)]">
+                        Real-Time Projects
+                      </h1>
+                      <span className="inline-flex items-center rounded-md bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--accent)]">
+                        Step 1 of 3 · Pick Project
+                      </span>
+                    </div>
+                    <p className="text-[11.5px] sm:text-xs text-[var(--ink-2)] mt-0.5">
+                      Choose a real engineering project → pick your squad role in <Link href="/flow" className="font-bold text-[var(--accent)] underline">My Team</Link> → ship daily in <button type="button" onClick={() => setViewTab("daily")} className="font-bold text-[var(--accent)] underline cursor-pointer">My Work</button>.
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] font-extrabold text-[var(--ink-2)] shrink-0">
-                    Showing {visibleRoadmapProjects.length} of {filteredRoadmap.length}
-                  </span>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <div className="relative flex-1 min-w-0">
+                  <div className="relative w-full sm:w-64 min-w-0">
                     <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="search"
                       value={projectSearch}
                       onChange={(e) => setProjectSearch(e.target.value)}
                       aria-label="Search 125 projects"
-                      placeholder="Search project #, domain, or stack (SQL, AI, React, UPI)..."
-                      className="rl-input !pl-8 !py-1.5 !h-9 text-xs bg-[var(--paper-2)] w-full"
+                      placeholder="Search project #, domain, or stack..."
+                      className="rl-input !pl-8 !py-1.5 !h-8 text-xs bg-[var(--paper-2)] w-full"
                     />
                   </div>
-                  <select
-                    aria-label="Filter projects by tier"
-                    value={tierFilter}
-                    onChange={(e) =>
-                      setTierFilter(
-                        e.target.value as
-                          | "all"
-                          | "AI Live"
-                          | "AI & 2026"
-                          | "Easy"
-                          | "Intermediate"
-                          | "Advanced"
-                          | "Production"
-                      )
-                    }
-                    className="h-9 sm:w-56 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
-                  >
-                    <option value="all">All 125 Projects</option>
-                    <option value="Easy">Easy · Starter (1–15)</option>
-                    <option value="Intermediate">Intermediate · Applied (16–50)</option>
-                    <option value="Advanced">Advanced · Scale &amp; Security (51–80)</option>
-                    <option value="Production">Production · SRE &amp; Systems (81–100)</option>
-                    <option value="AI & 2026">AI &amp; 2026 Track</option>
-                    <option value="AI Live">AI Live Labs (#101–#125)</option>
-                  </select>
                 </div>
-              </Card>
+
+                {/* Clean Horizontal Category Filter Pills */}
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[var(--line-soft)]">
+                  <div
+                    role="tablist"
+                    aria-label="Filter projects by category"
+                    className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 max-w-full"
+                  >
+                    {(
+                      [
+                        { id: "all", label: "All Projects (125)" },
+                        { id: "Easy", label: "Starter · Easy" },
+                        { id: "Intermediate", label: "Intermediate" },
+                        { id: "Advanced", label: "Scale & Security" },
+                        { id: "Production", label: "Production SRE" },
+                        { id: "AI & 2026", label: "AI & 2026" },
+                        { id: "AI Live", label: "AI Live Labs (25)" },
+                      ] as const
+                    ).map((cat) => {
+                      const active = tierFilter === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setTierFilter(cat.id)}
+                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                            active
+                              ? "bg-[var(--accent)] text-white shadow-xs"
+                              : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)] shrink-0 tabular-nums">
+                    Showing {visibleRoadmapProjects.length} of {filteredRoadmap.length}
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {visibleRoadmapProjects.map((item) => {
                 const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
                 const proRequiredForItem =
                   !effectiveRoadmapPlan.canAccessAllProjects && item.projectNumber > 1;
                 const lockedItem = proRequiredForItem;
                 const isExpanded = expandedProjNum === item.projectNumber;
+                const diffPillClass =
+                  item.difficulty === "Easy"
+                    ? "bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7] border-[#12804a]/30"
+                    : item.difficulty === "Intermediate"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/30"
+                      : "bg-[#b45309]/10 text-[#b45309] dark:text-[#fbbf24] border-[#b45309]/30";
                 return (
-                <Card
+                <div
                   key={item.projectNumber}
-                  variant={item.status === "active" ? "accent" : "flat"}
-                  accentColor={item.status === "active" ? "surface" : undefined}
-                  className={`p-3.5 flex flex-col justify-between gap-2.5 transition-all duration-150 ${
+                  className={`rounded-[12px] border bg-[var(--surface)] p-4 flex flex-col justify-between gap-3 transition-all duration-150 ${
                     item.status === "active"
-                      ? "border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-sm)]"
-                      : "hover:border-[var(--ink)] hover:shadow-[var(--sh-sm)]"
+                      ? "border-2 border-[var(--accent)] shadow-[var(--sh-sm)] ring-1 ring-[var(--accent)]/15"
+                      : "border-[var(--line-mid)] hover:border-[var(--accent)]/60 hover:shadow-[var(--sh-sm)]"
                   } ${lockedItem ? "opacity-85" : ""}`}
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <Mark color={item.color} className="!text-[10px]">
-                        #{item.projectNumber} · {item.difficulty}
-                      </Mark>
-                      <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-mono text-[11px] font-black text-[var(--ink-3)] tabular-nums">
+                          #{String(item.projectNumber).padStart(2, "0")}
+                        </span>
+                        <span className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-extrabold ${diffPillClass}`}>
+                          {item.difficulty}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[10px] font-extrabold text-[var(--ink-3)] shrink-0">
                         {proRequiredForItem ? (
                           <span className="inline-flex items-center gap-1 text-[#b91c1c]">
                             <Lock className="h-3 w-3" /> Pro
                           </span>
                         ) : item.status === "active" ? (
-                          <span className="inline-flex items-center gap-1 text-[var(--blue)]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--blue)] animate-pulse" />
-                            Active
+                          <span className="inline-flex items-center gap-1 text-[var(--accent)]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                            Active Sprint
                           </span>
-                        ) : item.status === "completed" ? (
-                          "Done ✓"
                         ) : item.projectNumber === 1 ? (
-                          "Free Starter"
+                          <span className="text-[#12804a] dark:text-[#6ee7b7]">Free Starter</span>
                         ) : (
-                          "5 Days"
+                          "5-Day Sprint"
                         )}
                       </span>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-mono font-bold text-[var(--ink-3)] truncate">
+
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--ink-3)] truncate">
                         {item.domain}
                       </p>
-                      <h3 className="text-sm font-extrabold leading-snug text-[var(--ink)]">
+                      <h3 className="text-[14px] font-extrabold leading-snug text-[var(--ink)]">
                         {item.name}
                       </h3>
                     </div>
-                    <p className="text-xs text-[var(--ink-2)] leading-snug line-clamp-2">
+
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed line-clamp-2">
                       {item.featureScope}
                     </p>
+
                     {(item.techStack?.length ?? 0) > 0 && (
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {item.techStack!.slice(0, 3).map((tech) => (
                           <span
                             key={tech}
-                            className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                            className="rounded-md border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-mono font-bold text-[var(--ink-2)]"
                           >
                             {tech}
                           </span>
                         ))}
                       </div>
                     )}
+
                     {isExpanded && (
                       <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-[11px] text-[var(--ink-2)] space-y-1">
                         {item.coreLearning && (
@@ -938,7 +965,8 @@ function StrictRoleDailyWorkspaceContent() {
                       </div>
                     )}
                   </div>
-                  <div className="pt-2 border-t border-[var(--line-soft)] flex items-center justify-between gap-2 text-[11px]">
+
+                  <div className="pt-2.5 border-t border-[var(--line-soft)] flex items-center justify-between gap-2 text-[11px]">
                     <button
                       type="button"
                       onClick={() =>
@@ -946,9 +974,9 @@ function StrictRoleDailyWorkspaceContent() {
                           prev === item.projectNumber ? null : item.projectNumber
                         )
                       }
-                      className="font-mono font-bold text-[var(--ink-2)] hover:text-[var(--ink)]"
+                      className="font-mono font-bold text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
                     >
-                      {isExpanded ? "Hide Plan ↑" : "Plan ↓"}
+                      {isExpanded ? "Hide Details ↑" : "Sprint Details ↓"}
                     </button>
                     {proRequiredForItem ? (
                       <Link
@@ -967,11 +995,11 @@ function StrictRoleDailyWorkspaceContent() {
                         aria-label={`Open Project #${item.projectNumber}`}
                         className="!h-8 !px-3 text-[11px] font-extrabold whitespace-nowrap"
                       >
-                        {item.status === "active" ? "Continue →" : "Open →"}
+                        {item.status === "active" ? "Continue Work →" : "Choose Project →"}
                       </Button>
                     )}
                   </div>
-                </Card>
+                </div>
                 );
               })}
             </div>
@@ -1496,30 +1524,85 @@ function StrictRoleDailyWorkspaceContent() {
                 )}
               </div>
 
-              {/* RIGHT SIDE: Simple Task + Task Explanation Below */}
-              <div
-                data-tour="ws-brief"
-                className="lg:col-span-5 min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 sm:p-5 space-y-4"
-              >
-                <div className="space-y-1.5 pb-3 border-b border-[var(--line-soft)]">
-                  <Label>Simple Task</Label>
-                  <h2 className="headline text-lg sm:text-xl leading-snug text-[var(--ink)]">
-                    {selectedTask.title}
-                  </h2>
+              {/* RIGHT SIDE: Project Sprint Day Tracker + Simple Task Card Below */}
+              <div className="lg:col-span-5 min-w-0 space-y-3">
+                {/* Sleek 5-Day Project Sprint Tracker */}
+                <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2.5">
+                  {(() => {
+                    const activeDayNum = Math.max(
+                      1,
+                      Math.min(5, selectedTask.workingDayNumber ?? selectedTask.calendarDay ?? 1)
+                    );
+                    return (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                            Project #{progress.projectNumber} · 5-Day Sprint Progress
+                          </span>
+                          <span className="font-mono text-[10.5px] font-extrabold text-[var(--accent)] tabular-nums">
+                            Day {activeDayNum} of 5
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {[
+                            { day: 1, tag: "Setup" },
+                            { day: 2, tag: "Core" },
+                            { day: 3, tag: "Guards" },
+                            { day: 4, tag: "Tests" },
+                            { day: 5, tag: "Ship" },
+                          ].map((d) => {
+                            const isCurrent = activeDayNum === d.day;
+                            const isPast = d.day < activeDayNum;
+                            return (
+                              <div
+                                key={d.day}
+                                className={`rounded-lg border px-1.5 py-1.5 text-center transition-colors ${
+                                  isCurrent
+                                    ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-xs"
+                                    : isPast
+                                      ? "border-[#12804a]/35 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                                      : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)]"
+                                }`}
+                              >
+                                <p className="font-mono text-[10px] font-black leading-none">
+                                  Day {d.day}{isPast ? " ✓" : ""}
+                                </p>
+                                <p className={`text-[9.5px] font-bold mt-0.5 truncate ${isCurrent ? "text-white/90" : ""}`}>
+                                  {d.tag}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
 
-                <div className="space-y-2.5">
-                  <Label>Task Explanation</Label>
-                  <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                    {selectedTask.plainEnglishSummary || selectedTask.description}
-                  </p>
-                  {taskBullets.length > 0 && (
-                    <ul className="list-disc pl-5 text-xs sm:text-[13px] space-y-1.5 text-[var(--ink)] leading-relaxed">
-                      {taskBullets.map((bullet) => (
-                        <li key={bullet}>{bullet}</li>
-                      ))}
-                    </ul>
-                  )}
+                <div
+                  data-tour="ws-brief"
+                  className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 sm:p-5 space-y-4"
+                >
+                  <div className="space-y-1.5 pb-3 border-b border-[var(--line-soft)]">
+                    <Label>Simple Task</Label>
+                    <h2 className="headline text-lg sm:text-xl leading-snug text-[var(--ink)]">
+                      {selectedTask.title}
+                    </h2>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <Label>Task Explanation</Label>
+                    <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
+                      {selectedTask.plainEnglishSummary || selectedTask.description}
+                    </p>
+                    {taskBullets.length > 0 && (
+                      <ul className="list-disc pl-5 text-xs sm:text-[13px] space-y-1.5 text-[var(--ink)] leading-relaxed">
+                        {taskBullets.map((bullet) => (
+                          <li key={bullet}>{bullet}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

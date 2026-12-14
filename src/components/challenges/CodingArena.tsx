@@ -777,34 +777,34 @@ export function CodingArena({
         data-tour="ch-sticky-controls"
         className="sticky top-[56px] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
       >
-        <div data-tour="ch-langs">
-          <LanguageIconBar
-            ariaLabel="Select coding language"
-            activeId={lang}
-            onSelect={(nextLang: LangIconId) => {
-              if (nextLang === "python" || nextLang === "java" || nextLang === "sql") {
-                setLang(nextLang);
-                setDifficultyFilter("Easy");
-                setCurrentPage(1);
-              }
-            }}
-            options={LANG_TABS.map((t) => {
-              const s = stats.byLang[t.id];
-              return {
-                id: t.id,
-                label: `${t.label} (${s.independent + s.guided}/${s.total})`,
-                shortLabel: t.label,
-                countLabel: `${s.independent + s.guided}/${s.total}`,
-              };
-            })}
-          />
-        </div>
-
         <div
           data-tour="ch-filters"
-          className="flex flex-col lg:flex-row gap-2 lg:items-center justify-between"
+          className="flex flex-col md:flex-row md:items-center justify-between gap-2.5"
         >
-          <div className="relative w-full lg:max-w-md min-w-0">
+          <div data-tour="ch-langs" className="shrink-0">
+            <LanguageIconBar
+              ariaLabel="Select coding language"
+              activeId={lang}
+              onSelect={(nextLang: LangIconId) => {
+                if (nextLang === "python" || nextLang === "java" || nextLang === "sql") {
+                  setLang(nextLang);
+                  setDifficultyFilter("Easy");
+                  setCurrentPage(1);
+                }
+              }}
+              options={LANG_TABS.map((t) => {
+                const s = stats.byLang[t.id];
+                return {
+                  id: t.id,
+                  label: `${t.label} (${s.independent + s.guided}/${s.total})`,
+                  shortLabel: t.label,
+                  countLabel: `${s.independent + s.guided}/${s.total}`,
+                };
+              })}
+            />
+          </div>
+
+          <div className="relative w-full md:max-w-sm min-w-0">
             <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
@@ -818,46 +818,46 @@ export function CodingArena({
               className="rl-input h-9 !pl-8 !py-1.5 text-xs w-full"
             />
           </div>
+        </div>
 
-          {/* Compact mobile-only difficulty tabs (Desktop uses the clean Left Lists Sidebar) */}
-          <div
-            role="tablist"
-            aria-label="Mobile difficulty filter"
-            className="grid grid-cols-3 lg:hidden items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full"
-          >
-            {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
-              (diff) => {
-                const selected = !searchQuery.trim() && difficultyFilter === diff;
-                const count = difficultyCounts[diff];
-                return (
-                  <button
-                    key={diff}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => {
-                      setSearchQuery("");
-                      setDifficultyFilter(diff);
-                      setCurrentPage(1);
-                    }}
-                    className={`h-8 px-1.5 rounded-[var(--r-sm)] text-[10.5px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
-                      selected
-                        ? "bg-[var(--accent)] text-white"
-                        : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
-                    }`}
-                  >
-                    {diff === "Solved"
-                      ? `Solved ✓ (${count})`
-                      : diff === "Top75"
-                        ? `Must-Do (${count})`
-                        : diff === "Weak"
-                          ? `Weak (${count})`
-                          : `${diff} (${count})`}
-                  </button>
-                );
-              }
-            )}
-          </div>
+        {/* Compact mobile-only difficulty tabs (Desktop uses the clean Left Lists Sidebar) */}
+        <div
+          role="tablist"
+          aria-label="Mobile difficulty filter"
+          className="grid grid-cols-3 lg:hidden items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full"
+        >
+          {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
+            (diff) => {
+              const selected = !searchQuery.trim() && difficultyFilter === diff;
+              const count = difficultyCounts[diff];
+              return (
+                <button
+                  key={diff}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDifficultyFilter(diff);
+                    setCurrentPage(1);
+                  }}
+                  className={`h-8 px-1.5 rounded-[var(--r-sm)] text-[10.5px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
+                    selected
+                      ? "bg-[var(--accent)] text-white"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
+                  }`}
+                >
+                  {diff === "Solved"
+                    ? `Solved ✓ (${count})`
+                    : diff === "Top75"
+                      ? `Must-Do (${count})`
+                      : diff === "Weak"
+                        ? `Weak (${count})`
+                        : `${diff} (${count})`}
+                </button>
+              );
+            }
+          )}
         </div>
       </Card>
 

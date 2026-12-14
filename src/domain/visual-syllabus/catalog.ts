@@ -8,17 +8,6 @@ import type {
 
 export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
   {
-    id: "sql",
-    name: "SQL & Databases",
-    pillLabel: "SQL DB (57)",
-    level: "Start Here · Zero to Hero",
-    tagline:
-      "3-Zone Database -> Result -> Real App canvas across Queries, Joins, Windows, B-Trees & Real Apps",
-    color: "mint",
-    moduleCount: 9,
-    lessonCount: 57,
-  },
-  {
     id: "java",
     name: "Java Zero to Hero",
     pillLabel: "Java (99)",
@@ -41,15 +30,15 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 98,
   },
   {
-    id: "sysdesign",
-    name: "System Design",
-    pillLabel: "System Design (40)",
-    level: "Intermediate",
+    id: "sql",
+    name: "SQL & Databases",
+    pillLabel: "SQL DB (57)",
+    level: "Start Here · Zero to Hero",
     tagline:
-      "Live packet flows, millisecond telemetry, server load meters & whole-system architectures",
-    color: "cyan",
+      "3-Zone Database -> Result -> Real App canvas across Queries, Joins, Windows, B-Trees & Real Apps",
+    color: "mint",
     moduleCount: 9,
-    lessonCount: 40,
+    lessonCount: 57,
   },
   {
     id: "web",
@@ -63,17 +52,6 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 12,
   },
   {
-    id: "backend",
-    name: "Backend APIs (Java & Python)",
-    pillLabel: "Backend APIs (16)",
-    level: "Intermediate",
-    tagline:
-      "Spring Boot & FastAPI request flows, JWT auth boundaries, uploads, real-time & OpenAPI",
-    color: "orange",
-    moduleCount: 4,
-    lessonCount: 16,
-  },
-  {
     id: "js_react",
     name: "JavaScript, TypeScript & React",
     pillLabel: "JS & React (20)",
@@ -83,6 +61,17 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     color: "lavender",
     moduleCount: 5,
     lessonCount: 20,
+  },
+  {
+    id: "backend",
+    name: "Backend APIs (Java & Python)",
+    pillLabel: "Backend APIs (16)",
+    level: "Intermediate",
+    tagline:
+      "Spring Boot & FastAPI request flows, JWT auth boundaries, uploads, real-time & OpenAPI",
+    color: "orange",
+    moduleCount: 4,
+    lessonCount: 16,
   },
   {
     id: "git",
@@ -96,48 +85,15 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 12,
   },
   {
-    id: "qa_security",
-    name: "QA Testing & App Security",
-    pillLabel: "QA & Security (12)",
-    level: "Basics → Advanced",
-    tagline:
-      "Step-by-step automated tests, catching 0/empty bugs early, and blocking common hacker tricks",
-    color: "orange",
-    moduleCount: 3,
-    lessonCount: 12,
-  },
-  {
-    id: "devops",
-    name: "DevOps, Docker & CI/CD",
-    pillLabel: "DevOps & CI (16)",
+    id: "sysdesign",
+    name: "System Design",
+    pillLabel: "System Design (40)",
     level: "Intermediate",
     tagline:
-      "Multi-stage Docker builds, GitHub Actions, Kubernetes autoscaling, Terraform & backups",
-    color: "acid",
-    moduleCount: 4,
-    lessonCount: 16,
-  },
-  {
-    id: "ml",
-    name: "Machine Learning Pipelines",
-    pillLabel: "Machine Learning (16)",
-    level: "Advanced",
-    tagline:
-      "Feature matrices, neural networks, CNNs, batch vs live inference, drift & fairness checks",
-    color: "pink",
-    moduleCount: 4,
-    lessonCount: 16,
-  },
-  {
-    id: "llm",
-    name: "LLMs, RAG & Agents",
-    pillLabel: "LLMs & RAG (16)",
-    level: "Advanced",
-    tagline:
-      "Attention, embeddings, RAG retrieval, MCP tool calling, chat memory & smart model routing",
+      "Live packet flows, millisecond telemetry, server load meters & whole-system architectures",
     color: "cyan",
-    moduleCount: 4,
-    lessonCount: 16,
+    moduleCount: 9,
+    lessonCount: 40,
   },
   {
     id: "core_cs",
@@ -173,6 +129,17 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 12,
   },
   {
+    id: "devops",
+    name: "DevOps, Docker & CI/CD",
+    pillLabel: "DevOps & CI (16)",
+    level: "Intermediate",
+    tagline:
+      "Multi-stage Docker builds, GitHub Actions, Kubernetes autoscaling, Terraform & backups",
+    color: "acid",
+    moduleCount: 4,
+    lessonCount: 16,
+  },
+  {
     id: "cybersec",
     name: "Cybersecurity, Zero Trust & SOC",
     pillLabel: "CyberSec (12)",
@@ -182,6 +149,39 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     color: "pink",
     moduleCount: 3,
     lessonCount: 12,
+  },
+  {
+    id: "qa_security",
+    name: "QA Testing & App Security",
+    pillLabel: "QA & Security (12)",
+    level: "Basics → Advanced",
+    tagline:
+      "Step-by-step automated tests, catching 0/empty bugs early, and blocking common hacker tricks",
+    color: "orange",
+    moduleCount: 3,
+    lessonCount: 12,
+  },
+  {
+    id: "ml",
+    name: "Machine Learning Pipelines",
+    pillLabel: "Machine Learning (16)",
+    level: "Advanced",
+    tagline:
+      "Feature matrices, neural networks, CNNs, batch vs live inference, drift & fairness checks",
+    color: "pink",
+    moduleCount: 4,
+    lessonCount: 16,
+  },
+  {
+    id: "llm",
+    name: "LLMs, RAG & Agents",
+    pillLabel: "LLMs & RAG (16)",
+    level: "Advanced",
+    tagline:
+      "Attention, embeddings, RAG retrieval, MCP tool calling, chat memory & smart model routing",
+    color: "cyan",
+    moduleCount: 4,
+    lessonCount: 16,
   },
 ];
 

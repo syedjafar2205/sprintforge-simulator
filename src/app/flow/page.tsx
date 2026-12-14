@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Bot, CheckCircle2, GitBranch, Layers, ShieldCheck, Users } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Bot, CheckCircle2, GitBranch, Layers, ShieldCheck, Users } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { FlowBlueprintDiagram } from "../../components/flow/FlowBlueprintDiagram";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
@@ -35,6 +36,7 @@ export default function SprintDeliveryFlowPage() {
   const [selectedRoleId, setSelectedRoleId] = useState<RoleId | null>(null);
   const [viewMode, setViewMode] = useState<"plan" | "design" | "roles" | "sdlc_adlc">("plan");
   const [lifecyclePhaseIdx, setLifecyclePhaseIdx] = useState<number>(0);
+  const [savingRole, setSavingRole] = useState(false);
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
   const didSyncInitialStageRef = useRef(false);
 
@@ -149,6 +151,21 @@ export default function SprintDeliveryFlowPage() {
 
   const guide = ROLE_CAREER_GUIDES[activeStep.roleId];
 
+  async function handleCommitRoleToWorkspace(roleId: RoleId) {
+    setSavingRole(true);
+    try {
+      await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "select_role", roleId }),
+      });
+    } catch {
+      // proceed to workspace cleanly even if offline
+    } finally {
+      window.location.href = "/workspace";
+    }
+  }
+
   return (
     <AppShell
       groupName={data.projectTrack.displayName ?? data.projectTrack.name}
@@ -164,135 +181,261 @@ export default function SprintDeliveryFlowPage() {
       currentUser={data.user}
     >
       <div className="space-y-4">
-        {/* Top Switch Bar (Icon + View Switch Only) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)]">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--ink)]">
-            <GitBranch className="h-4 w-4 text-[var(--accent)] shrink-0" />
-            <span>Team Workflow</span>
-          </div>
-
-          <div
-            data-tour="flow-tabs"
-            role="tablist"
-            aria-label="Switch workflow view"
-            className="inline-flex rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 gap-1 text-xs font-extrabold"
-          >
-            {(
-              [
-                { id: "plan", label: "Plan", icon: GitBranch },
-                { id: "design", label: "Design", icon: Layers },
-                { id: "roles", label: "Roles", icon: Users },
-                { id: "sdlc_adlc", label: "SDLC vs ADLC", icon: Bot },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const selected = viewMode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setViewMode(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[calc(var(--r-sm)-3px)] transition-colors cursor-pointer ${
-                    selected
-                      ? "bg-[var(--ink)] text-[var(--surface)]"
-                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                  }`}
+        {/* Connected 3-Step Journey + Compact Top Switch Bar */}
+        <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 text-sm sm:text-base font-extrabold text-[var(--ink)]">
+                <Users className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                <span>My Team</span>
+              </div>
+              <div className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-bold">
+                <Link
+                  href="/workspace?tab=roadmap"
+                  className="rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] no-underline"
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+                  1. Real-Time Projects
+                </Link>
+                <span className="text-[var(--ink-3)]">&rarr;</span>
+                <span className="rounded-md bg-[var(--accent)] text-white px-2 py-0.5 font-extrabold">
+                  2. My Team (Pick Role)
+                </span>
+                <span className="text-[var(--ink-3)]">&rarr;</span>
+                <Link
+                  href="/workspace"
+                  className="rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] no-underline"
+                >
+                  3. My Work
+                </Link>
+              </div>
+            </div>
+
+            <div
+              data-tour="flow-tabs"
+              role="tablist"
+              aria-label="Switch workflow view"
+              className="inline-flex rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-1 text-xs font-extrabold overflow-x-auto max-w-full"
+            >
+              {(
+                [
+                  { id: "plan", label: "Plan", icon: GitBranch },
+                  { id: "design", label: "Design", icon: Layers },
+                  { id: "roles", label: "Roles", icon: Users },
+                  { id: "sdlc_adlc", label: "SDLC vs ADLC", icon: Bot },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const selected = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setViewMode(tab.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                      selected
+                        ? "bg-[var(--accent)] text-white shadow-xs"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* Below: Clean Role & Project Dropdowns */}
-        <div
-          data-tour="flow-content"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)]"
-        >
-          <label className="space-y-1 text-xs font-extrabold text-[var(--ink)]">
-            <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block">
-              Project
-            </span>
-            <select
-              aria-label="Change project"
-              value={activeProductGuide.id}
-              onChange={(e) => setPreviewProductId(e.target.value)}
-              className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
-            >
-              {PRODUCT_CATALOG_GUIDES.map((p, idx) => (
-                <option key={p.id} value={p.id}>
-                  {idx + 1}. {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* Compact Project + Role Selectors + Direct Start Work CTA */}
+          <div
+            data-tour="flow-content"
+            className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end pt-2 border-t border-[var(--line-soft)]"
+          >
+            <label className="md:col-span-5 space-y-1 text-xs font-extrabold text-[var(--ink)]">
+              <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block">
+                Active Project
+              </span>
+              <select
+                aria-label="Change project"
+                value={activeProductGuide.id}
+                onChange={(e) => setPreviewProductId(e.target.value)}
+                className="h-9 w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+              >
+                {PRODUCT_CATALOG_GUIDES.map((p, idx) => (
+                  <option key={p.id} value={p.id}>
+                    {idx + 1}. {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-          <label className="space-y-1 text-xs font-extrabold text-[var(--ink)]">
-            <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block">
-              Role
-            </span>
-            <select
-              aria-label="Change role"
-              value={activeStep.roleId}
-              onChange={(e) => {
-                const nextRole = e.target.value as RoleId;
-                setSelectedRoleId(nextRole);
-                const found = steps.find((s) => s.roleId === nextRole);
-                if (found) setStageFilter(found.stageNumber);
-              }}
-              className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
-            >
-              {steps.map((step) => (
-                <option key={step.roleId} value={step.roleId}>
-                  {step.stepNumber}/14 · {step.roleDef.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <label className="md:col-span-4 space-y-1 text-xs font-extrabold text-[var(--ink)]">
+              <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block">
+                Your Squad Role (14 Seats)
+              </span>
+              <select
+                aria-label="Change role"
+                value={activeStep.roleId}
+                onChange={(e) => {
+                  const nextRole = e.target.value as RoleId;
+                  setSelectedRoleId(nextRole);
+                  const found = steps.find((s) => s.roleId === nextRole);
+                  if (found) setStageFilter(found.stageNumber);
+                }}
+                className="h-9 w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
+              >
+                {steps.map((step) => (
+                  <option key={step.roleId} value={step.roleId}>
+                    {step.stepNumber}/14 · {step.roleDef.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="md:col-span-3 flex items-center justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                disabled={savingRole}
+                onClick={() => void handleCommitRoleToWorkspace(activeStep.roleId)}
+                className="!h-9 w-full justify-center text-xs font-extrabold"
+              >
+                <span>{savingRole ? "Opening My Work..." : "Select Role & Go to My Work"}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </Button>
+            </div>
+          </div>
         </div>
 
         {/* Clean Active View */}
         {viewMode === "plan" && (
           <div className="space-y-4">
-            <FlowBlueprintDiagram
-              stages={SPRINT_FLOW_STAGES}
-              steps={steps}
-              activeStageNumber={stageFilter}
-              activeRoleId={activeStep.roleId}
-              studentRoleId={studentStep.roleId}
-              onSelectStage={(stNum) => {
-                setStageFilter(stNum);
-                const first = steps.find((s) => s.stageNumber === stNum);
-                if (first) setSelectedRoleId(first.roleId);
-              }}
-              onSelectRole={(roleId) => {
-                setSelectedRoleId(roleId as RoleId);
-                const target = steps.find((s) => s.roleId === roleId);
-                if (target) setStageFilter(target.stageNumber);
-              }}
-            />
-
-            <Card className="p-4 sm:p-5 space-y-2.5">
+            {/* Visual 5-Stage 14-Role Interactive Squad Map */}
+            <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Mark color={activeStep.roleDef.color}>
-                  {activeProductGuide.name} · {activeStep.roleDef.name}
-                </Mark>
-                <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
-                  Step {activeStep.stepNumber}/14
+                <div>
+                  <h2 className="headline text-sm sm:text-base text-[var(--ink)]">
+                    Visual SDLC Architecture Blueprint · 14-Role Team Squad
+                  </h2>
+                  <p className="text-[11.5px] text-[var(--ink-2)]">
+                    Click any seat in the 5 sprint stages below to inspect what they build and who they hand off to.
+                  </p>
+                </div>
+                <span className="font-mono text-[10.5px] font-bold text-[var(--accent)]">
+                  Your Seat: {studentStep.roleDef.name} (#{studentStep.stepNumber}/14)
                 </span>
               </div>
-              <p className="text-xs sm:text-sm font-bold text-[var(--ink)]">
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {SPRINT_FLOW_STAGES.map((stage) => {
+                  const stageSteps = steps.filter((s) => s.stageNumber === stage.stageNumber);
+                  const isStageActive = stageFilter === stage.stageNumber;
+                  return (
+                    <div
+                      key={stage.stageNumber}
+                      className={`rounded-[10px] border p-2.5 space-y-2 transition-colors ${
+                        isStageActive
+                          ? "border-[var(--accent)] bg-[var(--accent-soft)]/50"
+                          : "border-[var(--line-mid)] bg-[var(--paper-2)]/70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
+                          {stage.stageNumber}. {stage.shortLabel}
+                        </span>
+                        <span className="font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
+                          {stageSteps.length} roles
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {stageSteps.map((st) => {
+                          const isSelectedSeat = activeStep.roleId === st.roleId;
+                          const isStudentSeat = studentStep.roleId === st.roleId;
+                          return (
+                            <button
+                              key={st.roleId}
+                              type="button"
+                              onClick={() => {
+                                setSelectedRoleId(st.roleId);
+                                setStageFilter(st.stageNumber);
+                              }}
+                              className={`w-full text-left rounded-lg border px-2.5 py-2 transition-all cursor-pointer ${
+                                isSelectedSeat
+                                  ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-xs"
+                                  : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]/60"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="font-mono text-[10px] font-black opacity-80">
+                                  #{st.stepNumber}
+                                </span>
+                                {isStudentSeat && (
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-black ${
+                                      isSelectedSeat
+                                        ? "bg-white/20 text-white"
+                                        : "bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7]"
+                                    }`}
+                                  >
+                                    YOU
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs font-extrabold leading-tight mt-0.5 truncate">
+                                {st.roleDef.name}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Selected Role Handoff & Deliverable Detail Card */}
+            <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Mark color={activeStep.roleDef.color}>
+                    {activeProductGuide.name} · {activeStep.roleDef.name}
+                  </Mark>
+                  <span className="font-mono text-[11px] font-bold text-[var(--ink-3)]">
+                    Seat {activeStep.stepNumber}/14 · Primary Tool: {activeStep.toolLabel}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  disabled={savingRole}
+                  onClick={() => void handleCommitRoleToWorkspace(activeStep.roleId)}
+                  className="!h-8 !px-3 text-xs font-extrabold"
+                >
+                  Work as {activeStep.roleDef.name} &rarr;
+                </Button>
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-relaxed">
                 {activeStep.producesArtifact}
               </p>
-              <p className="text-xs text-[var(--ink-2)]">
-                <strong>Receives:</strong> {activeStep.receivesFrom} &rarr;{" "}
-                <strong>Hands off to:</strong> {activeStep.handsOffTo}
-              </p>
-            </Card>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs">
+                  <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] mb-1">
+                    Receives Input From
+                  </span>
+                  <span className="font-semibold text-[var(--ink)]">{activeStep.receivesFrom}</span>
+                </div>
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs">
+                  <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--accent)] mb-1">
+                    Hands Off Deliverable To
+                  </span>
+                  <span className="font-semibold text-[var(--ink)]">{activeStep.handsOffTo}</span>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

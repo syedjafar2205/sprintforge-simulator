@@ -42,25 +42,30 @@ const PILLARS: Array<{
     icon: Code2,
     items: [
       {
-        title: "125 Real Company Projects",
-        subtitle: "VS Code-style workspace with daily tickets, unit tests & live preview",
-        href: "/workspace",
-        tag: "Popular",
-      },
-      {
         title: "Coding Arena (360 Problems)",
-        subtitle: "Must-Do 75, Easy/Medium/Hard lists & timed company OA simulator",
+        subtitle: "Must-Do 75, Easy/Medium/Hard lists & 12 Skill Assessments",
         href: "/challenges",
       },
       {
-        title: "8 Real Company Tools",
-        subtitle: "API Sandbox, SQL Lab, Sprint Board, PR Gate, Git Merge & Bug Monitor",
-        href: "/tools",
+        title: "Real-Time Projects (125)",
+        subtitle: "Pick any core or AI project, join your squad & ship daily",
+        href: "/workspace?tab=roadmap",
+        tag: "Popular",
       },
       {
-        title: "14-Role Team Workflow",
-        subtitle: "See how PM, Frontend, Backend, QA & DevOps ship features together",
+        title: "My Team (14-Role Squad)",
+        subtitle: "Pick your engineering role and see exact team handoffs & SDLC/ADLC",
         href: "/flow",
+      },
+      {
+        title: "My Work (Live IDE)",
+        subtitle: "VS Code-style workspace with daily tickets, unit tests & live preview",
+        href: "/workspace",
+      },
+      {
+        title: "Work Tools (7 Sandboxes)",
+        subtitle: "API Sandbox, DB Studio, Sprint Board, PR Gate, UI Spec & Bug Monitor",
+        href: "/tools",
       },
     ],
   },

@@ -47,7 +47,7 @@ const PILLARS: Array<{
         href: "/challenges",
       },
       {
-        title: "Real-Time Projects (125)",
+        title: "My Projects (125)",
         subtitle: "Pick any core or AI project, join your squad & ship daily",
         href: "/workspace?tab=roadmap",
         tag: "Popular",

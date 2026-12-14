@@ -779,7 +779,7 @@ export function CodingArena({
       >
         <div
           data-tour="ch-filters"
-          className="flex flex-col md:flex-row md:items-center justify-between gap-2.5"
+          className="flex flex-col md:flex-row md:items-center gap-2.5"
         >
           <div data-tour="ch-langs" className="shrink-0">
             <LanguageIconBar
@@ -804,7 +804,7 @@ export function CodingArena({
             />
           </div>
 
-          <div className="relative w-full md:max-w-sm min-w-0">
+          <div className="relative flex-1 min-w-0">
             <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"

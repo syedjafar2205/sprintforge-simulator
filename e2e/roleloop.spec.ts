@@ -319,7 +319,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("Get Hired");
-  await expect(page.locator("aside")).toContainText("Real-Time Projects");
+  await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");
   await expect(page.locator("aside")).toContainText("My Work");
   await expect(page.locator("aside")).toContainText("Work Tools");
@@ -333,17 +333,17 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).not.toContainText("IT MNC roles");
   await expect(page.locator("body")).not.toContainText("browser-executed");
 
-  // Pro user opens Real-Time Projects from sidebar & returns to My Work cleanly
+  // Pro user opens My Projects from sidebar & returns to My Work cleanly
   await page.goto("/workspace");
-  await page.locator("aside").getByRole("link", { name: /Real-Time Projects/i }).click();
+  await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await expect(page.locator("body")).toContainText("Real-Time Projects");
+  await expect(page.locator("body")).toContainText("My Projects");
   await page.getByRole("button", { name: /^Open Project #2$/i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 2 · ");
 
   // Verify Pro user can browse all 25 Zero-Cost AI Live Labs via category pills & open in My Work
-  await page.locator("aside").getByRole("link", { name: /Real-Time Projects/i }).click();
+  await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("tablist", { name: "Filter projects by category" }).getByRole("tab", { name: /AI Live Labs/i }).click();
   await expect(page.locator("body")).toContainText("AI Live #1: Hybrid RAG Search");
@@ -356,14 +356,14 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).toContainText("Simple Task");
   await expect(page.locator("body")).toContainText("Task Explanation");
 
-  // Sidebar links navigate cleanly between Real-Time Projects and My Work + Switch Project 1 back
-  await page.locator("aside").getByRole("link", { name: /Real-Time Projects/i }).click();
+  // Sidebar links navigate cleanly between My Projects and My Work + Switch Project 1 back
+  await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("tablist", { name: "Filter projects by category" }).getByRole("tab", { name: /All Projects/i }).click();
   await page.getByRole("button", { name: /^Open Project #1$/i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 1 · ");
-  await page.locator("aside").getByRole("link", { name: /Real-Time Projects/i }).click();
+  await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.locator("aside").getByRole("link", { name: /^My Work$/i }).click();
   await expect(page.locator("body")).toContainText("Simple Task");
@@ -439,14 +439,11 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.goto("/flow");
   const flowTabs = page.getByRole("tablist", { name: /Switch workflow view/i });
   await expect(flowTabs.getByRole("tab")).toHaveCount(4);
-  await expect(page.getByLabel("Change project")).toBeVisible();
-  await expect(page.getByLabel("Change role")).toBeVisible();
   await expect(page.locator("body")).toContainText("Visual SDLC Architecture Blueprint");
   await flowTabs.getByRole("tab", { name: "Design" }).click();
   await expect(page.locator("body")).toContainText("Design & Data Flow");
   await flowTabs.getByRole("tab", { name: "Roles" }).click();
-  await page.getByLabel("Change role").selectOption("backend");
-  await expect(page.locator("body")).toContainText("Backend Developer");
+  await expect(page.locator("body")).toContainText("Frontend Developer");
   await flowTabs.getByRole("tab", { name: "SDLC vs ADLC" }).click();
   await expect(page.locator("body")).toContainText("SDLC vs ADLC — Deterministic Software vs. Autonomous AI Agents");
   await flowTabs.getByRole("tab", { name: "Plan" }).click();
@@ -516,7 +513,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Replay step/i })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Pause stage/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Hover or tap any server");
-  for (const trackLabel of [/^HTML\/CSS \(/i, /^Backend \(/i, /^JS\/React \(/i, /^Git \(/i, /^QA & Sec \(/i, /^DevOps \(/i, /^ML \(/i, /^LLMs \(/i]) {
+  for (const trackLabel of [/^HTML\/CSS \(/i, /^Backend \(/i, /^JS\/React \(/i, /^Git \(/i, /^QA & Sec \(/i, /^DevOps \(/i, /^Data Eng \(/i, /^Cloud \(/i, /^CyberSec \(/i]) {
     await trackTabs.getByRole("tab", { name: trackLabel }).click();
     await expect(page.locator(".pipe-node").first()).toBeVisible();
   }
@@ -678,10 +675,10 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await helpDialogMobile.getByRole("button", { name: /Close Help Guide/i }).click();
 
   await page.getByRole("button", { name: /Open navigation/i }).click();
-  await page.locator("aside").last().getByRole("link", { name: /Real-Time Projects/i }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).last().getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /Open navigation/i }).click();
-  await page.locator("aside").last().getByRole("link", { name: /^My Work$/i }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).last().getByRole("link", { name: /^My Work$/i }).click();
   await expect(page.locator("body")).toContainText("Simple Task");
 
   // Drag Ask Help to TOP of desktop viewport -> strictly opens BELOW without overlapping trigger or leaving viewport
@@ -812,7 +809,7 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("Get Hired");
-  await expect(page.locator("aside")).toContainText("Real-Time Projects");
+  await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");
   await expect(page.locator("aside")).toContainText("My Work");
   await expect(page.locator("aside")).toContainText("Work Tools");
@@ -893,13 +890,14 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /2\. Repeat Buyers Detection/i }).click();
   await expect(page.locator("body")).toContainText(/RoleLoop Pro/i);
 
-  // Dedicated AI & Agentic AI Academy (/ai-academy): 82 visual lessons across 5 categories, 25 interactive labs, 25 AI projects & mobile check
+  // Dedicated AI & Agentic AI Academy (/ai-academy): 114 visual lessons across 7 icon categories + Explore Topics, 25 interactive labs, 25 AI projects & mobile check
   await page.goto("/ai-academy");
   await expect(page).toHaveURL(/\/ai-academy/);
   await expect(page.getByRole("heading", { name: /AI & Agentic AI Academy/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Visual Lessons \(82\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visual Lessons \(114\)$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Interactive AI Labs \(25\)$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /^AI Real Projects \(25\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();
   await expect(page.locator("body")).toContainText("What Is AI vs Normal Code?");
   await expect(page.getByRole("button", { name: /^3D$/i })).toBeVisible();
   for (const vp of [
@@ -913,7 +911,7 @@ test("Student email OTP verification registration and password-only login work e
     expect(aiOverflow).toBe(false);
   }
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByLabel(/1\. Choose AI Level/i).selectOption("1");
+  await page.getByRole("tablist", { name: "AI Academy Categories" }).getByRole("tab", { name: /ML Pipelines/i }).click();
   await expect(page.locator("body")).toContainText(/Unlock Full AI & Agentic Track/i);
   await page.getByRole("button", { name: /^Interactive AI Labs \(25\)$/i }).click();
   await expect(page.locator("body")).toContainText("Hybrid RAG & Grounded Citations");

@@ -799,224 +799,258 @@ function StrictRoleDailyWorkspaceContent() {
         <div key={viewTab} className="rl-tab-enter">
         {viewTab === "roadmap" ? (
           <div className="space-y-4">
-            {/* Step 1 of 3 Connected Journey Header + Search & Category Pills */}
-            <div className="sticky top-[48px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1.5 pb-1.5 bg-[var(--paper)]">
-              <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm p-3.5 sm:p-4 space-y-3 shadow-[var(--sh-sm)]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="headline text-lg sm:text-xl leading-tight text-[var(--ink)]">
-                        Real-Time Projects
-                      </h1>
-                      <span className="inline-flex items-center rounded-md bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--accent)]">
-                        Step 1 of 3 · Pick Project
-                      </span>
-                    </div>
-                    <p className="text-[11.5px] sm:text-xs text-[var(--ink-2)] mt-0.5">
-                      Choose a real engineering project → pick your squad role in <Link href="/flow" className="font-bold text-[var(--accent)] underline">My Team</Link> → ship daily in <button type="button" onClick={() => setViewTab("daily")} className="font-bold text-[var(--accent)] underline cursor-pointer">My Work</button>.
-                    </p>
-                  </div>
-                  <div className="relative w-full sm:w-64 min-w-0">
-                    <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="search"
-                      value={projectSearch}
-                      onChange={(e) => setProjectSearch(e.target.value)}
-                      aria-label="Search 125 projects"
-                      placeholder="Search project #, domain, or stack..."
-                      className="rl-input !pl-8 !py-1.5 !h-8 text-xs bg-[var(--paper-2)] w-full"
-                    />
-                  </div>
-                </div>
-
-                {/* Clean Horizontal Category Filter Pills */}
-                <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[var(--line-soft)]">
-                  <div
-                    role="tablist"
-                    aria-label="Filter projects by category"
-                    className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 max-w-full"
-                  >
-                    {(
-                      [
-                        { id: "all", label: "All Projects (125)" },
-                        { id: "Easy", label: "Starter · Easy" },
-                        { id: "Intermediate", label: "Intermediate" },
-                        { id: "Advanced", label: "Scale & Security" },
-                        { id: "Production", label: "Production SRE" },
-                        { id: "AI & 2026", label: "AI & 2026" },
-                        { id: "AI Live", label: "AI Live Labs (25)" },
-                      ] as const
-                    ).map((cat) => {
-                      const active = tierFilter === cat.id;
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => setTierFilter(cat.id)}
-                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
-                            active
-                              ? "bg-[var(--accent)] text-white shadow-xs"
-                              : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
-                          }`}
-                        >
-                          {cat.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)] shrink-0 tabular-nums">
-                    Showing {visibleRoadmapProjects.length} of {filteredRoadmap.length}
+            {/* Compact Top Search + Active Project Spotlight Bar */}
+            <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="headline text-lg sm:text-xl text-[var(--ink)]">
+                    My Projects
+                  </h1>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[var(--accent)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                    Active: #{progress.projectNumber} · {projectTrack.name.split(":")[0]}
                   </span>
                 </div>
+                <p className="text-xs text-[var(--ink-2)]">
+                  Pick a project → pick your squad seat in <Link href="/flow" className="font-bold text-[var(--accent)] underline">My Team</Link> → ship daily in <button type="button" onClick={() => setViewTab("daily")} className="font-bold text-[var(--accent)] underline cursor-pointer">My Work</button>.
+                </p>
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {visibleRoadmapProjects.map((item) => {
-                const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
-                const proRequiredForItem =
-                  !effectiveRoadmapPlan.canAccessAllProjects && item.projectNumber > 1;
-                const lockedItem = proRequiredForItem;
-                const isExpanded = expandedProjNum === item.projectNumber;
-                const diffPillClass =
-                  item.difficulty === "Easy"
-                    ? "bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7] border-[#12804a]/30"
-                    : item.difficulty === "Intermediate"
-                      ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/30"
-                      : "bg-[#b45309]/10 text-[#b45309] dark:text-[#fbbf24] border-[#b45309]/30";
-                return (
-                <div
-                  key={item.projectNumber}
-                  className={`rounded-[12px] border bg-[var(--surface)] p-4 flex flex-col justify-between gap-3 transition-all duration-150 ${
-                    item.status === "active"
-                      ? "border-2 border-[var(--accent)] shadow-[var(--sh-sm)] ring-1 ring-[var(--accent)]/15"
-                      : "border-[var(--line-mid)] hover:border-[var(--accent)]/60 hover:shadow-[var(--sh-sm)]"
-                  } ${lockedItem ? "opacity-85" : ""}`}
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-mono text-[11px] font-black text-[var(--ink-3)] tabular-nums">
-                          #{String(item.projectNumber).padStart(2, "0")}
-                        </span>
-                        <span className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-extrabold ${diffPillClass}`}>
-                          {item.difficulty}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[10px] font-extrabold text-[var(--ink-3)] shrink-0">
-                        {proRequiredForItem ? (
-                          <span className="inline-flex items-center gap-1 text-[#b91c1c]">
-                            <Lock className="h-3 w-3" /> Pro
-                          </span>
-                        ) : item.status === "active" ? (
-                          <span className="inline-flex items-center gap-1 text-[var(--accent)]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
-                            Active Sprint
-                          </span>
-                        ) : item.projectNumber === 1 ? (
-                          <span className="text-[#12804a] dark:text-[#6ee7b7]">Free Starter</span>
-                        ) : (
-                          "5-Day Sprint"
-                        )}
-                      </span>
-                    </div>
-
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--ink-3)] truncate">
-                        {item.domain}
-                      </p>
-                      <h3 className="text-[14px] font-extrabold leading-snug text-[var(--ink)]">
-                        {item.name}
-                      </h3>
-                    </div>
-
-                    <p className="text-xs text-[var(--ink-2)] leading-relaxed line-clamp-2">
-                      {item.featureScope}
-                    </p>
-
-                    {(item.techStack?.length ?? 0) > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {item.techStack!.slice(0, 3).map((tech) => (
-                          <span
-                            key={tech}
-                            className="rounded-md border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-mono font-bold text-[var(--ink-2)]"
-                          >
-                            {tech}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {isExpanded && (
-                      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-[11px] text-[var(--ink-2)] space-y-1">
-                        {item.coreLearning && (
-                          <p>
-                            <strong className="text-[var(--ink)]">You learn:</strong>{" "}
-                            {item.coreLearning.replace(/^(Foundation|Applied Feature|Scale & Security|Production SRE):\s*/i, "")}
-                          </p>
-                        )}
-                        {item.keyDeliverable && (
-                          <p>
-                            <strong className="text-[var(--ink)]">You ship:</strong> {item.keyDeliverable}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-2.5 border-t border-[var(--line-soft)] flex items-center justify-between gap-2 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedProjNum((prev) =>
-                          prev === item.projectNumber ? null : item.projectNumber
-                        )
-                      }
-                      className="font-mono font-bold text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
-                    >
-                      {isExpanded ? "Hide Details ↑" : "Sprint Details ↓"}
-                    </button>
-                    {proRequiredForItem ? (
-                      <Link
-                        href="/pricing?upgrade=pro"
-                        className="btn press !h-8 !px-3 text-[11px] font-extrabold bg-[var(--yellow)] text-[#111]"
-                      >
-                        Unlock Pro &rarr;
-                      </Link>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={item.status === "active" ? "primary" : "default"}
-                        disabled={busy}
-                        onClick={() => void handleSelectProject(item.projectNumber)}
-                        aria-label={`Open Project #${item.projectNumber}`}
-                        className="!h-8 !px-3 text-[11px] font-extrabold whitespace-nowrap"
-                      >
-                        {item.status === "active" ? "Continue Work →" : "Choose Project →"}
-                      </Button>
-                    )}
-                  </div>
+              <div className="flex items-center gap-2 w-full md:w-auto">
+                <div className="relative flex-1 md:w-72 min-w-0">
+                  <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={projectSearch}
+                    onChange={(e) => setProjectSearch(e.target.value)}
+                    aria-label="Search 125 projects"
+                    placeholder="Search project #, domain, or stack..."
+                    className="rl-input !pl-8 !py-1.5 !h-9 text-xs bg-[var(--paper-2)] w-full"
+                  />
                 </div>
-                );
-              })}
-            </div>
-
-            {!projectQuery && filteredRoadmap.length > 12 && (
-              <div className="flex justify-center pt-1">
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => setShowAllProjects((v) => !v)}
+                  variant="primary"
+                  onClick={() => setViewTab("daily")}
+                  className="!h-9 !px-3.5 text-xs font-extrabold whitespace-nowrap shrink-0"
                 >
-                  {showAllProjects
-                    ? "Show First 12 Projects"
-                    : `Show All ${filteredRoadmap.length} Projects (${filteredRoadmap.length - 12} more) →`}
+                  Continue #{progress.projectNumber} →
                 </Button>
               </div>
-            )}
+            </div>
+
+            {/* Modern Developer Platform Layout: Left Faceted Filter Rail + Clean Project Cards */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* Faceted Filter Rail (Sidebar on Desktop, Compact Pills on Mobile) */}
+              <aside className="lg:col-span-3 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2 lg:sticky lg:top-[64px]">
+                <div className="flex items-center justify-between px-2">
+                  <p className="text-xs font-extrabold text-[var(--ink)]">Tracks</p>
+                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] tabular-nums">
+                    {filteredRoadmap.length} shown
+                  </span>
+                </div>
+                <div
+                  role="tablist"
+                  aria-label="Filter projects by category"
+                  className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar pb-0.5 lg:pb-0"
+                >
+                  {(
+                    [
+                      { id: "all", label: "All Projects (125)", count: roadmap.length },
+                      { id: "Easy", label: "Starter · Easy", count: roadmap.filter((r) => r.difficulty === "Easy").length },
+                      { id: "Intermediate", label: "Intermediate", count: roadmap.filter((r) => r.difficulty === "Intermediate").length },
+                      { id: "Advanced", label: "Scale & Security", count: roadmap.filter((r) => r.difficulty === "Advanced").length },
+                      { id: "Production", label: "Production SRE", count: roadmap.filter((r) => r.difficulty === "Production").length },
+                      { id: "AI & 2026", label: "AI & 2026", count: roadmap.filter((r) => isAi2026Project(r)).length },
+                      { id: "AI Live", label: "AI Live Labs (25)", count: roadmap.filter((r) => r.projectNumber > 100).length },
+                    ] as const
+                  ).map((cat) => {
+                    const active = tierFilter === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setTierFilter(cat.id)}
+                        className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-xs font-semibold whitespace-nowrap transition-colors shrink-0 lg:w-full cursor-pointer ${
+                          active
+                            ? "bg-[var(--accent)]/12 text-[var(--accent)] font-extrabold"
+                            : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        <span className="truncate">{cat.label}</span>
+                        <span className="font-mono text-[10.5px] font-bold opacity-75 tabular-nums">
+                          {cat.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </aside>
+
+              {/* Developer-Centric Project Card Grid (2 Columns on Desktop for Spacious Scannability) */}
+              <div className="lg:col-span-9 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {visibleRoadmapProjects.map((item) => {
+                    const effectiveRoadmapPlan = data.planStatus ?? getUserPlanStatus(user);
+                    const proRequiredForItem =
+                      !effectiveRoadmapPlan.canAccessAllProjects && item.projectNumber > 1;
+                    const lockedItem = proRequiredForItem;
+                    const isExpanded = expandedProjNum === item.projectNumber;
+                    const isAiProj = item.projectNumber > 100 || isAi2026Project(item);
+                    const accentBarClass =
+                      item.status === "active"
+                        ? "bg-[var(--accent)]"
+                        : isAiProj
+                          ? "bg-[#7C3AED]"
+                          : item.difficulty === "Easy"
+                            ? "bg-[#059669]"
+                            : item.difficulty === "Intermediate"
+                              ? "bg-[#2563EB]"
+                              : "bg-[#D97706]";
+                    const diffPillClass =
+                      item.difficulty === "Easy"
+                        ? "bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7] border-[#12804a]/25"
+                        : item.difficulty === "Intermediate"
+                          ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/25"
+                          : "bg-[#b45309]/10 text-[#b45309] dark:text-[#fbbf24] border-[#b45309]/25";
+                    return (
+                    <div
+                      key={item.projectNumber}
+                      className={`group rounded-[12px] border bg-[var(--surface)] overflow-hidden flex flex-col justify-between transition-all duration-150 ${
+                        item.status === "active"
+                          ? "border-2 border-[var(--accent)] shadow-[var(--sh-sm)]"
+                          : "border-[var(--line-mid)] hover:border-[var(--accent)]/60 hover:-translate-y-0.5 hover:shadow-[var(--sh-sm)]"
+                      } ${lockedItem ? "opacity-85" : ""}`}
+                    >
+                      {/* Top Color-Coded Domain Accent Strip */}
+                      <div className={`h-1 w-full ${accentBarClass}`} />
+
+                      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--ink)] tabular-nums">
+                                #{String(item.projectNumber).padStart(2, "0")}
+                              </span>
+                              <span className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-extrabold ${diffPillClass}`}>
+                                {item.difficulty}
+                              </span>
+                              <span className="text-[10px] font-mono font-bold text-[var(--ink-3)] truncate">
+                                · {item.domain}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[10px] font-extrabold shrink-0">
+                              {proRequiredForItem ? (
+                                <span className="inline-flex items-center gap-1 text-[#b91c1c]">
+                                  <Lock className="h-3 w-3" /> Pro
+                                </span>
+                              ) : item.status === "active" ? (
+                                <span className="inline-flex items-center gap-1 text-[var(--accent)]">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                                  Active
+                                </span>
+                              ) : item.projectNumber === 1 ? (
+                                <span className="text-[#12804a] dark:text-[#6ee7b7]">Free</span>
+                              ) : (
+                                <span className="text-[var(--ink-3)]">5 Days</span>
+                              )}
+                            </span>
+                          </div>
+
+                          <h3 className="text-[14.5px] font-extrabold leading-snug text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                            {item.name}
+                          </h3>
+
+                          <p className="text-xs text-[var(--ink-2)] leading-relaxed line-clamp-2">
+                            {item.featureScope}
+                          </p>
+
+                          {(item.techStack?.length ?? 0) > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {item.techStack!.slice(0, 4).map((tech) => (
+                                <span
+                                  key={tech}
+                                  className="rounded-md border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-mono font-bold text-[var(--ink-2)]"
+                                >
+                                  {tech}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {isExpanded && (
+                            <div className="rounded-[8px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-[11px] text-[var(--ink-2)] space-y-1">
+                              {item.coreLearning && (
+                                <p>
+                                  <strong className="text-[var(--ink)]">You learn:</strong>{" "}
+                                  {item.coreLearning.replace(/^(Foundation|Applied Feature|Scale & Security|Production SRE):\s*/i, "")}
+                                </p>
+                              )}
+                              {item.keyDeliverable && (
+                                <p>
+                                  <strong className="text-[var(--ink)]">You ship:</strong> {item.keyDeliverable}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-2.5 border-t border-[var(--line-soft)] flex items-center justify-between gap-2 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedProjNum((prev) =>
+                                prev === item.projectNumber ? null : item.projectNumber
+                              )
+                            }
+                            className="font-mono font-bold text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
+                          >
+                            {isExpanded ? "Hide Blueprint ↑" : "View Blueprint ↓"}
+                          </button>
+                          {proRequiredForItem ? (
+                            <Link
+                              href="/pricing?upgrade=pro"
+                              className="btn press !h-8 !px-3 text-[11px] font-extrabold bg-[var(--yellow)] text-[#111]"
+                            >
+                              Unlock Pro &rarr;
+                            </Link>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={item.status === "active" ? "primary" : "default"}
+                              disabled={busy}
+                              onClick={() => void handleSelectProject(item.projectNumber)}
+                              aria-label={`Open Project #${item.projectNumber}`}
+                              className="!h-8 !px-3.5 text-[11px] font-extrabold whitespace-nowrap"
+                            >
+                              {item.status === "active" ? "Continue Work →" : "Start Sprint →"}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    );
+                  })}
+                </div>
+
+                {!projectQuery && filteredRoadmap.length > 12 && (
+                  <div className="flex justify-center pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setShowAllProjects((v) => !v)}
+                    >
+                      {showAllProjects
+                        ? "Show First 12 Projects"
+                        : `Show All ${filteredRoadmap.length} Projects (${filteredRoadmap.length - 12} more) →`}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         ) : needsProjectSelection ? (() => {
           const effectivePlan = data.planStatus ?? getUserPlanStatus(user);

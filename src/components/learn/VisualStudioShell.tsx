@@ -819,7 +819,7 @@ export function VisualStudioShell({
               aria-label="Select tech track"
               className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
             >
-              {VISUAL_TRACK_CATALOG.map((meta) => {
+              {VISUAL_TRACK_CATALOG.filter((m) => m.id !== "ml" && m.id !== "llm").map((meta) => {
                 const Icon = TRACK_ICONS[meta.id];
                 const isActive = meta.id === trackId;
                 const isLocked = !fullHubAllowed && meta.id !== "sql";

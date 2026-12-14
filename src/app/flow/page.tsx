@@ -194,7 +194,7 @@ export default function SprintDeliveryFlowPage() {
                   href="/workspace?tab=roadmap"
                   className="rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] no-underline"
                 >
-                  1. Real-Time Projects
+                  1. My Projects
                 </Link>
                 <span className="text-[var(--ink-3)]">&rarr;</span>
                 <span className="rounded-md bg-[var(--accent)] text-white px-2 py-0.5 font-extrabold">
@@ -246,74 +246,16 @@ export default function SprintDeliveryFlowPage() {
               })}
             </div>
           </div>
-
-          {/* Compact Project + Role Selectors + Direct Start Work CTA */}
-          <div
-            data-tour="flow-content"
-            className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end pt-2 border-t border-[var(--line-soft)]"
-          >
-            <label className="md:col-span-5 space-y-1 text-xs font-extrabold text-[var(--ink)]">
-              <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block">
-                Active Project
-              </span>
-              <select
-                aria-label="Change project"
-                value={activeProductGuide.id}
-                onChange={(e) => setPreviewProductId(e.target.value)}
-                className="h-9 w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
-              >
-                {PRODUCT_CATALOG_GUIDES.map((p, idx) => (
-                  <option key={p.id} value={p.id}>
-                    {idx + 1}. {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="md:col-span-4 space-y-1 text-xs font-extrabold text-[var(--ink)]">
-              <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block">
-                Your Squad Role (14 Seats)
-              </span>
-              <select
-                aria-label="Change role"
-                value={activeStep.roleId}
-                onChange={(e) => {
-                  const nextRole = e.target.value as RoleId;
-                  setSelectedRoleId(nextRole);
-                  const found = steps.find((s) => s.roleId === nextRole);
-                  if (found) setStageFilter(found.stageNumber);
-                }}
-                className="h-9 w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
-              >
-                {steps.map((step) => (
-                  <option key={step.roleId} value={step.roleId}>
-                    {step.stepNumber}/14 · {step.roleDef.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="md:col-span-3 flex items-center justify-end">
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                disabled={savingRole}
-                onClick={() => void handleCommitRoleToWorkspace(activeStep.roleId)}
-                className="!h-9 w-full justify-center text-xs font-extrabold"
-              >
-                <span>{savingRole ? "Opening My Work..." : "Select Role & Go to My Work"}</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-              </Button>
-            </div>
-          </div>
         </div>
 
         {/* Clean Active View */}
         {viewMode === "plan" && (
           <div className="space-y-4">
             {/* Visual 5-Stage 14-Role Interactive Squad Map */}
-            <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3">
+            <div
+              data-tour="flow-content"
+              className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="headline text-sm sm:text-base text-[var(--ink)]">

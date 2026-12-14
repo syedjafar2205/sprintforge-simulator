@@ -92,13 +92,14 @@ describe("RoleLoop 5-Fix Suite Verification", () => {
     expect(wsSrc).not.toContain("Ask Senior Teammate");
   });
 
-  it("4. Simplifies Team Workflow to top view switcher buttons and Project/Role dropdowns below", () => {
+  it("4. Simplifies My Team to top view switcher buttons and interactive 14-role squad seats without duplicate dropdowns", () => {
     const flowSrc = readSrc("src/app/flow/page.tsx");
     expect(flowSrc).toContain("Plan");
     expect(flowSrc).toContain("Design");
     expect(flowSrc).toContain("Roles");
-    expect(flowSrc).toContain('aria-label="Change project"');
-    expect(flowSrc).toContain('aria-label="Change role"');
+    expect(flowSrc).toContain("SDLC vs ADLC");
+    expect(flowSrc).toContain("14-Role Team Squad");
+    expect(flowSrc).not.toContain('aria-label="Change project"');
   });
 
   it("5. Defaults Company Tools to Full Screen, removes third-party names, and wires Git rebase/cherry-pick", () => {

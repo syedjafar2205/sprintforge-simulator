@@ -6,9 +6,12 @@ import type {
   VisualModule,
 } from "./visual-syllabus/types";
 import { AI_ACADEMY_LESSONS, AI_ACADEMY_MODULES } from "./ai-academy-curriculum";
+import { APPLIED_JS_AI_TRACKS } from "./visual-syllabus/applied-js-ai";
 
 export type AiAtlasCategoryId =
   | "basics"
+  | "ml"
+  | "llm"
   | "agents_mcp"
   | "advanced_multimodal"
   | "aiops_mlops"
@@ -3604,6 +3607,18 @@ export const AI_ATLAS_CATEGORIES: AiAtlasCategorySpec[] = [
     modules: AI_ACADEMY_MODULES,
   },
   {
+    id: "ml",
+    shortLabel: "ML Pipelines",
+    title: "Machine Learning Pipelines",
+    modules: APPLIED_JS_AI_TRACKS.ml.modules,
+  },
+  {
+    id: "llm",
+    shortLabel: "LLMs & RAG",
+    title: "LLMs, Embeddings & RAG",
+    modules: APPLIED_JS_AI_TRACKS.llm.modules,
+  },
+  {
     id: "agents_mcp",
     shortLabel: "Agents & MCP",
     title: "Agents & Model Context Protocol (MCP)",
@@ -3611,7 +3626,7 @@ export const AI_ATLAS_CATEGORIES: AiAtlasCategorySpec[] = [
   },
   {
     id: "advanced_multimodal",
-    shortLabel: "Advanced AI & Multimodal",
+    shortLabel: "Advanced AI",
     title: "Advanced AI, Fast Inference & Multimodal",
     modules: ADVANCED_MULTIMODAL_MODULES,
   },
@@ -3623,7 +3638,7 @@ export const AI_ATLAS_CATEGORIES: AiAtlasCategorySpec[] = [
   },
   {
     id: "stories",
-    shortLabel: "Visual Stories",
+    shortLabel: "Stories",
     title: "RoleLoop Interactive Visual Stories",
     modules: VISUAL_STORIES_MODULES,
   },
@@ -3631,6 +3646,8 @@ export const AI_ATLAS_CATEGORIES: AiAtlasCategorySpec[] = [
 
 export const ALL_AI_ACADEMY_LESSONS: AppliedVisualLesson[] = [
   ...AI_ACADEMY_LESSONS,
+  ...APPLIED_JS_AI_TRACKS.ml.modules.flatMap((m) => m.lessons),
+  ...APPLIED_JS_AI_TRACKS.llm.modules.flatMap((m) => m.lessons),
   ...AGENTS_MCP_MODULES.flatMap((m) => m.lessons),
   ...ADVANCED_MULTIMODAL_MODULES.flatMap((m) => m.lessons),
   ...AIOPS_MLOPS_MODULES.flatMap((m) => m.lessons),

@@ -109,7 +109,7 @@ function SidebarNavLinks({
   const learnLinks = navItems.filter((item) => learnHrefs.has(item.href));
   const practiceOrder = [
     "Coding Arena",
-    "Real-Time Projects",
+    "My Projects",
     "My Team",
     "My Work",
     "Work Tools",
@@ -529,7 +529,7 @@ export function AppShell({
     },
     {
       href: "/workspace?tab=roadmap",
-      label: "Real-Time Projects",
+      label: "My Projects",
       icon: Map,
       color: "orange",
       section: "MY WORK & REPORTS",

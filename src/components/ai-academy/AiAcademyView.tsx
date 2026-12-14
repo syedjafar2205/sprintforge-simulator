@@ -6,6 +6,7 @@ import {
   Activity,
   BookOpen,
   Bot,
+  Brain,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -26,6 +27,7 @@ import {
 } from "../../domain/ai-atlas-tracks";
 import { AI_LIVE_LAB_SPECS } from "../../domain/ai-live-labs";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
+import { CourseDrawer } from "../learn/CourseDrawer";
 import { LiveSandboxDrawer, type SandboxLang } from "../learn/LiveSandboxDrawer";
 import { TopicMasteryQuiz } from "../learn/TopicMasteryQuiz";
 import { AppliedTechCanvasEngine } from "../learn/engines/AppliedTechCanvasEngine";
@@ -53,6 +55,8 @@ const CATEGORY_ICONS: Record<
   React.ComponentType<{ className?: string }>
 > = {
   basics: Sparkles,
+  ml: Brain,
+  llm: Bot,
   agents_mcp: Network,
   advanced_multimodal: Layers,
   aiops_mlops: Activity,
@@ -71,6 +75,7 @@ export function AiAcademyView({
     planLoaded
   );
   const [categoryId, setCategoryId] = useState<AiAtlasCategoryId>("basics");
+  const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
   const [moduleIdx, setModuleIdx] = useState(0);
   const [lessonIdx, setLessonIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
@@ -323,148 +328,166 @@ export function AiAcademyView({
         </div>
       </div>
 
-      {/* TAB 1: VISUAL LESSONS (5 Categories: Basics, Agents & MCP, Advanced & Multimodal, AIOps & MLOps, Visual Stories) */}
+      {/* TAB 1: VISUAL LESSONS — Exact Visual Learning Hub Top Icon Bar + Explore Topics (Zero Dropdowns) */}
       {tab === "lessons" && (
-        <div className="space-y-3.5">
-          {/* Sleek Horizontal AI Category Icon Pill Bar */}
+        <div className="space-y-3">
           <div
-            role="tablist"
-            aria-label="AI Academy Categories"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
-          >
-            {AI_ATLAS_CATEGORIES.map((cat) => {
-              const Icon = CATEGORY_ICONS[cat.id];
-              const isSelected = cat.id === categoryId;
-              const catLessonCount = cat.modules.reduce(
-                (sum, m) => sum + m.lessons.length,
-                0
-              );
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => handleSelectCategory(cat.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                    isSelected
-                      ? "border-[var(--ink)] bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
-                      : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{cat.shortLabel}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] tabular-nums ${
-                      isSelected
-                        ? "bg-white/20 text-white"
-                        : "bg-[var(--paper-2)] text-[var(--ink-3)]"
-                    }`}
-                  >
-                    {catLessonCount}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <Card
             data-tour="ai-selectors"
-            className="md:sticky md:top-[56px] z-30 p-3.5 sm:p-4 space-y-3 bg-[var(--paper-2)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
+            className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 shadow-[var(--sh-sm)] flex flex-col gap-2"
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="ai-module-select"
-                  className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
-                >
-                  1. Choose AI Level (Module)
-                </label>
-                <select
-                  id="ai-module-select"
-                  value={moduleIdx}
-                  onChange={(e) => handleSelectModule(Number(e.target.value))}
-                  className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
-                >
-                  {activeModules.map((mod, idx) => (
-                    <option key={`${categoryId}-${mod.moduleNumber}`} value={idx}>
-                      {mod.title}
-                    </option>
-                  ))}
-                </select>
+            {/* Row 1: Clickable AI Category Icon Pills + Explore Topics Button */}
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div
+                role="tablist"
+                aria-label="AI Academy Categories"
+                className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
+              >
+                {AI_ATLAS_CATEGORIES.map((cat) => {
+                  const Icon = CATEGORY_ICONS[cat.id];
+                  const isSelected = cat.id === categoryId;
+                  const isLockedCat = !effectivePro && cat.id !== "basics" && cat.id !== "stories";
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => handleSelectCategory(cat.id)}
+                      className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                        isSelected
+                          ? "bg-[var(--accent)] text-white shadow-sm"
+                          : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{cat.shortLabel}</span>
+                      {isLockedCat && <Lock className="h-2.5 w-2.5 opacity-75 shrink-0" />}
+                    </button>
+                  );
+                })}
               </div>
 
-              <div>
-                <label
-                  htmlFor="ai-lesson-select"
-                  className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
+              <div className="flex items-center gap-1.5 shrink-0 pl-1 border-l border-[var(--line-soft)]">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => setCourseDrawerOpen(true)}
+                  className="!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
                 >
-                  2. Choose Visual Topic
-                </label>
-                <select
-                  id="ai-lesson-select"
-                  value={lessonIdx}
-                  onChange={(e) => handleSelectLesson(Number(e.target.value))}
-                  className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
-                >
-                  {activeModule.lessons.map((les, idx) => {
-                    const done = masteredSet.has(les.id);
-                    const locked = !effectivePro && !isFreeAiLesson(les.id);
-                    return (
-                      <option key={les.id} value={idx}>
-                        {done ? "✓ " : locked ? "🔒 " : ""}
-                        {les.title}
-                      </option>
-                    );
-                  })}
-                </select>
+                  <Layers className="h-3.5 w-3.5 shrink-0" />
+                  <span>Explore Topics</span>
+                </Button>
               </div>
             </div>
 
-            {!lessonLocked && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line-soft)]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="inline-flex items-center rounded-md bg-[var(--surface)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0">
-                    {activeCategory.shortLabel} · M{activeModule.moduleNumber}
+            {/* Row 2: Crisp 1-Line Lesson Bar + 1. Lesson | 2. Quiz + Prev/Next */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)]">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0 tabular-nums">
+                  M{activeModule.moduleNumber} · {lessonIdx + 1}/{activeModule.lessons.length}
+                </span>
+                <span className="headline text-sm sm:text-base text-[var(--ink)] truncate">
+                  {activeLesson.title}
+                </span>
+                {masteredSet.has(activeLesson.id) && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Done
                   </span>
-                  <span className="text-xs font-extrabold text-[var(--ink)] truncate">
-                    {activeLesson.title}
-                  </span>
-                  {masteredSet.has(activeLesson.id) && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Done
-                    </span>
-                  )}
-                </div>
-
-                <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 text-[11px] font-bold shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setLessonPageMode("lesson")}
-                    className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
-                      lessonPageMode === "lesson"
-                        ? "bg-[var(--paper-2)] text-[var(--ink)] shadow-xs"
-                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    1. Lesson
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLessonPageMode("quiz")}
-                    className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
-                      lessonPageMode === "quiz"
-                        ? "bg-[var(--accent)] text-white shadow-xs"
-                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    2. Quiz
-                  </button>
-                </div>
+                )}
               </div>
-            )}
-          </Card>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!lessonLocked && (
+                  <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setLessonPageMode("lesson")}
+                      className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                        lessonPageMode === "lesson"
+                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                          : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      1. Lesson
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLessonPageMode("quiz")}
+                      className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                        lessonPageMode === "quiz"
+                          ? "bg-[var(--accent)] text-white shadow-xs"
+                          : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      2. Quiz
+                    </button>
+                  </div>
+                )}
+
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={moduleIdx === 0 && lessonIdx === 0}
+                  onClick={() => {
+                    if (lessonIdx > 0) {
+                      handleSelectLesson(lessonIdx - 1);
+                    } else if (moduleIdx > 0) {
+                      const prevMod = activeModules[moduleIdx - 1];
+                      setModuleIdx(moduleIdx - 1);
+                      setLessonIdx(Math.max(0, (prevMod?.lessons.length ?? 1) - 1));
+                      setStepIdx(0);
+                      setLessonPageMode("lesson");
+                    }
+                  }}
+                  aria-label="Prev AI Lesson"
+                  className="!h-8 !px-2 text-xs"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!nextLessonTitle}
+                  onClick={handleNextLesson}
+                  aria-label="Next AI Lesson"
+                  className="!h-8 !px-2 text-xs"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Explore Topics Drawer for Active AI Category */}
+          <CourseDrawer
+            open={courseDrawerOpen}
+            onClose={() => setCourseDrawerOpen(false)}
+            track={{
+              id: "llm",
+              name: activeCategory.title,
+              tagline: activeCategory.shortLabel,
+              color: "cyan",
+              modules: activeModules,
+            }}
+            activeModuleIdx={moduleIdx}
+            activeLessonIdx={lessonIdx}
+            completedIds={masteredTopicIds}
+            totalCompletedCount={masteredAiCount}
+            totalCatalogLessons={ALL_AI_ACADEMY_LESSONS.length}
+            lockedPro={!effectivePro && categoryId !== "basics" && categoryId !== "stories"}
+            onSelectLesson={(mIdx, lIdx) => {
+              setModuleIdx(mIdx);
+              setLessonIdx(lIdx);
+              setStepIdx(0);
+              setAutoplay(false);
+              setPaused(false);
+              setPlayCompleted(false);
+              setLessonPageMode("lesson");
+              setCourseDrawerOpen(false);
+            }}
+          />
 
           {lessonLocked ? (
             <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4">

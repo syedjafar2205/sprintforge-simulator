@@ -97,7 +97,7 @@ export const DATA_ENG_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
         makeDataLesson(
           "de-01-etl-vs-elt",
           1,
-          "ETL vs ELT Pipelines",
+          "What Is Data Engineering? (ETL vs ELT)",
           "python",
           `raw_orders = [
     {"id": "SF-101", "cents": 4990, "status": "paid"},

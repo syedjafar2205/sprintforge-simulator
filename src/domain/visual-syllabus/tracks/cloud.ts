@@ -97,7 +97,7 @@ export const CLOUD_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
         makeCloudLesson(
           "cl-01-vms-containers-serverless",
           1,
-          "VMs vs Containers vs Serverless",
+          "What Is Cloud Computing? (VMs, Containers & Serverless)",
           "yaml",
           `workloads = [
     {"name": "legacy-erp", "steady": True, "custom_kernel": True},

@@ -4,6 +4,7 @@ import React from "react";
 import type { AppliedDomainKind } from "../../../domain/visual-syllabus/types";
 
 export type IsoPrimitiveKind =
+  | "person"
   | "cylinder"
   | "blocks"
   | "aicube"
@@ -24,6 +25,7 @@ const STATE_PALETTES: Record<
   Record<IsoPrimitiveKind, IsoPalette>
 > = {
   active: {
+    person: { top: "#FDE68A", left: "#6366F1", right: "#4338CA", accent: "#1E1B4B", stroke: "#1E1B4B" },
     cylinder: { top: "#C7D2FE", left: "#818CF8", right: "#4F46E5", accent: "#312E81", stroke: "#1E1B4B" },
     blocks: { top: "#FDE68A", left: "#F59E0B", right: "#D97706", accent: "#78350F", stroke: "#1E293B" },
     aicube: { top: "#DDD6FE", left: "#A78BFA", right: "#7C3AED", accent: "#4C1D95", stroke: "#1E1B4B" },
@@ -32,6 +34,7 @@ const STATE_PALETTES: Record<
     screen: { top: "#E0E7FF", left: "#818CF8", right: "#4F46E5", accent: "#312E81", stroke: "#1E1B4B" },
   },
   done: {
+    person: { top: "#FDE68A", left: "#10B981", right: "#059669", accent: "#064E3B", stroke: "#0F172A" },
     cylinder: { top: "#A7F3D0", left: "#34D399", right: "#059669", accent: "#064E3B", stroke: "#0F172A" },
     blocks: { top: "#BAE6FD", left: "#38BDF8", right: "#0284C7", accent: "#0C4A6E", stroke: "#0F172A" },
     aicube: { top: "#C7D2FE", left: "#818CF8", right: "#4F46E5", accent: "#312E81", stroke: "#1E1B4B" },
@@ -40,6 +43,7 @@ const STATE_PALETTES: Record<
     screen: { top: "#A7F3D0", left: "#34D399", right: "#059669", accent: "#064E3B", stroke: "#0F172A" },
   },
   error: {
+    person: { top: "#FECDD3", left: "#FB7185", right: "#E11D48", accent: "#881337", stroke: "#4C0519" },
     cylinder: { top: "#FECDD3", left: "#FB7185", right: "#E11D48", accent: "#881337", stroke: "#4C0519" },
     blocks: { top: "#FECDD3", left: "#FB7185", right: "#E11D48", accent: "#881337", stroke: "#4C0519" },
     aicube: { top: "#FECDD3", left: "#FB7185", right: "#E11D48", accent: "#881337", stroke: "#4C0519" },
@@ -48,6 +52,7 @@ const STATE_PALETTES: Record<
     screen: { top: "#FECDD3", left: "#FB7185", right: "#E11D48", accent: "#881337", stroke: "#4C0519" },
   },
   idle: {
+    person: { top: "#FDE68A", left: "#818CF8", right: "#4F46E5", accent: "#1E1B4B", stroke: "#1E293B" },
     cylinder: { top: "#F1F5F9", left: "#CBD5E1", right: "#94A3B8", accent: "#475569", stroke: "#334155" },
     blocks: { top: "#FEF3C7", left: "#FCD34D", right: "#F59E0B", accent: "#92400E", stroke: "#334155" },
     aicube: { top: "#EDE9FE", left: "#C4B5FD", right: "#8B5CF6", accent: "#5B21B6", stroke: "#334155" },
@@ -64,6 +69,9 @@ export function resolveIsoPrimitive(
   domainKind: AppliedDomainKind
 ): IsoPrimitiveKind {
   const hay = `${id} ${label} ${sub}`.toLowerCase();
+  if (/(^|\b)(you|user|student|engineer|chef|customer|shopper|employee|human|analyst|dev|developer|reviewer|actor|caller|requester)(\b|$)/.test(hay)) {
+    return "person";
+  }
   if (/(db|sql|lake|warehouse|store|storage|redis|cache|vector|table|index|bucket|s3|bronze|silver|gold|delta|iceberg|memory)/.test(hay)) {
     return "cylinder";
   }
@@ -102,7 +110,25 @@ export function IsoVisualObject({
   return (
     <g transform={`translate(${cx}, ${cy})`}>
       {/* Soft Ground Contact Shadow */}
-      <ellipse cx="0" cy="27" rx="34" ry="11" fill="#0F172A" opacity="0.1" />
+      <ellipse cx="0" cy="27" rx={kind === "person" ? 18 : 34} ry={kind === "person" ? 7 : 11} fill="#0F172A" opacity="0.1" />
+
+      {kind === "person" && (
+        <g>
+          {/* Legs */}
+          <rect x="-7" y="9" width="5.5" height="16" rx="2.5" fill="#1E293B" stroke={p.stroke} strokeWidth="1.2" />
+          <rect x="1.5" y="9" width="5.5" height="16" rx="2.5" fill="#1E293B" stroke={p.stroke} strokeWidth="1.2" />
+          {/* Torso / Jacket */}
+          <rect x="-11" y="-8" width="22" height="20" rx="7" fill={p.left} stroke={p.stroke} strokeWidth="1.6" />
+          <path d="M 0 -8 L 0 12" stroke={p.right} strokeWidth="1.4" opacity="0.7" />
+          {/* Head */}
+          <circle cx="0" cy="-18" r="9" fill={p.top} stroke={p.stroke} strokeWidth="1.6" />
+          {/* Hair cap */}
+          <path d="M -8.5 -20 A 8.8 8.8 0 0 1 8.5 -20 Q 0 -24 -8.5 -20 Z" fill="#1E293B" />
+          {/* Eyes */}
+          <circle cx="-3" cy="-17.5" r="1.1" fill="#1E293B" />
+          <circle cx="3" cy="-17.5" r="1.1" fill="#1E293B" />
+        </g>
+      )}
 
       {kind === "cylinder" && (
         <g>

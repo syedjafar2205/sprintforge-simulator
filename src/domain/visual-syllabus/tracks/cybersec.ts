@@ -97,7 +97,7 @@ export const CYBERSEC_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
         makeCyberLesson(
           "cy-01-symmetric-asymmetric-crypto",
           1,
-          "Symmetric vs Asymmetric Encryption",
+          "What Is Cybersecurity? (Encryption & Trust)",
           "python",
           `import hashlib
 # Demonstrate hybrid concept: fast symmetric XOR toy + nonce uniqueness

@@ -2,24 +2,73 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Briefcase, CheckCircle2, ChevronDown, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  Award,
+  BookOpen,
+  Briefcase,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Eye,
+  FileText,
+  Mic,
+  Pause,
+  Play,
+  RotateCcw,
+  Search,
+  Sparkles,
+} from "lucide-react";
 import {
   FRESHER_INTERVIEW_QUESTIONS,
   INTERVIEW_ROUNDS,
   type InterviewRoundId,
   type TechnicalCategory,
 } from "../../domain/fresher-interviews";
-import { Button, Card, Label, Mark } from "../roleloop/ui";
+import { Button } from "../roleloop/ui";
 import { ResumeSkillMatcher } from "./ResumeSkillMatcher";
 
 const PRACTICED_KEY = "roleloop_fresher_interviews_practiced_v1";
 const TECH_CATS: TechnicalCategory[] = ["All", "Java", "Python", "SQL", "JS/React", "Core CS"];
 
+const STOP_WORDS = new Set([
+  "this", "that", "with", "from", "have", "your", "they", "them", "when", "what",
+  "where", "which", "their", "about", "there", "would", "could", "should", "into",
+  "more", "than", "then", "also", "only", "very", "just", "like", "make", "used",
+  "using", "each", "both", "such", "does", "will", "been", "were", "some", "most",
+]);
+
+function extractKeyConcepts(modelAnswer: string, interviewerTests: string): string[] {
+  const tokens = `${modelAnswer} ${interviewerTests}`
+    .toLowerCase()
+    .replace(/[^a-z0-9+#./\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
+  const unique: string[] = [];
+  for (const t of tokens) {
+    if (!unique.includes(t)) unique.push(t);
+    if (unique.length >= 8) break;
+  }
+  return unique;
+}
+
+function formatTimer(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
 export function FresherInterviewHub() {
+  const [studioMode, setStudioMode] = useState<"mock" | "bank" | "resume">("mock");
   const [activeRound, setActiveRound] = useState<InterviewRoundId>("aptitude");
   const [techCategory, setTechCategory] = useState<TechnicalCategory>("All");
   const [searchQuery, setSearchQuery] = useState("");
-  const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [draftAnswer, setDraftAnswer] = useState("");
+  const [evaluated, setEvaluated] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState(120);
+  const [timerRunning, setTimerRunning] = useState(false);
   const [practicedIds, setPracticedIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -29,14 +78,32 @@ export function FresherInterviewHub() {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setPracticedIds(parsed);
       }
+      if (typeof window !== "undefined" && window.location.hash === "#resume-matcher") {
+        setStudioMode("resume");
+      }
     } catch {
       // ignore storage errors
     }
   }, []);
 
-  function togglePracticed(id: string) {
+  useEffect(() => {
+    if (!timerRunning || timerSeconds <= 0) return;
+    const t = window.setInterval(() => {
+      setTimerSeconds((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [timerRunning, timerSeconds]);
+
+  function markPracticed(id: string) {
     setPracticedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
       try {
         localStorage.setItem(PRACTICED_KEY, JSON.stringify(next));
       } catch {
@@ -44,6 +111,13 @@ export function FresherInterviewHub() {
       }
       return next;
     });
+  }
+
+  function resetQuestionState() {
+    setDraftAnswer("");
+    setEvaluated(false);
+    setTimerRunning(false);
+    setTimerSeconds(120);
   }
 
   const activeRoundMeta =
@@ -66,203 +140,454 @@ export function FresherInterviewHub() {
     });
   }, [activeRound, techCategory, searchQuery]);
 
+  const safeIdx = Math.max(0, Math.min(currentIdx, Math.max(0, filteredQuestions.length - 1)));
+  const activeQuestion = filteredQuestions[safeIdx] ?? null;
+
+  const rubric = useMemo(() => {
+    if (!activeQuestion) return null;
+    const concepts = extractKeyConcepts(activeQuestion.modelAnswer, activeQuestion.interviewerTests);
+    const low = draftAnswer.toLowerCase();
+    const matched = concepts.filter((c) => low.includes(c));
+    const missed = concepts.filter((c) => !low.includes(c));
+    const wordCount = draftAnswer.trim() ? draftAnswer.trim().split(/\s+/).length : 0;
+    const lengthBonus = Math.min(25, Math.round((wordCount / 30) * 25));
+    const conceptScore =
+      concepts.length > 0 ? Math.round((matched.length / concepts.length) * 75) : 50;
+    const score = wordCount === 0 ? 0 : Math.min(100, conceptScore + lengthBonus);
+    return { score, matched, missed, wordCount };
+  }, [activeQuestion, draftAnswer]);
+
   const practicedCount = practicedIds.length;
   const totalCount = FRESHER_INTERVIEW_QUESTIONS.length;
+  const progressPct = Math.round((practicedCount / Math.max(1, totalCount)) * 100);
 
   return (
     <div className="space-y-4">
-      {/* Clean Minimal Header */}
-      <Card className="p-4 sm:p-5 bg-[var(--surface)] border-l-[6px] border-l-[var(--accent)] shadow-[var(--sh-sm)] space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Mark color="surface">Fresher Placement Prep</Mark>
-            <Mark color="surface">
-              {practicedCount} / {totalCount} Practiced
-            </Mark>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/qualifier" className="btn press !h-8 text-xs">
-              Timed Aptitude Mocks →
-            </Link>
-            <Link href="/challenges" className="btn press !h-8 text-xs">
-              Coding Arena →
-            </Link>
-          </div>
-        </div>
-        <h1 className="headline text-2xl sm:text-3xl flex items-center gap-2">
-          <Briefcase className="h-5 w-5 text-[var(--accent)] shrink-0" />
-          Real-Time Fresher Interview Questions (4 Rounds)
-        </h1>
-        <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-3xl leading-relaxed">
-          Practice the exact 4 hiring rounds companies ask freshers: <strong>Aptitude</strong>,{" "}
-          <strong>Technical</strong>, <strong>Managerial</strong>, and <strong>HR</strong> — with crisp model answers and common traps to avoid.
-        </p>
-      </Card>
-
-      {/* 4-Round Selector + Search */}
-      <Card className="p-3.5 sm:p-4 bg-[var(--surface)] space-y-3 shadow-[var(--sh-sm)]">
-        <div
-          role="tablist"
-          aria-label="Fresher interview rounds"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
-        >
-          {INTERVIEW_ROUNDS.map((round) => {
-            const selected = activeRound === round.id;
-            const roundTotal = FRESHER_INTERVIEW_QUESTIONS.filter((x) => x.round === round.id).length;
-            return (
-              <button
-                key={round.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  setActiveRound(round.id);
-                  setSearchQuery("");
-                }}
-                className={`h-9 px-2 rounded-[var(--r-sm)] text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap truncate ${
-                  selected
-                    ? "bg-[var(--accent)] text-white"
-                    : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
-                }`}
-              >
-                {round.shortLabel} ({roundTotal})
-              </button>
-            );
-          })}
+      {/* Sleek Single-Row Studio Top Bar */}
+      <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h1 className="headline text-base sm:text-lg text-[var(--ink)] flex items-center gap-2 truncate">
+            <Briefcase className="h-4 w-4 text-[var(--accent)] shrink-0" />
+            <span>Interview Prep</span>
+          </h1>
+          <span className="inline-flex items-center rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0 tabular-nums">
+            {practicedCount}/{totalCount} Done ({progressPct}%)
+          </span>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <p className="text-xs text-[var(--ink-2)]">
-            <strong className="text-[var(--ink)]">{activeRoundMeta.step} · {activeRoundMeta.label}:</strong>{" "}
-            {activeRoundMeta.summary}
-          </p>
-          <div className="relative w-full sm:w-64 shrink-0">
-            <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search topic or company..."
-              aria-label="Search interview questions"
-              className="rl-input h-9 !pl-8 !py-1.5 text-xs w-full"
-            />
-          </div>
-        </div>
-
-        {activeRound === "technical" && (
-          <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line-soft)] pb-0.5">
-            {TECH_CATS.map((cat) => {
-              const active = techCategory === cat;
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+          <div
+            role="tablist"
+            aria-label="Interview studio mode"
+            className="grid grid-cols-3 sm:inline-flex gap-1 rounded-lg bg-[var(--paper-2)] border border-[var(--line-mid)] p-0.5 w-full sm:w-auto"
+          >
+            {(
+              [
+                { id: "mock", label: "Mock Room", icon: Mic },
+                { id: "bank", label: "Question Bank", icon: BookOpen },
+                { id: "resume", label: "Resume Matcher", icon: FileText },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = studioMode === tab.id;
               return (
                 <button
-                  key={cat}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setTechCategory(cat)}
-                  className={`shrink-0 h-8 px-3 rounded-[var(--r-sm)] border text-[11px] font-extrabold cursor-pointer transition-colors ${
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setStudioMode(tab.id)}
+                  className={`h-8 px-2.5 rounded-md text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                     active
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]"
-                      : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)]"
+                      ? "bg-[var(--accent)] text-white shadow-xs"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
-                  {cat}
+                  <Icon className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
+                  <span>{tab.label}</span>
                 </button>
               );
             })}
           </div>
-        )}
-      </Card>
+          <Link href="/qualifier" className="hidden md:inline-flex btn press !h-8 !px-2.5 text-xs">
+            Qualifier Test &rarr;
+          </Link>
+        </div>
+      </div>
 
-      {/* Questions List */}
-      <div className="space-y-2.5">
-        {filteredQuestions.map((item, idx) => {
-          const isOpen = Boolean(openIds[item.id]);
-          const isPracticed = practicedIds.includes(item.id);
-          return (
-            <Card
-              key={item.id}
-              className="p-3.5 sm:p-4 bg-[var(--surface)] space-y-2.5 shadow-[var(--sh-sm)]"
+      {/* Round Filter Strip (Visible in Mock Room & Question Bank) */}
+      {studioMode !== "resume" && (
+        <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-[var(--sh-sm)] space-y-2.5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div
+              role="tablist"
+              aria-label="Fresher interview rounds"
+              className="grid grid-cols-2 sm:inline-flex gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
             >
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                <div className="space-y-1 min-w-0">
+              {INTERVIEW_ROUNDS.map((round) => {
+                const selected = activeRound === round.id;
+                const roundTotal = FRESHER_INTERVIEW_QUESTIONS.filter((x) => x.round === round.id).length;
+                return (
+                  <button
+                    key={round.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => {
+                      setActiveRound(round.id);
+                      setCurrentIdx(0);
+                      setSearchQuery("");
+                      resetQuestionState();
+                    }}
+                    className={`h-8 px-2.5 rounded-md text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap truncate ${
+                      selected
+                        ? "bg-[var(--accent)] text-white shadow-xs"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
+                    }`}
+                  >
+                    {round.shortLabel} ({roundTotal})
+                  </button>
+                );
+              })}
+            </div>
+
+            {studioMode === "bank" ? (
+              <div className="relative w-full md:w-72 shrink-0">
+                <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentIdx(0);
+                  }}
+                  placeholder="Search topic, question, or company..."
+                  aria-label="Search interview questions"
+                  className="rl-input h-8 !pl-8 !py-1 text-xs w-full"
+                />
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--ink-2)] truncate">
+                <strong className="text-[var(--ink)]">{activeRoundMeta.step} · {activeRoundMeta.label}:</strong>{" "}
+                {activeRoundMeta.summary}
+              </p>
+            )}
+          </div>
+
+          {activeRound === "technical" && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1.5 border-t border-[var(--line-soft)]">
+              {TECH_CATS.map((cat) => {
+                const active = techCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setTechCategory(cat);
+                      setCurrentIdx(0);
+                      resetQuestionState();
+                    }}
+                    className={`shrink-0 h-7 px-2.5 rounded-md border text-[11px] font-extrabold cursor-pointer transition-colors ${
+                      active
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                        : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* MODE 1: INTERACTIVE MOCK ROOM (Split-Screen Answer Pad + Live Rubric Evaluator) */}
+      {studioMode === "mock" && activeQuestion && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Left 7 Cols: Live Interview Prompt, Timer & Answer Pad */}
+          <div className="lg:col-span-7 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                <span className="rounded-md bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-2 py-0.5 font-extrabold text-[var(--accent)]">
+                  Q{safeIdx + 1}/{filteredQuestions.length} · {activeQuestion.category}
+                </span>
+                <span className="rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-bold text-[var(--ink-2)]">
+                  {activeQuestion.askedAt}
+                </span>
+                {practicedIds.includes(activeQuestion.id) && (
+                  <span className="inline-flex items-center gap-1 font-bold text-[#12804a] dark:text-[#6ee7b7]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Practiced
+                  </span>
+                )}
+              </div>
+
+              {/* Compact 2:00 Mock Interview Countdown Timer */}
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1 text-xs font-mono font-extrabold">
+                <Clock className={`h-3.5 w-3.5 ${timerSeconds <= 20 ? "text-[#dc2626]" : "text-[var(--accent)]"}`} />
+                <span className="tabular-nums">{formatTimer(timerSeconds)}</span>
+                <button
+                  type="button"
+                  onClick={() => setTimerRunning((r) => !r)}
+                  aria-label={timerRunning ? "Pause timer" : "Start timer"}
+                  className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  {timerRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setTimerSeconds(120);
+                  }}
+                  aria-label="Reset timer"
+                  className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <h2 className="headline text-base sm:text-xl text-[var(--ink)] leading-snug">
+                {activeQuestion.question}
+              </h2>
+              <p className="text-xs text-[var(--ink-3)]">
+                Tip: Start the 2-minute timer and draft your concise explanation below (or speak aloud and jot key points).
+              </p>
+            </div>
+
+            <textarea
+              value={draftAnswer}
+              onChange={(e) => setDraftAnswer(e.target.value)}
+              rows={6}
+              placeholder="Write your structured answer here (e.g., core definition, real example, edge case / time complexity)..."
+              aria-label="Draft your interview answer"
+              className="w-full rounded-[10px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[var(--accent)] resize-y leading-relaxed"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={safeIdx === 0}
+                  onClick={() => {
+                    setCurrentIdx((i) => Math.max(0, i - 1));
+                    resetQuestionState();
+                  }}
+                  className="!h-9 !px-2.5 text-xs"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Prev
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={safeIdx >= filteredQuestions.length - 1}
+                  onClick={() => {
+                    setCurrentIdx((i) => Math.min(filteredQuestions.length - 1, i + 1));
+                    resetQuestionState();
+                  }}
+                  className="!h-9 !px-2.5 text-xs"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setEvaluated(true);
+                  }}
+                  className="!h-9 !px-4 text-xs font-extrabold"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {draftAnswer.trim() ? "Evaluate My Answer →" : "Reveal Model Answer →"}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right 5 Cols: Instant Rubric Feedback & Model Answer Panel */}
+          <div className="lg:col-span-5 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
+            {!evaluated ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Award className="h-4 w-4 text-[var(--accent)]" />
+                  <h3 className="text-sm font-extrabold text-[var(--ink)]">
+                    Interviewer Rubric Checklist
+                  </h3>
+                </div>
+                <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                  Draft your answer on the left and click <strong>Evaluate My Answer</strong> to get an instant concept coverage score, crisp model answer, and trap warnings.
+                </p>
+                <div className="space-y-2 text-xs">
+                  <div className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
+                    <p className="font-extrabold text-[var(--ink)]">1. Direct First Sentence</p>
+                    <p className="text-[11px] text-[var(--ink-2)] mt-0.5">
+                      Answer the core question clearly in 15 seconds before giving details.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
+                    <p className="font-extrabold text-[var(--ink)]">2. Real Project Example</p>
+                    <p className="text-[11px] text-[var(--ink-2)] mt-0.5">
+                      Tie your answer to a real bug, SQL index, API check, or sprint task you shipped.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
+                    <p className="font-extrabold text-[var(--ink)]">3. Trade-off / Edge Case</p>
+                    <p className="text-[11px] text-[var(--ink-2)] mt-0.5">
+                      Mention 1 edge case or complexity trade-off to stand out from memorized answers.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setEvaluated(true)}
+                  className="w-full justify-center !h-8 text-xs"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Peek at Model Answer
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {rubric && rubric.wordCount > 0 && (
+                  <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)] p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">
+                        Instant Concept Coverage
+                      </span>
+                      <span className="font-mono text-sm font-black text-[var(--ink)] tabular-nums">
+                        {rubric.score}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-[var(--surface)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--accent)] transition-all"
+                        style={{ width: `${rubric.score}%` }}
+                      />
+                    </div>
+                    {rubric.missed.length > 0 && (
+                      <p className="text-[11px] text-[var(--ink-2)]">
+                        <strong className="text-[var(--ink)]">Keywords to add:</strong>{" "}
+                        {rubric.missed.slice(0, 5).join(", ")}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                    What the Interviewer Is Testing
+                  </p>
+                  <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                    {activeQuestion.interviewerTests}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-[#12804a]/30 bg-[#12804a]/8 p-3 space-y-1">
+                  <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[#12804a] dark:text-[#6ee7b7]">
+                    Crisp Model Answer
+                  </p>
+                  <p className="text-xs font-semibold text-[var(--ink)] leading-relaxed">
+                    {activeQuestion.modelAnswer}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-[#dc2626]/25 bg-[#dc2626]/6 p-2.5 flex items-start gap-2 text-xs">
+                  <AlertTriangle className="h-4 w-4 text-[#dc2626] shrink-0 mt-0.5" />
+                  <p className="text-[var(--ink-2)] leading-snug">
+                    <strong className="text-[#dc2626]">Common Trap:</strong> {activeQuestion.avoidMistake}
+                  </p>
+                </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    markPracticed(activeQuestion.id);
+                    if (safeIdx < filteredQuestions.length - 1) {
+                      setCurrentIdx((i) => i + 1);
+                      resetQuestionState();
+                    }
+                  }}
+                  className="w-full justify-center !h-9 text-xs font-extrabold"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {safeIdx < filteredQuestions.length - 1
+                    ? "Mark Practiced & Next Question →"
+                    : "Mark Practiced ✓"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODE 2: SEARCHABLE QUESTION BANK (Click any question to open in Mock Room) */}
+      {studioMode === "bank" && (
+        <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden divide-y divide-[var(--line-soft)] shadow-[var(--sh-sm)]">
+          {filteredQuestions.map((item, idx) => {
+            const isPracticed = practicedIds.includes(item.id);
+            return (
+              <div
+                key={item.id}
+                className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[var(--paper-2)]/60 transition-colors"
+              >
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono">
                     <span className="rounded bg-[var(--paper-2)] border border-[var(--line-mid)] px-1.5 py-0.5 font-bold text-[var(--ink)]">
                       Q{idx + 1} · {item.category}
                     </span>
                     <span className="text-[var(--ink-3)]">{item.askedAt}</span>
                     {isPracticed && (
-                      <span className="inline-flex items-center gap-1 font-bold text-[var(--success)]">
+                      <span className="inline-flex items-center gap-1 font-bold text-[#12804a] dark:text-[#6ee7b7]">
                         <CheckCircle2 className="h-3 w-3" />
                         Practiced
                       </span>
                     )}
                   </div>
-                  <h2 className="text-sm font-extrabold text-[var(--ink)] leading-snug">
+                  <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)] leading-snug">
                     {item.question}
-                  </h2>
+                  </p>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={isOpen ? "primary" : "default"}
-                    onClick={() =>
-                      setOpenIds((prev) => ({ ...prev, [item.id]: !isOpen }))
-                    }
-                    className="!h-8 text-xs"
-                  >
-                    {isOpen ? "Hide Answer" : "Reveal Answer"}
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-180" : ""}`}
-                    />
-                  </Button>
-                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="default"
+                  onClick={() => {
+                    setCurrentIdx(idx);
+                    resetQuestionState();
+                    setStudioMode("mock");
+                  }}
+                  className="!h-8 !px-3 text-xs shrink-0 self-start sm:self-center"
+                >
+                  Practice →
+                </Button>
               </div>
+            );
+          })}
 
-              {isOpen && (
-                <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-2.5 text-xs">
-                  <div>
-                    <Label className="!text-[10px]">What the Interviewer Is Testing</Label>
-                    <p className="text-[var(--ink-2)] mt-0.5 leading-relaxed">
-                      {item.interviewerTests}
-                    </p>
-                  </div>
-                  <div>
-                    <Label className="!text-[10px]">Crisp Model Answer</Label>
-                    <p className="text-[var(--ink)] font-semibold mt-0.5 leading-relaxed">
-                      {item.modelAnswer}
-                    </p>
-                  </div>
-                  <div className="border-t border-[var(--line-soft)] pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <p className="text-[11px] text-[var(--ink-2)]">
-                      <strong className="text-[var(--danger)]">Avoid:</strong> {item.avoidMistake}
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={isPracticed ? "default" : "primary"}
-                      onClick={() => togglePracticed(item.id)}
-                      className="!h-8 text-xs shrink-0"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {isPracticed ? "Practiced ✓" : "Mark Practiced"}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </Card>
-          );
-        })}
+          {filteredQuestions.length === 0 && (
+            <div className="p-6 text-center text-xs text-[var(--ink-2)]">
+              No matching questions found. Try clearing your search filter.
+            </div>
+          )}
+        </div>
+      )}
 
-        {filteredQuestions.length === 0 && (
-          <Card className="p-6 text-center text-xs text-[var(--ink-2)] bg-[var(--surface)]">
-            No matching questions found. Try clearing your search filter.
-          </Card>
-        )}
-      </div>
-
-      {/* Free Client-Side Resume Skill Matcher (Screenshot 8) */}
-      <ResumeSkillMatcher />
+      {/* MODE 3: FREE RESUME SKILL MATCHER */}
+      {studioMode === "resume" && <ResumeSkillMatcher />}
     </div>
   );
 }

@@ -118,6 +118,7 @@ export function AppliedTechCanvasEngine({
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [hoveredCodeLine, setHoveredCodeLine] = useState<number | null>(null);
   const [diagramStyle, setDiagramStyle] = useState<"flat" | "isometric">("isometric");
+  const [stageZoom, setStageZoom] = useState<number>(1);
   const [rightTab, setRightTab] = useState<"explain" | "scenes">("explain");
   const clearHoverTimerRef = useRef<number | null>(null);
 
@@ -363,10 +364,40 @@ export function AppliedTechCanvasEngine({
 
                 return (
                   <div className="w-full overflow-x-auto py-1">
-                    <div className="min-w-[560px] sm:min-w-0">
+                    <div className="min-w-[540px] sm:min-w-0 relative">
+                      <div className="absolute right-2.5 bottom-2 z-10 inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[10px] font-mono font-bold text-slate-600 shadow-xs">
+                        <button
+                          type="button"
+                          onClick={() => setStageZoom((z) => Math.max(0.85, Number((z - 0.15).toFixed(2))))}
+                          aria-label="Zoom out diagram"
+                          className="px-1 hover:text-indigo-600 cursor-pointer"
+                        >
+                          −
+                        </button>
+                        <span>{Math.round(stageZoom * 100)}%</span>
+                        <button
+                          type="button"
+                          onClick={() => setStageZoom((z) => Math.min(1.45, Number((z + 0.15).toFixed(2))))}
+                          aria-label="Zoom in diagram"
+                          className="px-1 hover:text-indigo-600 cursor-pointer"
+                        >
+                          +
+                        </button>
+                        {stageZoom !== 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setStageZoom(1)}
+                            className="px-1 text-indigo-600 hover:underline cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
                       <svg
                         viewBox={`0 0 ${svgW} ${svgH}`}
-                        className="w-full h-auto block select-none"
+                        onDoubleClick={() => setStageZoom(1)}
+                        style={{ transform: `scale(${stageZoom})`, transformOrigin: "center center" }}
+                        className="w-full h-auto block select-none transition-transform duration-200"
                         role="img"
                         aria-label={`Animated 3D visual architecture for ${cur.title}`}
                       >
@@ -393,9 +424,13 @@ export function AppliedTechCanvasEngine({
                           if (idx >= stages.length - 1) return null;
                           const from = coords[idx]!;
                           const to = coords[idx + 1]!;
-                          const pathD = `M ${from.cx} ${from.cy} L ${to.cx} ${to.cy}`;
                           const midX = (from.cx + to.cx) / 2;
-                          const midY = (from.cy + to.cy) / 2;
+                          const elbowY =
+                            Math.abs(from.cy - to.cy) < 12
+                              ? from.cy + 44
+                              : Math.max(from.cy, to.cy) + 26;
+                          const pathD = `M ${from.cx} ${from.cy + 14} L ${midX} ${elbowY} L ${to.cx} ${to.cy + 14}`;
+                          const midY = elbowY;
 
                           const nextEdgeActive =
                             activeIdx === idx + 1 ||

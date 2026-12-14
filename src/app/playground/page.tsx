@@ -1122,9 +1122,10 @@ export default function ZeroInstallPlaygroundPage() {
               </div>
             </div>
 
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] overflow-hidden">
+            <div className="rounded-[12px] border-2 border-[var(--ink)] overflow-hidden">
               <CodeEditorBox
                 rows={13}
+                language={lang}
                 value={currentCode}
                 onChange={updateCode}
                 onPasteChars={(chars) => setPastedChars((p) => p + chars)}

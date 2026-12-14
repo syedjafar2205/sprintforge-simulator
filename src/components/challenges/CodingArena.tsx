@@ -68,6 +68,7 @@ import {
 } from "../../domain/spaced-repetition";
 import type { InterviewBankAttempt, SpacedRepetitionItem } from "../../domain/types";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
+import { SyntaxCodeBlock } from "../roleloop/SyntaxCodeBlock";
 import {
   CHALLENGES_WALKTHROUGH_STEPS,
   LobbyTourButton,
@@ -707,7 +708,7 @@ export function CodingArena({
           data-tour="ch-filters"
           className="flex flex-col lg:flex-row gap-2 lg:items-center justify-between"
         >
-          <div className="grid grid-cols-2 sm:flex sm:flex-1 gap-2 min-w-0">
+          <div className="grid grid-cols-1 sm:flex sm:flex-1 gap-2 min-w-0">
             <div className="relative sm:flex-1 lg:max-w-md min-w-0">
               <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -1499,9 +1500,11 @@ export function CodingArena({
                     <div className="w-full space-y-1.5">
                       <Label className="text-[10px]">Reference Solution</Label>
                       {fetchedSolutions[activeQuestion.id] || activeQuestion.referenceSolution ? (
-                        <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#181818] text-[#E5E7EB] p-3 text-[11px] leading-5 font-mono overflow-x-auto whitespace-pre">
-                          {fetchedSolutions[activeQuestion.id] ?? activeQuestion.referenceSolution}
-                        </pre>
+                        <SyntaxCodeBlock
+                          code={fetchedSolutions[activeQuestion.id] ?? activeQuestion.referenceSolution ?? ""}
+                          language={lang}
+                          title={`${lang.toUpperCase()} · Reference Solution`}
+                        />
                       ) : (
                         <Button
                           type="button"
@@ -1558,16 +1561,19 @@ export function CodingArena({
           {/* RIGHT: Code Editor, Run/Reset, and Clean Results */}
           <div className={`lg:col-span-7 space-y-3 ${mobileSolvePane === "problem" ? "hidden lg:block" : "block"}`}>
             <Card className="p-3.5 sm:p-4 space-y-3">
-              <CodeEditorBox
-                id="arena-code-editor"
-                value={currentCode}
-                rows={9}
-                ariaLabel={`${activeQuestion.title} editor`}
-                onChange={(next) =>
-                  setDrafts((prev) => ({ ...prev, [activeQuestion.id]: next }))
-                }
-                onRun={() => void handleRunCheck(activeQuestion)}
-              />
+              <div className="rounded-[12px] border-2 border-[var(--ink)] overflow-hidden">
+                <CodeEditorBox
+                  id="arena-code-editor"
+                  value={currentCode}
+                  language={lang}
+                  rows={10}
+                  ariaLabel={`${activeQuestion.title} editor`}
+                  onChange={(next) =>
+                    setDrafts((prev) => ({ ...prev, [activeQuestion.id]: next }))
+                  }
+                  onRun={() => void handleRunCheck(activeQuestion)}
+                />
+              </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <Button

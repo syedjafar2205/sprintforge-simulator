@@ -275,9 +275,10 @@ export function LiveSandboxDrawer({
           )}
 
           {/* Editor */}
-          <div className="overflow-hidden rounded-[var(--r)] border-2 border-[var(--ink)] shadow-[var(--sh-sm)]">
+          <div className="overflow-hidden rounded-[12px] border-2 border-[var(--ink)] shadow-[var(--sh-sm)]">
             <CodeEditorBox
               value={code}
+              language={lang}
               onChange={onCodeChange}
               onRun={() => void executeCode(lang, code)}
               rows={13}

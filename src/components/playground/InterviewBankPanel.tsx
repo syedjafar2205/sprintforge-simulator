@@ -13,6 +13,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
+import { SyntaxCodeBlock } from "../roleloop/SyntaxCodeBlock";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { runPythonInPyodide } from "../../domain/browser-runner";
 import {
@@ -402,9 +403,10 @@ export function InterviewBankPanel({
             </Button>
           </div>
 
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] overflow-hidden">
+          <div className="rounded-[12px] border-2 border-[var(--ink)] overflow-hidden">
             <CodeEditorBox
               rows={12}
+              language={activeQ.lang}
               value={currentCode}
               onChange={(next) =>
                 setDrafts((prev) => ({ ...prev, [activeQ.id]: next }))
@@ -628,9 +630,11 @@ export function InterviewBankPanel({
 
               {solutionOpen ? (
                 <div className="space-y-2">
-                  <pre className="rounded-[var(--r-sm)] bg-[#161B22] text-[#A5F3FC] p-2.5 text-[11px] leading-5 font-mono overflow-x-auto whitespace-pre">
-                    {activeQ.referenceSolution}
-                  </pre>
+                  <SyntaxCodeBlock
+                    code={activeQ.referenceSolution}
+                    language={activeQ.lang}
+                    title={`${activeQ.lang.toUpperCase()} · Verified Solution`}
+                  />
                   <p className="text-xs font-semibold text-[var(--ink-2)]">
                     Why It Works: {activeQ.explanation}
                   </p>

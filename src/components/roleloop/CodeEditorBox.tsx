@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { Check, Copy } from "lucide-react";
+import {
+  detectLanguageFromCode,
+  formatLanguageBadge,
+  SYNTAX_TOKEN_COLORS,
+  tokenizeCodeLine,
+} from "../../lib/syntax-highlight";
 
 export function insertEditorSnippet(
   value: string,
@@ -42,11 +49,15 @@ export interface CodeEditorBoxProps {
   rows?: number;
   placeholder?: string;
   ariaLabel?: string;
+  language?: string;
+  title?: string;
+  showWindowChrome?: boolean;
   className?: string;
 }
 
 /**
- * Lightweight browser-native code editor with line numbers, Tab/Shift+Tab indentation,
+ * Browser-native syntax-highlighted code editor with macOS-style dark window header,
+ * strict 1-line-per-line horizontal scroll, line numbers, Tab/Shift+Tab indentation,
  * Ctrl/Cmd+Enter run shortcut, and zero external dependencies.
  */
 export function CodeEditorBox({
@@ -60,19 +71,56 @@ export function CodeEditorBox({
   rows = 10,
   placeholder,
   ariaLabel = "Code editor",
+  language,
+  title,
+  showWindowChrome = true,
   className = "",
 }: CodeEditorBoxProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
+  const highlightRef = useRef<HTMLPreElement | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const detectedLang = useMemo(
+    () => detectLanguageFromCode(value || "", language),
+    [value, language]
+  );
+  const badgeLabel = useMemo(
+    () => title || formatLanguageBadge(language, value || ""),
+    [title, language, value]
+  );
+
+  const codeLines = useMemo(() => (value || "").replace(/\r\n/g, "\n").split("\n"), [value]);
 
   const lineCount = useMemo(
-    () => Math.max(rows, (value || "").split("\n").length),
-    [value, rows]
+    () => Math.max(rows, codeLines.length),
+    [codeLines.length, rows]
+  );
+
+  const highlightedLines = useMemo(
+    () => codeLines.map((line) => tokenizeCodeLine(line, detectedLang)),
+    [codeLines, detectedLang]
   );
 
   function syncScroll() {
-    if (textareaRef.current && gutterRef.current) {
-      gutterRef.current.scrollTop = textareaRef.current.scrollTop;
+    const ta = textareaRef.current;
+    if (!ta) return;
+    if (gutterRef.current) {
+      gutterRef.current.scrollTop = ta.scrollTop;
+    }
+    if (highlightRef.current) {
+      highlightRef.current.scrollTop = ta.scrollTop;
+      highlightRef.current.scrollLeft = ta.scrollLeft;
+    }
+  }
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(value || "");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable
     }
   }
 
@@ -133,49 +181,110 @@ export function CodeEditorBox({
   }
 
   return (
-    <div className={`rl-code-box flex flex-col w-full bg-[#1E1E1E] text-[#D4D4D4] font-mono overflow-hidden ${className}`}>
-      <div className="flex w-full min-w-0 flex-1">
+    <div className={`rl-code-box flex flex-col w-full bg-[#1A1B26] text-[#E2E8F0] font-mono overflow-hidden ${className}`}>
+      {showWindowChrome && (
+        <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#1F202E] border-b border-[#2E3044]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F56]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#27C93F]" />
+            </span>
+            <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#94A3B8] truncate">
+              {badgeLabel}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            aria-label={copied ? "Code copied" : "Copy code"}
+            className="inline-flex items-center gap-1 rounded-[6px] border border-[#3B3E58] bg-[#25273A] hover:bg-[#2F324A] active:scale-[0.98] px-2.5 py-0.5 text-[11px] font-semibold text-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3 w-3 text-[#86EFAC]" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3 w-3 text-[#94A3B8]" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      <div className="flex w-full min-w-0 flex-1 relative">
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="select-none shrink-0 bg-[#181818] text-[#6E7681] border-r border-[#333] py-3 px-2 text-right text-[11px] leading-6 overflow-hidden"
-          style={{ minWidth: "2.35rem" }}
+          className="select-none shrink-0 bg-[#161722] text-[#565F89] border-r border-[#2E3044] py-3 px-2 text-right text-[11px] leading-6 overflow-hidden tabular-nums"
+          style={{ minWidth: "2.45rem" }}
         >
           {Array.from({ length: lineCount }, (_, idx) => (
             <div key={idx}>{idx + 1}</div>
           ))}
         </div>
-        <textarea
-          id={id}
-          ref={textareaRef}
-          rows={rows}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onPaste={(e) => {
-            if (disablePaste) {
-              e.preventDefault();
-              onPasteBlocked?.();
-              return;
-            }
-            const text = e.clipboardData?.getData("text") ?? "";
-            if (text.length > 0 && onPasteChars) onPasteChars(text.length);
-          }}
-          onScroll={syncScroll}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          aria-label={ariaLabel}
-          spellCheck={false}
-          autoCapitalize="none"
-          autoCorrect="off"
-          wrap="off"
-          className="rl-code-textarea w-full min-w-0 bg-[#1E1E1E] text-[#D4D4D4] py-3 px-2.5 sm:px-3 text-xs leading-6 font-mono whitespace-pre overflow-x-auto overflow-y-auto focus:outline-none resize-y"
-        />
+        <div className="relative flex-1 min-w-0 bg-[#1A1B26]">
+          <pre
+            ref={highlightRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 m-0 py-3 px-2.5 sm:px-3 text-xs leading-6 font-mono whitespace-pre overflow-hidden"
+          >
+            {highlightedLines.map((tokens, idx) => (
+              <div key={idx} className="min-h-6">
+                {tokens.length === 0 ? (
+                  " "
+                ) : (
+                  tokens.map((tok, tIdx) => (
+                    <span
+                      key={tIdx}
+                      style={{
+                        color: SYNTAX_TOKEN_COLORS[tok.type],
+                        fontStyle: tok.type === "comment" ? "italic" : undefined,
+                      }}
+                    >
+                      {tok.value}
+                    </span>
+                  ))
+                )}
+              </div>
+            ))}
+          </pre>
+          <textarea
+            id={id}
+            ref={textareaRef}
+            rows={rows}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onPaste={(e) => {
+              if (disablePaste) {
+                e.preventDefault();
+                onPasteBlocked?.();
+                return;
+              }
+              const text = e.clipboardData?.getData("text") ?? "";
+              if (text.length > 0 && onPasteChars) onPasteChars(text.length);
+            }}
+            onScroll={syncScroll}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            aria-label={ariaLabel}
+            spellCheck={false}
+            autoCapitalize="none"
+            autoCorrect="off"
+            wrap="off"
+            className="rl-code-textarea rl-code-scroll relative z-10 block w-full min-w-0 bg-transparent text-transparent caret-[#FDE047] selection:bg-[#3554F5]/40 placeholder:text-[#565F89] py-3 px-2.5 sm:px-3 text-xs leading-6 font-mono whitespace-pre overflow-x-auto overflow-y-auto focus:outline-none resize-y"
+          />
+        </div>
       </div>
+
       {/* Mobile / Touch Quick Code Keys */}
       <div
         role="toolbar"
         aria-label="Mobile quick code symbols"
-        className="flex md:hidden items-center gap-1.5 px-2 py-1.5 bg-[#181818] border-t border-[#333] overflow-x-auto"
+        className="flex md:hidden items-center gap-1.5 px-2.5 py-2 bg-[#161722] border-t border-[#2E3044] overflow-x-auto"
       >
         {MOBILE_QUICK_KEYS.map((item) => (
           <button
@@ -184,7 +293,7 @@ export function CodeEditorBox({
             aria-label={item.aria}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleInsertQuickKey(item.snippet, item.offset)}
-            className="shrink-0 rounded border border-[#444] bg-[#252526] active:bg-[#37373d] px-2.5 py-1 text-xs font-bold text-[#E5E7EB] cursor-pointer"
+            className="shrink-0 rounded-[6px] border border-[#3B3E58] bg-[#25273A] active:bg-[#3554F5] active:text-white px-2.5 py-1.5 text-xs font-bold text-[#E2E8F0] cursor-pointer"
           >
             {item.label}
           </button>

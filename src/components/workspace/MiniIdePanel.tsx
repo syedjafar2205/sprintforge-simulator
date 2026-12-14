@@ -174,18 +174,15 @@ export function MiniIdePanel({
       content: s.content,
       folder: s.path.includes("/") ? s.path.split("/")[0] : "root",
     }));
-    if (compactFileTabs && (!initialSavedFiles || initialSavedFiles.length === 0)) {
-      return roleStarter;
-    }
     return getProjectWorkspaceFiles({
       projectNumber,
       sprintNumber,
       roleId,
       projectSlug,
       projectName,
-      savedFiles: initialSavedFiles ?? roleStarter,
+      savedFiles: initialSavedFiles && initialSavedFiles.length > 0 ? initialSavedFiles : roleStarter,
     });
-  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles, compactFileTabs]);
+  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles]);
 
   const [files, setFiles] = useState<ProjectRepoFile[]>(starterRepoFiles);
   const [activeFileIdx, setActiveFileIdx] = useState(() =>
@@ -534,41 +531,61 @@ export function MiniIdePanel({
   }
 
   return (
-    <div className="rounded-[var(--r)] overflow-hidden border-2 border-[var(--ink)] bg-[#1E1E1E] text-[#D4D4D4] font-sans shadow-[var(--sh-sm)]">
-      {/* VS Code Zero-Install Top Studio Bar */}
-      <div className="bg-[#252526] border-b border-[#333] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <FileCode2 className="h-4 w-4 text-[#3794FF] shrink-0" />
-          <span className="font-bold text-white whitespace-nowrap">
-            {compactFileTabs ? "Code Input & Runner" : "RoleLoop Studio"}
-          </span>
-          {!compactFileTabs && (
-            <span className="inline-flex items-center gap-1 rounded bg-[#333] px-2 py-0.5 text-[10px] font-mono text-[#4EC9B0]">
+    <div className="rounded-[12px] overflow-hidden border-2 border-[var(--ink)] bg-[#1A1B26] text-[#E2E8F0] font-sans shadow-[var(--sh-sm)]">
+      {/* VS Code Workbench Top Title & Action Bar */}
+      <div className="bg-[#161722] border-b border-[#2E3044] px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+        <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F56]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#27C93F]" />
+            </span>
+            <FileCode2 className="h-4 w-4 text-[#67E8F9] shrink-0" />
+            <span className="font-bold text-white whitespace-nowrap truncate">
+              RoleLoop IDE
+            </span>
+            <span className="hidden md:inline-flex items-center gap-1 rounded-[6px] bg-[#25273A] border border-[#3B3E58] px-2 py-0.5 text-[10px] font-mono text-[#C084FC] truncate max-w-[160px]">
+              {projectSlug}
+            </span>
+            <span className="hidden lg:inline-flex items-center gap-1 rounded-[6px] bg-[#1F202E] px-2 py-0.5 text-[10px] font-mono text-[#86EFAC]">
               <GitBranch className="h-3 w-3" />
               {branch}
             </span>
-          )}
-          <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-[#9CDCFE]">
+          </div>
+          <span className="hidden xl:inline-flex items-center gap-1 text-[10px] font-mono text-[#94A3B8]">
             <HardDrive className="h-3 w-3" />
             {offlineStatus}
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-1.5 pb-0.5 sm:pb-0">
+          <button
+            type="button"
+            onClick={() => setShowExplorerDrawer((v) => !v)}
+            className={`shrink-0 rounded-[6px] border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              showExplorerDrawer
+                ? "border-[#67E8F9] bg-[#25273A] text-[#67E8F9]"
+                : "border-[#3B3E58] bg-[#1F202E] text-[#CBD5E1] hover:bg-[#25273A]"
+            }`}
+          >
+            <Folder className="h-3 w-3" />
+            {showExplorerDrawer ? "Hide Files" : `Files (${files.length})`}
+          </button>
           <button
             type="button"
             disabled={runningCode}
             onClick={() => void handleRunActiveCode()}
-            className="rounded bg-[#2EA043] hover:bg-[#3FB950] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+            className="shrink-0 rounded-[6px] bg-[#22C55E] hover:bg-[#16A34A] disabled:opacity-50 text-[#052E16] px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
           >
-            <Play className="h-3 w-3" />
+            <Play className="h-3 w-3 fill-current" />
             {runningCode ? "Running..." : "Run Code"}
           </button>
           <button
             type="button"
             disabled={runningCode}
             onClick={() => void handleRunTests()}
-            className="rounded bg-[#0E639C] hover:bg-[#1177BB] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+            className="shrink-0 rounded-[6px] bg-[#3554F5] hover:bg-[#2A44D4] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <Play className="h-3 w-3" />
             Run Unit Tests
@@ -577,7 +594,7 @@ export function MiniIdePanel({
             <button
               type="button"
               onClick={() => setShowPreview((v) => !v)}
-              className="rounded bg-[#6E40C9] hover:bg-[#8957E5] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+              className="shrink-0 rounded-[6px] bg-[#6E40C9] hover:bg-[#8957E5] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <Eye className="h-3 w-3" />
               {showPreview ? "Hide Preview" : "Live Preview"}
@@ -586,11 +603,11 @@ export function MiniIdePanel({
           <button
             type="button"
             onClick={() => setUseMonaco((v) => !v)}
-            title="Switch between Simple Editor and Smart Code Editor"
-            className={`rounded border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 ${
+            title="Switch between Syntax Editor and Monaco Smart Editor"
+            className={`shrink-0 rounded-[6px] border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
               useMonaco
-                ? "border-[#3794FF] bg-[#094771] text-white"
-                : "border-[#444] bg-[#2D2D30] text-[#CCC] hover:bg-[#3A3A3D]"
+                ? "border-[#67E8F9] bg-[#1E3A5F] text-white"
+                : "border-[#3B3E58] bg-[#1F202E] text-[#CBD5E1] hover:bg-[#25273A]"
             }`}
           >
             <Sparkles className="h-3 w-3" />
@@ -601,7 +618,7 @@ export function MiniIdePanel({
               <button
                 type="button"
                 onClick={() => void downloadWorkspaceAsZip(`roleloop-${projectSlug}.zip`, files)}
-                className="rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+                className="shrink-0 rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                 title="Download full multi-file project + .devcontainer.json as ZIP"
               >
                 <Download className="h-3 w-3" />
@@ -611,7 +628,7 @@ export function MiniIdePanel({
                 href={buildGitHubCodespacesUrl(projectSlug)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1 rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold no-underline"
+                className="hidden sm:inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold no-underline"
                 title="Open project in RoleLoop Cloud Workspace"
               >
                 <ExternalLink className="h-3 w-3" />
@@ -623,7 +640,7 @@ export function MiniIdePanel({
             type="button"
             onClick={handleResetStarter}
             title="Reset code to clean starter"
-            className="rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+            className="shrink-0 rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -637,7 +654,7 @@ export function MiniIdePanel({
                   committed ? `https://github.com/roleloop/${projectSlug}/pull/143` : undefined
                 )
               }
-              className="rounded bg-[#238636] hover:bg-[#2EA043] text-white px-2.5 py-1 text-[11px] font-bold"
+              className="shrink-0 rounded-[6px] bg-[#238636] hover:bg-[#2EA043] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
             >
               Use Code in Submission ↓
             </button>
@@ -645,17 +662,105 @@ export function MiniIdePanel({
         </div>
       </div>
 
-      {/* Main Split Body: Explorer + Tabs + Editor (+ Simple Browser Split) */}
-      <div className={compactFileTabs ? "flex flex-col min-w-0" : "grid grid-cols-1 md:grid-cols-12"}>
-        {/* Folder Explorer (Full mode or toggled open cleanly) */}
-        {(!compactFileTabs || showExplorerDrawer) && (
-          <div className="md:col-span-4 lg:col-span-3 min-w-0 bg-[#252526] border-b md:border-b-0 md:border-r border-[#333] p-2.5 space-y-2 text-xs">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1">
-              <span>Explorer ({files.length} Files)</span>
-              <span>₹0 WASM</span>
+      {/* Main VS Code Workbench Body: Activity Rail + Collapsible Explorer + Editor + Bottom Terminal */}
+      <div className="flex flex-col md:flex-row min-w-0">
+        {/* Desktop VS Code Left Activity Rail */}
+        <div
+          aria-label="IDE activity bar"
+          className="hidden md:flex flex-col items-center gap-2 py-2.5 px-1.5 bg-[#13141E] border-r border-[#2E3044] shrink-0"
+        >
+          <button
+            type="button"
+            title="Toggle File Explorer"
+            onClick={() => setShowExplorerDrawer((v) => !v)}
+            className={`p-1.5 rounded-[6px] cursor-pointer transition-colors ${
+              showExplorerDrawer
+                ? "bg-[#25273A] text-[#67E8F9]"
+                : "text-[#64748B] hover:text-[#E2E8F0]"
+            }`}
+          >
+            <Folder className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            title="Run Unit Tests"
+            onClick={() => void handleRunTests()}
+            className="p-1.5 rounded-[6px] text-[#64748B] hover:text-[#86EFAC] hover:bg-[#1F202E] cursor-pointer transition-colors"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            title="View Problems & Quality Gate"
+            onClick={() => setBottomTab("problems")}
+            className={`relative p-1.5 rounded-[6px] cursor-pointer transition-colors ${
+              bottomTab === "problems"
+                ? "bg-[#25273A] text-[#FDE047]"
+                : "text-[#64748B] hover:text-[#E2E8F0]"
+            }`}
+          >
+            <AlertTriangle className="h-4 w-4" />
+            {liveQualityReport.issues.length > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 h-3.5 min-w-[14px] px-0.5 rounded-full bg-[#EF4444] text-[9px] font-bold text-white flex items-center justify-center">
+                {liveQualityReport.issues.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            title="Open Integrated Terminal"
+            onClick={() => setBottomTab("terminal")}
+            className={`p-1.5 rounded-[6px] cursor-pointer transition-colors ${
+              bottomTab === "terminal"
+                ? "bg-[#25273A] text-[#86EFAC]"
+                : "text-[#64748B] hover:text-[#E2E8F0]"
+            }`}
+          >
+            <Terminal className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Collapsible File Explorer Sidebar (Open Editors + Project Folder Tree) */}
+        {showExplorerDrawer && (
+          <div className="w-full md:w-[220px] lg:w-[240px] shrink-0 bg-[#161722] border-b md:border-b-0 md:border-r border-[#2E3044] p-2.5 space-y-3 text-xs max-h-[260px] md:max-h-none overflow-y-auto">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.08em] text-[#94A3B8] font-bold px-1">
+              <span>Explorer</span>
+              <span className="text-[#67E8F9]">{files.length} files</span>
             </div>
 
-            <div className="space-y-1">
+            {/* OPEN EDITORS section */}
+            <div className="space-y-0.5">
+              <div className="text-[9.5px] uppercase tracking-[0.08em] text-[#64748B] font-bold px-1 pb-0.5">
+                Open Editors
+              </div>
+              {files.slice(0, 4).map((f, idx) => (
+                <button
+                  key={`open-${f.path}`}
+                  type="button"
+                  onClick={() => {
+                    setActiveFileIdx(idx);
+                    setRunOutput(null);
+                    onActiveCodeChangeRef.current?.(f.content);
+                  }}
+                  className={`w-full text-left px-2 py-1 rounded-[5px] text-[11px] font-mono truncate flex items-center justify-between gap-1 cursor-pointer ${
+                    idx === activeFileIdx
+                      ? "bg-[#25273A] text-white font-bold"
+                      : "text-[#94A3B8] hover:bg-[#1F202E] hover:text-[#E2E8F0]"
+                  }`}
+                >
+                  <span className="truncate">{f.path.split("/").pop()}</span>
+                  <span className="text-[9px] uppercase text-[#67E8F9] shrink-0">
+                    {f.language}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* PROJECT FILE TREE */}
+            <div className="space-y-1 pt-1 border-t border-[#26283B]">
+              <div className="text-[9.5px] uppercase tracking-[0.08em] text-[#64748B] font-bold px-1 pb-0.5 truncate">
+                {projectSlug}
+              </div>
               {groupedFolders.map(([folderName, entries]) => {
                 const isOpen = openFolders[folderName] ?? true;
                 return (
@@ -668,19 +773,19 @@ export function MiniIdePanel({
                           [folderName]: !isOpen,
                         }))
                       }
-                      className="w-full flex items-center gap-1 px-1 py-1 text-[10px] font-mono uppercase tracking-wider text-[#BBBBBB] hover:bg-[#2A2D2E] rounded"
+                      className="w-full flex items-center gap-1 px-1 py-1 text-[10px] font-mono uppercase tracking-wider text-[#CBD5E1] hover:bg-[#1F202E] rounded cursor-pointer"
                     >
                       {isOpen ? (
-                        <ChevronDown className="h-3 w-3 shrink-0" />
+                        <ChevronDown className="h-3 w-3 shrink-0 text-[#94A3B8]" />
                       ) : (
-                        <ChevronRight className="h-3 w-3 shrink-0" />
+                        <ChevronRight className="h-3 w-3 shrink-0 text-[#94A3B8]" />
                       )}
                       {isOpen ? (
-                        <FolderOpen className="h-3 w-3 text-[#DCB67A] shrink-0" />
+                        <FolderOpen className="h-3 w-3 text-[#FDE047] shrink-0" />
                       ) : (
-                        <Folder className="h-3 w-3 text-[#DCB67A] shrink-0" />
+                        <Folder className="h-3 w-3 text-[#FDE047] shrink-0" />
                       )}
-                      <span>{folderName === "root" ? "PROJECT ROOT" : `${folderName}/`}</span>
+                      <span className="truncate">{folderName === "root" ? "root" : `${folderName}/`}</span>
                     </button>
                     {isOpen &&
                       entries.map(({ file: f, index: idx }) => {
@@ -696,10 +801,10 @@ export function MiniIdePanel({
                               setRunOutput(null);
                               onActiveCodeChangeRef.current?.(f.content);
                             }}
-                            className={`w-full text-left pl-5 pr-2 py-1 rounded text-[11px] font-mono truncate flex items-center justify-between gap-1 ${
+                            className={`w-full text-left pl-5 pr-2 py-1 rounded-[5px] text-[11px] font-mono truncate flex items-center justify-between gap-1 cursor-pointer ${
                               idx === activeFileIdx
-                                ? "bg-[#37373D] text-white font-bold"
-                                : "text-[#CCCCCC] hover:bg-[#2A2D2E]"
+                                ? "bg-[#25273A] text-white font-bold"
+                                : "text-[#CBD5E1] hover:bg-[#1F202E]"
                             }`}
                           >
                             <span className="truncate">
@@ -711,7 +816,7 @@ export function MiniIdePanel({
                               {fileIssuesCount > 0 && (
                                 <span className="h-2 w-2 rounded-full bg-[#F48771]" title={`${fileIssuesCount} Quality issues`} />
                               )}
-                              <span className="text-[9px] uppercase px-1 rounded bg-[#1E1E1E] text-[#9CDCFE]">
+                              <span className="text-[9px] uppercase px-1 rounded bg-[#1A1B26] text-[#67E8F9]">
                                 {f.language}
                               </span>
                             </span>
@@ -724,26 +829,26 @@ export function MiniIdePanel({
             </div>
 
             {testResults && (
-              <div className="pt-2 border-t border-[#333] space-y-1.5">
-                <div className="text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1">
+              <div className="pt-2 border-t border-[#26283B] space-y-1.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-bold px-1">
                   Unit Tests ({testResults.filter((t) => t.passed).length}/{testResults.length})
                 </div>
                 {testResults.map((tr) => (
                   <div
                     key={tr.name}
-                    className="rounded bg-[#1E1E1E] border border-[#333] p-2 text-[11px] space-y-0.5"
+                    className="rounded bg-[#1A1B26] border border-[#2E3044] p-2 text-[11px] space-y-0.5"
                   >
                     <div className="flex items-center gap-1.5 font-bold">
                       {tr.passed ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#4EC9B0] shrink-0" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#86EFAC] shrink-0" />
                       ) : (
-                        <XCircle className="h-3.5 w-3.5 text-[#F48771] shrink-0" />
+                        <XCircle className="h-3.5 w-3.5 text-[#FCA5A5] shrink-0" />
                       )}
-                      <span className={tr.passed ? "text-[#4EC9B0]" : "text-[#F48771]"}>
+                      <span className={tr.passed ? "text-[#86EFAC]" : "text-[#FCA5A5]"}>
                         {tr.name}
                       </span>
                     </div>
-                    <p className="text-[10px] text-[#9CDCFE]">{tr.detail}</p>
+                    <p className="text-[10px] text-[#94A3B8]">{tr.detail}</p>
                   </div>
                 ))}
               </div>
@@ -751,28 +856,12 @@ export function MiniIdePanel({
           </div>
         )}
 
-        {/* Right Workspace Pane: Editor Tabs + Code/Markdown/Preview + Bottom Terminal */}
-        <div
-          className={
-            compactFileTabs && !showExplorerDrawer
-              ? "min-w-0 flex flex-col"
-              : "md:col-span-8 lg:col-span-9 min-w-0 flex flex-col"
-          }
-        >
-          {/* Compact File Tabs Bar + Folder Toggle */}
-          <div className="bg-[#252526] border-b border-[#333] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-xs">
-            <div className="flex flex-wrap items-center gap-1 min-w-0">
-              {compactFileTabs && (
-                <button
-                  type="button"
-                  onClick={() => setShowExplorerDrawer((v) => !v)}
-                  className="px-2 py-1 rounded text-[10px] font-bold bg-[#1E1E1E] border border-[#444] text-[#DCB67A] hover:bg-[#333] inline-flex items-center gap-1"
-                >
-                  <Folder className="h-3 w-3" />
-                  {showExplorerDrawer ? "Hide Tree" : `Tree (${files.length})`}
-                </button>
-              )}
-              {files.slice(0, compactFileTabs ? 5 : 6).map((f, idx) => (
+        {/* Right Workspace Pane: VS Code Tabs + Breadcrumb + Editor + Bottom Terminal */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* VS Code Single-Row Scrollable File Tabs */}
+          <div className="bg-[#181926] border-b border-[#2E3044] flex items-center justify-between gap-2 text-xs">
+            <div className="flex flex-nowrap items-center overflow-x-auto min-w-0">
+              {files.slice(0, 8).map((f, idx) => (
                 <button
                   key={f.path}
                   type="button"
@@ -781,16 +870,16 @@ export function MiniIdePanel({
                     setRunOutput(null);
                     onActiveCodeChangeRef.current?.(f.content);
                   }}
-                  className={`px-2 py-1 rounded text-[11px] font-mono inline-flex items-center gap-1 border ${
+                  className={`shrink-0 px-3 py-2 text-[11px] font-mono inline-flex items-center gap-1.5 border-r border-[#26283B] border-t-2 cursor-pointer transition-colors ${
                     idx === activeFileIdx
-                      ? "bg-[#37373D] border-[#555] text-white font-bold"
-                      : "bg-[#1E1E1E] border-[#333] text-[#CCCCCC] hover:bg-[#2A2D2E]"
+                      ? "bg-[#1A1B26] border-t-[#3554F5] text-white font-bold"
+                      : "bg-[#181926] border-t-transparent text-[#94A3B8] hover:bg-[#1F202E] hover:text-[#E2E8F0]"
                   }`}
                 >
-                  <span className="truncate max-w-[140px]">{f.path.split("/").pop()}</span>
-                  <span className="text-[9px] uppercase px-1 rounded bg-[#252526] text-[#9CDCFE]">
+                  <span className="text-[9px] font-extrabold uppercase text-[#67E8F9]">
                     {f.language}
                   </span>
+                  <span className="truncate max-w-[140px]">{f.path.split("/").pop()}</span>
                 </button>
               ))}
             </div>
@@ -799,18 +888,31 @@ export function MiniIdePanel({
               <button
                 type="button"
                 onClick={() => setReadmePreviewMode((v) => !v)}
-                className="px-2 py-0.5 rounded bg-[#0E639C] text-white text-[10px] font-bold"
+                className="mr-2 shrink-0 px-2.5 py-1 rounded-[6px] bg-[#3554F5] text-white text-[10px] font-bold cursor-pointer"
               >
                 {readmePreviewMode ? "Edit README.md" : "Preview README.md"}
               </button>
             )}
           </div>
 
-          {/* Full-Width Code Editor + Full-Width Live Preview Below (Zero Cramping) */}
-          <div className="border-b border-[#333] min-w-0">
+          {/* VS Code File Breadcrumb Bar */}
+          {activeFile && (
+            <div className="bg-[#1A1B26] border-b border-[#26283B] px-3 py-1 flex items-center justify-between gap-2 text-[10.5px] font-mono text-[#94A3B8]">
+              <span className="truncate">
+                {projectSlug} <span className="text-[#565F89]">›</span>{" "}
+                {activeFile.path.split("/").join(" › ")}
+              </span>
+              <span className="hidden sm:inline shrink-0 text-[#565F89]">
+                Ctrl+Enter to run
+              </span>
+            </div>
+          )}
+
+          {/* Full-Width Syntax-Highlighted Editor + Live Preview Below */}
+          <div className="border-b border-[#2E3044] min-w-0">
             <div className="min-w-0">
               {activeFile?.language === "md" && readmePreviewMode ? (
-                <div className="p-4 bg-[#1E1E1E] min-h-[240px] space-y-1.5 overflow-y-auto max-h-[320px]">
+                <div className="p-4 bg-[#1A1B26] min-h-[240px] space-y-1.5 overflow-y-auto max-h-[320px]">
                   {renderSimpleMarkdown(activeFile.content)}
                 </div>
               ) : useMonaco ? (
@@ -826,7 +928,9 @@ export function MiniIdePanel({
               ) : (
                 <CodeEditorBox
                   id={editorId}
-                  rows={10}
+                  rows={12}
+                  language={activeFile?.language}
+                  showWindowChrome={false}
                   value={activeFile?.content ?? ""}
                   onChange={updateActiveContent}
                   onRun={() => void handleRunActiveCode()}
@@ -908,16 +1012,16 @@ export function MiniIdePanel({
           )}
 
           {/* Bottom 4-Tab VS Code Panel (PROBLEMS | OUTPUT | TERMINAL | QUALITY GATE) */}
-          <div className="bg-[#141414]">
-            <div className="bg-[#1E1E1E] border-b border-[#333] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase">
-              <div className="flex flex-wrap gap-3">
+          <div className="bg-[#14151F]">
+            <div className="bg-[#161722] border-b border-[#2E3044] px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] font-mono uppercase">
+              <div className="flex flex-nowrap overflow-x-auto items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setBottomTab("output")}
-                  className={`font-bold pb-0.5 border-b-2 ${
+                  className={`shrink-0 font-bold pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "output"
-                      ? "border-[#3794FF] text-white"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                      ? "border-[#67E8F9] text-white"
+                      : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
                   }`}
                 >
                   Output
@@ -925,10 +1029,10 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("problems")}
-                  className={`font-bold pb-0.5 border-b-2 ${
+                  className={`shrink-0 font-bold pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "problems"
-                      ? "border-[#3794FF] text-white"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                      ? "border-[#67E8F9] text-white"
+                      : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
                   }`}
                 >
                   Problems ({liveQualityReport.issues.length})
@@ -936,10 +1040,10 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("terminal")}
-                  className={`font-bold pb-0.5 border-b-2 ${
+                  className={`shrink-0 font-bold pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "terminal"
-                      ? "border-[#3794FF] text-white"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                      ? "border-[#67E8F9] text-white"
+                      : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
                   }`}
                 >
                   Terminal
@@ -947,16 +1051,16 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("quality")}
-                  className={`font-bold pb-0.5 border-b-2 ${
+                  className={`shrink-0 font-bold pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "quality"
-                      ? "border-[#4EC9B0] text-[#4EC9B0]"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                      ? "border-[#86EFAC] text-[#86EFAC]"
+                      : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
                   }`}
                 >
                   Quality Gate ({liveQualityReport.status})
                 </button>
               </div>
-              <span className="text-[#858585] hidden sm:inline">
+              <span className="text-[#64748B] hidden sm:inline shrink-0">
                 {liveQualityReport.linesOfCode} LOC · Cov {liveQualityReport.coveragePct}%
               </span>
             </div>

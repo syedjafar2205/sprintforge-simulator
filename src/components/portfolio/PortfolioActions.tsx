@@ -164,7 +164,9 @@ export function PortfolioActions({
         href={linkedInHref}
         target="_blank"
         rel="noopener noreferrer"
-        className="btn press !h-8 !px-2.5 text-xs justify-center bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+        className={`btn press !h-8 !px-2.5 text-xs justify-center whitespace-nowrap bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)] ${
+          hasCompletedTaskOrProject ? "col-span-2 sm:col-span-1" : ""
+        }`}
       >
         <Share2 className="h-3.5 w-3.5" />
         Share on LinkedIn

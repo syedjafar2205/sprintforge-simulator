@@ -115,71 +115,66 @@ export default async function PortfolioPage({
 
   return (
     <PortfolioShell username={username} isInstituteView={isInstituteView}>
-      <div className="space-y-5">
-        {/* Themed RoleLoop Verified Work Portfolio Header */}
-        <Card className="p-4 sm:p-5 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] shadow-[var(--sh)]">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="surface">
-                <ShieldCheck className="h-3.5 w-3.5 mr-1 inline text-[var(--accent)]" />
-                Verified Work Portfolio · {portfolio.verificationHash}
-              </Mark>
-              <Mark color="surface">
-                {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
-                  ? `Reliability Score: ${portfolio.reliabilityScore}%`
-                  : `Active Project: Project #${portfolio.currentProjectNumber}`}
-              </Mark>
-              {portfolio.user.githubVerified && (
-                <Mark color="surface">GitHub Connected</Mark>
-              )}
-              {portfolio.latestQualityReport && portfolio.latestQualityReport.status !== "Pending Review" && (
-                <Mark color="surface">
-                  Quality Gate: {portfolio.latestQualityReport.status} ({portfolio.latestQualityReport.coveragePct}% Tested)
-                </Mark>
-              )}
+      <div className="space-y-4">
+        {/* Clean Executive Portfolio Header Bar */}
+        <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--accent)]">
+                  <ShieldCheck className="h-3 w-3 shrink-0" />
+                  My Portfolio · {portfolio.verificationHash}
+                </span>
+                <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                  {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                    ? `Reliability ${portfolio.reliabilityScore}%`
+                    : `Project #${portfolio.currentProjectNumber}`}
+                </span>
+                {portfolio.user.githubVerified && (
+                  <span className="inline-flex items-center rounded-md bg-[#12804a]/10 border border-[#12804a]/30 px-2 py-0.5 font-mono text-[10px] font-bold text-[#12804a] dark:text-[#6ee7b7]">
+                    GitHub Verified
+                  </span>
+                )}
+              </div>
+              <h1 className="headline text-xl sm:text-2xl text-[var(--ink)] break-words">
+                {portfolio.user.name.replace(/\s*\(Interactive Demo\)/gi, "").trim()}
+              </h1>
+              <p className="text-xs font-semibold text-[var(--ink-2)]">
+                @{portfolio.user.githubUsername} · {portfolio.user.college}
+                {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class of{" "}
+                {portfolio.user.graduationYear})
+              </p>
             </div>
-            <div className="flex flex-col gap-3">
-              <div className="space-y-1 min-w-0">
-                <h1 className="headline text-2xl sm:text-3xl break-words">
-                  {portfolio.user.name.replace(/\s*\(Interactive Demo\)/gi, "").trim()}
-                </h1>
-                <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
-                  @{portfolio.user.githubUsername} · {portfolio.user.college}
-                  {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class of{" "}
-                  {portfolio.user.graduationYear})
-                </p>
-              </div>
-              <div className="w-full min-w-0">
-                <PortfolioActions
-                  username={portfolio.user.githubUsername}
-                  studentName={portfolio.user.name}
-                  college={portfolio.user.college}
-                  graduationYear={portfolio.user.graduationYear}
-                  projectTitle={projectSpec?.name}
-                  techStack={projectSpec?.techStack}
-                  rolesCoveredCount={portfolio.rolesCoveredCount}
-                  oaPassedCount={portfolio.oaPassedCount}
-                  independentSolves={portfolio.interviewBankStats.independentSolves}
-                  completedProjectsCount={
-                    portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
-                      ? Math.max(0, portfolio.currentProjectNumber - 1)
-                      : 0
-                  }
-                  completedSubtasksCount={portfolio.completedSubtasks.length}
-                  atsScore={portfolio.atsScore.totalPoints}
-                  verificationHash={portfolio.verificationHash}
-                  resumeBullets={resumeBullets}
-                  deliverables={portfolio.dailyDeliverables.map((d) => ({
-                    day: d.calendarDay,
-                    roleName: d.roleName,
-                    taskTitle: d.title,
-                    notes: d.starSummary ?? undefined,
-                  }))}
-                />
-              </div>
+            <div className="w-full lg:w-auto min-w-0">
+              <PortfolioActions
+                username={portfolio.user.githubUsername}
+                studentName={portfolio.user.name}
+                college={portfolio.user.college}
+                graduationYear={portfolio.user.graduationYear}
+                projectTitle={projectSpec?.name}
+                techStack={projectSpec?.techStack}
+                rolesCoveredCount={portfolio.rolesCoveredCount}
+                oaPassedCount={portfolio.oaPassedCount}
+                independentSolves={portfolio.interviewBankStats.independentSolves}
+                completedProjectsCount={
+                  portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                    ? Math.max(0, portfolio.currentProjectNumber - 1)
+                    : 0
+                }
+                completedSubtasksCount={portfolio.completedSubtasks.length}
+                atsScore={portfolio.atsScore.totalPoints}
+                verificationHash={portfolio.verificationHash}
+                resumeBullets={resumeBullets}
+                deliverables={portfolio.dailyDeliverables.map((d) => ({
+                  day: d.calendarDay,
+                  roleName: d.roleName,
+                  taskTitle: d.title,
+                  notes: d.starSummary ?? undefined,
+                }))}
+              />
             </div>
           </div>
-        </Card>
+        </div>
 
         <div data-tour="pf-proof" className="space-y-4">
         <PortfolioInteractiveHub

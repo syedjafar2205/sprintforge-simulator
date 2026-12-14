@@ -28,6 +28,10 @@ import {
   PipelineNodeSvgIcon,
   resolvePipelineIconId,
 } from "./PipelineSvgIcons";
+import {
+  IsoVisualObject,
+  resolveIsoPrimitive,
+} from "./IsometricVisualObjects";
 import { TelemetryStrip } from "./SystemDesignCanvasEngine";
 
 export interface AppliedTechCanvasEngineProps {
@@ -113,7 +117,7 @@ export function AppliedTechCanvasEngine({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [hoveredCodeLine, setHoveredCodeLine] = useState<number | null>(null);
-  const [diagramStyle, setDiagramStyle] = useState<"flat" | "isometric">("flat");
+  const [diagramStyle, setDiagramStyle] = useState<"flat" | "isometric">("isometric");
   const [rightTab, setRightTab] = useState<"explain" | "scenes">("explain");
   const clearHoverTimerRef = useRef<number | null>(null);
 
@@ -325,27 +329,33 @@ export function AppliedTechCanvasEngine({
                 </div>
               )}
 
-              {/* Real-Time Spatial Animated SVG Architecture Canvas */}
+              {/* Real-Time 3D Isometric Illustrated Visual Canvas (Default) & Flat Blueprint Mode */}
               {(() => {
                 const count = Math.max(1, stages.length);
                 const svgW = 760;
-                const svgH = count >= 4 ? 276 : 244;
-                const cardW = count >= 5 ? 128 : 150;
-                const cardH = 104;
-                const padX = 28;
-                const usableW = svgW - padX * 2 - cardW;
+                const svgH = count >= 4 ? 320 : 280;
+                const padX = 96;
+                const usableW = svgW - padX * 2;
+
+                // Diagonal/spatial isometric layout coordinates
                 const coords = stages.map((_, idx) => {
-                  const x =
+                  const cx =
                     count === 1
-                      ? (svgW - cardW) / 2
+                      ? svgW / 2
                       : padX + (usableW * idx) / (count - 1);
-                  const y =
+                  const cy =
                     count <= 2
-                      ? (svgH - cardH) / 2
-                      : idx % 2 === 0
-                        ? 34
-                        : svgH - cardH - 34;
-                  return { x, y, cx: x + cardW / 2, cy: y + cardH / 2 };
+                      ? svgH / 2 - 6
+                      : count === 3
+                        ? idx === 0
+                          ? 105
+                          : idx === 1
+                            ? 168
+                            : 112
+                        : idx % 2 === 0
+                          ? 102
+                          : 204;
+                  return { cx, cy };
                 });
 
                 const truncateText = (text: string, max: number) =>
@@ -353,55 +363,39 @@ export function AppliedTechCanvasEngine({
 
                 return (
                   <div className="w-full overflow-x-auto py-1">
-                    <div
-                      className={`min-w-[540px] sm:min-w-0 transition-transform duration-300 ${
-                        diagramStyle === "isometric"
-                          ? "py-2 [transform:perspective(1100px)_rotateX(15deg)_rotateY(-7deg)]"
-                          : ""
-                      }`}
-                    >
+                    <div className="min-w-[560px] sm:min-w-0">
                       <svg
                         viewBox={`0 0 ${svgW} ${svgH}`}
                         className="w-full h-auto block select-none"
                         role="img"
-                        aria-label={`Animated architecture flow for ${cur.title}`}
+                        aria-label={`Animated 3D visual architecture for ${cur.title}`}
                       >
                         <defs>
-                          <pattern
-                            id={`rl-grid-${lesson.id}-${clamped}`}
-                            width="20"
-                            height="20"
-                            patternUnits="userSpaceOnUse"
-                          >
-                            <circle cx="2" cy="2" r="1" fill="currentColor" opacity="0.14" />
-                          </pattern>
-                          <filter id={`rl-glow-${lesson.id}-${clamped}`} x="-20%" y="-20%" width="140%" height="140%">
-                            <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#4F46E5" floodOpacity="0.22" />
+                          <filter id={`rl-iso-pill-${lesson.id}-${clamped}`} x="-15%" y="-15%" width="130%" height="140%">
+                            <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#0F172A" floodOpacity="0.12" />
                           </filter>
                         </defs>
 
-                        {/* Subtle Blueprint Grid Canvas */}
+                        {/* Clean Airy Canvas Backdrop */}
                         <rect
-                          x="4"
-                          y="4"
-                          width={svgW - 8}
-                          height={svgH - 8}
-                          rx="14"
-                          fill={`url(#rl-grid-${lesson.id}-${clamped})`}
-                          className="text-[var(--ink-3)]"
+                          x="2"
+                          y="2"
+                          width={svgW - 4}
+                          height={svgH - 4}
+                          rx="16"
+                          fill="#F8FAFC"
+                          stroke="#E2E8F0"
+                          strokeWidth="1"
                         />
 
-                        {/* Curved Animated SVG Flow Paths & Traveling Data Packets */}
+                        {/* Crisp Isometric Diagonal Connectors + Animated Colored Pill Packets */}
                         {stages.map((st, idx) => {
                           if (idx >= stages.length - 1) return null;
                           const from = coords[idx]!;
                           const to = coords[idx + 1]!;
-                          const x1 = from.x + cardW;
-                          const y1 = from.cy;
-                          const x2 = to.x;
-                          const y2 = to.cy;
-                          const midX = (x1 + x2) / 2;
-                          const pathD = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+                          const pathD = `M ${from.cx} ${from.cy} L ${to.cx} ${to.cy}`;
+                          const midX = (from.cx + to.cx) / 2;
+                          const midY = (from.cy + to.cy) / 2;
 
                           const nextEdgeActive =
                             activeIdx === idx + 1 ||
@@ -410,12 +404,24 @@ export function AppliedTechCanvasEngine({
                           const wireDone = st.state === "done" && !nextEdgeActive;
                           const wireError = st.state === "error" || stages[idx + 1]?.state === "error";
                           const strokeColor = wireError
-                            ? "#DC2626"
+                            ? "#E11D48"
                             : wireDone
-                              ? "#12804A"
+                              ? "#059669"
                               : nextEdgeActive
                                 ? "#4F46E5"
                                 : "#94A3B8";
+                          const pillBg = wireError
+                            ? "#E11D48"
+                            : nextEdgeActive
+                              ? "#4F46E5"
+                              : "#0D9488";
+                          const packetText = truncateText(
+                            nextEdgeActive && cur.activePacketLabel
+                              ? cur.activePacketLabel.split("·")[0]!.trim()
+                              : st.badge || st.sub,
+                            18
+                          );
+                          const pillW = Math.max(66, Math.min(124, packetText.length * 6.1 + 18));
 
                           return (
                             <g key={`edge-${st.id}-${idx}`}>
@@ -423,38 +429,57 @@ export function AppliedTechCanvasEngine({
                                 d={pathD}
                                 fill="none"
                                 stroke={strokeColor}
-                                strokeWidth={nextEdgeActive ? 3.5 : wireDone ? 3 : 2}
-                                strokeDasharray={nextEdgeActive || (!wireDone && !wireError) ? "6 5" : undefined}
-                                strokeLinecap="round"
-                                opacity={nextEdgeActive || wireDone || wireError ? 0.95 : 0.55}
+                                strokeWidth={nextEdgeActive ? 2.5 : 2}
+                                strokeDasharray={!nextEdgeActive && !wireDone && !wireError ? "5 5" : undefined}
+                                opacity={nextEdgeActive || wireDone || wireError ? 0.85 : 0.45}
                               />
-                              {/* Arrowhead at destination */}
-                              <polygon
-                                points={`${x2 - 8},${y2 - 5} ${x2},${y2} ${x2 - 8},${y2 + 5}`}
-                                fill={strokeColor}
-                              />
-                              {/* Real-time traveling glowing packet along curved SVG path */}
+
+                              {/* Gliding Labeled Pill Packet (or glowing dot) along the line */}
                               {(nextEdgeActive || wireDone) && !paused && (
                                 <g>
                                   <circle
-                                    r={nextEdgeActive ? 6.5 : 4.5}
-                                    fill={wireError ? "#F87171" : nextEdgeActive ? "#4F46E5" : "#10B981"}
+                                    r={nextEdgeActive ? 5.5 : 4}
+                                    fill={pillBg}
                                     stroke="#FFFFFF"
                                     strokeWidth="2"
                                   >
                                     <animateMotion
-                                      dur={nextEdgeActive ? "1.4s" : "2.4s"}
+                                      dur={nextEdgeActive ? "1.6s" : "2.6s"}
                                       repeatCount="indefinite"
                                       path={pathD}
                                     />
                                   </circle>
                                 </g>
                               )}
+
+                              {/* Clean Floating Edge Label Pill (like "too costly" / "JSON") */}
+                              {(nextEdgeActive || wireError) && (
+                                <g transform={`translate(${midX}, ${midY})`} filter={`url(#rl-iso-pill-${lesson.id}-${clamped})`}>
+                                  <rect
+                                    x={-pillW / 2}
+                                    y="-11"
+                                    width={pillW}
+                                    height="22"
+                                    rx="11"
+                                    fill={pillBg}
+                                  />
+                                  <text
+                                    x="0"
+                                    y="3.5"
+                                    textAnchor="middle"
+                                    fontSize="9.5"
+                                    fontWeight="800"
+                                    fill="#FFFFFF"
+                                  >
+                                    {packetText}
+                                  </text>
+                                </g>
+                              )}
                             </g>
                           );
                         })}
 
-                        {/* Spatial Architecture Nodes */}
+                        {/* Illustrated 3D Isometric Objects (or Flat Cards) */}
                         {stages.map((st, idx) => {
                           const pos = coords[idx]!;
                           const itemId = `stage-${st.id}-${idx}`;
@@ -464,23 +489,17 @@ export function AppliedTechCanvasEngine({
                           const isActive = st.state === "active";
                           const isDone = st.state === "done";
                           const isError = st.state === "error";
-
-                          const fillBg = isActive
-                            ? "#EEF2FF"
-                            : isDone
-                              ? "#ECFDF5"
-                              : isError
-                                ? "#FEF2F2"
-                                : "#FFFFFF";
-                          const strokeCol = isSelected || isHovered
-                            ? "#EA580C"
+                          const isoKind = resolveIsoPrimitive(st.id, st.label, st.sub, domainKind);
+                          const bubbleText = st.badge
+                            ? truncateText(st.badge, 18)
                             : isActive
-                              ? "#4F46E5"
-                              : isDone
-                                ? "#12804A"
-                                : isError
-                                  ? "#DC2626"
-                                  : "#CBD5E1";
+                              ? "Running Live"
+                              : isError
+                                ? "Blocked!"
+                                : isDone
+                                  ? "Verified ✓"
+                                  : "";
+                          const bubbleW = Math.max(72, Math.min(134, bubbleText.length * 6.2 + 20));
 
                           return (
                             <g
@@ -501,134 +520,119 @@ export function AppliedTechCanvasEngine({
                                 }
                               }}
                             >
-                              {/* Pulsing Live Execution Halo for Active Node */}
-                              {isActive && !paused && (
-                                <rect
-                                  x={pos.x - 5}
-                                  y={pos.y - 5}
-                                  width={cardW + 10}
-                                  height={cardH + 10}
-                                  rx="15"
+                              {/* Selection / Active Pulsing Ring around 3D Object */}
+                              {(isActive || isSelected || isHovered) && (
+                                <ellipse
+                                  cx={pos.cx}
+                                  cy={pos.cy + 14}
+                                  rx="44"
+                                  ry="16"
                                   fill="none"
-                                  stroke="#4F46E5"
-                                  strokeWidth="2.5"
-                                  opacity="0.5"
+                                  stroke={isSelected || isHovered ? "#EA580C" : "#4F46E5"}
+                                  strokeWidth="2.2"
+                                  strokeDasharray={isSelected || isHovered ? "4 3" : undefined}
+                                  opacity="0.7"
                                 >
-                                  <animate
-                                    attributeName="opacity"
-                                    values="0.15;0.75;0.15"
-                                    dur="1.6s"
-                                    repeatCount="indefinite"
-                                  />
-                                </rect>
+                                  {isActive && !paused && (
+                                    <animate
+                                      attributeName="opacity"
+                                      values="0.2;0.85;0.2"
+                                      dur="1.6s"
+                                      repeatCount="indefinite"
+                                    />
+                                  )}
+                                </ellipse>
                               )}
 
-                              {/* Isometric 3D Bottom Extrusion Shadow */}
-                              <rect
-                                x={pos.x + (diagramStyle === "isometric" ? 5 : 2)}
-                                y={pos.y + (diagramStyle === "isometric" ? 6 : 3)}
-                                width={cardW}
-                                height={cardH}
-                                rx="12"
-                                fill={isActive ? "#3730A3" : isDone ? "#065F46" : isError ? "#991B1B" : "#1E293B"}
-                                opacity={diagramStyle === "isometric" ? 0.25 : 0.1}
-                              />
-
-                              {/* Main Node Card */}
-                              <rect
-                                x={pos.x}
-                                y={pos.y}
-                                width={cardW}
-                                height={cardH}
-                                rx="12"
-                                fill={fillBg}
-                                stroke={strokeCol}
-                                strokeWidth={isActive || isSelected ? 2.5 : 1.75}
-                                filter={isActive ? `url(#rl-glow-${lesson.id}-${clamped})` : undefined}
-                              />
-
-                              {/* Top Accent Bar */}
-                              <rect
-                                x={pos.x}
-                                y={pos.y}
-                                width={cardW}
-                                height="6"
-                                rx="3"
-                                fill={isActive ? "#4F46E5" : isDone ? "#12804A" : isError ? "#DC2626" : "#94A3B8"}
-                              />
-
-                              {/* Step Index + Status Pill */}
-                              <text
-                                x={pos.x + 10}
-                                y={pos.y + 22}
-                                fontSize="9.5"
-                                fontWeight="800"
-                                fontFamily="monospace"
-                                fill={isActive ? "#4F46E5" : isDone ? "#12804A" : isError ? "#DC2626" : "#64748B"}
-                              >
-                                {isDone ? `✓ 0${idx + 1}` : isError ? `! 0${idx + 1}` : `0${idx + 1}`}
-                              </text>
-
-                              {st.badge && (
-                                <g>
+                              {/* Floating Crisp Callout Speech Bubble Above Object */}
+                              {bubbleText && (
+                                <g
+                                  transform={`translate(${pos.cx}, ${pos.cy - 48})`}
+                                  filter={`url(#rl-iso-pill-${lesson.id}-${clamped})`}
+                                >
                                   <rect
-                                    x={pos.x + cardW - Math.min(cardW - 38, st.badge.length * 5.6 + 12)}
-                                    y={pos.y + 11}
-                                    width={Math.min(cardW - 38, st.badge.length * 5.6 + 10)}
-                                    height="15"
-                                    rx="4"
-                                    fill={isActive ? "#4F46E5" : "#1E293B"}
+                                    x={-bubbleW / 2}
+                                    y="-12"
+                                    width={bubbleW}
+                                    height="22"
+                                    rx="6"
+                                    fill="#FFFFFF"
+                                    stroke={isError ? "#E11D48" : isActive ? "#4F46E5" : "#CBD5E1"}
+                                    strokeWidth="1.25"
+                                  />
+                                  <polygon
+                                    points="-4,10 4,10 0,15"
+                                    fill="#FFFFFF"
+                                    stroke={isError ? "#E11D48" : isActive ? "#4F46E5" : "#CBD5E1"}
+                                    strokeWidth="1"
                                   />
                                   <text
-                                    x={pos.x + cardW - Math.min(cardW - 38, st.badge.length * 5.6 + 12) / 2 - 1}
-                                    y={pos.y + 21.5}
+                                    x="0"
+                                    y="2.5"
                                     textAnchor="middle"
-                                    fontSize="8.5"
+                                    fontSize="9.5"
                                     fontWeight="800"
-                                    fontFamily="monospace"
-                                    fill="#FFFFFF"
+                                    fill={isError ? "#BE123C" : isActive ? "#3730A3" : "#1E293B"}
                                   >
-                                    {truncateText(st.badge, 13)}
+                                    {bubbleText}
                                   </text>
                                 </g>
                               )}
 
-                              {/* Stage Title */}
+                              {/* Render 3D Isometric Illustrated Object OR Crisp Flat Card */}
+                              {diagramStyle === "isometric" ? (
+                                <IsoVisualObject
+                                  kind={isoKind}
+                                  state={st.state}
+                                  cx={pos.cx}
+                                  cy={pos.cy}
+                                />
+                              ) : (
+                                <g transform={`translate(${pos.cx}, ${pos.cy})`}>
+                                  <rect
+                                    x="-56"
+                                    y="-22"
+                                    width="112"
+                                    height="46"
+                                    rx="10"
+                                    fill={isActive ? "#EEF2FF" : isDone ? "#ECFDF5" : isError ? "#FEF2F2" : "#FFFFFF"}
+                                    stroke={isActive ? "#4F46E5" : isDone ? "#059669" : isError ? "#E11D48" : "#94A3B8"}
+                                    strokeWidth="2"
+                                  />
+                                  <text
+                                    x="0"
+                                    y="4"
+                                    textAnchor="middle"
+                                    fontSize="10"
+                                    fontWeight="800"
+                                    fontFamily="monospace"
+                                    fill={isActive ? "#3730A3" : isDone ? "#065F46" : isError ? "#9F1239" : "#334155"}
+                                  >
+                                    {isoKind.toUpperCase()}
+                                  </text>
+                                </g>
+                              )}
+
+                              {/* Clean Floating Label & Muted Subtitle Below Object */}
                               <text
                                 x={pos.cx}
-                                y={pos.y + 52}
+                                y={pos.cy + 46}
                                 textAnchor="middle"
                                 fontSize="12"
                                 fontWeight="800"
                                 fill="#0F172A"
                               >
-                                {truncateText(st.label, count >= 5 ? 16 : 19)}
+                                {truncateText(st.label, 20)}
                               </text>
-
-                              {/* Stage Monospace Subtitle */}
                               <text
                                 x={pos.cx}
-                                y={pos.y + 72}
+                                y={pos.cy + 61}
                                 textAnchor="middle"
                                 fontSize="9.5"
                                 fontWeight="600"
-                                fontFamily="monospace"
-                                fill="#475569"
+                                fill="#64748B"
                               >
-                                {truncateText(st.sub, count >= 5 ? 20 : 24)}
-                              </text>
-
-                              {/* Bottom Status Indicator */}
-                              <text
-                                x={pos.cx}
-                                y={pos.y + 92}
-                                textAnchor="middle"
-                                fontSize="8.5"
-                                fontWeight="800"
-                                fontFamily="monospace"
-                                fill={isActive ? "#4F46E5" : isDone ? "#12804A" : isError ? "#DC2626" : "#94A3B8"}
-                              >
-                                {isActive ? "● RUNNING LIVE" : isDone ? "● COMPLETED" : isError ? "● BLOCKED" : "○ QUEUED"}
+                                {truncateText(st.sub, 24)}
                               </text>
                             </g>
                           );

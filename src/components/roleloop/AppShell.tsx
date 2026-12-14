@@ -125,9 +125,19 @@ function SidebarNavLinks({
       const ib = practiceOrder.indexOf(b.label);
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
-  const hiredLinks = navItems.filter(
-    (item) => !learnLinks.includes(item) && !practiceLinks.includes(item)
-  );
+  const hiredOrder = ["Qualifier Test", "Interview Prep", "My Portfolio"];
+  const hiredLinks = navItems
+    .filter(
+      (item) =>
+        !learnLinks.includes(item) &&
+        !practiceLinks.includes(item) &&
+        item.href !== "/pricing"
+    )
+    .sort((a, b) => {
+      const ia = hiredOrder.indexOf(a.label);
+      const ib = hiredOrder.indexOf(b.label);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
 
   const renderLink = (item: NavItem) => {
     const isActive =
@@ -175,25 +185,35 @@ function SidebarNavLinks({
     );
   };
 
-  const groups: Array<{ label: string; icon: React.ElementType; links: NavItem[] }> = [
-    { label: "Learn", icon: BookOpen, links: learnLinks },
-    { label: "Practice", icon: Puzzle, links: practiceLinks },
-    { label: "Get Hired", icon: Briefcase, links: hiredLinks },
+  const groups: Array<{
+    stage: string;
+    label: string;
+    icon: React.ElementType;
+    links: NavItem[];
+  }> = [
+    { stage: "Stage 1", label: "Learn", icon: BookOpen, links: learnLinks },
+    { stage: "Stage 2", label: "Practice", icon: Puzzle, links: practiceLinks },
+    { stage: "Stage 3", label: "Get Hired", icon: Briefcase, links: hiredLinks },
   ];
 
   return (
-    <div className="space-y-3">
-      {groups.map((grp, idx) => {
+    <div className="space-y-2.5">
+      {groups.map((grp) => {
         const GroupIcon = grp.icon;
         return (
           <div
             key={grp.label}
-            className={idx > 0 ? "pt-3 border-t border-white/15 space-y-1" : "space-y-1"}
+            className="rounded-[10px] border border-white/12 bg-white/[0.04] p-2 space-y-1.5"
           >
-            <p className="px-3 pb-1 flex items-center gap-2 text-[12.5px] font-extrabold text-white tracking-tight">
-              <GroupIcon className="h-4 w-4 text-white/80 shrink-0" />
-              <span>{grp.label}</span>
-            </p>
+            <div className="px-2 py-1 flex items-center justify-between gap-2 rounded-[7px] bg-white/[0.08] border border-white/10">
+              <span className="flex items-center gap-1.5 text-[12px] font-extrabold text-white tracking-tight">
+                <GroupIcon className="h-3.5 w-3.5 text-[#A5B4FC] shrink-0" />
+                <span>{grp.label}</span>
+              </span>
+              <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#C7D2FE] bg-[#4F46E5]/40 px-1.5 py-0.5 rounded">
+                {grp.stage}
+              </span>
+            </div>
             <div className="space-y-0.5">{grp.links.map(renderLink)}</div>
           </div>
         );
@@ -543,23 +563,6 @@ export function AppShell({
       badge: isProLocked ? "Tools Lab Locked" : undefined,
     },
     {
-      href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,
-      label: "Verified Portfolio",
-      icon: Award,
-      color: "acid",
-      section: "MY WORK & REPORTS",
-      locked: false,
-      badge: isProLocked ? "Sample Preview" : undefined,
-    },
-    {
-      href: "/interviews",
-      label: "Fresher Interviews",
-      icon: Briefcase,
-      color: "blue",
-      section: "MY WORK & REPORTS",
-      badge: "4 Rounds · Tech to HR",
-    },
-    {
       href: "/qualifier",
       label: "Qualifier Test",
       icon: ClipboardCheck,
@@ -567,6 +570,23 @@ export function AppShell({
       section: "MY WORK & REPORTS",
       locked: isProLocked,
       badge: undefined,
+    },
+    {
+      href: "/interviews",
+      label: "Interview Prep",
+      icon: Briefcase,
+      color: "blue",
+      section: "MY WORK & REPORTS",
+      badge: "4 Rounds · Tech to HR",
+    },
+    {
+      href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,
+      label: "My Portfolio",
+      icon: Award,
+      color: "acid",
+      section: "MY WORK & REPORTS",
+      locked: false,
+      badge: isProLocked ? "Sample Preview" : undefined,
     },
     {
       href: "/pricing",
@@ -581,7 +601,7 @@ export function AppShell({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
       <div className="h-[56px] px-3.5 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
-        <Link href="/workspace" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
+        <Link href="/learn" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
           <RoleLoopBrand size={26} />
         </Link>
         <button
@@ -606,24 +626,43 @@ export function AppShell({
 
       <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col justify-between gap-3">
         <div className="space-y-3">
-          <div className="rounded-[10px] border border-white/15 bg-white/8 p-2.5 space-y-1">
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/65">
-                Active Track
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-white/85 whitespace-nowrap">
-                {phaseNumber === 1 && sprintNumber === 1
-                  ? "Project 1 · Week 1"
-                  : `Project ${phaseNumber} · Week ${sprintNumber}`}
-              </span>
-            </div>
-            <p
-              className="text-[13px] font-extrabold leading-tight truncate text-white"
-              title={groupName}
-            >
-              {getMainProjectName(groupName)}
-            </p>
-          </div>
+          {(() => {
+            const rawTitle = getMainProjectName(groupName);
+            const cleanTitle = rawTitle
+              .replace(/\(\d+\/\d+\)/g, "")
+              .split("·")
+              .map((p) => p.trim())
+              .filter((p, i, arr) => p && arr.indexOf(p) === i)
+              .join(" · ");
+            return (
+              <Link
+                href="/workspace"
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-[11px] border border-[#818CF8]/35 bg-gradient-to-br from-[#4F46E5]/30 via-white/[0.07] to-transparent p-2.5 space-y-1.5 hover:border-[#A5B4FC]/60 transition-colors no-underline group"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[#C7D2FE]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    Active Project
+                  </span>
+                  <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white/90 whitespace-nowrap">
+                    {phaseNumber === 1 && sprintNumber === 1
+                      ? "Project 1 · Week 1"
+                      : `Project ${phaseNumber} · Week ${sprintNumber}`}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p
+                    className="text-[13px] font-extrabold leading-tight truncate text-white"
+                    title={groupName}
+                  >
+                    {cleanTitle || "ShopFast Commerce"}
+                  </p>
+                  <ChevronRight className="h-3.5 w-3.5 text-white/60 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </div>
+              </Link>
+            );
+          })()}
 
           <nav
             data-tour="tour-sidebar-nav"
@@ -655,8 +694,34 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Pinned footer Need Help trigger */}
-      <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-3">
+      {/* Pinned Footer: Dedicated Plan & Billing + Need Help */}
+      <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-3 space-y-2">
+        <Link
+          href="/pricing"
+          onClick={() => setMobileOpen(false)}
+          className={`w-full flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-left transition-colors no-underline ${
+            pathname.startsWith("/pricing")
+              ? "border-white bg-white text-[#1B1B4B] font-extrabold"
+              : "border-[#818CF8]/40 bg-[#4F46E5]/25 text-white hover:bg-[#4F46E5]/40 font-bold"
+          }`}
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <span className="truncate text-[13px]">Plan &amp; Billing</span>
+          </span>
+          <span
+            className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider ${
+              pathname.startsWith("/pricing")
+                ? "bg-[#1B1B4B]/10 text-[#1B1B4B]"
+                : isProLocked
+                  ? "bg-amber-400/20 text-amber-200 border border-amber-300/30"
+                  : "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
+            }`}
+          >
+            {isProLocked ? "Upgrade" : "Pro"}
+          </span>
+        </Link>
+
         <button
           type="button"
           onClick={() => {

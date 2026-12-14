@@ -80,7 +80,7 @@ export default function OnboardingPage() {
             if (plan.planSelectionPending || plan.trialExpired) {
               router.replace("/pricing?onboarding=1");
             } else {
-              router.replace("/workspace");
+              router.replace("/learn");
             }
             return;
           }
@@ -176,7 +176,7 @@ export default function OnboardingPage() {
       }
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
 
-      let nextTarget = data.redirectTo ?? "/workspace";
+      let nextTarget = data.redirectTo ?? "/learn";
       if (joiningMode === "solo" && nextTarget.startsWith("/pricing")) {
         try {
           const trialRes = await fetch("/api/pricing", {
@@ -197,7 +197,7 @@ export default function OnboardingPage() {
               }
               window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
             }
-            nextTarget = skillLevel === "zero" ? "/workspace" : trialJson.redirectTo ?? "/workspace";
+            nextTarget = skillLevel === "zero" ? "/learn" : trialJson.redirectTo ?? "/learn";
           }
         } catch {
           // Fall back to /pricing if network or IP trial limit applies

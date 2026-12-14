@@ -258,6 +258,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
   await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
+  await page.waitForURL(/\/learn/);
+  await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
 
   // Pick Project #1 -> Role (Frontend Developer) -> Workspace strictly in sequence, verify Upgrade modal opens, then unlock Pro via /admin Grant Pro Access by Email!
@@ -301,8 +303,10 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await expect(page.getByRole("button", { name: /^Show password$/i })).toBeVisible();
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
-  await page.waitForURL(/\/workspace/);
+  await page.waitForURL(/\/learn/);
   await expect(page.locator("header")).toContainText(/Pro Active/i);
+  await page.goto("/workspace");
+  await page.waitForURL(/\/workspace/);
 
   // Simplified Workspace & clean sidebar without Lobby or view toggle
   await expect(page.locator("body")).toContainText("Simple Task");
@@ -321,7 +325,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).toContainText("Work Tools");
 
   // Pro user checks Verified Portfolio
-  await page.locator("aside").getByRole("link", { name: /Verified Portfolio/i }).click();
+  await page.locator("aside").getByRole("link", { name: /My Portfolio/i }).click();
   await page.waitForURL(/\/portfolio\//);
   await expect(page.locator("body")).toContainText("Verified Resume Highlights");
   await expect(page.locator("body")).toContainText("RoleLoop Verified ATS Score");
@@ -767,6 +771,8 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
 
+  await page.waitForURL(/\/learn/);
+  await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("header")).toContainText("Step 1 · Select Project");
   await expect(page.locator("header")).not.toContainText("Backend Developer");
@@ -833,7 +839,7 @@ test("Student email OTP verification registration and password-only login work e
 
   // Free Starter allows Sample Portfolio & Track 1 /learn while keeping Company Tools & Flow gated to Pro
   await expect(page.locator("aside")).toContainText(/Pro/i);
-  await page.locator("aside").getByRole("link", { name: /Verified Portfolio/i }).click();
+  await page.locator("aside").getByRole("link", { name: /My Portfolio/i }).click();
   await expect(page).toHaveURL(/\/portfolio\/priya_strict/);
 
   await page.goto("/learn");
@@ -948,7 +954,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Full Name").fill("Neha Sharma");
   await page.getByLabel(/College \/ University Name/i).fill("SRM Institute");
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
-  await page.waitForURL(/\/workspace/);
+  await page.waitForURL(/\/learn/);
   await expect(page.locator("body")).not.toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);
   await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro|Pro/i);
   await page.getByRole("button", { name: /Sign Out/i }).first().click();
@@ -963,11 +969,11 @@ test("Student email OTP verification registration and password-only login work e
     /Incorrect password/i
   );
 
-  // Sign back in as first student via exact password-only login -> lands cleanly in Workspace!
+  // Sign back in as first student via exact password-only login -> lands cleanly in Visual Learning Hub (/learn)!
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
-  await page.waitForURL(/\/workspace/);
-  await expect(page.locator("body")).toContainText("Backend Developer");
+  await page.waitForURL(/\/learn/);
+  await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();
 
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page).toHaveURL("/");

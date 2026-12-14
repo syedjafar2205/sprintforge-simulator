@@ -367,7 +367,7 @@ export function LaunchExperience({
                       {
                         icon: Wrench,
                         color: "var(--lavender)",
-                        title: "RoleLoop Company Tools",
+                        title: "RoleLoop Work Tools",
                         desc: "Sprint Board, Design Specs, Code & PR Lab, SQL Studio, Test Runner & Error Monitor",
                         action: () => jumpToSection("showcase"),
                       },
@@ -375,7 +375,7 @@ export function LaunchExperience({
                         icon: ShieldCheck,
                         color: "var(--acid)",
                         title: "Code Audit, Exams & Mocks",
-                        desc: "Automated quality gates, 40 coding exams & 10 MNC Qualifier Mocks (300 Qs)",
+                        desc: "Automated quality gates, 12 Skill Assessments & 10 Qualifier Mocks (300 Qs)",
                         action: () => jumpToSection("workflow"),
                       },
                       {
@@ -783,7 +783,7 @@ export function LaunchExperience({
 
                   <div className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--ink)]">
                     <span className="leading-snug">
-                      Visual Hub · AI &amp; Agentic AI · Coding Arena · Coding Exam · AI Squad · ATS Portfolio
+                      Visual Hub · AI &amp; Agentic AI · Coding Arena · Real-Time Projects · My Team · My Portfolio
                     </span>
                     <button
                       type="button"
@@ -1046,7 +1046,7 @@ export function LaunchExperience({
                 </h2>
               </div>
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
-                360 Coding Arena problems, 40 AI &amp; Agentic AI visual lessons, 25 Interactive AI Labs, 430 core &amp; Core CS lessons, and 10 MNC Qualifier Mocks.
+                360 Coding Arena problems + 12 Skill Assessments, 82 AI &amp; Agentic AI visual lessons + Visual Stories, 25 Interactive AI Labs, 466 3D visual lessons across 16 tracks, and 10 Qualifier Mocks.
               </p>
             </div>
 
@@ -1387,7 +1387,7 @@ export function LaunchExperience({
             <div className="md:col-span-4 space-y-3">
               <RoleLoopBrand size={28} />
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-sm">
-                The simulated software engineering workspace for students and colleges. Master 14 roles across 100 core projects, 25 AI Live Labs, 360 Coding Arena problems &amp; 40 AI lessons with verified proof.
+                The simulated software engineering workspace for students and colleges. Master 14 roles across 125 Real-Time Projects, 25 AI Live Labs, 360 Coding Arena problems &amp; 82 AI visual lessons with verified proof.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <a
@@ -1411,7 +1411,7 @@ export function LaunchExperience({
                   </li>
                   <li>
                     <Link href="/projects" className="hover:text-[var(--ink)] hover:underline">
-                      125 Real Projects &amp; AI Labs
+                      Real-Time Projects (125) &amp; AI Labs
                     </Link>
                   </li>
                   <li>
@@ -1450,7 +1450,7 @@ export function LaunchExperience({
                   ))}
                   <li>
                     <Link href="/tracks" className="hover:text-[var(--ink)] hover:underline">
-                      All 13 Visual Courses
+                      All 16 Visual Courses
                     </Link>
                   </li>
                   <li>
@@ -1460,7 +1460,7 @@ export function LaunchExperience({
                   </li>
                   <li>
                     <Link href="/projects" className="hover:text-[var(--ink)] hover:underline">
-                      125 Real Projects
+                      Real-Time Projects (125)
                     </Link>
                   </li>
                   <li>
@@ -1622,7 +1622,7 @@ export function LaunchExperience({
                   Inside RoleLoop
                 </Mark>
                 <span className="text-xs sm:text-sm font-extrabold text-[var(--ink)] truncate">
-                  Visual Hub → Coding Exam → AI Squad → Company Tools → Qualifier → Portfolio
+                  Visual Hub → AI &amp; Agentic AI → Real-Time Projects → My Team → My Work → Work Tools → My Portfolio
                 </span>
               </div>
               <button

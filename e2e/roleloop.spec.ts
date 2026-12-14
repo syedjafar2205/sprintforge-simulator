@@ -318,9 +318,10 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("aside")).toContainText("Project 1 · Week 1");
   await expect(page.locator("aside")).not.toContainText("Full Company View");
   await expect(page.locator("aside")).not.toContainText("Simple View");
-  const moreToolsToggle = page.locator("aside").getByRole("button", { name: /All Other Tools/i });
-  await moreToolsToggle.click();
-  await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("aside")).not.toContainText("YOUR STAGE");
+  await expect(page.locator("aside")).toContainText("Learn");
+  await expect(page.locator("aside")).toContainText("Practice");
+  await expect(page.locator("aside")).toContainText("Get Hired");
   await expect(page.locator("aside")).toContainText("125 Real Projects");
   await expect(page.locator("aside")).toContainText("Team Workflow");
 
@@ -332,15 +333,12 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("body")).toContainText("ATS Job Description Proof Matcher");
   await expect(page.locator("body")).not.toContainText("IT MNC roles");
   await expect(page.locator("body")).not.toContainText("browser-executed");
-  await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await page.goto("/");
 
   // Pro user opens Roadmap from sidebar & returns to My Role Workspace cleanly
   await page.goto("/");
-  await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await page.locator("aside").getByRole("link", { name: /125 Real Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
-  await expect(moreToolsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("body")).toContainText("125 Real Projects");
   await page.getByRole("button", { name: /^Open Project #2$/i }).click();
   await page.waitForURL(/\/workspace$/);
@@ -466,8 +464,9 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Daily Work");
 
-  await expect(page.locator("aside")).toContainText("RECOMMENDED FOR YOU");
-  await expect(page.locator("aside")).toContainText("All Other Tools");
+  await expect(page.locator("aside")).toContainText("Learn");
+  await expect(page.locator("aside")).toContainText("Practice");
+  await expect(page.locator("aside")).toContainText("Get Hired");
 
   // Expected outcome preview stays hidden until explicitly clicked
   await expect(page.getByRole("button", { name: /Show Live Preview/i })).toBeVisible();
@@ -531,7 +530,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   // Desktop topbar has no project clutter & sidebar consolidates Plan & Billing cleanly (no duplicate Current Plan or Quality & Process Gate nav)
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
-  await expect(page.locator("aside")).toContainText("All Other Tools");
+  await expect(page.locator("aside")).toContainText("Get Hired");
   await expect(page.locator("aside")).toContainText("Plan & Billing");
   await expect(page.locator("aside")).not.toContainText("CURRENT PLAN");
   await expect(page.locator("aside")).not.toContainText("Quality & Process Gate");
@@ -1004,12 +1003,13 @@ test("Student email OTP verification registration and password-only login work e
   await freshWsTour.getByRole("button", { name: /^Next$/i }).click();
   await expect(freshWsTour).toContainText("Step 2 of 5");
   await freshWsTour.getByRole("button", { name: /^Skip Tour$/i }).click();
-  await expect(page.locator("aside")).toContainText("RECOMMENDED FOR YOU");
-  await page.locator("aside").getByRole("button", { name: /All Other Tools/i }).click();
-  await expect(page.locator("aside")).toContainText("14-Role Workflow Locked");
-  await expect(page.locator("aside")).toContainText(/Project 1 Free.*2–125/i);
-  await expect(page.locator("aside")).toContainText("Track 1 Free");
-  await expect(page.locator("aside")).toContainText("Tools Lab Locked");
+  await expect(page.locator("aside")).toContainText("Learn");
+  await expect(page.locator("aside")).toContainText("Practice");
+  await expect(page.locator("aside")).toContainText("Get Hired");
+  await expect(page.locator("aside")).toContainText("Team Workflow");
+  await expect(page.locator("aside")).toContainText("125 Real Projects");
+  await expect(page.locator("aside")).toContainText("Company Tools");
+  await expect(page.locator("aside")).toContainText("Pro");
   await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro/i);
   await expect(page.locator("body")).toContainText("Backend Developer");
   await page.getByRole("button", { name: /Explore Other Roles/i }).click();

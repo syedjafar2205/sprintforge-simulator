@@ -172,9 +172,10 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
 
     expect(appShellSrc).not.toContain("Simple View");
     expect(appShellSrc).not.toContain("Full Company View");
-    expect(appShellSrc).toContain("YOUR STAGE");
-    expect(appShellSrc).toContain("RECOMMENDED FOR YOU");
-    expect(appShellSrc).toContain("All Other Tools");
+    expect(appShellSrc).not.toContain("YOUR STAGE");
+    expect(appShellSrc).toContain('label: "Learn"');
+    expect(appShellSrc).toContain('label: "Practice"');
+    expect(appShellSrc).toContain('label: "Get Hired"');
     expect(appShellSrc).toContain("Project 1 · Week 1");
 
     const visualStudioSrc = fs.readFileSync(
@@ -391,7 +392,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       path.join(process.cwd(), "src/components/roleloop/AppShell.tsx"),
       "utf8"
     );
-    expect(appShellRaw).toContain("text-[var(--ink)]\">Need Help?");
+    expect(appShellRaw).toContain("text-white\">Need Help?");
     expect(appShellRaw).toContain("hideWordmarkOnXs");
 
     const publicChromeRaw = fs.readFileSync(

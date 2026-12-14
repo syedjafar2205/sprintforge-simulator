@@ -3,10 +3,9 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Terminal, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
-import { LEARNER_STAGE_LIST, useLearnerStage } from "../../lib/learner-stage";
 import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
 import { ExploreMenu } from "./ExploreMenu";
@@ -86,29 +85,39 @@ interface NavItem {
 
 function SidebarNavLinks({
   navItems,
-  moreOpen,
-  onToggleMore,
   onNavigate,
 }: {
   navItems: NavItem[];
-  moreOpen: boolean;
-  onToggleMore: () => void;
+  moreOpen?: boolean;
+  onToggleMore?: () => void;
   onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const { stage, setStage, meta } = useLearnerStage();
 
-  const coreHrefs = new Set(meta.coreHrefs);
-  const isCoreItem = (href: string) =>
-    coreHrefs.has(href) ||
-    (coreHrefs.has("/portfolio") && href.startsWith("/portfolio/"));
-  const primaryLinks = navItems.filter((item) => isCoreItem(item.href));
-  const advancedLinks = navItems.filter((item) => !isCoreItem(item.href));
+  const learnHrefs = new Set(["/", "/learn", "/ai-academy", "/playground"]);
+  const practiceHrefs = new Set([
+    "/workspace",
+    "/workspace?tab=roadmap",
+    "/challenges",
+    "/tools",
+    "/flow",
+  ]);
+  const newHrefs = new Set(["/challenges", "/interviews"]);
+
+  const learnLinks = navItems.filter((item) => learnHrefs.has(item.href));
+  const practiceLinks = navItems.filter(
+    (item) =>
+      practiceHrefs.has(item.href) ||
+      item.label === "Company Tools" ||
+      item.label === "Team Workflow"
+  );
+  const hiredLinks = navItems.filter(
+    (item) => !learnLinks.includes(item) && !practiceLinks.includes(item)
+  );
 
   const renderLink = (item: NavItem) => {
-    const Icon = item.icon;
     const isActive =
       item.href === "/"
         ? pathname === "/"
@@ -117,99 +126,66 @@ function SidebarNavLinks({
           : item.href === "/workspace"
             ? pathname === "/workspace" && tabParam !== "roadmap"
             : pathname.startsWith(item.href);
+    const isNew = newHrefs.has(item.href);
     return (
       <Link
         key={item.href + item.label}
         href={item.href}
         onClick={() => onNavigate(item.href)}
-        className={`flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-1.5 text-[13.5px] font-bold transition-colors no-underline ${
+        className={`flex items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-[13.5px] transition-colors no-underline ${
           isActive
-            ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
-            : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)] hover:shadow-[var(--sh-sm)]"
+            ? "bg-white text-[#1B1B4B] font-extrabold shadow-sm"
+            : "text-white/85 font-semibold hover:bg-white/10 hover:text-white"
         }`}
       >
-        <span
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-sm)] border transition-colors ${
-            isActive
-              ? "border-[var(--ink)] bg-[var(--accent)] text-white"
-              : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
-          }`}
-        >
-          <Icon className="h-4 w-4" />
-        </span>
-        <span className="min-w-0 flex-1 leading-snug">
-          <span className="flex items-center justify-between gap-1.5">
-            <span className="block truncate">{item.label}</span>
-            {item.locked && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-[var(--paper-2)] border border-[var(--line-mid)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)] shrink-0">
-                <Lock className="h-3 w-3" />
-                Pro
-              </span>
-            )}
-          </span>
-          {item.badge && (
-            <span className="block font-mono text-[10.5px] font-bold text-[var(--ink-3)] truncate mt-0.5">
-              {item.badge}
+        <span className="min-w-0 flex-1 flex items-center gap-2">
+          <span className="truncate">{item.label}</span>
+          {isNew && !isActive && (
+            <span className="rounded bg-[#7C3AED] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none shrink-0">
+              New
+            </span>
+          )}
+          {item.locked && (
+            <span
+              className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold shrink-0 ${
+                isActive
+                  ? "bg-[#1B1B4B]/10 text-[#1B1B4B]"
+                  : "bg-white/12 text-white/90"
+              }`}
+            >
+              <Lock className="h-2.5 w-2.5" />
+              Pro
             </span>
           )}
         </span>
+        {isActive && <ChevronRight className="h-4 w-4 shrink-0 text-[#1B1B4B]" />}
       </Link>
     );
   };
 
+  const groups: Array<{ label: string; icon: React.ElementType; links: NavItem[] }> = [
+    { label: "Learn", icon: BookOpen, links: learnLinks },
+    { label: "Practice", icon: Puzzle, links: practiceLinks },
+    { label: "Get Hired", icon: Briefcase, links: hiredLinks },
+  ];
+
   return (
-    <div className="space-y-2">
-      {/* 3-Stage Adaptive Mode Switcher */}
-      <div className="space-y-1">
-        <p className="px-2.5 pt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-          YOUR STAGE
-        </p>
-        <div
-          role="tablist"
-          aria-label="Learner stage mode"
-          className="grid grid-cols-3 gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
-        >
-          {LEARNER_STAGE_LIST.map((s) => {
-            const active = stage === s.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStage(s.id)}
-                className={`h-7 rounded-[var(--r-sm)] text-[10.5px] font-extrabold transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[var(--accent)] text-white"
-                    : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
-                }`}
-              >
-                {s.shortLabel}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <p className="px-2.5 pt-1 text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-        RECOMMENDED FOR YOU
-      </p>
-      <div className="space-y-0.5">{primaryLinks.map(renderLink)}</div>
-
-      <div className="pt-1.5 border-t border-[var(--line-soft)]">
-        <button
-          type="button"
-          onClick={onToggleMore}
-          aria-expanded={moreOpen}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--r-sm)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] hover:bg-[var(--paper)] cursor-pointer"
-        >
-          <span>All Other Tools ({advancedLinks.length})</span>
-          <ChevronDown
-            className={`h-3.5 w-3.5 transition-transform ${moreOpen ? "rotate-180" : ""}`}
-          />
-        </button>
-        {moreOpen && <div className="mt-1 space-y-0.5">{advancedLinks.map(renderLink)}</div>}
-      </div>
+    <div className="space-y-3">
+      {groups.map((grp, idx) => {
+        const GroupIcon = grp.icon;
+        return (
+          <div
+            key={grp.label}
+            className={idx > 0 ? "pt-3 border-t border-white/15 space-y-1" : "space-y-1"}
+          >
+            <p className="px-3 pb-1 flex items-center gap-2 text-[12.5px] font-extrabold text-white tracking-tight">
+              <GroupIcon className="h-4 w-4 text-white/80 shrink-0" />
+              <span>{grp.label}</span>
+            </p>
+            <div className="space-y-0.5">{grp.links.map(renderLink)}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -592,44 +568,46 @@ export function AppShell({
   ];
 
   const sidebarContent = (
-    <div className="flex h-full flex-col">
-      <div className="h-[56px] px-3.5 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 shrink-0">
+    <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
+      <div className="h-[56px] px-3.5 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
         <Link href="/" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
-          <RoleLoopBrand size={28} />
+          <RoleLoopBrand size={26} />
         </Link>
         <button
           type="button"
           onClick={toggleDesktopSidebar}
-          className="btn press hidden lg:inline-flex !h-9 !w-9 !p-0 shrink-0"
+          className="hidden lg:inline-flex items-center justify-center h-8 w-8 rounded-[8px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
           aria-label="Hide menu"
           title="Hide menu"
         >
-          <PanelLeftClose className="h-4.5 w-4.5" />
+          <PanelLeftClose className="h-4 w-4" />
         </button>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="btn press lg:hidden !h-9 !w-9 !p-0 shrink-0"
+          className="lg:hidden inline-flex items-center justify-center h-8 w-8 rounded-[8px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
           aria-label="Close navigation"
           title="Close navigation"
         >
-          <X className="h-4.5 w-4.5" />
+          <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col justify-between gap-2.5">
-        <div className="space-y-2.5">
-          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col justify-between gap-3">
+        <div className="space-y-3">
+          <div className="rounded-[10px] border border-white/15 bg-white/8 p-2.5 space-y-1">
             <div className="flex items-center justify-between gap-1.5">
-              <Label className="!text-[10px]">Active Track</Label>
-              <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-black text-[var(--ink-2)] whitespace-nowrap">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/65">
+                Active Track
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-white/85 whitespace-nowrap">
                 {phaseNumber === 1 && sprintNumber === 1
                   ? "Project 1 · Week 1"
                   : `Project ${phaseNumber} · Week ${sprintNumber}`}
               </span>
             </div>
             <p
-              className="text-[13.5px] font-extrabold leading-tight truncate text-[var(--ink)]"
+              className="text-[13px] font-extrabold leading-tight truncate text-white"
               title={groupName}
             >
               {getMainProjectName(groupName)}
@@ -650,16 +628,6 @@ export function AppShell({
                   setMobileOpen(false);
                   try {
                     window.sessionStorage.setItem("roleloop_has_navigated", "1");
-                    const isAdvanced =
-                      href.startsWith("/qualifier") ||
-                      href.startsWith("/flow") ||
-                      href.startsWith("/tools") ||
-                      href.startsWith("/pricing") ||
-                      href.includes("tab=roadmap");
-                    if (isAdvanced) {
-                      setMoreToolsOpen(true);
-                      window.sessionStorage.setItem("roleloop_more_tools_open", "1");
-                    }
                   } catch {
                     // ignore storage errors
                   }
@@ -676,25 +644,25 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Pinned footer Need Help trigger -> opens in-app Contact Support popup without bottom dead gap */}
-      <div className="shrink-0 border-t border-[var(--line-mid)] bg-[var(--surface)] p-3">
+      {/* Pinned footer Need Help trigger */}
+      <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-3">
         <button
           type="button"
           onClick={() => {
             setMobileOpen(false);
             setHelpModalOpen(true);
           }}
-          className="w-full flex items-center justify-between gap-2.5 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 text-left hover:border-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between gap-2.5 rounded-[8px] border border-white/15 bg-white/8 px-3 py-2 text-left hover:bg-white/15 transition-colors cursor-pointer"
           aria-label="Need Help? Open Contact Support dialog"
         >
           <span className="flex items-center gap-2.5 min-w-0">
             <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center" aria-hidden="true">
-              <span className="rl-help-dot-ring absolute inset-0 rounded-full bg-emerald-600" />
-              <span className="rl-help-dot relative h-2.5 w-2.5 rounded-full bg-emerald-600" />
+              <span className="rl-help-dot-ring absolute inset-0 rounded-full bg-emerald-400" />
+              <span className="rl-help-dot relative h-2.5 w-2.5 rounded-full bg-emerald-400" />
             </span>
-            <span className="truncate text-[13px] font-black text-[var(--ink)]">Need Help?</span>
+            <span className="truncate text-[13px] font-bold text-white">Need Help?</span>
           </span>
-          <span className="shrink-0 rounded-md border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-2)]">
+          <span className="shrink-0 rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/90">
             Contact
           </span>
         </button>
@@ -704,10 +672,10 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
-      {/* Desktop 264px Sidebar (collapsible via sidebar header Hide button) */}
+      {/* Desktop Midnight Indigo Sidebar */}
       {!sidebarHidden && (
         <aside
-          className="hidden lg:block print:hidden shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
+          className="hidden lg:block print:hidden shrink-0 border-r border-white/10 bg-[var(--sidebar-bg)]"
           style={{ width: "var(--sidebar-width)" }}
         >
           <div className="sticky top-0 h-dvh">
@@ -720,10 +688,10 @@ export function AppShell({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0 bg-black/45"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-[min(312px,86vw)] h-dvh border-r-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+          <aside className="relative z-10 w-[min(300px,86vw)] h-dvh border-r border-white/10 bg-[var(--sidebar-bg)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             {sidebarContent}
           </aside>
         </div>
@@ -736,7 +704,7 @@ export function AppShell({
         )}
         {/* Sticky Responsive Header (56px single row across Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-2 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
         >
           <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 flex-1">
             <button

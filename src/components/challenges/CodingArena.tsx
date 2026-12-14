@@ -751,44 +751,23 @@ export function CodingArena({
           data-tour="ch-filters"
           className="flex flex-col lg:flex-row gap-2 lg:items-center justify-between"
         >
-          <div className="grid grid-cols-1 sm:flex sm:flex-1 gap-2 min-w-0">
-            <div className="relative sm:flex-1 lg:max-w-md min-w-0">
-              <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                aria-label="Search challenges"
-                placeholder={`Search ${lang.toUpperCase()} #1–#${langStats.total} or topic...`}
-                className="rl-input h-9 !pl-8 !py-1.5 text-xs w-full"
-              />
-            </div>
-
-            <label className="sr-only" htmlFor="company-target-filter">Filter by interview pattern category</label>
-            <select
-              id="company-target-filter"
-              aria-label="Filter by interview pattern category"
-              value={companyFilter}
-              onChange={(e) => {
-                setCompanyFilter(e.target.value as CompanyTargetFilterId);
-                setSearchQuery("");
-              }}
-              className="h-9 w-full sm:w-auto rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--ink)] min-w-0"
-            >
-              {COMPANY_TARGET_FILTERS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.id === "all"
-                    ? `All Interview Patterns (${companyCounts.all})`
-                    : `${f.label} (${companyCounts[f.id]})`}
-                </option>
-              ))}
-            </select>
+          <div className="relative w-full lg:max-w-md min-w-0">
+            <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search challenges"
+              placeholder={`Search ${lang.toUpperCase()} problems or topic...`}
+              className="rl-input h-9 !pl-8 !py-1.5 text-xs w-full"
+            />
           </div>
 
+          {/* Compact mobile-only difficulty tabs (Desktop uses the clean Left Lists Sidebar) */}
           <div
             role="tablist"
-            aria-label="Step-by-step difficulty progression"
-            className="grid grid-cols-3 sm:inline-flex items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full lg:w-auto max-w-full"
+            aria-label="Mobile difficulty filter"
+            className="grid grid-cols-3 lg:hidden items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full"
           >
             {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
               (diff) => {
@@ -804,13 +783,9 @@ export function CodingArena({
                       setSearchQuery("");
                       setDifficultyFilter(diff);
                     }}
-                    className={`h-8 px-1.5 sm:px-2.5 rounded-[var(--r-sm)] text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
+                    className={`h-8 px-1.5 rounded-[var(--r-sm)] text-[10.5px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
                       selected
-                        ? diff === "Solved"
-                          ? "bg-[#12804a] text-white"
-                          : diff === "Weak"
-                            ? "bg-[#b91c1c] text-white"
-                            : "bg-[var(--accent)] text-white"
+                        ? "bg-[var(--accent)] text-white"
                         : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
                     }`}
                   >
@@ -819,7 +794,7 @@ export function CodingArena({
                       : diff === "Top75"
                         ? `Must-Do (${count})`
                         : diff === "Weak"
-                          ? `Weak Spots (${count})`
+                          ? `Weak (${count})`
                           : `${diff} (${count})`}
                   </button>
                 );
@@ -828,108 +803,6 @@ export function CodingArena({
           </div>
         </div>
       </Card>
-
-      {((!searchQuery.trim() && difficultyFilter === "Top75") || COMPANY_TARGET_FILTERS.length > 0) && (
-        <Card className="p-3.5 sm:p-4 space-y-3">
-
-          {!searchQuery.trim() && difficultyFilter === "Top75" && (
-            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-extrabold text-[var(--ink)]">
-                30-Day Must-Do Placement Ladder · {ladderStats.byLang[lang].total} in {lang.toUpperCase()} ({ladderStats.total} Across Py, Java &amp; SQL)
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] tabular-nums">
-                  {lang.toUpperCase()}: {ladderStats.byLang[lang].solved}/{ladderStats.byLang[lang].total} Solved · Total: {ladderStats.solvedTotal}/{ladderStats.total}
-                </span>
-                {ladderStats.solvedTotal > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadShareableProofCardPng({
-                        studentName: "Placement Challenger",
-                        username: "verified_solver",
-                        headline: `Top-75 Placement Ladder (${ladderStats.solvedTotal}/${ladderStats.total} Solved)`,
-                        subheadline: "Python, Java & PostgreSQL Automated Judge Milestone",
-                        statBadges: [
-                          `${ladderStats.solvedTotal}/${ladderStats.total} Top-75 Solved`,
-                          `${lang.toUpperCase()}: ${ladderStats.byLang[lang].solved}/${ladderStats.byLang[lang].total}`,
-                        ],
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-0.5 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer"
-                  >
-                    Share 1200×630 Card (.png)
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Company OA Pattern Simulator (real bank questions in selected language, strict countdown) */}
-          {COMPANY_TARGET_FILTERS.length > 0 && (
-            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[var(--ink)]">
-                  Timed OA Pattern Simulator · 8 {lang.toUpperCase()} Questions, Strict Countdown
-                </span>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[var(--ink)] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={oaStrictMode}
-                      onChange={(e) => setOaStrictMode(e.target.checked)}
-                      className="accent-[var(--accent)]"
-                    />
-                    <span>Strict Full-Screen + Tab Guard</span>
-                  </label>
-                  <span className="font-mono text-[10.5px] font-bold text-[var(--ink-2)]">
-                    Pass 6/8 to clear screening
-                  </span>
-                  {planLoaded && !proUnlocked && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--ink)]">
-                      <Lock className="h-2.5 w-2.5" />
-                      Pro
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                {COMPANY_OA_PRESET_SPECS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => startCompanyOa(p.id)}
-                    className="text-left rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2.5 py-2 transition-colors cursor-pointer min-w-0"
-                  >
-                    <span className="block text-[11px] font-extrabold text-[var(--ink)] truncate">
-                      {p.title}
-                    </span>
-                    <span className="block font-mono text-[10px] font-bold text-[var(--ink-2)] truncate">
-                      {p.durationMinutes} min · {p.companyLabel}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              {oaUpgradeNotice && planLoaded && !proUnlocked && (
-                <div
-                  role="status"
-                  className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
-                >
-                  <span className="font-bold text-[var(--ink)]">
-                    Timed 8-question OA Pattern Simulators unlock with RoleLoop Pro (₹199/mo). Free accounts include 15 starter problems below.
-                  </span>
-                  <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-7 text-[11px]">
-                    Unlock Pro →
-                  </Link>
-                </div>
-              )}
-              <p className="text-[10px] text-[var(--ink-3)] leading-snug">
-                {OA_DISCLAIMER}
-              </p>
-            </div>
-          )}
-        </Card>
-      )}
 
         {oaReport && (
           <Card className="p-4 sm:p-5 space-y-3 border-2 border-[var(--ink)]">
@@ -996,13 +869,13 @@ export function CodingArena({
           {/* Desktop Left Lists Panel (mirrors Screenshot 1 "Lists") */}
           <aside className="hidden lg:block lg:col-span-3 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2">
             <p className="px-2 text-xs font-extrabold text-[var(--ink)]">Lists</p>
-            <div className="space-y-0.5">
+            <div role="tablist" aria-label="Problem lists" className="space-y-0.5">
               {(
                 [
                   { id: "Top75", label: "Must-Do 75" },
-                  { id: "Easy", label: "Easy Starter" },
-                  { id: "Medium", label: "Medium Prep" },
-                  { id: "Hard", label: "Hard Pro" },
+                  { id: "Easy", label: "Easy" },
+                  { id: "Medium", label: "Medium" },
+                  { id: "Hard", label: "Hard" },
                   { id: "Solved", label: "Solved ✓" },
                   { id: "Weak", label: "Weak Spots" },
                 ] as Array<{ id: DifficultyFilter; label: string }>
@@ -1013,6 +886,9 @@ export function CodingArena({
                   <button
                     key={item.id}
                     type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-label={`${item.label} (${count})`}
                     onClick={() => {
                       setSearchQuery("");
                       setDifficultyFilter(item.id);

@@ -9,6 +9,7 @@ import {
   FileText,
   Figma,
   GitBranch,
+  HelpCircle,
   Kanban,
   Lock,
   Maximize2,
@@ -68,6 +69,7 @@ function CompanyToolsContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
   const [toolsTourOpen, setToolsTourOpen, closeToolsTour] = useFirstTimeScreenTour(
     "tools",
     Boolean(ws && activeTool),
@@ -492,126 +494,119 @@ function CompanyToolsContent() {
               : "space-y-4"
           }
         >
-          {/* Clean Sticky Selector + Plain-English Purpose Guide */}
+          {/* Sleek Single-Row Sticky Top Tool Icon Bar */}
           <div
             className={
               isFullscreen
-                ? "shrink-0 border-b-2 border-[var(--ink)] bg-[var(--paper)] px-3 sm:px-5 py-2.5 space-y-2 z-30 shadow-[var(--sh-sm)]"
-                : "space-y-3"
+                ? "shrink-0 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-5 py-2 z-30 shadow-[var(--sh-sm)]"
+                : "space-y-2.5"
             }
           >
-            <Card
-              className={`p-3 sm:p-4 space-y-3 shadow-[var(--sh-sm)] ${
-                !isFullscreen ? "md:sticky md:top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm" : ""
+            <div
+              className={`rounded-[var(--r-lg)] border border-[var(--line-mid)] px-3 py-2 space-y-2 shadow-[var(--sh-sm)] ${
+                !isFullscreen
+                  ? "md:sticky md:top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm"
+                  : "border-0 rounded-none shadow-none px-0 py-0"
               }`}
               data-tour="tools-picker"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <Mark color="surface" className="!text-[10px]">
-                    Company Tools
-                  </Mark>
-                  <span className="text-xs font-extrabold text-[var(--ink)] truncate">
-                    {ws.roleDef.name} · Sprint {ws.progress.sprintNumber}/5
-                  </span>
-                  {crossRoleBanner && !crossRoleBanner.isPrimary ? (
-                    <Mark color="blue" className="!text-[10px]">
-                      Cross-Role Sandbox · Open for Exploration
-                    </Mark>
-                  ) : (
-                    <span className="hidden md:inline text-[11px] font-mono font-bold text-[var(--ink-3)]">
-                      Cross-Role Sandbox
-                    </span>
-                  )}
+              <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+                {/* Clickable Top Tool Icon Pills */}
+                <div
+                  role="tablist"
+                  aria-label="Select company tool"
+                  className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
+                >
+                  {[...recommendedTools, ...exploreTools].map((t) => {
+                    const meta = toolMeta[t];
+                    const Icon = meta.icon;
+                    const isActive = activeTool === t;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={meta.label}
+                        data-tool-id={t}
+                        onClick={() => {
+                          setActiveTool(t);
+                          setDemoNotice(null);
+                        }}
+                        className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                          isActive
+                            ? "bg-[var(--accent)] text-white shadow-sm"
+                            : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{meta.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {/* Compact Right Actions */}
+                <div className="flex items-center gap-1.5 shrink-0 pl-1 border-l border-[var(--line-soft)]">
                   <Button
                     type="button"
                     size="sm"
                     variant="primary"
                     onClick={handleRunToolDemo}
-                    className="!h-8 px-3 text-xs flex-1 sm:flex-initial justify-center"
+                    title={guide.demoLabel}
+                    className="!h-8 !px-2.5 text-xs whitespace-nowrap"
                   >
-                    <Play className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{guide.demoLabel}</span>
+                    <Play className="h-3 w-3 shrink-0" />
+                    <span>Try Example</span>
                   </Button>
-                  <LobbyTourButton
-                    onClick={() => setToolsTourOpen(true)}
-                    ariaLabel="Start Company Tools Tour"
-                    className="!h-8 shrink-0"
-                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowSteps((s) => !s)}
+                    aria-expanded={showSteps}
+                    className={`!h-8 !px-2.5 text-xs whitespace-nowrap ${
+                      showSteps ? "!border-[var(--accent)] !text-[var(--accent)]" : ""
+                    }`}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Steps</span>
+                  </Button>
                   <Button
                     type="button"
                     size="sm"
                     onClick={() => setIsFullscreen((f) => !f)}
                     aria-label={isFullscreen ? "Exit full screen" : "Enter full screen"}
-                    className="!h-8 px-2.5 text-xs shrink-0"
+                    className="!h-8 !px-2 text-xs shrink-0"
                   >
                     {isFullscreen ? (
-                      <>
-                        <Minimize2 className="h-3.5 w-3.5" />
-                        Exit Full Screen
-                      </>
+                      <Minimize2 className="h-3.5 w-3.5" />
                     ) : (
-                      <>
-                        <Maximize2 className="h-3.5 w-3.5" />
-                        Full Screen
-                      </>
+                      <Maximize2 className="h-3.5 w-3.5" />
                     )}
                   </Button>
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 border-t border-[var(--line-soft)]">
-                <label className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 shrink-0">
-                  <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                    Tool
-                  </span>
-                  <select
-                    aria-label="Select company tool"
-                    value={activeTool}
-                    onChange={(e) => {
-                      setActiveTool(e.target.value as ToolTab);
-                      setDemoNotice(null);
-                    }}
-                    className="h-9 w-full sm:w-56 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer"
-                  >
-                    <optgroup label={`Recommended for ${ws.roleDef.name}`}>
-                      {recommendedTools.map((t) => (
-                        <option key={t} value={t}>
-                          ★ {toolMeta[t].label}
-                        </option>
-                      ))}
-                    </optgroup>
-                    {exploreTools.length > 0 && (
-                      <optgroup label="Other Company Tools (Explore)">
-                        {exploreTools.map((t) => (
-                          <option key={t} value={t}>
-                            {toolMeta[t].label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </label>
-
-                <p className="text-xs text-[var(--ink-2)] leading-snug min-w-0 flex-1">
-                  <strong className="font-extrabold text-[var(--ink)]">What to do:</strong>{" "}
-                  {guide.whyWeUse}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] text-[var(--ink-2)]">
-                {guide.howToUse.map((step) => (
-                  <div
-                    key={step}
-                    className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 leading-snug"
-                  >
-                    {step}
+              {showSteps && (
+                <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
+                  <p className="text-xs text-[var(--ink-2)] leading-snug">
+                    <strong className="font-extrabold text-[var(--ink)]">
+                      {toolMeta[activeTool].label} ({ws.roleDef.name} · Sprint {ws.progress.sprintNumber}/5):
+                    </strong>{" "}
+                    {guide.whyWeUse}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] text-[var(--ink-2)]">
+                    {guide.howToUse.map((step) => (
+                      <div
+                        key={step}
+                        className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 leading-snug"
+                      >
+                        {step}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
 
               {demoNotice && (
                 <div className="rounded-[var(--r-sm)] border border-[#12804a]/40 border-l-4 border-l-[#12804a] bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7] px-3 py-1.5 text-xs font-extrabold">
@@ -623,7 +618,7 @@ function CompanyToolsContent() {
                   {copiedToast}
                 </div>
               )}
-            </Card>
+            </div>
           </div>
 
           {/* Interactive Tool Workbench */}

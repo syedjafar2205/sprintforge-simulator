@@ -630,41 +630,39 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(toolsTourDialog).toBeVisible();
   await toolsTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(toolsTourDialog).toHaveCount(0);
-  await expect(page.locator("body")).toContainText("Cross-Role Sandbox");
-  const disabledToolOpts = await page.getByLabel("Select company tool").locator("option[disabled]").count();
-  expect(disabledToolOpts).toBe(0);
+  const toolTablist = page.getByRole("tablist", { name: "Select company tool" });
+  await expect(toolTablist.getByRole("tab")).toHaveCount(7);
   await expect(page.locator("body")).toContainText("Files changed");
-  await expect(page.getByRole("button", { name: /Full Screen/i })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Enter full screen/i })).toHaveCount(1);
   await page.getByRole("button", { name: /^split$/i }).click();
   await expect(page.locator("body")).toContainText("Before (Base Branch)");
   await page.getByRole("button", { name: /^unified$/i }).click();
   await page.getByRole("button", { name: /Git & Merge Lab/i }).click();
   await expect(page.locator("body")).toContainText("Interactive Git Branching");
-  await page.getByLabel("Select company tool").selectOption("sentry");
-  await expect(page.locator("body")).toContainText("Cross-Role Sandbox · Open for Exploration");
+  await toolTablist.getByRole("tab", { name: "Bug Monitor" }).click();
+  await expect(toolTablist.getByRole("tab", { name: "Bug Monitor" })).toHaveAttribute("aria-selected", "true");
 
-  // Visual Learning Hub auto-opens first-time Tour, supports sticky left visual stage (no left gap on scroll) & renders animated SVG nodes cleanly
+  // Visual Learning Hub auto-opens first-time Tour, uses top Track Icon Bar + Explore Topics + page-wise Lesson -> Quiz flow
   await page.goto("/learn?track=backend");
-  await expect(page.getByRole("button", { name: /Browse Topics/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();
   const learnTourDialog = page.getByRole("dialog", { name: /Visual Learning Hub Walkthrough/i });
-  await expect(learnTourDialog).toBeVisible();
-  await learnTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
-  await expect(learnTourDialog).toHaveCount(0);
-  // Can replay anytime from Tour button
-  await page.getByRole("button", { name: /Start Visual Learning Tour/i }).click();
   await expect(learnTourDialog).toBeVisible();
   await learnTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(learnTourDialog).toHaveCount(0);
   await expect(page.locator("body")).toContainText("Simple Idea");
   await expect(page.locator("body")).toContainText("Key Terms & Concepts");
   await expect(page.locator("body")).not.toContainText("Plain-English");
-  const trackSelect = page.getByLabel("Select tech to learn");
-  await trackSelect.selectOption("sql");
+  const trackTabs = page.getByRole("tablist", { name: "Select tech track" });
+  await trackTabs.getByRole("tab", { name: /^SQL \(/i }).click();
   await expect(page.locator("body")).toContainText(/rows →/i);
   await expect(page.locator("body")).not.toContainText("Kid-Friendly");
   await page.locator("tbody tr").first().hover();
   await expect(page.locator("body")).toContainText("4-Way Linked Hover Active");
-  await trackSelect.selectOption("java");
+  // Page-wise Lesson -> Quiz flow
+  await page.getByRole("button", { name: /Take Topic Quiz/i }).click();
+  await expect(page.locator("body")).toContainText("Real-Time Topic Quiz");
+  await page.getByRole("button", { name: /Back to Lesson/i }).click();
+  await trackTabs.getByRole("tab", { name: /^Java \(/i }).click();
   await expect(page.locator("body")).toContainText("Algo Lab Stage");
   await expect(page.locator("body")).toContainText(/In this lesson/i);
   await expect(page.locator("body")).not.toContainText("CTE / Window Function");
@@ -680,7 +678,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
     const svgBoxAfter = await algoDiagram.boundingBox();
     expect(Math.abs((svgBoxAfter?.y ?? 0) - svgBoxBefore.y)).toBeLessThanOrEqual(1);
   }
-  await trackSelect.selectOption("sysdesign");
+  await trackTabs.getByRole("tab", { name: /^Sys Design \(/i }).click();
   await expect(page.locator("svg[aria-label*='System design architecture diagram']")).toBeVisible();
   await page.locator("svg[aria-label*='System design architecture diagram'] [role='button']").first().click();
   await expect(page.locator("body")).toContainText(/Traffic:|Idle in this step/i);
@@ -688,8 +686,8 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.getByRole("button", { name: /Replay step/i })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Pause stage/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Hover or tap any server");
-  for (const trackValue of ["web", "backend", "js_react", "git", "qa_security", "devops", "ml", "llm"]) {
-    await trackSelect.selectOption(trackValue);
+  for (const trackLabel of [/^HTML\/CSS \(/i, /^Backend \(/i, /^JS\/React \(/i, /^Git \(/i, /^QA & Sec \(/i, /^DevOps \(/i, /^ML \(/i, /^LLMs \(/i]) {
+    await trackTabs.getByRole("tab", { name: trackLabel }).click();
     await expect(page.locator(".pipe-node").first()).toBeVisible();
   }
 
@@ -708,33 +706,23 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await page.getByRole("button", { name: /^Back$/i }).first().click();
   await page.waitForURL(/\/learn/);
 
-  // Coding Arena (/challenges): first-time Tour auto-opens, interview pattern dropdown + timed OA simulator + Python solve
+  // Coding Arena (/challenges): first-time Tour auto-opens, clean LanguageIconBar + sticky search + Skill Assessments + Python solve
   await page.goto("/challenges");
   const chTourDialog = page.getByRole("dialog", { name: /Coding Arena Walkthrough/i });
   await expect(chTourDialog).toBeVisible();
   await chTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(chTourDialog).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /^All$/i })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: /Easy \(/i })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator("body")).toContainText("Independent educational practice pattern");
-  const patternSelect = page.getByLabel("Filter by interview pattern category");
-  await patternSelect.selectOption("top_product");
-  await expect(page.locator("body")).toContainText("Top Product Pattern");
-  await patternSelect.selectOption("all");
-  // Sticky controls (language tabs + search + pattern dropdown + difficulty tabs) stay pinned when scrolling down problems
+  await expect(page.getByRole("tab", { name: /Easy \(/i }).first()).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("body")).not.toContainText("Timed OA Pattern Simulator");
+  // Sticky controls (LanguageIconBar + search) stay pinned when scrolling down problems
+  const arenaSearch = page.getByPlaceholder(/Search PYTHON/i);
   await page.evaluate(() => window.scrollTo(0, 700));
-  const stickyPatternBox = await patternSelect.boundingBox();
-  expect(stickyPatternBox).not.toBeNull();
-  expect(stickyPatternBox!.y).toBeGreaterThanOrEqual(50);
-  expect(stickyPatternBox!.y).toBeLessThanOrEqual(240);
+  const stickySearchBox = await arenaSearch.boundingBox();
+  expect(stickySearchBox).not.toBeNull();
+  expect(stickySearchBox!.y).toBeGreaterThanOrEqual(50);
+  expect(stickySearchBox!.y).toBeLessThanOrEqual(240);
   await page.evaluate(() => window.scrollTo(0, 0));
-
-  await page.getByRole("button", { name: /SDE-1 OA Pattern \(Amazon Style\)/i }).click();
-  await expect(page.locator("body")).toContainText("Q1/8 (PYTHON)");
-  await expect(page.getByRole("group", { name: /OA questions navigator/i }).getByRole("button")).toHaveCount(8);
-  await page.getByRole("button", { name: /Exit OA/i }).click();
-  await expect(page.locator("body")).toContainText("OA Assessment Report");
-  await page.getByRole("button", { name: /^Dismiss$/i }).click();
 
   await page.getByRole("button", { name: /1\. Two Sum Order Pair/i }).click();
   await expect(page.locator("body")).toContainText("Target Speed: O(n)");
@@ -836,8 +824,8 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await showcaseTabs.getByRole("tab", { name: /ATS/i }).click();
   await expect(page.locator("body")).toContainText("ATS READY");
   await page.goto("/learn");
-  await expect(page.locator("body")).toContainText(/Start Here · Zero to Hero/i);
-  await expect(page.locator("body")).toContainText(/New to Coding\? Start Here|Zero-Experience Guide/i);
+  await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Take Topic Quiz/i })).toBeVisible();
   await expect(page.locator("body")).toContainText("Plain Symbol Translator");
   await expect(page.locator("body")).toContainText("Quick 10-Second Check");
   await page.goto("/challenges");
@@ -984,14 +972,14 @@ test("Student email OTP verification registration and password-only login work e
 
   // Track 1 Visual Learning Hub is FREE for Free Starter while Track 2 (Java) is visible with Pro lock
   await page.goto("/learn");
-  await expect(page.locator("body")).toContainText(/Track 1 Free|SQL & Databases/i);
+  await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();
   await expect(page.locator(".pipe-node, svg").first()).toBeVisible();
   // Switching to Track 2 (Java) on Free Starter shows Pro lock + visible syllabus without losing access to Track 1
-  await page.getByLabel("Select tech to learn").selectOption("java");
+  await page.getByRole("tablist", { name: "Select tech track" }).getByRole("tab", { name: /^Java \(/i }).click();
   await expect(page.locator("body")).toContainText("Unlock All 13 Tracks for ₹199/mo");
   await expect(page.locator("body")).toContainText(/Course Syllabus Preview/i);
   await page.getByRole("button", { name: /Back to Track 1 \(SQL DB\)/i }).click();
-  await expect(page.locator("body")).toContainText("Track 1 Free");
+  await expect(page.getByRole("button", { name: /Take Topic Quiz/i })).toBeVisible();
 
   // Navigate to Workspace & reload without localStorage -> Clean sidebar + Pro locks render from frame 1!
   await page.goto("/workspace");

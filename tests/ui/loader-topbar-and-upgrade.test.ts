@@ -182,7 +182,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       path.join(root, "src/components/learn/VisualStudioShell.tsx"),
       "utf8"
     );
-    expect(visualStudioSrc).toContain("Browse Topics");
+    expect(visualStudioSrc).toContain("Explore Topics");
+    expect(visualStudioSrc).toContain("Take Topic Quiz");
     expect(visualStudioSrc).not.toContain("<CheatsheetModal");
 
     expect(playgroundSrc).toContain("Pick Language");

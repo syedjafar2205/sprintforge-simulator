@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, HelpCircle, RotateCcw, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, HelpCircle, RotateCcw, XCircle } from "lucide-react";
 import type { AnyVisualLesson } from "../../domain/visual-syllabus/types";
 import { buildRealTimeTopicQuiz } from "../../domain/topic-quiz-engine";
 import { Button, Card, Label } from "../roleloop/ui";
@@ -11,6 +11,9 @@ export interface TopicMasteryQuizProps {
   trackTitle: string;
   alreadyMastered: boolean;
   onPassQuiz: (lessonId: string) => void;
+  onBackToLesson?: () => void;
+  nextLessonTitle?: string;
+  onNextLesson?: () => void;
 }
 
 export function TopicMasteryQuiz({
@@ -18,6 +21,9 @@ export function TopicMasteryQuiz({
   trackTitle,
   alreadyMastered,
   onPassQuiz,
+  onBackToLesson,
+  nextLessonTitle,
+  onNextLesson,
 }: TopicMasteryQuizProps) {
   const questions = useMemo(
     () => buildRealTimeTopicQuiz(lesson, trackTitle),
@@ -65,6 +71,12 @@ export function TopicMasteryQuiz({
             <CheckCircle2 className="h-3.5 w-3.5" />
             Mastered (+2 pts)
           </span>
+        )}
+        {onBackToLesson && (
+          <Button type="button" size="sm" onClick={onBackToLesson} className="!h-8 text-xs">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Lesson
+          </Button>
         )}
       </div>
 
@@ -156,12 +168,17 @@ export function TopicMasteryQuiz({
                 ? `Passed (${correctCount}/${questions.length}) — Topic Mastered & Real Points Saved!`
                 : `Score: ${correctCount}/${questions.length} — Need at least 2/3 to master this topic.`}
             </span>
-            {!passed && (
+            {!passed ? (
               <Button type="button" size="sm" onClick={handleRetry}>
                 <RotateCcw className="h-3.5 w-3.5" />
                 Retry Quiz
               </Button>
-            )}
+            ) : onNextLesson ? (
+              <Button type="button" size="sm" variant="primary" onClick={onNextLesson}>
+                Next Topic{nextLessonTitle ? `: ${nextLessonTitle}` : ""}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            ) : null}
           </div>
         )}
       </div>

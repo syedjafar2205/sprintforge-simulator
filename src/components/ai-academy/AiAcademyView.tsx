@@ -199,83 +199,68 @@ export function AiAcademyView({
 
   return (
     <div className="space-y-4 pb-16 lg:pb-4">
-      {/* Clean Header & Section Tabs */}
-      <Card className="p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <RoleLoopSticker name="ai-agent-tasks" size={56} framed className="hidden sm:inline-flex" />
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Mark color="surface">AI Academy</Mark>
-                <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
-                  {masteredAiCount} / {AI_ACADEMY_LESSONS.length} Lessons Done
-                </span>
-              </div>
-              <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-                <Bot className="h-5 w-5 shrink-0" />
-                AI &amp; Agentic AI Academy
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--ink-2)]">
-                Start from zero to master how AI works, Prompt Engineering, RAG, Tool-Calling Agents, and Multi-Agent Systems.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <LobbyTourButton
-              onClick={() => setAiTourOpen(true)}
-              ariaLabel="Start AI Academy Tour"
-            />
-            {!effectivePro && (
-              <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
-                <Sparkles className="h-4 w-4" />
-                Unlock Full AI Track · ₹199/mo
-              </Link>
-            )}
-          </div>
+      {/* Sleek Single-Row Top Bar */}
+      <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <h1 className="headline text-sm sm:text-base text-[var(--ink)] flex items-center gap-1.5 truncate">
+            <Bot className="h-4 w-4 text-[var(--accent)] shrink-0" />
+            <span>AI &amp; Agentic AI Academy</span>
+          </h1>
+          <span className="inline-flex items-center rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0 tabular-nums">
+            {masteredAiCount}/{AI_ACADEMY_LESSONS.length} Done
+          </span>
         </div>
 
-        {/* 3 Clean View Tabs (1 compact row on mobile & desktop) */}
-        <div
-          data-tour="ai-tabs"
-          className="grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto"
-        >
-          <button
-            type="button"
-            onClick={() => setTab("lessons")}
-            className={`h-9 px-1.5 sm:px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-[11px] sm:text-xs font-extrabold cursor-pointer text-center leading-tight ${
-              tab === "lessons"
-                ? "bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
-                : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-            }`}
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+          <div
+            data-tour="ai-tabs"
+            className="grid grid-cols-3 sm:inline-flex gap-1 rounded-lg bg-[var(--paper-2)] border border-[var(--line-mid)] p-0.5 w-full sm:w-auto"
           >
-            Visual Lessons ({AI_ACADEMY_LESSONS.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("labs")}
-            className={`h-9 px-1.5 sm:px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-[11px] sm:text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 text-center leading-tight ${
-              tab === "labs"
-                ? "bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
-                : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-            }`}
-          >
-            <FlaskConical className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
-            <span>Interactive AI Labs ({labList.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("projects")}
-            className={`h-9 px-1.5 sm:px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-[11px] sm:text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 text-center leading-tight ${
-              tab === "projects"
-                ? "bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
-                : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-            }`}
-          >
-            <Cpu className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
-            <span>AI Real Projects ({aiProjects.length})</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setTab("lessons")}
+              className={`h-8 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer text-center leading-tight transition-colors ${
+                tab === "lessons"
+                  ? "bg-[var(--accent)] text-white shadow-xs"
+                  : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+              }`}
+            >
+              Visual Lessons ({AI_ACADEMY_LESSONS.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("labs")}
+              className={`h-8 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 text-center leading-tight transition-colors ${
+                tab === "labs"
+                  ? "bg-[var(--accent)] text-white shadow-xs"
+                  : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <FlaskConical className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
+              <span>Interactive AI Labs ({labList.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("projects")}
+              className={`h-8 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 text-center leading-tight transition-colors ${
+                tab === "projects"
+                  ? "bg-[var(--accent)] text-white shadow-xs"
+                  : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <Cpu className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
+              <span>AI Real Projects ({aiProjects.length})</span>
+            </button>
+          </div>
+
+          {!effectivePro && (
+            <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 !px-3 text-xs shrink-0">
+              <Sparkles className="h-3.5 w-3.5" />
+              Unlock Pro · ₹199/mo
+            </Link>
+          )}
         </div>
-      </Card>
+      </div>
 
       {/* TAB 1: VISUAL LESSONS (Modules 1-5) */}
       {tab === "lessons" && (

@@ -402,7 +402,7 @@ export default function InstituteDashboardPage() {
         className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
       >
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-          <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
+          <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
           <RoleLoopBrand size={24} />
           <Mark color="lavender" className="truncate max-w-[95px] sm:max-w-[200px] lg:max-w-none">
             <Building2 className="h-3.5 w-3.5 shrink-0" />

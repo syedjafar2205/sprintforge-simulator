@@ -1,7 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
-import { Copy, Layers } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import {
+  Check,
+  Code2,
+  Copy,
+  Eye,
+  EyeOff,
+  Layers,
+  MessageSquare,
+  Sliders,
+} from "lucide-react";
 
 export interface FigmaToolProps {
   projectName: string;
@@ -14,60 +23,68 @@ export interface FigmaToolProps {
   copyWithNotice: (text: string, label: string) => void;
 }
 
+type ArtboardId = "checkout" | "catalog" | "success";
+type ZoomLevel = 50 | 75 | 80 | 100 | 125 | 150;
+
 const LAYER_TOKENS: Record<
   "navbar" | "card" | "badge" | "toast",
   {
     name: string;
     size: string;
-    padding: string;
-    radius: string;
+    paddingPx: number;
+    radiusPx: number;
     bg: string;
     contrast: string;
-    css: string;
-    tailwind: string;
   }
 > = {
   navbar: {
     name: "Navbar / Header",
     size: "Fill × 56px",
-    padding: "12px 16px",
-    radius: "0px",
+    paddingPx: 14,
+    radiusPx: 0,
     bg: "#FFFFFF",
     contrast: "16.1:1 AAA",
-    css: "height: 56px; padding: 12px 16px; background: #FFFFFF; border-bottom: 2px solid #232321;",
-    tailwind: "h-14 px-4 py-3 bg-white border-b-2 border-[#232321]",
   },
   card: {
     name: "ProductCard / Container",
     size: "100% × Auto",
-    padding: "16px",
-    radius: "10px",
+    paddingPx: 16,
+    radiusPx: 10,
     bg: "#FFFFFF",
     contrast: "16.1:1 AAA",
-    css: "padding: 16px; border-radius: 10px; border: 2px solid #232321; box-shadow: 3px 3px 0 #232321;",
-    tailwind: "p-4 rounded-[10px] border-2 border-[#232321] shadow-[3px_3px_0_#232321]",
   },
   badge: {
     name: "StatusBadge / Pill",
     size: "Hug × 22px",
-    padding: "2px 8px",
-    radius: "4px",
+    paddingPx: 6,
+    radiusPx: 4,
     bg: "#FADD7C",
     contrast: "13.2:1 AAA",
-    css: "padding: 2px 8px; border-radius: 4px; background: #FADD7C; color: #111111; font-weight: 800;",
-    tailwind: "px-2 py-0.5 rounded bg-[#FADD7C] text-[#111] font-extrabold text-[10px]",
   },
   toast: {
     name: "ErrorToast / Alert",
     size: "Fill × Auto",
-    padding: "10px 12px",
-    radius: "6px",
+    paddingPx: 12,
+    radiusPx: 6,
     bg: "#FFF1F2",
     contrast: "7.8:1 AAA",
-    css: "padding: 10px 12px; border-radius: 6px; background: #FFF1F2; color: #9F1239; border: 1px solid #FECDD3;",
-    tailwind: "p-3 rounded-md bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold",
   },
 };
+
+const COLOR_TOKENS = [
+  { name: "--border-ink", hex: "#232321" },
+  { name: "--accent-gold", hex: "#FADD7C" },
+  { name: "--cream-bg", hex: "#FFFDF5" },
+  { name: "--surface", hex: "#FFFFFF" },
+  { name: "--ink", hex: "#181816" },
+];
+
+const ACCENT_SWATCHES = [
+  { label: "Sprint Gold", hex: "#FADD7C" },
+  { label: "Cobalt Blue", hex: "#3B82F6" },
+  { label: "Verified Mint", hex: "#10B981" },
+  { label: "Alert Rose", hex: "#F43F5E" },
+];
 
 export function FigmaTool({
   projectName,
@@ -79,272 +96,257 @@ export function FigmaTool({
   setSelectedLayer,
   copyWithNotice,
 }: FigmaToolProps) {
+  const [artboard, setArtboard] = useState<ArtboardId>("checkout");
   const [componentState, setComponentState] = useState<"default" | "loading" | "error" | "empty">(
     "error"
   );
-  const [inspectFormat, setInspectFormat] = useState<"css" | "tailwind">("tailwind");
-  const [showGridOverlay, setShowGridOverlay] = useState(false);
-  const [artboardDark, setArtboardDark] = useState(false);
+  const [inspectFormat, setInspectFormat] = useState<"tailwind" | "css" | "tokens">("tailwind");
+  const [rightTab, setRightTab] = useState<"inspect" | "styles" | "pins">("inspect");
+  const [zoomPct, setZoomPct] = useState<ZoomLevel>(figmaZoom);
+  const [showPins, setShowPins] = useState(true);
+  const [hiddenLayers, setHiddenLayers] = useState<Record<string, boolean>>({});
+  const [paddingPx, setPaddingPx] = useState<number>(LAYER_TOKENS[selectedLayer].paddingPx);
+  const [radiusPx, setRadiusPx] = useState<number>(LAYER_TOKENS[selectedLayer].radiusPx);
+  const [gapPx, setGapPx] = useState<number>(12);
+  const [accentHex, setAccentHex] = useState<string>("#FADD7C");
+  const [pins, setPins] = useState<Array<{ id: number; target: string; note: string; author: string }>>([
+    {
+      id: 1,
+      target: "StatusBadge",
+      note: "Ensure >= 4.5:1 text contrast on accent pills for mobile sunlight legibility.",
+      author: "Design QA",
+    },
+    {
+      id: 2,
+      target: "Primary CTA",
+      note: "Minimum 44px touch height + disabled state during in-flight request.",
+      author: "A11y Lead",
+    },
+  ]);
+  const [newPinNote, setNewPinNote] = useState("");
 
-  const token = LAYER_TOKENS[selectedLayer];
-  const frameWidthClass =
+  function selectLayerAndSync(layer: "navbar" | "card" | "badge" | "toast") {
+    setSelectedLayer(layer);
+    setPaddingPx(LAYER_TOKENS[layer].paddingPx);
+    setRadiusPx(LAYER_TOKENS[layer].radiusPx);
+  }
+
+  function handleZoomChange(next: ZoomLevel) {
+    setZoomPct(next);
+    setFigmaZoom(next >= 100 ? 100 : 80);
+  }
+
+  const activeToken = LAYER_TOKENS[selectedLayer];
+
+  const liveCssCode = useMemo(() => {
+    const bg = selectedLayer === "badge" ? accentHex : activeToken.bg;
+    return `padding: ${paddingPx}px;\nborder-radius: ${radiusPx}px;\ngap: ${gapPx}px;\nbackground: ${bg};\nborder: 2px solid #232321;`;
+  }, [activeToken.bg, accentHex, gapPx, paddingPx, radiusPx, selectedLayer]);
+
+  const liveTailwindCode = useMemo(() => {
+    return `p-[${paddingPx}px] rounded-[${radiusPx}px] gap-[${gapPx}px] border-2 border-[#232321] bg-[${
+      selectedLayer === "badge" ? accentHex : activeToken.bg
+    }]`;
+  }, [activeToken.bg, accentHex, gapPx, paddingPx, radiusPx, selectedLayer]);
+
+  const designTokensJson = useMemo(
+    () =>
+      JSON.stringify(
+        {
+          system: "RoleLoop Design System v2",
+          project: projectName,
+          viewport: figmaViewport,
+          colors: Object.fromEntries(COLOR_TOKENS.map((t) => [t.name, t.hex])),
+          accentOverride: accentHex,
+          activeLayer: {
+            id: selectedLayer,
+            padding: `${paddingPx}px`,
+            borderRadius: `${radiusPx}px`,
+            gap: `${gapPx}px`,
+            wcagContrast: activeToken.contrast,
+          },
+        },
+        null,
+        2
+      ),
+    [accentHex, activeToken.contrast, figmaViewport, gapPx, paddingPx, projectName, radiusPx, selectedLayer]
+  );
+
+  const canvasWidthClass =
     figmaViewport === "mobile"
-      ? "max-w-[330px]"
+      ? "max-w-[340px]"
       : figmaViewport === "tablet"
-        ? "max-w-[440px]"
-        : "max-w-[540px]";
+        ? "max-w-[540px]"
+        : "max-w-full";
 
   return (
     <div
-      className="rounded-lg overflow-hidden border border-[#2C2C2C] bg-[#1E1E1E] text-white font-sans text-xs"
+      className="flex-1 min-h-0 flex flex-col rounded-lg overflow-hidden border border-[#2C2C2C] bg-[#1E1E1E] text-[#F5F5F5] text-xs"
       style={{ colorScheme: "dark" }}
     >
-      {/* UI Spec Dev Mode Toolbar */}
-      <div className="bg-[#2C2C2C] px-4 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#3E3E3E]">
+      {/* Top Studio Bar */}
+      <div className="bg-[#2C2C2C] border-b border-[#3E3E3E] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-[#A259FF]">UI Spec</span>
-          <span className="text-[#AAA]">/</span>
-          <span className="font-semibold">{projectName} · Checkout Spec</span>
-          <span className="rounded bg-[#0FA958]/20 text-[#0FA958] px-1.5 py-0.5 text-[10px] font-bold">
-            Dev Mode
+          <span className="inline-flex items-center gap-1.5 font-extrabold text-[#FFFFFF]">
+            <Layers className="h-3.5 w-3.5 text-[#0D99FF]" />
+            UI Spec Studio
           </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(["mobile", "tablet", "desktop"] as const).map((vp) => (
-            <button
-              key={vp}
-              type="button"
-              onClick={() => setFigmaViewport(vp)}
-              className={`rounded px-2 py-1 text-[11px] font-bold capitalize ${
-                figmaViewport === vp ? "bg-[#0D99FF] text-white" : "bg-[#3C3C3C] text-[#DDD]"
-              }`}
-            >
-              {vp === "mobile" ? "360px Mobile" : vp === "tablet" ? "768px Tablet" : "1280px Desktop"}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setFigmaZoom(figmaZoom === 100 ? 80 : 100)}
-            className="rounded bg-[#3C3C3C] px-2 py-1 text-[11px]"
-          >
-            {figmaZoom}%
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowGridOverlay((v) => !v)}
-            className={`rounded px-2 py-1 text-[11px] font-bold ${
-              showGridOverlay ? "bg-[#A259FF] text-white" : "bg-[#3C3C3C] text-[#DDD]"
-            }`}
-          >
-            8px Redlines
-          </button>
-          <button
-            type="button"
-            onClick={() => setArtboardDark((v) => !v)}
-            className={`rounded px-2 py-1 text-[11px] font-bold ${
-              artboardDark ? "bg-[#FADD7C] text-[#111]" : "bg-[#3C3C3C] text-[#DDD]"
-            }`}
-          >
-            {artboardDark ? "Dark Preview" : "Light Preview"}
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[340px]">
-        {/* Left Layers + Component State Tree */}
-        <div className="lg:col-span-3 bg-[#252526] border-r border-[#3E3E3E] p-3 space-y-4">
-          <div className="space-y-1">
-            <p className="text-[10px] font-bold uppercase text-[#9E9E9E] mb-1.5 flex items-center gap-1">
-              <Layers className="h-3 w-3" /> Layers
-            </p>
-            {(["navbar", "card", "badge", "toast"] as const).map((layerId) => (
+          <span className="text-[#666]">|</span>
+          <div className="inline-flex rounded bg-[#1E1E1E] p-0.5 border border-[#3E3E3E]">
+            {(
+              [
+                { id: "checkout", label: "Checkout Flow" },
+                { id: "catalog", label: "Product List" },
+                { id: "success", label: "Order Receipt" },
+              ] as const
+            ).map((scr) => (
               <button
-                key={layerId}
+                key={scr.id}
                 type="button"
-                onClick={() => setSelectedLayer(layerId)}
-                className={`w-full text-left px-2.5 py-1.5 rounded text-[11px] font-semibold ${
-                  selectedLayer === layerId
-                    ? "bg-[#0D99FF]/30 border border-[#0D99FF] text-white"
-                    : "text-[#CCCCCC] hover:bg-[#333333]"
+                onClick={() => setArtboard(scr.id)}
+                className={`rounded px-2.5 py-0.5 text-[10px] font-bold ${
+                  artboard === scr.id ? "bg-[#0D99FF] text-white" : "text-[#BBB] hover:text-white"
                 }`}
               >
-                # {LAYER_TOKENS[layerId].name}
+                {scr.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Viewport */}
+          <div className="inline-flex rounded bg-[#1E1E1E] p-0.5 border border-[#3E3E3E]">
+            {(["mobile", "tablet", "desktop"] as const).map((vp) => (
+              <button
+                key={vp}
+                type="button"
+                onClick={() => setFigmaViewport(vp)}
+                className={`rounded px-2 py-0.5 text-[10px] font-bold capitalize ${
+                  figmaViewport === vp ? "bg-[#3E3E3E] text-white" : "text-[#999] hover:text-white"
+                }`}
+              >
+                {vp}
               </button>
             ))}
           </div>
 
-          <div className="space-y-1.5 border-t border-[#3E3E3E] pt-3">
-            <p className="text-[10px] font-bold uppercase text-[#9E9E9E]">Component Variant</p>
-            <div className="grid grid-cols-2 gap-1">
-              {(["default", "loading", "error", "empty"] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setComponentState(st)}
-                  className={`rounded px-2 py-1 text-[10px] font-bold capitalize ${
-                    componentState === st
-                      ? "bg-[#A259FF] text-white"
-                      : "bg-[#333333] text-[#CCC]"
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Center Interactive Artboard */}
-        <div className="lg:col-span-5 bg-[#191919] p-5 flex items-center justify-center overflow-x-auto">
-          <div
-            className={`relative w-full ${frameWidthClass} rounded-md border-2 border-[#0D99FF] overflow-hidden shadow-lg transition-all ${
-              artboardDark ? "bg-[#181816] text-[#F4F3EF]" : "bg-[#F8F5EE] text-[#232321]"
-            }`}
-            style={{
-              transform: `scale(${figmaZoom / 100})`,
-              transformOrigin: "center top",
-            }}
+          {/* Zoom */}
+          <select
+            aria-label="Canvas Zoom"
+            value={zoomPct}
+            onChange={(e) => handleZoomChange(Number(e.target.value) as ZoomLevel)}
+            className="rounded border border-[#3E3E3E] bg-[#1E1E1E] px-2 py-1 text-[10px] font-mono text-white"
           >
-            {showGridOverlay && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-10 opacity-30"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(to right, rgba(220,38,38,0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(220,38,38,0.28) 1px, transparent 1px)",
-                  backgroundSize: "8px 8px",
-                }}
-              />
-            )}
-            <div
-              onClick={() => setSelectedLayer("navbar")}
-              className={`px-3 py-2.5 bg-white border-b border-[#D9D4C8] flex items-center justify-between cursor-pointer ${
-                selectedLayer === "navbar" ? "ring-2 ring-[#0D99FF]" : ""
-              }`}
-            >
-              <span className="font-black text-xs">{projectName}</span>
-              <span
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedLayer("badge");
-                }}
-                className={`rounded bg-[#FADD7C] text-[#111] px-2 py-0.5 text-[10px] font-bold ${
-                  selectedLayer === "badge" ? "ring-2 ring-[#0D99FF]" : ""
-                }`}
-              >
-                LIVE SPEC
-              </span>
-            </div>
+            {([50, 75, 80, 100, 125, 150] as const).map((z) => (
+              <option key={z} value={z}>
+                {z}%
+              </option>
+            ))}
+          </select>
 
-            <div className="p-3.5 space-y-2.5">
-              {componentState === "loading" ? (
-                <div className="rounded bg-white border border-[#D9D4C8] p-3 space-y-2 animate-pulse">
-                  <div className="h-3 bg-[#E6E1D6] rounded w-2/3" />
-                  <div className="h-3 bg-[#E6E1D6] rounded w-1/2" />
-                  <div className="h-7 bg-[#E6E1D6] rounded w-full" />
-                </div>
-              ) : componentState === "empty" ? (
-                <div className="rounded bg-white border-2 border-dashed border-[#D9D4C8] p-4 text-center space-y-1">
-                  <p className="text-xs font-extrabold">Your Cart is Empty</p>
-                  <p className="text-[10px] text-[#6B665C]">Add a product to unlock express UPI checkout.</p>
-                </div>
-              ) : (
-                <div
-                  onClick={() => setSelectedLayer("card")}
-                  className={`rounded bg-white border-2 border-[#232321] p-3 space-y-2 cursor-pointer ${
-                    selectedLayer === "card" ? "ring-2 ring-[#0D99FF]" : ""
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold">Mechanical Keyboard</span>
-                    <span className="text-xs font-black">₹2,499</span>
-                  </div>
-                  <p className="text-[10px] text-[#6B665C]">
-                    Viewport: {figmaViewport} · Spacing: {token.padding}
-                  </p>
-                  {componentState === "error" && (
-                    <div
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedLayer("toast");
-                      }}
-                      className={`rounded bg-rose-50 border border-rose-200 px-2 py-1.5 text-[10px] font-bold text-rose-700 cursor-pointer ${
-                        selectedLayer === "toast" ? "ring-2 ring-[#0D99FF]" : ""
-                      }`}
-                    >
-                      ErrorToast: Stock is 0 — Add to Cart disabled.
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowPins((p) => !p)}
+            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-bold ${
+              showPins
+                ? "border-[#0D99FF] bg-[#0D99FF]/20 text-white"
+                : "border-[#3E3E3E] bg-[#1E1E1E] text-[#AAA]"
+            }`}
+          >
+            <MessageSquare className="h-3 w-3" />
+            Pins ({pins.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => copyWithNotice(designTokensJson, "Design Tokens JSON")}
+            className="inline-flex items-center gap-1 rounded bg-[#0D99FF] hover:bg-[#007BE5] text-white px-2.5 py-1 text-[10px] font-bold"
+          >
+            <Copy className="h-3 w-3" />
+            Export Tokens
+          </button>
         </div>
+      </div>
 
-        {/* Right Dev Inspect Panel */}
-        <div className="lg:col-span-4 bg-[#252526] border-l border-[#3E3E3E] p-3.5 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#3E3E3E] pb-2">
-            <span className="font-bold text-xs">{token.name}</span>
-            <span className="rounded bg-[#0FA958]/20 text-[#0FA958] px-1.5 py-0.5 text-[10px] font-bold">
-              {token.contrast}
-            </span>
+      {/* Main 3-Pane Studio */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
+        {/* Left: Layers & Colors */}
+        <div className="lg:col-span-3 bg-[#252525] border-b lg:border-b-0 lg:border-r border-[#3E3E3E] p-3 flex flex-col justify-between gap-4 overflow-y-auto">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#999]">
+                Layer Tree
+              </p>
+              <span className="text-[10px] text-[#0D99FF] font-mono">{figmaViewport}</span>
+            </div>
+
+            <div className="space-y-1">
+              {(["navbar", "card", "badge", "toast"] as const).map((layerKey) => {
+                const hidden = Boolean(hiddenLayers[layerKey]);
+                const active = selectedLayer === layerKey;
+                return (
+                  <div
+                    key={layerKey}
+                    className={`flex items-center justify-between rounded px-2 py-1.5 border ${
+                      active
+                        ? "border-[#0D99FF] bg-[#0D99FF]/15 text-white"
+                        : "border-transparent hover:bg-[#2F2F2F] text-[#CCC]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => selectLayerAndSync(layerKey)}
+                      className="flex-1 text-left font-mono text-[11px] truncate"
+                    >
+                      {LAYER_TOKENS[layerKey].name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setHiddenLayers((prev) => ({ ...prev, [layerKey]: !prev[layerKey] }))
+                      }
+                      aria-label={`Toggle ${layerKey} visibility`}
+                      className="text-[#888] hover:text-white ml-1"
+                    >
+                      {hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Component State */}
+            <div className="pt-2 border-t border-[#3E3E3E] space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#999]">
+                Component Variant State
+              </p>
+              <div className="grid grid-cols-2 gap-1">
+                {(["default", "loading", "error", "empty"] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setComponentState(st)}
+                    className={`rounded border px-2 py-1 text-[10px] font-bold capitalize ${
+                      componentState === st
+                        ? "border-[#0D99FF] bg-[#0D99FF] text-white"
+                        : "border-[#3E3E3E] bg-[#1E1E1E] text-[#CCC]"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-            <div className="rounded bg-[#1E1E1E] p-2">
-              <span className="text-[9px] text-[#888] block">BOX SIZE</span>
-              {token.size}
-            </div>
-            <div className="rounded bg-[#1E1E1E] p-2">
-              <span className="text-[9px] text-[#888] block">PADDING / RADIUS</span>
-              {token.padding} · {token.radius}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="flex gap-1">
-              {(["tailwind", "css"] as const).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setInspectFormat(fmt)}
-                  className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                    inspectFormat === fmt ? "bg-[#0D99FF] text-white" : "bg-[#333] text-[#CCC]"
-                  }`}
-                >
-                  {fmt}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                copyWithNotice(
-                  inspectFormat === "css" ? token.css : token.tailwind,
-                  `${token.name} ${inspectFormat.toUpperCase()}`
-                )
-              }
-              className="inline-flex items-center gap-1 rounded bg-[#0D99FF] px-2.5 py-1 text-[10px] font-bold"
-            >
-              <Copy className="h-3 w-3" />
-              Copy Code
-            </button>
-          </div>
-
-          <pre className="rounded bg-[#1E1E1E] border border-[#3E3E3E] p-2.5 font-mono text-[10px] text-[#CE9178] whitespace-pre-wrap break-all">
-            {inspectFormat === "css" ? token.css : token.tailwind}
-          </pre>
-
-          <div className="border-t border-[#3E3E3E] pt-2.5 space-y-1.5">
-            <p className="text-[10px] font-bold uppercase text-[#9E9E9E]">RoleLoop Token Swatches</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {[
-                { name: "--yellow", hex: "#FADD7C" },
-                { name: "--acid", hex: "#C8F558" },
-                { name: "--blue", hex: "#2645E8" },
-                { name: "--ink", hex: "#181816" },
-              ].map((sw) => (
+          {/* Swatches */}
+          <div className="pt-3 border-t border-[#3E3E3E] space-y-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#999]">
+              Brand Swatches (Click to Copy)
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {COLOR_TOKENS.map((sw) => (
                 <button
                   key={sw.name}
                   type="button"
@@ -359,6 +361,388 @@ export function FigmaTool({
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+
+        {/* Center: Live Scaled Artboard Canvas */}
+        <div
+          className="lg:col-span-5 bg-[#181818] p-4 flex items-center justify-center overflow-auto min-h-[360px]"
+          style={{
+            backgroundImage: "radial-gradient(#333 1px, transparent 1px)",
+            backgroundSize: "16px 16px",
+          }}
+        >
+          <div
+            className={`w-full ${canvasWidthClass} origin-center transition-transform`}
+            style={{ transform: `scale(${zoomPct / 100})` }}
+          >
+            <div className="relative rounded-xl border-2 border-[#232321] bg-[#FFFDF5] text-[#111] shadow-[4px_4px_0_#000] overflow-hidden">
+              {/* Navbar Layer */}
+              {!hiddenLayers.navbar && (
+                <div
+                  onClick={() => selectLayerAndSync("navbar")}
+                  style={{
+                    padding: selectedLayer === "navbar" ? `${paddingPx}px` : "12px 16px",
+                    borderRadius: selectedLayer === "navbar" ? `${radiusPx}px` : "0px",
+                  }}
+                  className={`cursor-pointer bg-white border-b-2 border-[#232321] flex items-center justify-between ${
+                    selectedLayer === "navbar" ? "ring-2 ring-[#0D99FF]" : ""
+                  }`}
+                >
+                  <span className="font-black text-xs tracking-tight">{projectName}</span>
+                  {!hiddenLayers.badge && (
+                    <span
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectLayerAndSync("badge");
+                      }}
+                      style={{
+                        backgroundColor: accentHex,
+                        padding: selectedLayer === "badge" ? `${paddingPx}px` : "2px 8px",
+                        borderRadius: selectedLayer === "badge" ? `${radiusPx}px` : "4px",
+                      }}
+                      className={`border border-[#232321] text-[10px] font-extrabold text-[#111] ${
+                        selectedLayer === "badge" ? "ring-2 ring-[#0D99FF]" : ""
+                      }`}
+                    >
+                      {artboard === "success" ? "PAID" : componentState.toUpperCase()}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Artboard Body */}
+              <div className="p-4 flex flex-col" style={{ gap: `${gapPx}px` }}>
+                {!hiddenLayers.card && (
+                  <div
+                    onClick={() => selectLayerAndSync("card")}
+                    style={{
+                      padding: selectedLayer === "card" ? `${paddingPx}px` : "16px",
+                      borderRadius: selectedLayer === "card" ? `${radiusPx}px` : "10px",
+                    }}
+                    className={`cursor-pointer bg-white border-2 border-[#232321] shadow-[3px_3px_0_#232321] space-y-2 ${
+                      selectedLayer === "card" ? "ring-2 ring-[#0D99FF]" : ""
+                    }`}
+                  >
+                    {artboard === "checkout" && (
+                      <>
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-xs">Fast Express Checkout</span>
+                          <span className="font-mono text-xs font-bold">₹499</span>
+                        </div>
+                        <p className="text-[11px] text-[#555]">
+                          {componentState === "loading"
+                            ? "Validating order stock on edge server..."
+                            : componentState === "empty"
+                              ? "Cart is empty. Add an item to continue."
+                              : "Server validates integer qty > 0 and computes totalPaise."}
+                        </p>
+                      </>
+                    )}
+
+                    {artboard === "catalog" && (
+                      <div className="space-y-1.5">
+                        <span className="font-extrabold text-xs block">Sprint Pack Catalog</span>
+                        {["Starter Kit · ₹299", "Pro Express · ₹499"].map((item) => (
+                          <div
+                            key={item}
+                            className="flex items-center justify-between rounded border border-[#E5E5DF] bg-[#FAF9F5] px-2.5 py-1.5 text-[11px] font-semibold"
+                          >
+                            <span>{item}</span>
+                            <span style={{ backgroundColor: accentHex }} className="px-1.5 rounded text-[10px] font-bold">
+                              + Add
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {artboard === "success" && (
+                      <div className="text-center space-y-1 py-1">
+                        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                          <Check className="h-4 w-4" />
+                        </span>
+                        <p className="font-extrabold text-xs">Order #RL-9041 Confirmed</p>
+                        <p className="text-[10px] text-[#555]">Idempotent receipt generated in 12ms</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Alert / Toast */}
+                {!hiddenLayers.toast && componentState === "error" && (
+                  <div
+                    onClick={() => selectLayerAndSync("toast")}
+                    style={{
+                      padding: selectedLayer === "toast" ? `${paddingPx}px` : "10px 12px",
+                      borderRadius: selectedLayer === "toast" ? `${radiusPx}px` : "6px",
+                    }}
+                    className={`cursor-pointer bg-rose-50 border border-rose-300 text-rose-900 text-[11px] font-bold ${
+                      selectedLayer === "toast" ? "ring-2 ring-[#0D99FF]" : ""
+                    }`}
+                  >
+                    400 Bad Request: qty must be an integer greater than 0
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  style={{ backgroundColor: accentHex }}
+                  className="w-full rounded-md border-2 border-[#232321] py-2 font-extrabold text-xs text-[#111]"
+                >
+                  {artboard === "success" ? "Download Invoice PDF" : "Pay & Confirm"}
+                </button>
+              </div>
+
+              {/* Optional Pin Annotations Overlay */}
+              {showPins && pins.length > 0 && (
+                <div className="bg-[#232321] text-white px-3 py-1.5 flex flex-wrap gap-2 text-[10px]">
+                  {pins.map((pin) => (
+                    <span
+                      key={pin.id}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#0D99FF]/25 border border-[#0D99FF] px-2 py-0.5"
+                    >
+                      <strong>#{pin.id}</strong> {pin.target}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Inspect / Live Styles / Pins */}
+        <div className="lg:col-span-4 bg-[#252525] border-t lg:border-t-0 lg:border-l border-[#3E3E3E] flex flex-col min-h-0">
+          <div className="flex border-b border-[#3E3E3E] bg-[#2C2C2C] text-[11px] font-bold">
+            {(
+              [
+                { id: "inspect", label: "Inspect", icon: Code2 },
+                { id: "styles", label: "Style Lab", icon: Sliders },
+                { id: "pins", label: `Pins (${pins.length})`, icon: MessageSquare },
+              ] as const
+            ).map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setRightTab(t.id)}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 border-b-2 ${
+                    rightTab === t.id
+                      ? "border-[#0D99FF] text-white bg-[#252525]"
+                      : "border-transparent text-[#999] hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-3 space-y-3 overflow-y-auto flex-1">
+            {rightTab === "inspect" && (
+              <>
+                <div className="rounded border border-[#3E3E3E] bg-[#1E1E1E] p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white">{activeToken.name}</span>
+                    <span className="rounded bg-[#10B981]/20 px-2 py-0.5 text-[10px] font-bold text-[#6EE7B7]">
+                      {activeToken.contrast}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono text-[#BBB] pt-1">
+                    <div>
+                      <span className="block text-[#777]">Size</span>
+                      {activeToken.size}
+                    </div>
+                    <div>
+                      <span className="block text-[#777]">Padding</span>
+                      {paddingPx}px
+                    </div>
+                    <div>
+                      <span className="block text-[#777]">Radius</span>
+                      {radiusPx}px
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <div className="inline-flex rounded border border-[#3E3E3E] bg-[#1E1E1E] p-0.5 text-[10px] font-bold">
+                      {(["tailwind", "css", "tokens"] as const).map((fmt) => (
+                        <button
+                          key={fmt}
+                          type="button"
+                          onClick={() => setInspectFormat(fmt)}
+                          className={`rounded px-2 py-0.5 uppercase ${
+                            inspectFormat === fmt ? "bg-[#0D99FF] text-white" : "text-[#999]"
+                          }`}
+                        >
+                          {fmt}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyWithNotice(
+                          inspectFormat === "css"
+                            ? liveCssCode
+                            : inspectFormat === "tokens"
+                              ? designTokensJson
+                              : liveTailwindCode,
+                          inspectFormat.toUpperCase()
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded bg-[#3E3E3E] hover:bg-[#4F4F4F] px-2 py-1 text-[10px] font-bold"
+                    >
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </button>
+                  </div>
+                  <pre className="rounded border border-[#3E3E3E] bg-[#141414] p-2.5 font-mono text-[10px] text-[#9CDCFE] overflow-x-auto whitespace-pre-wrap">
+                    {inspectFormat === "css"
+                      ? liveCssCode
+                      : inspectFormat === "tokens"
+                        ? designTokensJson
+                        : liveTailwindCode}
+                  </pre>
+                </div>
+              </>
+            )}
+
+            {rightTab === "styles" && (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-[#BBB]">Padding</span>
+                    <span className="font-mono text-white">{paddingPx}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={4}
+                    max={28}
+                    value={paddingPx}
+                    onChange={(e) => setPaddingPx(Number(e.target.value))}
+                    className="w-full accent-[#0D99FF]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-[#BBB]">Corner Radius</span>
+                    <span className="font-mono text-white">{radiusPx}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={20}
+                    value={radiusPx}
+                    onChange={(e) => setRadiusPx(Number(e.target.value))}
+                    className="w-full accent-[#0D99FF]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-[#BBB]">Auto-Layout Gap</span>
+                    <span className="font-mono text-white">{gapPx}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={4}
+                    max={24}
+                    value={gapPx}
+                    onChange={(e) => setGapPx(Number(e.target.value))}
+                    className="w-full accent-[#0D99FF]"
+                  />
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-[#3E3E3E]">
+                  <span className="text-[11px] text-[#BBB] block">Primary Accent Swatch</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {ACCENT_SWATCHES.map((sw) => (
+                      <button
+                        key={sw.hex}
+                        type="button"
+                        onClick={() => setAccentHex(sw.hex)}
+                        className={`flex items-center gap-2 rounded border px-2 py-1.5 text-[10px] font-bold ${
+                          accentHex === sw.hex
+                            ? "border-[#0D99FF] bg-[#0D99FF]/20 text-white"
+                            : "border-[#3E3E3E] bg-[#1E1E1E] text-[#CCC]"
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 rounded-full border border-white/20"
+                          style={{ backgroundColor: sw.hex }}
+                        />
+                        {sw.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaddingPx(activeToken.paddingPx);
+                    setRadiusPx(activeToken.radiusPx);
+                    setGapPx(12);
+                    setAccentHex("#FADD7C");
+                  }}
+                  className="w-full rounded border border-[#3E3E3E] bg-[#1E1E1E] hover:bg-[#333] py-1.5 text-[10px] font-bold text-[#CCC]"
+                >
+                  Reset Active Layer Styles
+                </button>
+              </div>
+            )}
+
+            {rightTab === "pins" && (
+              <div className="space-y-2.5">
+                {pins.map((pin) => (
+                  <div
+                    key={pin.id}
+                    className="rounded border border-[#3E3E3E] bg-[#1E1E1E] p-2.5 space-y-1"
+                  >
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-bold text-[#0D99FF]">
+                        #{pin.id} · {pin.target}
+                      </span>
+                      <span className="text-[#888]">{pin.author}</span>
+                    </div>
+                    <p className="text-[11px] text-[#DDD]">{pin.note}</p>
+                  </div>
+                ))}
+
+                <div className="space-y-1.5 pt-2 border-t border-[#3E3E3E]">
+                  <input
+                    value={newPinNote}
+                    onChange={(e) => setNewPinNote(e.target.value)}
+                    placeholder={`Add comment on ${activeToken.name}...`}
+                    className="w-full rounded border border-[#3E3E3E] bg-[#1E1E1E] px-2.5 py-1.5 text-[11px] text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newPinNote.trim()) return;
+                      setPins((prev) => [
+                        ...prev,
+                        {
+                          id: prev.length + 1,
+                          target: activeToken.name.split(" / ")[0],
+                          note: newPinNote.trim(),
+                          author: "You",
+                        },
+                      ]);
+                      setNewPinNote("");
+                    }}
+                    className="w-full rounded bg-[#0D99FF] hover:bg-[#007BE5] py-1.5 text-[10px] font-bold text-white"
+                  >
+                    + Drop Review Pin
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -14,109 +14,31 @@ export interface WalkthroughStep {
   tip?: string;
 }
 
-export const LOBBY_WALKTHROUGH_STEPS: WalkthroughStep[] = [
-  {
-    id: "open-workspace",
-    targetSelector: '[data-tour="tour-open-workspace"]',
-    badge: "1 · Quick Launch",
-    title: "Your Direct Path to Workspace",
-    description:
-      "Start Day 1 or jump straight back into your active Role Workspace from the top bar in one tap.",
-  },
-  {
-    id: "start-steps",
-    targetSelector: '[data-tour="tour-start-steps"]',
-    fallbackSelector: '[data-tour="tour-daily-mission"]',
-    badge: "2 · 15-Min Checklist",
-    title: "Today's 3-Step Checklist (1 → 2 → 3)",
-    description:
-      "Do 1 short Visual Lesson, 1 Arena coding problem, and 1 Sprint Ticket per day — structured cleanly so beginners never feel overwhelmed.",
-  },
-  {
-    id: "portfolio-pro",
-    targetSelector: '[data-tour="tour-portfolio-pro"]',
-    badge: "3 · Verified Proof",
-    title: "Verified Portfolio & Sample Resume",
-    description:
-      "Preview your verified public link and 1-page A4 ATS Resume Studio right here — proof cards and certificates unlock automatically as you complete tasks.",
-  },
-  {
-    id: "daily-mission",
-    targetSelector: '[data-tour="tour-daily-mission"]',
-    badge: "4 · Visual Mission",
-    title: "Pick Project, Role & Express Track (D1–D5)",
-    description:
-      "Launch Project 1, pick your engineering seat, and explore Visual Hub, Coding Arena, Team Workflow & ATS Portfolio right inside the interactive preview beside it.",
-  },
-  {
-    id: "daily-squad",
-    targetSelector: '[data-tour="tour-daily-squad"]',
-    fallbackSelector: '[data-tour="tour-squad-panel"]',
-    badge: "5 · Team Practice",
-    title: "14-Slot Daily Squad Room",
-    description:
-      'Tap "Pick My Seat" inside any open room to join a 14-seat company squad immediately, with AI teammates covering open roles.',
-  },
-  {
-    id: "squad-tabs",
-    targetSelector: '[data-tour="tour-squad-tabs"]',
-    badge: "6 · Room Modes",
-    title: "Open Rooms, College Code & Private",
-    description:
-      'Switch tabs to join public "Open Rooms", enter your teacher\'s "College Code" batch, or create a shareable "Private" friend squad.',
-  },
-  {
-    id: "sidebar-nav",
-    targetSelector: 'aside [data-tour="tour-sidebar-nav"]',
-    fallbackSelector: 'header button[aria-label="Open navigation"]',
-    badge: "7 · Navigation Menu",
-    title: "Sidebar & More Company Tools",
-    description:
-      'Move effortlessly across Visual Learning Hub, AI & Agentic AI, Coding Arena, Playground, My Role Workspace, Qualifier Test, and Verified Portfolio.',
-  },
-];
-
 export const WORKSPACE_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
-    id: "ws-roles",
-    targetSelector: '[data-tour="ws-roles"]',
-    badge: "1 · Switch Roles",
-    title: "Explore All 14 Team Roles",
+    id: "ws-editor",
+    targetSelector: '[data-tour="ws-editor"]',
+    badge: "1 · Your Input Box",
+    title: "Enter Your Solution on the Left",
     description:
-      "See your active engineering seat today, or explore across all 14 IT delivery roles (Backend, Frontend, SQL, QA, AppSec, Product) as you progress.",
-  },
-  {
-    id: "ws-tabs",
-    targetSelector: '[data-tour="ws-tabs"]',
-    badge: "2 · Workspace Tabs",
-    title: "Daily Work, Code Audit & Team",
-    description:
-      "Switch smoothly between 1. Daily Work, 2. Code Audit & CI Gate, Standup, Squad Chat, and Mock Interview from the sticky top bar.",
+      "Write or paste your code or deliverable in the left input box and click Submit Task when ready.",
   },
   {
     id: "ws-brief",
     targetSelector: '[data-tour="ws-brief"]',
-    badge: "3 · Real IT Task Guide",
-    title: "Step-by-Step Problem Breakdown",
+    badge: "2 · Task & Explanation",
+    title: "Simple Task & Explanation on the Right",
     description:
-      'Every task explains the exact problem, sample input/output, and checklist clearly. Stuck? Tap "Super Hint" or Ask Help for free AI guidance.',
-  },
-  {
-    id: "ws-editor",
-    targetSelector: '[data-tour="ws-editor"]',
-    badge: "4 · Mobile & Desktop Editor",
-    title: "Write & Test Code in Your Browser",
-    description:
-      "Edit code right inside your browser (with quick symbol keys on mobile) and run deterministic unit tests immediately — zero setup required.",
+      "Read the task title and step-by-step plain-English explanation beside your editor so you always know what to enter.",
   },
   {
     id: "ws-submit",
     targetSelector: '[data-tour="ws-submit"]',
     fallbackSelector: '[data-tour="ws-editor"]',
-    badge: "5 · Submit & Unlock Proof",
-    title: "Ship Day Work & Build Proof",
+    badge: "3 · Submit Work",
+    title: "Submit & Unlock Progress",
     description:
-      "Click Submit Work when checks pass. Completed deliverables update your 5-day track and feed directly into your A4 ATS Resume & Proof Card.",
+      "Click Submit Task when your solution is ready to verify it and move forward cleanly.",
   },
 ];
 
@@ -188,18 +110,18 @@ export const FLOW_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "flow-tabs",
     targetSelector: '[data-tour="flow-tabs"]',
-    badge: "1 · Sticky Flow Bar",
-    title: "Switch Products, Roles & Flow Modes",
+    badge: "1 · View Switcher",
+    title: "Switch Flow & Role Design Views",
     description:
-      "Use the sticky top dropdowns to inspect any of 10 company products, jump to any of the 14 engineering seats, or switch between Flow, All Roles, and Products.",
+      "Use the top switch controls to toggle between the visual Plan Diagram and the Role View.",
   },
   {
     id: "flow-content",
     targetSelector: '[data-tour="flow-content"]',
-    badge: "2 · Upstream → Downstream",
-    title: "See Exactly How Real Teams Ship",
+    badge: "2 · Role & Project Dropdowns",
+    title: "Change Project & Role",
     description:
-      "Click any role across Stages 1–5 to inspect what code or spec it receives, what it produces, what breaks in production if skipped, and open its tool.",
+      "Use the Project and Role dropdowns right below the switcher to inspect any project or team seat cleanly.",
   },
 ];
 
@@ -404,8 +326,8 @@ interface LobbyWalkthroughProps {
 
 export function LobbyWalkthrough({
   open,
-  steps = LOBBY_WALKTHROUGH_STEPS,
-  dialogLabel = "RoleLoop Lobby Walkthrough",
+  steps = WORKSPACE_WALKTHROUGH_STEPS,
+  dialogLabel = "RoleLoop Walkthrough",
   onClose,
 }: LobbyWalkthroughProps) {
   const [stepIndex, setStepIndex] = useState(0);
@@ -716,7 +638,7 @@ export function LobbyWalkthrough({
 export function LobbyTourButton({
   onClick,
   label = "Tour",
-  ariaLabel = "Start interactive Lobby tour",
+  ariaLabel = "Start interactive walkthrough tour",
   className = "",
 }: {
   onClick: () => void;

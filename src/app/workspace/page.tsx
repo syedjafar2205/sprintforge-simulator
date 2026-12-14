@@ -4,27 +4,14 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Award,
   Check,
   CheckCircle2,
-  ChevronDown,
-  Loader2,
   Lock,
-  Maximize2,
-  Minimize2,
   Search,
   Send,
-  ShieldCheck,
-  Sparkles,
-  Zap,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
-import {
-  LobbyTourButton,
-  LobbyWalkthrough,
-  WORKSPACE_WALKTHROUGH_STEPS,
-} from "../../components/roleloop/LobbyWalkthrough";
-import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
+import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { isAiLiveLabProject } from "../../domain/ai-live-labs";
@@ -39,21 +26,8 @@ import {
   isCodingRoleId,
 } from "../../domain/process-tracker";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
-import { buildWorkTaskGuide } from "../../domain/deep-teaching";
-import { AiLiveLabWorkbench } from "../../components/workspace/AiLiveLabWorkbench";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
-import { MockInterviewPanel } from "../../components/workspace/MockInterviewPanel";
-import { PeerReviewsCard } from "../../components/workspace/PeerReviewsCard";
-import { QualityGatePanel } from "../../components/workspace/QualityGatePanel";
-import { SquadChatPanel } from "../../components/workspace/SquadChatPanel";
-import { SquadPulseBar, type RollingRoomSummaryView } from "../../components/workspace/SquadPulseBar";
 import { ShippedProjectCardModal } from "../../components/portfolio/ShippedProjectCardModal";
-import { StandupPanel } from "../../components/workspace/StandupPanel";
-import {
-  ExpectedOutcomeAnimation,
-  getAnimFamily,
-  SuperHintModal,
-} from "../../components/workspace/SuperHintModal";
 import type {
   CareerTrackId,
   DailyTask,
@@ -114,7 +88,7 @@ interface DailyWorkspacePayload {
     bonusUnlocksRemainingToday?: number;
     roomPaceBadge?: "cohort_5d" | "express_self_paced";
   };
-  rollingRoomSummary?: RollingRoomSummaryView | null;
+  rollingRoomSummary?: { roomNumber?: number } | null;
   examHoliday?: { paused: boolean; reason: string; pausedAt?: string } | null;
   roadmap: RoadmapItem[];
   liveEvent: {
@@ -199,32 +173,16 @@ function pickActionableTask(ws: DailyWorkspacePayload): DailyTask | null {
 function StrictRoleDailyWorkspaceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { triggerScreenLoad } = useScreenTransition();
   const tabParam = searchParams.get("tab");
   const projectParamRaw = searchParams.get("project");
   const requestedProjectNum = projectParamRaw ? Number(projectParamRaw) : NaN;
   const didApplyProjectParamRef = useRef(false);
-  const initialTab =
-    tabParam === "roadmap" ||
-    tabParam === "standups" ||
-    tabParam === "chat" ||
-    tabParam === "interview" ||
-    tabParam === "quality"
-      ? tabParam
-      : "daily";
+  const initialTab = tabParam === "roadmap" ? "roadmap" : "daily";
   const [data, setData] = useState<DailyWorkspacePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<DailyTask | null>(null);
-  const [switchingRoleId, setSwitchingRoleId] = useState<RoleId | null>(null);
 
-  useScreenReady(
-    Boolean(data || loadError) && !switchingRoleId,
-    switchingRoleId
-      ? `Loading ${ROLE_CATALOG[switchingRoleId].name} workspace...`
-      : "Loading your role workspace..."
-  );
-  const [activeGroupId, setActiveGroupId] = useState("group-alpha");
-  const [activeSprintId, setActiveSprintId] = useState("sp-group-alpha-1");
+  useScreenReady(Boolean(data || loadError), "Loading your role workspace...");
   const [notes, setNotes] = useState("");
   const [pastedChars, setPastedChars] = useState(0);
   const [typedChars, setTypedChars] = useState(0);
@@ -240,21 +198,12 @@ function StrictRoleDailyWorkspaceContent() {
     suggestions: string[];
   } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
-  const [showInlinePreview, setShowInlinePreview] = useState(false);
-  const [fullIdeMode, setFullIdeMode] = useState(false);
-  const [mobilePane, setMobilePane] = useState<"all" | "ticket" | "ide" | "quality">("all");
   const [liveQualityReport, setLiveQualityReport] = useState<QualityGateReport | null>(null);
   const [liveRepoFiles, setLiveRepoFiles] = useState<ProjectRepoFile[]>([]);
   const [liveAuditLog, setLiveAuditLog] = useState<ProcessAuditEntry[]>([]);
   const [ideTestResults, setIdeTestResults] = useState<TestCaseResult[]>([]);
-  const [rescanningGate, setRescanningGate] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [viewTab, setViewTab] = useState<
-    "daily" | "standups" | "chat" | "interview" | "roadmap" | "quality"
-  >(initialTab);
-  const [standups, setStandups] = useState<Standup[]>([]);
-  const [squadSubtasks, setSquadSubtasks] = useState<Subtask[]>([]);
-  const [squadUsers, setSquadUsers] = useState<User[]>([]);
+  const [viewTab, setViewTab] = useState<"daily" | "roadmap">(initialTab);
   const [tierFilter, setTierFilter] = useState<
     "all" | "AI Live" | "AI & 2026" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
@@ -266,103 +215,14 @@ function StrictRoleDailyWorkspaceContent() {
   const [roleTrackFilter, setRoleTrackFilter] = useState<
     "all" | "popular" | "coding" | "data_sec" | "qa_ops" | "product_design"
   >("all");
-  const [mobileBriefStepsOpen, setMobileBriefStepsOpen] = useState(false);
   const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
-  const [showRolePicker, setShowRolePicker] = useState(false);
-  const [superHintOpen, setSuperHintOpen] = useState(false);
   const [shippedModalOpen, setShippedModalOpen] = useState(false);
   const [shippedProjectNum, setShippedProjectNum] = useState<number | null>(null);
-  const [fastTrackBusy, setFastTrackBusy] = useState(false);
-  const [wsTourOpen, setWsTourOpen] = useState(false);
-  const [taskGuideAi, setTaskGuideAi] = useState<{
-    taskId: string;
-    headline: string;
-    analogy: string;
-    examples: Array<{ label: string; detail: string }>;
-    commonMistake: string;
-    source?: string;
-  } | null>(null);
-  const [taskGuideBusy, setTaskGuideBusy] = useState(false);
-  const roleDropdownRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!data?.user?.id || viewTab !== "daily") return;
-    if (data.user.wsTourDone === true) return;
-    const projectPending =
-      data.user.projectSelected === false &&
-      data.progress.completedProjectsCount === 0 &&
-      data.dailyState.completedTasks.length === 0;
-    const rolePending =
-      data.user.roleSelected === false &&
-      data.progress.completedProjectsCount === 0 &&
-      data.dailyState.completedTasks.length === 0;
-    if (projectPending || rolePending) return;
-    const todayIncomplete =
-      data.dailyState.todayTask && data.dailyState.todayTask.status !== "completed";
-    if (!todayIncomplete) return;
-    const wsTourKey = `roleloop_ws_tour_v1_done_${data.user.id}`;
-    try {
-      if (localStorage.getItem(wsTourKey) === "1") return;
-    } catch {
-      return;
-    }
-    const timer = window.setTimeout(() => setWsTourOpen(true), 350);
-    return () => window.clearTimeout(timer);
-  }, [data, viewTab]);
-
-  function handleCloseWsTour() {
-    setWsTourOpen(false);
-    const uid = data?.user?.id;
-    if (!uid) return;
-    try {
-      localStorage.setItem(`roleloop_ws_tour_v1_done_${uid}`, "1");
-    } catch {
-      // ignore storage errors
-    }
-    if (data?.user && data.user.userType === "student") {
-      const updatedUser = { ...data.user, wsTourDone: true };
-      setData((prev) => (prev ? { ...prev, user: updatedUser } : prev));
-      try {
-        localStorage.setItem("roleloop_user", JSON.stringify(updatedUser));
-      } catch {
-        // ignore storage errors
-      }
-      void fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "dismiss_tour", tour: "workspace" }),
-      }).catch(() => {});
-    }
-  }
-
-  useEffect(() => {
-    if (!showRolePicker) return;
-    function onDocPointer(e: MouseEvent) {
-      if (roleDropdownRef.current && !roleDropdownRef.current.contains(e.target as Node)) {
-        setShowRolePicker(false);
-      }
-    }
-    function onEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") setShowRolePicker(false);
-    }
-    document.addEventListener("mousedown", onDocPointer);
-    window.addEventListener("keydown", onEsc);
-    return () => {
-      document.removeEventListener("mousedown", onDocPointer);
-      window.removeEventListener("keydown", onEsc);
-    };
-  }, [showRolePicker]);
 
   useEffect(() => {
     const t = searchParams.get("tab");
-    if (
-      t === "roadmap" ||
-      t === "standups" ||
-      t === "chat" ||
-      t === "interview" ||
-      t === "quality"
-    ) {
-      setViewTab(t);
+    if (t === "roadmap") {
+      setViewTab("roadmap");
     } else {
       setViewTab("daily");
     }
@@ -446,33 +306,6 @@ function StrictRoleDailyWorkspaceContent() {
       setData(json);
       syncRepoFromWorkspace(json);
       selectTaskAndDefaultSubItem(pickActionableTask(json));
-
-      const resolvedGroupId = json.activeGroupId && json.activeGroupId !== "open-cohort"
-        ? json.activeGroupId
-        : "group-open-1";
-      setActiveGroupId(resolvedGroupId);
-
-      const gRes = await fetch(
-        `/api/sprints?groupId=${encodeURIComponent(resolvedGroupId)}`,
-        { cache: "no-store" }
-      );
-      if (gRes.ok) {
-        const gJson = (await gRes.json()) as {
-          activeSprint?: { id: string } | null;
-          sprints?: Array<{ id: string }>;
-          standups?: Standup[];
-          subtasks?: Subtask[];
-          users?: User[];
-        };
-        setStandups(gJson.standups ?? []);
-        setSquadSubtasks(gJson.subtasks ?? []);
-        setSquadUsers(gJson.users ?? []);
-        const spId =
-          gJson.activeSprint?.id ??
-          gJson.sprints?.[0]?.id ??
-          `sp-${resolvedGroupId}-1`;
-        setActiveSprintId(spId);
-      }
     } catch {
       setLoadError("Could not finish loading workspace in time. Click Retry below.");
     } finally {
@@ -604,9 +437,6 @@ function StrictRoleDailyWorkspaceContent() {
             `Step 3: Test normal and error cases in your tool first.`,
           ]
         : [];
-
-  const expectedResultText =
-    selectedTask?.expectedResultExample ?? primarySubItem?.exampleFormat ?? "";
 
   async function handleSubmitTask(e: React.FormEvent) {
     e.preventDefault();
@@ -835,68 +665,6 @@ function StrictRoleDailyWorkspaceContent() {
     }
   }
 
-  async function handleUnlockBonusDay() {
-    if (fastTrackBusy) return;
-    setFastTrackBusy(true);
-    setBannerMsg(null);
-    setEvalResult(null);
-    try {
-      const res = await fetch("/api/daily", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "unlock_bonus_day" }),
-      });
-      const body = (await res.json()) as {
-        workspace?: DailyWorkspacePayload;
-        error?: string;
-      };
-      if (!res.ok || !body.workspace) {
-        setBannerMsg(body.error ?? "Could not unlock bonus day right now.");
-        return;
-      }
-      setData(body.workspace);
-      syncRepoFromWorkspace(body.workspace);
-      selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
-      setBannerMsg(
-        `⚡ Fast-Track activated! Day ${body.workspace.dailyState.currentCalendarDay} is now unlocked (+1 bonus day used today).`
-      );
-    } finally {
-      setFastTrackBusy(false);
-    }
-  }
-
-  async function handleCheerRoom(groupId: string) {
-    const res = await fetch("/api/groups", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "cheer", groupId }),
-    });
-    if (res.ok) {
-      await loadWorkspace();
-    }
-  }
-
-  async function handleMergeRoom() {
-    const res = await fetch("/api/groups", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "merge_room" }),
-    });
-    const body = (await res.json()) as {
-      merged?: boolean;
-      reason?: string;
-      workspace?: DailyWorkspacePayload;
-    };
-    if (body.workspace) {
-      setData(body.workspace);
-      if (body.merged) {
-        setBannerMsg("Merged smoothly into a more active 14-slot room!");
-      } else if (body.reason) {
-        setBannerMsg(body.reason);
-      }
-    }
-  }
-
   async function handleInlineSelectRole(roleId: RoleId) {
     setSelectingInlineRoleId(roleId);
     setBannerMsg(null);
@@ -929,65 +697,6 @@ function StrictRoleDailyWorkspaceContent() {
       }
     } finally {
       setSelectingInlineRoleId(null);
-    }
-  }
-
-  async function handleQuickMatchRoom() {
-    const res = await fetch("/api/groups", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "quick_match" }),
-    });
-    const body = (await res.json()) as { workspace?: DailyWorkspacePayload };
-    if (body.workspace) {
-      setData(body.workspace);
-      syncRepoFromWorkspace(body.workspace);
-      selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
-    }
-  }
-
-  async function handleSandboxRoleSwitch(roleId: RoleId) {
-    setShowRolePicker(false);
-    if (roleId === progress.roleId) return;
-    const roleLoadingLabel = `Loading ${ROLE_CATALOG[roleId].name} workspace...`;
-    setSwitchingRoleId(roleId);
-    triggerScreenLoad(roleLoadingLabel);
-    setBusy(true);
-    setEvalResult(null);
-    setBannerMsg(null);
-    setShowInlinePreview(false);
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 12_000);
-    try {
-      const res = await fetch("/api/daily", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        signal: controller.signal,
-        body: JSON.stringify({
-          action: "switch_sandbox_role",
-          userId: user.id,
-          roleId,
-        }),
-      });
-      const body = (await res.json()) as {
-        workspace?: DailyWorkspacePayload;
-        error?: string;
-      };
-      if (body.workspace) {
-        setData(body.workspace);
-        syncRepoFromWorkspace(body.workspace);
-        setNotes("");
-        selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
-      } else if (body.error) {
-        setBannerMsg(body.error);
-      }
-    } catch {
-      setBannerMsg("Role switch timed out or failed. Please try again.");
-    } finally {
-      window.clearTimeout(timer);
-      setSwitchingRoleId(null);
-      setBusy(false);
     }
   }
 
@@ -1063,298 +772,24 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Tier 1: Sticky Top Project Header & Navigation Tabs */}
-            <div className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)]/95 backdrop-blur-sm px-3.5 py-2.5 shadow-[var(--sh-sm)] space-y-2">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-xs min-w-0">
-                <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0 flex-1 lg:overflow-hidden">
-                  <Mark color="surface" className="max-w-full lg:shrink-0 whitespace-normal sm:whitespace-nowrap leading-snug">
-                    {progress.projectNumber <= 4
-                      ? `Project ${progress.projectNumber} of 4 · 30-Day Path`
-                      : `Project ${progress.projectNumber}`}
-                  </Mark>
-                  <Mark
-                    color={needsProjectSelection || needsRoleSelection ? "surface" : roleDef.color}
-                    title={
-                      needsProjectSelection
-                        ? "Choose a project first"
-                        : needsRoleSelection
-                          ? "Choose your starting role"
-                          : roleDef.name
-                    }
-                    className="max-w-full lg:max-w-[230px] lg:shrink-0 justify-center truncate text-center"
-                  >
-                    {needsProjectSelection
-                      ? "Step 1 · Choose Project"
-                      : needsRoleSelection
-                        ? "Step 2 · Choose Role"
-                        : `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`}
-                  </Mark>
-                </div>
-                <div className="flex flex-wrap lg:flex-nowrap items-center justify-start lg:justify-end gap-x-2 gap-y-1.5 text-[11px] shrink-0">
-                  <LobbyTourButton
-                    onClick={() => setWsTourOpen(true)}
-                    ariaLabel="Start Workspace Walkthrough"
-                  />
-                  {!needsProjectSelection && (
-                  <div ref={roleDropdownRef} className="relative shrink-0">
-                    <button
-                      type="button"
-                      data-tour="ws-roles"
-                      onClick={() => setShowRolePicker((v) => !v)}
-                      aria-haspopup="listbox"
-                      aria-expanded={showRolePicker}
-                      aria-label="Explore Other Roles"
-                      disabled={busy}
-                      className="press inline-flex items-center gap-1.5 whitespace-nowrap !h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--surface)] shadow-[var(--sh-sm)] disabled:opacity-80"
-                    >
-                      <span className="inline-flex h-3 w-3 items-center justify-center shrink-0">
-                        {switchingRoleId ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <span
-                            className="h-2 w-2 rounded-full border border-[var(--ink)]"
-                            style={{ backgroundColor: `var(--${roleDef.color})` }}
-                          />
-                        )}
-                      </span>
-                      <span>Explore Other Roles</span>
-                      {!canChooseRole && <Lock className="h-3 w-3 text-[var(--ink-3)] shrink-0" />}
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 shrink-0 transition-transform ${
-                          showRolePicker ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
-
-                    {showRolePicker && (
-                      <div
-                        role="listbox"
-                        aria-label="All 14 IT Company Roles"
-                        className="absolute left-0 lg:left-auto lg:right-0 top-full mt-1.5 z-40 w-[min(320px,calc(100vw-2rem))] sm:w-[330px] rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] overflow-hidden"
-                      >
-                        <div className="border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink)]">
-                              {canChooseRole ? "Switch Active IT Role (14)" : "All 14 IT Roles · Finish Sprint 1 or Pro"}
-                            </span>
-                            {data.crossFunctionalStatus && (
-                              <Mark
-                                color={data.crossFunctionalStatus.badgeEarned ? "acid" : "yellow"}
-                                className="!text-[9px]"
-                              >
-                                {data.crossFunctionalStatus.badgeEarned
-                                  ? "Cross-Functional ✓"
-                                  : "QA + PO Goal"}
-                              </Mark>
-                            )}
-                          </div>
-                          {!canChooseRole ? (
-                            <div className="space-y-1.5">
-                              <p className="text-[10px] font-semibold text-[var(--ink-2)] leading-snug">
-                                Finish Sprint 1 or Pro to switch roles anytime during Day 1.
-                              </p>
-                              <Link
-                                href="/pricing?upgrade=pro"
-                                className="btn btn-primary press w-full !h-7 text-[10.5px] justify-center"
-                              >
-                                Unlock All 14 Roles (₹199/mo) →
-                              </Link>
-                            </div>
-                          ) : (
-                            <>
-                              <p className="text-[10px] font-semibold text-[var(--ink-2)] leading-snug">
-                                Complete multiple roles on Day {dailyState.currentCalendarDay}. Day{" "}
-                                {Math.min(14, dailyState.currentCalendarDay + 1)} unlocks at{" "}
-                                {data.nextUnlockLabel ?? "04:00 AM IST"}.
-                              </p>
-                              {data.crossFunctionalStatus?.recommendedNextRole && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleSandboxRoleSwitch(
-                                      data.crossFunctionalStatus!.recommendedNextRole!
-                                    )
-                                  }
-                                  disabled={busy}
-                                  className="press w-full rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-left text-[10.5px] font-extrabold text-[#111]"
-                                >
-                                  Try Recommended:{" "}
-                                  {ROLE_CATALOG[data.crossFunctionalStatus.recommendedNextRole].name} →
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </div>
-
-                        <div className="max-h-[280px] overflow-y-auto divide-y divide-[var(--line-soft)]">
-                          {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => {
-                            const r = ROLE_CATALOG[rId];
-                            const active = progress.roleId === rId;
-                            const doneToday = Boolean(
-                              data.rolesCompletedToday?.includes(rId)
-                            );
-                            const roleLocked = !canChooseRole && !active;
-                            return roleLocked ? (
-                              <Link
-                                key={rId}
-                                href="/pricing?upgrade=pro"
-                                className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 bg-[var(--surface)] hover:bg-[var(--yellow)]/20 font-semibold no-underline"
-                              >
-                                <span className="flex items-center gap-2 min-w-0">
-                                  <span
-                                    className="h-2.5 w-2.5 rounded-full border border-[var(--ink)] shrink-0"
-                                    style={{ backgroundColor: `var(--${r.color})` }}
-                                  />
-                                  <span className="truncate text-xs text-[var(--ink)]">
-                                    {r.name}
-                                  </span>
-                                </span>
-                                <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#111] shrink-0">
-                                  <Lock className="h-2.5 w-2.5" />
-                                  Pro
-                                </span>
-                              </Link>
-                            ) : (
-                              <button
-                                key={rId}
-                                type="button"
-                                role="option"
-                                aria-selected={active}
-                                disabled={busy}
-                                onClick={() => void handleSandboxRoleSwitch(rId)}
-                                className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
-                                  active
-                                    ? "bg-[var(--paper-2)] font-extrabold"
-                                    : "bg-[var(--surface)] hover:bg-[var(--paper)] font-semibold"
-                                }`}
-                              >
-                                <span className="flex items-center gap-2 min-w-0">
-                                  <span
-                                    className="h-2.5 w-2.5 rounded-full border border-[var(--ink)] shrink-0"
-                                    style={{ backgroundColor: `var(--${r.color})` }}
-                                  />
-                                  <span className="truncate text-xs text-[var(--ink)]">
-                                    {r.name}
-                                  </span>
-                                </span>
-                                <span className="flex items-center gap-1 shrink-0">
-                                  {doneToday && (
-                                    <span className="rounded border border-[#12804a]/40 bg-[#12804a]/10 px-1.5 py-0.5 font-mono text-[9px] font-black text-[#12804a] dark:text-[#6ee7b7]">
-                                      Done ✓
-                                    </span>
-                                  )}
-                                  {active && (
-                                    <Check className="h-3.5 w-3.5 text-[var(--ink)]" />
-                                  )}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  )}
-                </div>
-              </div>
-
-              <div data-tour="ws-tabs" className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line-soft)]">
-                <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-1.5 min-w-0 w-full sm:w-auto pb-0.5">
-                  <Button
-                    size="sm"
-                    variant={viewTab === "daily" ? "primary" : "default"}
-                    className="!h-8 !px-3 text-[11px] sm:text-xs whitespace-nowrap shrink-0"
-                    onClick={() => {
-                      setViewTab("daily");
-                      router.replace("/workspace", { scroll: false });
-                    }}
-                  >
-                    1. Daily Work
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={viewTab === "quality" ? "primary" : "default"}
-                    className="!h-8 !px-3 text-[11px] sm:text-xs whitespace-nowrap shrink-0"
-                    onClick={() => {
-                      setViewTab("quality");
-                      router.replace("/workspace?tab=quality", { scroll: false });
-                    }}
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden truncate">2. Code Audit</span>
-                    <span className="hidden sm:inline truncate">2. Code Audit &amp; CI Gate</span>
-                  </Button>
-                  <span className="hidden sm:inline-block h-5 w-px bg-[var(--line-mid)] mx-0.5" aria-hidden="true" />
-                  <Button
-                    size="sm"
-                    variant={viewTab === "standups" ? "primary" : "default"}
-                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap shrink-0"
-                    onClick={() => {
-                      setViewTab("standups");
-                      router.replace("/workspace?tab=standups", { scroll: false });
-                    }}
-                  >
-                    {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
-                      <Lock className="h-3 w-3 shrink-0" />
-                    )}
-                    Standup ({standups.length})
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={viewTab === "chat" ? "primary" : "default"}
-                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap shrink-0"
-                    onClick={() => {
-                      setViewTab("chat");
-                      router.replace("/workspace?tab=chat", { scroll: false });
-                    }}
-                  >
-                    {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
-                      <Lock className="h-3 w-3 shrink-0" />
-                    )}
-                    Squad Chat
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={viewTab === "interview" ? "primary" : "default"}
-                    className="!h-8 !px-2.5 text-[11px] whitespace-nowrap shrink-0"
-                    onClick={() => {
-                      setViewTab("interview");
-                      router.replace("/workspace?tab=interview", { scroll: false });
-                    }}
-                  >
-                    {!(data.planStatus ?? getUserPlanStatus(user)).hasProAccess && (
-                      <Lock className="h-3 w-3 shrink-0" />
-                    )}
-                    Mock Interview
-                  </Button>
-                </div>
-
-                {viewTab === "daily" && showCodeOrSqlEditor && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={fullIdeMode ? "primary" : "default"}
-                    onClick={() => setFullIdeMode((v) => !v)}
-                    className="hidden lg:inline-flex !h-8 !px-2.5 text-[11px] shrink-0"
-                  >
-                    {fullIdeMode ? (
-                      <>
-                        <Minimize2 className="h-3 w-3" />
-                        Split View
-                      </>
-                    ) : (
-                      <>
-                        <Maximize2 className="h-3 w-3" />
-                        Expand Editor
-                      </>
-                    )}
-                  </Button>
-                )}
+            {/* Minimal Single-Line Header: Active Project & Role Only */}
+            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <Mark color="surface">
+                  Project {progress.projectNumber} · {projectTrack.name}
+                </Mark>
+                <Mark color={needsProjectSelection || needsRoleSelection ? "surface" : roleDef.color}>
+                  {needsProjectSelection
+                    ? "Step 1 · Choose Project"
+                    : needsRoleSelection
+                      ? "Step 2 · Choose Role"
+                      : `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`}
+                </Mark>
               </div>
             </div>
 
             {bannerMsg && (
-              <Card variant="accent" accentColor="acid" className="p-3.5 text-sm font-extrabold">
+              <Card variant="accent" accentColor="acid" className="p-3 text-xs sm:text-sm font-extrabold">
                 {bannerMsg}
               </Card>
             )}
@@ -1362,269 +797,7 @@ function StrictRoleDailyWorkspaceContent() {
         )}
 
         <div key={viewTab} className="rl-tab-enter">
-        {viewTab === "quality" ? (
-          (() => {
-            const effectivePlan = data.planStatus ?? getUserPlanStatus(user);
-            const fallbackFiles =
-              liveRepoFiles.length > 0
-                ? liveRepoFiles
-                : data.savedProjectRepo?.files ??
-                  getProjectWorkspaceFiles({
-                    projectNumber: progress.projectNumber,
-                    sprintNumber: progress.sprintNumber,
-                    roleId: progress.roleId,
-                    projectSlug: projectTrack.id,
-                    projectName: projectTrack.name,
-                  });
-            const effectiveReport =
-              liveQualityReport ??
-              data.savedProjectRepo?.qualityReport ??
-              data.latestQualityReport ??
-              analyzeCodeQuality(fallbackFiles);
-            const hasVerifiedTests =
-              Boolean(ideTestStatus?.allPassed) ||
-              (effectiveReport.status === "Passed" && effectiveReport.coveragePct >= 60);
-            const effectiveStages = computeProcessStages({
-              isCodingRole: showCodeOrSqlEditor,
-              hasStartedNotes:
-                notes.trim().length > 10 || dailyState.completedTasks.length > 0,
-              hasEditedIde:
-                liveRepoFiles.length > 0 ||
-                ideSyncCount > 0 ||
-                Boolean(data.savedProjectRepo?.files?.length),
-              qualityReport: effectiveReport,
-              allTestsPassed: hasVerifiedTests,
-              hasPrOrCommit: Boolean(primarySubItem?.submittedPayload?.prUrl),
-              isDayCompleted:
-                selectedTask?.status === "completed" ||
-                dailyState.completedTasks.length > 0,
-            });
-            const effectiveAudit =
-              liveAuditLog.length > 0
-                ? liveAuditLog
-                : data.savedProjectRepo?.auditLog ?? [];
-            return (
-              <QualityGatePanel
-                report={effectiveReport}
-                stages={effectiveStages}
-                auditLog={effectiveAudit}
-                projectNumber={progress.projectNumber}
-                sprintNumber={progress.sprintNumber}
-                roleName={roleDef.name}
-                canViewFullGate={effectivePlan.canUseQualityDashboard}
-                isCodingRole={showCodeOrSqlEditor}
-                rescanning={rescanningGate}
-                failedCheckReason={
-                  ideTestResults.find((t) => !t.passed)?.detail ?? null
-                }
-                onRescan={async () => {
-                  setRescanningGate(true);
-                  try {
-                    let scanResults: TestCaseResult[] = ideTestResults;
-                    if (showCodeOrSqlEditor) {
-                      if (scanResults.length === 0) {
-                        const target =
-                          fallbackFiles.find(
-                            (f) =>
-                              f.language === "sql" ||
-                              f.language === "tsx" ||
-                              f.language === "ts" ||
-                              f.language === "python"
-                          ) ?? fallbackFiles[0];
-                        if (target) {
-                          scanResults = await runHiddenUnitTestsAsync(
-                            progress.roleId,
-                            target.content,
-                            target.language === "sql"
-                              ? "sql"
-                              : target.language === "tsx"
-                                ? "tsx"
-                                : target.language === "python"
-                                  ? "python"
-                                  : "ts"
-                          );
-                        }
-                      }
-                    } else {
-                      const hasDeliverable =
-                        selectedTask?.status === "completed" ||
-                        dailyState.completedTasks.length > 0 ||
-                        notes.trim().length >= 22;
-                      scanResults = [
-                        {
-                          name: `${roleDef.name} Deliverable & Acceptance Audit`,
-                          passed: hasDeliverable,
-                          detail: hasDeliverable
-                            ? "Submitted role deliverable meets sprint acceptance criteria."
-                            : "Submit your role deliverable in Daily Work first (22+ chars).",
-                        },
-                        {
-                          name: "Starter Repo Security & Config Scan",
-                          passed: true,
-                          detail: "Static security & configuration checks passed cleanly.",
-                        },
-                      ];
-                    }
-                    const re = analyzeCodeQuality(fallbackFiles, {
-                      testResults: scanResults.length > 0 ? scanResults : undefined,
-                      previousIssueCount: effectiveReport.issues.length,
-                    });
-                    const allScanOk =
-                      scanResults.length > 0 && scanResults.every((t) => t.passed);
-                    const nextAudit = [
-                      ...effectiveAudit,
-                      createProcessAuditEntry(
-                        "quality_gate",
-                        "Repo Quality Re-Scan",
-                        user.name,
-                        `Quality Gate: ${re.status} (${re.coveragePct}% tested)`,
-                        re.status === "Passed" ? "PASS" : "CHECK"
-                      ),
-                    ];
-                    const nextStages = computeProcessStages({
-                      isCodingRole: showCodeOrSqlEditor,
-                      hasStartedNotes:
-                        notes.trim().length > 10 || dailyState.completedTasks.length > 0,
-                      hasEditedIde: true,
-                      qualityReport: re,
-                      allTestsPassed:
-                        allScanOk ||
-                        (re.status === "Passed" && re.coveragePct >= 60),
-                      hasPrOrCommit: Boolean(primarySubItem?.submittedPayload?.prUrl),
-                      isDayCompleted:
-                        selectedTask?.status === "completed" ||
-                        dailyState.completedTasks.length > 0,
-                    });
-                    setIdeTestResults(scanResults);
-                    setIdeTestStatus({
-                      allPassed: allScanOk,
-                      summary: `${scanResults.filter((t) => t.passed).length}/${scanResults.length} Quality Checks Passed`,
-                    });
-                    setLiveQualityReport(re);
-                    setLiveRepoFiles(fallbackFiles);
-                    setLiveAuditLog(nextAudit);
-                    await fetch("/api/daily", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        action: "save_repo_snapshot",
-                        projectNumber: progress.projectNumber,
-                        sprintNumber: progress.sprintNumber,
-                        roleId: progress.roleId,
-                        files: fallbackFiles,
-                        qualityReport: re,
-                        processStages: nextStages,
-                        auditLog: nextAudit,
-                      }),
-                    });
-                  } finally {
-                    setRescanningGate(false);
-                  }
-                }}
-                onOpenFileInIde={() => {
-                  setViewTab("daily");
-                  setFullIdeMode(true);
-                  router.replace("/workspace", { scroll: false });
-                }}
-              />
-            );
-          })()
-        ) : (viewTab === "standups" || viewTab === "chat" || viewTab === "interview") &&
-          !(data.planStatus ?? getUserPlanStatus(user)).hasProAccess ? (
-          <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
-            <div className="flex flex-wrap items-center gap-2">
-              <Mark color="yellow">
-                <Lock className="h-3.5 w-3.5 mr-1 inline" />
-                RoleLoop Pro Feature
-              </Mark>
-              <Mark color="coral">
-                <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
-              </Mark>
-            </div>
-            <h2 className="headline text-xl sm:text-2xl">
-              {viewTab === "standups"
-                ? "Daily Squad Standups"
-                : viewTab === "chat"
-                  ? "Team Chat & Peer PR Reviews"
-                  : "Role-Specific AI Mock Interviews"}
-            </h2>
-            <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
-              Your Free Starter plan unlocks Project 1 Daily Work (Days 1–5) and the Browser IDE.
-              Upgrade to RoleLoop Pro (from ₹199/mo) for full squad standups, peer PR reviews, mock interviews,
-              all 125 projects &amp; AI labs, 454 visual lessons, and company tools.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
-                Unlock Everything for ₹199/mo &rarr;
-              </Link>
-              <Button
-                type="button"
-                onClick={() => {
-                  setViewTab("daily");
-                  router.replace("/workspace", { scroll: false });
-                }}
-              >
-                Back to Free Starter Daily Work
-              </Button>
-            </div>
-          </Card>
-        ) : viewTab === "standups" ? (
-          <StandupPanel
-            groupId={activeGroupId}
-            groupName={data.activeGroupName ?? "Your Team"}
-            projectName={projectTrack.name}
-            projectNumber={progress.projectNumber}
-            sprintNumber={progress.sprintNumber}
-            sprintId={activeSprintId}
-            standups={standups}
-            users={squadUsers}
-            activeUserId={user.id}
-            activeRoleId={progress.roleId}
-            onSubmitted={loadWorkspace}
-          />
-        ) : viewTab === "chat" ? (
-          <div className="space-y-5">
-            <SquadChatPanel
-              projectName={projectTrack.name}
-              roleName={roleDef.name}
-              sprintNumber={progress.sprintNumber}
-              taskTitle={
-                dailyState.todayTask?.title ??
-                selectedTask?.title ??
-                "Sprint Deliverable"
-              }
-            />
-            <PeerReviewsCard
-              groupId={activeGroupId}
-              groupName={data.activeGroupName ?? "Your Team"}
-              subtasks={squadSubtasks}
-              users={squadUsers}
-              currentUserId={user.id}
-              onApproved={loadWorkspace}
-            />
-          </div>
-        ) : viewTab === "interview" ? (
-          <MockInterviewPanel
-            projectName={projectTrack.name}
-            roleName={roleDef.name}
-            roleId={progress.roleId}
-            taskTitle={
-              selectedTask?.title ??
-              dailyState.todayTask?.title ??
-              "Sprint Deliverable"
-            }
-            submittedPrUrl={
-              typeof selectedTask?.subItems?.[0]?.submittedPayload?.prUrl === "string"
-                ? selectedTask.subItems[0].submittedPayload.prUrl
-                : undefined
-            }
-            submittedNotes={
-              typeof selectedTask?.subItems?.[0]?.submittedPayload?.notes === "string"
-                ? selectedTask.subItems[0].submittedPayload.notes
-                : undefined
-            }
-          />
-        ) : viewTab === "roadmap" ? (
+        {viewTab === "roadmap" ? (
           <div className="space-y-4">
             {/* Minimal & Rich Sticky Header, Search & Category Filter (Mobile, Tablet & Desktop) */}
             <div className="sticky top-[48px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1.5 pb-1.5 bg-[var(--paper)]">
@@ -2153,655 +1326,231 @@ function StrictRoleDailyWorkspaceContent() {
             </div>
           </div>
           );
-        })() : (
-        <div className="space-y-3">
-          <SquadPulseBar
-            roomSummary={data.rollingRoomSummary}
-            currentUserId={user.id}
-            onCheer={handleCheerRoom}
-            onMergeRoom={handleMergeRoom}
-            onQuickMatch={handleQuickMatchRoom}
-          />
-
-          {/* Tier 2: Muted Recessed Day Strip & Tool Shortcuts */}
-          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
-              <span className="font-extrabold text-[var(--ink)] mr-1 whitespace-nowrap">
-                {dailyState.completedTasks.length}/{dailyState.totalWorkingDays} done
-              </span>
-              {(dailyState.paceMode === "express_5d"
-                ? [1, 2, 3, 4, 5]
-                : [1, 2, 3, 4, 5, 8, 9, 10, 11, 12]
-              ).map((d) => {
-                const freeStarterRestricted =
-                  !(data.planStatus ?? getUserPlanStatus(user)).hasProAccess &&
-                  (progress.projectNumber > 1 || d > 5);
-                const isFuture = d > dailyState.currentCalendarDay || freeStarterRestricted;
-                const isToday = d === dailyState.currentCalendarDay && !freeStarterRestricted;
-                const taskForDay = progress.tasks.find((t) => t.calendarDay === d);
-                const isDone = taskForDay?.status === "completed";
-                const isMissed = !isFuture && d < dailyState.currentCalendarDay && !isDone;
-                const isSelectable = !isFuture && Boolean(taskForDay);
-                const isSelected = selectedTask?.calendarDay === d;
-
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    disabled={!isSelectable}
-                    aria-disabled={!isSelectable}
-                    aria-pressed={isSelected}
-                    title={
-                      freeStarterRestricted
-                        ? `Day ${d} requires RoleLoop Pro (Free Starter covers Days 1–5)`
-                        : isFuture
-                          ? `Day ${d} locked until Calendar Day ${d}`
-                          : `View Day ${d}: ${taskForDay?.title ?? ""}`
-                    }
-                    onClick={() => {
-                      if (isSelectable && taskForDay) {
-                        selectTaskAndDefaultSubItem(taskForDay);
-                        setEvalResult(null);
-                      }
-                    }}
-                    className={`rounded-[var(--r-sm)] border px-2 py-0.5 font-bold transition-all ${
-                      isFuture
-                        ? "border-dashed border-[var(--ink-3)] bg-[var(--paper-2)] text-[var(--ink-3)] opacity-60 cursor-not-allowed"
-                        : isDone
-                          ? "border-[var(--ink)] bg-[var(--acid)] text-[#111] cursor-pointer"
-                          : isToday
-                            ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] cursor-pointer"
-                            : isMissed
-                              ? "border-[var(--ink)] bg-[var(--coral)] text-[#111] cursor-pointer"
-                              : "border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] cursor-pointer"
-                    } ${isSelected ? "ring-2 ring-[var(--ink)]" : ""}`}
-                  >
-                    D{d}
-                  </button>
-                );
-              })}
-              {dailyState.todayTask?.status === "completed" && (
-                <Mark color="acid" className="!text-[9px] ml-1">
-                  COMPLETED TODAY ✓
-                </Mark>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {progress.completedProjectsCount >= 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShippedProjectNum(Math.max(1, progress.completedProjectsCount));
-                    setShippedModalOpen(true);
-                  }}
-                  className="btn press !h-7 !px-2 text-[11px] bg-[var(--acid)]/45"
-                >
-                  <Award className="h-3 w-3" />
-                  Shipped Badge
-                </button>
-              )}
-            </div>
-          </div>
-
-          {dailyState.canUnlockBonusDayToday && selectedTask !== null && (
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)]/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-extrabold text-[var(--ink)]">
-                Day {dailyState.currentCalendarDay} passed! Want to push ahead (+1 bonus day allowed today)?
-              </span>
-              <Button
-                size="sm"
-                variant="accent"
-                accentColor="yellow"
-                disabled={fastTrackBusy}
-                onClick={() => void handleUnlockBonusDay()}
-                className="!h-7 !px-2.5 text-[11px] shrink-0"
-              >
-                <Zap className="h-3 w-3" />
-                {fastTrackBusy
-                  ? "Unlocking..."
-                  : `⚡ Unlock Day ${dailyState.currentCalendarDay + 1} Now`}
-              </Button>
-            </div>
-          )}
-
-          {dailyState.isTodayWeekend && (
-            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-xs font-bold">
-              Weekend Off (Sat/Sun) — Select any unlocked day chip above (D1–D12) to review or catch up.
-            </div>
-          )}
-
-          {/* Tier 3: Elevated High-Contrast Split Workspace */}
-          {selectedTask ? (
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-3.5 sm:p-4 shadow-[var(--sh)] space-y-3">
-              {/* Compact Header Row: Task Title, Status Badge & Action Buttons */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Mark color="surface">
-                      Day {selectedTask.calendarDay} / {dailyState.totalWorkingDays}
-                    </Mark>
-                    <Mark
-                      color={
-                        selectedTask.status === "completed"
-                          ? "acid"
-                          : selectedTask.calendarDay === dailyState.currentCalendarDay
-                            ? "yellow"
-                            : "surface"
-                      }
-                    >
-                      {selectedTask.status === "completed"
-                        ? selectedTask.calendarDay === dailyState.currentCalendarDay
-                          ? "COMPLETED TODAY ✓"
-                          : "Completed ✓"
-                        : selectedTask.calendarDay === dailyState.currentCalendarDay
-                          ? "ACTIVE TODAY"
-                          : "Catch Up Task"}
-                    </Mark>
-                  </div>
-                  <h2 className="headline text-lg sm:text-xl leading-snug">{selectedTask.title}</h2>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  {selectedTask.calendarDay !== dailyState.currentCalendarDay &&
-                    dailyState.todayTask && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="accent"
-                        accentColor="yellow"
-                        onClick={() => {
-                          selectTaskAndDefaultSubItem(dailyState.todayTask);
-                          setEvalResult(null);
-                        }}
-                        className="!h-8 text-xs"
-                      >
-                        Jump to Today (D{dailyState.currentCalendarDay})
-                      </Button>
-                    )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="default"
-                    onClick={() => setShowInlinePreview((v) => !v)}
-                    className="!h-8 text-xs"
-                  >
-                    {showInlinePreview ? "Hide Live Preview" : "Show Live Preview"}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="accent"
-                    accentColor="yellow"
-                    onClick={() => setSuperHintOpen(true)}
-                    className={
-                      evalResult && !evalResult.passed
-                        ? "!h-8 text-xs animate-pulse ring-2 ring-[var(--ink)]"
-                        : "!h-8 text-xs"
-                    }
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Super Hint
-                  </Button>
-                </div>
-              </div>
-
-              {/* Mobile Focus Toggle ONLY (Process Gate cleanly lives in Tab 2) */}
-              <div className="flex lg:hidden items-center justify-end gap-1">
-                {(
-                  [
-                    { id: "all", label: "All" },
-                    { id: "ticket", label: "Ticket" },
-                    { id: "ide", label: showCodeOrSqlEditor ? "Code & Output" : "Work Box" },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setMobilePane(m.id)}
-                    className={`rounded-[var(--r-sm)] border border-[var(--ink)] px-2 py-0.5 text-[10px] font-extrabold ${
-                      mobilePane === m.id
-                        ? "bg-[var(--yellow)] text-[#111]"
-                        : "bg-[var(--surface)] text-[var(--ink)]"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Real-Time Zero-Cost AI Live Lab Workbench (Pro Projects #101-#125) */}
-              {isAiLiveLabProject(progress.projectNumber) && (
-                <AiLiveLabWorkbench
-                  projectNumber={progress.projectNumber}
-                  canUseProLabs={(data.planStatus ?? getUserPlanStatus(user)).canAccessAllProjects}
-                  onCopyTraceToWork={(template) => {
-                    setNotes(template);
-                    setTypedChars((t) => t + template.length);
-                  }}
-                />
-              )}
-
-              {/* Side-by-Side Split: Ticket Brief + Visual Preview (Left) | VS Code Studio + Submit (Right) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                <div
-                  className={`${
-                    fullIdeMode ? "lg:col-span-12 lg:order-2" : "lg:col-span-5"
-                  } ${mobilePane === "ide" ? "hidden lg:block" : "block"} space-y-3 min-w-0`}
-                >
-                  {/* Clean Task Brief (compact on < sm mobile so Code Editor lands higher on screen 1) */}
-                  <div
-                    data-tour="ws-brief"
-                    className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 sm:p-3.5 space-y-1.5 sm:space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Label>What You Need to Do</Label>
-                      {taskBullets.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setMobileBriefStepsOpen((v) => !v)}
-                          className="sm:hidden text-[11px] font-extrabold text-[var(--accent)] underline"
-                        >
-                          {mobileBriefStepsOpen
-                            ? "Hide Steps"
-                            : `Show ${taskBullets.length} Steps`}
-                        </button>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                      {selectedTask.plainEnglishSummary || selectedTask.description}
-                    </p>
-                    <ul
-                      className={`${
-                        mobileBriefStepsOpen ? "block" : "hidden sm:block"
-                      } list-disc pl-5 text-xs space-y-1 text-[var(--ink)] leading-relaxed`}
-                    >
-                      {taskBullets.map((bullet) => (
-                        <li key={bullet}>{bullet}</li>
+        })() : selectedTask ? (
+          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-3.5 sm:p-5 shadow-[var(--sh)]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* LEFT SIDE: Student Input Box + Submit */}
+              <div className="lg:col-span-7 min-w-0 space-y-3" data-tour="ws-editor">
+                {evalResult && !evalResult.passed && (
+                  <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
+                    <Label>Almost there! Check these 1–2 points</Label>
+                    <ul className="list-disc pl-4 text-xs space-y-1 font-bold">
+                      {evalResult.errors.map((err) => (
+                        <li key={err}>{err}</li>
                       ))}
                     </ul>
+                    {evalResult.suggestions.length > 0 && (
+                      <ul className="list-disc pl-4 text-xs space-y-0.5 text-[var(--ink)]">
+                        {evalResult.suggestions.map((sug) => (
+                          <li key={sug}>{sug}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </Card>
+                )}
 
+                {evalResult && evalResult.passed && (
+                  <Card variant="accent" accentColor="acid" className="p-3.5 text-xs sm:text-sm font-extrabold text-[#111]">
+                    Expected Result Matched — Day completed!
+                  </Card>
+                )}
+
+                {selectedTask.status === "completed" ? (
+                  <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[#111]">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span className="text-xs sm:text-sm font-extrabold">
+                        Day {selectedTask.calendarDay} Completed &amp; Verified
+                      </span>
+                    </div>
                     {(() => {
-                      const taskGuide = buildWorkTaskGuide({
-                        roleId: progress.roleId,
-                        projectName: projectTrack.name,
-                        taskTitle: selectedTask.title,
-                        summary: selectedTask.plainEnglishSummary || selectedTask.description,
-                        bullets: taskBullets,
-                      });
-                      const currentAi = taskGuideAi?.taskId === selectedTask.id ? taskGuideAi : null;
+                      const savedNotes =
+                        typeof selectedTask.submittedPayload?.notes === "string"
+                          ? selectedTask.submittedPayload.notes
+                          : typeof primarySubItem?.submittedPayload?.notes === "string"
+                            ? primarySubItem.submittedPayload.notes
+                            : null;
                       return (
-                        <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
-                          <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-1">
-                            <p className="font-mono text-[9.5px] font-black uppercase text-[var(--ink-3)]">
-                              Why Real IT Teams Do This
-                            </p>
-                            <p className="text-[11.5px] text-[var(--ink-2)] leading-snug">
-                              {taskGuide.whyCompanyNeedsIt}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-[var(--ink-2)]">
-                              {taskGuide.checkBeforeSubmit}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={taskGuideBusy}
-                              onClick={async () => {
-                                setTaskGuideBusy(true);
-                                try {
-                                  const res = await fetch("/api/ai-tutor", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({
-                                      mode: "explain_work_task",
-                                      topicId: selectedTask.id,
-                                      title: selectedTask.title,
-                                      lang: progress.roleId,
-                                      prompt: `${selectedTask.plainEnglishSummary || selectedTask.description} | Steps: ${taskBullets.join("; ")}`,
-                                      fallbackAnalogy: taskGuide.whyCompanyNeedsIt,
-                                      fallbackExamples: taskGuide.stepsToComplete.map((s, idx) => ({
-                                        label: `Step ${idx + 1}`,
-                                        detail: s.replace(/^Step\s+\d+:\s*/i, ""),
-                                      })),
-                                      fallbackMistake: taskGuide.checkBeforeSubmit,
-                                    }),
-                                  });
-                                  if (res.ok) {
-                                    const d = (await res.json()) as {
-                                      source?: string;
-                                      reply?: {
-                                        headline: string;
-                                        analogy: string;
-                                        examples: Array<{ label: string; detail: string }>;
-                                        commonMistake: string;
-                                      };
-                                    };
-                                    if (d.reply) {
-                                      setTaskGuideAi({
-                                        taskId: selectedTask.id,
-                                        ...d.reply,
-                                        source: d.source,
-                                      });
-                                    }
-                                  }
-                                } finally {
-                                  setTaskGuideBusy(false);
-                                }
-                              }}
-                              className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
-                            >
-                              {taskGuideBusy ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <Sparkles className="h-3 w-3 text-[var(--accent)]" />
-                              )}
-                              {taskGuideBusy ? "Explaining..." : "Ask Senior Teammate (AI Guide)"}
-                            </button>
-                          </div>
-                          {currentAi && (
-                            <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--surface)] p-2.5 space-y-1 text-[11.5px]">
-                              <div className="flex items-center justify-between gap-2">
-                                <strong className="text-[var(--ink)]">{currentAi.headline}</strong>
-                                <span className="font-mono text-[9.5px] text-[var(--ink-3)]">
-                                  {currentAi.source === "groq" ? "AI Teammate (Groq)" : "Step Guide"}
-                                </span>
+                        <div className="space-y-2">
+                          {savedNotes && (
+                            <div>
+                              <p className="text-[11px] font-extrabold uppercase tracking-wide">
+                                Your Submitted Work:
+                              </p>
+                              <pre className="mt-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#111]">
+                                {savedNotes}
+                              </pre>
+                            </div>
+                          )}
+                          {selectedTask.calendarDay === dailyState.currentCalendarDay && (
+                            <div className="space-y-2 pt-1">
+                              <p className="text-xs font-bold">
+                                Done for today! Continue practicing in Visual Hub or Playground.
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                <Link href="/learn" prefetch={false} className="btn btn-primary press !h-8 text-xs">
+                                  Try Next Visual Lesson →
+                                </Link>
+                                <Link href="/playground" prefetch={false} className="btn press !h-8 text-xs">
+                                  Try Playground Challenge →
+                                </Link>
                               </div>
-                              <p className="text-[var(--ink-2)]">{currentAi.analogy}</p>
-                              {currentAi.examples.map((ex) => (
-                                <p key={ex.label} className="text-[var(--ink-2)]">
-                                  <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
-                                </p>
-                              ))}
                             </div>
                           )}
                         </div>
                       );
                     })()}
-                  </div>
+                  </Card>
+                ) : (
+                  <form noValidate onSubmit={handleSubmitTask} className="space-y-3">
+                    <Label htmlFor="daily-notes">{editorLabel}</Label>
+                    {showCodeOrSqlEditor ? (
+                      <MiniIdePanel
+                        editorId="daily-notes"
+                        roleId={progress.roleId}
+                        projectSlug={projectTrack.id}
+                        projectNumber={progress.projectNumber}
+                        sprintNumber={progress.sprintNumber}
+                        projectName={projectTrack.name}
+                        initialSavedFiles={data.savedProjectRepo?.files}
+                        taskKey={selectedTask.id}
+                        compactFileTabs={true}
+                        onActiveCodeChange={(ideCode) => {
+                          setNotes(ideCode);
+                          setTypedChars((t) => t + 1);
+                        }}
+                        onTestsUpdated={(allPassed, summary, results) => {
+                          setIdeSyncCount((c) => c + 1);
+                          setIdeTestStatus({ allPassed, summary });
+                          if (results) setIdeTestResults(results);
+                        }}
+                        onQualityUpdated={(report, repoFiles, auditEntries) => {
+                          setLiveQualityReport(report);
+                          setLiveRepoFiles(repoFiles);
+                          setLiveAuditLog(auditEntries);
+                        }}
+                        onSnapshotPersist={({ files: snapFiles, qualityReport, auditLog: snapAudit }) => {
+                          const stages = computeProcessStages({
+                            isCodingRole: showCodeOrSqlEditor,
+                            hasStartedNotes: notes.trim().length > 10,
+                            hasEditedIde: true,
+                            qualityReport,
+                            allTestsPassed:
+                              Boolean(ideTestStatus?.allPassed) ||
+                              (qualityReport.status === "Passed" &&
+                                qualityReport.coveragePct >= 60),
+                            hasPrOrCommit: false,
+                            isDayCompleted: selectedTask.status === "completed",
+                          });
+                          void fetch("/api/daily", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "save_repo_snapshot",
+                              projectNumber: progress.projectNumber,
+                              sprintNumber: progress.sprintNumber,
+                              roleId: progress.roleId,
+                              files: snapFiles,
+                              qualityReport,
+                              processStages: stages,
+                              auditLog: snapAudit,
+                            }),
+                          });
+                        }}
+                      />
+                    ) : (
+                      <textarea
+                        id="daily-notes"
+                        rows={12}
+                        value={notes}
+                        onChange={(e) => {
+                          const diff = e.target.value.length - notes.length;
+                          if (diff > 0 && diff <= 4) {
+                            setTypedChars((t) => t + diff);
+                          }
+                          setNotes(e.target.value);
+                        }}
+                        onPaste={(e) => {
+                          const text = e.clipboardData?.getData("text") ?? "";
+                          if (text.length > 0) {
+                            setPastedChars((p) => p + text.length);
+                          }
+                        }}
+                        placeholder={editorPlaceholder}
+                        className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
+                      />
+                    )}
 
-                  {showInlinePreview && (
-                    <ExpectedOutcomeAnimation
-                      family={getAnimFamily(progress.roleId)}
-                      projectName={projectTrack.name}
-                      taskTitle={selectedTask.title}
-                      calendarDay={selectedTask.calendarDay}
-                      sprintNumber={progress.sprintNumber}
-                      roleId={progress.roleId}
-                      taskBullets={taskBullets}
-                    />
-                  )}
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      data-tour="ws-submit"
+                      disabled={busy}
+                      className="w-full"
+                    >
+                      <Send className="h-4 w-4" />
+                      {busy ? "Evaluating..." : "Submit Work"}
+                    </Button>
+                  </form>
+                )}
+              </div>
+
+              {/* RIGHT SIDE: Simple Task + Task Explanation Below */}
+              <div
+                data-tour="ws-brief"
+                className="lg:col-span-5 min-w-0 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 sm:p-5 space-y-4"
+              >
+                <div className="space-y-1.5 pb-3 border-b border-[var(--line-soft)]">
+                  <Label>Simple Task</Label>
+                  <h2 className="headline text-lg sm:text-xl leading-snug text-[var(--ink)]">
+                    {selectedTask.title}
+                  </h2>
                 </div>
 
-                <div
-                  className={`${
-                    fullIdeMode ? "lg:col-span-12 lg:order-1" : "lg:col-span-7"
-                  } ${mobilePane === "ticket" ? "hidden lg:block" : "block"} space-y-3 min-w-0`}
-                >
-                  {/* Expected Result Evaluation Feedback (No % Score) */}
-                  {evalResult && !evalResult.passed && (
-                    <Card variant="accent" accentColor="coral" className="p-4 space-y-2">
-                      <Label>Almost there! Check these 1–2 points</Label>
-                      <ul className="list-disc pl-4 text-xs space-y-1 font-bold">
-                        {evalResult.errors.map((err) => (
-                          <li key={err}>{err}</li>
-                        ))}
-                      </ul>
-                      {evalResult.suggestions.length > 0 && (
-                        <ul className="list-disc pl-4 text-xs space-y-0.5 text-[var(--ink)]">
-                          {evalResult.suggestions.map((sug) => (
-                            <li key={sug}>{sug}</li>
-                          ))}
-                        </ul>
-                      )}
-                      <p className="text-[11px] font-bold text-[var(--ink)] pt-0.5">
-                        Need help? Click <strong>Super Hint</strong> above for step-by-step hints.
-                      </p>
-                    </Card>
-                  )}
-
-                  {evalResult && evalResult.passed && (
-                    <Card variant="accent" accentColor="acid" className="p-3.5 text-xs sm:text-sm font-extrabold text-[#111]">
-                      Expected Result Matched — Day completed!
-                    </Card>
-                  )}
-
-                  {/* Completed State OR Clean Single Code/Answer Submission Window */}
-                  {selectedTask.status === "completed" ? (
-                    <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[#111]">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span className="text-xs sm:text-sm font-extrabold">
-                          Day {selectedTask.calendarDay} Completed &amp; Verified
-                        </span>
-                      </div>
-                      {(() => {
-                        const savedNotes =
-                          typeof selectedTask.submittedPayload?.notes === "string"
-                            ? selectedTask.submittedPayload.notes
-                            : typeof primarySubItem?.submittedPayload?.notes === "string"
-                              ? primarySubItem.submittedPayload.notes
-                              : null;
-                        return (
-                          <div className="space-y-2">
-                            {savedNotes && (
-                              <div>
-                                <p className="text-[11px] font-extrabold uppercase tracking-wide">
-                                  Your Submitted Work:
-                                </p>
-                                <pre className="mt-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#111]">
-                                  {savedNotes}
-                                </pre>
-                              </div>
-                            )}
-                            {selectedTask.calendarDay === dailyState.currentCalendarDay && (
-                              <div className="space-y-2 pt-1">
-                                <p className="text-xs font-bold">
-                                  {dailyState.lockedCount > 0
-                                    ? `Done for today! Try the next Visual Lesson or Playground challenge while Day ${
-                                        dailyState.currentCalendarDay + 1
-                                      } unlocks at ${
-                                        data.nextUnlockLabel ?? "04:00 AM IST"
-                                      }.`
-                                    : "Sprint complete! Keep building your streak below."}
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                  <Link href="/learn" prefetch={false} className="btn btn-primary press !h-8 text-xs">
-                                    Try Next Visual Lesson →
-                                  </Link>
-                                  <Link href="/playground" prefetch={false} className="btn press !h-8 text-xs">
-                                    Try Playground Challenge →
-                                  </Link>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </Card>
-                  ) : (
-                    <form noValidate onSubmit={handleSubmitTask} className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Label htmlFor="daily-notes">{editorLabel}</Label>
-                        {showCodeOrSqlEditor && (
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono">
-                            <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-bold text-[var(--ink-2)]">
-                              {liveRepoFiles.length > 0
-                                ? `${liveRepoFiles.length} Repo Files Synced`
-                                : "Multi-File Repo Ready"}
-                            </span>
-                            {ideTestStatus && (
-                              <span
-                                className={`rounded border px-2 py-0.5 font-bold ${
-                                  ideTestStatus.allPassed
-                                    ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
-                                    : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
-                                }`}
-                              >
-                                {ideTestStatus.summary}
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setViewTab("quality");
-                                router.replace("/workspace?tab=quality", { scroll: false });
-                              }}
-                              className="rounded border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-0.5 font-bold text-[var(--accent)] cursor-pointer"
-                            >
-                              Open CI Gate →
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div data-tour="ws-editor">
-                      {showCodeOrSqlEditor ? (
-                        <MiniIdePanel
-                          editorId="daily-notes"
-                          roleId={progress.roleId}
-                          projectSlug={projectTrack.id}
-                          projectNumber={progress.projectNumber}
-                          sprintNumber={progress.sprintNumber}
-                          projectName={projectTrack.name}
-                          initialSavedFiles={data.savedProjectRepo?.files}
-                          taskKey={selectedTask.id}
-                          compactFileTabs={!fullIdeMode}
-                          onActiveCodeChange={(ideCode) => {
-                            setNotes(ideCode);
-                            setTypedChars((t) => t + 1);
-                          }}
-                          onTestsUpdated={(allPassed, summary, results) => {
-                            setIdeSyncCount((c) => c + 1);
-                            setIdeTestStatus({ allPassed, summary });
-                            if (results) setIdeTestResults(results);
-                          }}
-                          onQualityUpdated={(report, repoFiles, auditEntries) => {
-                            setLiveQualityReport(report);
-                            setLiveRepoFiles(repoFiles);
-                            setLiveAuditLog(auditEntries);
-                          }}
-                          onSnapshotPersist={({ files: snapFiles, qualityReport, auditLog: snapAudit }) => {
-                            const stages = computeProcessStages({
-                              isCodingRole: showCodeOrSqlEditor,
-                              hasStartedNotes: notes.trim().length > 10,
-                              hasEditedIde: true,
-                              qualityReport,
-                              allTestsPassed:
-                                Boolean(ideTestStatus?.allPassed) ||
-                                (qualityReport.status === "Passed" &&
-                                  qualityReport.coveragePct >= 60),
-                              hasPrOrCommit: false,
-                              isDayCompleted: selectedTask.status === "completed",
-                            });
-                            void fetch("/api/daily", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                action: "save_repo_snapshot",
-                                projectNumber: progress.projectNumber,
-                                sprintNumber: progress.sprintNumber,
-                                roleId: progress.roleId,
-                                files: snapFiles,
-                                qualityReport,
-                                processStages: stages,
-                                auditLog: snapAudit,
-                              }),
-                            });
-                          }}
-                          onOpenQualityTab={() => {
-                            setViewTab("quality");
-                            router.replace("/workspace?tab=quality", { scroll: false });
-                          }}
-                        />
-                      ) : (
-                        <textarea
-                          id="daily-notes"
-                          rows={12}
-                          value={notes}
-                          onChange={(e) => {
-                            const diff = e.target.value.length - notes.length;
-                            if (diff > 0 && diff <= 4) {
-                              setTypedChars((t) => t + diff);
-                            }
-                            setNotes(e.target.value);
-                          }}
-                          onPaste={(e) => {
-                            const text = e.clipboardData?.getData("text") ?? "";
-                            if (text.length > 0) {
-                              setPastedChars((p) => p + text.length);
-                            }
-                          }}
-                          placeholder={editorPlaceholder}
-                          className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
-                        />
-                      )}
-                      </div>
-
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        size="lg"
-                        data-tour="ws-submit"
-                        disabled={busy}
-                        className="w-full"
-                      >
-                        <Send className="h-4 w-4" />
-                        {switchingRoleId
-                          ? "Switching Role..."
-                          : busy
-                            ? "Evaluating..."
-                            : "Submit Work"}
-                      </Button>
-                    </form>
+                <div className="space-y-2.5">
+                  <Label>Task Explanation</Label>
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
+                    {selectedTask.plainEnglishSummary || selectedTask.description}
+                  </p>
+                  {taskBullets.length > 0 && (
+                    <ul className="list-disc pl-5 text-xs sm:text-[13px] space-y-1.5 text-[var(--ink)] leading-relaxed">
+                      {taskBullets.map((bullet) => (
+                        <li key={bullet}>{bullet}</li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               </div>
             </div>
-          ) : (
-            <Card className="p-8 text-center space-y-3">
-              <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />
-              <div className="flex justify-center">
-                <Mark color="acid">COMPLETED TODAY ✓</Mark>
-              </div>
-              <h2 className="headline text-2xl">
-                Done for today!
-              </h2>
-              <p className="text-sm text-[var(--ink-2)] max-w-xl mx-auto">
-                {dailyState.lockedCount > 0
-                  ? `Done for today! Try the next Visual Lesson or Playground challenge while Day ${
-                      dailyState.currentCalendarDay + 1
-                    } unlocks tomorrow at ${
-                      data.nextUnlockLabel ?? "04:00 AM IST"
-                    }.`
-                  : "Sprint complete! Keep building your streak below."}
-              </p>
-              <div className="flex flex-wrap justify-center gap-2.5 pt-1">
-                {dailyState.canUnlockBonusDayToday && (
-                  <Button
-                    size="sm"
-                    variant="accent"
-                    accentColor="yellow"
-                    disabled={fastTrackBusy}
-                    onClick={() => void handleUnlockBonusDay()}
-                    className="text-xs"
-                  >
-                    <Zap className="h-3.5 w-3.5" />
-                    {fastTrackBusy
-                      ? "Unlocking..."
-                      : `⚡ Unlock Day ${dailyState.currentCalendarDay + 1} Now`}
-                  </Button>
-                )}
-                <Link href="/learn" prefetch={false} className="btn btn-primary press text-xs">
-                  Try Next Visual Lesson →
-                </Link>
-                <Link href="/playground" prefetch={false} className="btn press text-xs">
-                  Try Playground Challenge →
-                </Link>
-              </div>
-            </Card>
-          )}
-        </div>
+          </div>
+        ) : (
+          <Card className="p-8 text-center space-y-3">
+            <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />
+            <div className="flex justify-center">
+              <Mark color="acid">COMPLETED TODAY ✓</Mark>
+            </div>
+            <h2 className="headline text-2xl">
+              Done for today!
+            </h2>
+            <p className="text-sm text-[var(--ink-2)] max-w-xl mx-auto">
+              {dailyState.lockedCount > 0
+                ? `Done for today! Try the next Visual Lesson or Playground challenge while Day ${
+                    dailyState.currentCalendarDay + 1
+                  } unlocks tomorrow at ${
+                    data.nextUnlockLabel ?? "04:00 AM IST"
+                  }.`
+                : "Sprint complete! Keep building your streak cleanly."}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+              <Link href="/learn" prefetch={false} className="btn btn-primary press text-xs">
+                Try Next Visual Lesson →
+              </Link>
+              <Link href="/playground" prefetch={false} className="btn press text-xs">
+                Try Playground Challenge →
+              </Link>
+            </div>
+          </Card>
         )}
         </div>
       </div>
@@ -2816,26 +1565,6 @@ function StrictRoleDailyWorkspaceContent() {
         roleName={roleDef.name}
         roomNumber={data.rollingRoomSummary?.roomNumber}
         hasProAccess={Boolean((data.planStatus ?? getUserPlanStatus(user)).hasProAccess)}
-      />
-
-      <SuperHintModal
-        open={superHintOpen}
-        onClose={() => setSuperHintOpen(false)}
-        roleId={progress.roleId}
-        roleName={roleDef.name}
-        projectName={projectTrack.name}
-        taskTitle={selectedTask?.title ?? `Day ${dailyState.currentCalendarDay} Task`}
-        calendarDay={selectedTask?.calendarDay ?? dailyState.currentCalendarDay}
-        sprintNumber={progress.sprintNumber}
-        activeSubItem={primarySubItem}
-        expectedResultExample={expectedResultText}
-      />
-
-      <LobbyWalkthrough
-        open={wsTourOpen}
-        steps={WORKSPACE_WALKTHROUGH_STEPS}
-        dialogLabel="Workspace Walkthrough"
-        onClose={() => handleCloseWsTour()}
       />
     </AppShell>
   );

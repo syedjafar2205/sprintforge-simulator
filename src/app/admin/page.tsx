@@ -411,7 +411,7 @@ export default function SuperAdminPage() {
       >
         <div className="max-w-6xl w-full mx-auto flex flex-nowrap items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 h-[56px]">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
+            <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
             <Link
               href="/"
               className="flex items-center no-underline shrink-0"
@@ -858,7 +858,7 @@ export default function SuperAdminPage() {
                   Reset User Progress to Day 1 (Keep Accounts &amp; Logins)
                 </h2>
                 <p className="text-xs text-[var(--ink-2)]">
-                  Does <strong>NOT delete</strong> any user account, email, password, or Pro plan. Resets sprint progress, selected project, and selected role back to Day 1 so users pick their project &amp; role fresh from the Lobby.
+                  Does <strong>NOT delete</strong> any user account, email, password, or Pro plan. Resets sprint progress, selected project, and selected role back to Day 1 so users pick their project &amp; role fresh from My Role Workspace.
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-1">

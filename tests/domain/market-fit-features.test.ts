@@ -11,7 +11,6 @@ import { PortfolioActions } from "../../src/components/portfolio/PortfolioAction
 import { insertEditorSnippet } from "../../src/components/roleloop/CodeEditorBox";
 import {
   LobbyTourButton,
-  LOBBY_WALKTHROUGH_STEPS,
   WORKSPACE_WALKTHROUGH_STEPS,
   LEARN_WALKTHROUGH_STEPS,
   PLAYGROUND_WALKTHROUGH_STEPS,
@@ -285,7 +284,6 @@ describe("Spaced Repetition Queue, Proof Cards & Adaptive Onboarding", () => {
 
   it("exports up-to-date walkthrough tours and auto-open hook across all 10 major screens", () => {
     const allTours = [
-      LOBBY_WALKTHROUGH_STEPS,
       WORKSPACE_WALKTHROUGH_STEPS,
       LEARN_WALKTHROUGH_STEPS,
       PLAYGROUND_WALKTHROUGH_STEPS,

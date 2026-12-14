@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     const parsedReq = await parseBoundedJson<{
       action?: "save_state" | "simulate_api";
       patch?: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>;
-      method?: "GET" | "POST" | "PUT";
+      method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
       endpoint?: string;
       reqBody?: string;
     }>(request, 524_288);
@@ -134,24 +134,37 @@ export async function POST(request: Request) {
       }
 
       return NextResponse.json({
-        status: method === "POST" ? 201 : 200,
-        time: "36 ms",
-        size: "340 B",
-        body: JSON.stringify(
-          {
-            ok: true,
-            project: ws.projectTrack.name,
-            sprint: ws.progress.sprintNumber,
-            role: ws.roleDef.shortLabel,
-            echo: parsedBody ?? undefined,
-            items: [
-              { id: "item_101", status: "active", stock: 0, badge: "Out of Stock" },
-              { id: "item_102", status: "active", stock: 14, badge: "In Stock" },
-            ],
-          },
-          null,
-          2
-        ),
+        status: method === "POST" ? 201 : method === "DELETE" ? 204 : 200,
+        time: method === "DELETE" ? "19 ms" : method === "PATCH" ? "24 ms" : "36 ms",
+        size: method === "DELETE" ? "0 B" : "340 B",
+        body:
+          method === "DELETE"
+            ? JSON.stringify(
+                {
+                  ok: true,
+                  deleted: true,
+                  endpoint,
+                  message: "Resource removed cleanly from sandbox.",
+                },
+                null,
+                2
+              )
+            : JSON.stringify(
+                {
+                  ok: true,
+                  method,
+                  project: ws.projectTrack.name,
+                  sprint: ws.progress.sprintNumber,
+                  role: ws.roleDef.shortLabel,
+                  echo: parsedBody ?? undefined,
+                  items: [
+                    { id: "item_101", status: method === "PATCH" ? "patched" : "active", stock: 0, badge: "Out of Stock" },
+                    { id: "item_102", status: "active", stock: 14, badge: "In Stock" },
+                  ],
+                },
+                null,
+                2
+              ),
       });
     }
 

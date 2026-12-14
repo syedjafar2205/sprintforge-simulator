@@ -176,7 +176,7 @@ export default function OnboardingPage() {
       }
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
 
-      let nextTarget = data.redirectTo ?? "/";
+      let nextTarget = data.redirectTo ?? "/workspace";
       if (joiningMode === "solo" && nextTarget.startsWith("/pricing")) {
         try {
           const trialRes = await fetch("/api/pricing", {
@@ -197,7 +197,7 @@ export default function OnboardingPage() {
               }
               window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
             }
-            nextTarget = skillLevel === "zero" ? "/" : trialJson.redirectTo ?? "/";
+            nextTarget = skillLevel === "zero" ? "/workspace" : trialJson.redirectTo ?? "/workspace";
           }
         } catch {
           // Fall back to /pricing if network or IP trial limit applies

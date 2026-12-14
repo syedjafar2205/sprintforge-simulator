@@ -930,7 +930,7 @@ export async function resetUsersProgressToDay1(targetEmail?: string): Promise<{
     pushNotification(
       user.id,
       "Account Progress Reset to Day 1",
-      "Your RoleLoop account, login & plan remain intact. Select your live project and role in the Lobby to start Day 1."
+      "Your RoleLoop account, login & plan remain intact. Select your live project and role in My Role Workspace to start Day 1."
     );
   }
 
@@ -4982,7 +4982,7 @@ export function completeStudentOnboarding(
     persistSingleUser(user);
     persistSingleStudentProgress(user.id);
     persistStateIfLocal(state);
-    return { user, redirectTo: "/" };
+    return { user, redirectTo: "/workspace" };
   }
 
   const openInst = ensureOpenCohortInstitution(state);

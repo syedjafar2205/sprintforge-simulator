@@ -96,6 +96,19 @@ export function GithubPrTool({
   const [fixFeedbackByPr, setFixFeedbackByPr] = useState<
     Record<string, { passed: boolean; message: string }>
   >({});
+  const [viewedFiles, setViewedFiles] = useState<Record<string, boolean>>({});
+  const [reviewVerdict, setReviewVerdict] = useState<"approve" | "request_changes" | "comment">(
+    prApproved ? "approve" : "comment"
+  );
+  const [showReviewPanel, setShowReviewPanel] = useState(false);
+  const [reviewSummaryNote, setReviewSummaryNote] = useState("");
+  const [reviewers, setReviewers] = useState<Array<{ handle: string; status: "approved" | "pending" }>>([
+    { handle: "@ananya-lead", status: "approved" },
+    { handle: "@rohan-qa", status: "pending" },
+  ]);
+
+  const viewedCount = PR_FILES.filter((f) => viewedFiles[f.path]).length;
+  const changesBlocked = reviewVerdict === "request_changes";
 
   const activeFile = PR_FILES[selectedFileIdx] ?? PR_FILES[0];
   const activeBugPr =
@@ -149,79 +162,216 @@ export function GithubPrTool({
 
   return (
     <div
-      className="rounded-lg overflow-hidden border border-[#30363D] bg-[#0D1117] text-[#E6EDF3] text-xs"
+      className="flex-1 min-h-0 flex flex-col rounded-lg overflow-hidden border border-[#30363D] bg-[#0D1117] text-[#E6EDF3] text-xs"
       style={{ colorScheme: "dark" }}
     >
       {/* PR Header */}
-      <div className="bg-[#161B22] border-b border-[#30363D] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1">
+      <div className="bg-[#161B22] border-b border-[#30363D] px-4 py-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  prMerged
+                    ? "bg-[#8957E5] text-white"
+                    : changesBlocked
+                      ? "bg-[#F85149] text-white"
+                      : prApproved
+                        ? "bg-[#238636] text-white"
+                        : "bg-[#1F6FEB] text-white"
+                }`}
+              >
+                <GitBranch className="h-3 w-3" />
+                {prMerged
+                  ? "Merged"
+                  : changesBlocked
+                    ? "Changes Requested"
+                    : prApproved
+                      ? "Approved · Open"
+                      : "Open"}
+              </span>
+              <span className="font-bold text-sm">
+                feat({ticketKey}): add checkout qty boundary guard &amp; tests (#142)
+              </span>
+            </div>
+            <p className="text-[11px] text-[#8B949E]">
+              <code className="bg-[#1F2937] px-1.5 py-0.5 rounded text-[#58A6FF]">
+                feat/checkout-guard
+              </code>{" "}
+              → <code className="bg-[#1F2937] px-1.5 py-0.5 rounded">main</code> · 3 commits · +24 -3 lines
+            </p>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                prMerged
-                  ? "bg-[#8957E5] text-white"
-                  : prApproved
-                    ? "bg-[#238636] text-white"
-                    : "bg-[#1F6FEB] text-white"
+            <select
+              value={mergeStrategy}
+              onChange={(e) => setMergeStrategy(e.target.value as "squash" | "rebase" | "merge")}
+              className="rounded border border-[#30363D] bg-[#0D1117] px-2 py-1 text-[11px] font-semibold"
+            >
+              <option value="squash">Squash and merge</option>
+              <option value="merge">Create merge commit</option>
+              <option value="rebase">Rebase and merge</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowReviewPanel((s) => !s)}
+              className="rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] px-3 py-1.5 font-bold"
+            >
+              Review Changes ▾
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReviewVerdict("approve");
+                setPrApproved(true);
+                persistToolPatch({ prApproved: true });
+              }}
+              className={`rounded px-3 py-1.5 font-bold ${
+                prApproved && !changesBlocked
+                  ? "bg-[#238636] text-white"
+                  : "bg-[#21262D] border border-[#30363D] hover:bg-[#30363D]"
               }`}
             >
-              <GitBranch className="h-3 w-3" />
-              {prMerged ? "Merged" : prApproved ? "Approved · Open" : "Open"}
-            </span>
-            <span className="font-bold text-sm">
-              feat({ticketKey}): add checkout qty boundary guard &amp; tests (#142)
-            </span>
+              {prApproved && !changesBlocked ? "✓ Approved" : "Approve PR"}
+            </button>
+            <button
+              type="button"
+              disabled={!prApproved || prMerged || changesBlocked}
+              onClick={() => {
+                setPrMerged(true);
+                persistToolPatch({ prMerged: true });
+              }}
+              title={changesBlocked ? "Blocked: Changes requested" : undefined}
+              className={`rounded px-3 py-1.5 font-bold ${
+                prMerged
+                  ? "bg-[#8957E5] text-white"
+                  : prApproved && !changesBlocked
+                    ? "bg-[#238636] text-white"
+                    : "bg-[#21262D] text-[#484F58] cursor-not-allowed"
+              }`}
+            >
+              {prMerged
+                ? "Merged ✓"
+                : changesBlocked
+                  ? "Merge Blocked"
+                  : `${mergeStrategy === "squash" ? "Squash" : "Merge"} PR`}
+            </button>
           </div>
-          <p className="text-[11px] text-[#8B949E]">
-            <code className="bg-[#1F2937] px-1.5 py-0.5 rounded text-[#58A6FF]">
-              feat/checkout-guard
-            </code>{" "}
-            → <code className="bg-[#1F2937] px-1.5 py-0.5 rounded">main</code> · 3 commits · +24 -3 lines
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={mergeStrategy}
-            onChange={(e) => setMergeStrategy(e.target.value as "squash" | "rebase" | "merge")}
-            className="rounded border border-[#30363D] bg-[#0D1117] px-2 py-1 text-[11px] font-semibold"
-          >
-            <option value="squash">Squash and merge</option>
-            <option value="merge">Create merge commit</option>
-            <option value="rebase">Rebase and merge</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => {
-              setPrApproved(true);
-              persistToolPatch({ prApproved: true });
-            }}
-            className={`rounded px-3 py-1.5 font-bold ${
-              prApproved
-                ? "bg-[#238636] text-white"
-                : "bg-[#21262D] border border-[#30363D] hover:bg-[#30363D]"
-            }`}
-          >
-            {prApproved ? "✓ Approved" : "Approve PR"}
-          </button>
-          <button
-            type="button"
-            disabled={!prApproved || prMerged}
-            onClick={() => {
-              setPrMerged(true);
-              persistToolPatch({ prMerged: true });
-            }}
-            className={`rounded px-3 py-1.5 font-bold ${
-              prMerged
-                ? "bg-[#8957E5] text-white"
-                : prApproved
-                  ? "bg-[#238636] text-white"
-                  : "bg-[#21262D] text-[#484F58] cursor-not-allowed"
-            }`}
-          >
-            {prMerged ? "Merged ✓" : `${mergeStrategy === "squash" ? "Squash" : "Merge"} PR`}
-          </button>
+        {/* Metadata Strip: Reviewers, Labels, Linked Ticket, File Progress */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#21262D] text-[10px] text-[#8B949E]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              Linked: <strong className="text-[#58A6FF]">{ticketKey}</strong>
+            </span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              Reviewers:
+              {reviewers.map((r) => (
+                <button
+                  key={r.handle}
+                  type="button"
+                  onClick={() =>
+                    setReviewers((prev) =>
+                      prev.map((item) =>
+                        item.handle === r.handle
+                          ? { ...item, status: item.status === "approved" ? "pending" : "approved" }
+                          : item
+                      )
+                    )
+                  }
+                  className={`rounded-full px-2 py-0.5 border font-semibold ${
+                    r.status === "approved"
+                      ? "border-[#238636] bg-[#238636]/20 text-[#AFF5B4]"
+                      : "border-[#30363D] bg-[#0D1117] text-[#C9D1D9]"
+                  }`}
+                >
+                  {r.handle} {r.status === "approved" ? "✓" : "○"}
+                </button>
+              ))}
+            </span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              Labels:
+              <span className="rounded-full bg-[#1F6FEB]/20 border border-[#1F6FEB]/40 text-[#58A6FF] px-2 py-0.5 font-bold">
+                security-p0
+              </span>
+              <span className="rounded-full bg-[#238636]/20 border border-[#238636]/40 text-[#AFF5B4] px-2 py-0.5 font-bold">
+                verified-tests
+              </span>
+            </span>
+          </div>
+          <span className="font-mono text-[#E6EDF3]">
+            Files Viewed:{" "}
+            <strong className={viewedCount === PR_FILES.length ? "text-[#3FB950]" : "text-[#FADD7C]"}>
+              {viewedCount}/{PR_FILES.length}
+            </strong>
+          </span>
         </div>
+
+        {/* Review Verdict Drawer */}
+        {showReviewPanel && (
+          <div className="rounded border border-[#30363D] bg-[#0D1117] p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-3 text-[11px]">
+              {(
+                [
+                  { id: "approve", label: "Approve", desc: "Ready to merge into main" },
+                  {
+                    id: "request_changes",
+                    label: "Request changes",
+                    desc: "Block merge until issues are resolved",
+                  },
+                  { id: "comment", label: "Comment", desc: "General feedback without verdict" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setReviewVerdict(opt.id)}
+                  className={`rounded border px-2.5 py-1.5 text-left ${
+                    reviewVerdict === opt.id
+                      ? "border-[#58A6FF] bg-[#1F6FEB]/15 text-white"
+                      : "border-[#30363D] bg-[#161B22] text-[#8B949E]"
+                  }`}
+                >
+                  <span className="block font-bold">{opt.label}</span>
+                  <span className="block text-[9px] opacity-80">{opt.desc}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                value={reviewSummaryNote}
+                onChange={(e) => setReviewSummaryNote(e.target.value)}
+                placeholder="Write PR review summary comment..."
+                className="flex-1 rounded border border-[#30363D] bg-[#161B22] px-2.5 py-1.5 text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (reviewVerdict === "approve") {
+                    setPrApproved(true);
+                    persistToolPatch({ prApproved: true });
+                  } else if (reviewVerdict === "request_changes") {
+                    setPrApproved(false);
+                    persistToolPatch({ prApproved: false });
+                  }
+                  if (reviewSummaryNote.trim()) {
+                    handleAddComment(
+                      `[Review: ${reviewVerdict.toUpperCase()}] ${reviewSummaryNote.trim()}`
+                    );
+                    setReviewSummaryNote("");
+                  }
+                  setShowReviewPanel(false);
+                }}
+                className="rounded bg-[#238636] hover:bg-[#2EA043] text-white px-3 py-1.5 font-bold"
+              >
+                Submit Review
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
@@ -399,6 +549,33 @@ export function GithubPrTool({
                   </button>
                 </div>
               )}
+              <div className="bg-[#161B22] border-t border-[#30363D] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-[#C9D1D9]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(viewedFiles[activeFile.path])}
+                    onChange={(e) =>
+                      setViewedFiles((prev) => ({
+                        ...prev,
+                        [activeFile.path]: e.target.checked,
+                      }))
+                    }
+                    className="h-3.5 w-3.5 rounded accent-[#238636]"
+                  />
+                  Mark {activeFile.path} as Viewed
+                </label>
+                {PR_FILES.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedFileIdx((idx) => (idx + 1) % PR_FILES.length)
+                    }
+                    className="rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] px-2.5 py-1 text-[10px] font-bold text-[#E6EDF3]"
+                  >
+                    Next File →
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}

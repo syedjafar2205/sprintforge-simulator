@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Code2, GitBranch, Kanban, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { ContactFormClient } from "../landing/ContactFormClient";
@@ -96,7 +96,7 @@ function SidebarNavLinks({
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
-  const learnHrefs = new Set(["/", "/learn", "/ai-academy", "/playground"]);
+  const learnHrefs = new Set(["/learn", "/ai-academy", "/playground"]);
   const practiceHrefs = new Set([
     "/workspace",
     "/workspace?tab=roadmap",
@@ -194,7 +194,7 @@ function getFallbackRouteForPath(pathname: string): string {
   if (pathname.startsWith("/flow") || pathname.startsWith("/tools")) {
     return "/workspace";
   }
-  return "/";
+  return "/workspace";
 }
 
 export function AppShell({
@@ -456,7 +456,6 @@ export function AppShell({
   const starterVisualAllowed = Boolean(savedPlanStatus?.canUseStarterVisualTrack);
 
   const navItems: NavItem[] = [
-    { href: "/", label: "Lobby", icon: Layers, color: "yellow", section: "HOME" },
     {
       href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
       label: "Visual Learning Hub",
@@ -570,7 +569,7 @@ export function AppShell({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
       <div className="h-[56px] px-3.5 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
-        <Link href="/" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
+        <Link href="/workspace" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
           <RoleLoopBrand size={26} />
         </Link>
         <button
@@ -734,7 +733,7 @@ export function AppShell({
               />
             )}
             <Link
-              href="/"
+              href="/workspace"
               className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >

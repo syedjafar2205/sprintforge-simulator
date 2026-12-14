@@ -180,7 +180,7 @@ export function runGitCommand(
         `4. git add ${sc.conflictFilePath}  (or: git add .)`,
         '5. git commit -m "fix: resolve conflict cleanly"',
         `6. git push origin ${sc.targetBranch}`,
-        "Also: git status | git branch | git log",
+        "Also: git status | git branch | git log | git rebase main | git cherry-pick <sha>",
       ].join("\n"),
     };
   }
@@ -244,6 +244,70 @@ export function runGitCommand(
     return {
       next: { ...session, currentBranch: branch, branches },
       output: `Switched to ${hasFlagB ? "a new " : ""}branch '${branch}'`,
+    };
+  }
+
+  if (/^git\s+rebase\s+main$/.test(cmd)) {
+    if (session.currentBranch === "main") {
+      return {
+        next: session,
+        output: `Already on 'main'. First run: git checkout -b ${sc.targetBranch}`,
+      };
+    }
+    const check = verifyConflictFreeContent(sc, session.fileContent);
+    if (!check.ok) {
+      return {
+        next: { ...session, mergedMain: true, conflictResolved: false },
+        output: [
+          `Rebasing (1/1) onto main...`,
+          `CONFLICT (content): Merge conflict in ${sc.conflictFilePath}`,
+          "Resolve markers in the file editor below, then run `git add .` and `git rebase --continue`.",
+        ].join("\n"),
+      };
+    }
+    return {
+      next: { ...session, mergedMain: true, conflictResolved: true },
+      output: `Successfully rebased and updated refs/heads/${session.currentBranch}.`,
+    };
+  }
+
+  if (/^git\s+rebase\s+--continue$/.test(cmd)) {
+    if (session.stagedFiles.length === 0) {
+      return {
+        next: session,
+        output: "No changes staged for rebase. Resolve conflicts and run `git add .` first.",
+      };
+    }
+    const sha = "r9b2e41";
+    const msg = `rebase: replay ${sc.targetBranch} onto main`;
+    const nextCommits = [
+      ...session.commits.filter((c) => c.sha !== sha),
+      { sha, branch: session.currentBranch, message: msg },
+    ];
+    return {
+      next: { ...session, commits: nextCommits, conflictResolved: true },
+      output: `[detached HEAD ${sha}] ${msg}\nSuccessfully rebased and updated refs/heads/${session.currentBranch}.`,
+    };
+  }
+
+  const cherryMatch = cmd.match(/^git\s+cherry-pick\s+([a-zA-Z0-9._-]+)$/);
+  if (cherryMatch) {
+    if (session.currentBranch === "main") {
+      return {
+        next: session,
+        output: `Blocked: switch to '${sc.targetBranch}' before cherry-picking commits onto a branch.`,
+      };
+    }
+    const sourceSha = cherryMatch[1];
+    const sha = `cp${sourceSha.slice(0, 5)}`;
+    const msg = `cherry-pick: apply commit ${sourceSha}`;
+    const nextCommits = [
+      ...session.commits.filter((c) => c.sha !== sha),
+      { sha, branch: session.currentBranch, message: msg },
+    ];
+    return {
+      next: { ...session, commits: nextCommits },
+      output: `[${session.currentBranch} ${sha}] ${msg}\n 1 file cherry-picked cleanly.`,
     };
   }
 

@@ -117,7 +117,7 @@ export function GitMergeLab({
         })}
       </div>
 
-      <div className="rounded border border-[#30363D] bg-[#161B22] p-3 text-[11px] text-[#C9D1D9] space-y-1">
+      <div className="rounded border border-[#30363D] bg-[#161B22] p-3 text-[11px] text-[#C9D1D9] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-white">{scenario.title}</span>
           <span className="rounded bg-[#21262D] border border-[#30363D] px-2 py-0.5 text-[10px] font-mono text-[#58A6FF]">
@@ -125,11 +125,50 @@ export function GitMergeLab({
           </span>
         </div>
         <p className="text-[#8B949E]">{scenario.storySummary}</p>
+
+        {/* Visual Branch Commit Graph */}
+        <div className="rounded border border-[#21262D] bg-[#0D1117] px-3 py-2 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <span className="font-bold uppercase tracking-wider text-[#8B949E]">
+              Live Branch &amp; Commit Graph
+            </span>
+            <span className="text-[#8B949E]">
+              Branches: <strong className="text-[#E6EDF3]">{session.branches.join(", ")}</strong> ·{" "}
+              {session.commits.length} commit{session.commits.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {session.commits.map((c, i) => (
+              <React.Fragment key={`${c.sha}-${i}`}>
+                {i > 0 && <span className="text-[#484F58] font-mono">-&gt;</span>}
+                <button
+                  type="button"
+                  onClick={() => setCmdInput(`git cherry-pick ${c.sha}`)}
+                  title={`Click to populate git cherry-pick ${c.sha}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                    c.branch === session.currentBranch
+                      ? "border-[#58A6FF] bg-[#1F6FEB]/20 text-[#E6EDF3]"
+                      : "border-[#30363D] bg-[#161B22] text-[#8B949E]"
+                  }`}
+                >
+                  <span className="h-2 w-2 rounded-full bg-[#3FB950]" />
+                  <span>{c.sha}</span>
+                  <span className="text-[#58A6FF]">({c.branch})</span>
+                </button>
+              </React.Fragment>
+            ))}
+            {session.pushed && (
+              <span className="rounded-full bg-[#238636] px-2 py-0.5 text-[10px] font-bold text-white">
+                origin/{session.currentBranch} ✓
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         {/* Left: Virtual Git Terminal */}
-        <div className="lg:col-span-6 rounded border border-[#30363D] bg-[#0D1117] overflow-hidden">
+        <div className="lg:col-span-6 rounded border border-[#30363D] bg-[#0D1117] overflow-hidden flex flex-col">
           <div className="bg-[#161B22] px-3 py-2 border-b border-[#30363D] flex items-center justify-between text-[11px] font-mono">
             <span className="flex items-center gap-1.5 text-[#E6EDF3] font-bold">
               <Terminal className="h-3.5 w-3.5 text-[#3FB950]" />
@@ -158,9 +197,21 @@ export function GitMergeLab({
                 $ {qc}
               </button>
             ))}
+            {["git rebase main", "git cherry-pick a1b2c3d", "git log --oneline", "git status"].map(
+              (extraCmd) => (
+                <button
+                  key={extraCmd}
+                  type="button"
+                  onClick={() => execCommand(extraCmd)}
+                  className="rounded border border-[#30363D] bg-[#0D1117] hover:border-[#3FB950] px-2 py-0.5 text-[10px] font-mono text-[#8B949E] hover:text-white"
+                >
+                  $ {extraCmd}
+                </button>
+              )
+            )}
           </div>
 
-          <div className="p-3 min-h-[160px] max-h-[240px] overflow-y-auto font-mono text-[11px] space-y-2">
+          <div className="p-3 min-h-[210px] max-h-[300px] overflow-y-auto font-mono text-[11px] space-y-2 flex-1">
             {logs.length === 0 && (
               <p className="text-[#8B949E]">
                 Click a starter command above or type <code>help</code> to begin.

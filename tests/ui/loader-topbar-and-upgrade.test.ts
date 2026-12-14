@@ -222,7 +222,12 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(toolsPageSrc).not.toContain("Recommended (");
     expect(flowDiagramSrc).toContain("displayedStages");
     expect(tourBtnSrc).toContain("btn-tour-blink");
-    expect(workspaceSrc).toContain("Explore Other Roles");
+    expect(workspaceSrc).toContain("Simple Task");
+    expect(workspaceSrc).toContain("Task Explanation");
+    expect(workspaceSrc).toContain('data-tour="ws-editor"');
+    expect(workspaceSrc).not.toContain("Explore Other Roles");
+    expect(workspaceSrc).not.toContain("SquadPulseBar");
+    expect(workspaceSrc).not.toContain("AiLiveLabWorkbench");
     expect(launchSrc).toContain("aspect-video");
     expect(launchSrc).toContain("max-h-[62dvh]");
     expect(launchSrc).not.toContain("Try Interactive Demo");

@@ -706,10 +706,10 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "How 14-Slot Daily Squad Rooms Work",
     steps: [
       "1. Each room holds 14 seats across different engineering roles.",
-      "2. Tap 'Auto-Join Best Room' in Lobby to enter an open squad right away — AI coworkers cover any empty seats so you never wait.",
-      "3. Want to code with classmates? Switch to the 'College Code' tab or create a Private squad (Pro).",
+      "2. Tap 'Open My Role Workspace' to join your squad room right away — AI coworkers cover any empty seats so you never wait.",
+      "3. Focus cleanly on today's sprint task in My Role Workspace.",
     ],
-    actions: [{ label: "Go to Lobby", href: "/" }],
+    actions: [{ label: "Go to Workspace", href: "/workspace" }],
   },
   {
     id: "pricing-pro",
@@ -759,11 +759,11 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "Daily Streak, XP & Campus Leaderboard",
     steps: [
       "1. Every shipped sprint day, Coding Arena solve, visual lesson, and Qualifier pass builds your real Streak & XP score.",
-      "2. Tap your yellow Streak / XP pill in the Lobby (or 'Campus XP Rank →' in Qualifier) to view My College Top 10 & All Campus rankings.",
+      "2. Open Qualifier Test and tap 'Campus XP Rank →' to view My College Top 10 & All Campus rankings.",
       "3. After passing any Qualifier Mock or Coding Arena problem, share your score card via Copy, WhatsApp, or LinkedIn.",
     ],
     actions: [
-      { label: "Go to Lobby", href: "/" },
+      { label: "Go to Workspace", href: "/workspace" },
       { label: "Open Qualifier Mocks", href: "/qualifier" },
     ],
   },
@@ -799,7 +799,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     keywords: ["sidebar", "menu", "roadmap", "flow", "workflow", "tools", "125", "100"],
     title: "Essential Steps & More Company Tools",
     steps: [
-      "1. Essential Steps (top of left sidebar): Lobby, Visual Learning Hub, AI & Agentic AI, Coding Arena, Coding Playground, My Role Workspace, and Verified Portfolio.",
+      "1. Essential Steps (top of left sidebar): Visual Learning Hub, AI & Agentic AI, Coding Arena, Coding Playground, My Role Workspace, and Verified Portfolio.",
       "2. More Company Tools (5): Team Workflow, 125 Real Projects, Company Tools Lab (Sprint Board, PR Review, SQL Lab, API Tester & Bug Monitor), Qualifier Test, and Plan & Billing.",
       "3. On mobile phones, tap the menu button (≡) at the top left to switch tools anytime.",
     ],
@@ -926,7 +926,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
       "How does RoleLoop help get jobs?",
     ],
     actions: [
-      { label: "Go to Lobby", href: "/" },
+      { label: "Open Workspace", href: "/workspace" },
       { label: "Try Track 1 SQL Free", href: "/learn" },
     ],
   },
@@ -936,7 +936,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     keywords: ["tour", "walkthrough", "guide", "explain", "buttons"],
     title: "Interactive Page Tours Are Everywhere",
     steps: [
-      "1. Look for the 'Tour' button with a compass icon in the header bar of Lobby, Visual Hub, Playground, Workspace, Team Workflow, Company Tools, and Portfolio.",
+      "1. Look for the 'Tour' button with a compass icon in the header bar of Visual Hub, Playground, Company Tools, and Portfolio.",
       "2. Clicking 'Tour' spotlights each main button step by step so you always know what to click next.",
     ],
   },
@@ -987,7 +987,7 @@ function getPageName(pathname: string): string {
   if (pathname.startsWith("/tools")) return "Company Tools";
   if (pathname.startsWith("/portfolio")) return "Verified Portfolio";
   if (pathname.startsWith("/pricing")) return "Plans & Billing";
-  return "Lobby";
+  return "Home";
 }
 
 export function getQuickHelpChipsForPath(

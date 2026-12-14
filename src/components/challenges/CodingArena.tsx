@@ -98,6 +98,47 @@ const LANG_TABS: Array<{ id: InterviewBankLang; label: string }> = [
   { id: "sql", label: "SQL" },
 ];
 
+export const CHALLENGES_PER_PAGE = 10;
+
+export function paginateQuestions<T>(
+  allItems: T[],
+  requestedPage: number,
+  pageSize = CHALLENGES_PER_PAGE
+): {
+  items: T[];
+  currentPage: number;
+  totalPages: number;
+  startIndex: number;
+  endIndex: number;
+} {
+  const safeSize = Math.max(1, pageSize);
+  const totalPages = Math.max(1, Math.ceil(allItems.length / safeSize));
+  const currentPage = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
+  const startOffset = (currentPage - 1) * safeSize;
+  const items = allItems.slice(startOffset, startOffset + safeSize);
+  return {
+    items,
+    currentPage,
+    totalPages,
+    startIndex: allItems.length === 0 ? 0 : startOffset + 1,
+    endIndex: startOffset + items.length,
+  };
+}
+
+function buildPageNumbers(currentPage: number, totalPages: number): Array<number | "ellipsis"> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages: Array<number | "ellipsis"> = [1];
+  const left = Math.max(2, currentPage - 1);
+  const right = Math.min(totalPages - 1, currentPage + 1);
+  if (left > 2) pages.push("ellipsis");
+  for (let p = left; p <= right; p += 1) pages.push(p);
+  if (right < totalPages - 1) pages.push("ellipsis");
+  pages.push(totalPages);
+  return pages;
+}
+
 /**
  * First 5 Easy challenges per language (15 total) remain unlocked on the Free Starter plan.
  */
@@ -169,6 +210,7 @@ export function CodingArena({
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>("Easy");
   const [companyFilter, setCompanyFilter] = useState<CompanyTargetFilterId>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("problem");
   const [mobileSolvePane, setMobileSolvePane] = useState<"both" | "problem" | "code">("both");
@@ -368,6 +410,15 @@ export function CodingArena({
       return q.difficulty === difficultyFilter;
     });
   }, [langQuestions, attempts, difficultyFilter, searchQuery, ladderIdsByLang, activeWeakIds]);
+
+  const pagination = useMemo(
+    () => paginateQuestions(filteredQuestions, currentPage, CHALLENGES_PER_PAGE),
+    [filteredQuestions, currentPage]
+  );
+  const visiblePageNumbers = useMemo(
+    () => buildPageNumbers(pagination.currentPage, pagination.totalPages),
+    [pagination.currentPage, pagination.totalPages]
+  );
 
   const activeQuestion = useMemo(() => {
     if (!activeId) return null;
@@ -715,6 +766,7 @@ export function CodingArena({
             setLang(spec.targetLang);
             setDifficultyFilter(spec.targetDifficulty);
             setSearchQuery(spec.targetSearchKeyword ?? "");
+            setCurrentPage(1);
             setArenaMode("problems");
           }}
         />
@@ -733,6 +785,7 @@ export function CodingArena({
               if (nextLang === "python" || nextLang === "java" || nextLang === "sql") {
                 setLang(nextLang);
                 setDifficultyFilter("Easy");
+                setCurrentPage(1);
               }
             }}
             options={LANG_TABS.map((t) => {
@@ -756,7 +809,10 @@ export function CodingArena({
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               aria-label="Search challenges"
               placeholder={`Search ${lang.toUpperCase()} problems or topic...`}
               className="rl-input h-9 !pl-8 !py-1.5 text-xs w-full"
@@ -782,6 +838,7 @@ export function CodingArena({
                     onClick={() => {
                       setSearchQuery("");
                       setDifficultyFilter(diff);
+                      setCurrentPage(1);
                     }}
                     className={`h-8 px-1.5 rounded-[var(--r-sm)] text-[10.5px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
                       selected
@@ -892,6 +949,7 @@ export function CodingArena({
                     onClick={() => {
                       setSearchQuery("");
                       setDifficultyFilter(item.id);
+                      setCurrentPage(1);
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
                       selected
@@ -908,7 +966,7 @@ export function CodingArena({
           </aside>
 
           {/* Right Clean Problem Table */}
-          <div className="lg:col-span-9 min-w-0">
+          <div className="lg:col-span-9 min-w-0 space-y-3">
             {filteredQuestions.length === 0 ? (
               <Card className="p-6 text-center space-y-2 bg-[var(--surface)]">
                 <p className="text-sm font-bold text-[var(--ink)]">
@@ -922,17 +980,19 @@ export function CodingArena({
                   onClick={() => {
                     setSearchQuery("");
                     setDifficultyFilter("Easy");
+                    setCurrentPage(1);
                   }}
                 >
                   Back to Easy Step
                 </Button>
               </Card>
             ) : (
+              <>
               <div
                 data-tour="ch-list"
                 className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden divide-y divide-[var(--line-soft)]"
               >
-                {filteredQuestions.map((q, idx) => {
+                {pagination.items.map((q, idx) => {
                   const att = attempts[q.id];
                   const isSolved = Boolean(
                     (att?.solvedIndependently && !att.solutionViewed) ||
@@ -992,6 +1052,62 @@ export function CodingArena({
                   );
                 })}
               </div>
+
+              <div
+                aria-label="Coding problems pagination"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 text-xs"
+              >
+                <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
+                  Showing {pagination.startIndex}–{pagination.endIndex} of {filteredQuestions.length} · Page {pagination.currentPage} of {pagination.totalPages}
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={pagination.currentPage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="!h-8 !px-2.5 text-xs"
+                  >
+                    Prev
+                  </Button>
+                  {visiblePageNumbers.map((pageItem, pIdx) =>
+                    pageItem === "ellipsis" ? (
+                      <span
+                        key={`ellipsis-${pIdx}`}
+                        className="px-1.5 font-mono text-xs text-[var(--ink-3)]"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={pageItem}
+                        type="button"
+                        aria-current={pageItem === pagination.currentPage ? "page" : undefined}
+                        onClick={() => setCurrentPage(pageItem)}
+                        className={`h-8 min-w-[32px] px-2 rounded-[var(--r-sm)] border font-mono text-xs font-extrabold transition-colors cursor-pointer ${
+                          pageItem === pagination.currentPage
+                            ? "border-[var(--ink)] bg-[var(--accent)] text-white"
+                            : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
+                        }`}
+                      >
+                        {pageItem}
+                      </button>
+                    )
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={pagination.currentPage >= pagination.totalPages}
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))
+                    }
+                    className="!h-8 !px-2.5 text-xs"
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+              </>
             )}
           </div>
         </div>

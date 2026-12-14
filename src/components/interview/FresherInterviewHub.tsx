@@ -10,6 +10,7 @@ import {
   type TechnicalCategory,
 } from "../../domain/fresher-interviews";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
+import { ResumeSkillMatcher } from "./ResumeSkillMatcher";
 
 const PRACTICED_KEY = "roleloop_fresher_interviews_practiced_v1";
 const TECH_CATS: TechnicalCategory[] = ["All", "Java", "Python", "SQL", "JS/React", "Core CS"];
@@ -259,6 +260,9 @@ export function FresherInterviewHub() {
           </Card>
         )}
       </div>
+
+      {/* Free Client-Side Resume Skill Matcher (Screenshot 8) */}
+      <ResumeSkillMatcher />
     </div>
   );
 }

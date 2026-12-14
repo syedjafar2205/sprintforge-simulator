@@ -9,6 +9,7 @@ import type { AppNotification, User } from "../../domain/types";
 import { LEARNER_STAGE_LIST, useLearnerStage } from "../../lib/learner-stage";
 import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
+import { ExploreMenu } from "./ExploreMenu";
 import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
 import { RoleLoopBrand } from "./RoleLoopLogo";
@@ -737,7 +738,7 @@ export function AppShell({
         <header
           className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
         >
-          <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
+          <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -775,6 +776,11 @@ export function AppShell({
                 hideWordmarkOnXs
               />
             </Link>
+            <ExploreMenu
+              portfolioHref={
+                isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`
+              }
+            />
             {activeRoleLabel && (
               <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[12px] !py-1.5 !px-3 whitespace-nowrap truncate max-w-[260px]">
                 {activeRoleLabel}

@@ -948,83 +948,134 @@ export function CodingArena({
           </Card>
         )}
 
-        {/* Clean Challenge List */}
-        {filteredQuestions.length === 0 ? (
-          <Card className="p-6 text-center space-y-2">
-            <p className="text-sm font-bold text-[var(--ink)]">
-              {difficultyFilter === "Solved"
-                ? "No solved challenges in this language yet — start with Easy Step #1!"
-                : "No challenges match your search yet."}
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                setSearchQuery("");
-                setDifficultyFilter("Easy");
-              }}
-            >
-              Back to Easy Step
-            </Button>
-          </Card>
-        ) : (
-          <div
-            data-tour="ch-list"
-            className="grid grid-cols-1 md:grid-cols-2 gap-2.5"
-          >
-            {filteredQuestions.map((q) => {
-              const att = attempts[q.id];
-              const isSolved = Boolean(
-                (att?.solvedIndependently && !att.solutionViewed) ||
-                  (att?.solutionViewed && (att?.attemptsRun ?? 0) > 0)
-              );
-              const isFree = freeIds.has(q.id);
-              const isLocked = planLoaded && !proUnlocked && !isFree;
-              return (
-                <button
-                  key={q.id}
+        {/* Clean Screenshot-1 Style: Left Curated Lists Sidebar + Spacious Minimal Problem Table */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Desktop Left Lists Panel (mirrors Screenshot 1 "Lists") */}
+          <aside className="hidden lg:block lg:col-span-3 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2">
+            <p className="px-2 text-xs font-extrabold text-[var(--ink)]">Lists</p>
+            <div className="space-y-0.5">
+              {(
+                [
+                  { id: "Top75", label: "Must-Do 75" },
+                  { id: "Easy", label: "Easy Starter" },
+                  { id: "Medium", label: "Medium Prep" },
+                  { id: "Hard", label: "Hard Pro" },
+                  { id: "Solved", label: "Solved ✓" },
+                  { id: "Weak", label: "Weak Spots" },
+                ] as Array<{ id: DifficultyFilter; label: string }>
+              ).map((item) => {
+                const selected = !searchQuery.trim() && difficultyFilter === item.id;
+                const count = difficultyCounts[item.id];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setDifficultyFilter(item.id);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
+                      selected
+                        ? "bg-[var(--accent)]/12 text-[var(--accent)] font-extrabold"
+                        : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <span className="truncate">{item.label}</span>
+                    <span className="font-mono text-[11px] tabular-nums opacity-80">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+
+          {/* Right Clean Problem Table */}
+          <div className="lg:col-span-9 min-w-0">
+            {filteredQuestions.length === 0 ? (
+              <Card className="p-6 text-center space-y-2 bg-[var(--surface)]">
+                <p className="text-sm font-bold text-[var(--ink)]">
+                  {difficultyFilter === "Solved"
+                    ? "No solved challenges in this language yet — start with Easy Step #1!"
+                    : "No challenges match your search yet."}
+                </p>
+                <Button
                   type="button"
-                  onClick={() => openChallenge(q)}
-                  className="text-left rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--paper-2)] p-3.5 flex items-center justify-between gap-3 shadow-[var(--sh-sm)] transition-colors cursor-pointer"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDifficultyFilter("Easy");
+                  }}
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-black ${difficultyBadgeClass(q.difficulty)}`}
-                      >
-                        {q.difficulty}
-                      </span>
-                      <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] truncate">
-                        {difficultyFilter === "Top75" ? `${inferLadderPattern(q)} · ` : ""}
-                        {q.companyPattern}
-                      </span>
-                    </div>
-                    <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)] truncate">
-                      {q.title}
-                    </p>
-                  </div>
-                  <div className="shrink-0 flex items-center gap-1.5">
-                    {isSolved ? (
-                      <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10px] font-black text-[#12804a] dark:text-[#6ee7b7]">
-                        Solved ✓
-                      </span>
-                    ) : isLocked ? (
-                      <span className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black text-[var(--ink-2)]">
-                        <Lock className="h-3 w-3" />
-                        Pro
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--accent)]">
-                        Solve
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+                  Back to Easy Step
+                </Button>
+              </Card>
+            ) : (
+              <div
+                data-tour="ch-list"
+                className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden divide-y divide-[var(--line-soft)]"
+              >
+                {filteredQuestions.map((q, idx) => {
+                  const att = attempts[q.id];
+                  const isSolved = Boolean(
+                    (att?.solvedIndependently && !att.solutionViewed) ||
+                      (att?.solutionViewed && (att?.attemptsRun ?? 0) > 0)
+                  );
+                  const isFree = freeIds.has(q.id);
+                  const isLocked = planLoaded && !proUnlocked && !isFree;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => openChallenge(q)}
+                      className={`w-full text-left px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer hover:bg-[var(--paper-2)] ${
+                        idx % 2 === 1 ? "bg-[var(--paper-2)]/40" : "bg-[var(--surface)]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                            isSolved ? "bg-[#12804a]" : "bg-[var(--line-mid)]"
+                          }`}
+                        />
+                        <span className="font-mono text-[11px] font-bold text-[var(--ink-3)] w-6 shrink-0 tabular-nums">
+                          {q.number}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-[13.5px] font-bold text-[var(--ink)] truncate">
+                            {q.title}
+                          </p>
+                          <p className="text-[10.5px] text-[var(--ink-3)] truncate">
+                            {difficultyFilter === "Top75" ? `${inferLadderPattern(q)} · ` : ""}
+                            {q.companyPattern}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${difficultyBadgeClass(q.difficulty)}`}
+                        >
+                          {q.difficulty}
+                        </span>
+                        {isSolved ? (
+                          <span className="hidden sm:inline-flex items-center text-[11px] font-bold text-[#12804a] dark:text-[#6ee7b7]">
+                            Solved ✓
+                          </span>
+                        ) : isLocked ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                            <Lock className="h-3 w-3" />
+                            Pro
+                          </span>
+                        ) : (
+                          <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-3)]" />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
+        </div>
         <LobbyWalkthrough
           open={chTourOpen}
           steps={CHALLENGES_WALKTHROUGH_STEPS}
@@ -1288,15 +1339,15 @@ export function CodingArena({
               </h2>
             </div>
 
-            {/* Clean 2-tab switch: Problem | Explanation */}
-            <div className="grid grid-cols-2 gap-1.5">
+            {/* Clean Screenshot-2 Style Underline Tabs: Problem | Explanation */}
+            <div className="flex items-center gap-5 border-b border-[var(--line-soft)]">
               <button
                 type="button"
                 onClick={() => setLeftTab("problem")}
-                className={`h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold cursor-pointer ${
+                className={`pb-2 border-b-2 text-xs font-extrabold cursor-pointer transition-colors ${
                   leftTab === "problem"
-                    ? "bg-[var(--accent)] text-white"
-                    : "bg-[var(--paper-2)] text-[var(--ink)]"
+                    ? "border-[var(--accent)] text-[var(--ink)]"
+                    : "border-transparent text-[var(--ink-3)] hover:text-[var(--ink)]"
                 }`}
               >
                 Problem
@@ -1304,10 +1355,10 @@ export function CodingArena({
               <button
                 type="button"
                 onClick={() => setLeftTab("explanation")}
-                className={`h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                className={`pb-2 border-b-2 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
                   leftTab === "explanation"
-                    ? "bg-[var(--accent)] text-white"
-                    : "bg-[var(--paper-2)] text-[var(--ink)]"
+                    ? "border-[var(--accent)] text-[var(--ink)]"
+                    : "border-transparent text-[var(--ink-3)] hover:text-[var(--ink)]"
                 }`}
               >
                 <BookOpen className="h-3.5 w-3.5" />

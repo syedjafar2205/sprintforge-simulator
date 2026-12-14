@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Award, Check, Copy, Download, ExternalLink, Mail, Radio, Search, Send, ShieldCheck, Target, X } from "lucide-react";
 import { BackButton } from "../roleloop/BackButton";
 import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
+import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../roleloop/ui";
 import { analyzeJdMatch } from "../../domain/jd-matcher";
 import { ROLE_CATALOG } from "../../domain/roles";
@@ -262,24 +263,29 @@ export function RecruiterShortlistClient({
       </header>
 
       <main className="flex-1 p-4 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
-        <Card variant="accent" accentColor="yellow" className="p-6 lg:p-8 space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <Mark color="surface">{institutionCode}</Mark>
-            <Mark color="mint">{city}</Mark>
-            <Mark color="lavender">{candidates.length} Verified Candidates</Mark>
-            {liveRoomsSummary && (
-              <Mark color="acid">
-                🔥 {liveRoomsSummary.openRoomsCount} Open Rooms · {liveRoomsSummary.inMatchCount} Full Squads (14/14) · {liveRoomsSummary.activeHumansTotal} Coding Live
-              </Mark>
-            )}
+        <Card variant="accent" accentColor="yellow" className="p-6 lg:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-3 min-w-0 flex-1">
+              <div className="flex flex-wrap gap-2">
+                <Mark color="surface">{institutionCode}</Mark>
+                <Mark color="mint">{city}</Mark>
+                <Mark color="lavender">{candidates.length} Verified Candidates</Mark>
+                {liveRoomsSummary && (
+                  <Mark color="acid">
+                    🔥 {liveRoomsSummary.openRoomsCount} Open Rooms · {liveRoomsSummary.inMatchCount} Full Squads (14/14) · {liveRoomsSummary.activeHumansTotal} Coding Live
+                  </Mark>
+                )}
+              </div>
+              <h1 className="display text-3xl sm:text-4xl">
+                {institutionName} — Verified Engineering Shortlist
+              </h1>
+              <p className="text-sm font-medium text-[var(--ink-2)]">
+                Every student listed below has completed daily locked company sprints
+                with verified code, edge-case handling, and peer/automated checks.
+              </p>
+            </div>
+            <RoleLoopSticker name="candidate-match" size={76} framed className="hidden sm:inline-flex" />
           </div>
-          <h1 className="display text-3xl sm:text-4xl">
-            {institutionName} — Verified Engineering Shortlist
-          </h1>
-          <p className="text-sm font-medium text-[var(--ink-2)]">
-            Every student listed below has completed daily locked company sprints
-            with verified code, edge-case handling, and peer/automated checks.
-          </p>
         </Card>
 
         {stageMode && (

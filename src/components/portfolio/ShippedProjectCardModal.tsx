@@ -11,6 +11,7 @@ import {
   downloadShareableProofCardPng,
 } from "../../domain/proof-card-canvas";
 import { Button, Mark } from "../roleloop/ui";
+import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
 
 interface ShippedProjectCardModalProps {
   open: boolean;
@@ -96,17 +97,20 @@ export function ShippedProjectCardModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--line-soft)]">
-          <div className="space-y-1">
-            <Mark color="acid" className="!text-[10px]">
-              <Award className="h-3 w-3 shrink-0" />
-              Project #{projectNumber} Shipped ✓
-            </Mark>
-            <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
-              You shipped {projectName}!
-            </h2>
-            <p className="text-xs font-semibold text-[var(--ink-2)]">
-              5/5 working days completed as {roleName} in Room #{roomNumber ?? 1}.
-            </p>
+          <div className="flex items-start gap-3 min-w-0">
+            <RoleLoopSticker name="badge-unlocked" size={56} framed className="hidden sm:inline-flex" />
+            <div className="space-y-1 min-w-0">
+              <Mark color="acid" className="!text-[10px]">
+                <Award className="h-3 w-3 shrink-0" />
+                Project #{projectNumber} Shipped ✓
+              </Mark>
+              <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
+                You shipped {projectName}!
+              </h2>
+              <p className="text-xs font-semibold text-[var(--ink-2)]">
+                5/5 working days completed as {roleName} in Room #{roomNumber ?? 1}.
+              </p>
+            </div>
           </div>
           <button
             type="button"

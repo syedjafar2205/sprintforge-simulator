@@ -790,6 +790,14 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(qualSelect).toContainText("Qualifier Mock #10");
   await expect(page.locator("body")).toContainText("Spaced Repetition · Weak-Spots Notebook");
   await expect(page.getByRole("button", { name: /Demo: Preview Week #/i })).toHaveCount(0);
+  const weekSel = page.getByLabel("Select qualifier week");
+  if ((await weekSel.inputValue()) !== "1") {
+    const wk1Prom = page.waitForResponse(
+      (r) => r.url().includes("/api/qualifier/mocks?week=1") && r.status() === 200
+    );
+    await weekSel.selectOption("1");
+    await wk1Prom;
+  }
   await page.getByRole("button", { name: /^Start Strict OA Mode$|^Start Qualifier Test$/i }).first().click();
   await expect(page.locator("body")).toContainText("Section A · Aptitude");
   await expect(page.locator("body")).toContainText("Proctor Guard");

@@ -22,6 +22,7 @@ import { getDetailedProjectSpec } from "../../domain/projects-100";
 import { LiveSandboxDrawer, type SandboxLang } from "../learn/LiveSandboxDrawer";
 import { AppliedTechCanvasEngine } from "../learn/engines/AppliedTechCanvasEngine";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
+import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
 import {
   AI_ACADEMY_WALKTHROUGH_STEPS,
   LobbyTourButton,
@@ -201,20 +202,23 @@ export function AiAcademyView({
       {/* Clean Header & Section Tabs */}
       <Card className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="surface">AI Academy</Mark>
-              <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
-                {masteredAiCount} / {AI_ACADEMY_LESSONS.length} Lessons Done
-              </span>
+          <div className="flex items-start gap-3 min-w-0">
+            <RoleLoopSticker name="ai-agent-tasks" size={56} framed className="hidden sm:inline-flex" />
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Mark color="surface">AI Academy</Mark>
+                <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
+                  {masteredAiCount} / {AI_ACADEMY_LESSONS.length} Lessons Done
+                </span>
+              </div>
+              <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
+                <Bot className="h-5 w-5 shrink-0" />
+                AI &amp; Agentic AI Academy
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--ink-2)]">
+                Start from zero to master how AI works, Prompt Engineering, RAG, Tool-Calling Agents, and Multi-Agent Systems.
+              </p>
             </div>
-            <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-              <Bot className="h-5 w-5 shrink-0" />
-              AI &amp; Agentic AI Academy
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--ink-2)]">
-              Start from zero to master how AI works, Prompt Engineering, RAG, Tool-Calling Agents, and Multi-Agent Systems.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <LobbyTourButton

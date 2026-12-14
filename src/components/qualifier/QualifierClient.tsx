@@ -28,6 +28,7 @@ import {
 import { AppShell } from "../../components/roleloop/AppShell";
 import { LeaderboardModal } from "../../components/roleloop/LeaderboardModal";
 import { useDialogFocusTrap } from "../../components/roleloop/useDialogFocusTrap";
+import { RoleLoopSticker } from "../../components/roleloop/RoleLoopSticker";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -497,28 +498,31 @@ export function QualifierClient({
           <>
             {/* Qualifier Header Banner */}
             <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--blue)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Mark color="surface">Placement Readiness Series</Mark>
-                  <Mark color="surface">10 Mocks · 300 Placement Qs</Mark>
-                  <button
-                    type="button"
-                    onClick={() => setLeaderboardOpen(true)}
-                    className="cursor-pointer hover:opacity-90"
-                  >
-                    <Mark color="blue">Campus XP Rank →</Mark>
-                  </button>
+              <div className="flex items-start gap-3.5 min-w-0">
+                <RoleLoopSticker name="quiz-answer" size={58} framed className="hidden sm:inline-flex" />
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Mark color="surface">Placement Readiness Series</Mark>
+                    <Mark color="surface">10 Mocks · 300 Placement Qs</Mark>
+                    <button
+                      type="button"
+                      onClick={() => setLeaderboardOpen(true)}
+                      className="cursor-pointer hover:opacity-90"
+                    >
+                      <Mark color="blue">Campus XP Rank →</Mark>
+                    </button>
+                  </div>
+                  <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
+                    <ClipboardCheck className="h-5 w-5 shrink-0" />
+                    Qualifier Test — Campus &amp; Industry Placement Mocks
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl">
+                    Real campus qualifier pattern: <strong>30 MCQs per test</strong> (
+                    <strong>15 Aptitude &amp; Reasoning</strong> +{" "}
+                    <strong>15 Coding, Pseudo-Code &amp; CS</strong>), 45-minute timer, cutoff{" "}
+                    <strong>20/30</strong>.
+                  </p>
                 </div>
-                <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-                  <ClipboardCheck className="h-5 w-5 shrink-0" />
-                  Qualifier Test — Campus &amp; Industry Placement Mocks
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl">
-                  Real campus qualifier pattern: <strong>30 MCQs per test</strong> (
-                  <strong>15 Aptitude &amp; Reasoning</strong> +{" "}
-                  <strong>15 Coding, Pseudo-Code &amp; CS</strong>), 45-minute timer, cutoff{" "}
-                  <strong>20/30</strong>.
-                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">

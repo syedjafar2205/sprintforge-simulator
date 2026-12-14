@@ -1133,3 +1133,44 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+/* RoleLoop-native 2.5D sticker micro-animations (GPU composite only) */
+@keyframes rl-stk-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -2.5px, 0); }
+}
+@keyframes rl-stk-slide {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(3px, -2px, 0); }
+}
+@keyframes rl-stk-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+@keyframes rl-stk-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+@keyframes rl-stk-wave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  60% { transform: rotate(9deg); }
+}
+
+.rl-stk-float { animation: rl-stk-float 3s ease-in-out infinite; }
+.rl-stk-slide { animation: rl-stk-slide 2.8s ease-in-out infinite; }
+.rl-stk-blink { animation: rl-stk-blink 1.1s steps(2, end) infinite; }
+.rl-stk-pulse { animation: rl-stk-pulse 2.4s ease-in-out infinite; }
+.rl-stk-wave { animation: rl-stk-wave 2.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-stk-float,
+  .rl-stk-slide,
+  .rl-stk-blink,
+  .rl-stk-pulse,
+  .rl-stk-wave {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

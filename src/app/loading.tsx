@@ -19,7 +19,7 @@ export default function GlobalLoading() {
           <div className="h-7 w-40 rounded-[var(--r-sm)] bg-[var(--paper-2)] animate-pulse" />
           <div className="h-8 w-28 rounded-[var(--r-sm)] bg-[var(--paper-2)] animate-pulse" />
         </header>
-        <main className="flex-1 px-4 sm:px-6 py-4 sm:py-6">
+        <div className="flex-1 px-4 sm:px-6 py-4 sm:py-6">
           <div className="mx-auto max-w-[1440px] space-y-4">
             <div className="h-24 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] animate-pulse" />
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -27,7 +27,7 @@ export default function GlobalLoading() {
               <div className="lg:col-span-7 h-72 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] animate-pulse" />
             </div>
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

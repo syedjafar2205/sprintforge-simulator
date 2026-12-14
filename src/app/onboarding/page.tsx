@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Loader2, LogOut, Sparkles, UserCheck } from "lucide-react";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
+import { RoleLoopSticker } from "../../components/roleloop/RoleLoopSticker";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
@@ -246,25 +247,28 @@ export default function OnboardingPage() {
 
       <main className="flex-1 flex items-center justify-center px-4 pb-12 pt-2">
         <Card className="w-full max-w-xl p-6 sm:p-8 bg-[var(--surface)] space-y-5">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Mark color={joiningMode === "campus" ? "mint" : "yellow"}>
-                {joiningMode === "campus"
-                  ? "Quick Setup · 10 Seconds"
-                  : "Step 1 of 2 · 10-Second Setup"}
-              </Mark>
-              {userEmail && (
-                <span className="text-[11px] font-bold text-[var(--ink-3)] truncate">
-                  {userEmail}
-                </span>
-              )}
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Mark color={joiningMode === "campus" ? "mint" : "yellow"}>
+                  {joiningMode === "campus"
+                    ? "Quick Setup · 10 Seconds"
+                    : "Step 1 of 2 · 10-Second Setup"}
+                </Mark>
+                {userEmail && (
+                  <span className="text-[11px] font-bold text-[var(--ink-3)] truncate">
+                    {userEmail}
+                  </span>
+                )}
+              </div>
+              <h1 className="headline text-2xl sm:text-3xl tracking-tight text-[var(--ink)]">
+                Finish your engineer profile
+              </h1>
+              <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+                Tell us your college track and year so RoleLoop can assign your squad and starter project.
+              </p>
             </div>
-            <h1 className="headline text-2xl sm:text-3xl tracking-tight text-[var(--ink)]">
-              Finish your engineer profile
-            </h1>
-            <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-              Tell us your college track and year so RoleLoop can assign your squad and starter project.
-            </p>
+            <RoleLoopSticker name="welcome-wave" size={60} framed className="hidden sm:inline-flex" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">

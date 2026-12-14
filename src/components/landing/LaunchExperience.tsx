@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { RoleLoopBrand, RoleLoopLogo } from "../roleloop/RoleLoopLogo";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
+import { RoleLoopSticker, type RoleLoopStickerName } from "../roleloop/RoleLoopSticker";
 import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
 import { Button, Label, Mark, ThemeToggle } from "../roleloop/ui";
 
@@ -930,24 +931,28 @@ export function LaunchExperience({
                   {
                     step: "01",
                     title: "Plan & Spec",
+                    sticker: "kanban-move" as RoleLoopStickerName,
                     color: "var(--yellow)",
                     desc: "Read acceptance criteria on Sprint Board, review responsive spacing in Design Specs, and lock edge cases.",
                   },
                   {
                     step: "02",
                     title: "Code & Pull Requests",
+                    sticker: "terminal-cursor" as RoleLoopStickerName,
                     color: "var(--mint)",
                     desc: "Implement logic in Python, Java, or TypeScript, run SQL queries, and complete Code & PR Lab reviews.",
                   },
                   {
                     step: "03",
                     title: "Code Audit & CI Gate",
+                    sticker: "step-progress" as RoleLoopStickerName,
                     color: "var(--lavender)",
                     desc: "Validate boundary failures, pass automated security checks, and resolve Error Monitor alerts.",
                   },
                   {
                     step: "04",
                     title: "Verified Portfolio Proof",
+                    sticker: "certificate-earned" as RoleLoopStickerName,
                     color: "var(--acid)",
                     desc: "Export realistic ATS resume bullets backed by shipped deliverables and verified portfolio links.",
                   },
@@ -956,12 +961,15 @@ export function LaunchExperience({
                     key={card.step}
                     className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-2.5"
                   >
-                    <span
-                      className="inline-flex items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-0.5 font-mono text-xs font-black text-[#111]"
-                      style={{ backgroundColor: card.color }}
-                    >
-                      STEP {card.step}
-                    </span>
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className="inline-flex items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-0.5 font-mono text-xs font-black text-[#111]"
+                        style={{ backgroundColor: card.color }}
+                      >
+                        STEP {card.step}
+                      </span>
+                      <RoleLoopSticker name={card.sticker} size={52} framed />
+                    </div>
                     <h3 className="text-base font-extrabold">{card.title}</h3>
                     <p className="text-xs sm:text-[13px] text-[var(--ink-2)] leading-relaxed">
                       {card.desc}

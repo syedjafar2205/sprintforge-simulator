@@ -31,6 +31,7 @@ import { LobbyTourButton, LobbyWalkthrough } from "../components/roleloop/LobbyW
 import { PricingPlansSection } from "../components/roleloop/PricingPlansSection";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
 import { useDialogFocusTrap } from "../components/roleloop/useDialogFocusTrap";
+import { RoleLoopSticker } from "../components/roleloop/RoleLoopSticker";
 import { useScreenReady, useScreenTransition } from "../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT, SESSION_INVALIDATED_EVENT } from "../components/roleloop/SessionGuard";
 import {
@@ -1790,21 +1791,24 @@ function LobbyPageContent() {
 
         {/* Tier 3: Today's 15-Minute Daily 3-Step Checklist */}
         <div className="rounded-[var(--r)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Mark color="blue">Today&apos;s 3-Step Checklist (15 Mins)</Mark>
-              <span className="rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
-                {currentUser.placementTimeline === "30d"
-                  ? "30-Day Placement Sprint"
-                  : currentUser.placementTimeline === "6m"
-                    ? "6-Month Mastery Plan"
-                    : "90-Day Placement Plan"}
-              </span>
-              <span className="text-xs font-extrabold text-[var(--ink-2)]">
-                {(lobbyStats?.streakDays ?? 0) > 0
-                  ? `🔥 ${lobbyStats?.streakDays}-day streak — finish these 3 steps today to keep your streak!`
-                  : "Finish 1 Lesson → 1 Problem → 1 Sprint Ticket to start your streak today."}
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <RoleLoopSticker name="learning-streak" size={48} framed className="hidden sm:inline-flex" />
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <Mark color="blue">Today&apos;s 3-Step Checklist (15 Mins)</Mark>
+                <span className="rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
+                  {currentUser.placementTimeline === "30d"
+                    ? "30-Day Placement Sprint"
+                    : currentUser.placementTimeline === "6m"
+                      ? "6-Month Mastery Plan"
+                      : "90-Day Placement Plan"}
+                </span>
+                <span className="text-xs font-extrabold text-[var(--ink-2)]">
+                  {(lobbyStats?.streakDays ?? 0) > 0
+                    ? `🔥 ${lobbyStats?.streakDays}-day streak — finish these 3 steps today to keep your streak!`
+                    : "Finish 1 Lesson → 1 Problem → 1 Sprint Ticket to start your streak today."}
+                </span>
+              </div>
             </div>
             <div data-tour="tour-portfolio-pro" className="flex flex-wrap items-center gap-2">
               <Link

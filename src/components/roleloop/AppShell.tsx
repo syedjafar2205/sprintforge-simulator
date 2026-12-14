@@ -14,6 +14,7 @@ import { RoleLoopBrand } from "./RoleLoopLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
+import { RoleLoopSticker } from "./RoleLoopSticker";
 import { ThemeToggle, Label, Mark } from "./ui";
 
 function getMainProjectName(raw: string): string {
@@ -798,7 +799,10 @@ export function AppShell({
               <div className="card max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-16 sm:absolute sm:right-0 sm:top-12 sm:w-80 p-3.5 space-y-2 z-50">
                 <Label>Notifications</Label>
                 {notifications.length === 0 ? (
-                  <p className="text-xs text-[var(--ink-3)]">No notifications yet.</p>
+                  <div className="flex flex-col items-center gap-2 py-3 text-center">
+                    <RoleLoopSticker name="empty-inbox" size={52} />
+                    <p className="text-xs font-semibold text-[var(--ink-3)]">No notifications yet.</p>
+                  </div>
                 ) : (
                   notifications.slice(0, 5).map((n) => (
                     <div

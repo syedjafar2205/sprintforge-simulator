@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { CodeEditorBox } from "../../components/roleloop/CodeEditorBox";
+import { LanguageIconBar, type LangIconId } from "../../components/roleloop/LanguageIconBar";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -735,25 +736,54 @@ export default function ZeroInstallPlaygroundPage() {
       sprintNumber={1}
       currentUser={playgroundUser}
     >
-      <div className="space-y-4">
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="surface">Zero-Install Sandbox</Mark>
-            </div>
-            <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-              <Code2 className="h-5 w-5 shrink-0" />
-              Browser Code Playground
-            </h1>
-            <p className="text-xs font-medium text-[var(--ink-2)]">
-              Practice Java, Python, JavaScript, SQL &amp; HTML right in your browser. Ready for timed coding tests? Open{" "}
-              <Link href="/challenges" className="font-extrabold text-[var(--accent)] underline">
-                Coding Arena ({totalArenaCount} Problems)
-              </Link>.
-            </p>
+      <div className="space-y-3">
+        {/* Ultra-Clean Screenshot-1 Top Language Icon Strip + Quick Starters (Zero Stacked Cards) */}
+        <div
+          data-tour="pg-controls"
+          className="md:sticky md:top-[56px] z-30 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 flex flex-col md:flex-row md:items-center justify-between gap-2 shadow-[var(--sh-sm)]"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="sr-only">Browser Code Playground</h1>
+            <LanguageIconBar
+              ariaLabel="Pick Language"
+              activeId={lang}
+              onSelect={(nextLang: LangIconId) => {
+                setOaMode(false);
+                setLang(nextLang as PlaygroundLang);
+                setOutput(null);
+                setOaOutcome(null);
+              }}
+              options={[
+                { id: "python", label: "Python 3.12 (WASM)", shortLabel: "Python" },
+                { id: "java", label: "Java 17", shortLabel: "Java" },
+                { id: "js", label: "JavaScript / TypeScript", shortLabel: "JS" },
+                { id: "sql", label: "SQL (PostgreSQL)", shortLabel: "SQL" },
+                { id: "html", label: "HTML / CSS", shortLabel: "HTML" },
+              ]}
+            />
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link href="/challenges" className="btn press !h-9 text-xs">
+
+          <div
+            data-tour="pg-starters"
+            className="flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-1.5 pb-0.5 md:pb-0"
+          >
+            {getFiveLineStarters(lang).map((item) => (
+              <button
+                key={item.title}
+                type="button"
+                onClick={() => {
+                  updateCode(item.code);
+                  setOutput(null);
+                }}
+                className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[var(--accent)] text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {item.title}
+              </button>
+            ))}
+            <Link
+              href="/challenges"
+              className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] inline-flex items-center text-[11px] font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
+            >
               Coding Arena →
             </Link>
             <LobbyTourButton
@@ -761,43 +791,6 @@ export default function ZeroInstallPlaygroundPage() {
               ariaLabel="Start Coding Playground Tour"
             />
           </div>
-        </div>
-
-        {/* Tier 2: Clean Single Sticky Language Switcher */}
-        <div
-          data-tour="pg-controls"
-          className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)]/95 backdrop-blur-sm p-3 sm:p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3 shadow-[var(--sh-sm)]"
-        >
-          <div className="w-full sm:max-w-md">
-            <label
-              htmlFor="playground-runtime-select"
-              className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1.5"
-            >
-              Pick Language
-            </label>
-            <select
-              id="playground-runtime-select"
-              aria-label="Pick Language"
-              value={lang}
-              onChange={(e) => {
-                const nextLang = e.target.value as PlaygroundLang;
-                setOaMode(false);
-                setLang(nextLang);
-                setOutput(null);
-                setOaOutcome(null);
-              }}
-              className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] outline-none shadow-[var(--sh-sm)] focus:bg-[var(--canvas)] cursor-pointer"
-            >
-              {(["java", "python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
-                <option key={k} value={k}>
-                  {STARTERS[k].label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <p className="text-[11px] font-mono text-[var(--ink-3)]">
-            {STARTERS[lang].runtimeNote}
-          </p>
         </div>
 
         {!proExamsAllowed && oaMode ? (
@@ -1012,34 +1005,8 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         )}
 
-        {!oaMode && (
-          <div
-            data-tour="pg-starters"
-            className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[var(--sh-sm)]"
-          >
-            <span className="text-xs font-extrabold text-[var(--ink)]">
-              First 5-Line Programs (Tap &rarr; Run):
-            </span>
-            <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 w-full sm:w-auto pb-0.5">
-              {getFiveLineStarters(lang).map((item) => (
-                <Button
-                  key={item.title}
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    updateCode(item.code);
-                    setOutput(null);
-                  }}
-                  className="!h-8 text-xs bg-[var(--paper-2)] hover:bg-[var(--surface)] shrink-0 whitespace-nowrap"
-                >
-                  {item.title}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div data-tour="pg-editor" className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-start">
+        {/* Clean 2-Pane Split Input | Output Workbench */}
+        <div data-tour="pg-editor" className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           {/* Left Editor */}
           <Card className="md:col-span-7 min-w-0 p-3 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

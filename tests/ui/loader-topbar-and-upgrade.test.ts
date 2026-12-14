@@ -186,7 +186,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(visualStudioSrc).not.toContain("<CheatsheetModal");
 
     expect(playgroundSrc).toContain("Pick Language");
-    expect(playgroundSrc).toContain("First 5-Line Programs");
+    expect(playgroundSrc).toContain("LanguageIconBar");
+    expect(playgroundSrc).toContain("getFiveLineStarters");
     expect(playgroundSrc).not.toContain("press Ctrl+Enter");
 
     const dictSrc = fs.readFileSync(

@@ -770,7 +770,7 @@ test("Authenticated Pro flow passes across Admin Grant, Lobby, Workspace, Flow, 
   await expect(page.locator("body")).toContainText("Browser Code Playground");
   await page.getByRole("button", { name: /Free AI Bug & Speed Check/i }).click();
   await expect(page.locator("body")).toContainText(/AI Tutor \(Free\)|Guided Feedback/i);
-  await page.getByLabel("Pick Language").selectOption("java");
+  await page.getByRole("button", { name: /^Java 17$/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 
   // Qualifier Test: first-time Tour auto-opens, Minimal Mock Dropdown (1..10), weekly auto-drop, live timer, submit scorecard & explanation review
@@ -1050,8 +1050,8 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page).toHaveURL(/\/pricing\?upgrade=pro/);
 
   await page.goto("/playground");
-  await expect(page.getByLabel("Pick Language")).toBeVisible();
-  await page.getByLabel("Pick Language").selectOption("js");
+  await expect(page.getByRole("group", { name: /Pick Language/i })).toBeVisible();
+  await page.getByRole("button", { name: /^JavaScript \/ TypeScript$/i }).click();
   await page.getByRole("button", { name: /Simple Calculator/i }).click();
   await page.getByRole("button", { name: /^Run Code$/i }).click();
   await expect(page.locator("body")).toContainText("Sum =");

@@ -68,7 +68,9 @@ import {
 } from "../../domain/spaced-repetition";
 import type { InterviewBankAttempt, SpacedRepetitionItem } from "../../domain/types";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
+import { LanguageIconBar, type LangIconId } from "../roleloop/LanguageIconBar";
 import { SyntaxCodeBlock } from "../roleloop/SyntaxCodeBlock";
+import { SkillAssessmentsView } from "./SkillAssessmentsView";
 import {
   CHALLENGES_WALKTHROUGH_STEPS,
   LobbyTourButton,
@@ -146,6 +148,7 @@ export function CodingArena({
   onUpdateWrongQueue,
 }: CodingArenaProps) {
   const [lang, setLang] = useState<InterviewBankLang>("python");
+  const [arenaMode, setArenaMode] = useState<"problems" | "assessments">("problems");
   const freeIds = useMemo(() => buildFreeChallengeIdSet(questions), [questions]);
   const ladderMap = useMemo(() => buildPlacementLadder75(questions), [questions]);
   const ladderStats = useMemo(
@@ -640,68 +643,108 @@ export function CodingArena({
     const langStats = stats.byLang[lang];
     return (
     <div className="space-y-4 pb-16 lg:pb-4">
-      <Card className="p-4 sm:p-5">
+      <Card className="p-3.5 sm:p-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="surface">Coding Arena</Mark>
-              <span className="inline-flex items-center rounded border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
+              <Mark color="surface">Coding Arena &amp; Assessments</Mark>
+              <span className="inline-flex items-center rounded-full border border-[#12804a]/40 bg-[#12804a]/10 px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#12804a] dark:text-[#6ee7b7]">
                 {stats.independentSolves + stats.guidedPracticeSolves} / {stats.totalQuestions} Solved
               </span>
             </div>
-            <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-              <Code2 className="h-5 w-5 shrink-0" />
-              Basic to Pro Coding Challenges
+            <h1 className="headline text-lg sm:text-xl flex items-center gap-2">
+              <Code2 className="h-5 w-5 text-[var(--accent)] shrink-0" />
+              {arenaMode === "assessments" ? "Skill Assessments" : "All Problems & Skill Assessments"}
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--ink-2)]">
-              120 real-time problems per language (Python, Java, SQL) with step-by-step explanations and test cases.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div
+              role="tablist"
+              aria-label="Coding Arena view mode"
+              className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={arenaMode === "problems"}
+                onClick={() => setArenaMode("problems")}
+                className={`h-8 px-3 rounded-[7px] text-xs font-extrabold transition-colors cursor-pointer ${
+                  arenaMode === "problems"
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                }`}
+              >
+                All Problems
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={arenaMode === "assessments"}
+                onClick={() => setArenaMode("assessments")}
+                className={`h-8 px-3 rounded-[7px] text-xs font-extrabold transition-colors cursor-pointer ${
+                  arenaMode === "assessments"
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                }`}
+              >
+                Skill Assessments (8)
+              </button>
+            </div>
             <LobbyTourButton
               onClick={() => setChTourOpen(true)}
               ariaLabel="Start Coding Arena Walkthrough"
             />
             {planLoaded && !proUnlocked && (
-              <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0">
-                <Sparkles className="h-4 w-4" />
-                Unlock All {stats.totalQuestions} · ₹199/mo
+              <Link href="/pricing?upgrade=pro" className="btn btn-primary press shrink-0 !h-9 text-xs">
+                <Sparkles className="h-3.5 w-3.5" />
+                Unlock All · ₹199/mo
               </Link>
             )}
           </div>
         </div>
       </Card>
 
-      {/* Sticky Interactive Controls: Language Tabs + Search + Pattern Dropdown + Difficulty Progression */}
+      {arenaMode === "assessments" ? (
+        <SkillAssessmentsView
+          solvedCountByLang={{
+            python: stats.byLang.python.independent + stats.byLang.python.guided,
+            java: stats.byLang.java.independent + stats.byLang.java.guided,
+            sql: stats.byLang.sql.independent + stats.byLang.sql.guided,
+          }}
+          onStartAssessment={(spec) => {
+            setLang(spec.targetLang);
+            setDifficultyFilter(spec.targetDifficulty);
+            setSearchQuery(spec.targetSearchKeyword ?? "");
+            setArenaMode("problems");
+          }}
+        />
+      ) : (
+        <>
+      {/* Sticky Interactive Controls: Language Icons + Search + Pattern Dropdown + Difficulty Progression */}
       <Card
         data-tour="ch-sticky-controls"
         className="sticky top-[56px] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
       >
-        <div
-          data-tour="ch-langs"
-          className="grid grid-cols-3 sm:inline-flex gap-1.5 sm:gap-2 w-full sm:w-auto"
-        >
-          {LANG_TABS.map((t) => {
-            const s = stats.byLang[t.id];
-            const isActive = lang === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setLang(t.id);
-                  setDifficultyFilter("Easy");
-                }}
-                className={`h-9 px-1.5 sm:px-3.5 rounded-[var(--r)] border-2 border-[var(--ink)] text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer text-center whitespace-nowrap ${
-                  isActive
-                    ? "bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
-                    : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-                }`}
-              >
-                {t.label} ({s.independent + s.guided}/{s.total})
-              </button>
-            );
-          })}
+        <div data-tour="ch-langs">
+          <LanguageIconBar
+            ariaLabel="Select coding language"
+            activeId={lang}
+            onSelect={(nextLang: LangIconId) => {
+              if (nextLang === "python" || nextLang === "java" || nextLang === "sql") {
+                setLang(nextLang);
+                setDifficultyFilter("Easy");
+              }
+            }}
+            options={LANG_TABS.map((t) => {
+              const s = stats.byLang[t.id];
+              return {
+                id: t.id,
+                label: `${t.label} (${s.independent + s.guided}/${s.total})`,
+                shortLabel: t.label,
+                countLabel: `${s.independent + s.guided}/${s.total}`,
+              };
+            })}
+          />
         </div>
 
         <div
@@ -1076,6 +1119,8 @@ export function CodingArena({
             )}
           </div>
         </div>
+        </>
+      )}
         <LobbyWalkthrough
           open={chTourOpen}
           steps={CHALLENGES_WALKTHROUGH_STEPS}

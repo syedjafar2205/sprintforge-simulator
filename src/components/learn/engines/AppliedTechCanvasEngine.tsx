@@ -2,10 +2,15 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Box,
   CheckCircle2,
   Cpu,
+  Layers,
+  ListOrdered,
   Maximize2,
   Minimize2,
+  RotateCcw,
+  Sparkles,
   Terminal,
 } from "lucide-react";
 import type { AppliedVisualLesson } from "../../../domain/visual-syllabus/types";
@@ -50,8 +55,13 @@ const DOMAIN_BADGES: Record<AppliedVisualLesson["domainKind"], { label: string; 
   devops: { label: "Deploy & Server Pipeline", color: "acid" },
   tools: { label: "Engineering Team Flow", color: "yellow" },
   ml: { label: "Machine Learning Flow", color: "pink" },
-  llm: { label: "AI & Smart Search Flow", color: "cyan" },
+  llm: { label: "AI & Agentic Architecture", color: "cyan" },
   core_cs: { label: "Core CS · OS / DBMS / CN / OOPs", color: "lavender" },
+  data_eng: { label: "Data Engineering & Lakehouse", color: "mint" },
+  cloud: { label: "Cloud Architecture & Infra", color: "blue" },
+  cybersec: { label: "Cybersecurity & Zero Trust", color: "coral" },
+  aiops: { label: "AIOps & MLOps Pipeline", color: "yellow" },
+  stories: { label: "RoleLoop Visual Story", color: "lavender" },
 };
 
 function findMatchedLinesForStage(
@@ -103,6 +113,8 @@ export function AppliedTechCanvasEngine({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [hoveredCodeLine, setHoveredCodeLine] = useState<number | null>(null);
+  const [diagramStyle, setDiagramStyle] = useState<"flat" | "isometric">("flat");
+  const [rightTab, setRightTab] = useState<"explain" | "scenes">("explain");
   const clearHoverTimerRef = useRef<number | null>(null);
 
   const scheduleHoverItem = useCallback((nextId: string | null) => {
@@ -138,6 +150,31 @@ export function AppliedTechCanvasEngine({
     setHoveredItemId(null);
     setHoveredCodeLine(null);
   }, [lesson.id, clamped]);
+
+  // Keyboard shortcuts (Left/Right arrows to step scenes cleanly when not typing in an input)
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "ArrowRight" && clamped < total - 1) {
+        e.preventDefault();
+        onStepChange(clamped + 1);
+      } else if (e.key === "ArrowLeft" && clamped > 0) {
+        e.preventDefault();
+        onStepChange(clamped - 1);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [clamped, total, onStepChange]);
 
   if (!cur) return null;
 
@@ -209,11 +246,53 @@ export function AppliedTechCanvasEngine({
               </div>
 
               <div className="flex flex-wrap items-center gap-1">
+                <div
+                  role="group"
+                  aria-label="Diagram view style"
+                  className="inline-flex items-center rounded-md border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 text-[10px] font-extrabold"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setDiagramStyle("flat")}
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                      diagramStyle === "flat"
+                        ? "bg-[var(--accent)] text-white"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <Layers className="h-2.5 w-2.5" />
+                    Flat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDiagramStyle("isometric")}
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                      diagramStyle === "isometric"
+                        ? "bg-[var(--accent)] text-white"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <Box className="h-2.5 w-2.5" />
+                    3D
+                  </button>
+                </div>
                 <StagePlaybackButton
                   playing={autoplay && !paused}
                   playCompleted={playCompleted}
                   onPlayAction={onToggleAutoplay}
                 />
+                {clamped > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => onStepChange(0)}
+                    aria-label="Restart lesson steps"
+                    title="Restart from Scene 1"
+                    className="!h-7 !px-2 !text-[11px]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"
@@ -246,9 +325,15 @@ export function AppliedTechCanvasEngine({
                 </div>
               )}
 
-              {/* Scrollable Horizontal 3D Node Track */}
+              {/* Scrollable Horizontal 3D/Flat Node Track */}
               <div className="w-full overflow-x-auto pt-5 pb-4 px-1">
-                <div className="flex items-center justify-start lg:justify-center min-w-max mx-auto px-1">
+                <div
+                  className={`flex items-center justify-start lg:justify-center min-w-max mx-auto px-1 transition-transform duration-300 ${
+                    diagramStyle === "isometric"
+                      ? "py-3 [transform:perspective(1100px)_rotateX(16deg)_rotateY(-8deg)]"
+                      : ""
+                  }`}
+                >
                   {stages.map((st, idx) => {
                     const itemId = `stage-${st.id}-${idx}`;
                     const isSelected =
@@ -356,6 +441,43 @@ export function AppliedTechCanvasEngine({
                 </div>
               </div>
 
+              {/* Optional Attention / Signal Weight Heatmap Card (Multimodal VQA, RAG, Transformers) */}
+              {cur.attentionBars && cur.attentionBars.length > 0 && (
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)]/95 p-3 space-y-2 shadow-[var(--sh-sm)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--accent)] flex items-center gap-1">
+                      <Sparkles className="h-3 w-3" />
+                      Live Attention / Signal Weights
+                    </span>
+                    <span className="font-mono text-[10px] text-[var(--ink-3)]">
+                      Illustrative focus distribution
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {cur.attentionBars.map((bar) => (
+                      <div key={bar.label} className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-bold">
+                          <span className={bar.highlight ? "text-[var(--ink)] font-extrabold" : "text-[var(--ink-2)]"}>
+                            {bar.label}
+                          </span>
+                          <span className="font-mono tabular-nums text-[var(--ink)]">
+                            {bar.weight}%
+                          </span>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-[var(--paper-2)] overflow-hidden border border-[var(--line-soft)]">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              bar.highlight ? "bg-[var(--accent)]" : "bg-[var(--ink-3)]/50"
+                            }`}
+                            style={{ width: `${Math.max(2, Math.min(100, bar.weight))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Compact State Legend */}
               <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] font-bold text-[var(--ink-2)] pt-1">
                 <span className="inline-flex items-center gap-1.5">
@@ -439,13 +561,40 @@ export function AppliedTechCanvasEngine({
           />
         </div>
 
-        {/* Right 5 Columns: Step Narrative + Line-Highlighted Code Card */}
+        {/* Right 5 Columns: Explain / Scenes Panel + Line-Highlighted Code Card */}
         <div className="lg:col-span-5 min-w-0 space-y-3">
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Mark color={tagColor} className="!text-[10px]">
-                Step {clamped + 1} of {total} · {getFriendlyStepTag(cur.tag)}
-              </Mark>
+              <div className="flex items-center gap-1.5">
+                <Mark color={tagColor} className="!text-[10px]">
+                  Scene {clamped + 1}/{total} · {getFriendlyStepTag(cur.tag)}
+                </Mark>
+                <div className="inline-flex items-center rounded-md border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[10.5px] font-extrabold">
+                  <button
+                    type="button"
+                    onClick={() => setRightTab("explain")}
+                    className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                      rightTab === "explain"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    Explain
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRightTab("scenes")}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                      rightTab === "scenes"
+                        ? "bg-[var(--accent)] text-white shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <ListOrdered className="h-3 w-3" />
+                    Scenes ({total})
+                  </button>
+                </div>
+              </div>
               <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
@@ -464,7 +613,7 @@ export function AppliedTechCanvasEngine({
                     onClick={onNextLesson}
                     className="max-w-[200px] truncate"
                   >
-                    Next: {nextLessonTitle ?? "Next Lesson"} &rarr;
+                    Next: {nextLessonTitle ?? "Topic Quiz"} &rarr;
                   </Button>
                 ) : (
                   <Button
@@ -480,27 +629,91 @@ export function AppliedTechCanvasEngine({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <h3 className="headline text-base sm:text-lg text-[var(--ink)]">
-                {cur.title}
-              </h3>
-              <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--ink-2)]">
-                {cur.explanation}
-              </p>
-            </div>
-
-            <BeginnerExplainCard
-              lessonTitle={lesson.title}
-              searchSource={`${cur.title} ${cur.explanation} ${cur.notice ?? ""}`}
-            />
-
-            {cur.notice && (
-              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] text-[var(--ink)] px-3 py-2 text-xs font-bold leading-snug">
-                <span className="font-black uppercase tracking-wide text-[10px] text-[var(--accent)] mr-1.5">
-                  Notice:
-                </span>
-                {cur.notice}
+            {rightTab === "scenes" ? (
+              <div className="space-y-1.5 max-h-[280px] overflow-y-auto pr-1">
+                {lesson.steps.map((s, idx) => {
+                  const isCurrent = idx === clamped;
+                  const isVisited = idx < clamped;
+                  return (
+                    <button
+                      key={`${s.title}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        onStepChange(idx);
+                        setRightTab("explain");
+                      }}
+                      className={`w-full text-left rounded-[var(--r-sm)] border px-3 py-2 flex items-start justify-between gap-2 transition-colors cursor-pointer ${
+                        isCurrent
+                          ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]"
+                          : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)] text-[var(--ink-2)]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                          {idx + 1}. {s.title}
+                        </p>
+                        <p className="text-[11px] text-[var(--ink-3)] truncate">
+                          {s.activePacketLabel}
+                        </p>
+                      </div>
+                      <span className="font-mono text-[9.5px] font-black uppercase px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--line-mid)] shrink-0">
+                        {isVisited ? "✓ " : ""}
+                        {s.tag}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <h3 className="headline text-base sm:text-lg text-[var(--ink)]">
+                    {cur.title}
+                  </h3>
+                  <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--ink-2)]">
+                    {cur.explanation}
+                  </p>
+                </div>
+
+                {cur.keyIdea && (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--ink)] leading-snug">
+                    <span className="font-mono font-black uppercase tracking-wider text-[10px] text-[var(--accent)] mr-1.5">
+                      Key Idea:
+                    </span>
+                    <span className="font-semibold">{cur.keyIdea}</span>
+                  </div>
+                )}
+
+                {cur.whatChanged && cur.whatChanged.length > 0 && (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 space-y-1">
+                    <p className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                      What Changed in This Scene
+                    </p>
+                    <ul className="space-y-0.5 text-[11.5px] text-[var(--ink-2)]">
+                      {cur.whatChanged.map((delta) => (
+                        <li key={delta} className="flex items-start gap-1.5">
+                          <span className="text-[var(--accent)] font-black">+</span>
+                          <span>{delta}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <BeginnerExplainCard
+                  lessonTitle={lesson.title}
+                  searchSource={`${cur.title} ${cur.explanation} ${cur.notice ?? ""}`}
+                />
+
+                {cur.notice && (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] text-[var(--ink)] px-3 py-2 text-xs font-bold leading-snug">
+                    <span className="font-black uppercase tracking-wide text-[10px] text-[var(--accent)] mr-1.5">
+                      Engineering Tip:
+                    </span>
+                    {cur.notice}
+                  </div>
+                )}
+              </>
             )}
           </div>
 

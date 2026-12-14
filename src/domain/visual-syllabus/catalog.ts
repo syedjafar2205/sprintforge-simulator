@@ -150,6 +150,39 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     moduleCount: 4,
     lessonCount: 16,
   },
+  {
+    id: "data_eng",
+    name: "Data Engineering & Lakehouse",
+    pillLabel: "Data Eng (12)",
+    level: "Intermediate",
+    tagline:
+      "Medallion lakehouses, Delta/Iceberg, Spark shuffles, Airflow DAGs, dbt contracts, Flink & CDC",
+    color: "mint",
+    moduleCount: 3,
+    lessonCount: 12,
+  },
+  {
+    id: "cloud",
+    name: "Cloud Architecture & FinOps",
+    pillLabel: "Cloud (12)",
+    level: "Intermediate",
+    tagline:
+      "Compute, Kubernetes, VPC networking, storage tiers, CDN edge, IAM least privilege & multi-region DR",
+    color: "cyan",
+    moduleCount: 3,
+    lessonCount: 12,
+  },
+  {
+    id: "cybersec",
+    name: "Cybersecurity, Zero Trust & SOC",
+    pillLabel: "CyberSec (12)",
+    level: "Intermediate",
+    tagline:
+      "Cryptography, TLS/PKI, Zero Trust, SSO/OIDC, JIT access, WAF/DDoS, SIEM/SOAR & SOC 2",
+    color: "pink",
+    moduleCount: 3,
+    lessonCount: 12,
+  },
 ];
 
 export const TOTAL_VISUAL_LESSONS = VISUAL_TRACK_CATALOG.reduce(
@@ -189,8 +222,7 @@ export function resolveLegacyTrackAndModule(
   } else if (
     rawTrack === "qa_security" ||
     rawTrack === "qa" ||
-    rawTrack === "testing" ||
-    rawTrack === "security"
+    rawTrack === "testing"
   ) {
     trackId = "qa_security";
   } else if (
@@ -201,6 +233,26 @@ export function resolveLegacyTrackAndModule(
     rawTrack === "oops"
   ) {
     trackId = "core_cs";
+  } else if (
+    rawTrack === "data_eng" ||
+    rawTrack === "data" ||
+    rawTrack === "data-eng" ||
+    rawTrack === "spark"
+  ) {
+    trackId = "data_eng";
+  } else if (
+    rawTrack === "cloud" ||
+    rawTrack === "aws" ||
+    rawTrack === "azure"
+  ) {
+    trackId = "cloud";
+  } else if (
+    rawTrack === "cybersec" ||
+    rawTrack === "cyber" ||
+    rawTrack === "security" ||
+    rawTrack === "zero-trust"
+  ) {
+    trackId = "cybersec";
   } else if (
     rawTrack === "sql" ||
     rawTrack === "sysdesign" ||
@@ -306,6 +358,18 @@ export async function loadVisualTrack(
     case "core_cs": {
       const m = await import("./applied-core-cs");
       return m.CORE_CS_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "data_eng": {
+      const m = await import("./tracks/data-eng");
+      return m.DATA_ENG_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "cloud": {
+      const m = await import("./tracks/cloud");
+      return m.CLOUD_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "cybersec": {
+      const m = await import("./tracks/cybersec");
+      return m.CYBERSEC_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
     }
   }
 }

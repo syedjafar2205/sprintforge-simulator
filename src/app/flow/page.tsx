@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { GitBranch, Layers, Users } from "lucide-react";
+import { Bot, CheckCircle2, GitBranch, Layers, ShieldCheck, Users } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { FlowBlueprintDiagram } from "../../components/flow/FlowBlueprintDiagram";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
@@ -33,7 +33,8 @@ export default function SprintDeliveryFlowPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [stageFilter, setStageFilter] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedRoleId, setSelectedRoleId] = useState<RoleId | null>(null);
-  const [viewMode, setViewMode] = useState<"plan" | "design" | "roles">("plan");
+  const [viewMode, setViewMode] = useState<"plan" | "design" | "roles" | "sdlc_adlc">("plan");
+  const [lifecyclePhaseIdx, setLifecyclePhaseIdx] = useState<number>(0);
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
   const didSyncInitialStageRef = useRef(false);
 
@@ -43,7 +44,7 @@ export default function SprintDeliveryFlowPage() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const v = sp.get("view");
-      if (v === "roles" || v === "design") {
+      if (v === "roles" || v === "design" || v === "sdlc_adlc") {
         setViewMode(v);
       }
     } catch {
@@ -181,6 +182,7 @@ export default function SprintDeliveryFlowPage() {
                 { id: "plan", label: "Plan", icon: GitBranch },
                 { id: "design", label: "Design", icon: Layers },
                 { id: "roles", label: "Roles", icon: Users },
+                { id: "sdlc_adlc", label: "SDLC vs ADLC", icon: Bot },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -359,6 +361,124 @@ export default function SprintDeliveryFlowPage() {
             </div>
           </Card>
         )}
+
+        {viewMode === "sdlc_adlc" && (() => {
+          const phases = [
+            {
+              step: "Phase 1 · Scoping",
+              sdlcTitle: "Requirements & PRD Spec",
+              sdlcDetail: "Define exact deterministic rules, API contracts, edge-case inputs, and binary acceptance criteria.",
+              sdlcArtifact: "PRD + Jira Ticket + OpenAPI Contract",
+              adlcTitle: "Autonomy Scoping & Risk Tier",
+              adlcDetail: "Decide what the agent can do autonomously vs. what requires Human-in-the-Loop approval (read vs. write vs. money transfer).",
+              adlcArtifact: "Autonomy Boundary Matrix + Action Policy",
+            },
+            {
+              step: "Phase 2 · Architecture",
+              sdlcTitle: "System & Database Schema Design",
+              sdlcDetail: "Choose monolith vs microservices, SQL/NoSQL tables, caching layers, and deterministic state transitions.",
+              sdlcArtifact: "ERD + Sequence Diagram + RFC",
+              adlcTitle: "Cognitive Architecture & Tool Orchestration",
+              adlcDetail: "Design single-agent loop vs. supervisor/worker delegation, MCP tool interfaces, and fallback routing.",
+              adlcArtifact: "Agent Graph + MCP Tool Schemas",
+            },
+            {
+              step: "Phase 3 · Build",
+              sdlcTitle: "Implementation & Code Review",
+              sdlcDetail: "Write typed application code, handle errors cleanly, and merge via PR review with static linting.",
+              sdlcArtifact: "Typed Source Code + Approved PR",
+              adlcTitle: "Context, Prompts & Memory Engineering",
+              adlcDetail: "Craft structured system instructions, hybrid RAG chunking, short-term scratchpad, and compacted long-term memory.",
+              adlcArtifact: "Versioned Prompt Spec + RAG Pipeline",
+            },
+            {
+              step: "Phase 4 · Quality",
+              sdlcTitle: "Deterministic Unit & Integration Tests",
+              sdlcDetail: "Same input always produces the exact same output (100% pass/fail CI gate before release).",
+              sdlcArtifact: "Vitest / JUnit / Playwright 100% Pass",
+              adlcTitle: "Probabilistic Evals, Red Teaming & Guardrails",
+              adlcDetail: "Run Golden Dataset evals (RAG Triad, LLM-as-a-Judge, trajectory checks) and prompt-injection red-team gates.",
+              adlcArtifact: "Eval Score >= 90% + Zero Policy Breaches",
+            },
+            {
+              step: "Phase 5 · Operations",
+              sdlcTitle: "CI/CD Deploy & Uptime Monitoring",
+              sdlcDetail: "Blue-Green/Canary rollouts tracking latency, error rate (5xx), CPU, and rollback triggers.",
+              sdlcArtifact: "Metrics + Logs + Traces + On-Call Runbook",
+              adlcTitle: "AgentOps, Drift Detection & Feedback Loop",
+              adlcDetail: "Monitor token cost, hallucination drift, tool-call loops, and feed failed real traces back into golden eval sets.",
+              adlcArtifact: "Trace Replay + Cost Guardrail + Continuous Evals",
+            },
+          ];
+          const curPhase = phases[lifecyclePhaseIdx] ?? phases[0];
+          return (
+            <Card className="p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="headline text-lg sm:text-xl text-[var(--ink)]">
+                    SDLC vs ADLC — Deterministic Software vs. Autonomous AI Agents
+                  </h2>
+                  <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                    Click any of the 5 lifecycle phases below to compare how real engineering teams ship traditional software vs. production AI agents.
+                  </p>
+                </div>
+                <Mark color="blue" className="!text-[10px]">
+                  <ShieldCheck className="h-3 w-3" />
+                  Production Lifecycle Blueprint
+                </Mark>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                {phases.map((p, idx) => (
+                  <button
+                    key={p.step}
+                    type="button"
+                    onClick={() => setLifecyclePhaseIdx(idx)}
+                    className={`rounded-[var(--r-sm)] border px-2.5 py-2 text-left text-xs font-extrabold transition-colors cursor-pointer ${
+                      lifecyclePhaseIdx === idx
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm"
+                        : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    {p.step}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                      Traditional SDLC · Deterministic
+                    </span>
+                    <Mark color="surface" className="!text-[10px]">Exact Output</Mark>
+                  </div>
+                  <h3 className="headline text-base text-[var(--ink)]">{curPhase.sdlcTitle}</h3>
+                  <p className="text-xs text-[var(--ink-2)] leading-relaxed">{curPhase.sdlcDetail}</p>
+                  <div className="pt-1 flex items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink)]">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#12804a] shrink-0" />
+                    <span>Artifact: {curPhase.sdlcArtifact}</span>
+                  </div>
+                </div>
+
+                <div className="rounded-[var(--r)] border-2 border-[var(--accent)] bg-[var(--accent-soft)] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">
+                      Agentic ADLC · Probabilistic + Governed
+                    </span>
+                    <Mark color="blue" className="!text-[10px]">Eval-Driven</Mark>
+                  </div>
+                  <h3 className="headline text-base text-[var(--ink)]">{curPhase.adlcTitle}</h3>
+                  <p className="text-xs text-[var(--ink-2)] leading-relaxed">{curPhase.adlcDetail}</p>
+                  <div className="pt-1 flex items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink)]">
+                    <Bot className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                    <span>Artifact: {curPhase.adlcArtifact}</span>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        })()}
       </div>
     </AppShell>
   );

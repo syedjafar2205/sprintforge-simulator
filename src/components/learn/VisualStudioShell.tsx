@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Cloud,
   Code2,
   Coffee,
   Container,
@@ -23,6 +24,7 @@ import {
   Play,
   Search,
   Server,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -81,6 +83,9 @@ const TRACK_SHORT_LABELS: Record<VisualTrackId, string> = {
   ml: "ML",
   llm: "LLMs",
   core_cs: "Core CS",
+  data_eng: "Data Eng",
+  cloud: "Cloud",
+  cybersec: "CyberSec",
 };
 
 const TRACK_ICONS: Record<VisualTrackId, React.ComponentType<{ className?: string }>> = {
@@ -97,6 +102,9 @@ const TRACK_ICONS: Record<VisualTrackId, React.ComponentType<{ className?: strin
   ml: Brain,
   llm: Sparkles,
   core_cs: Cpu,
+  data_eng: Layers,
+  cloud: Cloud,
+  cybersec: ShieldAlert,
 };
 
 function buildJavaConsoleStarter(snippet: string, title?: string): string {

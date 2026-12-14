@@ -3,23 +3,31 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
+  BookOpen,
   Bot,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Cpu,
   FlaskConical,
+  Layers,
   Lock,
+  Network,
   Sparkles,
 } from "lucide-react";
+import { AI_ACADEMY_FREE_LESSON_IDS } from "../../domain/ai-academy-curriculum";
 import {
-  AI_ACADEMY_FREE_LESSON_IDS,
-  AI_ACADEMY_LESSONS,
-  AI_ACADEMY_MODULES,
-} from "../../domain/ai-academy-curriculum";
+  AI_ATLAS_CATEGORIES,
+  AI_STORIES_FREE_LESSON_ID,
+  ALL_AI_ACADEMY_LESSONS,
+  type AiAtlasCategoryId,
+} from "../../domain/ai-atlas-tracks";
 import { AI_LIVE_LAB_SPECS } from "../../domain/ai-live-labs";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 import { LiveSandboxDrawer, type SandboxLang } from "../learn/LiveSandboxDrawer";
+import { TopicMasteryQuiz } from "../learn/TopicMasteryQuiz";
 import { AppliedTechCanvasEngine } from "../learn/engines/AppliedTechCanvasEngine";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
@@ -40,6 +48,17 @@ export interface AiAcademyViewProps {
 
 type AcademyTab = "lessons" | "labs" | "projects";
 
+const CATEGORY_ICONS: Record<
+  AiAtlasCategoryId,
+  React.ComponentType<{ className?: string }>
+> = {
+  basics: Sparkles,
+  agents_mcp: Network,
+  advanced_multimodal: Layers,
+  aiops_mlops: Activity,
+  stories: BookOpen,
+};
+
 export function AiAcademyView({
   proUnlocked,
   planLoaded = true,
@@ -51,9 +70,11 @@ export function AiAcademyView({
     "ai_academy",
     planLoaded
   );
+  const [categoryId, setCategoryId] = useState<AiAtlasCategoryId>("basics");
   const [moduleIdx, setModuleIdx] = useState(0);
   const [lessonIdx, setLessonIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
+  const [lessonPageMode, setLessonPageMode] = useState<"lesson" | "quiz">("lesson");
   const [autoplay, setAutoplay] = useState(false);
   const [paused, setPaused] = useState(false);
   const [playCompleted, setPlayCompleted] = useState(false);
@@ -67,19 +88,49 @@ export function AiAcademyView({
 
   const postedDoneRef = useRef<Set<string>>(new Set());
 
-  const activeModule = AI_ACADEMY_MODULES[moduleIdx] ?? AI_ACADEMY_MODULES[0];
+  const activeCategoryIdx = Math.max(
+    0,
+    AI_ATLAS_CATEGORIES.findIndex((c) => c.id === categoryId)
+  );
+  const activeCategory =
+    AI_ATLAS_CATEGORIES[activeCategoryIdx] ?? AI_ATLAS_CATEGORIES[0];
+  const activeModules = activeCategory.modules;
+  const activeModule = activeModules[moduleIdx] ?? activeModules[0];
   const activeLesson = activeModule.lessons[lessonIdx] ?? activeModule.lessons[0];
   const totalSteps = activeLesson.steps.length;
   const clampedStepIdx = Math.max(0, Math.min(stepIdx, Math.max(0, totalSteps - 1)));
 
-  const isLessonFree = AI_ACADEMY_FREE_LESSON_IDS.has(activeLesson.id);
+  const isFreeAiLesson = useCallback(
+    (lessonId: string) =>
+      AI_ACADEMY_FREE_LESSON_IDS.has(lessonId) ||
+      lessonId === AI_STORIES_FREE_LESSON_ID,
+    []
+  );
+
+  const isLessonFree = isFreeAiLesson(activeLesson.id);
   const effectivePro = !planLoaded || proUnlocked;
   const lessonLocked = !effectivePro && !isLessonFree;
 
   const masteredSet = useMemo(() => new Set(masteredTopicIds), [masteredTopicIds]);
   const masteredAiCount = useMemo(
-    () => AI_ACADEMY_LESSONS.filter((l) => masteredSet.has(l.id)).length,
+    () => ALL_AI_ACADEMY_LESSONS.filter((l) => masteredSet.has(l.id)).length,
     [masteredSet]
+  );
+
+  // Reset to Lesson view whenever user switches category or lesson
+  useEffect(() => {
+    setLessonPageMode("lesson");
+  }, [categoryId, activeLesson.id]);
+
+  const handleMarkLessonMastered = useCallback(
+    (lessonId: string) => {
+      if (masteredSet.has(lessonId) || postedDoneRef.current.has(lessonId)) {
+        return;
+      }
+      postedDoneRef.current.add(lessonId);
+      onSaveMasteredTopicIds(Array.from(new Set([...masteredTopicIds, lessonId])));
+    },
+    [masteredSet, masteredTopicIds, onSaveMasteredTopicIds]
   );
 
   const aiProjects = useMemo(
@@ -96,28 +147,9 @@ export function AiAcademyView({
     []
   );
 
-  // Sync mastered completion when reaching final step of an unlocked lesson
-  useEffect(() => {
-    if (lessonLocked) return;
-    if (totalSteps <= 0 || clampedStepIdx !== totalSteps - 1) return;
-    if (masteredSet.has(activeLesson.id) || postedDoneRef.current.has(activeLesson.id)) {
-      return;
-    }
-    postedDoneRef.current.add(activeLesson.id);
-    onSaveMasteredTopicIds(Array.from(new Set([...masteredTopicIds, activeLesson.id])));
-  }, [
-    lessonLocked,
-    totalSteps,
-    clampedStepIdx,
-    activeLesson.id,
-    masteredSet,
-    masteredTopicIds,
-    onSaveMasteredTopicIds,
-  ]);
-
   // Autoplay progression timer (matches VisualStudioShell)
   useEffect(() => {
-    if (!autoplay || paused || lessonLocked) return;
+    if (!autoplay || paused || lessonLocked || lessonPageMode === "quiz") return;
     if (totalSteps <= 1) {
       const t = window.setTimeout(() => {
         setAutoplay(false);
@@ -136,12 +168,24 @@ export function AiAcademyView({
       });
     }, 1800);
     return () => window.clearInterval(timer);
-  }, [autoplay, paused, lessonLocked, totalSteps]);
+  }, [autoplay, paused, lessonLocked, lessonPageMode, totalSteps]);
+
+  const handleSelectCategory = useCallback((nextCatId: AiAtlasCategoryId) => {
+    setCategoryId(nextCatId);
+    setModuleIdx(0);
+    setLessonIdx(0);
+    setStepIdx(0);
+    setLessonPageMode("lesson");
+    setAutoplay(false);
+    setPaused(false);
+    setPlayCompleted(false);
+  }, []);
 
   const handleSelectModule = useCallback((nextModIdx: number) => {
     setModuleIdx(nextModIdx);
     setLessonIdx(0);
     setStepIdx(0);
+    setLessonPageMode("lesson");
     setAutoplay(false);
     setPaused(false);
     setPlayCompleted(false);
@@ -150,6 +194,7 @@ export function AiAcademyView({
   const handleSelectLesson = useCallback((nextLesIdx: number) => {
     setLessonIdx(nextLesIdx);
     setStepIdx(0);
+    setLessonPageMode("lesson");
     setAutoplay(false);
     setPaused(false);
     setPlayCompleted(false);
@@ -160,20 +205,36 @@ export function AiAcademyView({
       handleSelectLesson(lessonIdx + 1);
       return;
     }
-    if (moduleIdx + 1 < AI_ACADEMY_MODULES.length) {
+    if (moduleIdx + 1 < activeModules.length) {
       handleSelectModule(moduleIdx + 1);
+      return;
     }
-  }, [lessonIdx, activeModule.lessons.length, moduleIdx, handleSelectLesson, handleSelectModule]);
+    if (activeCategoryIdx + 1 < AI_ATLAS_CATEGORIES.length) {
+      handleSelectCategory(AI_ATLAS_CATEGORIES[activeCategoryIdx + 1].id);
+    }
+  }, [
+    lessonIdx,
+    activeModule.lessons.length,
+    moduleIdx,
+    activeModules.length,
+    activeCategoryIdx,
+    handleSelectLesson,
+    handleSelectModule,
+    handleSelectCategory,
+  ]);
 
   const nextLessonTitle = useMemo(() => {
     if (lessonIdx + 1 < activeModule.lessons.length) {
       return activeModule.lessons[lessonIdx + 1].title;
     }
-    if (moduleIdx + 1 < AI_ACADEMY_MODULES.length) {
-      return AI_ACADEMY_MODULES[moduleIdx + 1].lessons[0]?.title;
+    if (moduleIdx + 1 < activeModules.length) {
+      return activeModules[moduleIdx + 1].lessons[0]?.title;
+    }
+    if (activeCategoryIdx + 1 < AI_ATLAS_CATEGORIES.length) {
+      return AI_ATLAS_CATEGORIES[activeCategoryIdx + 1].modules[0]?.lessons[0]?.title;
     }
     return undefined;
-  }, [lessonIdx, activeModule.lessons, moduleIdx]);
+  }, [lessonIdx, activeModule.lessons, moduleIdx, activeModules, activeCategoryIdx]);
 
   const handleToggleAutoplay = useCallback(() => {
     setPaused(false);
@@ -207,7 +268,7 @@ export function AiAcademyView({
             <span>AI &amp; Agentic AI Academy</span>
           </h1>
           <span className="inline-flex items-center rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0 tabular-nums">
-            {masteredAiCount}/{AI_ACADEMY_LESSONS.length} Done
+            {masteredAiCount}/{ALL_AI_ACADEMY_LESSONS.length} Done
           </span>
         </div>
 
@@ -225,7 +286,7 @@ export function AiAcademyView({
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
               }`}
             >
-              Visual Lessons ({AI_ACADEMY_LESSONS.length})
+              Visual Lessons ({ALL_AI_ACADEMY_LESSONS.length})
             </button>
             <button
               type="button"
@@ -262,114 +323,257 @@ export function AiAcademyView({
         </div>
       </div>
 
-      {/* TAB 1: VISUAL LESSONS (Modules 1-5) */}
+      {/* TAB 1: VISUAL LESSONS (5 Categories: Basics, Agents & MCP, Advanced & Multimodal, AIOps & MLOps, Visual Stories) */}
       {tab === "lessons" && (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
+          {/* Sleek Horizontal AI Category Icon Pill Bar */}
+          <div
+            role="tablist"
+            aria-label="AI Academy Categories"
+            className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
+          >
+            {AI_ATLAS_CATEGORIES.map((cat) => {
+              const Icon = CATEGORY_ICONS[cat.id];
+              const isSelected = cat.id === categoryId;
+              const catLessonCount = cat.modules.reduce(
+                (sum, m) => sum + m.lessons.length,
+                0
+              );
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => handleSelectCategory(cat.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                    isSelected
+                      ? "border-[var(--ink)] bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
+                      : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{cat.shortLabel}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] tabular-nums ${
+                      isSelected
+                        ? "bg-white/20 text-white"
+                        : "bg-[var(--paper-2)] text-[var(--ink-3)]"
+                    }`}
+                  >
+                    {catLessonCount}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <Card
             data-tour="ai-selectors"
-            className="md:sticky md:top-[56px] z-30 p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 bg-[var(--paper-2)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
+            className="md:sticky md:top-[56px] z-30 p-3.5 sm:p-4 space-y-3 bg-[var(--paper-2)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
           >
-            <div>
-              <label
-                htmlFor="ai-module-select"
-                className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
-              >
-                1. Choose AI Level (Module)
-              </label>
-              <select
-                id="ai-module-select"
-                value={moduleIdx}
-                onChange={(e) => handleSelectModule(Number(e.target.value))}
-                className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
-              >
-                {AI_ACADEMY_MODULES.map((mod, idx) => (
-                  <option key={mod.moduleNumber} value={idx}>
-                    {mod.title}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="ai-module-select"
+                  className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
+                >
+                  1. Choose AI Level (Module)
+                </label>
+                <select
+                  id="ai-module-select"
+                  value={moduleIdx}
+                  onChange={(e) => handleSelectModule(Number(e.target.value))}
+                  className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
+                >
+                  {activeModules.map((mod, idx) => (
+                    <option key={`${categoryId}-${mod.moduleNumber}`} value={idx}>
+                      {mod.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ai-lesson-select"
+                  className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
+                >
+                  2. Choose Visual Topic
+                </label>
+                <select
+                  id="ai-lesson-select"
+                  value={lessonIdx}
+                  onChange={(e) => handleSelectLesson(Number(e.target.value))}
+                  className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
+                >
+                  {activeModule.lessons.map((les, idx) => {
+                    const done = masteredSet.has(les.id);
+                    const locked = !effectivePro && !isFreeAiLesson(les.id);
+                    return (
+                      <option key={les.id} value={idx}>
+                        {done ? "✓ " : locked ? "🔒 " : ""}
+                        {les.title}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="ai-lesson-select"
-                className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
-              >
-                2. Choose Visual Topic
-              </label>
-              <select
-                id="ai-lesson-select"
-                value={lessonIdx}
-                onChange={(e) => handleSelectLesson(Number(e.target.value))}
-                className="h-9 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
-              >
-                {activeModule.lessons.map((les, idx) => {
-                  const done = masteredSet.has(les.id);
-                  const locked = !effectivePro && !AI_ACADEMY_FREE_LESSON_IDS.has(les.id);
-                  return (
-                    <option key={les.id} value={idx}>
-                      {done ? "✓ " : locked ? "🔒 " : ""}
-                      {les.title}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+            {!lessonLocked && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line-soft)]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center rounded-md bg-[var(--surface)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0">
+                    {activeCategory.shortLabel} · M{activeModule.moduleNumber}
+                  </span>
+                  <span className="text-xs font-extrabold text-[var(--ink)] truncate">
+                    {activeLesson.title}
+                  </span>
+                  {masteredSet.has(activeLesson.id) && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Done
+                    </span>
+                  )}
+                </div>
+
+                <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 text-[11px] font-bold shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setLessonPageMode("lesson")}
+                    className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      lessonPageMode === "lesson"
+                        ? "bg-[var(--paper-2)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    1. Lesson
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLessonPageMode("quiz")}
+                    className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      lessonPageMode === "quiz"
+                        ? "bg-[var(--accent)] text-white shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    2. Quiz
+                  </button>
+                </div>
+              </div>
+            )}
           </Card>
 
           {lessonLocked ? (
             <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Mark color="surface">RoleLoop Pro</Mark>
-                <Mark color="blue">{activeModule.title}</Mark>
+                <Mark color="blue">{activeCategory.shortLabel} · {activeModule.title}</Mark>
               </div>
               <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
                 {activeLesson.title}
               </h2>
               <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl leading-relaxed">
-                Module 1 (all 4 beginner AI Basics lessons) and AI-101 Hybrid RAG Lab are open on Free Starter. Upgrade to RoleLoop Pro (<strong>₹199/mo</strong>) to unlock Prompt Engineering, RAG, Tool Calling, AI Agents, and Multi-Agent systems.
+                AI Basics Module 1 (4 beginner lessons), Visual Story #1 (The Smart Kitchen), and AI-101 Hybrid RAG Lab are open on Free Starter. Upgrade to RoleLoop Pro (<strong>₹199/mo</strong>) to unlock all {ALL_AI_ACADEMY_LESSONS.length} interactive lessons across Agents &amp; MCP, Advanced AI &amp; Multimodal, AIOps &amp; MLOps, and Visual Stories.
               </p>
               <div className="flex flex-wrap gap-2.5">
                 <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
                   Unlock Full AI &amp; Agentic Track · ₹199/mo →
                 </Link>
-                <Button type="button" onClick={() => handleSelectModule(0)}>
+                <Button type="button" onClick={() => handleSelectCategory("basics")}>
                   Back to Module 1 (Free)
+                </Button>
+                <Button type="button" onClick={() => handleSelectCategory("stories")}>
+                  Try Free Visual Story →
                 </Button>
               </div>
             </Card>
           ) : (
-            <div className="space-y-2" data-tour="ai-stage">
-              {masteredSet.has(activeLesson.id) && (
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)] px-1">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>Lesson Completed · Counted in Verified ATS Score</span>
-                </div>
+            <div className="space-y-3" data-tour="ai-stage">
+              {lessonPageMode === "quiz" ? (
+                <TopicMasteryQuiz
+                  lesson={activeLesson}
+                  trackTitle={activeCategory.title}
+                  alreadyMastered={masteredSet.has(activeLesson.id)}
+                  onPassQuiz={handleMarkLessonMastered}
+                  onBackToLesson={() => setLessonPageMode("lesson")}
+                  nextLessonTitle={nextLessonTitle}
+                  onNextLesson={nextLessonTitle ? handleNextLesson : undefined}
+                />
+              ) : (
+                <>
+                  {masteredSet.has(activeLesson.id) && (
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)] px-1">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>Lesson Mastered · Counted in Verified ATS Score</span>
+                    </div>
+                  )}
+                  <AppliedTechCanvasEngine
+                    lesson={activeLesson}
+                    stepIdx={clampedStepIdx}
+                    onStepChange={(idx) => {
+                      setAutoplay(false);
+                      setPaused(false);
+                      setStepIdx(idx);
+                    }}
+                    autoplay={autoplay}
+                    playCompleted={playCompleted}
+                    onToggleAutoplay={handleToggleAutoplay}
+                    paused={paused}
+                    onTogglePaused={() => setPaused((p) => !p)}
+                    onReplay={handleReplay}
+                    replayNonce={replayNonce}
+                    onOpenRunnableSandbox={(code, lang) => {
+                      setSandboxLang(lang);
+                      setSandboxCode(code);
+                      setSandboxDefaultCode(code);
+                      setSandboxOpen(true);
+                    }}
+                    nextLessonTitle={nextLessonTitle}
+                    onNextLesson={() => setLessonPageMode("quiz")}
+                  />
+
+                  {/* Page-Wise Next Step: Lesson -> 3-Question Topic Quiz -> Next Topic */}
+                  <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[var(--sh-sm)]">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
+                        {masteredSet.has(activeLesson.id)
+                          ? "Topic mastered! Review the quiz or move to the next topic."
+                          : "Finished reading this topic? Take the quick 3-question quiz to earn points."}
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-3)]">
+                        Page-wise mastery: Lesson → 3-Question Topic Quiz → Next Topic
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setLessonPageMode("quiz")}
+                        className="!h-9 !px-4 text-xs font-extrabold"
+                      >
+                        <ClipboardCheck className="h-3.5 w-3.5" />
+                        {masteredSet.has(activeLesson.id)
+                          ? "Retake Topic Quiz"
+                          : "Take Topic Quiz →"}
+                      </Button>
+                      {masteredSet.has(activeLesson.id) && nextLessonTitle && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleNextLesson}
+                          className="!h-9 !px-3.5 text-xs font-extrabold"
+                        >
+                          Next Topic →
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </>
               )}
-              <AppliedTechCanvasEngine
-                lesson={activeLesson}
-                stepIdx={clampedStepIdx}
-                onStepChange={(idx) => {
-                  setAutoplay(false);
-                  setPaused(false);
-                  setStepIdx(idx);
-                }}
-                autoplay={autoplay}
-                playCompleted={playCompleted}
-                onToggleAutoplay={handleToggleAutoplay}
-                paused={paused}
-                onTogglePaused={() => setPaused((p) => !p)}
-                onReplay={handleReplay}
-                replayNonce={replayNonce}
-                onOpenRunnableSandbox={(code, lang) => {
-                  setSandboxLang(lang);
-                  setSandboxCode(code);
-                  setSandboxDefaultCode(code);
-                  setSandboxOpen(true);
-                }}
-                nextLessonTitle={nextLessonTitle}
-                onNextLesson={nextLessonTitle ? handleNextLesson : undefined}
-              />
             </div>
           )}
         </div>

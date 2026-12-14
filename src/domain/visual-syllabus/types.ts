@@ -13,7 +13,10 @@ export type VisualTrackId =
   | "devops"
   | "ml"
   | "llm"
-  | "core_cs";
+  | "core_cs"
+  | "data_eng"
+  | "cloud"
+  | "cybersec";
 
 export type AlgoLang = "java" | "python";
 
@@ -252,13 +255,21 @@ export type AppliedDomainKind =
   | "tools"
   | "ml"
   | "llm"
-  | "core_cs";
+  | "core_cs"
+  | "data_eng"
+  | "cloud"
+  | "cybersec"
+  | "aiops"
+  | "stories";
 
 export interface AppliedStep {
   tag: "CONCEPT" | "FLOW" | "STATE" | "TRACE" | "WATCH OUT";
   title: string;
   explanation: string;
   notice?: string;
+  keyIdea?: string;
+  whatChanged?: string[];
+  attentionBars?: Array<{ label: string; weight: number; highlight?: boolean }>;
   code: string;
   activeLines: number[];
   activePacketLabel: string;

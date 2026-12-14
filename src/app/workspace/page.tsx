@@ -208,6 +208,24 @@ function StrictRoleDailyWorkspaceContent() {
     "all" | "AI Live" | "AI & 2026" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
   const [projectSearch, setProjectSearch] = useState("");
+  const [projectLang, setProjectLang] = useState<"java" | "python" | "typescript">(() => {
+    if (typeof window === "undefined") return "python";
+    try {
+      const saved = localStorage.getItem("roleloop_project_lang");
+      if (saved === "java" || saved === "python" || saved === "typescript") return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return "python";
+  });
+  function handlePickProjectLang(next: "java" | "python" | "typescript") {
+    setProjectLang(next);
+    try {
+      localStorage.setItem("roleloop_project_lang", next);
+    } catch {
+      // ignore storage errors
+    }
+  }
   const [showAllProjects, setShowAllProjects] = useState(false);
   const [showLockedProjectsCatalog, setShowLockedProjectsCatalog] = useState(false);
   const [selectingInlineRoleId, setSelectingInlineRoleId] = useState<RoleId | null>(null);
@@ -737,8 +755,13 @@ function StrictRoleDailyWorkspaceContent() {
         syncRepoFromWorkspace(body.workspace);
         setNotes("");
         selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
-        setViewTab("daily");
-        router.replace("/workspace", { scroll: false });
+        const hasProFlow = (body.workspace.planStatus ?? getUserPlanStatus(body.workspace.user)).hasProAccess;
+        if (viewTab === "roadmap" && hasProFlow) {
+          router.push("/flow?picked=1");
+        } else {
+          setViewTab("daily");
+          router.replace("/workspace", { scroll: false });
+        }
       } else if (body.error) {
         setBannerMsg(body.error);
       }
@@ -772,8 +795,8 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Minimal Single-Line Header: Active Project & Role Only */}
-            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            {/* Minimal Single-Line Header: Active Project, Role & Build Language */}
+            <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <Mark color="surface">
                   Project {progress.projectNumber} · {projectTrack.name}
@@ -785,6 +808,32 @@ function StrictRoleDailyWorkspaceContent() {
                       ? "Step 2 · Choose Role"
                       : `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`}
                 </Mark>
+              </div>
+              <div
+                role="group"
+                aria-label="Workspace build language"
+                className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold shrink-0"
+              >
+                {(
+                  [
+                    { id: "java", label: "Java" },
+                    { id: "python", label: "Python" },
+                    { id: "typescript", label: "TypeScript" },
+                  ] as const
+                ).map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => handlePickProjectLang(l.id)}
+                    className={`h-6 px-2 rounded-md cursor-pointer transition-colors ${
+                      projectLang === l.id
+                        ? "bg-[var(--accent)] text-white shadow-xs"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    {l.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -799,43 +848,74 @@ function StrictRoleDailyWorkspaceContent() {
         <div key={viewTab} className="rl-tab-enter">
         {viewTab === "roadmap" ? (
           <div className="space-y-4">
-            {/* Compact Top Search + Active Project Spotlight Bar */}
-            <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="min-w-0 space-y-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="headline text-lg sm:text-xl text-[var(--ink)]">
-                    My Projects
-                  </h1>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[var(--accent)]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-                    Active: #{progress.projectNumber} · {projectTrack.name.split(":")[0]}
-                  </span>
+            {/* Sticky Top Search + Build Language Picker + Active Project Spotlight Bar */}
+            <div className="sticky top-[56px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1 pb-2 bg-[var(--paper)]/95 backdrop-blur-sm">
+              <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="headline text-lg sm:text-xl text-[var(--ink)]">
+                      My Projects
+                    </h1>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[var(--accent)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                      Active: #{progress.projectNumber} · {projectTrack.name.split(":")[0]}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--ink-2)]">
+                    1. Pick Project &amp; Language → 2. Choose Role in <Link href="/flow" className="font-bold text-[var(--accent)] underline">My Team</Link> → 3. Build in <button type="button" onClick={() => setViewTab("daily")} className="font-bold text-[var(--accent)] underline cursor-pointer">My Work</button>.
+                  </p>
                 </div>
-                <p className="text-xs text-[var(--ink-2)]">
-                  Pick a project → pick your squad seat in <Link href="/flow" className="font-bold text-[var(--accent)] underline">My Team</Link> → ship daily in <button type="button" onClick={() => setViewTab("daily")} className="font-bold text-[var(--accent)] underline cursor-pointer">My Work</button>.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 w-full md:w-auto">
-                <div className="relative flex-1 md:w-72 min-w-0">
-                  <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={projectSearch}
-                    onChange={(e) => setProjectSearch(e.target.value)}
-                    aria-label="Search 125 projects"
-                    placeholder="Search project #, domain, or stack..."
-                    className="rl-input !pl-8 !py-1.5 !h-9 text-xs bg-[var(--paper-2)] w-full"
-                  />
+
+                <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                  {/* Build Language Selector (Java | Python | TypeScript) */}
+                  <div
+                    role="group"
+                    aria-label="Choose project build language"
+                    className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold shrink-0"
+                  >
+                    {(
+                      [
+                        { id: "java", label: "Java" },
+                        { id: "python", label: "Python" },
+                        { id: "typescript", label: "TypeScript" },
+                      ] as const
+                    ).map((l) => (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => handlePickProjectLang(l.id)}
+                        className={`h-7 px-2.5 rounded-md cursor-pointer transition-colors ${
+                          projectLang === l.id
+                            ? "bg-[var(--accent)] text-white shadow-xs"
+                            : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {l.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="relative flex-1 sm:w-56 min-w-[160px]">
+                    <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={projectSearch}
+                      onChange={(e) => setProjectSearch(e.target.value)}
+                      aria-label="Search 125 projects"
+                      placeholder="Search project #, domain, or stack..."
+                      className="rl-input !pl-8 !py-1.5 !h-8 text-xs bg-[var(--paper-2)] w-full"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setViewTab("daily")}
+                    className="!h-8 !px-3 text-xs font-extrabold whitespace-nowrap shrink-0"
+                  >
+                    Continue #{progress.projectNumber} →
+                  </Button>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  onClick={() => setViewTab("daily")}
-                  className="!h-9 !px-3.5 text-xs font-extrabold whitespace-nowrap shrink-0"
-                >
-                  Continue #{progress.projectNumber} →
-                </Button>
               </div>
             </div>
 

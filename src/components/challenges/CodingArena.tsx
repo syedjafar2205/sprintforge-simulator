@@ -68,6 +68,7 @@ import {
 } from "../../domain/spaced-repetition";
 import type { InterviewBankAttempt, SpacedRepetitionItem } from "../../domain/types";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
+import { SKILL_ASSESSMENTS } from "../../domain/skill-assessments";
 import { LanguageIconBar, type LangIconId } from "../roleloop/LanguageIconBar";
 import { SyntaxCodeBlock } from "../roleloop/SyntaxCodeBlock";
 import { SkillAssessmentsView } from "./SkillAssessmentsView";
@@ -738,7 +739,7 @@ export function CodingArena({
                     : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                 }`}
               >
-                Skill Assessments (8)
+                Skill Assessments ({SKILL_ASSESSMENTS.length})
               </button>
             </div>
             <LobbyTourButton

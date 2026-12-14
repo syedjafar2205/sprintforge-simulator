@@ -3,14 +3,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Award,
+  BookOpen,
+  Brain,
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   Clock,
+  Code2,
   Flag,
+  LayoutGrid,
   Loader2,
   Lock,
   Play,
@@ -28,7 +33,6 @@ import {
 import { AppShell } from "../../components/roleloop/AppShell";
 import { LeaderboardModal } from "../../components/roleloop/LeaderboardModal";
 import { useDialogFocusTrap } from "../../components/roleloop/useDialogFocusTrap";
-import { RoleLoopSticker } from "../../components/roleloop/RoleLoopSticker";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -36,7 +40,7 @@ import {
   useFirstTimeScreenTour,
 } from "../../components/roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
-import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
+import { Button } from "../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../domain/plans";
 import {
   getQualifierWeekInfo,
@@ -58,6 +62,7 @@ import type {
 
 type QualifierView = "list" | "exam" | "review";
 type ReviewFilter = "all" | "wrong" | "aptitude" | "coding";
+type MockListFilter = "all" | "aptitude" | "technical" | "weak";
 
 function formatTimer(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -100,6 +105,7 @@ export function QualifierClient({
   );
 
   const [view, setView] = useState<QualifierView>("list");
+  const [mockFilter, setMockFilter] = useState<MockListFilter>("all");
   const [activeMockId, setActiveMockId] = useState<string>(weeklyMocks[0]!.id);
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -486,6 +492,20 @@ export function QualifierClient({
       });
   }, [activeMock.questions, reviewAttempt?.answers, answers, reviewFilter, solutionsByQ]);
 
+  const reviewSplit = useMemo(() => splitReviewQueue(wrongQueue), [wrongQueue]);
+  const qualWeakItems = useMemo(
+    () => reviewSplit.active.filter((item) => item.source === "qualifier"),
+    [reviewSplit.active]
+  );
+
+  const visibleMocks = useMemo(() => {
+    if (mockFilter === "weak") {
+      const needsWork = weeklyMocks.filter((m) => !attempts[m.id]?.qualified);
+      return needsWork.length > 0 ? needsWork : weeklyMocks;
+    }
+    return weeklyMocks;
+  }, [weeklyMocks, mockFilter, attempts]);
+
   return (
     <AppShell
       groupName="Qualifier Test"
@@ -493,357 +513,415 @@ export function QualifierClient({
       sprintNumber={1}
       currentUser={user}
     >
-      <div className="space-y-4">
+      <div className="space-y-5 min-w-0">
         {view === "list" && (
           <>
-            {/* Qualifier Header Banner */}
-            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--blue)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <RoleLoopSticker name="quiz-answer" size={58} framed className="hidden sm:inline-flex" />
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Mark color="surface">Placement Readiness Series</Mark>
-                    <Mark color="surface">10 Mocks · 300 Placement Qs</Mark>
-                    <button
-                      type="button"
-                      onClick={() => setLeaderboardOpen(true)}
-                      className="cursor-pointer hover:opacity-90"
+            {/* Sleek Single-Row Assessment Top Bar */}
+            <header className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 rounded-xl bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 border border-[#4F46E5]/20 flex items-center justify-center shrink-0">
+                    <ClipboardCheck className="h-5 w-5 text-[#4F46E5] dark:text-[#818CF8]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-[var(--ink)] truncate">
+                        Qualifier Test
+                      </h1>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        {qualifiedCount}/{weeklyMocks.length} Passed
+                      </span>
+                      <span className="hidden sm:inline-flex items-center rounded-full bg-[var(--paper-2)] border border-[var(--line-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-2)] tabular-nums">
+                        {completedCount}/{weeklyMocks.length} Attempted
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--ink-2)] mt-0.5 truncate">
+                      Timed placement assessments · Aptitude, reasoning &amp; technical CS patterns
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0" data-tour="qf-week">
+                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 h-8 text-xs">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                    <label
+                      htmlFor="qualifier-week-select"
+                      className="sr-only"
                     >
-                      <Mark color="blue">Campus XP Rank →</Mark>
-                    </button>
-                  </div>
-                  <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-                    <ClipboardCheck className="h-5 w-5 shrink-0" />
-                    Qualifier Test — Campus &amp; Industry Placement Mocks
-                  </h1>
-                  <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl">
-                    Real campus qualifier pattern: <strong>30 MCQs per test</strong> (
-                    <strong>15 Aptitude &amp; Reasoning</strong> +{" "}
-                    <strong>15 Coding, Pseudo-Code &amp; CS</strong>), 45-minute timer, cutoff{" "}
-                    <strong>20/30</strong>.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <LobbyTourButton
-                  onClick={() => setQfTourOpen(true)}
-                  ariaLabel="Open Qualifier Guided Tour"
-                />
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 text-xs">
-                  <p className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                    Your Progress
-                  </p>
-                  <p className="font-extrabold text-[var(--ink)]">
-                    {completedCount}/10 Attempted · {qualifiedCount} Qualified
-                  </p>
-                </div>
-                {!canUseAllMocks && (
-                  <Link href="/pricing?upgrade=pro" className="btn btn-primary press text-xs !h-10">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Unlock Qualifier Tests (₹199/mo)
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            {/* Sticky Weekly Auto-Refresh Status & Minimal Week Selector */}
-            <div
-              data-tour="qf-week"
-              className="sticky top-[56px] z-30 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)]/95 backdrop-blur-sm px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs shadow-[var(--sh-sm)]"
-            >
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--ink)]">
-                  <span className="h-2 w-2 rounded-full bg-[#16a34a] animate-pulse shrink-0" />
-                  Weekly Auto-Drop · Week #{selectedWeek}
-                  {selectedWeek === weekInfo.currentWeek ? " (Live)" : " (Archive)"}
-                </span>
-                <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
-                  · Recent 2024–2026 Company OA &amp; Tech Patterns · Rotates weekly ({weekInfo.countdownLabel})
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <label htmlFor="qualifier-week-select" className="font-mono text-[10px] font-extrabold uppercase text-[var(--ink-3)]">
-                  Week
-                </label>
-                <select
-                  id="qualifier-week-select"
-                  aria-label="Select qualifier week"
-                  value={selectedWeek}
-                  onChange={async (e) => {
-                    const wk = Number(e.target.value);
-                    setSelectedWeek(wk);
-                    const cached = mocksByWeek[wk];
-                    if (cached) {
-                      setActiveMockId(cached[0]!.id);
-                      return;
-                    }
-                    try {
-                      const res = await fetch(`/api/qualifier/mocks?week=${wk}`, { cache: "no-store" });
-                      if (res.ok) {
-                        const json = (await res.json()) as { mocks?: RedactedQualifierMockSpec[] };
-                        if (Array.isArray(json.mocks) && json.mocks.length > 0) {
-                          setMocksByWeek((prev) => ({ ...prev, [wk]: json.mocks! }));
-                          setActiveMockId(json.mocks[0]!.id);
+                      Select qualifier week
+                    </label>
+                    <select
+                      id="qualifier-week-select"
+                      aria-label="Select qualifier week"
+                      value={selectedWeek}
+                      onChange={async (e) => {
+                        const wk = Number(e.target.value);
+                        setSelectedWeek(wk);
+                        const cached = mocksByWeek[wk];
+                        if (cached) {
+                          setActiveMockId(cached[0]!.id);
+                          return;
                         }
-                      }
-                    } catch {
-                      // keep existing mocks on network issue
-                    }
-                  }}
-                  className="h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer"
-                >
-                  {Array.from(
-                    { length: Math.max(1, weekInfo.currentWeek) },
-                    (_, i) => i + 1
-                  ).map((wk) => (
-                    <option key={wk} value={wk}>
-                      Week #{wk} {wk === weekInfo.currentWeek ? "(Live Now)" : "(Archive)"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Minimal, Rich Mock Test Dropdown & Focused Launcher */}
-            {(() => {
-              const selectedIdx = Math.max(
-                0,
-                weeklyMocks.findIndex((m) => m.id === activeMockId)
-              );
-              const selectedMock = weeklyMocks[selectedIdx] ?? weeklyMocks[0]!;
-              const locked = !canUseAllMocks;
-              const saved = attempts[selectedMock.id];
-              const aptCount = selectedMock.questions.filter((q) => q.section === "aptitude").length;
-              const codeCount = selectedMock.questions.filter((q) => q.section === "coding").length;
-              return (
-                <Card className="p-4 sm:p-5 space-y-4" data-tour="qf-launcher">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <label
-                        htmlFor="qualifier-mock-select"
-                        className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]"
-                      >
-                        Select Qualifier Mock (1 to {weeklyMocks.length})
-                      </label>
-                      <select
-                        id="qualifier-mock-select"
-                        aria-label="Select Qualifier Mock"
-                        value={selectedMock.id}
-                        onChange={(e) => setActiveMockId(e.target.value)}
-                        className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)] cursor-pointer"
-                      >
-                        {weeklyMocks.map((mock) => {
-                          const att = attempts[mock.id];
-                          const statusTag = att
-                            ? att.qualified
-                              ? ` · ✓ ${att.score}/${att.total}`
-                              : ` · ${att.score}/${att.total}`
-                            : "";
-                          return (
-                            <option key={mock.id} value={mock.id}>
-                              {mock.title} ({mock.companyPattern}){statusTag}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={selectedIdx <= 0}
-                        onClick={() => {
-                          const prev = weeklyMocks[selectedIdx - 1];
-                          if (prev) setActiveMockId(prev.id);
-                        }}
-                        className="!h-10 !px-3 text-xs"
-                      >
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                        Prev
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={selectedIdx >= weeklyMocks.length - 1}
-                        onClick={() => {
-                          const next = weeklyMocks[selectedIdx + 1];
-                          if (next) setActiveMockId(next.id);
-                        }}
-                        className="!h-10 !px-3 text-xs"
-                      >
-                        Next
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
+                        try {
+                          const res = await fetch(`/api/qualifier/mocks?week=${wk}`, {
+                            cache: "no-store",
+                          });
+                          if (res.ok) {
+                            const json = (await res.json()) as {
+                              mocks?: RedactedQualifierMockSpec[];
+                            };
+                            if (Array.isArray(json.mocks) && json.mocks.length > 0) {
+                              setMocksByWeek((prev) => ({ ...prev, [wk]: json.mocks! }));
+                              setActiveMockId(json.mocks[0]!.id);
+                            }
+                          }
+                        } catch {
+                          // keep existing mocks on network issue
+                        }
+                      }}
+                      className="bg-transparent text-xs font-semibold text-[var(--ink)] focus:outline-none cursor-pointer pr-1"
+                    >
+                      {Array.from(
+                        { length: Math.max(1, weekInfo.currentWeek) },
+                        (_, i) => i + 1
+                      ).map((wk) => (
+                        <option key={wk} value={wk} className="bg-[var(--surface)] text-[var(--ink)]">
+                          Week #{wk} {wk === weekInfo.currentWeek ? "(Live)" : "(Archive)"}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
-                  {/* Quick 10-Mock Strip (#1..#10) */}
-                  <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-                    {weeklyMocks.map((mock) => {
-                      const isCurrent = mock.id === selectedMock.id;
-                      const att = attempts[mock.id];
-                      return (
-                        <button
-                          key={mock.id}
-                          type="button"
-                          onClick={() => setActiveMockId(mock.id)}
-                          aria-label={`Select Mock #${mock.mockNumber}`}
-                          className={`h-8 rounded-[var(--r-sm)] border-2 border-[var(--ink)] font-mono text-[11px] font-extrabold transition-all cursor-pointer flex items-center justify-center gap-0.5 ${
-                            isCurrent
-                              ? "bg-[var(--accent)] text-white shadow-[1px_1px_0_var(--ink)]"
-                              : att?.qualified
-                                ? "bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7] border-[#12804a]/50"
-                                : att
-                                  ? "bg-[var(--paper-2)] text-[var(--ink)] border-[var(--ink)]"
-                                  : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper-2)]"
+                  <button
+                    type="button"
+                    onClick={() => setLeaderboardOpen(true)}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
+                  >
+                    <Award className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#818CF8]" />
+                    <span>XP Rank</span>
+                  </button>
+
+                  <LobbyTourButton
+                    onClick={() => setQfTourOpen(true)}
+                    ariaLabel="Open Qualifier Guided Tour"
+                  />
+
+                  {!canUseAllMocks && (
+                    <Link
+                      href="/pricing?upgrade=pro"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors no-underline"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Unlock Pro
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              {/* Filter Pills + Strict OA Mode Switch */}
+              <div className="pt-3 border-t border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="tablist"
+                  aria-label="Filter assessments"
+                >
+                  {(
+                    [
+                      { id: "all", label: "All Mocks", count: weeklyMocks.length, icon: LayoutGrid },
+                      { id: "aptitude", label: "Aptitude", count: 15, icon: Brain },
+                      { id: "technical", label: "Technical", count: 15, icon: Code2 },
+                      { id: "weak", label: "Weak Spots", count: qualWeakItems.length, icon: RotateCcw },
+                    ] as const
+                  ).map((tab) => {
+                    const Icon = tab.icon;
+                    const active = mockFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setMockFilter(tab.id)}
+                        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                          active
+                            ? "bg-[#4F46E5] text-white shadow-sm"
+                            : "bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] border border-[var(--line-soft)]"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{tab.label}</span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : "bg-[var(--surface)] text-[var(--ink-3)]"
                           }`}
                         >
-                          #{mock.mockNumber}
-                          {att?.qualified ? "✓" : ""}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Focused Selected Mock Details */}
-                  <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Mark color="surface" className="!text-[10px]">
-                        {`MOCK #${selectedMock.mockNumber} · ${selectedMock.companyPattern}`}
-                      </Mark>
-                      {saved ? (
-                        <Mark
-                          color={saved.qualified ? "acid" : "coral"}
-                          className="!text-[10px]"
-                        >
-                          {saved.qualified
-                            ? `Qualified ✓ ${saved.score}/${saved.total}`
-                            : `Score ${saved.score}/${saved.total}`}
-                        </Mark>
-                      ) : locked ? (
-                        <Mark color="yellow" className="!text-[10px]">
-                          <Lock className="h-3 w-3" />
-                          Pro
-                        </Mark>
-                      ) : (
-                        <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
-                          {selectedMock.durationMinutes} min · {aptCount} Apt + {codeCount} Code
+                          {tab.count}
                         </span>
-                      )}
-                    </div>
+                      </button>
+                    );
+                  })}
+                </div>
 
-                    <div>
-                      <h2 className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
-                        {selectedMock.title}
-                      </h2>
-                      <p className="text-xs sm:text-sm text-[var(--ink-2)] mt-1 leading-relaxed">
-                        {selectedMock.subtitle}
-                      </p>
-                    </div>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--ink-2)] cursor-pointer select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={strictOaMode}
+                    onChange={(e) => setStrictOaMode(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-[#4F46E5] cursor-pointer"
+                  />
+                  <span>Strict OA Mode</span>
+                  <span className="hidden md:inline text-[11px] font-normal text-[var(--ink-3)]">
+                    (Sectional timers + tab guard)
+                  </span>
+                </label>
+              </div>
+            </header>
 
-                    {saved && (() => {
-                      const shareTxt = buildQualifierShareCardText({
-                        mockNumber: selectedMock.mockNumber,
-                        title: selectedMock.title,
-                        score: saved.score,
-                        total: saved.total,
-                        qualified: saved.qualified,
-                        aptitudeScore: saved.aptitudeScore,
-                        codingScore: saved.codingScore,
-                      });
-                      const isCopied = copiedShareId === selectedMock.id;
-                      return (
-                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold">
-                          <div className="flex flex-wrap items-center gap-3">
-                            <span>Aptitude: {saved.aptitudeScore}/15</span>
-                            <span>Coding &amp; CS: {saved.codingScore}/15</span>
-                            <span>Time: {formatTimer(saved.timeSpentSec)}</span>
+            {/* Weak-Spots Spaced Repetition Banner (Pinned top on Weak Spots tab, or below on All) */}
+            {mockFilter === "weak" && (
+              <section className="rounded-2xl border border-[#4F46E5]/25 bg-gradient-to-br from-[#1B1B4B] to-[#312E81] text-white p-5 shadow-[var(--sh)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-100">
+                      <RotateCcw className="h-3 w-3" />
+                      Weak Spots · Spaced Repetition
+                    </span>
+                    <span className="font-mono text-[11px] text-indigo-200 tabular-nums">
+                      {reviewSplit.active.length} Queued · {reviewSplit.day3Count} Day-3 · {reviewSplit.day7Count} Day-7 · {reviewSplit.mastered.length} Mastered
+                    </span>
+                  </div>
+                  <h2 className="text-base font-bold text-white">
+                    Eliminate recurring mistakes before real online assessments
+                  </h2>
+                  <p className="text-xs text-indigo-200/90 max-w-xl">
+                    Every missed or skipped MCQ is automatically queued for Day-3 and Day-7 re-drills until mastered.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={qualWeakItems.length === 0}
+                  onClick={() => {
+                    setWeakDrillIdx(0);
+                    setWeakDrillSelected(null);
+                    setWeakDrillOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold shadow-sm transition-colors shrink-0 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {qualWeakItems.length > 0
+                    ? `Drill Weak Spots (${qualWeakItems.length} Qs)`
+                    : "0 Weak MCQs Queued"}
+                </button>
+              </section>
+            )}
+
+            {/* Crisp 2-Column Assessment Cards Grid */}
+            <section
+              data-tour="qf-launcher"
+              className="grid grid-cols-1 md:grid-cols-2 gap-4"
+            >
+              {visibleMocks.map((mock, idx) => {
+                const locked = !canUseAllMocks;
+                const saved = attempts[mock.id];
+                const totalQs = mock.questions.length || 30;
+                const passPct = Math.round((mock.passingScore / totalQs) * 100);
+                const bestPct = saved ? Math.round((saved.score / Math.max(1, saved.total)) * 100) : 0;
+                const isQualified = Boolean(saved?.qualified);
+
+                const focusLabel =
+                  mockFilter === "aptitude"
+                    ? saved
+                      ? `Aptitude: ${saved.aptitudeScore}/15`
+                      : "15 Aptitude & Reasoning MCQs"
+                    : mockFilter === "technical"
+                      ? saved
+                        ? `Technical: ${saved.codingScore}/15`
+                        : "15 Coding, Pseudo-Code & CS MCQs"
+                      : saved
+                        ? `Best Score: ${saved.score}/${saved.total} (${bestPct}%)`
+                        : "Not attempted yet";
+
+                const progressWidth =
+                  mockFilter === "aptitude" && saved
+                    ? Math.round((saved.aptitudeScore / 15) * 100)
+                    : mockFilter === "technical" && saved
+                      ? Math.round((saved.codingScore / 15) * 100)
+                      : bestPct;
+
+                const statusBarColor = isQualified
+                  ? "bg-emerald-500"
+                  : saved
+                    ? "bg-amber-500"
+                    : "bg-[#4F46E5]";
+
+                const shareTxt = saved
+                  ? buildQualifierShareCardText({
+                      mockNumber: mock.mockNumber,
+                      title: mock.title,
+                      score: saved.score,
+                      total: saved.total,
+                      qualified: saved.qualified,
+                      aptitudeScore: saved.aptitudeScore,
+                      codingScore: saved.codingScore,
+                    })
+                  : "";
+                const isCopied = copiedShareId === mock.id;
+
+                return (
+                  <article
+                    key={mock.id}
+                    data-tour={idx === 0 ? "qf-actions" : undefined}
+                    className="group rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] shadow-[var(--sh-sm)] hover:shadow-[var(--sh)] hover:border-[#4F46E5]/35 transition-all overflow-hidden flex flex-col"
+                  >
+                    {/* Subtle Top Indigo / Emerald Status Bar */}
+                    <div className={`h-1 w-full ${statusBarColor}`} />
+
+                    <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div className="space-y-3">
+                        {/* Card Top Row */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="inline-flex items-center rounded-md bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 px-2 py-0.5 font-mono text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+                              Mock #{mock.mockNumber}
+                            </span>
+                            <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)] truncate max-w-[190px]">
+                              {mock.companyPattern}
+                            </span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void navigator.clipboard?.writeText(shareTxt).catch(() => {});
-                                setCopiedShareId(selectedMock.id);
-                                setTimeout(() => setCopiedShareId(null), 2000);
+
+                          {saved ? (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                                isQualified
+                                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+                                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25"
+                              }`}
+                            >
+                              {isQualified ? (
+                                <CheckCircle2 className="h-3 w-3 shrink-0" />
+                              ) : (
+                                <AlertTriangle className="h-3 w-3 shrink-0" />
+                              )}
+                              {isQualified ? `Passed · ${saved.score}/${saved.total}` : `${saved.score}/${saved.total}`}
+                            </span>
+                          ) : locked ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--paper-2)] border border-[var(--line-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-3)]">
+                              <Lock className="h-3 w-3" />
+                              Pro
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full bg-[var(--paper-2)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-3)]">
+                              Ready
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Title & Description */}
+                        <div className="space-y-1">
+                          <h2 className="text-base font-bold text-[var(--ink)] leading-snug group-hover:text-[#4F46E5] dark:group-hover:text-[#A5B4FC] transition-colors">
+                            {mock.title}
+                          </h2>
+                          <p className="text-xs text-[var(--ink-2)] leading-relaxed line-clamp-2">
+                            {mock.subtitle}
+                          </p>
+                        </div>
+
+                        {/* Metadata Chips */}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--ink-2)]">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--paper-2)] px-2.5 py-1 font-mono tabular-nums">
+                            {totalQs} MCQs
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--paper-2)] px-2.5 py-1 font-mono tabular-nums">
+                            <Clock className="h-3 w-3 text-[var(--ink-3)]" />
+                            {mock.durationMinutes} min
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--paper-2)] px-2.5 py-1 font-mono tabular-nums">
+                            {passPct}% Pass
+                          </span>
+                        </div>
+
+                        {/* Best Score Progress Bar */}
+                        <div className="space-y-1.5 pt-0.5">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-[var(--ink-2)]">{focusLabel}</span>
+                            {saved && (
+                              <span className="font-mono text-[10.5px] text-[var(--ink-3)] tabular-nums">
+                                {formatTimer(saved.timeSpentSec)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-[var(--paper-2)] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                isQualified
+                                  ? "bg-emerald-500"
+                                  : saved
+                                    ? "bg-[#4F46E5]"
+                                    : "bg-transparent"
+                              }`}
+                              style={{
+                                width: saved ? `${Math.max(progressWidth, 4)}%` : "0%",
                               }}
-                              className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-extrabold hover:bg-[var(--yellow)] cursor-pointer"
-                            >
-                              {isCopied ? <Check className="h-3 w-3" /> : <Share2 className="h-3 w-3" />}
-                              {isCopied ? "Score Card Copied!" : "Share Score Card"}
-                            </button>
-                            <a
-                              href={buildQualifierWhatsAppUrl(shareTxt)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--acid)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
-                            >
-                              WhatsApp
-                            </a>
-                            <a
-                              href={buildAchievementLinkedInUrl(shareTxt)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
-                            >
-                              LinkedIn
-                            </a>
+                            />
                           </div>
                         </div>
-                      );
-                    })()}
-
-                    <div className="pt-2 border-t border-[var(--line-soft)] flex flex-col gap-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-[var(--ink-3)]">
-                          Pass Cutoff: {selectedMock.passingScore}/30 · 45-min Live Exam
-                        </span>
-                        <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={strictOaMode}
-                            onChange={(e) => setStrictOaMode(e.target.checked)}
-                            className="accent-[var(--accent)]"
-                          />
-                          <span>Strict Full-Screen Company OA Mode (Sectional Timers + Tab Guard)</span>
-                        </label>
                       </div>
 
-                      <div
-                        data-tour="qf-actions"
-                        className="flex flex-wrap items-center justify-between gap-2"
-                      >
+                      {/* Card Footer Actions */}
+                      <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2">
                         {locked ? (
                           <Link
                             href="/pricing?upgrade=pro"
-                            className="btn btn-primary press !h-10 !px-4 text-xs w-full sm:w-auto justify-center ml-auto"
+                            className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors no-underline"
                           >
                             <Lock className="h-3.5 w-3.5" />
                             Unlock Pro &rarr;
                           </Link>
                         ) : (
-                          <div className="flex flex-wrap items-center gap-2 w-full justify-end">
-                            {saved && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => openReview(selectedMock)}
-                                className="!h-10 !px-3.5 text-xs flex-1 sm:flex-none justify-center"
-                              >
-                                Review Answers
-                              </Button>
-                            )}
-                            <Button
+                          <>
+                            <div className="flex items-center gap-1.5">
+                              {saved && (
+                                <button
+                                  type="button"
+                                  onClick={() => openReview(mock)}
+                                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] hover:border-[#4F46E5]/35 text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
+                                >
+                                  <BookOpen className="h-3.5 w-3.5 text-[var(--ink-3)]" />
+                                  Review Answers
+                                </button>
+                              )}
+                              {saved && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard?.writeText(shareTxt).catch(() => {});
+                                    setCopiedShareId(mock.id);
+                                    setTimeout(() => setCopiedShareId(null), 2000);
+                                  }}
+                                  title="Copy score card"
+                                  aria-label={`Share score card for Mock #${mock.mockNumber}`}
+                                  className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[#4F46E5] transition-colors cursor-pointer"
+                                >
+                                  {isCopied ? (
+                                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                  ) : (
+                                    <Share2 className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+
+                            <button
                               type="button"
-                              size="sm"
-                              variant="primary"
-                              onClick={() => startMockTest(selectedMock)}
-                              className="!h-10 !px-4 text-xs flex-1 sm:flex-none justify-center"
+                              onClick={() => startMockTest(mock)}
+                              className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer ${
+                                saved ? "flex-1 sm:flex-none" : "w-full sm:w-auto sm:ml-auto"
+                              }`}
                             >
-                              <Play className="h-3.5 w-3.5" />
+                              <Play className="h-3.5 w-3.5 fill-current" />
                               {saved
                                 ? strictOaMode
                                   ? "Retake in Strict OA Mode"
@@ -851,96 +929,116 @@ export function QualifierClient({
                                 : strictOaMode
                                   ? "Start Strict OA Mode"
                                   : "Start Qualifier Test"}
-                            </Button>
-                          </div>
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
-                  </div>
-                </Card>
-              );
-            })()}
+                  </article>
+                );
+              })}
+            </section>
 
-            {/* Weak-Spots Review Queue (Day 3 & Day 7 Spaced Repetition) */}
-            {(() => {
-              const split = splitReviewQueue(wrongQueue);
-              const qualWeak = split.active.filter((item) => item.source === "qualifier");
-              return (
-                <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                        Spaced Repetition · Weak-Spots Notebook
-                      </span>
-                      <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
-                        {split.active.length} Queued ({split.day3Count} Day-3 · {split.day7Count} Day-7 · {split.mastered.length} Mastered)
-                      </span>
-                    </div>
-                    <p className="text-xs text-[var(--ink-2)]">
-                      Every wrong MCQ or failed test auto-queues here for Day 3 and Day 7 re-drills so you never repeat the same mistake in real campus OAs.
-                    </p>
+            {/* Weak-Spots Spaced Repetition Card (shown below grid on All / Aptitude / Technical) */}
+            {mockFilter !== "weak" && (
+              <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-[var(--ink)]">
+                      Weak Spots · Spaced Repetition Queue
+                    </span>
+                    <span className="rounded-full bg-[var(--paper-2)] border border-[var(--line-soft)] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--ink-2)] tabular-nums">
+                      {reviewSplit.active.length} Queued · {reviewSplit.day3Count} Day-3 · {reviewSplit.day7Count} Day-7 · {reviewSplit.mastered.length} Mastered
+                    </span>
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={qualWeak.length > 0 ? "primary" : "default"}
-                    disabled={qualWeak.length === 0}
-                    onClick={() => {
-                      setWeakDrillIdx(0);
-                      setWeakDrillSelected(null);
-                      setWeakDrillOpen(true);
-                    }}
-                    className="shrink-0 !h-9 text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    {qualWeak.length > 0
-                      ? `Drill Weak Spots (${qualWeak.length} Qs)`
-                      : "0 Weak MCQs Queued"}
-                  </Button>
-                </Card>
-              );
-            })()}
+                  <p className="text-xs text-[var(--ink-2)]">
+                    Missed MCQs automatically queue here for Day-3 and Day-7 re-drills so you lock in accuracy before real assessments.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={qualWeakItems.length === 0}
+                  onClick={() => {
+                    setWeakDrillIdx(0);
+                    setWeakDrillSelected(null);
+                    setWeakDrillOpen(true);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl text-xs font-semibold transition-colors shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    qualWeakItems.length > 0
+                      ? "bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-sm"
+                      : "border border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-3)]"
+                  }`}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {qualWeakItems.length > 0
+                    ? `Drill Weak Spots (${qualWeakItems.length} Qs)`
+                    : "0 Weak MCQs Queued"}
+                </button>
+              </section>
+            )}
           </>
         )}
 
         {view === "exam" && (
-          <div className="space-y-3">
-            {/* Sticky Timed Exam Header */}
-            <div className="sticky top-[48px] z-30 rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Mark color="surface" className="!text-[10px]">
-                    Mock #{activeMock.mockNumber}
-                  </Mark>
-                  <span className="text-xs font-extrabold text-[var(--ink)] truncate">
-                    {activeMock.title}
-                  </span>
+          <div className="space-y-4">
+            {/* Sticky Timed Exam Bar */}
+            <div className="sticky top-[56px] z-30 rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 sm:px-4 py-3 shadow-[var(--sh)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="inline-flex items-center rounded-md bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] shrink-0">
+                      Mock #{activeMock.mockNumber}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">
+                      {activeMock.title}
+                    </span>
+                  </div>
+                  <p className="font-mono text-[11px] text-[var(--ink-3)] mt-0.5 tabular-nums">
+                    Answered {answeredTotal}/{activeMock.questions.length} · Pass {activeMock.passingScore}/{activeMock.questions.length}
+                  </p>
                 </div>
-                <p className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
-                  Answered {answeredTotal}/30 · Cutoff {activeMock.passingScore}/30
-                </p>
+
+                {/* Mobile Timer Pill */}
+                <span
+                  aria-label="Exam countdown timer"
+                  className={`inline-flex lg:hidden items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-xs font-bold tabular-nums shrink-0 ${
+                    secondsLeft <= 180
+                      ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 animate-pulse"
+                      : secondsLeft <= 600
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        : "border-[#4F46E5]/25 bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  {strictOaMode
+                    ? `${oaSection === "aptitude" ? "Sec A" : "Sec B"} ${formatTimer(oaSectionSecs)}`
+                    : formatTimer(secondsLeft)}
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {strictOaMode && (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2 py-1 font-mono text-[10.5px] font-extrabold ${
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[10.5px] font-semibold ${
                       tabSwitchCount > 0
-                        ? "border-[#d4291b] bg-[#d4291b]/15 text-[#b91c1c] dark:text-[#fca5a5]"
-                        : "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
+                        ? "border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-300"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                     }`}
                   >
-                    <ShieldCheck className="h-3 w-3 shrink-0" />
-                    Proctor Guard · {tabSwitchCount} Tab Switches
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                    Proctor · {tabSwitchCount} Switches
                   </span>
                 )}
-                <div className="inline-flex rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold">
+
+                <div className="inline-flex rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-0.5 text-[11px] font-semibold">
                   <button
                     type="button"
                     disabled={strictOaMode && oaSection === "coding"}
                     onClick={() => setQIdx(0)}
-                    className={`px-2 py-1 rounded-[calc(var(--r-sm)-3px)] disabled:opacity-45 ${
-                      qIdx < 15 ? "bg-[var(--ink)] text-[var(--surface)]" : "text-[var(--ink-2)]"
+                    className={`px-2.5 py-1 rounded-lg transition-colors disabled:opacity-45 cursor-pointer ${
+                      qIdx < 15
+                        ? "bg-[var(--surface)] text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                     }`}
                   >
                     Aptitude (1–15)
@@ -954,22 +1052,27 @@ export function QualifierClient({
                       }
                       setQIdx(15);
                     }}
-                    className={`px-2 py-1 rounded-[calc(var(--r-sm)-3px)] ${
-                      qIdx >= 15 ? "bg-[var(--ink)] text-[var(--surface)]" : "text-[var(--ink-2)]"
+                    className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                      qIdx >= 15
+                        ? "bg-[var(--surface)] text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                     }`}
                   >
-                    {strictOaMode && oaSection === "aptitude" ? "Lock & Enter Coding (16–30)" : "Coding (16–30)"}
+                    {strictOaMode && oaSection === "aptitude"
+                      ? "Lock & Enter Coding"
+                      : "Coding (16–30)"}
                   </button>
                 </div>
 
+                {/* Desktop Timer Pill */}
                 <span
-                  aria-label="Exam countdown timer"
-                  className={`inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-2.5 py-1 font-mono text-xs font-black ${
+                  aria-label="Exam countdown timer desktop"
+                  className={`hidden lg:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-bold tabular-nums ${
                     secondsLeft <= 180
-                      ? "bg-[var(--coral)] text-[#111] animate-pulse"
+                      ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 animate-pulse"
                       : secondsLeft <= 600
-                        ? "bg-[var(--yellow)] text-[#111]"
-                        : "bg-[var(--acid)] text-[#111]"
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        : "border-[#4F46E5]/25 bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
                   }`}
                 >
                   <Clock className="h-3.5 w-3.5" />
@@ -978,78 +1081,90 @@ export function QualifierClient({
                     : formatTimer(secondsLeft)}
                 </span>
 
-                <Button
+                <button
                   type="button"
-                  size="sm"
-                  variant="primary"
                   onClick={handleSubmitExam}
-                  className="!h-8 text-xs"
+                  className="inline-flex items-center justify-center h-8 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                 >
                   Submit Test
-                </Button>
-                <Button
+                </button>
+                <button
                   type="button"
-                  size="sm"
                   onClick={() => setView("list")}
-                  className="!h-8 text-xs"
+                  className="inline-flex items-center justify-center h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-2)] transition-colors cursor-pointer"
                 >
                   Exit
-                </Button>
+                </button>
               </div>
             </div>
 
-            <div className="flex lg:hidden items-center justify-between gap-2">
-              <Button
+            {/* Mobile Question Map Drawer Toggle (360px safe) */}
+            <div className="flex lg:hidden">
+              <button
                 type="button"
-                size="sm"
                 onClick={() => setMobilePaletteOpen((prev) => !prev)}
-                className="!h-8 text-xs w-full justify-between"
+                className="w-full flex items-center justify-between gap-2 h-10 px-3.5 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] shadow-[var(--sh-sm)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
               >
-                <span>Question Map ({answeredTotal}/30 Done)</span>
-                <span className="font-mono text-[10px]">
-                  {mobilePaletteOpen ? "Hide Grid ▲" : "Jump to Q1–30 ▼"}
+                <span className="inline-flex items-center gap-2">
+                  <LayoutGrid className="h-3.5 w-3.5 text-[#4F46E5]" />
+                  Question Map ({answeredTotal}/{activeMock.questions.length} Done)
                 </span>
-              </Button>
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-3)]">
+                  {mobilePaletteOpen ? "Hide" : "Jump Q1–30"}
+                  {mobilePaletteOpen ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* Main Active Question Card */}
+              {/* Main Active Question Workbench */}
               <div className="lg:col-span-8 min-w-0">
-                <Card className="p-4 sm:p-5 space-y-4" data-tour="qf-launcher">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                <div
+                  className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-6 shadow-[var(--sh-sm)] space-y-5"
+                  data-tour="qf-launcher"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Mark
-                        color={currentQuestion.section === "aptitude" ? "yellow" : "cyan"}
-                        className="!text-[10px]"
+                      <span
+                        className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
+                          currentQuestion.section === "aptitude"
+                            ? "bg-[#4F46E5]/10 text-[#4F46E5] dark:bg-[#6366F1]/20 dark:text-[#A5B4FC]"
+                            : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        }`}
                       >
                         {currentQuestion.section === "aptitude"
                           ? "Section A · Aptitude"
-                          : "Section B · Coding & CS"}
-                      </Mark>
-                      <Mark color="surface" className="!text-[10px]">
+                          : "Section B · Technical & CS"}
+                      </span>
+                      <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]">
                         {currentQuestion.topic}
-                      </Mark>
-                      <Mark color="mint" className="!text-[10px]">
+                      </span>
+                      <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-3)]">
                         {currentQuestion.companyTag}
-                      </Mark>
+                      </span>
                     </div>
-                    <span className="font-mono text-xs font-extrabold text-[var(--ink-2)]">
-                      Question {qIdx + 1} / {activeMock.questions.length}
+                    <span className="font-mono text-xs font-bold text-[var(--ink-2)] tabular-nums">
+                      Q{qIdx + 1} / {activeMock.questions.length}
                     </span>
                   </div>
 
-                  <div className="space-y-3">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[var(--ink)] leading-relaxed">
+                  <div className="space-y-4">
+                    <h2 className="text-sm sm:text-base font-bold text-[var(--ink)] leading-relaxed">
                       {currentQuestion.prompt}
                     </h2>
 
                     {currentQuestion.codeSnippet && (
-                      <pre className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[#161B22] p-3 font-mono text-xs text-[#E6EDF3] overflow-x-auto leading-relaxed">
+                      <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3.5 font-mono text-xs text-slate-100 overflow-x-auto leading-relaxed rl-code-scroll">
                         {currentQuestion.codeSnippet}
                       </pre>
                     )}
 
-                    <div className="space-y-2 pt-1">
+                    {/* Clean MCQ Option Cards with Deep Indigo Selected State */}
+                    <div className="space-y-2.5 pt-1">
                       {currentQuestion.options.map((opt, optIdx) => {
                         const letter = ["A", "B", "C", "D"][optIdx]!;
                         const selected = answers[currentQuestion.id] === optIdx;
@@ -1063,22 +1178,22 @@ export function QualifierClient({
                                 [currentQuestion.id]: optIdx,
                               }))
                             }
-                            className={`w-full text-left rounded-[var(--r)] border-2 p-3 flex items-start gap-2.5 transition-all cursor-pointer ${
+                            className={`w-full text-left rounded-xl border p-3.5 flex items-start gap-3 transition-all cursor-pointer ${
                               selected
-                                ? "border-[var(--ink)] bg-[var(--yellow)]/45 shadow-[var(--sh-sm)]"
-                                : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)] hover:bg-[var(--surface)]"
+                                ? "border-[#4F46E5] bg-[#4F46E5]/[0.07] dark:bg-[#6366F1]/15 shadow-xs ring-1 ring-[#4F46E5]/30"
+                                : "border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 hover:bg-[var(--paper-2)]/60"
                             }`}
                           >
                             <span
-                              className={`h-6 w-6 rounded-full border-2 border-[var(--ink)] font-mono text-xs font-black flex items-center justify-center shrink-0 ${
+                              className={`h-6 w-6 rounded-full font-mono text-xs font-bold flex items-center justify-center shrink-0 transition-colors ${
                                 selected
-                                  ? "bg-[var(--ink)] text-[var(--surface)]"
-                                  : "bg-[var(--surface)] text-[var(--ink)]"
+                                  ? "bg-[#4F46E5] text-white"
+                                  : "bg-[var(--paper-2)] border border-[var(--line-mid)] text-[var(--ink-2)]"
                               }`}
                             >
                               {letter}
                             </span>
-                            <span className="text-xs sm:text-sm font-semibold text-[var(--ink)] leading-snug pt-0.5">
+                            <span className="text-xs sm:text-sm font-medium text-[var(--ink)] leading-snug pt-0.5 break-words min-w-0">
                               {opt}
                             </span>
                           </button>
@@ -1087,36 +1202,36 @@ export function QualifierClient({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2">
+                  {/* Bottom Question Navigation */}
+                  <div className="pt-4 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
                         disabled={qIdx === 0}
                         onClick={() => setQIdx((p) => Math.max(0, p - 1))}
-                        className="!h-8 text-xs"
+                        className="inline-flex items-center h-9 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] disabled:opacity-45 text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
                       >
                         &larr; Previous
-                      </Button>
-                      <Button
+                      </button>
+                      <button
                         type="button"
-                        size="sm"
-                        variant={markedIds[currentQuestion.id] ? "accent" : "default"}
-                        accentColor="yellow"
                         onClick={() =>
                           setMarkedIds((prev) => ({
                             ...prev,
                             [currentQuestion.id]: !prev[currentQuestion.id],
                           }))
                         }
-                        className="!h-8 text-xs"
+                        className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                          markedIds[currentQuestion.id]
+                            ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                            : "border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-[var(--ink-2)]"
+                        }`}
                       >
-                        <Flag className="h-3 w-3" />
+                        <Flag className="h-3.5 w-3.5" />
                         {markedIds[currentQuestion.id] ? "Marked" : "Mark for Review"}
-                      </Button>
-                      <Button
+                      </button>
+                      <button
                         type="button"
-                        size="sm"
                         onClick={() =>
                           setAnswers((prev) => {
                             const next = { ...prev };
@@ -1124,51 +1239,54 @@ export function QualifierClient({
                             return next;
                           })
                         }
-                        className="!h-8 text-xs"
+                        className="inline-flex items-center h-9 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                       >
                         Clear
-                      </Button>
+                      </button>
                     </div>
 
                     {qIdx < activeMock.questions.length - 1 ? (
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
-                        variant="primary"
                         onClick={() =>
                           setQIdx((p) => Math.min(activeMock.questions.length - 1, p + 1))
                         }
-                        className="!h-8 text-xs"
+                        className="inline-flex items-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                       >
                         Save &amp; Next &rarr;
-                      </Button>
+                      </button>
                     ) : (
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
-                        variant="primary"
                         onClick={handleSubmitExam}
-                        className="!h-8 text-xs"
+                        className="inline-flex items-center h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                       >
                         Finish &amp; Submit Test &rarr;
-                      </Button>
+                      </button>
                     )}
                   </div>
-                </Card>
+                </div>
               </div>
 
-              {/* Right Question Palette */}
-              <div className={`lg:col-span-4 min-w-0 ${mobilePaletteOpen ? "block" : "hidden lg:block"}`}>
-                <Card className="p-3.5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Label>Question Palette (30)</Label>
-                    <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                      {answeredTotal}/30 Done
+              {/* Right Question Map Panel (Sticky on Desktop, Drawer on Mobile) */}
+              <aside
+                className={`lg:col-span-4 min-w-0 lg:sticky lg:top-[132px] ${
+                  mobilePaletteOpen ? "block" : "hidden lg:block"
+                }`}
+              >
+                <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                      <LayoutGrid className="h-3.5 w-3.5 text-[#4F46E5]" />
+                      Question Map
+                    </span>
+                    <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)] tabular-nums">
+                      {answeredTotal}/{activeMock.questions.length} Done
                     </span>
                   </div>
 
                   <div className="space-y-2">
-                    <p className="font-mono text-[10px] font-black uppercase text-[var(--ink-2)]">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                       Section A · Aptitude (1–15)
                     </p>
                     <div className="grid grid-cols-5 gap-1.5">
@@ -1176,18 +1294,23 @@ export function QualifierClient({
                         const isAns = typeof answers[item.id] === "number";
                         const isRev = Boolean(markedIds[item.id]);
                         const isCur = idx === qIdx;
+                        const lockedSec = strictOaMode && oaSection === "coding";
                         return (
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() => setQIdx(idx)}
-                            className={`h-8 rounded-[var(--r-sm)] border font-mono text-xs font-extrabold transition-all cursor-pointer ${
+                            disabled={lockedSec}
+                            onClick={() => {
+                              setQIdx(idx);
+                              setMobilePaletteOpen(false);
+                            }}
+                            className={`h-8 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer disabled:opacity-40 ${
                               isRev
-                                ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                                ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
                                 : isAns
-                                  ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
-                                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
-                            } ${isCur ? "ring-2 ring-[var(--blue)] ring-offset-1" : ""}`}
+                                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
+                                  : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40"
+                            } ${isCur ? "ring-2 ring-[#4F46E5] ring-offset-1 ring-offset-[var(--surface)]" : ""}`}
                           >
                             {idx + 1}
                           </button>
@@ -1196,9 +1319,9 @@ export function QualifierClient({
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-1 border-t border-[var(--line-soft)]">
-                    <p className="font-mono text-[10px] font-black uppercase text-[var(--ink-2)]">
-                      Section B · Coding &amp; CS (16–30)
+                  <div className="space-y-2 pt-2 border-t border-[var(--line-soft)]">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                      Section B · Technical &amp; CS (16–30)
                     </p>
                     <div className="grid grid-cols-5 gap-1.5">
                       {activeMock.questions.slice(15, 30).map((item, offset) => {
@@ -1210,14 +1333,21 @@ export function QualifierClient({
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() => setQIdx(idx)}
-                            className={`h-8 rounded-[var(--r-sm)] border font-mono text-xs font-extrabold transition-all cursor-pointer ${
+                            onClick={() => {
+                              if (strictOaMode && oaSection === "aptitude") {
+                                setOaSection("coding");
+                                setOaSectionSecs(25 * 60);
+                              }
+                              setQIdx(idx);
+                              setMobilePaletteOpen(false);
+                            }}
+                            className={`h-8 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
                               isRev
-                                ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                                ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
                                 : isAns
-                                  ? "border-[var(--ink)] bg-[var(--acid)] text-[#111]"
-                                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
-                            } ${isCur ? "ring-2 ring-[var(--blue)] ring-offset-1" : ""}`}
+                                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
+                                  : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40"
+                            } ${isCur ? "ring-2 ring-[#4F46E5] ring-offset-1 ring-offset-[var(--surface)]" : ""}`}
                           >
                             {idx + 1}
                           </button>
@@ -1226,85 +1356,110 @@ export function QualifierClient({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--line-soft)] text-[10px] font-mono">
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 rounded-sm border border-[var(--ink)] bg-[var(--acid)]" />
+                  <div className="flex flex-wrap gap-3 pt-2.5 border-t border-[var(--line-soft)] text-[10.5px] font-medium text-[var(--ink-3)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500/30 border border-emerald-500/50" />
                       Answered
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 rounded-sm border border-[var(--ink)] bg-[var(--yellow)]" />
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-amber-500/30 border border-amber-500/50" />
                       Review
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 rounded-sm border border-[var(--line-mid)] bg-[var(--paper-2)]" />
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[var(--paper-2)] border border-[var(--line-mid)]" />
                       Unanswered
                     </span>
                   </div>
-                </Card>
-              </div>
+                </div>
+              </aside>
             </div>
           </div>
         )}
 
         {view === "review" && (
           <div className="space-y-4">
-            {/* Scorecard Summary */}
-            <Card
-              className={`p-4 sm:p-5 space-y-3 border-2 ${
-                reviewEval.qualified
-                  ? "border-[#12804a] bg-[#12804a]/5"
-                  : "border-[#b45309] bg-[#fef3c7]/30 dark:bg-[#78350f]/20"
-              }`}
-            >
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="space-y-1">
+            {/* Executive Scorecard Summary */}
+            <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-5 sm:p-6 shadow-[var(--sh-lg)]">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10px] font-black ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         reviewEval.qualified
-                          ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
-                          : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
+                          ? "bg-emerald-400/20 text-emerald-200 border border-emerald-400/30"
+                          : "bg-amber-400/20 text-amber-200 border border-amber-400/30"
                       }`}
                     >
                       {reviewEval.qualified ? "QUALIFIED ✓" : "BELOW CUTOFF — KEEP PRACTICING"}
                     </span>
-                    <Mark color="surface">Mock #{activeMock.mockNumber}</Mark>
+                    <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-100">
+                      Mock #{activeMock.mockNumber}
+                    </span>
                   </div>
-                  <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-                    <Award className="h-5 w-5 shrink-0" />
-                    {activeMock.title} — Score: {reviewEval.score} / {reviewEval.total} (
-                    {reviewEval.percentage}%)
+                  <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
+                    <Award className="h-5 w-5 text-indigo-300 shrink-0" />
+                    <span className="break-words">
+                      {activeMock.title} — {reviewEval.score}/{reviewEval.total} ({reviewEval.percentage}%)
+                    </span>
                   </h1>
-                  <p className="text-xs font-semibold text-[var(--ink-2)]">
-                    Section Breakdown: Aptitude {reviewEval.aptitudeScore}/
-                    {reviewEval.aptitudeTotal} · Coding &amp; CS {reviewEval.codingScore}/
-                    {reviewEval.codingTotal} · Pass Cutoff: {activeMock.passingScore}/30
+                  <p className="text-xs text-indigo-200/90">
+                    Aptitude {reviewEval.aptitudeScore}/{reviewEval.aptitudeTotal} · Technical &amp; CS{" "}
+                    {reviewEval.codingScore}/{reviewEval.codingTotal} · Pass Cutoff:{" "}
+                    {activeMock.passingScore}/{reviewEval.total}
                     {savingNotice ? ` · ${savingNotice}` : ""}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Button
+                  {reviewAttempt && (() => {
+                    const shareTxt = buildQualifierShareCardText({
+                      mockNumber: activeMock.mockNumber,
+                      title: activeMock.title,
+                      score: reviewAttempt.score,
+                      total: reviewAttempt.total,
+                      qualified: reviewAttempt.qualified,
+                      aptitudeScore: reviewAttempt.aptitudeScore,
+                      codingScore: reviewAttempt.codingScore,
+                    });
+                    return (
+                      <>
+                        <a
+                          href={buildQualifierWhatsAppUrl(shareTxt)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors no-underline"
+                        >
+                          WhatsApp
+                        </a>
+                        <a
+                          href={buildAchievementLinkedInUrl(shareTxt)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors no-underline"
+                        >
+                          LinkedIn
+                        </a>
+                      </>
+                    );
+                  })()}
+                  <button
                     type="button"
-                    size="sm"
                     onClick={() => setView("list")}
-                    className="!h-9 text-xs"
+                    className="inline-flex items-center h-9 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
                   >
-                    &larr; All 10 Qualifier Mocks
-                  </Button>
-                  <Button
+                    &larr; All Mocks
+                  </button>
+                  <button
                     type="button"
-                    size="sm"
-                    variant="primary"
                     onClick={() => startMockTest(activeMock)}
-                    className="!h-9 text-xs"
+                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 text-xs font-bold shadow-sm transition-colors cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Retake Mock #{activeMock.mockNumber}
-                  </Button>
+                  </button>
                 </div>
               </div>
-            </Card>
+            </div>
 
             {/* Review Filters */}
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1313,49 +1468,56 @@ export function QualifierClient({
                   { id: "all", label: "All 30 Questions" },
                   { id: "wrong", label: "Wrong / Unanswered" },
                   { id: "aptitude", label: "Aptitude (15)" },
-                  { id: "coding", label: "Coding & CS (15)" },
+                  { id: "coding", label: "Technical & CS (15)" },
                 ] as const
               ).map((tab) => (
-                <Button
+                <button
                   key={tab.id}
                   type="button"
-                  size="sm"
-                  variant={reviewFilter === tab.id ? "primary" : "default"}
                   onClick={() => setReviewFilter(tab.id)}
-                  className="!h-8 text-xs"
+                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    reviewFilter === tab.id
+                      ? "bg-[#4F46E5] text-white shadow-sm"
+                      : "bg-[var(--surface)] border border-[var(--line-soft)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
                 >
                   {tab.label}
-                </Button>
+                </button>
               ))}
             </div>
 
             {/* Detailed Step-by-Step Explanations */}
             <div className="space-y-3">
               {filteredReviewQuestions.length === 0 ? (
-                <Card className="p-6 text-center space-y-2">
-                  <ShieldCheck className="h-6 w-6 mx-auto text-[var(--success)]" />
-                  <p className="text-sm font-extrabold">Zero wrong answers in this section!</p>
-                </Card>
+                <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-6 text-center space-y-2 shadow-[var(--sh-sm)]">
+                  <ShieldCheck className="h-6 w-6 mx-auto text-emerald-600" />
+                  <p className="text-sm font-bold text-[var(--ink)]">
+                    Zero wrong answers in this section!
+                  </p>
+                </div>
               ) : (
                 filteredReviewQuestions.map(({ q, num, chosen, sol }) => {
                   const isCorrect = sol ? chosen === sol.answerIndex : false;
                   return (
-                    <Card key={q.id} className="p-4 space-y-2.5">
+                    <div
+                      key={q.id}
+                      className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-3"
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10px] font-black ${
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold ${
                               isCorrect
-                                ? "border-[#12804a]/40 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
-                                : "border-[#d4291b]/40 bg-[#d4291b]/10 text-[#b91c1c] dark:text-[#fca5a5]"
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
                             }`}
                           >
                             Q{num} · {isCorrect ? "Correct ✓" : chosen === undefined ? "Skipped" : "Wrong ✕"}
                           </span>
-                          <Mark color="surface" className="!text-[10px]">
-                            {q.section === "aptitude" ? "Aptitude" : "Coding & CS"}
-                          </Mark>
-                          <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)]">
+                          <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]">
+                            {q.section === "aptitude" ? "Aptitude" : "Technical & CS"}
+                          </span>
+                          <span className="font-mono text-[11px] text-[var(--ink-3)]">
                             {q.topic} · {q.companyTag}
                           </span>
                         </div>
@@ -1393,21 +1555,21 @@ export function QualifierClient({
                                 setMcqTutorLoadingId(null);
                               }
                             }}
-                            className="inline-flex items-center gap-1 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] px-2 py-0.5 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors"
                           >
                             {mcqTutorLoadingId === q.id ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
-                              <Sparkles className="h-3 w-3 text-[var(--accent)]" />
+                              <Sparkles className="h-3 w-3 text-[#4F46E5]" />
                             )}
                             {mcqTutorLoadingId === q.id ? "Explaining..." : "Explain Simpler (AI)"}
                           </button>
                         )}
                       </div>
 
-                      <p className="text-sm font-extrabold text-[var(--ink)]">{q.prompt}</p>
+                      <p className="text-sm font-bold text-[var(--ink)] leading-relaxed">{q.prompt}</p>
                       {q.codeSnippet && (
-                        <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#161B22] p-2.5 font-mono text-xs text-[#E6EDF3] overflow-x-auto">
+                        <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-xs text-slate-100 overflow-x-auto rl-code-scroll">
                           {q.codeSnippet}
                         </pre>
                       )}
@@ -1420,38 +1582,39 @@ export function QualifierClient({
                           return (
                             <div
                               key={oIdx}
-                              className={`rounded-[var(--r-sm)] border p-2 flex items-center gap-2 ${
+                              className={`rounded-xl border p-2.5 flex items-center gap-2 ${
                                 isAns
-                                  ? "border-[var(--ink)] bg-[var(--mint)]/45 font-extrabold"
+                                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200 font-semibold"
                                   : isPickedWrong
-                                    ? "border-[#b91c1c] bg-[#fef2f2] text-[#991b1b] font-bold"
-                                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+                                    ? "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200 font-semibold"
+                                    : "border-[var(--line-soft)] bg-[var(--paper-2)]/60 text-[var(--ink-2)]"
                               }`}
                             >
                               {isAns ? (
-                                <CheckCircle2 className="h-3.5 w-3.5 text-[#15803d] shrink-0" />
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               ) : isPickedWrong ? (
-                                <XCircle className="h-3.5 w-3.5 text-[#b91c1c] shrink-0" />
+                                <XCircle className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                               ) : (
-                                <span className="font-mono font-bold text-[11px] w-3.5 text-center shrink-0">
+                                <span className="font-mono font-bold text-[11px] w-4 text-center shrink-0 text-[var(--ink-3)]">
                                   {letter}
                                 </span>
                               )}
-                              <span>{opt}</span>
+                              <span className="break-words min-w-0">{opt}</span>
                             </div>
                           );
                         })}
                       </div>
 
-                      <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--paper-2)] px-3 py-2 text-xs text-[var(--ink)] leading-relaxed">
-                        <strong>Solution:</strong> {sol?.explanation ?? "Loading verified solution..."}
+                      <div className="rounded-xl border-l-4 border-[#4F46E5] bg-[var(--paper-2)] px-3.5 py-2.5 text-xs text-[var(--ink)] leading-relaxed">
+                        <strong className="text-[#4F46E5] dark:text-[#A5B4FC]">Solution:</strong>{" "}
+                        {sol?.explanation ?? "Loading verified solution..."}
                       </div>
                       {mcqTutorByQ[q.id] && (
-                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 text-xs space-y-1">
+                        <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] px-3.5 py-2.5 text-xs space-y-1">
                           <div className="flex items-center justify-between gap-2">
                             <strong className="text-[var(--ink)]">{mcqTutorByQ[q.id]!.headline}</strong>
-                            <span className="font-mono text-[9.5px] text-[var(--ink-3)]">
-                              {mcqTutorByQ[q.id]!.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
+                            <span className="font-mono text-[10px] text-[var(--ink-3)]">
+                              {mcqTutorByQ[q.id]!.source === "groq" ? "AI Tutor" : "Guided Breakdown"}
                             </span>
                           </div>
                           <p className="text-[var(--ink-2)]">{mcqTutorByQ[q.id]!.analogy}</p>
@@ -1462,7 +1625,7 @@ export function QualifierClient({
                           ))}
                         </div>
                       )}
-                    </Card>
+                    </div>
                   );
                 })
               )}
@@ -1499,15 +1662,15 @@ export function QualifierClient({
             onClick={(e) => {
               if (e.target === e.currentTarget) setWeakDrillOpen(false);
             }}
-            className="fixed inset-0 z-[75] bg-black/70 flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+            className="fixed inset-0 z-[75] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
           >
-            <div className="w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-4 sm:p-6 shadow-2xl space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+            <div className="w-full max-w-2xl rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 sm:p-6 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
                 <div>
-                  <p className="font-mono text-[10px] font-black uppercase text-[var(--accent)]">
+                  <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
                     Day 3 &amp; Day 7 Spaced Repetition Drill
                   </p>
-                  <h3 className="text-base font-extrabold text-[var(--ink)]">
+                  <h3 className="text-base font-bold text-[var(--ink)] mt-0.5">
                     {currentPair
                       ? `Weak Spot ${Math.min(weakDrillIdx + 1, drillQuestions.length)} of ${drillQuestions.length} · Next Interval: Day ${currentPair.item.intervalDays}`
                       : "All Queued Weak Spots Mastered!"}
@@ -1516,7 +1679,7 @@ export function QualifierClient({
                 <button
                   type="button"
                   onClick={() => setWeakDrillOpen(false)}
-                  className="btn press !h-8 !px-2.5 text-xs"
+                  className="inline-flex items-center h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
                 >
                   Close
                 </button>
@@ -1524,7 +1687,7 @@ export function QualifierClient({
 
               {!currentPair ? (
                 <div className="py-6 text-center space-y-3">
-                  <p className="text-sm font-bold text-[var(--ink)]">
+                  <p className="text-sm font-semibold text-[var(--ink)]">
                     Zero weak spots left — every missed question passed your Day 3 &amp; Day 7 re-tests!
                   </p>
                   <Button variant="primary" onClick={() => setWeakDrillOpen(false)}>
@@ -1533,11 +1696,11 @@ export function QualifierClient({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink-2)]">
-                    <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono font-medium text-[var(--ink-2)]">
+                    <span className="rounded-md bg-[var(--paper-2)] px-2 py-0.5">
                       {currentPair.q.companyTag}
                     </span>
-                    <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5">
+                    <span className="rounded-md bg-[var(--paper-2)] px-2 py-0.5">
                       {currentPair.q.topic}
                     </span>
                   </div>
@@ -1545,11 +1708,11 @@ export function QualifierClient({
                     {currentPair.q.prompt}
                   </p>
                   {currentPair.q.codeSnippet && (
-                    <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#181816] p-3 font-mono text-xs text-[#f5f2ea] overflow-x-auto">
+                    <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-xs text-slate-100 overflow-x-auto">
                       <code>{currentPair.q.codeSnippet}</code>
                     </pre>
                   )}
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {currentPair.q.options.map((opt, idx) => {
                       const answered = weakDrillSelected !== null && Boolean(currentWeakSol);
                       const isCorrect = currentWeakSol ? idx === currentWeakSol.answerIndex : false;
@@ -1602,25 +1765,25 @@ export function QualifierClient({
                             );
                             persistWrongQueue(nextQueue);
                           }}
-                          className={`w-full text-left rounded-[var(--r-sm)] border-2 px-3 py-2 text-xs font-bold flex items-center gap-2 cursor-pointer ${
+                          className={`w-full text-left rounded-xl border px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition-colors ${
                             answered
                               ? isCorrect
-                                ? "border-[#12804a] bg-[#12804a]/12 text-[#12804a] dark:text-[#6ee7b7]"
+                                ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                 : isPicked
-                                  ? "border-[#d4291b] bg-[#d4291b]/12 text-[#b91c1c] dark:text-[#fca5a5]"
-                                  : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)]"
-                              : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)] text-[var(--ink)]"
+                                  ? "border-rose-500/45 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                                  : "border-[var(--line-soft)] bg-[var(--paper-2)]/60 text-[var(--ink-2)]"
+                              : "border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/45 hover:bg-[var(--paper-2)]/60 text-[var(--ink)]"
                           }`}
                         >
-                          <span className="font-mono font-black">{["A", "B", "C", "D"][idx]}.</span>
+                          <span className="font-mono font-bold text-[var(--ink-3)]">{["A", "B", "C", "D"][idx]}.</span>
                           <span>{opt}</span>
                         </button>
                       );
                     })}
                   </div>
                   {weakDrillSelected !== null && currentWeakSol && (
-                    <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--paper-2)] p-3 text-xs space-y-1">
-                      <p className="font-extrabold text-[var(--ink)]">
+                    <div className="rounded-xl border-l-4 border-[#4F46E5] bg-[var(--paper-2)] p-3.5 text-xs space-y-1.5">
+                      <p className="font-bold text-[var(--ink)]">
                         {weakDrillSelected === currentWeakSol.answerIndex
                           ? currentPair.item.intervalDays === 3
                             ? "Passed Day-3 check! Advanced to Day-7 verification."

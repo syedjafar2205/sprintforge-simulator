@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { Eye, EyeOff, Moon, Sun } from "lucide-react";
 
 export type RoleLoopColor =
+  | "indigo"
+  | "violet"
   | "blue"
   | "coral"
   | "acid"
@@ -16,9 +18,38 @@ export type RoleLoopColor =
 
 function resolveColorVar(color?: RoleLoopColor | string): string | undefined {
   if (!color) return undefined;
+  if (color === "indigo") return "var(--accent)";
+  if (color === "violet") return "#7c3aed";
   if (color.startsWith("var(") || color.startsWith("#")) return color;
   return `var(--${color})`;
 }
+
+const DARK_ACCENT_COLORS = new Set(["indigo", "violet", "accent", "#4f46e5", "#7c3aed", "#1b1b4b"]);
+
+const MARK_COLOR_CLASSES: Record<string, string> = {
+  indigo:
+    "bg-[#EEF2FF] text-[#3730A3] !border-[#4F46E5]/25 dark:bg-[#312E81]/50 dark:text-[#C7D2FE] dark:!border-[#6366F1]/40",
+  violet:
+    "bg-[#F5F3FF] text-[#5B21B6] !border-[#7C3AED]/25 dark:bg-[#4C1D95]/50 dark:text-[#DDD6FE] dark:!border-[#8B5CF6]/40",
+  blue:
+    "bg-[#EFF6FF] text-[#1D4ED8] !border-[#3B82F6]/25 dark:bg-[#1E3A8A]/45 dark:text-[#BFDBFE] dark:!border-[#60A5FA]/35",
+  yellow:
+    "bg-[#FEF3C7] text-[#92400E] !border-[#D97706]/25 dark:bg-[#78350F]/45 dark:text-[#FDE68A] dark:!border-[#F59E0B]/35",
+  mint:
+    "bg-[#ECFDF5] text-[#047857] !border-[#10B981]/25 dark:bg-[#064E3B]/50 dark:text-[#A7F3D0] dark:!border-[#34D399]/35",
+  acid:
+    "bg-[#F0FDF4] text-[#15803D] !border-[#22C55E]/25 dark:bg-[#14532D]/50 dark:text-[#BBF7D0] dark:!border-[#4ADE80]/35",
+  lavender:
+    "bg-[#F5F3FF] text-[#5B21B6] !border-[#7C3AED]/25 dark:bg-[#4C1D95]/50 dark:text-[#DDD6FE] dark:!border-[#8B5CF6]/40",
+  coral:
+    "bg-[#FEF2F2] text-[#B91C1C] !border-[#EF4444]/25 dark:bg-[#7F1D1D]/50 dark:text-[#FECACA] dark:!border-[#F87171]/35",
+  orange:
+    "bg-[#FFF7ED] text-[#C2410C] !border-[#F97316]/25 dark:bg-[#7C2D12]/50 dark:text-[#FED7AA] dark:!border-[#FB923C]/35",
+  cyan:
+    "bg-[#ECFEFF] text-[#0E7490] !border-[#06B6D4]/25 dark:bg-[#164E63]/50 dark:text-[#A5F3FC] dark:!border-[#22D3EE]/35",
+  pink:
+    "bg-[#FDF2F8] text-[#BE185D] !border-[#EC4899]/25 dark:bg-[#831843]/50 dark:text-[#FBCFE8] dark:!border-[#F472B6]/35",
+};
 
 function cx(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");
@@ -54,22 +85,26 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantClass =
       variant === "primary"
-        ? "btn-primary"
+        ? "btn-primary !border-transparent"
         : variant === "ghost"
-          ? "!bg-transparent !shadow-none hover:!bg-[var(--hover)]"
+          ? "!bg-transparent !border-transparent !shadow-none hover:!bg-[var(--hover)]"
           : "";
 
     const resolvedAccent = resolveColorVar(accentColor);
+    const isDarkAccent =
+      !accentColor || DARK_ACCENT_COLORS.has(accentColor.toLowerCase());
     const variantStyle: React.CSSProperties =
       variant === "accent"
         ? {
-            backgroundColor: resolvedAccent ?? "var(--cat)",
-            color: "var(--on-cat)",
+            backgroundColor: resolvedAccent ?? "var(--accent)",
+            color: isDarkAccent ? "#ffffff" : "var(--on-cat)",
+            borderColor: isDarkAccent ? "transparent" : "var(--line-mid)",
           }
         : variant === "danger"
           ? {
-              backgroundColor: "#d4291b",
+              backgroundColor: "#dc2626",
               color: "#ffffff",
+              borderColor: "transparent",
             }
           : {};
 
@@ -141,26 +176,35 @@ export interface MarkProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 export const Mark = React.forwardRef<HTMLSpanElement, MarkProps>(
-  ({ color = "yellow", tone = "solid", className, style, children, ...props }, ref) => {
+  ({ color = "indigo", tone = "solid", className, style, children, ...props }, ref) => {
     const resolvedColor = resolveColorVar(color);
     const isNeutralSurface =
       tone === "outline" || color === "surface" || color === "paper" || color === "surface-2";
-    const customStyle: React.CSSProperties = isNeutralSurface
+    const presetClass = !isNeutralSurface && color ? MARK_COLOR_CLASSES[color] : undefined;
+
+    const customStyle: React.CSSProperties | undefined = isNeutralSurface
       ? {
           backgroundColor: tone === "outline" ? "var(--surface)" : resolvedColor,
           color: "var(--ink)",
           ...style,
         }
-      : {
-          backgroundColor: resolvedColor,
-          color: "var(--on-cat)",
-          ...style,
-        };
+      : presetClass
+        ? style
+        : {
+            backgroundColor: resolvedColor,
+            color: "var(--on-cat)",
+            ...style,
+          };
 
     return (
       <span
         ref={ref}
-        className={cx("mark", className)}
+        className={cx(
+          "mark !border-[var(--line-mid)]",
+          isNeutralSurface && "!bg-[var(--surface)] !text-[var(--ink-2)]",
+          presetClass,
+          className
+        )}
         style={customStyle}
         {...props}
       >
@@ -206,7 +250,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             type={isPassword && showPassword ? "text" : type}
             className={cx(
-              "rl-input",
+              "rl-input !border-[var(--line-mid)] focus:!border-[var(--focus)]",
               isPassword && "!pr-10",
               error && "!border-[var(--danger)]",
               className

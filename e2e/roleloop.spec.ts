@@ -333,16 +333,19 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).not.toContainText("IT MNC roles");
   await expect(page.locator("body")).not.toContainText("browser-executed");
 
-  // Pro user opens My Projects from sidebar & returns to My Work cleanly
+  // Pro user opens My Projects -> picks Project #2 -> routes to My Team (Pick Role) -> enters My Work cleanly
   await page.goto("/workspace");
   await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await expect(page.locator("body")).toContainText("My Projects");
   await page.getByRole("button", { name: /^Open Project #2$/i }).click();
+  await page.waitForURL(/\/flow/);
+  await expect(page.locator("body")).toContainText("About This Role & How You Work");
+  await page.getByRole("button", { name: /Work as /i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 2 · ");
 
-  // Verify Pro user can browse all 25 Zero-Cost AI Live Labs via category pills & open in My Work
+  // Verify Pro user can browse all 25 Zero-Cost AI Live Labs via category pills -> My Team -> My Work
   await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("tablist", { name: "Filter projects by category" }).getByRole("tab", { name: /AI Live Labs/i }).click();
@@ -350,17 +353,21 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByRole("button", { name: /Show All 25 Projects/i }).click();
   await expect(page.locator("body")).toContainText("AI Live #25: Golden AI Eval");
   await page.getByRole("button", { name: /^Open Project #/i }).first().click();
+  await page.waitForURL(/\/flow/);
+  await page.getByRole("button", { name: /Work as /i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 101 · AI Live #1");
   await expect(page.locator("body")).toContainText("5-Day Sprint Progress");
   await expect(page.locator("body")).toContainText("Simple Task");
   await expect(page.locator("body")).toContainText("Task Explanation");
 
-  // Sidebar links navigate cleanly between My Projects and My Work + Switch Project 1 back
+  // Sidebar links navigate cleanly between My Projects, My Team and My Work + Switch Project 1 back
   await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("tablist", { name: "Filter projects by category" }).getByRole("tab", { name: /All Projects/i }).click();
   await page.getByRole("button", { name: /^Open Project #1$/i }).click();
+  await page.waitForURL(/\/flow/);
+  await page.getByRole("button", { name: /Work as /i }).click();
   await page.waitForURL(/\/workspace$/);
   await expect(page.locator("body")).toContainText("Project 1 · ");
   await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
@@ -598,12 +605,11 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(qfTourDialog).toBeVisible();
   await qfTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(qfTourDialog).toHaveCount(0);
-  await expect(page.locator("body")).toContainText("Qualifier Test — Campus & Industry Placement Mocks");
-  await expect(page.locator("body")).toContainText("Weekly Auto-Drop");
-  const qualSelect = page.getByLabel("Select Qualifier Mock");
-  await expect(qualSelect).toContainText("Qualifier Mock #1");
-  await expect(qualSelect).toContainText("Qualifier Mock #10");
-  await expect(page.locator("body")).toContainText("Spaced Repetition · Weak-Spots Notebook");
+  await expect(page.locator("body")).toContainText("Qualifier Test");
+  await expect(page.locator("body")).toContainText("Timed placement assessments");
+  await expect(page.locator("body")).toContainText("Mock #1");
+  await expect(page.locator("body")).toContainText("Mock #10");
+  await expect(page.locator("body")).toContainText("Weak Spots · Spaced Repetition Queue");
   await expect(page.getByRole("button", { name: /Demo: Preview Week #/i })).toHaveCount(0);
   const weekSel = page.getByLabel("Select qualifier week");
   if ((await weekSel.inputValue()) !== "1") {
@@ -615,13 +621,13 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   }
   await page.getByRole("button", { name: /^Start Strict OA Mode$|^Start Qualifier Test$/i }).first().click();
   await expect(page.locator("body")).toContainText("Section A · Aptitude");
-  await expect(page.locator("body")).toContainText("Proctor Guard");
-  await expect(page.getByLabel("Exam countdown timer")).toBeVisible();
+  await expect(page.locator("body")).toContainText("Proctor · 0 Switches");
+  await expect(page.locator('[aria-label^="Exam countdown timer"]:visible').first()).toBeVisible();
   await page.getByRole("button", { name: /25%/i }).first().click();
-  await page.getByRole("button", { name: /Coding \(16–30\)/i }).click();
-  await expect(page.locator("body")).toContainText("Section B · Coding & CS");
+  await page.getByRole("button", { name: /Lock & Enter Coding|Coding \(16–30\)/i }).click();
+  await expect(page.locator("body")).toContainText(/Section B · Technical & CS|Section B · Coding/i);
   await page.getByRole("button", { name: /^Submit Test$/i }).click();
-  await expect(page.locator("body")).toContainText("Score: 1 / 30");
+  await expect(page.locator("body")).toContainText("1/30");
   await expect(page.locator("body")).toContainText("Solution:");
 
   // VS Code Templates Hub is removed completely (sidebar omits it and /templates redirects to /workspace)
@@ -657,7 +663,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Code & Run/i })).toBeVisible();
   await expect(page.getByRole("toolbar", { name: /Mobile quick code symbols/i })).toBeVisible();
   await page.goto("/qualifier");
-  await page.getByRole("button", { name: /^Start Strict OA Mode$|^Retake in Strict OA Mode$|^Start Qualifier Test$|^Retake Test$/i }).first().click();
+  await page.getByRole("button", { name: /Start Strict OA Mode|Retake|Start Qualifier Test/i }).first().click();
   await expect(page.getByRole("button", { name: /Question Map/i })).toBeVisible();
 
   await page.goto("/workspace");

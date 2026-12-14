@@ -285,7 +285,7 @@ export default function SprintDeliveryFlowPage() {
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
-                          {stage.stageNumber}. {stage.shortLabel}
+                          {stage.shortLabel}
                         </span>
                         <span className="font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
                           {stageSteps.length} roles
@@ -375,6 +375,54 @@ export default function SprintDeliveryFlowPage() {
                     Hands Off Deliverable To
                   </span>
                   <span className="font-semibold text-[var(--ink)]">{activeStep.handsOffTo}</span>
+                </div>
+              </div>
+
+              {/* Rich Role Explanation & How You Work Playbook */}
+              <div className="pt-3 border-t border-[var(--line-soft)] grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+                <div className="lg:col-span-7 space-y-2">
+                  <div>
+                    <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">
+                      About This Role &amp; How You Work
+                    </span>
+                    <p className="text-xs sm:text-sm font-bold text-[var(--ink)] mt-0.5 leading-snug">
+                      {guide.headline}
+                    </p>
+                  </div>
+                  <ul className="space-y-1.5 text-xs text-[var(--ink-2)]">
+                    {guide.dayToDay.map((item, idx) => (
+                      <li key={item} className="flex items-start gap-2 leading-relaxed">
+                        <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] font-mono text-[9.5px] font-black text-[var(--accent)]">
+                          {idx + 1}
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="lg:col-span-5 rounded-[10px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-2.5">
+                  <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
+                    Tools &amp; Output Checklist
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {guide.toolsUsed.map((tool) => (
+                      <span
+                        key={tool}
+                        className="rounded-md border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[var(--ink)]"
+                      >
+                        {tool}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="pt-1 border-t border-[var(--line-soft)] space-y-1">
+                    <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[#12804a] dark:text-[#6ee7b7]">
+                      How to Succeed on Day 1
+                    </span>
+                    <p className="text-[11.5px] text-[var(--ink-2)] leading-relaxed">
+                      Click <strong>Work as {activeStep.roleDef.name} →</strong> to load your exact Day 1 ticket, starter files, and unit tests for <strong>{activeProductGuide.name}</strong> in My Work.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

@@ -4,19 +4,20 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Award,
+  BookOpen,
   Briefcase,
   Check,
   CheckCircle2,
   Code2,
   Copy,
   ExternalLink,
-  Layers,
   Mic,
+  QrCode,
+  Rocket,
   Search,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { Button, Card, Input, Label, Mark } from "../roleloop/ui";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { AtsScoreBreakdown } from "../../domain/portfolio-export";
 import type { RoleId } from "../../domain/types";
@@ -133,12 +134,12 @@ export function PortfolioQrSeal({
   const cells = useMemo(() => buildMatrixCells(`${seed}:${username}`), [seed, username]);
 
   return (
-    <div className="shrink-0 flex items-center gap-3 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 shadow-[var(--sh-sm)]">
+    <div className="shrink-0 flex items-center gap-3 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] px-3.5 py-2.5 shadow-[var(--sh-sm)]">
       <svg
         width="56"
         height="56"
         viewBox="0 0 21 21"
-        className="shrink-0 rounded-[2px] bg-white p-0.5 border border-[var(--ink)] text-[#111111]"
+        className="shrink-0 rounded-md bg-white p-1 border border-[var(--line-soft)] text-[#1B1B4B]"
         role="img"
         aria-label={`Verification matrix code for ${username}`}
       >
@@ -157,10 +158,10 @@ export function PortfolioQrSeal({
           )
         )}
       </svg>
-      <div className="text-[10.5px] font-mono leading-tight">
-        <p className="font-black text-[var(--ink)]">VERIFY LIVE</p>
-        <p className="text-[var(--ink-2)]">/portfolio/{username}</p>
-        <p className="text-[9.5px] text-[var(--ink-3)] mt-0.5">{seed}</p>
+      <div className="text-[11px] font-mono leading-tight">
+        <p className="font-bold text-[#4F46E5] dark:text-[#A5B4FC]">VERIFY LIVE</p>
+        <p className="text-[var(--ink)] font-semibold">/portfolio/{username}</p>
+        <p className="text-[10px] text-[var(--ink-3)] mt-0.5">{seed}</p>
       </div>
     </div>
   );
@@ -251,68 +252,61 @@ export function PortfolioInteractiveHub({
     (atsScore?.masteredLessonsCount ?? 0) > 0;
 
   return (
-    <div className="space-y-4">
-      {/* Unified Executive ATS Score + Activity Summary Card */}
-      <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="rounded-xl bg-[var(--accent)] text-white px-3.5 py-2 text-center shrink-0">
-              <p className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/80">
-                ATS Score
-              </p>
-              <p className="headline text-xl leading-none mt-0.5 tabular-nums">
-                {atsScore?.totalPoints ?? 0}
-                <span className="text-[11px] font-bold text-white/80">/100</span>
-              </p>
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-extrabold text-[var(--ink)]">
-                RoleLoop Verified ATS Score
-              </p>
-              <p className="text-[11.5px] text-[var(--ink-2)] truncate">
-                {atsScore
-                  ? `${atsScore.tierLabel} · ${atsScore.masteredLessonsCount} Visual Lessons Mastered · Project #${currentProjectNumber}`
-                  : `Project #${currentProjectNumber} · ${rolesCoveredCount}/14 Roles`}
-              </p>
-            </div>
+    <div className="space-y-5 min-w-0">
+      {/* 4-Pillar Bento Score Section */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-[#4F46E5] dark:text-[#A5B4FC] shrink-0" />
+              RoleLoop Verified ATS Score
+              <span className="font-mono text-xs font-bold text-[#4F46E5] dark:text-[#A5B4FC] tabular-nums">
+                ({atsScore?.totalPoints ?? 0}/100)
+              </span>
+            </h2>
+            <p className="text-xs text-[var(--ink-2)]">
+              {atsScore
+                ? `${atsScore.tierLabel} · ${atsScore.masteredLessonsCount} Visual Lessons Mastered · Project #${currentProjectNumber}`
+                : `Project #${currentProjectNumber} · ${rolesCoveredCount}/14 Roles`}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {hasRealActivity && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setCertVerifiedOpen((v) => !v)}
-                className="!h-8 !px-3 text-xs font-extrabold"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
-                {certVerifiedOpen ? "Hide Verify QR" : "Verify QR Seal"}
-              </Button>
-            )}
-          </div>
+          {hasRealActivity && (
+            <button
+              type="button"
+              onClick={() => setCertVerifiedOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] shadow-[var(--sh-sm)] transition-colors cursor-pointer shrink-0"
+            >
+              <QrCode className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#A5B4FC]" />
+              {certVerifiedOpen ? "Hide Verify QR" : "Verify QR Seal"}
+            </button>
+          )}
         </div>
 
-        {/* 4 Clean Pillar Progress Bars + Inline Real Metrics */}
+        {/* 4-Pillar Bento Score Row */}
         {atsScore && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               {
                 label: "Learnings",
                 pts: atsScore.learningsPoints,
                 max: 25,
                 sub: `${atsScore.masteredLessonsCount} lessons mastered`,
+                icon: BookOpen,
               },
               {
                 label: "Shipping & CI",
                 pts: atsScore.deliveryPoints,
                 max: 35,
                 sub: `${totalDeliverableCount} deliverable(s) · #${currentProjectNumber}`,
+                icon: Rocket,
               },
               {
                 label: "Coding & OA",
                 pts: atsScore.codingPoints,
                 max: 20,
                 sub: `${independentSolves} solo solves · ${oaPassedCount}/${oaTotalCount} exams`,
+                icon: Code2,
               },
               {
                 label: "Mocks & Interviews",
@@ -322,44 +316,52 @@ export function PortfolioInteractiveHub({
                   interviewAverageScore !== null
                     ? `${interviewAverageScore}% avg (${interviewScores.length} rounds)`
                     : "No rounds recorded yet",
+                icon: Mic,
               },
             ].map((pillar) => {
+              const Icon = pillar.icon;
               const pct = Math.min(100, Math.round((pillar.pts / pillar.max) * 100));
               return (
                 <div
                   key={pillar.label}
-                  className="rounded-[10px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-1.5"
+                  className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] truncate">
-                      {pillar.label}
-                    </span>
-                    <span className="font-mono text-[11px] font-black text-[var(--ink)] tabular-nums">
-                      {pillar.pts}/{pillar.max}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-7 w-7 rounded-lg bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 flex items-center justify-center shrink-0">
+                        <Icon className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#A5B4FC]" />
+                      </span>
+                      <span className="text-xs font-bold text-[var(--ink)] truncate">
+                        {pillar.label}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs font-extrabold text-[var(--ink)] tabular-nums shrink-0">
+                      {pillar.pts}
+                      <span className="text-[var(--ink-3)] font-semibold">/{pillar.max}</span>
                     </span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-[var(--surface)] overflow-hidden border border-[var(--line-soft)]">
+                  <div className="h-1.5 w-full rounded-full bg-[var(--paper-2)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--accent)] transition-all"
+                      className="h-full rounded-full bg-[#4F46E5] dark:bg-[#6366F1] transition-all duration-300"
                       style={{ width: `${Math.max(pct, pillar.pts > 0 ? 6 : 0)}%` }}
                     />
                   </div>
-                  <p className="text-[10.5px] text-[var(--ink-2)] truncate">{pillar.sub}</p>
+                  <p className="text-[11px] text-[var(--ink-2)] truncate">{pillar.sub}</p>
                 </div>
               );
             })}
           </div>
         )}
 
-        {/* Collapsible Verified Transcript & QR Seal (keeps main page uncluttered) */}
+        {/* Collapsible Verified Transcript & QR Seal */}
         {hasRealActivity && certVerifiedOpen && (
-          <div className="pt-3 border-t border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
-              <p className="text-xs font-extrabold text-[var(--ink)] flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#12804a] shrink-0" />
+              <p className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 Verified Engineering Transcript ({verificationHash})
               </p>
-              <p className="text-[11px] text-[var(--ink-2)]">
+              <p className="text-xs text-[var(--ink-2)] leading-relaxed">
                 {studentName} · {totalDeliverableCount} deliverable(s) · {rolesCoveredCount}/14 roles · Reliability {reliabilityScore}%.
                 All scores on /portfolio/{githubUsername} reflect server-verified submissions.
               </p>
@@ -367,168 +369,184 @@ export function PortfolioInteractiveHub({
             <PortfolioQrSeal seed={verificationHash} username={githubUsername} />
           </div>
         )}
+      </section>
+
+      {/* Clean Segmented Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Portfolio sections"
+        className="rounded-2xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-1 grid grid-cols-2 sm:grid-cols-4 gap-1 print:hidden"
+      >
+        {(
+          [
+            { id: "overview", label: "Summary & Bullets" },
+            { id: "roles", label: `Role Matrix (${rolesCoveredCount}/14)` },
+            { id: "evidence", label: `Deliverables (${totalDeliverableCount})` },
+            { id: "interviews", label: `Interviews (${interviewScores.length})` },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={`h-9 px-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer truncate ${
+                active
+                  ? "bg-[var(--surface)] text-[#4F46E5] dark:text-[#A5B4FC] shadow-[var(--sh-sm)] font-bold"
+                  : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Clean Portfolio Navigation Tabs */}
-      <div className="rounded-[10px] border border-[var(--line-mid)] bg-[var(--surface)] p-1 shadow-[var(--sh-sm)] grid grid-cols-2 sm:grid-cols-4 gap-1 print:hidden">
-        <Button
-          type="button"
-          size="sm"
-          variant={activeTab === "overview" ? "primary" : "default"}
-          onClick={() => setActiveTab("overview")}
-          className="justify-center !h-9 text-xs"
-        >
-          Summary &amp; Bullets
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={activeTab === "roles" ? "primary" : "default"}
-          onClick={() => setActiveTab("roles")}
-          className="justify-center !h-9 text-xs"
-        >
-          Role Matrix ({rolesCoveredCount}/14)
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={activeTab === "evidence" ? "primary" : "default"}
-          onClick={() => setActiveTab("evidence")}
-          className="justify-center !h-9 text-xs"
-        >
-          Deliverables ({totalDeliverableCount})
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={activeTab === "interviews" ? "primary" : "default"}
-          onClick={() => setActiveTab("interviews")}
-          className="justify-center !h-9 text-xs"
-        >
-          Interviews ({interviewScores.length})
-        </Button>
-      </div>
-
-          {/* TAB 1: VERIFIED SUMMARY & ATS RESUME BULLETS */}
+      {/* TAB 1: VERIFIED SUMMARY & ATS RESUME BULLETS */}
       {activeTab === "overview" && (
         <div className="space-y-4">
-          <Card className="p-4 sm:p-5 space-y-3 border-l-[5px] border-l-[var(--mint)] shadow-[var(--sh-sm)]">
+          <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label className="flex items-center gap-1.5">
-                <Briefcase className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Verified Resume Highlights
-              </Label>
+              <div className="flex items-center gap-2">
+                <span className="h-7 w-7 rounded-lg bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 flex items-center justify-center shrink-0">
+                  <Briefcase className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#A5B4FC]" />
+                </span>
+                <h3 className="text-sm font-bold text-[var(--ink)]">
+                  Verified Resume Highlights
+                </h3>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 {resumeBullets.length > 0 && (
-                  <Button
+                  <button
                     type="button"
-                    size="sm"
                     onClick={() =>
                       copyText(
                         "exp-all",
                         `${studentName} · Software Engineering Contributor\n${resumeBullets.map((b) => `• ${b}`).join("\n")}`
                       )
                     }
-                    className="!h-7 !px-2.5 text-[10px]"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-xs font-semibold text-[var(--ink)] cursor-pointer transition-colors"
                   >
                     {copiedId === "exp-all" ? (
-                      <Check className="h-3 w-3 text-[var(--success)]" />
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
                     ) : (
-                      <Copy className="h-3 w-3" />
+                      <Copy className="h-3.5 w-3.5 text-[var(--ink-3)]" />
                     )}
                     {copiedId === "exp-all" ? "Copied Block!" : "Copy Experience Block"}
-                  </Button>
+                  </button>
                 )}
                 {resumeBullets.length > 0 && (
-                  <Mark color="mint">Verified Work Only</Mark>
+                  <span className="inline-flex items-center rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    Verified Work Only
+                  </span>
                 )}
               </div>
             </div>
+
             {resumeBullets.length === 0 ? (
-              <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="rounded-xl border border-dashed border-[var(--line-mid)] bg-[var(--paper-2)]/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
+                  <p className="text-sm font-bold text-[var(--ink)]">
                     No shipped proof yet
                   </p>
                   <p className="text-xs text-[var(--ink-2)]">
                     Complete your current task in the workspace and your real PR links, Code Audit results, and interview outcomes will appear here automatically.
                   </p>
                 </div>
-                <Link href="/workspace" className="btn press btn-primary !h-8 text-xs shrink-0">
+                <Link
+                  href="/workspace"
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm shrink-0 no-underline transition-colors"
+                >
                   Go to Workspace &rarr;
                 </Link>
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="space-y-0.5">
-                    <p className="font-extrabold text-[var(--ink)]">
+                <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-bold text-[var(--ink)]">
                       {projectTitle ? projectTitle.split(":")[0].trim() : "Software Engineering Experience"} ·{" "}
                       {dailyDeliverables[0]?.roleName ?? "Engineering Contributor"}
                     </p>
-                    <p className="text-[11px] text-[var(--ink-2)]">
+                    <p className="text-[11.5px] text-[var(--ink-2)]">
                       {projectDomain ? `${projectDomain} · ` : ""}
                       Verified Proof Credential: @{githubUsername} · {reliabilityScore}% Delivery Reliability
                     </p>
                     {techStack && techStack.length > 0 && (
-                      <p className="text-[10px] font-mono text-[var(--ink-3)]">
+                      <p className="text-[10.5px] font-mono text-[var(--ink-3)] pt-0.5">
                         Stack: {techStack.join(" · ")}
                       </p>
                     )}
                   </div>
-                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                  <span className="font-mono text-[10.5px] font-semibold text-[var(--ink-3)]">
                     ID {verificationHash}
                   </span>
                 </div>
+
                 <ul className="space-y-2">
                   {resumeBullets.map((bullet, idx) => (
                     <li
                       key={bullet}
-                      className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 text-xs text-[var(--ink)]"
+                      className="rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/30 p-3.5 flex items-start justify-between gap-3 text-xs text-[var(--ink)] transition-colors"
                     >
                       <span className="leading-relaxed">• {bullet}</span>
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
                         onClick={() => copyText(`b-${idx}`, bullet)}
-                        className="!h-7 !px-2 text-[10px] shrink-0"
+                        className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-[var(--ink-2)] shrink-0 cursor-pointer transition-colors"
                         title="Copy resume bullet"
+                        aria-label="Copy resume bullet"
                       >
                         {copiedId === `b-${idx}` ? (
-                          <Check className="h-3 w-3 text-[var(--success)]" />
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
                         ) : (
-                          <Copy className="h-3 w-3" />
+                          <Copy className="h-3.5 w-3.5" />
                         )}
-                      </Button>
+                      </button>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
-          </Card>
+          </section>
 
           {groups.length > 0 && (
-            <Card variant="flat" className="p-4 space-y-2">
-              <Label>Active Squads ({groups.length})</Label>
+            <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-2.5">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                Active Squads ({groups.length})
+              </p>
               <div className="flex flex-wrap gap-2">
                 {groups.map((g) => (
-                  <Mark key={g.id} color="surface">
+                  <span
+                    key={g.id}
+                    className="inline-flex items-center rounded-lg bg-[var(--paper-2)] border border-[var(--line-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)]"
+                  >
                     {g.name}
-                  </Mark>
+                  </span>
                 ))}
               </div>
-            </Card>
+            </section>
           )}
 
           {feedbacks.length > 0 && (
             <section className="space-y-2.5">
-              <Label>Mentor Feedback ({feedbacks.length})</Label>
+              <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                Mentor Feedback ({feedbacks.length})
+              </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {feedbacks.map((fb) => (
-                  <Card key={fb.id} className="p-4 space-y-1.5">
-                    <span className="text-xs font-extrabold">{fb.mentorName}</span>
-                    <p className="text-xs text-[var(--ink-2)]">&ldquo;{fb.comment}&rdquo;</p>
-                  </Card>
+                  <div
+                    key={fb.id}
+                    className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-1.5"
+                  >
+                    <span className="text-xs font-bold text-[var(--ink)]">{fb.mentorName}</span>
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                      &ldquo;{fb.comment}&rdquo;
+                    </p>
+                  </div>
                 ))}
               </div>
             </section>
@@ -538,15 +556,19 @@ export function PortfolioInteractiveHub({
 
       {/* TAB 2: 14-ROLE ENGINEERING MATRIX */}
       {activeTab === "roles" && (
-        <Card className="p-5 space-y-4">
+        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <Label>14-Role Real-World Rotation Matrix</Label>
+              <h3 className="text-sm font-bold text-[var(--ink)]">
+                14-Role Real-World Rotation Matrix
+              </h3>
               <p className="text-xs text-[var(--ink-2)] mt-0.5">
                 Shows all company seats covered or queued across the 100-project curriculum.
               </p>
             </div>
-            <Mark color="lavender">{rolesCoveredCount}/14 Mastered</Mark>
+            <span className="inline-flex items-center rounded-full bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 px-3 py-1 font-mono text-xs font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+              {rolesCoveredCount}/14 Mastered
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -556,57 +578,66 @@ export function PortfolioInteractiveHub({
                 (d) => d.roleName === role.name
               ).length;
               return (
-                <Card
+                <div
                   key={role.id as RoleId}
-                  variant="flat"
-                  className={`p-4 space-y-2 ${
-                    roleDone ? "bg-[var(--surface)] border-2 border-[var(--ink)]" : "opacity-80"
+                  className={`rounded-xl border p-4 space-y-2 transition-colors ${
+                    roleDone
+                      ? "bg-[var(--surface)] border-[#4F46E5]/30 shadow-[var(--sh-sm)]"
+                      : "bg-[var(--paper-2)]/50 border-[var(--line-soft)] opacity-80"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <Mark color={role.color}>{role.shortLabel}</Mark>
-                    <Mark color={roleDone ? "acid" : "surface"} className="!text-[9.5px]">
+                    <span className="inline-flex items-center rounded-md bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+                      {role.shortLabel}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        roleDone
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+                          : "bg-[var(--surface)] text-[var(--ink-3)] border border-[var(--line-soft)]"
+                      }`}
+                    >
                       {roleDone
                         ? deliverablesInRole > 0
                           ? `${deliverablesInRole} Shipped ✓`
                           : "Verified ✓"
                         : `Rotation #${idx + 1}`}
-                    </Mark>
+                    </span>
                   </div>
-                  <p className="text-sm font-extrabold text-[var(--ink)]">{role.name}</p>
-                  <p className="text-[11.5px] text-[var(--ink-2)] leading-snug">
+                  <p className="text-sm font-bold text-[var(--ink)]">{role.name}</p>
+                  <p className="text-xs text-[var(--ink-2)] leading-snug">
                     {role.description}
                   </p>
-                  <p className="text-[10.5px] font-mono font-bold text-[var(--ink-3)]">
+                  <p className="text-[10.5px] font-mono font-semibold text-[var(--ink-3)] pt-0.5">
                     Deliverable: {role.deliverableType}
                   </p>
-                </Card>
+                </div>
               );
             })}
           </div>
-        </Card>
+        </section>
       )}
 
       {/* TAB 3: SEARCHABLE & FILTERABLE DELIVERABLES */}
       {activeTab === "evidence" && (
-        <Card className="p-5 space-y-4">
+        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <Label>
+              <h3 className="text-sm font-bold text-[var(--ink)]">
                 Verified Daily Sprint Deliverables &amp; STAR Notes ({totalDeliverableCount})
-              </Label>
+              </h3>
               <p className="text-xs text-[var(--ink-2)] mt-0.5">
                 Filter submitted tickets, PR links, and interview STAR stories by keyword or role.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <Input
+                <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search deliverables..."
-                  className="!h-8 pl-8 text-xs w-44 sm:w-52"
+                  className="h-9 pl-8 pr-3 rounded-xl border border-[var(--line-mid)] bg-[var(--field)] text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[#4F46E5] w-44 sm:w-52"
                   aria-label="Search verified deliverables"
                 />
               </div>
@@ -615,7 +646,7 @@ export function PortfolioInteractiveHub({
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                   aria-label="Filter by role"
-                  className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 h-8 text-xs font-bold"
+                  className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 h-9 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[#4F46E5] cursor-pointer"
                 >
                   <option value="all">All Roles</option>
                   {roleOptionNames.map((rn) => (
@@ -629,8 +660,8 @@ export function PortfolioInteractiveHub({
           </div>
 
           {filteredDeliverables.length === 0 && completedSubtasks.length === 0 ? (
-            <div className="rounded-[var(--r-sm)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper-2)] p-5 text-center space-y-2">
-              <p className="text-sm font-extrabold text-[var(--ink)]">
+            <div className="rounded-xl border border-dashed border-[var(--line-mid)] bg-[var(--paper-2)]/60 p-6 text-center space-y-2.5">
+              <p className="text-sm font-bold text-[var(--ink)]">
                 {dailyDeliverables.length === 0
                   ? "No completed sprint deliverables yet."
                   : "No deliverables match your search filter."}
@@ -638,11 +669,17 @@ export function PortfolioInteractiveHub({
               <p className="text-xs text-[var(--ink-2)]">
                 Complete tasks in My Role Workspace or run coding challenges in Playground to build verified proof.
               </p>
-              <div className="flex justify-center gap-2 pt-1">
-                <Link href="/workspace" className="btn press btn-primary !h-8 text-xs">
+              <div className="flex flex-wrap justify-center gap-2 pt-1">
+                <Link
+                  href="/workspace"
+                  className="inline-flex items-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
+                >
                   Open Workspace &rarr;
                 </Link>
-                <Link href="/playground" className="btn press !h-8 text-xs">
+                <Link
+                  href="/playground"
+                  className="inline-flex items-center h-9 px-4 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] no-underline transition-colors"
+                >
                   Practice Coding &rarr;
                 </Link>
               </div>
@@ -650,37 +687,40 @@ export function PortfolioInteractiveHub({
           ) : (
             <div className="space-y-3">
               {filteredDeliverables.map((dd) => (
-                <Card key={dd.id} variant="flat" className="p-4 space-y-2 bg-[var(--paper-2)]">
+                <div
+                  key={dd.id}
+                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/50 p-4 space-y-2.5"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
-                      <span className="text-sm font-extrabold">{dd.title}</span>
-                      <Mark color={dd.roleColor} className="text-[10px]">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-sm font-bold text-[var(--ink)]">{dd.title}</span>
+                      <span className="inline-flex items-center rounded-md bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
                         {dd.roleName}
-                      </Mark>
+                      </span>
                     </div>
                     <span className="text-xs font-mono text-[var(--ink-3)]">
-                      Project {dd.projectNumber} · Sprint {dd.sprintNumber} · Day{" "}
-                      {dd.calendarDay}
+                      Project {dd.projectNumber} · Sprint {dd.sprintNumber} · Day {dd.calendarDay}
                     </span>
                   </div>
                   {dd.starSummary && (
-                    <div className="rounded border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 flex items-start justify-between gap-2">
+                    <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] p-3 flex items-start justify-between gap-2">
                       <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                        <strong>Interview STAR Summary:</strong> {dd.starSummary}
+                        <strong className="text-[var(--ink)]">Interview STAR Summary:</strong>{" "}
+                        {dd.starSummary}
                       </p>
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
                         onClick={() => copyText(`dd-${dd.id}`, dd.starSummary!)}
-                        className="!h-7 !px-2 text-[10px] shrink-0"
+                        className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-[var(--ink-2)] shrink-0 cursor-pointer transition-colors"
+                        aria-label="Copy STAR summary"
                       >
                         {copiedId === `dd-${dd.id}` ? (
-                          <Check className="h-3 w-3 text-[var(--success)]" />
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
                         ) : (
-                          <Copy className="h-3 w-3" />
+                          <Copy className="h-3.5 w-3.5" />
                         )}
-                      </Button>
+                      </button>
                     </div>
                   )}
                   {dd.prUrl && (
@@ -688,30 +728,27 @@ export function PortfolioInteractiveHub({
                       href={dd.prUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn press text-xs inline-flex"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 text-xs font-semibold text-[var(--ink)] no-underline transition-colors"
                     >
                       View Submitted PR
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <ExternalLink className="h-3.5 w-3.5 text-[#4F46E5]" />
                     </a>
                   )}
-                </Card>
+                </div>
               ))}
               {completedSubtasks.map((sub) => (
-                <Card
+                <div
                   key={sub.id}
-                  variant="flat"
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--paper-2)]"
+                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
-                      <span className="text-sm font-extrabold">{sub.title}</span>
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-sm font-bold text-[var(--ink)]">{sub.title}</span>
                     </div>
                     <p className="text-xs font-mono text-[var(--ink-3)]">
                       CI: {sub.ciStatus} ·{" "}
-                      {sub.isFallbackSimulated
-                        ? "Starter Template"
-                        : "Verified Student Work"}
+                      {sub.isFallbackSimulated ? "Starter Template" : "Verified Student Work"}
                     </p>
                   </div>
                   {sub.prUrl && (
@@ -719,42 +756,47 @@ export function PortfolioInteractiveHub({
                       href={sub.prUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn press text-xs shrink-0"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 text-xs font-semibold text-[var(--ink)] shrink-0 no-underline transition-colors"
                     >
                       View PR
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <ExternalLink className="h-3.5 w-3.5 text-[#4F46E5]" />
                     </a>
                   )}
-                </Card>
+                </div>
               ))}
             </div>
           )}
-        </Card>
+        </section>
       )}
 
       {/* TAB 4: MOCK INTERVIEW & PRACTICE SCORES */}
       {activeTab === "interviews" && (
-        <Card className="p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <Label className="flex items-center gap-1.5">
-                <Mic className="h-3.5 w-3.5" />
+              <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
+                <Mic className="h-4 w-4 text-[#4F46E5] dark:text-[#A5B4FC]" />
                 Verified Mock Interview Evaluations ({interviewScores.length})
-              </Label>
+              </h3>
               <p className="text-xs text-[var(--ink-2)] mt-0.5">
                 Proves how confidently you explain architecture, edge cases, and fixes live.
               </p>
             </div>
-            <Link href="/workspace?tab=interview" className="btn press btn-primary !h-8 text-xs">
+            <Link
+              href="/workspace?tab=interview"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
+            >
               <Sparkles className="h-3.5 w-3.5" />
               Practice Mock Interview &rarr;
             </Link>
           </div>
 
           {interviewScores.length === 0 ? (
-            <div className="rounded-[var(--r-sm)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper-2)] p-5 text-center space-y-2">
-              <Award className="h-7 w-7 mx-auto text-[var(--accent)]" />
-              <p className="text-sm font-extrabold">No Mock Interview Rounds Completed Yet</p>
+            <div className="rounded-xl border border-dashed border-[var(--line-mid)] bg-[var(--paper-2)]/60 p-6 text-center space-y-2">
+              <Award className="h-7 w-7 mx-auto text-[#4F46E5] dark:text-[#A5B4FC]" />
+              <p className="text-sm font-bold text-[var(--ink)]">
+                No Mock Interview Rounds Completed Yet
+              </p>
               <p className="text-xs text-[var(--ink-2)]">
                 Open the Mock Interview tab inside your Workspace to score your first role interview and publish it here.
               </p>
@@ -762,19 +804,30 @@ export function PortfolioInteractiveHub({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {interviewScores.map((iv) => (
-                <Card key={iv.id} variant="flat" className="p-4 flex items-center justify-between gap-3 bg-[var(--paper-2)]">
+                <div
+                  key={iv.id}
+                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/60 p-4 flex items-center justify-between gap-3"
+                >
                   <div className="min-w-0">
-                    <p className="text-xs font-extrabold truncate">{iv.taskTitle}</p>
-                    <p className="text-[11px] text-[var(--ink-2)]">
+                    <p className="text-xs font-bold text-[var(--ink)] truncate">{iv.taskTitle}</p>
+                    <p className="text-[11px] text-[var(--ink-2)] mt-0.5">
                       Project {iv.projectNumber} · Sprint {iv.sprintNumber}
                     </p>
                   </div>
-                  <Mark color={iv.score >= 67 ? "acid" : "orange"}>{iv.score}%</Mark>
-                </Card>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums shrink-0 ${
+                      iv.score >= 67
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+                        : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25"
+                    }`}
+                  >
+                    {iv.score}%
+                  </span>
+                </div>
               ))}
             </div>
           )}
-        </Card>
+        </section>
       )}
     </div>
   );

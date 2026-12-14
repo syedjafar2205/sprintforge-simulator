@@ -37,6 +37,7 @@ export function PortfolioActions({
   verificationHash,
   resumeBullets,
   deliverables,
+  tone = "default",
 }: {
   username?: string;
   studentName?: string;
@@ -59,6 +60,7 @@ export function PortfolioActions({
     notes?: string;
     score?: number;
   }>;
+  tone?: "default" | "hero";
 }) {
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
@@ -112,50 +114,107 @@ export function PortfolioActions({
     (completedSubtasksCount ?? 0) > 0 ||
     (completedProjectsCount ?? 0) > 0;
 
+  const isHero = tone === "hero";
+  const heroPrimaryBtn =
+    "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 text-xs font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap";
+  const heroGlassBtn =
+    "inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap no-underline";
+
   return (
-    <div data-tour="pf-actions" className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 print:hidden">
+    <div data-tour="pf-actions" className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 print:hidden">
       <div className="col-span-2 sm:col-span-1 flex items-center gap-2">
         <LobbyTourButton
           onClick={() => setTourOpen(true)}
           ariaLabel="Start Verified Portfolio Tour"
         />
-        <Button
-          size="sm"
-          variant="primary"
-          className="flex-1 sm:flex-none justify-center"
-          onClick={() => setResumeOpen(true)}
-        >
-          <FileText className="h-3.5 w-3.5" />
-          ATS Resume Studio (PDF)
-        </Button>
-      </div>
-      {hasCompletedTaskOrProject && (
-        <Button size="sm" className="justify-center" onClick={() => setCertOpen(true)}>
-          <Award className="h-3.5 w-3.5" />
-          Digital Certificate
-        </Button>
-      )}
-      <Button size="sm" className="justify-center" onClick={handleCopyShareUrl}>
-        {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
-        {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
-      </Button>
-      {hasCompletedTaskOrProject && (
-        <>
+        {isHero ? (
+          <button
+            type="button"
+            className={`${heroPrimaryBtn} flex-1 sm:flex-none`}
+            onClick={() => setResumeOpen(true)}
+          >
+            <FileText className="h-3.5 w-3.5 text-[#4F46E5]" />
+            ATS Resume Studio (PDF)
+          </button>
+        ) : (
           <Button
             size="sm"
-            className="justify-center"
-            onClick={() => downloadShareableProofCardPng(proofCardInput)}
+            variant="primary"
+            className="flex-1 sm:flex-none justify-center"
+            onClick={() => setResumeOpen(true)}
           >
-            <Download className="h-3.5 w-3.5" />
-            Proof Card (1200×630)
+            <FileText className="h-3.5 w-3.5" />
+            ATS Resume Studio (PDF)
           </Button>
+        )}
+      </div>
+      {hasCompletedTaskOrProject &&
+        (isHero ? (
+          <button
+            type="button"
+            className={heroGlassBtn}
+            onClick={() => setCertOpen(true)}
+          >
+            <Award className="h-3.5 w-3.5 text-indigo-200" />
+            Digital Certificate
+          </button>
+        ) : (
+          <Button size="sm" className="justify-center" onClick={() => setCertOpen(true)}>
+            <Award className="h-3.5 w-3.5" />
+            Digital Certificate
+          </Button>
+        ))}
+      {isHero ? (
+        <button
+          type="button"
+          className={heroGlassBtn}
+          onClick={handleCopyShareUrl}
+        >
+          {copiedUrl ? (
+            <Check className="h-3.5 w-3.5 text-emerald-300" />
+          ) : (
+            <Share2 className="h-3.5 w-3.5 text-indigo-200" />
+          )}
+          {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
+        </button>
+      ) : (
+        <Button size="sm" className="justify-center" onClick={handleCopyShareUrl}>
+          {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+          {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
+        </Button>
+      )}
+      {hasCompletedTaskOrProject && (
+        <>
+          {isHero ? (
+            <button
+              type="button"
+              className={heroGlassBtn}
+              onClick={() => downloadShareableProofCardPng(proofCardInput)}
+            >
+              <Download className="h-3.5 w-3.5 text-indigo-200" />
+              Proof Card (1200×630)
+            </button>
+          ) : (
+            <Button
+              size="sm"
+              className="justify-center"
+              onClick={() => downloadShareableProofCardPng(proofCardInput)}
+            >
+              <Download className="h-3.5 w-3.5" />
+              Proof Card (1200×630)
+            </Button>
+          )}
           <a
             href={whatsAppHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn press !h-8 !px-2.5 text-xs justify-center bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+            className={
+              isHero
+                ? heroGlassBtn
+                : "btn press !h-8 !px-2.5 text-xs justify-center bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+            }
           >
-            <Share2 className="h-3.5 w-3.5" />
+            <Share2 className={`h-3.5 w-3.5 ${isHero ? "text-indigo-200" : ""}`} />
             WhatsApp
           </a>
         </>
@@ -164,11 +223,13 @@ export function PortfolioActions({
         href={linkedInHref}
         target="_blank"
         rel="noopener noreferrer"
-        className={`btn press !h-8 !px-2.5 text-xs justify-center whitespace-nowrap bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)] ${
-          hasCompletedTaskOrProject ? "col-span-2 sm:col-span-1" : ""
-        }`}
+        className={`${
+          isHero
+            ? heroGlassBtn
+            : "btn press !h-8 !px-2.5 text-xs justify-center whitespace-nowrap bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+        } ${hasCompletedTaskOrProject ? "col-span-2 sm:col-span-1" : ""}`}
       >
-        <Share2 className="h-3.5 w-3.5" />
+        <Share2 className={`h-3.5 w-3.5 ${isHero ? "text-indigo-200" : ""}`} />
         Share on LinkedIn
       </a>
 

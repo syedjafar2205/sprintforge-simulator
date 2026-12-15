@@ -529,7 +529,7 @@ function HomePageContent() {
                   accentColor="yellow"
                   className="p-2.5 text-[11px] font-extrabold leading-snug"
                 >
-                  Session Expired â€” Logged off after 5 minutes of inactivity. Please sign in again.
+                  Session Expired — Logged off after 5 minutes of inactivity. Please sign in again.
                 </Card>
               )}
               {loginRequiredNotice && (
@@ -538,7 +538,7 @@ function HomePageContent() {
                   accentColor="yellow"
                   className="p-2.5 text-[11px] font-extrabold leading-snug"
                 >
-                  Create your free student account (10 sec) to start Track 1 â€” or switch to Log in if you already have one.
+                  Create your free student account (10 sec) to start Track 1 — or switch to Log in if you already have one.
                 </Card>
               )}
               {forgotMode !== "none" ? (

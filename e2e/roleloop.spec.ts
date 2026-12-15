@@ -318,6 +318,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).not.toContainText("YOUR STAGE");
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
+  await expect(page.locator("aside")).toContainText("Create");
+  await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Get Hired");
   await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");
@@ -386,6 +388,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
 
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
+  await expect(page.locator("aside")).toContainText("Create");
+  await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Get Hired");
 
   await expect(page.locator("body")).toContainText("Simple Task");
@@ -447,6 +451,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   // Desktop topbar has no project clutter & sidebar consolidates Plan & Billing cleanly (no duplicate Current Plan or Quality & Process Gate nav)
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
+  await expect(page.locator("aside")).toContainText("Create");
+  await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Get Hired");
   await expect(page.locator("aside")).toContainText("Plan & Billing");
   await expect(page.locator("aside")).not.toContainText("CURRENT PLAN");
@@ -654,6 +660,12 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.locator("aside").first().getByRole("link", { name: /^AI Workflows/i }).click();
   await page.waitForURL(/\/workflows/);
   await expect(page.getByRole("region", { name: /Workflow Visual Canvas/i })).toBeVisible();
+  await expect(page.locator(".react-flow__minimap")).toHaveCount(0);
+  await expect(page.locator(".react-flow__attribution")).toHaveCount(0);
+  const wfDesktopFit = await page.evaluate(
+    () => document.documentElement.scrollHeight <= window.innerHeight + 2
+  );
+  expect(wfDesktopFit).toBe(true);
   await expect(page.locator("body")).toContainText("AI Triage Agent");
   await expect(page.locator("body")).toContainText("Flash Model");
   await page.getByRole("button", { name: /Enter Fullscreen Console/i }).click();
@@ -862,6 +874,8 @@ test("Student email OTP verification registration and password-only login work e
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
+  await expect(page.locator("aside")).toContainText("Create");
+  await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Get Hired");
   await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");

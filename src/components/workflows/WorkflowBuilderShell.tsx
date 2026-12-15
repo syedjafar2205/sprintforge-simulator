@@ -8,7 +8,6 @@ import {
   Background,
   BackgroundVariant,
   Controls,
-  MiniMap,
   ReactFlow,
   useEdgesState,
   useNodesState,
@@ -1117,7 +1116,7 @@ export function WorkflowBuilderShell() {
       className={
         isFullscreen
           ? "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-2 overflow-hidden"
-          : "space-y-2 min-w-0"
+          : "flex flex-col gap-2 min-w-0 lg:min-h-[calc(100dvh-84px)]"
       }
     >
       <input
@@ -1129,7 +1128,7 @@ export function WorkflowBuilderShell() {
       />
 
       {/* Top Studio Header */}
-      <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2">
+      <div className="shrink-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2">
         {/* Left: Workspace breadcrumb, name, tags & menu */}
         <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
           <span className="h-8 w-8 rounded-lg bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
@@ -1142,7 +1141,7 @@ export function WorkflowBuilderShell() {
             aria-label="Select workflow"
             value={activeWorkflow?.id ?? ""}
             onChange={(e) => void loadWorkflowDetails(e.target.value)}
-            className="h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 text-xs font-bold text-[var(--ink)] max-w-[165px]"
+            className="h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 text-xs font-bold text-[var(--ink)] max-w-[145px] sm:max-w-[195px]"
           >
             {workflows.map((w) => (
               <option key={w.id} value={w.id}>
@@ -1386,7 +1385,7 @@ export function WorkflowBuilderShell() {
 
       {viewTab === "evaluations" ? (
         /* EVALUATIONS DATASET & BATCH SCORER VIEW */
-        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3 min-h-[480px]">
+        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3 min-h-[420px] lg:flex-1 lg:min-h-0 overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
             <div>
               <h2 className="text-sm font-extrabold text-[var(--ink)]">
@@ -1556,7 +1555,7 @@ export function WorkflowBuilderShell() {
         </div>
       ) : viewTab === "executions" ? (
         /* EXECUTIONS HISTORY & TIME-TRAVEL DEBUG VIEW */
-        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3 min-h-[480px]">
+        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3 min-h-[420px] lg:flex-1 lg:min-h-0 overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-extrabold text-[var(--ink)]">Execution Logs</h2>
@@ -1681,7 +1680,11 @@ export function WorkflowBuilderShell() {
             ))}
           </div>
 
-          <div className={`w-full ${isFullscreen ? "flex-1 min-h-0 flex flex-col" : ""}`}>
+          <div
+            className={`w-full flex flex-col ${
+              isFullscreen ? "flex-1 min-h-0" : "lg:flex-1 lg:min-h-[300px]"
+            }`}
+          >
             {/* Full-Width Visual Dotted Canvas */}
             <section
               aria-label="Workflow Visual Canvas"
@@ -1689,10 +1692,8 @@ export function WorkflowBuilderShell() {
                 mobilePane === "canvas" ? "block" : "hidden lg:block"
               } w-full rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-hidden ${
                 isFullscreen
-                  ? "flex-1 min-h-[380px]"
-                  : bottomDockOpen
-                    ? "h-[460px] lg:h-[calc(100dvh-430px)] lg:min-h-[340px]"
-                    : "h-[520px] lg:h-[calc(100dvh-215px)]"
+                  ? "flex-1 min-h-0"
+                  : "h-[430px] sm:h-[480px] lg:flex-1 lg:min-h-[300px]"
               } relative`}
             >
               {/* Empty Canvas Add First Step Prompt */}
@@ -1851,11 +1852,12 @@ export function WorkflowBuilderShell() {
                   }
                 }}
                 fitView
+                fitViewOptions={{ padding: 0.22 }}
+                proOptions={{ hideAttribution: true }}
                 className="bg-[var(--paper-2)]"
               >
                 <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} />
                 <Controls />
-                <MiniMap zoomable pannable className="!hidden sm:!block" />
               </ReactFlow>
             </section>
 
@@ -1960,7 +1962,7 @@ export function WorkflowBuilderShell() {
 
           {/* Bottom Console Dock (Desktop + Optional Expand): Node Config & Run Logs */}
           <div className="hidden lg:block rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden shrink-0">
-            <div className="px-3 py-1.5 flex items-center justify-between gap-2 bg-[var(--paper-2)] text-xs border-b border-[var(--line-soft)]">
+            <div className="px-3 pr-28 py-1.5 flex items-center justify-between gap-2 bg-[var(--paper-2)] text-xs border-b border-[var(--line-soft)]">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -2030,7 +2032,7 @@ export function WorkflowBuilderShell() {
             </div>
 
             {bottomDockOpen && (
-              <div className="h-[245px] overflow-y-auto">
+              <div className="h-[210px] xl:h-[235px] overflow-y-auto">
                 {bottomDockTab === "config" ? (
                   <NodeInspectorPanel
                     node={selectedGraphNode}

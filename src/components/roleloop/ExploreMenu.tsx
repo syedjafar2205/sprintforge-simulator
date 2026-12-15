@@ -2,9 +2,9 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Briefcase, ChevronDown, Code2, Compass, Layers } from "lucide-react";
+import { ArrowRight, BookOpen, Briefcase, ChevronDown, Code2, Compass, Layers, Workflow } from "lucide-react";
 
-type PillarId = "learn" | "practice" | "hired";
+type PillarId = "learn" | "practice" | "create" | "hired";
 
 const PILLARS: Array<{
   id: PillarId;
@@ -67,6 +67,13 @@ const PILLARS: Array<{
         subtitle: "API Sandbox, DB Studio, Sprint Board, PR Gate, UI Spec & Bug Monitor",
         href: "/tools",
       },
+    ],
+  },
+  {
+    id: "create",
+    label: "Create",
+    icon: Workflow,
+    items: [
       {
         title: "AI Workflows & Agents",
         subtitle: "Multi-tenant visual node automation builder with AI Agents & BYOK vault",

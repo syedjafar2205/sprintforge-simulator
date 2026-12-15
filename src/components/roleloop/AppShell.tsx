@@ -102,9 +102,9 @@ function SidebarNavLinks({
     "/workspace?tab=roadmap",
     "/challenges",
     "/tools",
-    "/workflows",
     "/flow",
   ]);
+  const createHrefs = new Set(["/workflows"]);
   const newHrefs = new Set(["/challenges", "/workflows", "/interviews"]);
 
   const learnLinks = navItems.filter((item) => learnHrefs.has(item.href));
@@ -114,7 +114,6 @@ function SidebarNavLinks({
     "My Team",
     "My Work",
     "Work Tools",
-    "AI Workflows",
   ];
   const practiceLinks = navItems
     .filter(
@@ -127,12 +126,16 @@ function SidebarNavLinks({
       const ib = practiceOrder.indexOf(b.label);
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
+  const createLinks = navItems.filter(
+    (item) => createHrefs.has(item.href) || item.label === "AI Workflows"
+  );
   const hiredOrder = ["Qualifier Test", "Interview Prep", "My Portfolio"];
   const hiredLinks = navItems
     .filter(
       (item) =>
         !learnLinks.includes(item) &&
         !practiceLinks.includes(item) &&
+        !createLinks.includes(item) &&
         item.href !== "/pricing"
     )
     .sort((a, b) => {
@@ -156,7 +159,7 @@ function SidebarNavLinks({
         key={item.href + item.label}
         href={item.href}
         onClick={() => onNavigate(item.href)}
-        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-1 text-[12.5px] leading-tight transition-colors no-underline ${
+        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[3.5px] text-[12px] leading-tight transition-colors no-underline ${
           isActive
             ? "bg-white text-[#1B1B4B] font-extrabold shadow-sm"
             : "text-white/85 font-semibold hover:bg-white/10 hover:text-white"
@@ -194,21 +197,22 @@ function SidebarNavLinks({
   }> = [
     { label: "Learn", icon: BookOpen, links: learnLinks },
     { label: "Practice", icon: Puzzle, links: practiceLinks },
+    { label: "Create", icon: Workflow, links: createLinks },
     { label: "Get Hired", icon: Briefcase, links: hiredLinks },
   ];
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       {groups.map((grp) => {
         const GroupIcon = grp.icon;
         return (
           <div
             key={grp.label}
-            className="rounded-[10px] border border-white/12 bg-white/[0.04] p-1.5 space-y-1"
+            className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1 space-y-0.5"
           >
-            <div className="px-2 py-1 flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
+            <div className="px-2 py-[3px] flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
               <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
-              <span className="text-[10.5px] font-extrabold text-white/95 tracking-wide uppercase">
+              <span className="text-[10px] font-extrabold text-white/95 tracking-wide uppercase">
                 {grp.label}
               </span>
             </div>
@@ -631,8 +635,8 @@ export function AppShell({
         </button>
       </div>
 
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2 space-y-2 min-h-0">
-        <div className="space-y-2">
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-1.5 space-y-1.5 min-h-0">
+        <div className="space-y-1.5">
           {(() => {
             const rawTitle = getMainProjectName(groupName);
             const cleanTitle = rawTitle
@@ -926,7 +930,14 @@ export function AppShell({
           </div>
         </header>
 
-        <main key={pathname} className="rl-page-enter flex-1 p-3 pb-24 sm:p-4 sm:pb-24 lg:p-5 lg:pb-24 max-w-[1480px] w-full mx-auto min-w-0">
+        <main
+          key={pathname}
+          className={`rl-page-enter flex-1 max-w-[1480px] w-full mx-auto min-w-0 ${
+            pathname.startsWith("/workflows")
+              ? "flex flex-col p-2.5 sm:p-3 lg:p-3.5 pb-6 lg:pb-3.5"
+              : "p-3 pb-24 sm:p-4 sm:pb-24 lg:p-5 lg:pb-24"
+          }`}
+        >
           {children}
         </main>
       </div>

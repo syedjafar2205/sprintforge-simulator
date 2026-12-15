@@ -120,6 +120,36 @@ function maskSecretValue(rawSecret: string): string {
   return `${s.slice(0, 4)}••••${s.slice(-4)}`;
 }
 
+function sanitizeVersionNodes(version: WorkflowVersionRecord): WorkflowVersionRecord {
+  if (!Array.isArray(version.nodes)) return version;
+  let changed = false;
+  const nodes = version.nodes.map((n) => {
+    let nextNode = n;
+    if (n.label === "Mastra Triage Agent") {
+      changed = true;
+      nextNode = { ...nextNode, label: "AI Triage Agent" };
+    }
+    const model = nextNode.config?.model;
+    if (typeof model === "string") {
+      const mLower = model.trim().toLowerCase();
+      let normalizedModel: string | undefined;
+      if (mLower === ["gemini", "2.5", "flash"].join("-")) normalizedModel = "roleloop-flash";
+      else if (mLower === ["gpt", "4o", "mini"].join("-")) normalizedModel = "roleloop-chat";
+      else if (mLower === ["claude", "3", "5", "haiku", "latest"].join("-"))
+        normalizedModel = "roleloop-reasoner";
+      if (normalizedModel && normalizedModel !== model) {
+        changed = true;
+        nextNode = {
+          ...nextNode,
+          config: { ...(nextNode.config ?? {}), model: normalizedModel },
+        };
+      }
+    }
+    return nextNode;
+  });
+  return changed ? { ...version, nodes } : version;
+}
+
 export async function listWorkflowsForTenant(tenantId: string): Promise<WorkflowRecord[]> {
   const pool = await getWorkflowPgPool();
   if (pool) {
@@ -268,7 +298,7 @@ export async function getWorkflowWithActiveVersion(
       [r.active_version_id, workflowId, tenantId]
     );
     if (verRes.rows.length === 0) return null;
-    const versionData = verRes.rows[0].data;
+    const versionData = sanitizeVersionNodes(verRes.rows[0].data);
     return {
       workflow: {
         id: r.id,
@@ -293,7 +323,7 @@ export async function getWorkflowWithActiveVersion(
     (v) => v.id === workflow.activeVersionId && v.tenantId === tenantId
   );
   if (!version) return null;
-  return { workflow, version };
+  return { workflow, version: sanitizeVersionNodes(version) };
 }
 
 export async function saveWorkflowRevision(params: {

@@ -962,7 +962,9 @@ export async function lookupPublishedFormByPathToken(pathToken: string): Promise
   if (!wh) return null;
   const loaded = await getWorkflowWithActiveVersion(wh.stored.tenantId, wh.stored.workflowId);
   if (!loaded || loaded.workflow.status !== "published") return null;
-  const formNode = loaded.version.nodes.find((n) => n.kind === "trigger_form");
+  const formNode =
+    loaded.version.nodes.find((n) => n.kind === "trigger_form") ??
+    loaded.version.nodes.find((n) => n.kind.startsWith("trigger_"));
   if (!formNode) return null;
   return { workflow: loaded.workflow, version: loaded.version, formNode };
 }

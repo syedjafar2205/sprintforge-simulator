@@ -25,7 +25,32 @@ export function HostedFormView({
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState<{ ok: boolean; message: string } | null>(null);
+  const [submitted, setSubmitted] = useState<{
+    ok: boolean;
+    message: string;
+    replyText?: string;
+    rawJson?: string;
+  } | null>(null);
+
+  function extractReadableReply(
+    output: unknown,
+    agentOutput: unknown
+  ): string | undefined {
+    const candidates = [agentOutput, output];
+    for (const item of candidates) {
+      if (!item || typeof item !== "object") continue;
+      const obj = item as Record<string, unknown>;
+      if (obj.object && typeof obj.object === "object") {
+        const inner = obj.object as Record<string, unknown>;
+        if (typeof inner.reply === "string" && inner.reply.trim()) return inner.reply.trim();
+        if (typeof inner.summary === "string" && inner.summary.trim()) return inner.summary.trim();
+      }
+      if (typeof obj.reply === "string" && obj.reply.trim()) return obj.reply.trim();
+      if (typeof obj.text === "string" && obj.text.trim()) return obj.text.trim();
+      if (typeof obj.summary === "string" && obj.summary.trim()) return obj.summary.trim();
+    }
+    return undefined;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,7 +65,12 @@ export function HostedFormView({
           formTitle,
         }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        output?: unknown;
+        agentOutput?: unknown;
+      };
       if (!res.ok || !json.ok) {
         setSubmitted({
           ok: false,
@@ -48,9 +78,13 @@ export function HostedFormView({
         });
         return;
       }
+      const replyText = extractReadableReply(json.output, json.agentOutput);
+      const rawJson = JSON.stringify(json.agentOutput ?? json.output ?? {}, null, 2);
       setSubmitted({
         ok: true,
-        message: "Submitted successfully! Automated workflow executed.",
+        message: "Executed cleanly! Here is your Agent's live response:",
+        replyText,
+        rawJson,
       });
       setValues({});
     } finally {
@@ -73,15 +107,32 @@ export function HostedFormView({
           </div>
 
           {submitted && (
-            <div
-              className={`rounded-xl border p-3 text-xs font-bold flex items-center gap-2 ${
-                submitted.ok
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                  : "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-              }`}
-            >
-              {submitted.ok && <CheckCircle2 className="h-4 w-4 shrink-0" />}
-              <span>{submitted.message}</span>
+            <div className="space-y-2.5">
+              <div
+                className={`rounded-xl border p-3 text-xs font-bold flex items-center gap-2 ${
+                  submitted.ok
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                }`}
+              >
+                {submitted.ok && <CheckCircle2 className="h-4 w-4 shrink-0" />}
+                <span>{submitted.message}</span>
+              </div>
+              {submitted.ok && submitted.replyText && (
+                <div className="rounded-xl border border-[#4F46E5]/30 bg-[#4F46E5]/[0.06] p-3.5 space-y-1">
+                  <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#4F46E5]">
+                    AI Agent Response
+                  </p>
+                  <p className="text-sm font-medium text-[var(--ink)] whitespace-pre-wrap leading-relaxed">
+                    {submitted.replyText}
+                  </p>
+                </div>
+              )}
+              {submitted.ok && submitted.rawJson && !submitted.replyText && (
+                <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto max-h-48">
+                  {submitted.rawJson}
+                </pre>
+              )}
             </div>
           )}
 

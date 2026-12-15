@@ -24,7 +24,9 @@ import {
   ChevronUp,
   Copy,
   Download,
+  ExternalLink,
   FlaskConical,
+  Globe,
   History,
   KeyRound,
   LayoutGrid,
@@ -180,6 +182,7 @@ export function WorkflowBuilderShell() {
     ok: boolean;
     message: string;
   } | null>(null);
+  const [copiedLiveUrl, setCopiedLiveUrl] = useState<"page" | "webhook" | null>(null);
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -468,11 +471,13 @@ export function WorkflowBuilderShell() {
         fetch(`/api/workflows/${encodeURIComponent(workflowId)}/run`, { cache: "no-store" }),
         fetch(`/api/workflows/${encodeURIComponent(workflowId)}/webhook`, { cache: "no-store" }),
       ]);
+      let loadedStatus: WorkflowRecord["status"] = "draft";
       if (wfRes.ok) {
         const json = (await wfRes.json()) as {
           workflow: WorkflowRecord;
           version: WorkflowVersionRecord;
         };
+        loadedStatus = json.workflow.status;
         setActiveWorkflow(json.workflow);
         setWfName(json.workflow.name);
         setWfTags(json.workflow.tags ?? json.version.settings?.tags ?? []);
@@ -494,8 +499,28 @@ export function WorkflowBuilderShell() {
       }
       if (whRes.ok) {
         const wj = (await whRes.json()) as { webhook: WorkflowWebhookRecord | null };
-        setWebhook(wj.webhook ?? null);
-        setPlainWebhookSecret(null);
+        let resolvedWebhook = wj.webhook ?? null;
+        if (!resolvedWebhook && loadedStatus === "published") {
+          const provisionRes = await fetch(
+            `/api/workflows/${encodeURIComponent(workflowId)}/webhook`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ rotate: false }),
+            }
+          );
+          if (provisionRes.ok) {
+            const pj = (await provisionRes.json()) as {
+              webhook: WorkflowWebhookRecord;
+              plainHmacSecret?: string;
+            };
+            resolvedWebhook = pj.webhook ?? null;
+            setPlainWebhookSecret(pj.plainHmacSecret ?? null);
+          }
+        } else {
+          setPlainWebhookSecret(null);
+        }
+        setWebhook(resolvedWebhook);
       }
     },
     [setRfEdges, setRfNodes, toCanvasEdges, toCanvasNodes]
@@ -611,6 +636,24 @@ export function WorkflowBuilderShell() {
         setActiveWorkflow(json.workflow);
         setWorkflows((prev) => prev.map((w) => (w.id === json.workflow!.id ? json.workflow! : w)));
         setDirty(false);
+        if (json.workflow.status === "published" && !webhook) {
+          const provisionRes = await fetch(
+            `/api/workflows/${encodeURIComponent(json.workflow.id)}/webhook`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ rotate: false }),
+            }
+          );
+          if (provisionRes.ok) {
+            const pj = (await provisionRes.json()) as {
+              webhook: WorkflowWebhookRecord;
+              plainHmacSecret?: string;
+            };
+            if (pj.webhook) setWebhook(pj.webhook);
+            if (pj.plainHmacSecret) setPlainWebhookSecret(pj.plainHmacSecret);
+          }
+        }
         if (!silent) {
           setStatusBanner({
             ok: true,
@@ -622,7 +665,7 @@ export function WorkflowBuilderShell() {
         setSaving(false);
       }
     },
-    [activeWorkflow, rfEdges, rfNodes, wfName, wfTags]
+    [activeWorkflow, rfEdges, rfNodes, webhook, wfName, wfTags]
   );
 
   // Clean 2-second draft auto-save while editing canvas nodes/tags/title
@@ -1360,6 +1403,62 @@ export function WorkflowBuilderShell() {
           )}
         </div>
       </div>
+
+      {activeWorkflow?.status === "published" && webhook && (
+        <div className="shrink-0 rounded-xl border border-emerald-500/35 bg-emerald-500/[0.08] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 text-white px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+              <Globe className="h-3 w-3" />
+              Live URL
+            </span>
+            <span className="font-mono text-[11px] font-bold text-[var(--ink)] truncate">
+              {typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in"}
+              /forms/{webhook.pathToken}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <Link
+              href={`/forms/${webhook.pathToken}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[11px] font-extrabold no-underline transition-colors"
+            >
+              <ExternalLink className="h-3 w-3" />
+              Open Live Agent
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                const origin =
+                  typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
+                void navigator.clipboard?.writeText(`${origin}/forms/${webhook.pathToken}`);
+                setCopiedLiveUrl("page");
+                setTimeout(() => setCopiedLiveUrl(null), 1800);
+              }}
+              className="btn press !h-7 !px-2 text-[11px]"
+            >
+              <Copy className="h-3 w-3" />
+              {copiedLiveUrl === "page" ? "Copied Link ✓" : "Copy Link"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const origin =
+                  typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
+                void navigator.clipboard?.writeText(
+                  `${origin}/api/webhooks/workflows/${webhook.pathToken}`
+                );
+                setCopiedLiveUrl("webhook");
+                setTimeout(() => setCopiedLiveUrl(null), 1800);
+              }}
+              className="btn press !h-7 !px-2 text-[11px]"
+            >
+              <Copy className="h-3 w-3" />
+              {copiedLiveUrl === "webhook" ? "Copied API ✓" : "Copy Webhook API"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {statusBanner && (
         <div

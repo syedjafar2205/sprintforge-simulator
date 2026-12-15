@@ -87,11 +87,14 @@ async function handleIncomingWebhook(
     },
   });
 
+  const agentStep = result.steps.find((s) => s.nodeKind === "ai_agent");
+
   return NextResponse.json({
     ok: result.run.status === "success",
     runId: result.run.id,
     status: result.run.status,
     output: result.run.finalOutput,
+    agentOutput: agentStep?.output ?? null,
     totalTokens: result.run.totalTokens,
   });
 }

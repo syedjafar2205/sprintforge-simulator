@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Lightbulb, Loader2, Sparkles, XCircle } from "lucide-react";
+import { AlertTriangle, BookOpen, CheckCircle2, Compass, Layers, Lightbulb, Loader2, Play, Sparkles, XCircle } from "lucide-react";
 import {
   buildLessonMultiExamples,
   buildZeroKnowledgeLessonPack,
@@ -210,39 +210,53 @@ export function BeginnerExplainCard({
   }
 
   return (
-    <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
-          <Sparkles className="h-3 w-3 text-[var(--accent)] shrink-0" />
-          Step-by-Step Examples &amp; Simple Guide
+    <div className="space-y-3 min-w-0">
+      {/* Header Bar with AI Simpler Button */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <p className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-tight text-[var(--ink)]">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC]">
+            <BookOpen className="h-3 w-3" />
+          </span>
+          Visual Breakdown · Step-by-Step Guide
         </p>
         <button
           type="button"
           disabled={aiLoading}
           onClick={() => void askAiForSimpleExample()}
-          className="inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--surface)] hover:border-[var(--accent)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/8 hover:bg-[#4F46E5]/15 px-2.5 py-1 text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer disabled:opacity-60 transition-colors"
         >
-          {aiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3 text-[var(--accent)]" />}
+          {aiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
           {aiLoading ? "Explaining..." : "Explain Simpler + More Examples"}
         </button>
       </div>
 
-      {/* Plain Real-Life Idea first so total beginners understand WHY before syntax */}
-      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-1">
-        <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--accent)]">
-          Plain Real-Life Meaning
-        </p>
-        <p className="text-xs font-semibold text-[var(--ink)] leading-snug break-words">
+      {/* SECTION 1: Plain Real-Life Picture (Indigo Accent Card) */}
+      <section className="rounded-xl border border-[#4F46E5]/25 bg-gradient-to-br from-[#4F46E5]/[0.06] via-[var(--surface)] to-[var(--surface)] p-3.5 space-y-1.5 shadow-[var(--sh-sm)]">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#4F46E5] text-white font-mono text-[10px] font-black shrink-0">
+            1
+          </span>
+          <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
+            Real-Life Picture (Why This Matters)
+          </p>
+        </div>
+        <p className="text-[12.5px] font-semibold text-[var(--ink)] leading-relaxed break-words pl-7">
           {stripBackticks(deepExamples.analogy)}
         </p>
-      </div>
+      </section>
 
-      {/* Tap-Friendly Interactive "What Happens If...?" Case Switcher */}
-      <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-2)]">
-            Try Inputs Live (See What Changes)
-          </p>
+      {/* SECTION 2: Interactive Live Input Explorer (Cyan / Sky Accent Card) */}
+      <section className="rounded-xl border border-sky-500/25 bg-[var(--surface)] p-3.5 space-y-2.5 shadow-[var(--sh-sm)]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-sky-600 text-white font-mono text-[10px] font-black shrink-0">
+              2
+            </span>
+            <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1">
+              <Play className="h-3 w-3" />
+              Try Inputs Live (Tap to Compare)
+            </p>
+          </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
           {zeroPack.tryCases.map((tc) => (
@@ -250,116 +264,145 @@ export function BeginnerExplainCard({
               key={tc.id}
               type="button"
               onClick={() => setActiveTryId(tc.id)}
-              className={`min-h-[36px] rounded-[var(--r-sm)] border px-2.5 py-1.5 text-[11px] font-extrabold text-left sm:text-center cursor-pointer transition-colors ${
+              className={`min-h-[34px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left sm:text-center cursor-pointer transition-all ${
                 activeTryId === tc.id
-                  ? "border-[var(--ink)] bg-[var(--accent)] text-white"
-                  : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
+                  ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-sm"
+                  : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
               }`}
             >
               {tc.label}
             </button>
           ))}
         </div>
-        <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5 space-y-1 text-[11.5px] min-w-0">
-          <p className="font-mono text-[10.5px] text-[var(--ink)] break-words">
-            <strong>Input:</strong> {activeTryCase.sampleInput}
-          </p>
-          <p className="font-mono text-[10.5px] text-[var(--accent)] font-bold break-words">
-            <strong>Result:</strong> {activeTryCase.sampleOutput}
-          </p>
-          <p className="text-[var(--ink-2)] leading-snug break-words">
+        <div className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 space-y-1.5 text-[11.5px] min-w-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="rounded-md bg-[var(--surface)] border border-[var(--line-soft)] px-2.5 py-1.5">
+              <span className="block font-mono text-[9.5px] font-bold uppercase text-[var(--ink-3)]">Input</span>
+              <span className="font-mono text-[11px] font-semibold text-[var(--ink)] break-words">
+                {activeTryCase.sampleInput}
+              </span>
+            </div>
+            <div className="rounded-md bg-[#4F46E5]/[0.07] border border-[#4F46E5]/20 px-2.5 py-1.5">
+              <span className="block font-mono text-[9.5px] font-bold uppercase text-[#4F46E5] dark:text-[#A5B4FC]">Output / Result</span>
+              <span className="font-mono text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] break-words">
+                {activeTryCase.sampleOutput}
+              </span>
+            </div>
+          </div>
+          <p className="text-[11.5px] text-[var(--ink-2)] leading-relaxed break-words pt-0.5">
             {stripBackticks(activeTryCase.explanation)}
           </p>
         </div>
-      </div>
+      </section>
 
-      {/* Symbol & Keyword Translator */}
-      {zeroPack.symbols.length > 0 && (
-        <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-1.5">
-          <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-2)]">
-            Plain Symbol Translator (What Each Word / Sign Means)
+      {/* SECTION 3: Visual Examples, Symbols & Key Rules (Emerald / Violet Separated Cards) */}
+      <section className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 space-y-3 shadow-[var(--sh-sm)]">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white font-mono text-[10px] font-black shrink-0">
+            3
+          </span>
+          <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+            <Layers className="h-3 w-3" />
+            Core Examples &amp; Key Rules
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {zeroPack.symbols.map((sym) => (
-              <div
-                key={sym.token}
-                className="rounded border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-1.5 text-[11px] leading-snug min-w-0"
-              >
-                <span className="font-mono font-black text-[var(--ink)] mr-1.5">
-                  {sym.token}:
-                </span>
-                <span className="text-[var(--ink-2)] break-words">{sym.meaning}</span>
-              </div>
-            ))}
-          </div>
         </div>
-      )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {deepExamples.examples.map((ex) => (
-          <div
-            key={ex.label}
-            className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-0.5 min-w-0"
-          >
-            <p className="font-mono text-[9.5px] font-black uppercase text-[var(--ink-3)] truncate">
-              {ex.label}
+        {/* Symbol & Keyword Visual Chips */}
+        {zeroPack.symbols.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+              Plain Symbol Translator (What Each Word / Sign Means)
             </p>
-            <p className="text-[11.5px] font-medium text-[var(--ink)] leading-snug break-words">
-              {stripBackticks(ex.detail)}
-            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {zeroPack.symbols.map((sym) => (
+                <div
+                  key={sym.token}
+                  className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-2 text-[11px] leading-snug min-w-0 flex items-start gap-2"
+                >
+                  <span className="inline-flex rounded bg-[#4F46E5]/12 px-1.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shrink-0">
+                    {sym.token}
+                  </span>
+                  <span className="text-[var(--ink-2)] break-words">{sym.meaning}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        ))}
-      </div>
+        )}
 
-      {/* Complete Edge Cases & Rules Checklist so students never miss subtle details */}
-      {deepExamples.checklist.length > 0 && (
-        <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-1.5">
-          <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-2)]">
-            Key Rules &amp; Edge Cases (Do Not Miss)
-          </p>
-          <ul className="space-y-1 text-[11.5px] text-[var(--ink-2)] leading-snug">
-            {deepExamples.checklist.map((rule) => (
-              <li key={rule} className="flex items-start gap-1.5">
-                <span className="text-[var(--accent)] font-black shrink-0 mt-0.5">•</span>
-                <span className="min-w-0 break-words">{stripBackticks(rule)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-2 flex items-start gap-2 text-[11px] text-[var(--ink-2)]">
-        <AlertTriangle className="h-3.5 w-3.5 text-[#b45309] dark:text-[#fbbf24] shrink-0 mt-0.5" />
-        <span className="min-w-0 break-words">
-          <strong className="text-[var(--ink)]">Avoid Mistake:</strong> {stripBackticks(deepExamples.mistake)}
-        </span>
-      </div>
-
-      {matchedTerms.length > 0 && (
-        <div className="space-y-1.5 pt-2 border-t border-[var(--line-soft)]">
-          <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
-            <Lightbulb className="h-3 w-3 text-[var(--accent)] shrink-0" />
-            Key Terms &amp; Concepts
-          </p>
-          <div className="space-y-1">
-            {matchedTerms.map((t) => (
-              <p
-                key={t.term}
-                className="text-[11.5px] text-[var(--ink-2)] leading-snug break-words"
-              >
-                <strong className="text-[var(--ink)]">{t.term}:</strong>{" "}
-                {stripBackticks(t.meaning)}
+        {/* Side-by-Side Real Examples */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {deepExamples.examples.map((ex, idx) => (
+            <div
+              key={ex.label}
+              className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)]/70 p-2.5 space-y-1 min-w-0"
+            >
+              <p className="font-mono text-[9.5px] font-extrabold uppercase text-[#4F46E5] dark:text-[#A5B4FC] truncate">
+                Example {idx + 1} · {ex.label}
               </p>
-            ))}
-          </div>
+              <p className="text-[11.5px] font-medium text-[var(--ink)] leading-relaxed break-words">
+                {stripBackticks(ex.detail)}
+              </p>
+            </div>
+          ))}
         </div>
-      )}
 
-      {/* 10-Second Sanity Check Before Next Lesson */}
-      <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-2">
-        <p className="font-mono text-[9.5px] font-black uppercase tracking-wide text-[var(--ink-2)]">
-          Quick 10-Second Check · Did This Click?
-        </p>
+        {/* Key Rules Checklist */}
+        {deepExamples.checklist.length > 0 && (
+          <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] p-2.5 space-y-1.5">
+            <p className="font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              Remember These Rules
+            </p>
+            <ul className="space-y-1 text-[11.5px] text-[var(--ink)] leading-snug">
+              {deepExamples.checklist.map((rule) => (
+                <li key={rule} className="flex items-start gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <span className="min-w-0 break-words">{stripBackticks(rule)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Common Mistake Callout */}
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 flex items-start gap-2 text-[11.5px] text-[var(--ink)]">
+          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <span className="min-w-0 break-words">
+            <strong className="text-amber-800 dark:text-amber-300">Common Mistake:</strong> {stripBackticks(deepExamples.mistake)}
+          </span>
+        </div>
+
+        {matchedTerms.length > 0 && (
+          <div className="space-y-1.5 pt-2 border-t border-[var(--line-soft)]">
+            <p className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+              <Lightbulb className="h-3 w-3 text-[#4F46E5] shrink-0" />
+              Quick Vocabulary
+            </p>
+            <div className="grid grid-cols-1 gap-1.5">
+              {matchedTerms.map((t) => (
+                <div
+                  key={t.term}
+                  className="rounded-lg bg-[var(--paper-2)] px-2.5 py-1.5 text-[11.5px] text-[var(--ink-2)] leading-snug break-words"
+                >
+                  <strong className="text-[var(--ink)]">{t.term}:</strong>{" "}
+                  {stripBackticks(t.meaning)}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* SECTION 4: Quick 10-Second Interactive Check */}
+      <section className="rounded-xl border border-violet-500/25 bg-[var(--surface)] p-3.5 space-y-2.5 shadow-[var(--sh-sm)]">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-white font-mono text-[10px] font-black shrink-0">
+            4
+          </span>
+          <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300 flex items-center gap-1">
+            <Compass className="h-3 w-3" />
+            Quick 10-Second Check · Did This Click?
+          </p>
+        </div>
         <p className="text-xs font-bold text-[var(--ink)] leading-snug break-words">
           {zeroPack.quickCheck.question}
         </p>
@@ -372,19 +415,19 @@ export function BeginnerExplainCard({
                 key={opt}
                 type="button"
                 onClick={() => setQuickAnswerIdx(idx)}
-                className={`min-h-[38px] rounded-[var(--r-sm)] border px-2.5 py-1.5 text-[11px] font-bold text-left flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`min-h-[38px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left flex items-center gap-1.5 cursor-pointer transition-all ${
                   picked
                     ? isCorrect
-                      ? "border-[#12804a] bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7]"
-                      : "border-[#b45309] bg-[#fef3c7]/50 text-[#92400e] dark:text-[#fcd34d]"
-                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
+                      ? "border-emerald-500 bg-emerald-500/12 text-emerald-800 dark:text-emerald-200"
+                      : "border-rose-500 bg-rose-500/10 text-rose-800 dark:text-rose-200"
+                    : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[#4F46E5]/50"
                 }`}
               >
                 {picked ? (
                   isCorrect ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   ) : (
-                    <XCircle className="h-3.5 w-3.5 shrink-0" />
+                    <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
                   )
                 ) : null}
                 <span className="min-w-0 break-words">{opt}</span>
@@ -393,30 +436,30 @@ export function BeginnerExplainCard({
           })}
         </div>
         {quickAnswerIdx !== null && (
-          <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug break-words">
+          <div className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2 text-[11.5px] font-medium text-[var(--ink-2)] leading-snug break-words">
             <strong className="text-[var(--ink)]">
               {quickAnswerIdx === zeroPack.quickCheck.correctIdx
-                ? "Exactly right! "
+                ? "Spot on! "
                 : "Good try — remember: "}
             </strong>
             {zeroPack.quickCheck.explanation}
-          </p>
+          </div>
         )}
-      </div>
+      </section>
 
       {aiReply && (
-        <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--surface)] p-2.5 space-y-1.5 text-[11.5px]">
+        <div className="rounded-xl border border-[#4F46E5]/30 border-l-4 border-l-[#4F46E5] bg-[var(--surface)] p-3.5 space-y-2 text-[11.5px] shadow-[var(--sh-sm)]">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <strong className="text-[var(--ink)]">{stripBackticks(aiReply.headline)}</strong>
-            <span className="font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
-              {aiReply.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
+            <span className="font-mono text-[9.5px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+              {aiReply.source === "groq" ? "AI Tutor (Live)" : "Guided Breakdown"}
             </span>
           </div>
           <p className="text-[var(--ink-2)] leading-relaxed">{stripBackticks(aiReply.analogy)}</p>
           {aiReply.examples.map((ex) => (
-            <p key={ex.label} className="text-[var(--ink-2)] break-words">
+            <div key={ex.label} className="rounded-lg bg-[var(--paper-2)] px-2.5 py-1.5 text-[var(--ink-2)] break-words">
               <strong className="text-[var(--ink)]">{ex.label}:</strong> {stripBackticks(ex.detail)}
-            </p>
+            </div>
           ))}
         </div>
       )}

@@ -236,7 +236,7 @@ export function PricingPlansSection({
         description: `${activeProOption.shortLabel} Full Access · 125 Projects, 14 Roles, 454 Visual Lessons & 360 Arena Qs`,
         order_id: resolvedOrderId,
         prefill: orderJson.prefill ?? {},
-        theme: { color: "#2645e8" },
+        theme: { color: "#4F46E5" },
         modal: {
           ondismiss: () => {
             setProBusy(false);
@@ -345,17 +345,17 @@ export function PricingPlansSection({
           </h2>
         )}
         <p className={compactHeader ? "text-[11px] sm:text-xs text-[var(--ink-2)]" : "text-xs sm:text-sm text-[var(--ink-2)]"}>
-          Start 5 days free in Project 1, or unlock all 125 projects, 14 roles, 454 visuals &amp; 360 coding challenges from under ₹7/day.
+          Start 5 days free in Project 1, or unlock all 125 projects, 14 roles, 580+ visual lessons &amp; 360 coding challenges from ₹100/mo on the 1-Year Pass.
         </p>
       </div>
 
       {statusMsg && (
         <div
           role="status"
-          className={`rounded-[var(--r)] border-2 p-3 text-xs font-bold flex items-center gap-2 ${
+          className={`rounded-xl border p-3 text-xs font-bold flex items-center gap-2 ${
             statusMsg.ok
-              ? "border-[var(--ink)] bg-[var(--mint)] text-[#181816]"
-              : "border-[#b91c1c] bg-[#fef2f2] text-[#991b1b]"
+              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+              : "border-rose-500/35 bg-rose-500/10 text-rose-800 dark:text-rose-200"
           }`}
         >
           {statusMsg.ok ? (
@@ -369,15 +369,15 @@ export function PricingPlansSection({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
         {/* Plan 1: 5-Day Free Trial */}
-        <Card className="p-0 overflow-hidden flex flex-col bg-[var(--surface)]">
-          <div className={compactHeader ? "px-4 py-2 border-b-2 border-[var(--ink)] bg-[var(--paper)] flex items-center justify-between gap-2" : "px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--paper)] flex items-center justify-between gap-2"}>
+        <Card className="p-0 overflow-hidden flex flex-col border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-sm)]">
+          <div className={compactHeader ? "px-4 py-2.5 border-b border-[var(--line-soft)] bg-[var(--paper-2)] flex items-center justify-between gap-2" : "px-5 py-3.5 border-b border-[var(--line-soft)] bg-[var(--paper-2)] flex items-center justify-between gap-2"}>
             <div className="flex items-center gap-2">
-              <span className="h-4 w-4 rounded-full border-2 border-[var(--ink)] inline-flex items-center justify-center">
-                {isTrialActive && <span className="h-2 w-2 rounded-full bg-[var(--ink)]" />}
+              <span className="h-4 w-4 rounded-full border-2 border-[#4F46E5]/50 inline-flex items-center justify-center">
+                {isTrialActive && <span className="h-2 w-2 rounded-full bg-[#4F46E5]" />}
               </span>
-              <span className="font-extrabold text-sm">{freePlan.name}</span>
+              <span className="font-extrabold text-sm text-[var(--ink)]">{freePlan.name}</span>
             </div>
-            <span className="rounded-full border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-bold">
+            <span className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-2)]">
               {isTrialExpired
                 ? "Trial Expired"
                 : isTrialActive
@@ -530,31 +530,31 @@ export function PricingPlansSection({
           </div>
         </Card>
 
-        {/* Plan 2: RoleLoop Pro (₹199/mo via Razorpay Checkout) */}
+        {/* Plan 2: RoleLoop Pro (₹199/mo · ₹499/3mo · ₹1,199/yr via Razorpay Checkout) */}
         <Card
-          className={`p-0 overflow-hidden flex flex-col border-2 border-[var(--ink)] shadow-[var(--sh-lg)] bg-[var(--surface)] ${
-            highlightPro ? "ring-4 ring-[var(--accent)]/35" : ""
+          className={`p-0 overflow-hidden flex flex-col border-2 border-[#4F46E5] shadow-[var(--sh-lg)] bg-[var(--surface)] ${
+            highlightPro ? "ring-4 ring-[#4F46E5]/25" : ""
           }`}
         >
-          <div className={compactHeader ? "px-4 py-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-between gap-2 text-[var(--ink)]" : "px-5 py-3 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] flex items-center justify-between gap-2 text-[var(--ink)]"}>
+          <div className={compactHeader ? "px-4 py-2.5 border-b border-white/10 bg-gradient-to-r from-[#1B1B4B] to-[#312E81] flex items-center justify-between gap-2 text-white" : "px-5 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#1B1B4B] to-[#312E81] flex items-center justify-between gap-2 text-white"}>
             <div className="flex items-center gap-2">
-              <span className="h-4 w-4 rounded-full border-2 border-[var(--ink)] inline-flex items-center justify-center bg-white">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+              <span className="h-4 w-4 rounded-full border-2 border-indigo-300 inline-flex items-center justify-center bg-white">
+                <span className="h-2 w-2 rounded-full bg-[#4F46E5]" />
               </span>
-              <span className="font-extrabold text-sm">{proPlan.name}</span>
+              <span className="font-extrabold text-sm text-white">{proPlan.name}</span>
             </div>
-            <span className="rounded-full border border-[var(--accent)] bg-[var(--accent)] text-white px-2.5 py-0.5 text-[11px] font-extrabold">
+            <span className="rounded-full bg-[#4F46E5] border border-indigo-300/40 text-white px-2.5 py-0.5 text-[10.5px] font-extrabold">
               {activeProOption.pill}
             </span>
           </div>
 
           <div className={compactHeader ? "p-3.5 flex-1 flex flex-col justify-between gap-2.5" : "p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5"}>
-            <div className={compactHeader ? "space-y-2" : "space-y-4"}>
-              {/* Duration Switcher: 1 Month (₹199) | 3 Months (₹499) | 1 Year (₹999) */}
+            <div className={compactHeader ? "space-y-2.5" : "space-y-4"}>
+              {/* Duration Switcher: 1 Month (₹199) | 3 Months (₹499) | 1 Year (₹1,199) */}
               <div
                 role="tablist"
                 aria-label="Choose Pro duration"
-                className="grid grid-cols-3 gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1"
+                className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
               >
                 {(Object.values(PRO_PLAN_OPTIONS) as Array<(typeof PRO_PLAN_OPTIONS)[ProPlanOptionId]>).map((opt) => {
                   const activeOpt = opt.id === activeProOption.id;
@@ -565,34 +565,34 @@ export function PricingPlansSection({
                       role="tab"
                       aria-selected={activeOpt}
                       onClick={() => setSelectedProPlanId(opt.id)}
-                      className={`rounded-[var(--r-sm)] px-1.5 py-1.5 text-center transition-all cursor-pointer ${
+                      className={`rounded-lg px-1.5 py-1.5 text-center transition-all cursor-pointer ${
                         activeOpt
-                          ? "bg-[var(--accent)] text-white border-2 border-[var(--ink)] shadow-[1px_1px_0_var(--ink)]"
-                          : "border-2 border-transparent text-[var(--ink)] hover:bg-[var(--surface)]"
+                          ? "bg-[#4F46E5] text-white shadow-sm"
+                          : "text-[var(--ink-2)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
                       }`}
                     >
                       <span className="block text-[10.5px] font-extrabold leading-tight">
                         {opt.shortLabel}
                       </span>
-                      <span className="block font-mono text-[10px] font-bold opacity-90">
-                        ₹{opt.priceInr}
+                      <span className="block font-mono text-[10.5px] font-bold opacity-95 tabular-nums">
+                        ₹{opt.priceInr.toLocaleString("en-IN")}
                       </span>
                     </button>
                   );
                 })}
               </div>
 
-              <div className={compactHeader ? "flex items-center justify-between gap-2 pb-1.5 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
+              <div className={compactHeader ? "flex items-center justify-between gap-2 pb-2 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
                 <div className="flex items-center gap-1.5 flex-wrap justify-center">
-                  <span className="text-xs font-bold line-through text-[#c22b1e]">
-                    ₹{activeProOption.originalPriceInr}
+                  <span className="text-xs font-bold line-through text-[var(--ink-3)] tabular-nums">
+                    ₹{activeProOption.originalPriceInr.toLocaleString("en-IN")}
                   </span>
-                  <Mark color="coral" className="!text-[9.5px]">
+                  <span className="inline-flex items-center rounded-full bg-emerald-500/12 border border-emerald-500/30 px-2 py-0.5 font-mono text-[9.5px] font-extrabold text-emerald-700 dark:text-emerald-300">
                     {activeProOption.offerTag}
-                  </Mark>
+                  </span>
                 </div>
-                <p className={compactHeader ? "headline text-2xl sm:text-3xl font-extrabold text-[var(--ink)]" : "headline text-4xl sm:text-5xl font-extrabold text-[var(--ink)]"}>
-                  ₹{activeProOption.priceInr}
+                <p className={compactHeader ? "headline text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums" : "headline text-4xl sm:text-5xl font-extrabold text-[var(--ink)] tabular-nums"}>
+                  ₹{activeProOption.priceInr.toLocaleString("en-IN")}
                   <span className="text-xs font-bold text-[var(--ink-2)] ml-1">
                     {activeProOption.periodLabel}
                   </span>
@@ -615,8 +615,8 @@ export function PricingPlansSection({
             </div>
 
             {isProActive ? (
-              <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--acid)] p-3 text-center text-xs font-extrabold text-[#181816] flex items-center justify-center gap-2">
-                <Sparkles className="h-4 w-4" />
+              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/12 p-3 text-center text-xs font-extrabold text-emerald-800 dark:text-emerald-200 flex items-center justify-center gap-2">
+                <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
                 Active: {effectiveStatus?.badgeLabel} · All Features Unlocked
               </div>
             ) : (
@@ -633,10 +633,10 @@ export function PricingPlansSection({
                   {proBusy
                     ? "Opening Razorpay Checkout..."
                     : isSignedInStudent
-                      ? `Pay ₹${activeProOption.priceInr}${activeProOption.periodLabel} & Unlock Pro ->`
+                      ? `Pay ₹${activeProOption.priceInr.toLocaleString("en-IN")}${activeProOption.periodLabel} & Unlock Pro ->`
                       : activeProOption.id === "pro_monthly"
                         ? proPlan.ctaLabel
-                        : `Unlock ${activeProOption.shortLabel} for ₹${activeProOption.priceInr} ->`}
+                        : `Unlock ${activeProOption.shortLabel} for ₹${activeProOption.priceInr.toLocaleString("en-IN")} ->`}
                 </Button>
                 <p className="text-[10.5px] font-semibold text-center text-[var(--ink-3)] flex items-center justify-center gap-1.5">
                   <CreditCard className="h-3.5 w-3.5" />
@@ -655,11 +655,11 @@ export function PricingPlansSection({
         </Card>
       </div>
 
-      <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-3 text-center text-xs text-[var(--ink-2)]">
+      <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-4 py-3 text-center text-xs text-[var(--ink-2)]">
         <strong className="font-extrabold text-[var(--ink)]">
           RoleLoop Pro Unlocks Everything:
         </strong>{" "}
-        470 Visual Lessons (Core CS OS/DBMS/CN/OOPs + AI), AI &amp; Voice Mock Interviewer, 1-Page ATS Resume PDF, 360 Coding Challenges, 40 Exams &amp; 125 Projects · Instant Razorpay activation.
+        580+ Visual Lessons (Core CS, Java, Python, SQL &amp; AI), Interactive Interview Prep Studio, 1-Page ATS Portfolio, 360 Coding Challenges, 12 Skill Assessments &amp; 125 Projects · Instant Razorpay activation.
       </div>
     </div>
   );

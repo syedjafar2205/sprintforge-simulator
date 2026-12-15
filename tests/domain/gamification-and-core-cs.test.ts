@@ -59,10 +59,10 @@ describe("Zero-Cost Gamification (Streak, XP & Share Cards) & Core CS Track", ()
       "https://www.linkedin.com/feed/?shareActive=true&text="
     );
 
-    // Pro tier price integrity guard (₹199/mo · ₹499/3mo · ₹999/yr)
+    // Pro tier price integrity guard (₹199/mo · ₹499/3mo · ₹1,199/yr)
     expect(PRO_PLAN_OPTIONS.pro_monthly.priceInr).toBe(199);
     expect(PRO_PLAN_OPTIONS.pro_quarterly.priceInr).toBe(499);
-    expect(PRO_PLAN_OPTIONS.pro_annual.priceInr).toBe(999);
+    expect(PRO_PLAN_OPTIONS.pro_annual.priceInr).toBe(1199);
 
     const cText = buildCodingArenaShareText({
       lang: "python",

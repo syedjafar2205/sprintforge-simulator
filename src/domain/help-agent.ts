@@ -691,7 +691,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     steps: [
       "1. In Coding Playground, switch 'Practice Workspace' to 'Coding Exam' for 40 Auto-Graded timed exams.",
       "2. Open Coding Arena (/challenges) for 360 Basic-to-Pro coding problems across Python, Java, and SQL.",
-      "3. Upgrade to RoleLoop Pro (₹199/mo, ₹499/3mo, or ₹999/yr) to unlock all exams and challenges and save verified scores to your portfolio.",
+      "3. Upgrade to RoleLoop Pro (₹199/mo, ₹499/3mo, or ₹1,199/yr) to unlock all assessments and challenges and save verified scores to your portfolio.",
     ],
     actions: [
       { label: "Browse Exams & Qs", href: "/playground" },
@@ -718,7 +718,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "What Is Free vs RoleLoop Pro (₹199/mo)?",
     steps: [
       "• FREE (5-Day Starter): Project #1 (Days 1–5), Visual Track 1 (57 SQL lessons), 4 AI lessons + AI-101 Lab, 15 Easy Coding Arena problems, and all 5 Coding Playground consoles.",
-      "• PRO (₹199/mo · ₹499/3mo · ₹999/yr): All 125 real projects & AI live labs, all 14 IT roles, 470 visual lessons (incl. Core CS & AI), 40 Coding Exams, 360 Coding Arena Qs, Company Tools, and your live Verified Portfolio.",
+      "• PRO (₹199/mo · ₹499/3mo · ₹1,199/yr): All 125 real projects & AI live labs, all 14 IT roles, 580+ visual lessons (incl. Core CS & AI), 12 Skill Assessments, 360 Coding Arena Qs, Work Tools, and your live Verified Portfolio.",
       "• Tap 'Switch to Pro' in the top bar anytime to pay safely via Razorpay (UPI/Card).",
     ],
     actions: [{ label: "View Plans & Upgrade", action: "open_pricing" }],

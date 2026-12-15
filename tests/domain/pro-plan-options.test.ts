@@ -23,7 +23,7 @@ describe("Pro Plan Durations & Razorpay Server Amount Mapping", () => {
     expect(resolveProPlanOption("pro_quarterly").durationDays).toBe(PRO_QUARTERLY_DURATION_DAYS);
     expect(resolveProPlanOption("pro_quarterly").durationDays).toBe(90);
 
-    expect(resolveProPlanOption("pro_annual").priceInr).toBe(999);
+    expect(resolveProPlanOption("pro_annual").priceInr).toBe(1199);
     expect(resolveProPlanOption("pro_annual").durationDays).toBe(PRO_ANNUAL_DURATION_DAYS);
     expect(resolveProPlanOption("pro_annual").durationDays).toBe(365);
 
@@ -33,7 +33,7 @@ describe("Pro Plan Durations & Razorpay Server Amount Mapping", () => {
   it("maps paid Razorpay paise amounts directly to server-enforced Pro durations", () => {
     expect(resolveProDurationDaysFromAmountPaise(19900)).toBe(30);
     expect(resolveProDurationDaysFromAmountPaise(49900)).toBe(90);
-    expect(resolveProDurationDaysFromAmountPaise(99900)).toBe(365);
+    expect(resolveProDurationDaysFromAmountPaise(119900)).toBe(365);
     expect(resolveProDurationDaysFromAmountPaise(undefined)).toBe(30);
   });
 

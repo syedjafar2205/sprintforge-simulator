@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Download,
   ExternalLink,
   Eye,
@@ -13,6 +14,7 @@ import {
   Folder,
   FolderOpen,
   GitBranch,
+  GripHorizontal,
   HardDrive,
   Play,
   RotateCcw,
@@ -133,6 +135,7 @@ export function MiniIdePanel({
   compactFileTabs = false,
   taskKey,
   useMonacoByDefault = false,
+  startEmptyForTask = false,
 }: {
   editorId?: string;
   roleId: RoleId;
@@ -164,6 +167,7 @@ export function MiniIdePanel({
   compactFileTabs?: boolean;
   taskKey?: string;
   useMonacoByDefault?: boolean;
+  startEmptyForTask?: boolean;
 }) {
   const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}${taskKey ? `_${taskKey}` : ""}`;
 
@@ -174,7 +178,7 @@ export function MiniIdePanel({
       content: s.content,
       folder: s.path.includes("/") ? s.path.split("/")[0] : "root",
     }));
-    return getProjectWorkspaceFiles({
+    const fullRepo = getProjectWorkspaceFiles({
       projectNumber,
       sprintNumber,
       roleId,
@@ -182,7 +186,10 @@ export function MiniIdePanel({
       projectName,
       savedFiles: initialSavedFiles && initialSavedFiles.length > 0 ? initialSavedFiles : roleStarter,
     });
-  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles]);
+    if (!startEmptyForTask) return fullRepo;
+    const defIdx = getDefaultActiveFileIndex(fullRepo, roleId);
+    return fullRepo.map((f, idx) => (idx === defIdx ? { ...f, content: "" } : f));
+  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles, startEmptyForTask]);
 
   const [files, setFiles] = useState<ProjectRepoFile[]>(starterRepoFiles);
   const [activeFileIdx, setActiveFileIdx] = useState(() =>
@@ -214,6 +221,30 @@ export function MiniIdePanel({
   const [bottomTab, setBottomTab] = useState<
     "output" | "problems" | "terminal" | "quality"
   >("output");
+  const [outputHeight, setOutputHeight] = useState<number>(156);
+  const dragResizeRef = useRef<{ startY: number; startH: number } | null>(null);
+
+  function handleOutputDragStart(clientY: number) {
+    dragResizeRef.current = { startY: clientY, startH: outputHeight };
+    const onMove = (e: MouseEvent | TouchEvent) => {
+      if (!dragResizeRef.current) return;
+      const curY = "touches" in e ? (e.touches[0]?.clientY ?? clientY) : e.clientY;
+      const delta = dragResizeRef.current.startY - curY;
+      const nextH = Math.max(96, Math.min(420, dragResizeRef.current.startH + delta));
+      setOutputHeight(nextH);
+    };
+    const onUp = () => {
+      dragResizeRef.current = null;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("touchend", onUp);
+  }
   const [offlineStatus, setOfflineStatus] = useState<string>("Auto-save Ready");
   const [branch, setBranch] = useState("main");
   const [staged, setStaged] = useState(false);
@@ -338,6 +369,10 @@ export function MiniIdePanel({
       return updated;
     });
     onActiveCodeChange?.(next);
+    if (testResults !== null) {
+      setTestResults(null);
+      onTestsUpdated?.(false, "Code updated — click Run Code to verify output match", []);
+    }
     if (next.length > 0 && auditLog.length === 0) {
       pushAudit("implement", "Edited Code", `Updated ${targetPath}`, "IndexedDB");
     }
@@ -345,10 +380,13 @@ export function MiniIdePanel({
 
   function handleResetStarter() {
     setFiles(starterRepoFiles);
-    setActiveFileIdx(getDefaultActiveFileIndex(starterRepoFiles, roleId));
+    const defIdx = getDefaultActiveFileIndex(starterRepoFiles, roleId);
+    setActiveFileIdx(defIdx);
     setTestResults(null);
     setRunOutput(null);
-    setOfflineStatus("Reset to clean starter");
+    setOfflineStatus(startEmptyForTask ? "Cleared editor" : "Reset to clean starter");
+    onActiveCodeChange?.(starterRepoFiles[defIdx]?.content ?? "");
+    onTestsUpdated?.(false, "Editor reset — write solution and click Run Code", []);
     void saveIdeDraftOffline(draftStorageKey, {
       files: starterRepoFiles,
       auditLog: [],
@@ -358,24 +396,51 @@ export function MiniIdePanel({
   async function handleRunActiveCode() {
     if (!activeFile) return;
     onActiveCodeChangeRef.current?.(activeFile.content);
+    if (!activeFile.content.trim()) {
+      setRunOutput({
+        ok: false,
+        label: "Input Required",
+        text: "✕ Work input is empty. Write your solution for today's task first, then click Run Code to verify output match.",
+      });
+      setTestResults([]);
+      onTestsUpdated?.(false, "Work input is empty — write your solution first", []);
+      setBottomTab("output");
+      return;
+    }
     setRunningCode(true);
     try {
       if (activeFile.language === "html" || activeFile.language === "tsx") {
         setShowPreview(true);
       }
-      const res = await executeIdeFileInBrowser(toExecutableIdeFile(activeFile));
-      setRunOutput({ ok: res.ok, label: res.runtimeLabel, text: res.output });
+      const execTarget = toExecutableIdeFile(activeFile);
+      const [res, results] = await Promise.all([
+        executeIdeFileInBrowser(execTarget),
+        runHiddenUnitTestsAsync(roleId, execTarget.content, execTarget.language),
+      ]);
+      const passedCount = results.filter((r) => r.passed).length;
+      const allMatched = results.length > 0 && passedCount === results.length && res.ok;
+      const summary = allMatched
+        ? `✓ Expected output matched (${passedCount}/${results.length} checks passed) — Submit Work unlocked!`
+        : `✕ Expected output did NOT match (${passedCount}/${results.length} checks passed). Fix the failing checks below and click Run Code again.`;
+      setTestResults(results);
+      onTestsUpdated?.(allMatched, summary, results);
+      setRunOutput({
+        ok: allMatched,
+        label: res.runtimeLabel,
+        text: `${res.output}\n\n${summary}`,
+      });
       setBottomTab("output");
       setTerminalLog((prev) => [
         ...prev,
         `$ run ${activeFile.path} (${res.runtimeLabel})`,
         ...res.output.split("\n").slice(0, 6),
+        summary,
       ]);
       const nextLogs = pushAudit(
         "implement",
         "Ran Code",
-        `${activeFile.path} via ${res.runtimeLabel}`,
-        res.ok ? "OK" : "Error"
+        `${activeFile.path} · ${passedCount}/${results.length} checks passed`,
+        allMatched ? "MATCHED" : "CHECK"
       );
       onSnapshotPersist?.({
         files,
@@ -1011,8 +1076,27 @@ export function MiniIdePanel({
             </div>
           )}
 
-          {/* Bottom 4-Tab VS Code Panel (PROBLEMS | OUTPUT | TERMINAL | QUALITY GATE) */}
+          {/* Bottom 4-Tab VS Code Panel (Resizable with Drag Bar + Up/Down Arrows) */}
           <div className="bg-[#14151F]">
+            {/* Draggable Resize Handle Bar */}
+            <div
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Drag to resize output panel"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                handleOutputDragStart(e.clientY);
+              }}
+              onTouchStart={(e) => {
+                const y = e.touches[0]?.clientY;
+                if (typeof y === "number") handleOutputDragStart(y);
+              }}
+              className="h-3.5 bg-[#1B1D2C] hover:bg-[#252840] border-t border-b border-[#2E3044] flex items-center justify-center cursor-row-resize select-none transition-colors group"
+              title="Drag up or down to resize Output panel"
+            >
+              <GripHorizontal className="h-3.5 w-3.5 text-[#64748B] group-hover:text-[#A5B4FC]" />
+            </div>
+
             <div className="bg-[#161722] border-b border-[#2E3044] px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] font-mono uppercase">
               <div className="flex flex-nowrap overflow-x-auto items-center gap-3 min-w-0">
                 <button
@@ -1060,13 +1144,36 @@ export function MiniIdePanel({
                   Quality Gate ({liveQualityReport.status})
                 </button>
               </div>
-              <span className="text-[#64748B] hidden sm:inline shrink-0">
-                {liveQualityReport.linesOfCode} LOC · Cov {liveQualityReport.coveragePct}%
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[#64748B] hidden sm:inline">
+                  {liveQualityReport.linesOfCode} LOC · Cov {liveQualityReport.coveragePct}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setOutputHeight((h) => Math.min(420, h + 90))}
+                  aria-label="Expand output panel"
+                  title="Expand Output panel upward"
+                  className="inline-flex items-center justify-center h-5 w-5 rounded border border-[#3B3E58] bg-[#25273A] hover:bg-[#353852] text-[#CBD5E1] hover:text-white cursor-pointer"
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOutputHeight((h) => Math.max(96, h - 90))}
+                  aria-label="Collapse output panel"
+                  title="Collapse Output panel downward"
+                  className="inline-flex items-center justify-center h-5 w-5 rounded border border-[#3B3E58] bg-[#25273A] hover:bg-[#353852] text-[#CBD5E1] hover:text-white cursor-pointer"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
             {bottomTab === "problems" && (
-              <div className="p-3 space-y-1.5 max-h-36 overflow-y-auto text-xs font-mono">
+              <div
+                style={{ height: `${outputHeight}px` }}
+                className="p-3 space-y-1.5 overflow-y-auto text-xs font-mono"
+              >
                 {liveQualityReport.issues.length === 0 ? (
                   <p className="text-[#4EC9B0]">
                     ✓ No problems have been detected in the workspace so far.
@@ -1099,7 +1206,10 @@ export function MiniIdePanel({
             )}
 
             {bottomTab === "output" && (
-              <div className="p-3 text-xs font-mono max-h-36 overflow-y-auto">
+              <div
+                style={{ height: `${outputHeight}px` }}
+                className="p-3 text-xs font-mono overflow-y-auto"
+              >
                 {runOutput ? (
                   <pre
                     className={`whitespace-pre-wrap text-[11px] ${

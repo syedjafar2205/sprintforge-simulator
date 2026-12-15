@@ -392,7 +392,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).toContainText("Task Explanation");
 
   const briefBox = await page.getByText("Simple Task", { exact: true }).boundingBox();
-  const submitBox = await page.getByRole("button", { name: /^Submit Work$/i }).boundingBox();
+  const submitBtn = page.locator('[data-tour="ws-submit"]');
+  const submitBox = await submitBtn.boundingBox();
   expect(briefBox).not.toBeNull();
   expect(submitBox).not.toBeNull();
   expect(submitBox!.x).toBeLessThan(briefBox!.x);
@@ -403,11 +404,20 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   const refreshedTs = await page.evaluate(() => Number(localStorage.getItem("roleloop_last_active") || "0"));
   expect(Date.now() - refreshedTs).toBeLessThan(10_000);
 
-  // Evaluation gate: friendly failure message (See Expected Result removed)
+  // Strict Run-First Output-Match Gate + Take Senior Help + Draggable Output Up/Down Controls
   await expect(page.getByRole("button", { name: /See Expected Result/i })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Submit Work$/i }).click();
-  await expect(page.locator("body")).toContainText("Almost there! Check these 1–2 points");
-  await expect(page.locator("body")).not.toContainText("Not Matched With Expected Result (");
+  await expect(submitBtn).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Take Senior Help/i })).toBeVisible();
+  await page.getByRole("button", { name: /Take Senior Help/i }).click();
+  await expect(page.locator("body")).toContainText("1. Expected Output");
+  await expect(page.getByRole("button", { name: /Expand output panel/i })).toBeVisible();
+  await page.getByRole("button", { name: /^Run Code$/i }).click();
+  await expect(page.locator("body")).toContainText(/Work input is empty|Write your solution/i);
+  await expect(submitBtn).toBeDisabled();
+
+  // Top bar Help button right beside Sign Out & zero STAGE 1/2/3 clutter in sidebar
+  await expect(page.locator("header").getByRole("button", { name: /^Help$/i })).toBeVisible();
+  await expect(page.locator("aside")).not.toContainText("STAGE 1");
 
   // "What do these words mean?" & Hinglish controls remain removed across the app
   await expect(page.getByRole("button", { name: /What do these words mean\?/i })).toHaveCount(0);
@@ -484,7 +494,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await learnTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
   await expect(learnTourDialog).toHaveCount(0);
   await expect(page.locator("body")).toContainText("Simple Idea");
-  await expect(page.locator("body")).toContainText("Key Terms & Concepts");
+  await expect(page.locator("body")).toContainText("Quick Vocabulary");
   await expect(page.locator("body")).not.toContainText("Plain-English");
   const trackTabs = page.getByRole("tablist", { name: "Select tech track" });
   await trackTabs.getByRole("tab", { name: /^SQL \(/i }).click();
@@ -826,16 +836,21 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).toContainText("Task Explanation");
   await expect(page.getByRole("button", { name: /See Expected Result/i })).toHaveCount(0);
 
-  // Submit empty -> friendly error, then fill passing solution & submit -> Done for today!
-  await page.getByRole("button", { name: /^Submit Work$/i }).click();
-  await expect(page.locator("body")).toContainText("Almost there! Check these 1–2 points");
+  // Strict Run-First Output-Match Gate: disabled when empty, Run Code on empty shows error, Run Code on matching solution unlocks Submit -> Done for today!
+  const freeSubmitBtn = page.locator('[data-tour="ws-submit"]');
+  await expect(freeSubmitBtn).toBeDisabled();
+  await page.getByRole("button", { name: /^Run Code$/i }).click();
+  await expect(page.locator("body")).toContainText(/Work input is empty/i);
+  await expect(freeSubmitBtn).toBeDisabled();
   const wsApiPayload = (await (await page.request.get("/api/daily")).json()) as {
     dailyState?: { todayTask?: { expectedResultExample?: string } };
   };
   const freshExpectedText = wsApiPayload.dailyState?.todayTask?.expectedResultExample ?? "";
   expect(freshExpectedText.length).toBeGreaterThan(10);
   await page.locator("#daily-notes").fill(freshExpectedText);
-  await page.getByRole("button", { name: /^Submit Work$/i }).click();
+  await page.getByRole("button", { name: /^Run Code$/i }).click();
+  await expect(freeSubmitBtn).toBeEnabled({ timeout: 15000 });
+  await freeSubmitBtn.click();
   await expect(page.locator("body")).toContainText(/COMPLETED TODAY/i);
   await expect(page.locator("body")).toContainText("Done for today!");
   await expect(page.getByRole("link", { name: /Try Next Visual Lesson/i })).toBeVisible();

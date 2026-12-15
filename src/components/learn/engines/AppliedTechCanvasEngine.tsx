@@ -800,7 +800,7 @@ export function AppliedTechCanvasEngine({
 
         {/* Right 5 Columns: Explain / Scenes Panel + Line-Highlighted Code Card */}
         <div className="lg:col-span-5 min-w-0 space-y-3">
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 shadow-[var(--sh)] space-y-3">
+          <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--canvas)] p-4 shadow-[var(--sh-sm)] space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <Mark color={tagColor} className="!text-[10px]">
@@ -903,21 +903,44 @@ export function AppliedTechCanvasEngine({
               </div>
             ) : (
               <>
-                <div className="space-y-1.5">
-                  <h3 className="headline text-base sm:text-lg text-[var(--ink)]">
+                <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 space-y-2 shadow-2xs">
+                  <h3 className="headline text-base sm:text-lg text-[var(--ink)] leading-snug">
                     {cur.title}
                   </h3>
-                  <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--ink-2)]">
-                    {cur.explanation}
-                  </p>
+                  {(() => {
+                    const sentences = cur.explanation
+                      .split(/(?<=[.!?])\s+/)
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    if (sentences.length <= 1) {
+                      return (
+                        <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--ink-2)]">
+                          {cur.explanation}
+                        </p>
+                      );
+                    }
+                    return (
+                      <ul className="space-y-1.5 text-xs sm:text-[13px] leading-relaxed text-[var(--ink-2)]">
+                        {sentences.map((sentence, sIdx) => (
+                          <li key={sIdx} className="flex items-start gap-2">
+                            <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#4F46E5] shrink-0" />
+                            <span className="min-w-0 break-words">{sentence}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    );
+                  })()}
                 </div>
 
                 {cur.keyIdea && (
-                  <div className="rounded-[var(--r-sm)] border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--ink)] leading-snug">
-                    <span className="font-mono font-black uppercase tracking-wider text-[10px] text-[var(--accent)] mr-1.5">
-                      Key Idea:
-                    </span>
-                    <span className="font-semibold">{cur.keyIdea}</span>
+                  <div className="rounded-xl border border-[#4F46E5]/30 bg-[#4F46E5]/[0.07] px-3.5 py-2.5 text-xs text-[var(--ink)] leading-snug flex items-start gap-2">
+                    <Sparkles className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#A5B4FC] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <span className="font-mono font-extrabold uppercase tracking-wider text-[10px] text-[#4F46E5] dark:text-[#A5B4FC] mr-1.5">
+                        Key Takeaway:
+                      </span>
+                      <span className="font-semibold">{cur.keyIdea}</span>
+                    </div>
                   </div>
                 )}
 

@@ -394,12 +394,12 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(javaExplainHtml).toContain("Variable");
     expect(javaExplainHtml).not.toContain("CTE / Window Function");
 
-    // Dark-mode Need Help? text stays #111 & header wordmark hides cleanly on mobile xs
+    // Help button lives cleanly in the Top Bar beside Sign Out & header wordmark hides cleanly on mobile xs
     const appShellRaw = fs.readFileSync(
       path.join(process.cwd(), "src/components/roleloop/AppShell.tsx"),
       "utf8"
     );
-    expect(appShellRaw).toContain("text-white\">Need Help?");
+    expect(appShellRaw).toContain('aria-label="Help"');
     expect(appShellRaw).toContain("hideWordmarkOnXs");
 
     const publicChromeRaw = fs.readFileSync(

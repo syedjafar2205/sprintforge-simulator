@@ -4,11 +4,17 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Lightbulb,
   Lock,
+  Play,
   Search,
   Send,
+  Sparkles,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
@@ -17,7 +23,11 @@ import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { isAiLiveLabProject } from "../../domain/ai-live-labs";
 import { isAi2026Project } from "../../domain/projects-100";
 import { ROLE_CATALOG } from "../../domain/roles";
-import { runHiddenUnitTestsAsync, type TestCaseResult } from "../../domain/code-runner";
+import {
+  getStarterIdeFiles,
+  runHiddenUnitTestsAsync,
+  type TestCaseResult,
+} from "../../domain/code-runner";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import {
   computeProcessStages,
@@ -228,6 +238,10 @@ function StrictRoleDailyWorkspaceContent() {
   }
   const [showAllProjects, setShowAllProjects] = useState(false);
   const [showLockedProjectsCatalog, setShowLockedProjectsCatalog] = useState(false);
+  const [seniorHelpOpen, setSeniorHelpOpen] = useState(false);
+  const [seniorHelpTab, setSeniorHelpTab] = useState<"expected" | "steps" | "pattern">("expected");
+  const [nonCodeVerified, setNonCodeVerified] = useState(false);
+  const [nonCodeError, setNonCodeError] = useState<string | null>(null);
   const [selectingInlineRoleId, setSelectingInlineRoleId] = useState<RoleId | null>(null);
   const [pendingRoleId, setPendingRoleId] = useState<RoleId>("backend");
   const [roleTrackFilter, setRoleTrackFilter] = useState<
@@ -456,9 +470,75 @@ function StrictRoleDailyWorkspaceContent() {
           ]
         : [];
 
+  const canSubmitWork = showCodeOrSqlEditor
+    ? notes.trim().length > 0 && Boolean(ideTestStatus?.allPassed)
+    : notes.trim().length >= 25 && nonCodeVerified;
+
+  function handleCheckNonCodeOutput() {
+    setNonCodeError(null);
+    const trimmed = notes.trim();
+    if (!trimmed) {
+      setNonCodeVerified(false);
+      setNonCodeError("Work input is empty. Write your solution for today's task first, then click Run & Verify Output.");
+      return;
+    }
+    if (trimmed.length < 25) {
+      setNonCodeVerified(false);
+      setNonCodeError("Output is too short to match the expected deliverable. Include concrete steps, rules, or expected/actual outcomes (at least 25 characters).");
+      return;
+    }
+    const words = trimmed.split(/\s+/).filter((w) => w.length >= 2);
+    if (words.length < 5) {
+      setNonCodeVerified(false);
+      setNonCodeError("Please write a clear structured deliverable (at least 5 words) that matches today's task goals.");
+      return;
+    }
+    setNonCodeVerified(true);
+    setNonCodeError(null);
+  }
+
   async function handleSubmitTask(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedTask) return;
+
+    if (!notes.trim()) {
+      setEvalResult({
+        passed: false,
+        score: 0,
+        errors: ["Work input is empty. Write your solution and run it first before submitting."],
+        suggestions: ["Use 'Take Senior Help' on the right if you want a hint on the expected output."],
+      });
+      return;
+    }
+
+    if (showCodeOrSqlEditor && !ideTestStatus?.allPassed) {
+      setEvalResult({
+        passed: false,
+        score: 0,
+        errors: [
+          "Run Code first and make sure all expected output checks pass before submitting.",
+        ],
+        suggestions: [
+          "Click 'Run Code' in the IDE toolbar above. Submit Work unlocks automatically once your output matches the expected result.",
+        ],
+      });
+      return;
+    }
+
+    if (!showCodeOrSqlEditor && !nonCodeVerified) {
+      setEvalResult({
+        passed: false,
+        score: 0,
+        errors: [
+          "Click 'Run & Verify Output' first to confirm your deliverable matches the expected task requirements.",
+        ],
+        suggestions: [
+          "Review 'Take Senior Help' on the right, update your work, and click 'Run & Verify Output'.",
+        ],
+      });
+      return;
+    }
+
     setBusy(true);
     setEvalResult(null);
     setBannerMsg(null);
@@ -1557,9 +1637,11 @@ function StrictRoleDailyWorkspaceContent() {
                         initialSavedFiles={data.savedProjectRepo?.files}
                         taskKey={selectedTask.id}
                         compactFileTabs={true}
+                        startEmptyForTask={true}
                         onActiveCodeChange={(ideCode) => {
                           setNotes(ideCode);
                           setTypedChars((t) => t + 1);
+                          if (evalResult && !evalResult.passed) setEvalResult(null);
                         }}
                         onTestsUpdated={(allPassed, summary, results) => {
                           setIdeSyncCount((c) => c + 1);
@@ -1601,38 +1683,91 @@ function StrictRoleDailyWorkspaceContent() {
                         }}
                       />
                     ) : (
-                      <textarea
-                        id="daily-notes"
-                        rows={12}
-                        value={notes}
-                        onChange={(e) => {
-                          const diff = e.target.value.length - notes.length;
-                          if (diff > 0 && diff <= 4) {
-                            setTypedChars((t) => t + diff);
-                          }
-                          setNotes(e.target.value);
-                        }}
-                        onPaste={(e) => {
-                          const text = e.clipboardData?.getData("text") ?? "";
-                          if (text.length > 0) {
-                            setPastedChars((p) => p + text.length);
-                          }
-                        }}
-                        placeholder={editorPlaceholder}
-                        className="w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--field)] p-3 text-sm"
-                      />
+                      <div className="space-y-2.5">
+                        <textarea
+                          id="daily-notes"
+                          rows={12}
+                          value={notes}
+                          onChange={(e) => {
+                            const diff = e.target.value.length - notes.length;
+                            if (diff > 0 && diff <= 4) {
+                              setTypedChars((t) => t + diff);
+                            }
+                            setNotes(e.target.value);
+                            setNonCodeVerified(false);
+                            setNonCodeError(null);
+                          }}
+                          onPaste={(e) => {
+                            const text = e.clipboardData?.getData("text") ?? "";
+                            if (text.length > 0) {
+                              setPastedChars((p) => p + text.length);
+                            }
+                          }}
+                          placeholder={editorPlaceholder}
+                          className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-3.5 text-sm focus:border-[#4F46E5] focus:outline-none"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="default"
+                            onClick={handleCheckNonCodeOutput}
+                            className="!h-9 !px-3.5 text-xs font-bold"
+                          >
+                            <Play className="h-3.5 w-3.5 text-[#4F46E5]" />
+                            Run &amp; Verify Output
+                          </Button>
+                          {nonCodeError && (
+                            <span className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                              {nonCodeError}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     )}
+
+                    {/* Strict Run-First Output Match Gate Status */}
+                    <div
+                      className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center gap-2 ${
+                        canSubmitWork
+                          ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 font-bold"
+                          : ideTestStatus && !ideTestStatus.allPassed
+                            ? "border-rose-500/35 bg-rose-500/10 text-rose-800 dark:text-rose-200 font-semibold"
+                            : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] font-medium"
+                      }`}
+                    >
+                      {canSubmitWork ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      ) : ideTestStatus && !ideTestStatus.allPassed ? (
+                        <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 text-[#4F46E5] shrink-0" />
+                      )}
+                      <span className="min-w-0 break-words">
+                        {canSubmitWork
+                          ? "Expected output matched! Submit Work is now unlocked."
+                          : ideTestStatus && !ideTestStatus.allPassed
+                            ? ideTestStatus.summary
+                            : showCodeOrSqlEditor
+                              ? "Step 1: Write your solution and click Run Code to match the expected output. Step 2: Submit Work unlocks once all checks pass."
+                              : "Step 1: Write your deliverable and click Run & Verify Output. Step 2: Submit Work unlocks once verified."}
+                      </span>
+                    </div>
 
                     <Button
                       type="submit"
                       variant="primary"
                       size="lg"
                       data-tour="ws-submit"
-                      disabled={busy}
-                      className="w-full"
+                      disabled={busy || !canSubmitWork}
+                      className="w-full disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Send className="h-4 w-4" />
-                      {busy ? "Evaluating..." : "Submit Work"}
+                      {busy
+                        ? "Evaluating..."
+                        : canSubmitWork
+                          ? "Submit Work"
+                          : "Run & Match Output to Unlock Submit"}
                     </Button>
                   </form>
                 )}
@@ -1695,7 +1830,7 @@ function StrictRoleDailyWorkspaceContent() {
 
                 <div
                   data-tour="ws-brief"
-                  className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 sm:p-5 space-y-4"
+                  className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-4"
                 >
                   <div className="space-y-1.5 pb-3 border-b border-[var(--line-soft)]">
                     <Label>Simple Task</Label>
@@ -1717,6 +1852,123 @@ function StrictRoleDailyWorkspaceContent() {
                       </ul>
                     )}
                   </div>
+                </div>
+
+                {/* Take Senior Help — Progressive Mentor Hint Panel filling the right-side gap */}
+                <div className="rounded-2xl border border-[#4F46E5]/25 bg-[var(--surface)] shadow-[var(--sh-sm)] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setSeniorHelpOpen((o) => !o)}
+                    aria-expanded={seniorHelpOpen}
+                    className="w-full px-4 py-3 bg-gradient-to-r from-[#4F46E5]/[0.08] via-[#4F46E5]/[0.03] to-transparent flex items-center justify-between gap-2 text-left cursor-pointer hover:from-[#4F46E5]/[0.14] transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="h-8 w-8 rounded-xl bg-[#4F46E5] text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <Lightbulb className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)] truncate">
+                          Take Senior Help
+                        </p>
+                        <p className="text-[11px] text-[var(--ink-2)] truncate">
+                          Stuck? View expected output, step hints &amp; reference pattern
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#4F46E5]/25 bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] shrink-0">
+                      {seniorHelpOpen ? "Hide" : "Get Hint"}
+                      {seniorHelpOpen ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                  </button>
+
+                  {seniorHelpOpen && (() => {
+                    const starterRef = getStarterIdeFiles(
+                      progress.roleId,
+                      projectTrack.id,
+                      progress.projectNumber
+                    )[0];
+                    return (
+                      <div className="p-4 border-t border-[var(--line-soft)] space-y-3">
+                        <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-1">
+                          {(
+                            [
+                              { id: "expected", label: "1. Expected Output" },
+                              { id: "steps", label: "2. How to Build" },
+                              { id: "pattern", label: "3. Reference" },
+                            ] as const
+                          ).map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => setSeniorHelpTab(t.id)}
+                              className={`rounded-lg px-2 py-1.5 text-[10.5px] font-bold transition-colors cursor-pointer ${
+                                seniorHelpTab === t.id
+                                  ? "bg-[#4F46E5] text-white shadow-xs"
+                                  : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                              }`}
+                            >
+                              {t.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {seniorHelpTab === "expected" && (
+                          <div className="space-y-2 text-xs text-[var(--ink-2)] leading-relaxed">
+                            <p className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+                              <Sparkles className="h-3.5 w-3.5 text-[#4F46E5]" />
+                              What your output must match to unlock Submit:
+                            </p>
+                            <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 space-y-1.5 text-[11.5px]">
+                              <p>
+                                <strong className="text-[var(--ink)]">Role Deliverable:</strong>{" "}
+                                {roleDef.name} — {selectedTask.title}
+                              </p>
+                              <p>
+                                <strong className="text-[var(--ink)]">Validation Check:</strong>{" "}
+                                {showCodeOrSqlEditor
+                                  ? "Click Run Code — your handler/query must handle valid inputs (200/201 or expected rows) AND reject invalid/empty inputs cleanly (400 or constraint guard) so all automated checks pass."
+                                  : "Include clear acceptance rules, edge cases, and expected vs actual verification steps, then click Run & Verify Output."}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {seniorHelpTab === "steps" && (
+                          <ol className="space-y-2 text-xs text-[var(--ink-2)]">
+                            {taskBullets.map((b, i) => (
+                              <li
+                                key={i}
+                                className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2 flex items-start gap-2"
+                              >
+                                <span className="h-5 w-5 rounded-full bg-[#4F46E5]/15 text-[#4F46E5] dark:text-[#A5B4FC] font-mono text-[10px] font-black flex items-center justify-center shrink-0">
+                                  {i + 1}
+                                </span>
+                                <span className="min-w-0 break-words leading-snug text-[var(--ink)]">
+                                  {b}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+
+                        {seniorHelpTab === "pattern" && (
+                          <div className="space-y-2">
+                            <p className="text-[11px] font-semibold text-[var(--ink-2)]">
+                              Senior Engineer reference pattern (understand the logic, write it in the editor, and click <strong>Run Code</strong> to verify):
+                            </p>
+                            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-slate-100 overflow-x-auto max-h-52 leading-relaxed rl-code-scroll">
+                              {starterRef?.content ||
+                                `// Goal: ${selectedTask.title}\n// 1. Validate empty/invalid input first\n// 2. Implement core logic cleanly\n// 3. Return expected verified output`}
+                            </pre>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>

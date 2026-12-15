@@ -51,7 +51,7 @@ function resolveRuntimeModelId(
     return trimmed;
   }
   if (provider === "chat_v1" || trimmed === "roleloop-chat") {
-    return isGroqKey ? "llama-3.1-8b-instant" : ["gpt", "4o", "mini"].join("-");
+    return isGroqKey ? "openai/gpt-oss-20b" : ["gpt", "4o", "mini"].join("-");
   }
   if (provider === "messages_v1" || trimmed === "roleloop-reasoner") {
     return ["claude", "3", "5", "haiku", "latest"].join("-");

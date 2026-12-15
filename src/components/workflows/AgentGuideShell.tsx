@@ -203,6 +203,15 @@ const SLIDES: GuideSlide[] = [
           "Step 6: Click 'Execute Workflow' at the bottom center. Open the 'Logs' dock to see the exact text & JSON produced, then click 'Save' & 'Publish'.",
         ],
       },
+      {
+        heading: "Where is my Agent after building it? (How real users reach it)",
+        points: [
+          "Think of the entire connected flow (Trigger -> AI Agent -> Logic -> Action) AS your Agent. Inside the canvas, the 'AI Agent' box is its thinking brain.",
+          "1. For a ready-to-share webpage users can open right away: Use 'Hosted Web Form' as your Trigger, click 'Publish', and copy the live /forms/... link shown inside the Trigger's Node Config.",
+          "2. For a website chat widget, mobile app, or WhatsApp bot: Use 'Webhook Trigger', click 'Publish', and copy its Live Webhook URL inside the Trigger's Node Config — any app calling that URL gets your Agent's reply.",
+          "3. For automatic background runs: Use 'Schedule (Cron)' or 'RoleLoop Event' — it runs on its own without anyone opening a link.",
+        ],
+      },
     ],
     snippets: [
       {

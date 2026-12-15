@@ -104,8 +104,8 @@ function SidebarNavLinks({
     "/tools",
     "/flow",
   ]);
-  const createHrefs = new Set(["/workflows"]);
-  const newHrefs = new Set(["/challenges", "/workflows", "/interviews"]);
+  const createHrefs = new Set(["/workflows", "/agent-guide"]);
+  const newHrefs = new Set(["/challenges", "/workflows", "/agent-guide", "/interviews"]);
 
   const learnLinks = navItems.filter((item) => learnHrefs.has(item.href));
   const practiceOrder = [
@@ -126,9 +126,16 @@ function SidebarNavLinks({
       const ib = practiceOrder.indexOf(b.label);
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
-  const createLinks = navItems.filter(
-    (item) => createHrefs.has(item.href) || item.label === "AI Workflows"
-  );
+  const createOrder = ["AI Workflows", "Agent Guide"];
+  const createLinks = navItems
+    .filter(
+      (item) => createHrefs.has(item.href) || createOrder.includes(item.label)
+    )
+    .sort((a, b) => {
+      const ia = createOrder.indexOf(a.label);
+      const ib = createOrder.indexOf(b.label);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
   const hiredOrder = ["Qualifier Test", "Interview Prep", "My Portfolio"];
   const hiredLinks = navItems
     .filter(
@@ -572,6 +579,13 @@ export function AppShell({
       section: "LEARN & BUILD LABS",
       locked: isProLocked,
       badge: isProLocked ? "Pro" : undefined,
+    },
+    {
+      href: "/agent-guide",
+      label: "Agent Guide",
+      icon: BookOpen,
+      color: "blue",
+      section: "LEARN & BUILD LABS",
     },
     {
       href: "/qualifier",

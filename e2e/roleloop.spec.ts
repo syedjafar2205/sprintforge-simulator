@@ -320,6 +320,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("Create");
   await expect(page.locator("aside")).toContainText("AI Workflows");
+  await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");
   await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");
@@ -390,6 +391,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("Create");
   await expect(page.locator("aside")).toContainText("AI Workflows");
+  await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");
 
   await expect(page.locator("body")).toContainText("Simple Task");
@@ -453,6 +455,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(header).not.toContainText("Project 1/100");
   await expect(page.locator("aside")).toContainText("Create");
   await expect(page.locator("aside")).toContainText("AI Workflows");
+  await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");
   await expect(page.locator("aside")).toContainText("Plan & Billing");
   await expect(page.locator("aside")).not.toContainText("CURRENT PLAN");
@@ -691,6 +694,17 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).toContainText(/Loaded template/i, { timeout: 15_000 });
   await page.getByRole("button", { name: /^Editor$/i }).click();
 
+  // Beginner Slide-by-Slide Agent Guide (/agent-guide) under Create
+  await page.locator("aside").first().getByRole("link", { name: /^Agent Guide/i }).click();
+  await page.waitForURL(/\/agent-guide/);
+  await expect(page.getByRole("heading", { name: /AI Agent & Automation Guide/i })).toBeVisible();
+  await expect(page.locator("body")).toContainText("Slide 1 of 10");
+  await page.getByRole("button", { name: /Next Slide/i }).click();
+  await expect(page.locator("body")).toContainText("Slide 2 of 10");
+  await page.getByRole("button", { name: /WhatsApp Auto-Reply Agent/i }).click();
+  await expect(page.locator("body")).toContainText("Slide 6 of 10");
+  await expect(page.locator("body")).toContainText("Twilio WhatsApp Sandbox");
+
   // Responsive overflow check across Tablet (768px), Mobile Portrait (360x800), and Mobile Landscape (844x390)
   for (const vp of [
     { width: 768, height: 1024 },
@@ -698,7 +712,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/interviews", "/ai-academy", "/workflows", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier", "/pricing", "/portfolio/priya_strict", "/help"]) {
+    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/interviews", "/ai-academy", "/workflows", "/agent-guide", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier", "/pricing", "/portfolio/priya_strict", "/help"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
       const layoutAudit = await page.evaluate(() => {
@@ -876,6 +890,7 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("Create");
   await expect(page.locator("aside")).toContainText("AI Workflows");
+  await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");
   await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");

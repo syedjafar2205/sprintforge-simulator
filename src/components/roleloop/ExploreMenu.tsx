@@ -80,6 +80,12 @@ const PILLARS: Array<{
         href: "/workflows",
         tag: "New",
       },
+      {
+        title: "Agent Guide (10 Slides)",
+        subtitle: "Zero-to-live step-by-step guide for AI Agents, Chatbots & WhatsApp",
+        href: "/agent-guide",
+        tag: "Beginner",
+      },
     ],
   },
   {

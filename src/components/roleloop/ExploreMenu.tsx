@@ -67,6 +67,12 @@ const PILLARS: Array<{
         subtitle: "API Sandbox, DB Studio, Sprint Board, PR Gate, UI Spec & Bug Monitor",
         href: "/tools",
       },
+      {
+        title: "AI Workflows & Agents",
+        subtitle: "Multi-tenant visual node automation builder with Mastra AI Agents & BYOK vault",
+        href: "/workflows",
+        tag: "New",
+      },
     ],
   },
   {

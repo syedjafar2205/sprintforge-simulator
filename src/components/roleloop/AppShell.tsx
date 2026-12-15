@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Code2, GitBranch, HelpCircle, Kanban, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Code2, GitBranch, HelpCircle, Kanban, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import type { AppNotification, User } from "../../domain/types";
 import { ContactFormClient } from "../landing/ContactFormClient";
@@ -102,9 +102,10 @@ function SidebarNavLinks({
     "/workspace?tab=roadmap",
     "/challenges",
     "/tools",
+    "/workflows",
     "/flow",
   ]);
-  const newHrefs = new Set(["/challenges", "/interviews"]);
+  const newHrefs = new Set(["/challenges", "/workflows", "/interviews"]);
 
   const learnLinks = navItems.filter((item) => learnHrefs.has(item.href));
   const practiceOrder = [
@@ -113,6 +114,7 @@ function SidebarNavLinks({
     "My Team",
     "My Work",
     "Work Tools",
+    "AI Workflows",
   ];
   const practiceLinks = navItems
     .filter(
@@ -154,7 +156,7 @@ function SidebarNavLinks({
         key={item.href + item.label}
         href={item.href}
         onClick={() => onNavigate(item.href)}
-        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-1.5 text-[12.5px] leading-tight transition-colors no-underline ${
+        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-1 text-[12.5px] leading-tight transition-colors no-underline ${
           isActive
             ? "bg-white text-[#1B1B4B] font-extrabold shadow-sm"
             : "text-white/85 font-semibold hover:bg-white/10 hover:text-white"
@@ -557,6 +559,15 @@ export function AppShell({
       section: "LEARN & BUILD LABS",
       locked: isProLocked,
       badge: isProLocked ? "Tools Lab Locked" : undefined,
+    },
+    {
+      href: isProLocked ? "/pricing?upgrade=pro" : "/workflows",
+      label: "AI Workflows",
+      icon: Workflow,
+      color: "violet",
+      section: "LEARN & BUILD LABS",
+      locked: isProLocked,
+      badge: isProLocked ? "Pro" : undefined,
     },
     {
       href: "/qualifier",

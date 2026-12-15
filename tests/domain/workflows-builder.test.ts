@@ -1,0 +1,408 @@
+import crypto from "crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { GET as getWorkflows, POST as postWorkflows } from "../../src/app/api/workflows/route";
+import {
+  DELETE as deleteWorkflowById,
+  GET as getWorkflowById,
+  PATCH as patchWorkflowById,
+} from "../../src/app/api/workflows/[id]/route";
+import { GET as getWorkflowRuns, POST as postWorkflowRun } from "../../src/app/api/workflows/[id]/run/route";
+import { POST as postWorkflowWebhook } from "../../src/app/api/workflows/[id]/webhook/route";
+import {
+  DELETE as deleteCredential,
+  GET as getCredentials,
+  POST as postCredential,
+} from "../../src/app/api/workflows/credentials/route";
+import { POST as postPublicWebhook } from "../../src/app/api/webhooks/workflows/[pathToken]/route";
+import { signSessionToken } from "../../src/domain/security";
+import { executeWorkflowGraph } from "../../src/domain/workflows/engine";
+import {
+  assertSafePublicTargetUrl,
+  evaluateConditionExpr,
+  resolveTemplateString,
+  resolveTemplateValue,
+  validateCronSchedule,
+} from "../../src/domain/workflows/expressions";
+import { WORKFLOW_STARTER_TEMPLATES } from "../../src/domain/workflows/templates";
+import { resolveWorkflowTenantId } from "../../src/domain/workflows/types";
+import {
+  activateStudentProSubscription,
+  registerStudent,
+  resetStoreForTests,
+} from "../../src/repositories/store";
+import {
+  createWorkflowForTenant,
+  getWorkflowWithActiveVersion,
+  listCredentialsForTenant,
+  resetWorkflowStoreForTests,
+  resolveDecryptedSecretForTenant,
+  saveWorkflowRevision,
+  upsertCredentialForTenant,
+} from "../../src/repositories/workflow-store";
+
+function authedReq(url: string, method: string, cookie: string, body?: unknown): Request {
+  return new Request(url, {
+    method,
+    headers: {
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      origin: "http://localhost",
+      cookie,
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
+  beforeEach(() => {
+    resetStoreForTests();
+    resetWorkflowStoreForTests();
+  });
+
+  it("safely resolves {{...}} templates without eval and blocks prototype keys", () => {
+    const ctx = {
+      trigger: { body: { email: "alex@roleloop.in", count: 42 } },
+      ai_1: { output: { category: "billing", urgency: "high" } },
+    };
+
+    expect(
+      resolveTemplateString(
+        "Lead {{trigger.body.email}} routed to {{ai_1.output.category}}",
+        ctx
+      )
+    ).toBe("Lead alex@roleloop.in routed to billing");
+
+    // Prototype pollution path traversal blocked
+    expect(resolveTemplateString("{{trigger.__proto__.polluted}}", ctx)).toBe("");
+    expect(resolveTemplateString("{{trigger.constructor.name}}", ctx)).toBe("");
+
+    const deep = resolveTemplateValue(
+      {
+        recipient: "{{trigger.body.email}}",
+        rawCount: "{{trigger.body.count}}",
+      },
+      ctx
+    ) as Record<string, unknown>;
+    expect(deep.recipient).toBe("alex@roleloop.in");
+    expect(deep.rawCount).toBe(42);
+  });
+
+  it("evaluates condition expressions, validates cron schedules, and blocks SSRF targets", () => {
+    const ctx = { ai_1: { output: { priority: "high", score: 88, note: "" } } };
+    expect(evaluateConditionExpr("{{ai_1.output.priority}}", "equals", "high", ctx)).toBe(true);
+    expect(evaluateConditionExpr("{{ai_1.output.score}}", "gt", "80", ctx)).toBe(true);
+    expect(evaluateConditionExpr("{{ai_1.output.note}}", "is_empty", "", ctx)).toBe(true);
+    expect(evaluateConditionExpr("{{ai_1.output.priority}}", "contains", "IG", ctx)).toBe(true);
+
+    expect(validateCronSchedule("*/15 * * * *").valid).toBe(true);
+    expect(validateCronSchedule("not a cron").valid).toBe(false);
+
+    expect(() => assertSafePublicTargetUrl("http://127.0.0.1:8080/hook")).toThrow(/Blocked/i);
+    expect(() => assertSafePublicTargetUrl("http://169.254.169.254/latest/meta-data")).toThrow(/Blocked/i);
+    expect(() => assertSafePublicTargetUrl("http://10.0.0.15:3000/api")).toThrow(/Blocked/i);
+    expect(() => assertSafePublicTargetUrl("ftp://example.com/file")).toThrow(/Only http/i);
+    expect(assertSafePublicTargetUrl("https://api.example.com/v1/events").hostname).toBe(
+      "api.example.com"
+    );
+  });
+
+  it("resolves tenant boundaries strictly between personal Pro users and Org seats", () => {
+    expect(resolveWorkflowTenantId({ id: "u-1", userType: "student" })).toBe("user:u-1");
+    expect(
+      resolveWorkflowTenantId({ id: "u-1b", userType: "student", institutionId: "inst-open-cohort" })
+    ).toBe("user:u-1b");
+    expect(
+      resolveWorkflowTenantId({ id: "u-2", userType: "student", institutionId: "inst-campus-9" })
+    ).toBe("org:inst-campus-9");
+  });
+
+  it("encrypts BYOK secrets with AES-256-GCM and isolates workflows/credentials across tenants", async () => {
+    const credA = await upsertCredentialForTenant({
+      tenantId: "user:tenant-a",
+      createdBy: "tenant-a",
+      name: "Tenant A Gemini",
+      provider: "google",
+      secretValue: "AIzaSySecretTenantA123456",
+    });
+    expect(credA.maskedHint).toContain("••••");
+    expect(credA.maskedHint).not.toContain("SecretTenantA");
+
+    // Masked list for A omits secret; tenant B sees zero credentials
+    const listA = await listCredentialsForTenant("user:tenant-a");
+    expect(listA).toHaveLength(1);
+    expect((listA[0] as unknown as Record<string, unknown>).encryptedSecret).toBeUndefined();
+    expect(await listCredentialsForTenant("user:tenant-b")).toHaveLength(0);
+
+    // Tenant B cannot decrypt Tenant A's credential
+    expect(await resolveDecryptedSecretForTenant("user:tenant-b", credA.id)).toBeNull();
+    const decryptedA = await resolveDecryptedSecretForTenant("user:tenant-a", credA.id);
+    expect(decryptedA?.secret).toBe("AIzaSySecretTenantA123456");
+
+    // Tenant B cannot read or mutate Tenant A's workflow
+    const starter = WORKFLOW_STARTER_TEMPLATES[0];
+    const wfA = await createWorkflowForTenant({
+      tenantId: "user:tenant-a",
+      createdBy: "tenant-a",
+      name: "Tenant A Support Router",
+      nodes: starter.nodes,
+      edges: starter.edges,
+    });
+    expect(await getWorkflowWithActiveVersion("user:tenant-b", wfA.workflow.id)).toBeNull();
+    expect(
+      await saveWorkflowRevision({
+        tenantId: "user:tenant-b",
+        workflowId: wfA.workflow.id,
+        name: "Hijacked",
+      })
+    ).toBeNull();
+  });
+
+  it("executes the starter DAG end-to-end with Mastra dry-run fallback, If branching, and step logs", async () => {
+    const starter = WORKFLOW_STARTER_TEMPLATES[0];
+    const created = await createWorkflowForTenant({
+      tenantId: "user:runner-1",
+      createdBy: "runner-1",
+      name: starter.name,
+      nodes: starter.nodes,
+      edges: starter.edges,
+    });
+
+    // High-priority branch -> takes True edge to Log Priority Alert (action_roleloop)
+    const highResult = await executeWorkflowGraph({
+      tenantId: "user:runner-1",
+      workflowId: created.workflow.id,
+      version: created.version,
+      triggerType: "manual",
+      triggerPayload: {
+        message: "Urgent outage on production checkout API",
+        sender: "vip@company.com",
+      },
+    });
+
+    expect(highResult.run.status).toBe("success");
+    expect(highResult.steps.length).toBeGreaterThanOrEqual(4);
+    expect(highResult.steps.every((s) => s.status === "success")).toBe(true);
+    expect(highResult.steps.some((s) => s.nodeKind === "ai_agent")).toBe(true);
+    expect(highResult.steps.some((s) => s.nodeKind === "action_roleloop")).toBe(true);
+
+    // Normal-priority branch -> takes False edge to Standard Response (action_output)
+    const normResult = await executeWorkflowGraph({
+      tenantId: "user:runner-1",
+      workflowId: created.workflow.id,
+      version: created.version,
+      triggerType: "manual",
+      triggerPayload: {
+        message: "General onboarding schedule question",
+        sender: "student@campus.edu",
+      },
+    });
+    expect(normResult.run.status).toBe("success");
+    expect(normResult.steps.some((s) => s.nodeKind === "action_output")).toBe(true);
+  });
+
+  it("enforces auth, Pro plan gate, credential masking, and draft-vs-published webhooks over HTTP routes", async () => {
+    // 1. Unauthenticated -> 401
+    const unauthRes = await getWorkflows(new Request("http://localhost/api/workflows"));
+    expect(unauthRes.status).toBe(401);
+
+    // 2. Free Starter student -> 403 PRO_REQUIRED
+    const freeReg = registerStudent({
+      name: "Free User",
+      email: "free-wf@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const freeCookie = `roleloop_session=${signSessionToken({
+      id: freeReg.user.id,
+      type: "student",
+      planState: "free",
+    })}`;
+    const freeRes = await getWorkflows(
+      authedReq("http://localhost/api/workflows", "GET", freeCookie)
+    );
+    expect(freeRes.status).toBe(403);
+    const freeJson = (await freeRes.json()) as { code?: string };
+    expect(freeJson.code).toBe("PRO_REQUIRED");
+
+    // 3. Pro student -> 200 auto-seeded starter + create/run/credentials/webhook
+    const proReg = registerStudent({
+      name: "Pro User",
+      email: "pro-wf@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const proUser = activateStudentProSubscription({
+      userId: proReg.user.id,
+      razorpayOrderId: "order_wf_e2e_1",
+      razorpayPaymentId: "pay_wf_e2e_1",
+      durationDays: 30,
+    });
+    const proCookie = `roleloop_session=${signSessionToken({
+      id: proUser.id,
+      type: "student",
+      planState: "pro",
+      planExpiresMs: Date.now() + 30 * 86_400_000,
+    })}`;
+
+    const listRes = await getWorkflows(
+      authedReq("http://localhost/api/workflows", "GET", proCookie)
+    );
+    expect(listRes.status).toBe(200);
+    const listJson = (await listRes.json()) as {
+      tenantId: string;
+      workflows: Array<{ id: string }>;
+      activeWorkflow: { id: string; status: string };
+    };
+    expect(listJson.tenantId).toBe(`user:${proUser.id}`);
+    expect(listJson.workflows.length).toBeGreaterThanOrEqual(1);
+    const wfId = listJson.activeWorkflow.id;
+
+    // Create a second custom workflow
+    const createRes = await postWorkflows(
+      authedReq("http://localhost/api/workflows", "POST", proCookie, {
+        name: "Campus Lead Responder",
+        templateId: "ai-triage-router",
+      })
+    );
+    expect(createRes.status).toBe(200);
+
+    // Add + verify + delete BYOK credential
+    const credPostRes = await postCredential(
+      authedReq("http://localhost/api/workflows/credentials", "POST", proCookie, {
+        name: "My OpenAI Key",
+        provider: "openai",
+        secretValue: "sk-proj-testkey1234567890",
+      })
+    );
+    expect(credPostRes.status).toBe(200);
+    const credGetRes = await getCredentials(
+      authedReq("http://localhost/api/workflows/credentials", "GET", proCookie)
+    );
+    const credListJson = (await credGetRes.json()) as {
+      credentials: Array<{ id: string; maskedHint: string }>;
+    };
+    expect(credListJson.credentials[0]?.maskedHint).not.toContain("testkey1234567890");
+
+    // Generate webhook & verify Draft workflow returns 409 before publishing
+    const whRes = await postWorkflowWebhook(
+      authedReq(`http://localhost/api/workflows/${wfId}/webhook`, "POST", proCookie, {
+        rotate: true,
+      }),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    expect(whRes.status).toBe(200);
+    const whJson = (await whRes.json()) as {
+      webhook: { pathToken: string };
+      plainHmacSecret: string;
+    };
+
+    const draftHookRes = await postPublicWebhook(
+      new Request(`http://localhost/api/webhooks/workflows/${whJson.webhook.pathToken}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "Draft call" }),
+      }),
+      { params: Promise.resolve({ pathToken: whJson.webhook.pathToken }) }
+    );
+    expect(draftHookRes.status).toBe(409);
+
+    // Publish workflow -> trigger Test Run & Webhook with valid/invalid HMAC
+    const patchRes = await patchWorkflowById(
+      authedReq(`http://localhost/api/workflows/${wfId}`, "PATCH", proCookie, {
+        status: "published",
+      }),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    expect(patchRes.status).toBe(200);
+
+    const payload = JSON.stringify({ message: "Urgent payment ticket" });
+    const badSigRes = await postPublicWebhook(
+      new Request(`http://localhost/api/webhooks/workflows/${whJson.webhook.pathToken}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-roleloop-signature": "sha256=deadbeef",
+        },
+        body: payload,
+      }),
+      { params: Promise.resolve({ pathToken: whJson.webhook.pathToken }) }
+    );
+    expect(badSigRes.status).toBe(401);
+
+    const validSig = crypto
+      .createHmac("sha256", whJson.plainHmacSecret)
+      .update(payload)
+      .digest("hex");
+    const okHookRes = await postPublicWebhook(
+      new Request(`http://localhost/api/webhooks/workflows/${whJson.webhook.pathToken}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-roleloop-signature": `sha256=${validSig}`,
+        },
+        body: payload,
+      }),
+      { params: Promise.resolve({ pathToken: whJson.webhook.pathToken }) }
+    );
+    expect(okHookRes.status).toBe(200);
+
+    // Manual Test Run & check Run History
+    const runRes = await postWorkflowRun(
+      authedReq(`http://localhost/api/workflows/${wfId}/run`, "POST", proCookie, {
+        triggerPayload: { message: "Normal inquiry" },
+      }),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    expect(runRes.status).toBe(200);
+
+    const historyRes = await getWorkflowRuns(
+      authedReq(`http://localhost/api/workflows/${wfId}/run`, "GET", proCookie),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    const historyJson = (await historyRes.json()) as { runs: Array<unknown> };
+    expect(historyJson.runs.length).toBeGreaterThanOrEqual(2);
+
+    // Another Pro user cannot access first Pro user's workflow
+    const otherReg = registerStudent({
+      name: "Other Pro",
+      email: "pro2-wf@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const otherPro = activateStudentProSubscription({
+      userId: otherReg.user.id,
+      razorpayOrderId: "order_wf_e2e_2",
+      razorpayPaymentId: "pay_wf_e2e_2",
+      durationDays: 30,
+    });
+    const otherCookie = `roleloop_session=${signSessionToken({
+      id: otherPro.id,
+      type: "student",
+      planState: "pro",
+      planExpiresMs: Date.now() + 30 * 86_400_000,
+    })}`;
+    const crossTenantGet = await getWorkflowById(
+      authedReq(`http://localhost/api/workflows/${wfId}`, "GET", otherCookie),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    expect(crossTenantGet.status).toBe(404);
+
+    // Cleanup credential & delete workflow
+    const credDelRes = await deleteCredential(
+      authedReq(
+        `http://localhost/api/workflows/credentials?id=${credListJson.credentials[0].id}`,
+        "DELETE",
+        proCookie
+      )
+    );
+    expect(credDelRes.status).toBe(200);
+
+    const wfDelRes = await deleteWorkflowById(
+      authedReq(`http://localhost/api/workflows/${wfId}`, "DELETE", proCookie),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    expect(wfDelRes.status).toBe(200);
+  });
+});

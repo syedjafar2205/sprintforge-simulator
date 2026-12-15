@@ -134,7 +134,7 @@ function getPool(): Pool | null {
   return globalForPg.__roleloopPgPool;
 }
 
-const SCHEMA_MIGRATION_VERSION = "v4_payments_and_ratelimit";
+const SCHEMA_MIGRATION_VERSION = "v5_workflows_builder";
 
 async function ensureTables(pool: Pool): Promise<void> {
   if (!globalForPg.__roleloopPgInit) {
@@ -269,6 +269,69 @@ async function ensureTables(pool: Pool): Promise<void> {
           count INT NOT NULL,
           reset_at TIMESTAMPTZ NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS sf_wf_workflows (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'draft',
+          active_version_id TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_wf_versions (
+          id TEXT PRIMARY KEY,
+          workflow_id TEXT NOT NULL,
+          tenant_id TEXT NOT NULL,
+          version_num INT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_wf_runs (
+          id TEXT PRIMARY KEY,
+          workflow_id TEXT NOT NULL,
+          version_id TEXT NOT NULL,
+          tenant_id TEXT NOT NULL,
+          trigger_type TEXT NOT NULL,
+          status TEXT NOT NULL,
+          data JSONB NOT NULL,
+          started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          finished_at TIMESTAMPTZ
+        );
+        CREATE TABLE IF NOT EXISTS sf_wf_step_logs (
+          id TEXT PRIMARY KEY,
+          run_id TEXT NOT NULL,
+          tenant_id TEXT NOT NULL,
+          node_id TEXT NOT NULL,
+          status TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_wf_credentials (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          provider TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_wf_webhooks (
+          id TEXT PRIMARY KEY,
+          workflow_id TEXT NOT NULL,
+          tenant_id TEXT NOT NULL,
+          path_token TEXT NOT NULL UNIQUE,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_workflows_tenant ON sf_wf_workflows(tenant_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_versions_wf ON sf_wf_versions(workflow_id, tenant_id, version_num DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_runs_wf ON sf_wf_runs(workflow_id, tenant_id, started_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_steps_run ON sf_wf_step_logs(run_id, tenant_id, created_at ASC);
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_creds_tenant ON sf_wf_credentials(tenant_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_webhooks_token ON sf_wf_webhooks(path_token, tenant_id);
         ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS github_username TEXT;
         ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS institution_id TEXT;
         ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS college_name TEXT;
@@ -2241,4 +2304,11 @@ export async function deleteInstitutionFromPostgres(
   } catch (err) {
     console.warn("deleteInstitutionFromPostgres skipped:", err);
   }
+}
+
+export async function getWorkflowPgPool(): Promise<Pool | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  await ensureTables(pool);
+  return pool;
 }

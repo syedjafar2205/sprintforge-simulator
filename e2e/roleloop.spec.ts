@@ -650,6 +650,14 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.goto("/templates");
   await page.waitForURL(/\/workspace/);
 
+  // Pro user opens AI Workflows & Agents builder (/workflows) -> runs starter Mastra + React Flow workflow
+  await page.locator("aside").first().getByRole("link", { name: /^AI Workflows/i }).click();
+  await page.waitForURL(/\/workflows/);
+  await expect(page.getByRole("region", { name: /Workflow Visual Canvas/i })).toBeVisible();
+  await expect(page.locator("body")).toContainText("Mastra Triage Agent");
+  await page.getByRole("button", { name: /Test Run/i }).click();
+  await expect(page.locator("body")).toContainText(/Run succeeded/i, { timeout: 20_000 });
+
   // Responsive overflow check across Tablet (768px), Mobile Portrait (360x800), and Mobile Landscape (844x390)
   for (const vp of [
     { width: 768, height: 1024 },
@@ -657,7 +665,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/interviews", "/ai-academy", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier", "/pricing", "/portfolio/priya_strict", "/help"]) {
+    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/interviews", "/ai-academy", "/workflows", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier", "/pricing", "/portfolio/priya_strict", "/help"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
       const layoutAudit = await page.evaluate(() => {

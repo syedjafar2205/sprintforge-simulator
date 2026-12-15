@@ -1,0 +1,296 @@
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createOpenAI } from "@ai-sdk/openai";
+import { Agent } from "@mastra/core/agent";
+import { createTool } from "@mastra/core/tools";
+
+type AgentModelConfig = ConstructorParameters<typeof Agent>[0]["model"];
+import { z } from "zod";
+import { resolveDecryptedSecretForTenant } from "../../repositories/workflow-store";
+import { assertSafePublicTargetUrl, safeJsonParse } from "./expressions";
+import type { WorkflowNodeConfig, WorkflowTokenUsage } from "./types";
+
+const TENANT_MEMORY_MAX_TURNS = 10;
+const gMem = globalThis as unknown as {
+  __roleloopAgentMemory?: Map<string, Array<{ role: "user" | "assistant"; content: string }>>;
+};
+
+function getAgentMemoryStore(): Map<
+  string,
+  Array<{ role: "user" | "assistant"; content: string }>
+> {
+  if (!gMem.__roleloopAgentMemory) {
+    gMem.__roleloopAgentMemory = new Map();
+  }
+  return gMem.__roleloopAgentMemory;
+}
+
+export interface AgentRunResult {
+  text: string;
+  object?: Record<string, unknown> | null;
+  toolCalls: Array<{ toolName: string; args: unknown; result?: unknown }>;
+  tokenUsage: WorkflowTokenUsage;
+  provider: string;
+  model: string;
+  mode: "live" | "dry_run_no_key";
+}
+
+function estimateUsdCost(provider: string, totalTokens: number): number {
+  const ratePer1k =
+    provider === "anthropic" ? 0.003 : provider === "openai" ? 0.0015 : provider === "google" ? 0.0004 : 0;
+  return Number(((totalTokens / 1000) * ratePer1k).toFixed(6));
+}
+
+function buildMastraToolsForAgent(
+  tenantId: string,
+  enabledTools: Array<"http_request" | "roleloop_action">,
+  internalActionSink: Array<{ action: string; detail: string; ts: string }>
+) {
+  const tools: Record<string, ReturnType<typeof createTool>> = {};
+
+  if (enabledTools.includes("http_request")) {
+    tools.http_request = createTool({
+      id: "http_request",
+      description:
+        "Fetch JSON or text from a public HTTPS API URL (SSRF-guarded, no private/local IPs).",
+      inputSchema: z.object({
+        url: z.string().describe("Public https:// URL"),
+        method: z.enum(["GET", "POST"]).optional().default("GET"),
+        bodyJson: z.string().optional().describe("Optional JSON request body string"),
+      }),
+      execute: async (input) => {
+        const safeUrl = assertSafePublicTargetUrl(input.url);
+        const res = await fetch(safeUrl.toString(), {
+          method: input.method ?? "GET",
+          headers: { "Content-Type": "application/json" },
+          body: input.method === "POST" && input.bodyJson ? input.bodyJson : undefined,
+          signal: AbortSignal.timeout(8000),
+        });
+        const text = await res.text();
+        return {
+          status: res.status,
+          ok: res.ok,
+          body: text.slice(0, 4000),
+        };
+      },
+    });
+  }
+
+  if (enabledTools.includes("roleloop_action")) {
+    tools.roleloop_action = createTool({
+      id: "roleloop_action",
+      description:
+        "Record a scoped workflow note, escalation alert, or audit entry inside this tenant workspace.",
+      inputSchema: z.object({
+        actionType: z.enum(["save_note", "log_audit", "escalate"]).default("save_note"),
+        summary: z.string().min(3).max(500),
+      }),
+      execute: async (input) => {
+        const entry = {
+          action: `${tenantId}:${input.actionType}`,
+          detail: input.summary,
+          ts: new Date().toISOString(),
+        };
+        internalActionSink.push(entry);
+        return { recorded: true, ...entry };
+      },
+    });
+  }
+
+  return tools;
+}
+
+function extractJsonObject(text: string): Record<string, unknown> | null {
+  const direct = safeJsonParse<Record<string, unknown> | null>(text, null);
+  if (direct && typeof direct === "object") return direct;
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenced?.[1]) {
+    const parsed = safeJsonParse<Record<string, unknown> | null>(fenced[1], null);
+    if (parsed && typeof parsed === "object") return parsed;
+  }
+  const braceStart = text.indexOf("{");
+  const braceEnd = text.lastIndexOf("}");
+  if (braceStart >= 0 && braceEnd > braceStart) {
+    return safeJsonParse<Record<string, unknown> | null>(
+      text.slice(braceStart, braceEnd + 1),
+      null
+    );
+  }
+  return null;
+}
+
+export async function runMastraWorkflowAgent(params: {
+  tenantId: string;
+  workflowId: string;
+  nodeId: string;
+  config: WorkflowNodeConfig;
+  resolvedSystemPrompt: string;
+  resolvedUserPrompt: string;
+}): Promise<AgentRunResult> {
+  const { tenantId, workflowId, nodeId, config, resolvedSystemPrompt, resolvedUserPrompt } = params;
+  const provider = config.provider ?? "google";
+  const modelId =
+    config.model?.trim() ||
+    (provider === "openai"
+      ? "gpt-4o-mini"
+      : provider === "anthropic"
+        ? "claude-3-5-haiku-latest"
+        : provider === "ollama"
+          ? "llama3.2"
+          : "gemini-2.5-flash");
+
+  let apiKey = "";
+  let customBaseUrl = config.baseUrl?.trim() || "";
+
+  if (config.credentialId) {
+    const cred = await resolveDecryptedSecretForTenant(tenantId, config.credentialId);
+    if (!cred) {
+      throw new Error(
+        `Credential "${config.credentialId}" was not found in this tenant workspace.`
+      );
+    }
+    apiKey = cred.secret;
+    if (cred.baseUrl) customBaseUrl = cred.baseUrl;
+  } else {
+    if (provider === "google") apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || "";
+    if (provider === "openai") apiKey = process.env.OPENAI_API_KEY?.trim() || "";
+    if (provider === "anthropic") apiKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
+    if (provider === "ollama") apiKey = "ollama";
+  }
+
+  // Strictly scoped tenant + workflow memory window
+  const memKey = `${tenantId}::${workflowId}::${config.memoryKey || nodeId}`;
+  const memStore = getAgentMemoryStore();
+  const history = config.memoryEnabled ? [...(memStore.get(memKey) ?? [])] : [];
+
+  const structuredInstructions = config.structuredJson
+    ? `\n\nRespond STRICTLY with valid JSON matching this schema shape: ${config.jsonSchemaHint || '{"priority":"high|normal","summary":"string","reply":"string"}'}`
+    : "";
+
+  const fullInstructions = `${resolvedSystemPrompt || "You are a helpful RoleLoop workflow AI agent."}${structuredInstructions}`;
+
+  // Built-in ₹0 test fallback when no API key has been configured yet (e.g. instant free sandbox preview)
+  if (!apiKey) {
+    const isUrgent = /urgent|friday|120|high|fail|critical|down|error|pro/i.test(resolvedUserPrompt);
+    const priorityVal = isUrgent ? "high" : "normal";
+    const summaryText = `Analyzed workflow input (${resolvedUserPrompt.slice(0, 90)}${resolvedUserPrompt.length > 90 ? "..." : ""}). Priority=${priorityVal}. (Connect your ${provider} API key in Credentials Vault for live LLM inference.)`;
+    const structuredObj = config.structuredJson
+      ? {
+          priority: priorityVal,
+          summary: summaryText,
+          reply: isUrgent
+            ? "Escalating high-priority request for immediate follow-up."
+            : "Logged request for standard processing.",
+        }
+      : null;
+
+    if (config.memoryEnabled) {
+      history.push({ role: "user", content: resolvedUserPrompt });
+      history.push({ role: "assistant", content: summaryText });
+      memStore.set(memKey, history.slice(-TENANT_MEMORY_MAX_TURNS));
+    }
+
+    return {
+      text: structuredObj ? JSON.stringify(structuredObj) : summaryText,
+      object: structuredObj,
+      toolCalls: [],
+      tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
+      provider,
+      model: modelId,
+      mode: "dry_run_no_key",
+    };
+  }
+
+  let languageModel: AgentModelConfig;
+  if (provider === "openai") {
+    const openaiProvider = createOpenAI({
+      apiKey,
+      ...(customBaseUrl ? { baseURL: customBaseUrl } : {}),
+    });
+    languageModel = openaiProvider(modelId) as unknown as AgentModelConfig;
+  } else if (provider === "anthropic") {
+    const anthropicProvider = createAnthropic({ apiKey });
+    languageModel = anthropicProvider(modelId) as unknown as AgentModelConfig;
+  } else if (provider === "ollama") {
+    const ollamaUrl = customBaseUrl || "http://127.0.0.1:11434/v1";
+    assertSafePublicTargetUrl(ollamaUrl);
+    const compat = createOpenAI({ apiKey: apiKey || "ollama", baseURL: ollamaUrl });
+    languageModel = compat(modelId) as unknown as AgentModelConfig;
+  } else {
+    const googleProvider = createGoogleGenerativeAI({ apiKey });
+    languageModel = googleProvider(modelId) as unknown as AgentModelConfig;
+  }
+
+  const internalActionSink: Array<{ action: string; detail: string; ts: string }> = [];
+  const tools = buildMastraToolsForAgent(
+    tenantId,
+    config.enabledTools ?? ["roleloop_action"],
+    internalActionSink
+  );
+
+  const agent = new Agent({
+    id: `wf-agent-${tenantId}-${nodeId}`.slice(0, 64),
+    name: `Workflow Agent ${nodeId}`,
+    instructions: fullInstructions,
+    model: languageModel,
+    tools,
+  });
+
+  const messages: Array<
+    { role: "user"; content: string } | { role: "assistant"; content: string }
+  > = [
+    ...history.map((m) =>
+      m.role === "assistant"
+        ? { role: "assistant" as const, content: m.content }
+        : { role: "user" as const, content: m.content }
+    ),
+    { role: "user" as const, content: resolvedUserPrompt },
+  ];
+
+  const temperature =
+    typeof config.temperature === "number"
+      ? Math.max(0, Math.min(1, config.temperature))
+      : 0.3;
+
+  const result = await agent.generate(messages, {
+    maxSteps: 3,
+    modelSettings: { temperature },
+  });
+
+  const text = result.text ?? "";
+  const parsedObj = config.structuredJson ? extractJsonObject(text) : null;
+  const usageRaw = result.usage as
+    | { inputTokens?: number; outputTokens?: number; totalTokens?: number }
+    | undefined;
+  const promptTokens = Number(usageRaw?.inputTokens ?? 0);
+  const completionTokens = Number(usageRaw?.outputTokens ?? 0);
+  const totalTokens = Number(usageRaw?.totalTokens ?? promptTokens + completionTokens);
+
+  if (config.memoryEnabled) {
+    history.push({ role: "user", content: resolvedUserPrompt });
+    history.push({ role: "assistant", content: text });
+    memStore.set(memKey, history.slice(-TENANT_MEMORY_MAX_TURNS));
+  }
+
+  const toolCalls = Array.isArray(result.toolCalls)
+    ? result.toolCalls.map((tc) => ({
+        toolName: String((tc as { payload?: { toolName?: string } }).payload?.toolName ?? "tool"),
+        args: (tc as { payload?: { args?: unknown } }).payload?.args ?? {},
+      }))
+    : [];
+
+  return {
+    text,
+    object: parsedObj,
+    toolCalls,
+    tokenUsage: {
+      promptTokens,
+      completionTokens,
+      totalTokens,
+      estimatedCostUsd: estimateUsdCost(provider, totalTokens),
+    },
+    provider,
+    model: modelId,
+    mode: "live",
+  };
+}

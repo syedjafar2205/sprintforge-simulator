@@ -1,0 +1,108 @@
+import crypto from "crypto";
+import { NextResponse } from "next/server";
+import { ServerlessWorkflowQueueAdapter } from "../../../../../domain/workflows/engine";
+import { checkDistributedRateLimit } from "../../../../../repositories/auth-state";
+import {
+  getWorkflowWithActiveVersion,
+  lookupWebhookByPathToken,
+} from "../../../../../repositories/workflow-store";
+
+async function handleIncomingWebhook(
+  request: Request,
+  pathToken: string,
+  method: "GET" | "POST"
+) {
+  const lookup = await lookupWebhookByPathToken(pathToken);
+  if (!lookup) {
+    return NextResponse.json({ error: "Webhook not found or inactive." }, { status: 404 });
+  }
+
+  const { stored, hmacSecret } = lookup;
+  const allowed = await checkDistributedRateLimit(
+    `wf-webhook:${stored.tenantId}:${stored.id}`,
+    60,
+    60_000
+  );
+  if (!allowed) {
+    return NextResponse.json({ error: "Webhook rate limit exceeded." }, { status: 429 });
+  }
+
+  const loaded = await getWorkflowWithActiveVersion(stored.tenantId, stored.workflowId);
+  if (!loaded || loaded.workflow.status !== "published") {
+    return NextResponse.json(
+      { error: "Target workflow must be Published before accepting live webhook traffic." },
+      { status: 409 }
+    );
+  }
+
+  const rawText = method === "POST" ? await request.text() : "";
+  if (rawText.length > 262_144) {
+    return NextResponse.json({ error: "Webhook payload exceeds 256 KB limit." }, { status: 413 });
+  }
+
+  // Optional HMAC verification if caller provides X-RoleLoop-Signature (sha256=...)
+  const sigHeader = request.headers.get("x-roleloop-signature")?.trim();
+  if (sigHeader && hmacSecret) {
+    const expected = crypto
+      .createHmac("sha256", hmacSecret)
+      .update(rawText)
+      .digest("hex");
+    const provided = sigHeader.replace(/^sha256=/i, "");
+    const a = Buffer.from(expected, "utf8");
+    const b = Buffer.from(provided, "utf8");
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return NextResponse.json({ error: "Invalid webhook HMAC signature." }, { status: 401 });
+    }
+  }
+
+  let bodyObj: unknown = {};
+  if (rawText.trim()) {
+    try {
+      bodyObj = JSON.parse(rawText);
+    } catch {
+      bodyObj = { raw: rawText };
+    }
+  }
+
+  const url = new URL(request.url);
+  const queryObj = Object.fromEntries(url.searchParams.entries());
+  const result = await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
+    tenantId: stored.tenantId,
+    workflowId: stored.workflowId,
+    version: loaded.version,
+    triggerType: "webhook",
+    triggerPayload: {
+      method,
+      query: queryObj,
+      body: bodyObj,
+      message:
+        typeof (bodyObj as { message?: unknown })?.message === "string"
+          ? (bodyObj as { message: string }).message
+          : JSON.stringify(bodyObj),
+    },
+  });
+
+  return NextResponse.json({
+    ok: result.run.status === "success",
+    runId: result.run.id,
+    status: result.run.status,
+    output: result.run.finalOutput,
+    totalTokens: result.run.totalTokens,
+  });
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ pathToken: string }> }
+) {
+  const { pathToken } = await context.params;
+  return handleIncomingWebhook(request, pathToken, "POST");
+}
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ pathToken: string }> }
+) {
+  const { pathToken } = await context.params;
+  return handleIncomingWebhook(request, pathToken, "GET");
+}

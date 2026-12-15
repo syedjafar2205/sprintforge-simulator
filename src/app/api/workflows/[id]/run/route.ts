@@ -32,7 +32,11 @@ export async function POST(
   const auth = await authorizeWorkflowTenant(request);
   if (!auth.ok) return auth.response;
 
-  const allowed = await checkDistributedRateLimit(`wf-run:${auth.tenantId}`, 30, 60_000);
+  const allowed = await checkDistributedRateLimit(
+    `wf-run:${auth.tenantId}:${auth.actorId}`,
+    30,
+    60_000
+  );
   if (!allowed) {
     return NextResponse.json({ error: "Execution rate limit exceeded." }, { status: 429 });
   }

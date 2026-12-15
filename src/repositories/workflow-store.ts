@@ -805,7 +805,8 @@ export async function listPublishedWorkflowsWithVersion(
 ): Promise<Array<{ workflow: WorkflowRecord; version: WorkflowVersionRecord }>> {
   const pool = await getWorkflowPgPool();
   if (pool) {
-    const wfRes = await pool.query<{
+    // Single JOIN eliminates N+1 roundtrips across large multi-tenant / campus deployments
+    const res = await pool.query<{
       id: string;
       tenant_id: string;
       created_by: string;
@@ -815,39 +816,38 @@ export async function listPublishedWorkflowsWithVersion(
       active_version_id: string;
       created_at: Date;
       updated_at: Date;
+      version_data: WorkflowVersionRecord;
     }>(
       filterTenantId
-        ? `SELECT id, tenant_id, created_by, name, description, status, active_version_id, created_at, updated_at
-           FROM sf_wf_workflows WHERE status = 'published' AND tenant_id = $1 ORDER BY updated_at DESC LIMIT 100`
-        : `SELECT id, tenant_id, created_by, name, description, status, active_version_id, created_at, updated_at
-           FROM sf_wf_workflows WHERE status = 'published' ORDER BY updated_at DESC LIMIT 150`,
+        ? `SELECT w.id, w.tenant_id, w.created_by, w.name, w.description, w.status, w.active_version_id, w.created_at, w.updated_at, v.data AS version_data
+           FROM sf_wf_workflows w
+           JOIN sf_wf_versions v ON v.id = w.active_version_id AND v.tenant_id = w.tenant_id
+           WHERE w.status = 'published' AND w.tenant_id = $1
+           ORDER BY w.updated_at DESC
+           LIMIT 250`
+        : `SELECT w.id, w.tenant_id, w.created_by, w.name, w.description, w.status, w.active_version_id, w.created_at, w.updated_at, v.data AS version_data
+           FROM sf_wf_workflows w
+           JOIN sf_wf_versions v ON v.id = w.active_version_id AND v.tenant_id = w.tenant_id
+           WHERE w.status = 'published'
+           ORDER BY w.updated_at DESC
+           LIMIT 500`,
       filterTenantId ? [filterTenantId] : []
     );
-    const out: Array<{ workflow: WorkflowRecord; version: WorkflowVersionRecord }> = [];
-    for (const r of wfRes.rows) {
-      const verRes = await pool.query<{ data: WorkflowVersionRecord }>(
-        `SELECT data FROM sf_wf_versions WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
-        [r.active_version_id, r.tenant_id]
-      );
-      if (verRes.rows[0]?.data) {
-        out.push({
-          workflow: {
-            id: r.id,
-            tenantId: r.tenant_id,
-            createdBy: r.created_by,
-            name: r.name,
-            description: r.description,
-            status: "published",
-            activeVersionId: r.active_version_id,
-            tags: verRes.rows[0].data.settings?.tags ?? [],
-            createdAt: r.created_at.toISOString(),
-            updatedAt: r.updated_at.toISOString(),
-          },
-          version: verRes.rows[0].data,
-        });
-      }
-    }
-    return out;
+    return res.rows.map((r) => ({
+      workflow: {
+        id: r.id,
+        tenantId: r.tenant_id,
+        createdBy: r.created_by,
+        name: r.name,
+        description: r.description,
+        status: "published",
+        activeVersionId: r.active_version_id,
+        tags: r.version_data.settings?.tags ?? [],
+        createdAt: r.created_at.toISOString(),
+        updatedAt: r.updated_at.toISOString(),
+      },
+      version: r.version_data,
+    }));
   }
 
   const s = loadLocalStore();

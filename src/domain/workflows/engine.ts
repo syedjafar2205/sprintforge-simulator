@@ -702,81 +702,95 @@ export const ServerlessWorkflowQueueAdapter: WorkflowQueueAdapter = {
   },
 };
 
-/** Dispatches matching Published tenant workflows listening for RoleLoop internal events. */
+/** Dispatches matching Published tenant workflows listening for RoleLoop internal events in parallel batches. */
 export async function dispatchRoleLoopWorkflowEvent(
   tenantId: string,
   eventName: "task_submitted" | "qualifier_completed" | "project_shipped",
   payload: Record<string, unknown>
 ): Promise<number> {
   const published = await listPublishedWorkflowsWithVersion(tenantId);
-  let triggered = 0;
-
-  for (const item of published) {
-    const evtNode = item.version.nodes.find(
+  const matching = published.filter((item) =>
+    item.version.nodes.some(
       (n) =>
         n.kind === "trigger_event" &&
         !n.disabled &&
         (n.config.eventName ?? "task_submitted") === eventName
+    )
+  );
+  if (matching.length === 0) return 0;
+
+  let triggered = 0;
+  for (let i = 0; i < matching.length; i += 10) {
+    const batch = matching.slice(i, i + 10);
+    const settled = await Promise.allSettled(
+      batch.map((item) =>
+        ServerlessWorkflowQueueAdapter.enqueueAndExecute({
+          tenantId,
+          workflowId: item.workflow.id,
+          version: item.version,
+          triggerType: `event:${eventName}`,
+          triggerPayload: { event: eventName, ...payload },
+        })
+      )
     );
-    if (!evtNode) continue;
-    await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
-      tenantId,
-      workflowId: item.workflow.id,
-      version: item.version,
-      triggerType: `event:${eventName}`,
-      triggerPayload: { event: eventName, ...payload },
-    });
-    triggered += 1;
+    triggered += settled.filter((r) => r.status === "fulfilled").length;
   }
   return triggered;
 }
 
-/** Evaluates Published workflows containing active Schedule (Cron) triggers within the current 5-minute window. */
+/** Evaluates Published workflows containing active Schedule (Cron) triggers in bounded parallel batches. */
 export async function runDueCronWorkflows(now = new Date()): Promise<{
   checked: number;
   executed: number;
 }> {
   const published = await listPublishedWorkflowsWithVersion();
-  let checked = 0;
+  const candidates = published
+    .map((item) => ({
+      item,
+      cronNode: item.version.nodes.find((n) => n.kind === "trigger_cron" && !n.disabled),
+    }))
+    .filter((entry): entry is { item: (typeof published)[number]; cronNode: WorkflowGraphNode } =>
+      Boolean(entry.cronNode)
+    );
+
+  const checked = candidates.length;
   let executed = 0;
 
-  for (const item of published) {
-    const cronNode = item.version.nodes.find((n) => n.kind === "trigger_cron" && !n.disabled);
-    if (!cronNode) continue;
-    checked += 1;
+  for (let i = 0; i < candidates.length; i += 10) {
+    const batch = candidates.slice(i, i + 10);
+    const settled = await Promise.allSettled(
+      batch.map(async ({ item, cronNode }) => {
+        const expr = (cronNode.config.cronExpression || "0 9 * * 1-5").trim();
+        const parser = CronExpressionParser.parse(expr, { currentDate: now });
+        const prevRun = parser.prev().toDate();
+        const nextRun = CronExpressionParser.parse(expr, { currentDate: now }).next().toDate();
+        const diffMs = now.getTime() - prevRun.getTime();
+        if (diffMs < 0 || diffMs > 5 * 60_000) return false;
 
-    try {
-      const expr = (cronNode.config.cronExpression || "0 9 * * 1-5").trim();
-      const parser = CronExpressionParser.parse(expr, { currentDate: now });
-      const prevRun = parser.prev().toDate();
-      const nextRun = CronExpressionParser.parse(expr, { currentDate: now }).next().toDate();
-      const diffMs = now.getTime() - prevRun.getTime();
-      if (diffMs < 0 || diffMs > 5 * 60_000) continue;
-
-      const slotKey = prevRun.toISOString().slice(0, 16);
-      const claimed = await claimCronExecutionSlot(
-        item.workflow.tenantId,
-        item.workflow.id,
-        slotKey,
-        nextRun.toISOString()
-      );
-      if (!claimed) continue;
-
-      await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
-        tenantId: item.workflow.tenantId,
-        workflowId: item.workflow.id,
-        version: item.version,
-        triggerType: `cron:${slotKey}`,
-        triggerPayload: {
-          scheduledRun: true,
+        const slotKey = prevRun.toISOString().slice(0, 16);
+        const claimed = await claimCronExecutionSlot(
+          item.workflow.tenantId,
+          item.workflow.id,
           slotKey,
-          cron: expr,
-        },
-      });
-      executed += 1;
-    } catch {
-      // Skip malformed cron without blocking remaining tenants
-    }
+          nextRun.toISOString()
+        );
+        if (!claimed) return false;
+
+        await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
+          tenantId: item.workflow.tenantId,
+          workflowId: item.workflow.id,
+          version: item.version,
+          triggerType: `cron:${slotKey}`,
+          triggerPayload: {
+            scheduledRun: true,
+            slotKey,
+            cron: expr,
+          },
+        });
+        return true;
+      })
+    );
+    executed += settled.filter((r) => r.status === "fulfilled" && r.value === true).length;
   }
 
   return { checked, executed };

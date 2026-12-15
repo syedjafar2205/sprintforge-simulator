@@ -17,7 +17,11 @@ export async function POST(
   const auth = await authorizeWorkflowTenant(request);
   if (!auth.ok) return auth.response;
 
-  const allowed = await checkDistributedRateLimit(`wf-eval:${auth.tenantId}`, 15, 60_000);
+  const allowed = await checkDistributedRateLimit(
+    `wf-eval:${auth.tenantId}:${auth.actorId}`,
+    15,
+    60_000
+  );
   if (!allowed) {
     return NextResponse.json({ error: "Evaluation rate limit exceeded." }, { status: 429 });
   }

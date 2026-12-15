@@ -55,7 +55,11 @@ export async function POST(request: Request) {
   const auth = await authorizeWorkflowTenant(request);
   if (!auth.ok) return auth.response;
 
-  const allowed = await checkDistributedRateLimit(`wf-create:${auth.tenantId}`, 40, 60_000);
+  const allowed = await checkDistributedRateLimit(
+    `wf-create:${auth.tenantId}:${auth.actorId}`,
+    40,
+    60_000
+  );
   if (!allowed) {
     return NextResponse.json({ error: "Too many requests. Wait a minute." }, { status: 429 });
   }

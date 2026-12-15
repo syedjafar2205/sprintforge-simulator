@@ -15,6 +15,7 @@ import {
 } from "../../src/app/api/workflows/credentials/route";
 import { POST as postWorkflowEval } from "../../src/app/api/workflows/[id]/eval/route";
 import { POST as postPublicWebhook } from "../../src/app/api/webhooks/workflows/[pathToken]/route";
+import { checkDistributedRateLimit } from "../../src/repositories/auth-state";
 import { signSessionToken } from "../../src/domain/security";
 import { executeSandboxedTransformCode } from "../../src/domain/workflows/code-sandbox";
 import {
@@ -720,5 +721,12 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     const evalPostJson = (await evalPost.json()) as { passedCount: number; total: number };
     expect(evalPostJson.passedCount).toBe(1);
     expect(evalPostJson.total).toBe(1);
+
+    // 7. Per-actor rate limiting inside a shared Org tenant ensures 30 runs by student A do not block student B
+    for (let i = 0; i < 30; i += 1) {
+      expect(await checkDistributedRateLimit("wf-run:org:campus-3k:stu-a", 30, 60_000)).toBe(true);
+    }
+    expect(await checkDistributedRateLimit("wf-run:org:campus-3k:stu-a", 30, 60_000)).toBe(false);
+    expect(await checkDistributedRateLimit("wf-run:org:campus-3k:stu-b", 30, 60_000)).toBe(true);
   });
 });

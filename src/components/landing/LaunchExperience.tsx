@@ -150,6 +150,10 @@ export function LaunchExperience({
   const [heroControlsVisible, setHeroControlsVisible] = useState(false);
   const [heroVideoPlaying, setHeroVideoPlaying] = useState(true);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
+  const heroUserPausedRef = useRef(false);
+  const heroPausedByModalRef = useRef(false);
+  const demoVideoOpenRef = useRef(demoVideoOpen);
+  demoVideoOpenRef.current = demoVideoOpen;
   const demoDialogRef = useRef<HTMLDivElement>(null);
   const demoCloseBtnRef = useRef<HTMLButtonElement>(null);
   useDialogFocusTrap(demoVideoOpen, demoDialogRef, demoCloseBtnRef, () =>
@@ -171,12 +175,47 @@ export function LaunchExperience({
         setHeroVideoPlaying(false);
       });
     }
+
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry || !heroVideoRef.current) return;
+        if (!entry.isIntersecting) {
+          if (!heroVideoRef.current.paused) {
+            heroVideoRef.current.pause();
+          }
+        } else if (!heroUserPausedRef.current && !demoVideoOpenRef.current) {
+          const p = heroVideoRef.current.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+      },
+      { threshold: 0.1 }
+    );
+    io.observe(vid);
+    return () => io.disconnect();
   }, []);
+
+  useEffect(() => {
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    if (demoVideoOpen) {
+      if (!vid.paused) {
+        heroPausedByModalRef.current = true;
+        vid.pause();
+      }
+    } else if (heroPausedByModalRef.current && !heroUserPausedRef.current) {
+      heroPausedByModalRef.current = false;
+      const p = vid.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+  }, [demoVideoOpen]);
 
   function handleHeroVideoClick() {
     setHeroControlsVisible(true);
     const vid = heroVideoRef.current;
     if (vid && vid.paused) {
+      heroUserPausedRef.current = false;
       const p = vid.play();
       if (p && typeof p.catch === "function") {
         p.catch(() => {});
@@ -191,12 +230,14 @@ export function LaunchExperience({
     const vid = heroVideoRef.current;
     if (!vid) return;
     if (vid.paused) {
+      heroUserPausedRef.current = false;
       const p = vid.play();
       if (p && typeof p.catch === "function") {
         p.catch(() => {});
       }
       setHeroVideoPlaying(true);
     } else {
+      heroUserPausedRef.current = true;
       vid.pause();
       setHeroVideoPlaying(false);
     }
@@ -207,6 +248,7 @@ export function LaunchExperience({
     setHeroControlsVisible(true);
     const vid = heroVideoRef.current;
     if (!vid) return;
+    heroUserPausedRef.current = false;
     vid.currentTime = 0;
     const p = vid.play();
     if (p && typeof p.catch === "function") {
@@ -737,6 +779,7 @@ export function LaunchExperience({
                       playsInline
                       preload="auto"
                       disablePictureInPicture
+                      disableRemotePlayback
                       aria-label="Inside RoleLoop Live Walkthrough"
                       onPlay={() => setHeroVideoPlaying(true)}
                       onPause={() => setHeroVideoPlaying(false)}
@@ -777,7 +820,7 @@ export function LaunchExperience({
 
                   <div className="border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--ink-2)]">
                     <span className="leading-snug">
-                      Visual Hub · AI &amp; Agentic AI · Coding Arena · Real-Time Projects · My Team · My Portfolio
+                      Visual Hub · 171 AI Lessons · AI Workflows · Agent Guide · Coding Arena · Work Tools · ATS Portfolio
                     </span>
                     <button
                       type="button"
@@ -1633,7 +1676,7 @@ export function LaunchExperience({
                   Inside RoleLoop
                 </Mark>
                 <span className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">
-                  Visual Hub → AI &amp; Agentic AI → Real-Time Projects → My Team → My Work → Work Tools → My Portfolio
+                  Visual Hub → AI &amp; Agents → AI Workflows → Coding Arena → My Work → Portfolio
                 </span>
               </div>
               <button
@@ -1655,7 +1698,8 @@ export function LaunchExperience({
                 muted
                 loop
                 playsInline
-                preload="auto"
+                preload="metadata"
+                disableRemotePlayback
                 className="w-full h-full max-h-[68dvh] aspect-video object-contain block bg-[#0F1020]"
               />
             </div>

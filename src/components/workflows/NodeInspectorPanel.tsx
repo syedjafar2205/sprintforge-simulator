@@ -505,11 +505,24 @@ export function NodeInspectorPanel({
               </label>
               <select
                 value={cfg.provider ?? "flash_api"}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const nextProv = e.target.value as WorkflowNodeConfig["provider"];
+                  const curModel = (cfg.model ?? "").trim();
+                  const nextModel =
+                    !curModel || curModel.startsWith("roleloop-")
+                      ? nextProv === "chat_v1"
+                        ? "roleloop-chat"
+                        : nextProv === "messages_v1"
+                          ? "roleloop-reasoner"
+                          : nextProv === "local_v1"
+                            ? "roleloop-local"
+                            : "roleloop-flash"
+                      : curModel;
                   updateConfig({
-                    provider: e.target.value as WorkflowNodeConfig["provider"],
-                  })
-                }
+                    provider: nextProv,
+                    model: nextModel,
+                  });
+                }}
                 className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
               >
                 <option value="flash_api">Flash LLM Engine</option>
@@ -527,6 +540,11 @@ export function NodeInspectorPanel({
                 onChange={(e) => updateConfig({ model: e.target.value })}
                 className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px] text-[var(--ink)]"
               />
+              {cfg.provider === "chat_v1" && (
+                <p className="mt-1 text-[10px] text-[var(--ink-3)]">
+                  Leave <code>roleloop-chat</code> for auto-select, or enter <code>openai/gpt-oss-20b</code>.
+                </p>
+              )}
             </div>
           </div>
 

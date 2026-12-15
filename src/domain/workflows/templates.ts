@@ -115,7 +115,6 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
       memoryKey: "default-thread",
       structuredJson: true,
       jsonSchemaHint: '{"priority":"high|normal","summary":"string","reply":"string"}',
-      enabledTools: ["roleloop_action"],
     },
   },
   {
@@ -155,7 +154,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     label: "MCP Tool Server (Sub-Node)",
     description: "Connect an HTTPS MCP JSON-RPC tool server dynamically to an AI Agent",
     defaultConfig: {
-      mcpServerUrl: "https://api.roleloop.in/mcp",
+      mcpServerUrl: "https://www.roleloop.in/mcp",
     },
   },
 
@@ -245,7 +244,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     description: "SSRF-guarded GET/POST/PUT/DELETE with optional Vault Bearer/OAuth2 auth",
     defaultConfig: {
       httpMethod: "GET",
-      httpUrl: "https://api.roleloop.in/api/health",
+      httpUrl: "https://www.roleloop.in/api/health",
       httpHeadersJson: JSON.stringify({ "Content-Type": "application/json" }, null, 2),
       httpBodyJson: JSON.stringify(
         { email: "{{trigger.body.email}}", aiSummary: "{{agent_1.output.text}}" },
@@ -261,8 +260,8 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     description: "Universal connector presets (Team Chat, REST Table, CRM, Issue Tracker)",
     defaultConfig: {
       connectorPreset: "team_chat_webhook",
-      httpMethod: "POST",
-      httpUrl: "https://api.roleloop.in/api/health",
+      httpMethod: "GET",
+      httpUrl: "https://www.roleloop.in/api/health",
       httpHeadersJson: JSON.stringify({ "Content-Type": "application/json" }, null, 2),
       httpBodyJson: JSON.stringify(
         { channel: "alerts", text: "{{agent_1.output.text}}" },
@@ -582,7 +581,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         config: {
           connectorPreset: "team_chat_webhook",
           httpMethod: "GET",
-          httpUrl: "https://api.roleloop.in/api/health",
+          httpUrl: "https://www.roleloop.in/api/health",
         },
       },
     ],
@@ -678,7 +677,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         kind: "sub_mcp",
         label: "HTTPS MCP Server",
         position: { x: 410, y: 360 },
-        config: { mcpServerUrl: "https://api.roleloop.in/mcp" },
+        config: { mcpServerUrl: "https://www.roleloop.in/mcp" },
       },
       {
         id: "out_mcp",
@@ -748,7 +747,6 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
           memoryWindow: 12,
           structuredJson: true,
           jsonSchemaHint: '{"priority":"high|normal","summary":"string","reply":"string"}',
-          enabledTools: ["http_request"],
         },
       },
       {
@@ -774,14 +772,18 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
       },
       {
         id: "wa_reply",
-        kind: "action_http",
+        kind: "action_output",
         label: "Send WhatsApp Reply",
         position: { x: 990, y: 265 },
         config: {
-          httpMethod: "POST",
-          httpUrl: "https://api.roleloop.in/api/health",
-          httpBodyJson: JSON.stringify(
-            { to: "{{trigger.body.From}}", body: "{{wa_agent.output.object.reply}}" },
+          outputTemplateJson: JSON.stringify(
+            {
+              ok: true,
+              channel: "whatsapp",
+              to: "{{trigger.body.From}}",
+              priority: "{{wa_agent.output.object.priority}}",
+              reply: "{{wa_agent.output.object.reply}}",
+            },
             null,
             2
           ),
@@ -1098,7 +1100,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         config: {
           connectorPreset: "crm_lead_api",
           httpMethod: "GET",
-          httpUrl: "https://api.roleloop.in/api/health",
+          httpUrl: "https://www.roleloop.in/api/health",
         },
       },
       {
@@ -1462,7 +1464,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         config: {
           connectorPreset: "issue_tracker_rest",
           httpMethod: "GET",
-          httpUrl: "https://api.roleloop.in/api/health",
+          httpUrl: "https://www.roleloop.in/api/health",
         },
       },
       {
@@ -1584,7 +1586,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
           provider: "flash_api",
           model: "roleloop-flash",
           systemPrompt:
-            "Write 1 crisp LinkedIn post (no fluff, clear hook) and 1 concise X/Twitter post under 240 chars.",
+            "Write 1 crisp social launch post (no fluff, clear hook) and 1 concise microblog post under 240 chars.",
           userPrompt: "Product: {{trigger.body.name}}\nUpdate: {{trigger.message}}",
           structuredJson: true,
           jsonSchemaHint: '{"linkedinPost":"string","xPost":"string","reply":"string"}',

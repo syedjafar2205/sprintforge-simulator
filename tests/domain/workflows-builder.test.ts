@@ -878,5 +878,58 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     );
     expect(chatTurns).toHaveLength(2);
     expect(chatTurns[0]?.content).toContain("Hi from another user");
+
+    // Verify all 20 templates have zero legacy api.roleloop.in placeholders and WhatsApp template runs cleanly
+    const serializedTpls = JSON.stringify(WORKFLOW_STARTER_TEMPLATES);
+    expect(serializedTpls).not.toContain("api.roleloop.in");
+    const waTpl = WORKFLOW_STARTER_TEMPLATES.find((t) => t.id === "whatsapp-support-agent")!;
+    const waWf = await createWorkflowForTenant({
+      tenantId: "user:wa-e2e-1",
+      createdBy: "wa-e2e-1",
+      name: waTpl.name,
+      nodes: waTpl.nodes,
+      edges: waTpl.edges,
+    });
+    const waRun = await executeWorkflowGraph({
+      tenantId: "user:wa-e2e-1",
+      workflowId: waWf.workflow.id,
+      version: waWf.version,
+      triggerType: "manual",
+      triggerPayload: {
+        body: { From: "+919876543210", ProfileName: "Aarav", Body: "Where is my certificate?" },
+      },
+    });
+    expect(waRun.run.status).toBe("success");
+
+    // Verify legacy saved HTTP POST to api.roleloop.in/api/health also executes cleanly via built-in sink
+    const legacyHttpWf = await createWorkflowForTenant({
+      tenantId: "user:legacy-sink-1",
+      createdBy: "legacy-sink-1",
+      name: "Legacy Health Post Sink",
+      nodes: [
+        { id: "t1", kind: "trigger_manual", label: "Trigger", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "h1",
+          kind: "action_http",
+          label: "Legacy Reply",
+          position: { x: 250, y: 0 },
+          config: {
+            httpMethod: "POST",
+            httpUrl: "https://api.roleloop.in/api/health",
+            httpBodyJson: '{"to":"+919876543210","body":"Hello"}',
+          },
+        },
+      ],
+      edges: [{ id: "e1", source: "t1", target: "h1" }],
+    });
+    const legacyRun = await executeWorkflowGraph({
+      tenantId: "user:legacy-sink-1",
+      workflowId: legacyHttpWf.workflow.id,
+      version: legacyHttpWf.version,
+      triggerType: "manual",
+      triggerPayload: { ok: true },
+    });
+    expect(legacyRun.run.status).toBe("success");
+    expect((legacyRun.steps[1]?.output as { simulatedSink?: boolean })?.simulatedSink).toBe(true);
   });
 });

@@ -119,10 +119,17 @@ function mergeConnectedSubNodeConfig(
     if (!sub || sub.disabled) continue;
 
     if (sub.kind === "sub_model") {
-      if (sub.config.provider) merged.provider = sub.config.provider;
-      if (sub.config.model) merged.model = sub.config.model;
-      if (sub.config.credentialId) merged.credentialId = sub.config.credentialId;
-      if (typeof sub.config.temperature === "number") merged.temperature = sub.config.temperature;
+      const hasExplicitAgentModel =
+        Boolean(agentNode.config?.model?.trim()) &&
+        !agentNode.config!.model!.trim().startsWith("roleloop-");
+      if (sub.config.provider && !hasExplicitAgentModel) merged.provider = sub.config.provider;
+      if (sub.config.model && !hasExplicitAgentModel) merged.model = sub.config.model;
+      if (sub.config.credentialId && !agentNode.config?.credentialId) {
+        merged.credentialId = sub.config.credentialId;
+      }
+      if (typeof sub.config.temperature === "number" && agentNode.config?.temperature === undefined) {
+        merged.temperature = sub.config.temperature;
+      }
     } else if (sub.kind === "sub_memory") {
       merged.memoryEnabled = true;
       if (sub.config.memoryKey) merged.memoryKey = sub.config.memoryKey;
@@ -379,7 +386,32 @@ async function executeSingleNode(params: {
         method === "GET" || method === "DELETE"
           ? undefined
           : JSON.stringify(resolveTemplateValue(safeJsonParse(cfg.httpBodyJson, {}), context));
-      const res = await fetch(safeUrl.toString(), {
+
+      // Built-in RoleLoop sandbox echo for legacy template health/webhook sink placeholders
+      if (
+        (safeUrl.hostname === "api.roleloop.in" || safeUrl.hostname === "www.roleloop.in") &&
+        safeUrl.pathname === "/api/health" &&
+        method !== "GET"
+      ) {
+        return {
+          output: {
+            status: 200,
+            ok: true,
+            simulatedSink: true,
+            method,
+            preset: cfg.connectorPreset,
+            url: safeUrl.toString(),
+            body: bodyRaw ? safeJsonParse<unknown>(bodyRaw, {}) : null,
+          },
+        };
+      }
+
+      const fetchUrl =
+        safeUrl.hostname === "api.roleloop.in"
+          ? safeUrl.toString().replace("https://api.roleloop.in", "https://www.roleloop.in")
+          : safeUrl.toString();
+
+      const res = await fetch(fetchUrl, {
         method,
         headers,
         body: bodyRaw,

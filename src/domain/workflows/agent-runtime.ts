@@ -16,6 +16,7 @@ import { callMcpServerTool, listMcpServerTools } from "./mcp-client";
 import type { WorkflowNodeConfig, WorkflowTokenUsage } from "./types";
 
 type AgentModelConfig = ConstructorParameters<typeof Agent>[0]["model"];
+type AgentGenerateResult = Awaited<ReturnType<Agent["generate"]>>;
 
 const TENANT_MEMORY_MAX_TURNS = 10;
 
@@ -237,7 +238,7 @@ export async function runWorkflowAgent(params: {
   const history = config.memoryEnabled ? await loadAgentMemoryTurns(tenantId, memKey) : [];
 
   const structuredInstructions = config.structuredJson
-    ? `\n\nRespond STRICTLY with valid JSON matching this schema shape: ${config.jsonSchemaHint || '{"priority":"high|normal","summary":"string","reply":"string"}'}`
+    ? `\n\nRespond with ONE raw JSON object as plain text matching this schema shape (do NOT call any tool named "JSON" and do NOT wrap in markdown code fences): ${config.jsonSchemaHint || '{"priority":"high|normal","summary":"string","reply":"string"}'}`
     : "";
 
   const fullInstructions = `${resolvedSystemPrompt || "You are a helpful RoleLoop workflow AI agent."}${structuredInstructions}`;
@@ -310,20 +311,18 @@ export async function runWorkflowAgent(params: {
   }
 
   const internalActionSink: Array<{ action: string; detail: string; ts: string }> = [];
-  const tools = await buildAgentTools(
-    tenantId,
-    config.enabledTools ?? ["roleloop_action"],
-    mcpEndpoints,
-    internalActionSink
-  );
-
-  const agent = new Agent({
-    id: `wf-agent-${tenantId}-${nodeId}`.slice(0, 64),
-    name: `Workflow Agent ${nodeId}`,
-    instructions: fullInstructions,
-    model: languageModel,
-    tools,
-  });
+  // Structured-JSON agents with Groq / OpenAI-compatible keys can trigger pseudo-tool errors ("attempted to call tool 'JSON'")
+  // if unneeded tools are sent in request.tools, so omit default internal tools unless explicitly configured or MCP is attached.
+  const requestedToolList =
+    config.enabledTools !== undefined
+      ? config.enabledTools
+      : config.structuredJson
+        ? []
+        : (["roleloop_action"] as Array<"http_request" | "roleloop_action">);
+  const attachToolsUpfront = !(isGroqKey && config.structuredJson && mcpEndpoints.length === 0);
+  const tools = attachToolsUpfront
+    ? await buildAgentTools(tenantId, requestedToolList, mcpEndpoints, internalActionSink)
+    : {};
 
   const messages: Array<
     { role: "user"; content: string } | { role: "assistant"; content: string }
@@ -341,27 +340,51 @@ export async function runWorkflowAgent(params: {
       ? Math.max(0, Math.min(1, config.temperature))
       : 0.3;
 
-  let result: Awaited<ReturnType<typeof agent.generate>>;
-  try {
-    result = await agent.generate(messages, {
-      maxSteps: 3,
+  const runGenerate = async (toolSet: Record<string, ReturnType<typeof createTool>>) => {
+    const agent = new Agent({
+      id: `wf-agent-${tenantId}-${nodeId}`.slice(0, 64),
+      name: `Workflow Agent ${nodeId}`,
+      instructions: fullInstructions,
+      model: languageModel,
+      tools: toolSet,
+    });
+    return agent.generate(messages, {
+      maxSteps: Object.keys(toolSet).length > 0 ? 3 : 1,
       modelSettings: { temperature },
     });
+  };
+
+  let result: AgentGenerateResult;
+  try {
+    result = await runGenerate(tools);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (keySource === "server_env") {
-      return runSandboxFallback();
-    }
-    if (/bound service account is deleted or disabled/i.test(msg)) {
-      throw new Error(
-        "Your saved Flash API key was rejected by Google because its Google Cloud service account/project is deleted or disabled. Create a fresh API key in an active project at https://aistudio.google.com/apikey and re-save it in Vault."
+    const isToolValidationErr =
+      /tool call validation failed|attempted to call tool|tool_use_failed|tool choice|does not support tools/i.test(
+        msg
       );
+    if (isToolValidationErr && Object.keys(tools).length > 0) {
+      result = await runGenerate({});
+    } else if (keySource === "server_env") {
+      return runSandboxFallback();
+    } else if (/bound service account is deleted or disabled/i.test(msg)) {
+      throw new Error(
+        "Your saved Flash API key was rejected because its cloud project is deleted or disabled. Create a fresh API key in an active project and re-save it in Vault."
+      );
+    } else {
+      throw err;
     }
-    throw err;
   }
 
   const text = result.text ?? "";
-  const parsedObj = config.structuredJson ? extractJsonObject(text) : null;
+  const extractedObj = config.structuredJson ? extractJsonObject(text) : null;
+  const parsedObj = config.structuredJson
+    ? (extractedObj ?? {
+        priority: "normal",
+        summary: text.slice(0, 180) || "Agent response received",
+        reply: text,
+      })
+    : null;
   const usageRaw = result.usage as
     | { inputTokens?: number; outputTokens?: number; totalTokens?: number }
     | undefined;

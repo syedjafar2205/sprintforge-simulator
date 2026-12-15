@@ -93,18 +93,19 @@ export function HostedFormView({
   }
 
   return (
-    <main className="min-h-screen bg-[var(--paper)] px-4 py-12 flex items-center justify-center">
-      <div className="w-full max-w-lg rounded-2xl border-2 border-[var(--line-strong)] bg-[var(--surface)] shadow-xl overflow-hidden">
-        <div className="h-2 w-full bg-[#4F46E5]" />
+    <main className="min-h-screen bg-[#090A10] px-4 py-10 sm:py-14 flex items-center justify-center">
+      <div className="w-full max-w-lg rounded-3xl border border-white/15 bg-[var(--surface)] shadow-2xl overflow-hidden">
+        <div className="bg-[#0F1221] text-white px-6 py-5 sm:px-8 border-b border-white/10 space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 text-indigo-200 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider">
+            <Sparkles className="h-3 w-3 text-emerald-300" />
+            Live RoleLoop Agent · {workflowName}
+          </span>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+            {formTitle}
+          </h1>
+          <p className="text-xs sm:text-sm text-white/70">{formDescription}</p>
+        </div>
         <div className="p-6 sm:p-8 space-y-5">
-          <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5]/10 text-[#4F46E5] px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider">
-              <Sparkles className="h-3 w-3" />
-              RoleLoop Hosted Workflow Form · {workflowName}
-            </span>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{formTitle}</h1>
-            <p className="text-sm text-[var(--ink-2)]">{formDescription}</p>
-          </div>
 
           {submitted && (
             <div className="space-y-2.5">

@@ -693,7 +693,10 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   const liveAgentHref = await page.getByRole("link", { name: /Open Live Agent/i }).getAttribute("href");
   expect(liveAgentHref).toMatch(/^\/forms\//);
   await page.getByRole("button", { name: /^Templates$/i }).click();
-  await expect(page.getByRole("dialog", { name: /Starter Workflow Templates Gallery/i })).toBeVisible();
+  const tplDialog = page.getByRole("dialog", { name: /Starter Workflow Templates Gallery/i });
+  await expect(tplDialog).toBeVisible();
+  await expect(tplDialog).toContainText("20 Templates");
+  await expect(tplDialog).toContainText("WhatsApp AI Customer Support Bot");
   await page.getByRole("button", { name: /Public Form -> AI Summary -> Email Alert/i }).click();
   await expect(page.locator("body")).toContainText(/Loaded template/i, { timeout: 15_000 });
   await page.getByRole("button", { name: /^Editor$/i }).click();

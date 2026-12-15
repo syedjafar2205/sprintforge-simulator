@@ -56,6 +56,7 @@ import {
   WORKFLOW_NODE_PALETTE,
   WORKFLOW_STARTER_TEMPLATES,
   type WorkflowPaletteItem,
+  type WorkflowTemplateCategory,
 } from "../../domain/workflows/templates";
 import type {
   WorkflowCredentialMeta,
@@ -151,6 +152,8 @@ export function WorkflowBuilderShell() {
   >([]);
   const [evalRunning, setEvalRunning] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [templateCategory, setTemplateCategory] = useState<"All" | WorkflowTemplateCategory>("All");
+  const [templateQuery, setTemplateQuery] = useState("");
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState<Node<CanvasNodeData>>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -1320,9 +1323,18 @@ export function WorkflowBuilderShell() {
             </button>
           )}
 
-          <Button type="button" size="sm" onClick={() => setTemplatesOpen(true)} className="!h-8 !px-2 text-[11px]">
-            <LayoutTemplate className="h-3.5 w-3.5" />
+          <Button
+            type="button"
+            size="sm"
+            aria-label="Templates"
+            onClick={() => setTemplatesOpen(true)}
+            className="!h-8 !px-2.5 text-[11px] rounded-full"
+          >
+            <LayoutTemplate className="h-3.5 w-3.5 text-[#4F46E5]" />
             <span className="hidden sm:inline">Templates</span>
+            <span className="rounded-full bg-[#4F46E5]/12 text-[#4F46E5] px-1.5 py-0.5 font-mono text-[9.5px] font-black leading-none">
+              {WORKFLOW_STARTER_TEMPLATES.length}
+            </span>
           </Button>
           <Button type="button" size="sm" onClick={() => setVaultOpen(true)} className="!h-8 !px-2 text-[11px]">
             <KeyRound className="h-3.5 w-3.5" />
@@ -1795,22 +1807,34 @@ export function WorkflowBuilderShell() {
                   : "h-[430px] sm:h-[480px] lg:flex-1 lg:min-h-[300px]"
               } relative`}
             >
-              {/* Empty Canvas Add First Step Prompt */}
+              {/* Empty Canvas Add First Step / Templates Prompt */}
               {rfNodes.length === 0 && (
-                <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInsertContext({ kind: "standalone" });
-                      setNodesDrawerOpen(true);
-                    }}
-                    className="pointer-events-auto flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#4F46E5]/50 bg-[var(--surface)] px-8 py-6 shadow-md hover:border-[#4F46E5] cursor-pointer"
-                  >
-                    <Plus className="h-6 w-6 text-[#4F46E5]" />
-                    <span className="text-xs font-extrabold text-[var(--ink)]">
-                      Add first step...
-                    </span>
-                  </button>
+                <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none p-4">
+                  <div className="pointer-events-auto flex flex-col sm:flex-row items-stretch gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-xs p-3 shadow-xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInsertContext({ kind: "standalone" });
+                        setNodesDrawerOpen(true);
+                      }}
+                      className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#4F46E5]/50 bg-[var(--paper-2)] px-7 py-5 hover:border-[#4F46E5] transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-5 w-5 text-[#4F46E5]" />
+                      <span className="text-xs font-extrabold text-[var(--ink)]">
+                        Add first step...
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTemplatesOpen(true)}
+                      className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#4F46E5]/30 bg-[#0B0D17] text-white px-7 py-5 hover:bg-[#16192C] transition-colors cursor-pointer"
+                    >
+                      <LayoutTemplate className="h-5 w-5 text-indigo-300" />
+                      <span className="text-xs font-extrabold">
+                        Browse {WORKFLOW_STARTER_TEMPLATES.length} Agent Templates
+                      </span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -2303,87 +2327,192 @@ export function WorkflowBuilderShell() {
         onRefresh={refreshCredentials}
       />
 
-      {/* Starter Templates Gallery Modal */}
-      {templatesOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Starter Workflow Templates Gallery"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setTemplatesOpen(false);
-          }}
-        >
-          <div className="w-full max-w-2xl rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--line-soft)] bg-[var(--paper-2)]">
-              <div className="flex items-center gap-2">
-                <LayoutTemplate className="h-4 w-4 text-[#4F46E5]" />
-                <h2 className="text-sm font-extrabold text-[var(--ink)]">
-                  Workflow Starter Templates ({WORKFLOW_STARTER_TEMPLATES.length})
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTemplatesOpen(false)}
-                className="btn press !h-8 !w-8 !p-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[75vh] overflow-y-auto">
-              {WORKFLOW_STARTER_TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={async () => {
-                    setTemplatesOpen(false);
-                    setSaving(true);
-                    try {
-                      const res = await fetch("/api/workflows", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ name: tpl.name, templateId: tpl.id }),
-                      });
-                      const json = (await res.json()) as {
-                        ok?: boolean;
-                        workflow?: WorkflowRecord;
-                        version?: WorkflowVersionRecord;
-                      };
-                      if (res.ok && json.ok && json.workflow && json.version) {
-                        setWorkflows((prev) => [json.workflow!, ...prev]);
-                        setActiveWorkflow(json.workflow);
-                        setWfName(json.workflow.name);
-                        setWfTags(tpl.tags);
-                        setRfNodes(toCanvasNodes(json.version.nodes, new Map(), nodeHandlersRef.current));
-                        setRfEdges(toCanvasEdges(json.version.edges, new Map(), edgeHandlersRef.current));
-                        setSelectedNodeId(json.version.nodes[0]?.id ?? null);
-                        setDirty(false);
-                        setStatusBanner({ ok: true, message: `Loaded template "${tpl.name}".` });
-                      }
-                    } finally {
-                      setSaving(false);
-                    }
-                  }}
-                  className="text-left rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[#4F46E5] p-3.5 space-y-1.5 transition-colors cursor-pointer"
-                >
-                  <div className="flex flex-wrap gap-1">
-                    {tpl.tags.map((t) => (
-                      <span
-                        key={t}
-                        className="rounded-full bg-[#4F46E5]/10 text-[#4F46E5] px-2 py-0.5 font-mono text-[9.5px] font-bold"
-                      >
-                        {t}
-                      </span>
-                    ))}
+      {/* Editorial Agent Templates Gallery Modal */}
+      {templatesOpen && (() => {
+        const categories: Array<"All" | WorkflowTemplateCategory> = [
+          "All",
+          "Support & WhatsApp",
+          "Lead & Sales",
+          "Career & Study",
+          "Ops & Engineering",
+          "Content & Automation",
+        ];
+        const q = templateQuery.trim().toLowerCase();
+        const visibleTemplates = WORKFLOW_STARTER_TEMPLATES.filter((tpl) => {
+          const catOk = templateCategory === "All" || tpl.category === templateCategory;
+          const qOk =
+            !q ||
+            tpl.name.toLowerCase().includes(q) ||
+            tpl.description.toLowerCase().includes(q) ||
+            tpl.category.toLowerCase().includes(q) ||
+            tpl.tags.some((tag) => tag.toLowerCase().includes(q));
+          return catOk && qOk;
+        });
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Starter Workflow Templates Gallery"
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-5"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setTemplatesOpen(false);
+            }}
+          >
+            <div className="w-full max-w-4xl rounded-3xl border border-white/15 bg-[var(--surface)] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+              {/* Dark Monochrome Editorial Header */}
+              <div className="bg-[#090A10] text-white px-5 py-4 sm:px-6 sm:py-5 border-b border-white/10 space-y-3.5 shrink-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      01–{String(WORKFLOW_STARTER_TEMPLATES.length).padStart(2, "0")} · Ready-to-Publish Agents
+                    </span>
+                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+                      Launch a Real AI Agent in One Click ({WORKFLOW_STARTER_TEMPLATES.length} Templates)
+                    </h2>
                   </div>
-                  <p className="text-xs font-extrabold text-[var(--ink)]">{tpl.name}</p>
-                  <p className="text-[11px] text-[var(--ink-3)] leading-snug">{tpl.description}</p>
-                </button>
-              ))}
+                  <button
+                    type="button"
+                    aria-label="Close templates gallery"
+                    onClick={() => setTemplatesOpen(false)}
+                    className="h-8 w-8 rounded-full border border-white/15 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Search + Category Filter Pills */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="relative sm:w-64 shrink-0">
+                    <Search className="h-3.5 w-3.5 text-white/50 absolute left-3 top-2.5" />
+                    <input
+                      value={templateQuery}
+                      onChange={(e) => setTemplateQuery(e.target.value)}
+                      placeholder="Search WhatsApp, Chatbot, Lead..."
+                      className="w-full h-8.5 rounded-full border border-white/15 bg-white/[0.07] pl-8.5 pr-3 text-xs text-white placeholder:text-white/45 outline-none focus:border-indigo-400"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {categories.map((cat) => {
+                      const active = templateCategory === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setTemplateCategory(cat)}
+                          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                            active
+                              ? "bg-white text-[#090A10]"
+                              : "border border-white/15 bg-white/[0.06] text-white/80 hover:bg-white/15"
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* 20-Template Responsive Card Grid */}
+              <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3 overflow-y-auto flex-1 bg-[var(--paper)]">
+                {visibleTemplates.length === 0 ? (
+                  <p className="md:col-span-2 text-center py-10 text-xs font-semibold text-[var(--ink-3)]">
+                    No templates match &ldquo;{templateQuery}&rdquo;. Try clearing your search.
+                  </p>
+                ) : (
+                  visibleTemplates.map((tpl) => {
+                    const globalNum =
+                      WORKFLOW_STARTER_TEMPLATES.findIndex((x) => x.id === tpl.id) + 1;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={async () => {
+                          setTemplatesOpen(false);
+                          setSaving(true);
+                          try {
+                            const res = await fetch("/api/workflows", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ name: tpl.name, templateId: tpl.id }),
+                            });
+                            const json = (await res.json()) as {
+                              ok?: boolean;
+                              workflow?: WorkflowRecord;
+                              version?: WorkflowVersionRecord;
+                            };
+                            if (res.ok && json.ok && json.workflow && json.version) {
+                              setWorkflows((prev) => [json.workflow!, ...prev]);
+                              setActiveWorkflow(json.workflow);
+                              setWfName(json.workflow.name);
+                              setWfTags(tpl.tags);
+                              setRfNodes(
+                                toCanvasNodes(json.version.nodes, new Map(), nodeHandlersRef.current)
+                              );
+                              setRfEdges(
+                                toCanvasEdges(json.version.edges, new Map(), edgeHandlersRef.current)
+                              );
+                              setSelectedNodeId(json.version.nodes[0]?.id ?? null);
+                              setWebhook(null);
+                              setDirty(false);
+                              setStatusBanner({
+                                ok: true,
+                                message: `Loaded template "${tpl.name}".`,
+                              });
+                            }
+                          } finally {
+                            setSaving(false);
+                          }
+                        }}
+                        className="group text-left rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[#4F46E5] p-4 space-y-2.5 transition-all duration-150 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 active:scale-[0.99] shadow-xs hover:shadow-md cursor-pointer flex flex-col justify-between"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] font-extrabold text-[var(--ink-3)] tracking-wider">
+                              {String(globalNum).padStart(2, "0")} / {WORKFLOW_STARTER_TEMPLATES.length} ·{" "}
+                              {tpl.category.toUpperCase()}
+                            </span>
+                            <span className="rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-2)] shrink-0">
+                              {tpl.triggerLabel}
+                            </span>
+                          </div>
+                          <p className="text-[13.5px] font-extrabold text-[var(--ink)] group-hover:text-[#4F46E5] transition-colors leading-snug">
+                            {tpl.name}
+                          </p>
+                          <p className="text-[11.5px] text-[var(--ink-2)] leading-relaxed line-clamp-2">
+                            {tpl.description}
+                          </p>
+                        </div>
+
+                        <div className="pt-2 border-t border-[var(--line-soft)] flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1 min-w-0">
+                            {tpl.flowPreview.slice(0, 3).map((step, i) => (
+                              <span
+                                key={step}
+                                className="inline-flex items-center gap-1 font-mono text-[9.5px] font-bold text-[var(--ink-2)]"
+                              >
+                                {i > 0 && <span className="text-[var(--ink-3)]">→</span>}
+                                <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5 border border-[var(--line-soft)]">
+                                  {step}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                          <span className="text-[11px] font-extrabold text-[#4F46E5] shrink-0 transition-transform group-hover:translate-x-0.5">
+                            Load →
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

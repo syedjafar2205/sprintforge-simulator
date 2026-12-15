@@ -754,4 +754,15 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     expect(await resolveDefaultSecretForTenantProvider("user:vault-auto", "messages_v1")).toBeNull();
     expect(await resolveDefaultSecretForTenantProvider("user:other-tenant", "flash_api")).toBeNull();
   });
+
+  it("provides 20 unique, valid categorized realistic AI agent templates", () => {
+    expect(WORKFLOW_STARTER_TEMPLATES).toHaveLength(20);
+    const ids = new Set(WORKFLOW_STARTER_TEMPLATES.map((t) => t.id));
+    expect(ids.size).toBe(20);
+    for (const tpl of WORKFLOW_STARTER_TEMPLATES) {
+      expect(tpl.category).toBeTruthy();
+      expect(tpl.nodes.length).toBeGreaterThanOrEqual(2);
+      expect(tpl.edges.length).toBeGreaterThanOrEqual(1);
+    }
+  });
 });

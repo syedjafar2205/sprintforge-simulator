@@ -153,6 +153,7 @@ export async function createWorkflowForTenant(params: {
   createdBy: string;
   name: string;
   description?: string;
+  tags?: string[];
   nodes: WorkflowGraphNode[];
   edges: WorkflowGraphEdge[];
   settings?: WorkflowSettings;
@@ -160,6 +161,13 @@ export async function createWorkflowForTenant(params: {
   const now = new Date().toISOString();
   const workflowId = `wf_${crypto.randomBytes(8).toString("hex")}`;
   const versionId = `wfv_${crypto.randomBytes(8).toString("hex")}`;
+  const cleanTags = Array.isArray(params.tags)
+    ? params.tags.map((t) => t.trim()).filter(Boolean).slice(0, 8)
+    : [];
+  const mergedSettings: WorkflowSettings = {
+    ...(params.settings ?? DEFAULT_SETTINGS),
+    tags: cleanTags,
+  };
   const workflow: WorkflowRecord = {
     id: workflowId,
     tenantId: params.tenantId,
@@ -168,6 +176,7 @@ export async function createWorkflowForTenant(params: {
     description: (params.description ?? "").trim(),
     status: "draft",
     activeVersionId: versionId,
+    tags: cleanTags,
     createdAt: now,
     updatedAt: now,
   };
@@ -178,7 +187,7 @@ export async function createWorkflowForTenant(params: {
     versionNum: 1,
     nodes: params.nodes,
     edges: params.edges,
-    settings: params.settings ?? DEFAULT_SETTINGS,
+    settings: mergedSettings,
     createdAt: now,
   };
 
@@ -249,6 +258,7 @@ export async function getWorkflowWithActiveVersion(
       [r.active_version_id, workflowId, tenantId]
     );
     if (verRes.rows.length === 0) return null;
+    const versionData = verRes.rows[0].data;
     return {
       workflow: {
         id: r.id,
@@ -258,10 +268,11 @@ export async function getWorkflowWithActiveVersion(
         description: r.description,
         status: r.status === "published" ? "published" : "draft",
         activeVersionId: r.active_version_id,
+        tags: versionData.settings?.tags ?? [],
         createdAt: r.created_at.toISOString(),
         updatedAt: r.updated_at.toISOString(),
       },
-      version: verRes.rows[0].data,
+      version: versionData,
     };
   }
 
@@ -280,6 +291,7 @@ export async function saveWorkflowRevision(params: {
   workflowId: string;
   name?: string;
   description?: string;
+  tags?: string[];
   status?: WorkflowStatus;
   nodes?: WorkflowGraphNode[];
   edges?: WorkflowGraphEdge[];
@@ -292,9 +304,13 @@ export async function saveWorkflowRevision(params: {
   const nextName = params.name !== undefined ? params.name.trim() || existing.workflow.name : existing.workflow.name;
   const nextDesc = params.description !== undefined ? params.description.trim() : existing.workflow.description;
   const nextStatus = params.status ?? existing.workflow.status;
+  const nextTags =
+    params.tags !== undefined
+      ? params.tags.map((t) => t.trim()).filter(Boolean).slice(0, 8)
+      : existing.workflow.tags ?? existing.version.settings?.tags ?? [];
 
   let nextVersion = existing.version;
-  if (params.nodes || params.edges || params.settings) {
+  if (params.nodes || params.edges || params.settings || params.tags !== undefined) {
     const newVersionId = `wfv_${crypto.randomBytes(8).toString("hex")}`;
     nextVersion = {
       id: newVersionId,
@@ -303,7 +319,10 @@ export async function saveWorkflowRevision(params: {
       versionNum: existing.version.versionNum + 1,
       nodes: params.nodes ?? existing.version.nodes,
       edges: params.edges ?? existing.version.edges,
-      settings: params.settings ?? existing.version.settings,
+      settings: {
+        ...(params.settings ?? existing.version.settings),
+        tags: nextTags,
+      },
       createdAt: now,
     };
   }
@@ -313,6 +332,7 @@ export async function saveWorkflowRevision(params: {
     name: nextName,
     description: nextDesc,
     status: nextStatus,
+    tags: nextTags,
     activeVersionId: nextVersion.id,
     updatedAt: now,
   };

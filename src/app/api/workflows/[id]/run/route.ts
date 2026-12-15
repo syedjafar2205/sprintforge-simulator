@@ -43,7 +43,10 @@ export async function POST(
     return NextResponse.json({ error: "Workflow not found in your workspace." }, { status: 404 });
   }
 
-  const parsed = await parseBoundedJson<{ triggerPayload?: unknown }>(request, 262_144);
+  const parsed = await parseBoundedJson<{
+    triggerPayload?: unknown;
+    targetNodeId?: string;
+  }>(request, 262_144);
   if (!parsed.ok) {
     return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   }
@@ -52,8 +55,9 @@ export async function POST(
     tenantId: auth.tenantId,
     workflowId: id,
     version: found.version,
-    triggerType: "manual_test",
+    triggerType: parsed.data.targetNodeId ? "step_test" : "manual_test",
     triggerPayload: parsed.data.triggerPayload ?? {},
+    ...(parsed.data.targetNodeId ? { targetNodeId: parsed.data.targetNodeId } : {}),
   });
 
   return NextResponse.json({ ok: true, ...result });

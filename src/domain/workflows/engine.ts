@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { saveWorkflowRunAndLogs } from "../../repositories/workflow-store";
-import { runMastraWorkflowAgent } from "./agent-runtime";
+import { runWorkflowAgent } from "./agent-runtime";
 import {
   assertSafePublicTargetUrl,
   evaluateConditionExpr,
@@ -13,6 +13,7 @@ import {
 import type {
   WorkflowGraphEdge,
   WorkflowGraphNode,
+  WorkflowNodeConfig,
   WorkflowRunRecord,
   WorkflowStepLogRecord,
   WorkflowVersionRecord,
@@ -27,6 +28,8 @@ export interface WorkflowExecutionRequest {
   version: WorkflowVersionRecord;
   triggerType: string;
   triggerPayload: unknown;
+  /** Execute a single step in isolation (with optional upstream context) */
+  targetNodeId?: string;
 }
 
 export interface WorkflowExecutionResponse {
@@ -35,27 +38,49 @@ export interface WorkflowExecutionResponse {
 }
 
 /**
- * Clean queue interface: runs serverless inline on ₹0 Vercel + Neon Postgres today,
- * and allows zero-rewrite swap to BullMQ + Redis workers when scaling dedicated infra.
+ * Clean queue interface: runs serverless inline on RoleLoop's managed infrastructure,
+ * and allows zero-rewrite swap to dedicated background workers when scaling.
  */
 export interface WorkflowQueueAdapter {
   enqueueAndExecute(req: WorkflowExecutionRequest): Promise<WorkflowExecutionResponse>;
 }
 
-function findTriggerNode(nodes: WorkflowGraphNode[]): WorkflowGraphNode | null {
+function isNonExecutableMetaNode(kind: WorkflowGraphNode["kind"]): boolean {
   return (
-    nodes.find((n) => n.kind.startsWith("trigger_")) ??
-    nodes[0] ??
-    null
+    kind === "sticky_note" ||
+    kind === "sub_model" ||
+    kind === "sub_memory" ||
+    kind === "sub_tool"
   );
+}
+
+function isSubNodeEdge(edge: WorkflowGraphEdge, nodeMap: Map<string, WorkflowGraphNode>): boolean {
+  const src = nodeMap.get(edge.source);
+  const tgt = nodeMap.get(edge.target);
+  if (src && isNonExecutableMetaNode(src.kind)) return true;
+  if (tgt && isNonExecutableMetaNode(tgt.kind)) return true;
+  if (
+    edge.targetHandle === "sub_model" ||
+    edge.targetHandle === "sub_memory" ||
+    edge.targetHandle === "sub_tool"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function findTriggerNode(nodes: WorkflowGraphNode[]): WorkflowGraphNode | null {
+  const executable = nodes.filter((n) => !isNonExecutableMetaNode(n.kind));
+  return executable.find((n) => n.kind.startsWith("trigger_")) ?? executable[0] ?? null;
 }
 
 function findNextEdges(
   node: WorkflowGraphNode,
   edges: WorkflowGraphEdge[],
+  nodeMap: Map<string, WorkflowGraphNode>,
   branchHandle?: string
 ): WorkflowGraphEdge[] {
-  const outgoing = edges.filter((e) => e.source === node.id);
+  const outgoing = edges.filter((e) => e.source === node.id && !isSubNodeEdge(e, nodeMap));
   if (!branchHandle) return outgoing;
   const matched = outgoing.filter(
     (e) => (e.sourceHandle || "").toLowerCase() === branchHandle.toLowerCase()
@@ -64,16 +89,72 @@ function findNextEdges(
   return outgoing.filter((e) => (e.sourceHandle || "").toLowerCase() === "default");
 }
 
+/** Merge attached circular sub-nodes (Chat Model, Memory, Tools) into an AI Agent config */
+function mergeConnectedSubNodeConfig(
+  agentNode: WorkflowGraphNode,
+  nodes: WorkflowGraphNode[],
+  edges: WorkflowGraphEdge[]
+): WorkflowNodeConfig {
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const merged: WorkflowNodeConfig = { ...agentNode.config };
+  const attachedTools = new Set<"http_request" | "roleloop_action">(
+    agentNode.config.enabledTools ?? []
+  );
+
+  for (const edge of edges) {
+    if (edge.target !== agentNode.id) continue;
+    const sub = nodeMap.get(edge.source);
+    if (!sub || sub.disabled) continue;
+
+    if (sub.kind === "sub_model") {
+      if (sub.config.provider) merged.provider = sub.config.provider;
+      if (sub.config.model) merged.model = sub.config.model;
+      if (sub.config.credentialId) merged.credentialId = sub.config.credentialId;
+      if (typeof sub.config.temperature === "number") merged.temperature = sub.config.temperature;
+    } else if (sub.kind === "sub_memory") {
+      merged.memoryEnabled = true;
+      if (sub.config.memoryKey) merged.memoryKey = sub.config.memoryKey;
+      if (typeof sub.config.memoryWindow === "number") {
+        merged.memoryWindow = sub.config.memoryWindow;
+      }
+    } else if (sub.kind === "sub_tool") {
+      const tk = sub.config.toolSubKind ?? "roleloop_action";
+      attachedTools.add(tk);
+    }
+  }
+
+  merged.enabledTools = Array.from(attachedTools);
+  return merged;
+}
+
 async function executeSingleNode(params: {
   tenantId: string;
   workflowId: string;
   node: WorkflowGraphNode;
+  allNodes: WorkflowGraphNode[];
+  allEdges: WorkflowGraphEdge[];
   triggerPayload: unknown;
   prevOutput: unknown;
   context: Record<string, unknown>;
-}): Promise<{ output: unknown; branchHandle?: string; tokenUsage?: WorkflowStepLogRecord["tokenUsage"] }> {
-  const { tenantId, workflowId, node, triggerPayload, prevOutput, context } = params;
-  const cfg = node.config ?? {};
+}): Promise<{
+  output: unknown;
+  branchHandle?: string;
+  tokenUsage?: WorkflowStepLogRecord["tokenUsage"];
+}> {
+  const { tenantId, workflowId, node, allNodes, allEdges, triggerPayload, prevOutput, context } =
+    params;
+
+  if (node.pinnedDataJson && node.pinnedDataJson.trim()) {
+    const pinnedParsed = safeJsonParse<unknown>(node.pinnedDataJson, prevOutput);
+    return {
+      output: pinnedParsed,
+    };
+  }
+
+  const cfg =
+    node.kind === "ai_agent"
+      ? mergeConnectedSubNodeConfig(node, allNodes, allEdges)
+      : node.config ?? {};
 
   switch (node.kind) {
     case "trigger_manual":
@@ -111,11 +192,8 @@ async function executeSingleNode(params: {
 
     case "ai_agent": {
       const sysPrompt = resolveTemplateString(cfg.systemPrompt || "", context);
-      const usrPrompt = resolveTemplateString(
-        cfg.userPrompt || "Summarize {{input}}",
-        context
-      );
-      const agentRes = await runMastraWorkflowAgent({
+      const usrPrompt = resolveTemplateString(cfg.userPrompt || "Summarize {{input}}", context);
+      const agentRes = await runWorkflowAgent({
         tenantId,
         workflowId,
         nodeId: node.id,
@@ -167,10 +245,9 @@ async function executeSingleNode(params: {
     }
 
     case "logic_transform": {
-      const rawObj = safeJsonParse<Record<string, unknown>>(
-        cfg.transformTemplateJson,
-        { mapped: prevOutput }
-      );
+      const rawObj = safeJsonParse<Record<string, unknown>>(cfg.transformTemplateJson, {
+        mapped: prevOutput,
+      });
       return { output: resolveTemplateValue(rawObj, context) };
     }
 
@@ -187,9 +264,7 @@ async function executeSingleNode(params: {
       const bodyRaw =
         method === "GET" || method === "DELETE"
           ? undefined
-          : JSON.stringify(
-              resolveTemplateValue(safeJsonParse(cfg.httpBodyJson, {}), context)
-            );
+          : JSON.stringify(resolveTemplateValue(safeJsonParse(cfg.httpBodyJson, {}), context));
       const res = await fetch(safeUrl.toString(), {
         method,
         headers,
@@ -224,12 +299,14 @@ async function executeSingleNode(params: {
     }
 
     case "action_output": {
-      const rawOut = safeJsonParse<Record<string, unknown>>(
-        cfg.outputTemplateJson,
-        { result: prevOutput }
-      );
+      const rawOut = safeJsonParse<Record<string, unknown>>(cfg.outputTemplateJson, {
+        result: prevOutput,
+      });
       return { output: resolveTemplateValue(rawOut, context) };
     }
+
+    default:
+      return { output: prevOutput };
   }
 }
 
@@ -240,12 +317,12 @@ export async function executeWorkflowGraph(
   const runId = `wfr_${crypto.randomBytes(8).toString("hex")}`;
   const { nodes, edges, settings } = req.version;
 
-  const startNode = findTriggerNode(nodes);
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const startNode = req.targetNodeId ? nodeMap.get(req.targetNodeId) ?? null : findTriggerNode(nodes);
   if (!startNode) {
     throw new Error("Workflow has zero nodes to execute.");
   }
 
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const stepLogs: WorkflowStepLogRecord[] = [];
   const context: Record<string, unknown> = {
     trigger: req.triggerPayload ?? {},
@@ -266,7 +343,7 @@ export async function executeWorkflowGraph(
   while (queue.length > 0 && hops < MAX_GRAPH_HOPS) {
     const item = queue.shift()!;
     const node = nodeMap.get(item.nodeId);
-    if (!node) continue;
+    if (!node || isNonExecutableMetaNode(node.kind)) continue;
 
     const seen = visitedCount.get(node.id) ?? 0;
     if (seen >= 1) {
@@ -275,20 +352,55 @@ export async function executeWorkflowGraph(
     visitedCount.set(node.id, seen + 1);
     hops += 1;
 
+    // Deactivated / muted node cleanly passes payload forward without executing
+    if (node.disabled) {
+      stepLogs.push({
+        id: `wfsl_${crypto.randomBytes(8).toString("hex")}`,
+        runId,
+        tenantId: req.tenantId,
+        nodeId: node.id,
+        nodeLabel: node.label,
+        nodeKind: node.kind,
+        status: "skipped",
+        attempt: 0,
+        input: item.prevOutput,
+        output: item.prevOutput,
+        durationMs: 0,
+        createdAt: new Date().toISOString(),
+      });
+      context[node.id] = { output: item.prevOutput };
+      finalOutput = item.prevOutput;
+      if (!req.targetNodeId) {
+        const nextEdges = findNextEdges(node, edges, nodeMap);
+        for (const edge of nextEdges) {
+          queue.push({ nodeId: edge.target, prevOutput: item.prevOutput });
+        }
+      }
+      continue;
+    }
+
     context.input = item.prevOutput;
     const stepStarted = Date.now();
-    const maxAttempts = Math.max(1, Math.min(3, (settings?.maxRetries ?? 0) + 1));
+    const nodeRetries = node.settings?.retryOnFail
+      ? Math.max(1, Math.min(5, node.settings.maxTries ?? 2))
+      : Math.max(1, Math.min(3, (settings?.maxRetries ?? 0) + 1));
+    const retryWaitMs = Math.max(0, Math.min(1000, node.settings?.waitBetweenTriesMs ?? 50));
+
     let lastErr: unknown;
+    let attemptsMade = 0;
     let stepResult:
       | { output: unknown; branchHandle?: string; tokenUsage?: WorkflowStepLogRecord["tokenUsage"] }
       | undefined;
 
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    for (let attempt = 1; attempt <= nodeRetries; attempt += 1) {
+      attemptsMade = attempt;
       try {
         stepResult = await executeSingleNode({
           tenantId: req.tenantId,
           workflowId: req.workflowId,
           node,
+          allNodes: nodes,
+          allEdges: edges,
           triggerPayload: req.triggerPayload,
           prevOutput: item.prevOutput,
           context,
@@ -296,6 +408,9 @@ export async function executeWorkflowGraph(
         break;
       } catch (err) {
         lastErr = err;
+        if (attempt < nodeRetries && retryWaitMs > 0) {
+          await new Promise((r) => setTimeout(r, retryWaitMs));
+        }
       }
     }
 
@@ -303,6 +418,7 @@ export async function executeWorkflowGraph(
 
     if (!stepResult) {
       const msg = lastErr instanceof Error ? lastErr.message : String(lastErr ?? "Node failed");
+      const onErrorMode = node.settings?.onError ?? "stop";
       stepLogs.push({
         id: `wfsl_${crypto.randomBytes(8).toString("hex")}`,
         runId,
@@ -311,22 +427,47 @@ export async function executeWorkflowGraph(
         nodeLabel: node.label,
         nodeKind: node.kind,
         status: "error",
-        attempt: maxAttempts,
+        attempt: attemptsMade,
         input: item.prevOutput,
-        output: null,
+        output: onErrorMode !== "stop" ? { error: msg, input: item.prevOutput } : null,
         errorMessage: msg,
         durationMs,
         createdAt: new Date().toISOString(),
       });
+
+      if (onErrorMode === "continue" || onErrorMode === "error_output") {
+        const errorFallbackOut = { error: msg, input: item.prevOutput };
+        context[node.id] = { output: errorFallbackOut };
+        finalOutput = errorFallbackOut;
+        if (!req.targetNodeId) {
+          const nextEdges = findNextEdges(
+            node,
+            edges,
+            nodeMap,
+            onErrorMode === "error_output" ? "false" : undefined
+          );
+          for (const edge of nextEdges) {
+            queue.push({ nodeId: edge.target, prevOutput: errorFallbackOut });
+          }
+        }
+        continue;
+      }
+
       runError = `Node "${node.label}" failed: ${msg}`;
       break;
     }
 
+    const normalizedOutput =
+      (stepResult.output === null || stepResult.output === undefined) &&
+      node.settings?.alwaysOutputData
+        ? {}
+        : stepResult.output;
+
     if (node.kind.startsWith("trigger_")) {
-      context.trigger = stepResult.output;
+      context.trigger = normalizedOutput;
     }
-    context[node.id] = { output: stepResult.output };
-    finalOutput = stepResult.output;
+    context[node.id] = { output: normalizedOutput };
+    finalOutput = normalizedOutput;
 
     if (stepResult.tokenUsage) {
       totalTokens += stepResult.tokenUsage.totalTokens;
@@ -343,17 +484,19 @@ export async function executeWorkflowGraph(
       nodeLabel: node.label,
       nodeKind: node.kind,
       status: "success",
-      attempt: 1,
+      attempt: attemptsMade,
       input: item.prevOutput,
-      output: stepResult.output,
+      output: normalizedOutput,
       tokenUsage: stepResult.tokenUsage,
       durationMs,
       createdAt: new Date().toISOString(),
     });
 
-    const nextEdges = findNextEdges(node, edges, stepResult.branchHandle);
-    for (const edge of nextEdges) {
-      queue.push({ nodeId: edge.target, prevOutput: stepResult.output });
+    if (!req.targetNodeId) {
+      const nextEdges = findNextEdges(node, edges, nodeMap, stepResult.branchHandle);
+      for (const edge of nextEdges) {
+        queue.push({ nodeId: edge.target, prevOutput: normalizedOutput });
+      }
     }
   }
 
@@ -362,7 +505,7 @@ export async function executeWorkflowGraph(
     workflowId: req.workflowId,
     versionId: req.version.id,
     tenantId: req.tenantId,
-    triggerType: req.triggerType,
+    triggerType: req.targetNodeId ? `step:${req.targetNodeId}` : req.triggerType,
     status: runError ? "error" : "success",
     triggerPayload: req.triggerPayload ?? {},
     finalOutput,

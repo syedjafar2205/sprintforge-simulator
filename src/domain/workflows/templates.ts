@@ -22,7 +22,11 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     description: "Run on demand with a custom JSON test payload",
     defaultConfig: {
       samplePayloadJson: JSON.stringify(
-        { email: "student@roleloop.in", message: "I need help preparing for my backend interview.", priority: "high" },
+        {
+          email: "student@roleloop.in",
+          message: "I need help preparing for my backend interview.",
+          priority: "high",
+        },
         null,
         2
       ),
@@ -35,7 +39,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     description: "Tenant-scoped HTTP endpoint that triggers this workflow live",
     defaultConfig: {
       samplePayloadJson: JSON.stringify(
-        { event: "lead.created", body: { email: "founder@acme.in", plan: "pro" } },
+        { event: "lead.created", body: { email: "lead@roleloop.in", plan: "pro" } },
         null,
         2
       ),
@@ -66,17 +70,17 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     },
   },
 
-  // AI Agent (Mastra)
+  // AI Agent & Sub-nodes
   {
     kind: "ai_agent",
     category: "agent",
-    label: "AI Agent (Mastra)",
-    description: "Autonomous LLM agent with prompt, memory, JSON schema & tools",
+    label: "AI Agent",
+    description: "Autonomous workflow agent with Model, Memory, JSON Parser & Tools",
     defaultConfig: {
-      provider: "google",
-      model: "gemini-2.5-flash",
+      provider: "flash_api",
+      model: "roleloop-flash",
       systemPrompt:
-        "You are a concise, accurate SaaS workflow AI assistant. Classify the incoming message and suggest the next concrete action.",
+        "You are a concise, accurate workflow AI assistant. Classify the incoming message and suggest the next concrete action.",
       userPrompt:
         "Analyze this incoming payload and produce a clear response:\nEmail: {{trigger.body.email}}\nMessage: {{trigger.message}}",
       temperature: 0.3,
@@ -85,6 +89,37 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
       structuredJson: true,
       jsonSchemaHint: '{"priority":"high|normal","summary":"string","reply":"string"}',
       enabledTools: ["roleloop_action"],
+    },
+  },
+  {
+    kind: "sub_model",
+    category: "subnode",
+    label: "Chat Model (Sub-Node)",
+    description: "Attach a dedicated LLM model & BYOK key directly to an AI Agent",
+    defaultConfig: {
+      provider: "flash_api",
+      model: "roleloop-flash",
+      temperature: 0.2,
+    },
+  },
+  {
+    kind: "sub_memory",
+    category: "subnode",
+    label: "Window Memory (Sub-Node)",
+    description: "Attach scoped multi-turn conversation buffer to an AI Agent",
+    defaultConfig: {
+      memoryEnabled: true,
+      memoryKey: "default-thread",
+      memoryWindow: 10,
+    },
+  },
+  {
+    kind: "sub_tool",
+    category: "subnode",
+    label: "Agent Tool (Sub-Node)",
+    description: "Attach callable HTTP or RoleLoop workspace actions to an AI Agent",
+    defaultConfig: {
+      toolSubKind: "roleloop_action",
     },
   },
 
@@ -113,7 +148,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
   {
     kind: "logic_delay",
     category: "logic",
-    label: "Delay Wait",
+    label: "Wait / Delay",
     description: "Pause safely for a bounded duration before the next step",
     defaultConfig: {
       delayMs: 500,
@@ -122,7 +157,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
   {
     kind: "logic_transform",
     category: "logic",
-    label: "Data Mapper",
+    label: "Edit Fields (Mapper)",
     description: "Shape JSON fields with {{node.output}} template expressions",
     defaultConfig: {
       transformTemplateJson: JSON.stringify(
@@ -144,8 +179,8 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     label: "HTTP Request",
     description: "SSRF-guarded GET/POST/PUT/DELETE request to external APIs",
     defaultConfig: {
-      httpMethod: "POST",
-      httpUrl: "https://httpbin.org/post",
+      httpMethod: "GET",
+      httpUrl: "https://api.roleloop.in/api/health",
       httpHeadersJson: JSON.stringify({ "Content-Type": "application/json" }, null, 2),
       httpBodyJson: JSON.stringify(
         { email: "{{trigger.body.email}}", aiSummary: "{{agent_1.output.text}}" },
@@ -167,7 +202,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
   {
     kind: "action_output",
     category: "action",
-    label: "Workflow Output",
+    label: "Respond / Output",
     description: "Define the final JSON output returned by this workflow run",
     defaultConfig: {
       outputTemplateJson: JSON.stringify(
@@ -181,12 +216,25 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
       ),
     },
   },
+
+  // Canvas Annotation
+  {
+    kind: "sticky_note",
+    category: "annotation",
+    label: "Sticky Note",
+    description: "Add an editable annotation box anywhere on your workflow canvas",
+    defaultConfig: {
+      stickyText: "## Workflow Section\nDescribe how these nodes handle incoming events.",
+      stickyColor: "amber",
+    },
+  },
 ];
 
 export interface WorkflowStarterTemplate {
   id: string;
   name: string;
   description: string;
+  tags: string[];
   nodes: WorkflowGraphNode[];
   edges: WorkflowGraphEdge[];
 }
@@ -196,18 +244,30 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
     id: "ai-triage-router",
     name: "AI Lead & Support Triage Agent",
     description:
-      "Webhook / Manual trigger -> Mastra AI Agent classifier -> If High Priority branch -> RoleLoop Action & JSON Output",
+      "Webhook / Manual trigger -> AI Agent cluster with attached Model & Tool sub-nodes -> If High Priority branch -> Action & JSON Output",
+    tags: ["AI Agent", "Routing"],
     nodes: [
+      {
+        id: "note_1",
+        kind: "sticky_note",
+        label: "Canvas Note",
+        position: { x: 40, y: 18 },
+        config: {
+          stickyText:
+            "## Triage & Escalation Flow\nIncoming requests are classified by the **AI Agent** using its connected Model & Workspace Tool sub-nodes.",
+          stickyColor: "amber",
+        },
+      },
       {
         id: "trigger_1",
         kind: "trigger_manual",
-        label: "Webhook / Manual Trigger",
-        position: { x: 60, y: 170 },
+        label: "When chat / webhook arrives",
+        position: { x: 60, y: 175 },
         config: {
           samplePayloadJson: JSON.stringify(
             {
               body: {
-                email: "priya@campus.edu",
+                email: "learner@roleloop.in",
                 subject: "Urgent Pro onboarding question",
               },
               message: "We want to onboard 120 final-year students by Friday.",
@@ -220,27 +280,60 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
       {
         id: "agent_1",
         kind: "ai_agent",
-        label: "Mastra Triage Agent",
-        position: { x: 360, y: 170 },
+        label: "AI Triage Agent",
+        position: { x: 360, y: 160 },
         config: {
-          provider: "google",
-          model: "gemini-2.5-flash",
+          provider: "flash_api",
+          model: "roleloop-flash",
           systemPrompt:
-            "You classify inbound requests for a developer SaaS. Decide if priority is high or normal and write a 1-sentence suggested reply.",
+            "You classify inbound requests for RoleLoop. Decide if priority is high or normal and write a 1-sentence suggested reply.",
           userPrompt:
             "Sender: {{trigger.body.email}}\nSubject: {{trigger.body.subject}}\nMessage: {{trigger.message}}",
           temperature: 0.2,
-          memoryEnabled: false,
+          memoryEnabled: true,
+          memoryKey: "triage-thread",
+          memoryWindow: 10,
           structuredJson: true,
           jsonSchemaHint: '{"priority":"high","summary":"string","reply":"string"}',
           enabledTools: ["roleloop_action"],
         },
       },
       {
+        id: "sub_model_1",
+        kind: "sub_model",
+        label: "Flash Model",
+        position: { x: 300, y: 365 },
+        config: {
+          provider: "flash_api",
+          model: "roleloop-flash",
+          temperature: 0.2,
+        },
+      },
+      {
+        id: "sub_mem_1",
+        kind: "sub_memory",
+        label: "Window Memory",
+        position: { x: 445, y: 365 },
+        config: {
+          memoryEnabled: true,
+          memoryKey: "triage-thread",
+          memoryWindow: 10,
+        },
+      },
+      {
+        id: "sub_tool_1",
+        kind: "sub_tool",
+        label: "Workspace Action",
+        position: { x: 590, y: 365 },
+        config: {
+          toolSubKind: "roleloop_action",
+        },
+      },
+      {
         id: "if_1",
         kind: "logic_if",
         label: "High Priority?",
-        position: { x: 670, y: 170 },
+        position: { x: 700, y: 175 },
         config: {
           conditionLeft: "{{agent_1.output.object.priority}}",
           conditionOp: "equals",
@@ -251,7 +344,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         id: "act_high",
         kind: "action_roleloop",
         label: "Log Priority Alert",
-        position: { x: 980, y: 70 },
+        position: { x: 1010, y: 75 },
         config: {
           roleloopAction: "save_note",
           roleloopPayload: "HIGH PRIORITY from {{trigger.body.email}}: {{agent_1.output.text}}",
@@ -261,7 +354,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         id: "out_norm",
         kind: "action_output",
         label: "Standard Response",
-        position: { x: 980, y: 270 },
+        position: { x: 1010, y: 275 },
         config: {
           outputTemplateJson: JSON.stringify(
             { ok: true, routed: "standard", agentReply: "{{agent_1.output.text}}" },
@@ -276,6 +369,24 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
       { id: "e2", source: "agent_1", target: "if_1" },
       { id: "e3", source: "if_1", target: "act_high", sourceHandle: "true", label: "True" },
       { id: "e4", source: "if_1", target: "out_norm", sourceHandle: "false", label: "False" },
+      {
+        id: "es1",
+        source: "sub_model_1",
+        target: "agent_1",
+        targetHandle: "sub_model",
+      },
+      {
+        id: "es2",
+        source: "sub_mem_1",
+        target: "agent_1",
+        targetHandle: "sub_memory",
+      },
+      {
+        id: "es3",
+        source: "sub_tool_1",
+        target: "agent_1",
+        targetHandle: "sub_tool",
+      },
     ],
   },
 ];

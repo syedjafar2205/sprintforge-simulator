@@ -1,4 +1,10 @@
-export type WorkflowNodeCategory = "trigger" | "agent" | "logic" | "action";
+export type WorkflowNodeCategory =
+  | "trigger"
+  | "agent"
+  | "logic"
+  | "action"
+  | "subnode"
+  | "annotation";
 
 export type WorkflowNodeKind =
   | "trigger_manual"
@@ -12,18 +18,33 @@ export type WorkflowNodeKind =
   | "logic_transform"
   | "action_http"
   | "action_roleloop"
-  | "action_output";
+  | "action_output"
+  | "sub_model"
+  | "sub_memory"
+  | "sub_tool"
+  | "sticky_note";
 
 export type WorkflowProviderId =
-  | "openai"
-  | "anthropic"
-  | "google"
-  | "ollama"
+  | "flash_api"
+  | "chat_v1"
+  | "messages_v1"
+  | "local_v1"
   | "http_bearer";
 
 export type WorkflowStatus = "draft" | "published";
 export type WorkflowRunStatus = "queued" | "running" | "success" | "error" | "cancelled";
 export type WorkflowStepStatus = "idle" | "running" | "success" | "error" | "skipped";
+
+export interface WorkflowNodeRuntimeSettings {
+  alwaysOutputData?: boolean;
+  executeOnce?: boolean;
+  retryOnFail?: boolean;
+  maxTries?: number;
+  waitBetweenTriesMs?: number;
+  onError?: "stop" | "continue" | "error_output";
+  note?: string;
+  displayNoteInFlow?: boolean;
+}
 
 export interface WorkflowNodeConfig {
   // Trigger configs
@@ -31,8 +52,8 @@ export interface WorkflowNodeConfig {
   cronExpression?: string;
   eventName?: "task_submitted" | "qualifier_completed" | "project_shipped" | "manual";
 
-  // AI Agent configs (Mastra)
-  provider?: "openai" | "anthropic" | "google" | "ollama";
+  // AI Agent & Sub-node configs
+  provider?: "flash_api" | "chat_v1" | "messages_v1" | "local_v1";
   model?: string;
   credentialId?: string;
   baseUrl?: string;
@@ -41,9 +62,11 @@ export interface WorkflowNodeConfig {
   temperature?: number;
   memoryEnabled?: boolean;
   memoryKey?: string;
+  memoryWindow?: number;
   structuredJson?: boolean;
   jsonSchemaHint?: string;
   enabledTools?: Array<"http_request" | "roleloop_action">;
+  toolSubKind?: "http_request" | "roleloop_action";
 
   // Logic configs
   conditionLeft?: string;
@@ -62,6 +85,12 @@ export interface WorkflowNodeConfig {
   roleloopAction?: "save_note" | "log_audit" | "award_xp";
   roleloopPayload?: string;
   outputTemplateJson?: string;
+
+  // Sticky Note annotation configs
+  stickyText?: string;
+  stickyColor?: "amber" | "emerald" | "sky" | "violet" | "rose";
+  stickyWidth?: number;
+  stickyHeight?: number;
 }
 
 export interface WorkflowGraphNode {
@@ -70,6 +99,9 @@ export interface WorkflowGraphNode {
   label: string;
   position: { x: number; y: number };
   config: WorkflowNodeConfig;
+  disabled?: boolean;
+  pinnedDataJson?: string;
+  settings?: WorkflowNodeRuntimeSettings;
 }
 
 export interface WorkflowGraphEdge {
@@ -84,6 +116,7 @@ export interface WorkflowGraphEdge {
 export interface WorkflowSettings {
   timeoutMs: number;
   maxRetries: number;
+  tags?: string[];
 }
 
 export interface WorkflowRecord {
@@ -94,6 +127,7 @@ export interface WorkflowRecord {
   description: string;
   status: WorkflowStatus;
   activeVersionId: string;
+  tags?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -190,11 +224,7 @@ export function resolveWorkflowTenantId(actor: {
   userType?: string;
 }): string {
   const inst = actor.institutionId?.trim();
-  if (
-    inst &&
-    inst !== "inst-open-cohort" &&
-    inst !== "inst-ind"
-  ) {
+  if (inst && inst !== "inst-open-cohort" && inst !== "inst-ind") {
     return `org:${inst}`;
   }
   return `user:${actor.id}`;

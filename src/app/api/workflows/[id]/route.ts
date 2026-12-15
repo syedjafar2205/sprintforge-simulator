@@ -39,6 +39,7 @@ export async function PATCH(
   const parsed = await parseBoundedJson<{
     name?: string;
     description?: string;
+    tags?: string[];
     status?: WorkflowStatus;
     nodes?: WorkflowGraphNode[];
     edges?: WorkflowGraphEdge[];
@@ -56,6 +57,9 @@ export async function PATCH(
       parsed.data.description !== undefined
         ? sanitizeText(parsed.data.description, 240)
         : undefined,
+    tags: Array.isArray(parsed.data.tags)
+      ? parsed.data.tags.map((t) => sanitizeText(String(t), 24)).filter(Boolean)
+      : undefined,
     status: parsed.data.status,
     nodes: Array.isArray(parsed.data.nodes) ? parsed.data.nodes : undefined,
     edges: Array.isArray(parsed.data.edges) ? parsed.data.edges : undefined,

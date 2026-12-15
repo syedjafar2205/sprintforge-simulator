@@ -28,6 +28,7 @@ export async function GET(request: Request) {
         createdBy: auth.actorId,
         name: starter.name,
         description: starter.description,
+        tags: starter.tags,
         nodes: starter.nodes,
         edges: starter.edges,
       });
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
     createdBy: auth.actorId,
     name: sanitizeText(parsed.data.name || tpl?.name || "New AI Workflow", 80),
     description: sanitizeText(parsed.data.description || tpl?.description || "", 240),
+    tags: tpl?.tags,
     nodes,
     edges,
   });

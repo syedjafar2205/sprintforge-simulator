@@ -650,13 +650,22 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.goto("/templates");
   await page.waitForURL(/\/workspace/);
 
-  // Pro user opens AI Workflows & Agents builder (/workflows) -> runs starter Mastra + React Flow workflow
+  // Pro user opens AI Workflows & Agents builder (/workflows) -> runs workflow, inspects 3-pane modal, sticky note & Executions pin debug
   await page.locator("aside").first().getByRole("link", { name: /^AI Workflows/i }).click();
   await page.waitForURL(/\/workflows/);
   await expect(page.getByRole("region", { name: /Workflow Visual Canvas/i })).toBeVisible();
-  await expect(page.locator("body")).toContainText("Mastra Triage Agent");
-  await page.getByRole("button", { name: /Test Run/i }).click();
+  await expect(page.locator("body")).toContainText("AI Triage Agent");
+  await expect(page.locator("body")).toContainText("Flash Model");
+  await page.getByRole("button", { name: /Add Sticky Note/i }).click();
+  await page.getByRole("button", { name: /Execute Workflow/i }).click();
   await expect(page.locator("body")).toContainText(/Run succeeded/i, { timeout: 20_000 });
+  await page.getByRole("button", { name: /Open 3-Pane Node Editor/i }).click();
+  await expect(page.getByRole("dialog", { name: /Node Editor:/i })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /Node Editor:/i })).toContainText("OUTPUT");
+  await page.getByRole("button", { name: /Close node editor/i }).click();
+  await page.getByRole("button", { name: /^Executions/i }).click();
+  await expect(page.getByRole("button", { name: /Copy to Editor \(Pin Outputs\)/i })).toBeVisible();
+  await page.getByRole("button", { name: /^Editor$/i }).click();
 
   // Responsive overflow check across Tablet (768px), Mobile Portrait (360x800), and Mobile Landscape (844x390)
   for (const vp of [

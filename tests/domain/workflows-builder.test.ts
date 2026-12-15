@@ -23,7 +23,10 @@ import {
   resolveTemplateValue,
   validateCronSchedule,
 } from "../../src/domain/workflows/expressions";
-import { WORKFLOW_STARTER_TEMPLATES } from "../../src/domain/workflows/templates";
+import {
+  WORKFLOW_NODE_PALETTE,
+  WORKFLOW_STARTER_TEMPLATES,
+} from "../../src/domain/workflows/templates";
 import { resolveWorkflowTenantId } from "../../src/domain/workflows/types";
 import {
   activateStudentProSubscription,
@@ -119,12 +122,12 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     const credA = await upsertCredentialForTenant({
       tenantId: "user:tenant-a",
       createdBy: "tenant-a",
-      name: "Tenant A Gemini",
-      provider: "google",
-      secretValue: "AIzaSySecretTenantA123456",
+      name: "Tenant A Flash Key",
+      provider: "flash_api",
+      secretValue: "rl-secret-tenant-a-123456",
     });
     expect(credA.maskedHint).toContain("••••");
-    expect(credA.maskedHint).not.toContain("SecretTenantA");
+    expect(credA.maskedHint).not.toContain("tenant-a-123456");
 
     // Masked list for A omits secret; tenant B sees zero credentials
     const listA = await listCredentialsForTenant("user:tenant-a");
@@ -135,7 +138,7 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     // Tenant B cannot decrypt Tenant A's credential
     expect(await resolveDecryptedSecretForTenant("user:tenant-b", credA.id)).toBeNull();
     const decryptedA = await resolveDecryptedSecretForTenant("user:tenant-a", credA.id);
-    expect(decryptedA?.secret).toBe("AIzaSySecretTenantA123456");
+    expect(decryptedA?.secret).toBe("rl-secret-tenant-a-123456");
 
     // Tenant B cannot read or mutate Tenant A's workflow
     const starter = WORKFLOW_STARTER_TEMPLATES[0];
@@ -156,7 +159,7 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     ).toBeNull();
   });
 
-  it("executes the starter DAG end-to-end with Mastra dry-run fallback, If branching, and step logs", async () => {
+  it("executes the starter DAG end-to-end with dry-run fallback, sub-nodes, If branching, and step logs", async () => {
     const starter = WORKFLOW_STARTER_TEMPLATES[0];
     const created = await createWorkflowForTenant({
       tenantId: "user:runner-1",
@@ -270,8 +273,8 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     // Add + verify + delete BYOK credential
     const credPostRes = await postCredential(
       authedReq("http://localhost/api/workflows/credentials", "POST", proCookie, {
-        name: "My OpenAI Key",
-        provider: "openai",
+        name: "My Chat Key",
+        provider: "chat_v1",
         secretValue: "sk-proj-testkey1234567890",
       })
     );
@@ -404,5 +407,86 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
       { params: Promise.resolve({ id: wfId }) }
     );
     expect(wfDelRes.status).toBe(200);
+  });
+
+  it("supports pinned outputs, muted node pass-through, onError continue, single-step execution, and zero external company names", async () => {
+    const serialized = JSON.stringify({ WORKFLOW_NODE_PALETTE, WORKFLOW_STARTER_TEMPLATES });
+    expect(serialized).not.toMatch(
+      /\b(n8n|mastra|openai|anthropic|google|gemini|claude|gpt|ollama|vercel|neon|dify|activepieces|zapier|wobli|httpbin|acme)\b/i
+    );
+
+    const wf = await createWorkflowForTenant({
+      tenantId: "user:resilient-1",
+      createdBy: "resilient-1",
+      name: "Resilience & Pin Test",
+      tags: ["Debug", "Pin"],
+      nodes: [
+        {
+          id: "t1",
+          kind: "trigger_manual",
+          label: "Manual Trigger",
+          position: { x: 0, y: 0 },
+          config: { samplePayloadJson: '{"message":"hello"}' },
+        },
+        {
+          id: "pin1",
+          kind: "action_http",
+          label: "Pinned HTTP Node",
+          position: { x: 250, y: 0 },
+          pinnedDataJson: '{"mocked":true,"score":99}',
+          config: { httpMethod: "GET", httpUrl: "http://127.0.0.1:9999/should-not-run" },
+        },
+        {
+          id: "muted1",
+          kind: "logic_transform",
+          label: "Muted Mapper",
+          position: { x: 500, y: 0 },
+          disabled: true,
+          config: { transformTemplateJson: '{"shouldBeSkipped":true}' },
+        },
+        {
+          id: "errCont",
+          kind: "action_http",
+          label: "Continue On Error HTTP",
+          position: { x: 750, y: 0 },
+          settings: { onError: "continue", retryOnFail: true, maxTries: 2, waitBetweenTriesMs: 1 },
+          config: { httpMethod: "GET", httpUrl: "http://127.0.0.1:9999/blocked-ssrf" },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "t1", target: "pin1" },
+        { id: "e2", source: "pin1", target: "muted1" },
+        { id: "e3", source: "muted1", target: "errCont" },
+      ],
+    });
+
+    expect(wf.workflow.tags).toEqual(["Debug", "Pin"]);
+
+    const runRes = await executeWorkflowGraph({
+      tenantId: "user:resilient-1",
+      workflowId: wf.workflow.id,
+      version: wf.version,
+      triggerType: "manual",
+      triggerPayload: { message: "hello" },
+    });
+
+    expect(runRes.run.status).toBe("success");
+    expect(runRes.steps[1].output).toEqual({ mocked: true, score: 99 });
+    expect(runRes.steps[2].status).toBe("skipped");
+    expect(runRes.steps[3].status).toBe("error");
+    expect(runRes.steps[3].attempt).toBe(2);
+
+    // Single-node step execution executes only the targeted node
+    const singleRes = await executeWorkflowGraph({
+      tenantId: "user:resilient-1",
+      workflowId: wf.workflow.id,
+      version: wf.version,
+      triggerType: "step_test",
+      triggerPayload: { message: "step-only" },
+      targetNodeId: "pin1",
+    });
+    expect(singleRes.steps).toHaveLength(1);
+    expect(singleRes.steps[0].nodeId).toBe("pin1");
+    expect(singleRes.steps[0].output).toEqual({ mocked: true, score: 99 });
   });
 });

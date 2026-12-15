@@ -9,10 +9,10 @@ import {
 } from "../../../../repositories/workflow-store";
 
 const ALLOWED_PROVIDERS = new Set<WorkflowProviderId>([
-  "openai",
-  "anthropic",
-  "google",
-  "ollama",
+  "flash_api",
+  "chat_v1",
+  "messages_v1",
+  "local_v1",
   "http_bearer",
 ]);
 

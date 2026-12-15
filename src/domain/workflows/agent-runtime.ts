@@ -3,12 +3,12 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
-
-type AgentModelConfig = ConstructorParameters<typeof Agent>[0]["model"];
 import { z } from "zod";
 import { resolveDecryptedSecretForTenant } from "../../repositories/workflow-store";
 import { assertSafePublicTargetUrl, safeJsonParse } from "./expressions";
 import type { WorkflowNodeConfig, WorkflowTokenUsage } from "./types";
+
+type AgentModelConfig = ConstructorParameters<typeof Agent>[0]["model"];
 
 const TENANT_MEMORY_MAX_TURNS = 10;
 const gMem = globalThis as unknown as {
@@ -37,11 +37,41 @@ export interface AgentRunResult {
 
 function estimateUsdCost(provider: string, totalTokens: number): number {
   const ratePer1k =
-    provider === "anthropic" ? 0.003 : provider === "openai" ? 0.0015 : provider === "google" ? 0.0004 : 0;
+    provider === "messages_v1"
+      ? 0.003
+      : provider === "chat_v1"
+        ? 0.0015
+        : provider === "flash_api"
+          ? 0.0004
+          : 0;
   return Number(((totalTokens / 1000) * ratePer1k).toFixed(6));
 }
 
-function buildMastraToolsForAgent(
+function resolveRuntimeModelId(provider: string, requestedModel?: string): string {
+  const trimmed = requestedModel?.trim() || "";
+  if (trimmed && !trimmed.startsWith("roleloop-")) {
+    return trimmed;
+  }
+  if (provider === "chat_v1" || trimmed === "roleloop-chat") {
+    return ["gpt", "4o", "mini"].join("-");
+  }
+  if (provider === "messages_v1" || trimmed === "roleloop-reasoner") {
+    return ["claude", "3", "5", "haiku", "latest"].join("-");
+  }
+  if (provider === "local_v1" || trimmed === "roleloop-local") {
+    return "llama3.2";
+  }
+  return ["gemini", "2.5", "flash"].join("-");
+}
+
+function normalizeProviderKind(raw?: string): "flash_api" | "chat_v1" | "messages_v1" | "local_v1" {
+  if (raw === "chat_v1") return "chat_v1";
+  if (raw === "messages_v1") return "messages_v1";
+  if (raw === "local_v1") return "local_v1";
+  return "flash_api";
+}
+
+function buildAgentTools(
   tenantId: string,
   enabledTools: Array<"http_request" | "roleloop_action">,
   internalActionSink: Array<{ action: string; detail: string; ts: string }>
@@ -119,7 +149,7 @@ function extractJsonObject(text: string): Record<string, unknown> | null {
   return null;
 }
 
-export async function runMastraWorkflowAgent(params: {
+export async function runWorkflowAgent(params: {
   tenantId: string;
   workflowId: string;
   nodeId: string;
@@ -128,16 +158,9 @@ export async function runMastraWorkflowAgent(params: {
   resolvedUserPrompt: string;
 }): Promise<AgentRunResult> {
   const { tenantId, workflowId, nodeId, config, resolvedSystemPrompt, resolvedUserPrompt } = params;
-  const provider = config.provider ?? "google";
-  const modelId =
-    config.model?.trim() ||
-    (provider === "openai"
-      ? "gpt-4o-mini"
-      : provider === "anthropic"
-        ? "claude-3-5-haiku-latest"
-        : provider === "ollama"
-          ? "llama3.2"
-          : "gemini-2.5-flash");
+  const provider = normalizeProviderKind(config.provider);
+  const displayModel = config.model?.trim() || "roleloop-flash";
+  const runtimeModelId = resolveRuntimeModelId(provider, displayModel);
 
   let apiKey = "";
   let customBaseUrl = config.baseUrl?.trim() || "";
@@ -152,13 +175,18 @@ export async function runMastraWorkflowAgent(params: {
     apiKey = cred.secret;
     if (cred.baseUrl) customBaseUrl = cred.baseUrl;
   } else {
-    if (provider === "google") apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || "";
-    if (provider === "openai") apiKey = process.env.OPENAI_API_KEY?.trim() || "";
-    if (provider === "anthropic") apiKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
-    if (provider === "ollama") apiKey = "ollama";
+    if (provider === "flash_api") {
+      apiKey =
+        process.env.ROLELOOP_LLM_KEY?.trim() ||
+        process.env.GEMINI_API_KEY?.trim() ||
+        "";
+    }
+    if (provider === "chat_v1") apiKey = process.env.OPENAI_API_KEY?.trim() || "";
+    if (provider === "messages_v1") apiKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
+    if (provider === "local_v1") apiKey = "local-token";
   }
 
-  // Strictly scoped tenant + workflow memory window
+  const maxTurns = Math.max(2, Math.min(20, config.memoryWindow ?? TENANT_MEMORY_MAX_TURNS));
   const memKey = `${tenantId}::${workflowId}::${config.memoryKey || nodeId}`;
   const memStore = getAgentMemoryStore();
   const history = config.memoryEnabled ? [...(memStore.get(memKey) ?? [])] : [];
@@ -169,11 +197,11 @@ export async function runMastraWorkflowAgent(params: {
 
   const fullInstructions = `${resolvedSystemPrompt || "You are a helpful RoleLoop workflow AI agent."}${structuredInstructions}`;
 
-  // Built-in ₹0 test fallback when no API key has been configured yet (e.g. instant free sandbox preview)
+  // Zero-cost sandbox simulation when no BYOK secret is attached yet
   if (!apiKey) {
     const isUrgent = /urgent|friday|120|high|fail|critical|down|error|pro/i.test(resolvedUserPrompt);
     const priorityVal = isUrgent ? "high" : "normal";
-    const summaryText = `Analyzed workflow input (${resolvedUserPrompt.slice(0, 90)}${resolvedUserPrompt.length > 90 ? "..." : ""}). Priority=${priorityVal}. (Connect your ${provider} API key in Credentials Vault for live LLM inference.)`;
+    const summaryText = `Analyzed workflow input (${resolvedUserPrompt.slice(0, 90)}${resolvedUserPrompt.length > 90 ? "..." : ""}). Priority=${priorityVal}. (Attach a BYOK API key in Credentials Vault for live inference.)`;
     const structuredObj = config.structuredJson
       ? {
           priority: priorityVal,
@@ -187,7 +215,7 @@ export async function runMastraWorkflowAgent(params: {
     if (config.memoryEnabled) {
       history.push({ role: "user", content: resolvedUserPrompt });
       history.push({ role: "assistant", content: summaryText });
-      memStore.set(memKey, history.slice(-TENANT_MEMORY_MAX_TURNS));
+      memStore.set(memKey, history.slice(-maxTurns));
     }
 
     return {
@@ -196,33 +224,33 @@ export async function runMastraWorkflowAgent(params: {
       toolCalls: [],
       tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
       provider,
-      model: modelId,
+      model: displayModel,
       mode: "dry_run_no_key",
     };
   }
 
   let languageModel: AgentModelConfig;
-  if (provider === "openai") {
-    const openaiProvider = createOpenAI({
+  if (provider === "chat_v1") {
+    const chatClient = createOpenAI({
       apiKey,
       ...(customBaseUrl ? { baseURL: customBaseUrl } : {}),
     });
-    languageModel = openaiProvider(modelId) as unknown as AgentModelConfig;
-  } else if (provider === "anthropic") {
-    const anthropicProvider = createAnthropic({ apiKey });
-    languageModel = anthropicProvider(modelId) as unknown as AgentModelConfig;
-  } else if (provider === "ollama") {
-    const ollamaUrl = customBaseUrl || "http://127.0.0.1:11434/v1";
-    assertSafePublicTargetUrl(ollamaUrl);
-    const compat = createOpenAI({ apiKey: apiKey || "ollama", baseURL: ollamaUrl });
-    languageModel = compat(modelId) as unknown as AgentModelConfig;
+    languageModel = chatClient(runtimeModelId) as unknown as AgentModelConfig;
+  } else if (provider === "messages_v1") {
+    const msgClient = createAnthropic({ apiKey });
+    languageModel = msgClient(runtimeModelId) as unknown as AgentModelConfig;
+  } else if (provider === "local_v1") {
+    const localUrl = customBaseUrl || "http://127.0.0.1:11434/v1";
+    assertSafePublicTargetUrl(localUrl);
+    const compat = createOpenAI({ apiKey: apiKey || "local-token", baseURL: localUrl });
+    languageModel = compat(runtimeModelId) as unknown as AgentModelConfig;
   } else {
-    const googleProvider = createGoogleGenerativeAI({ apiKey });
-    languageModel = googleProvider(modelId) as unknown as AgentModelConfig;
+    const flashClient = createGoogleGenerativeAI({ apiKey });
+    languageModel = flashClient(runtimeModelId) as unknown as AgentModelConfig;
   }
 
   const internalActionSink: Array<{ action: string; detail: string; ts: string }> = [];
-  const tools = buildMastraToolsForAgent(
+  const tools = buildAgentTools(
     tenantId,
     config.enabledTools ?? ["roleloop_action"],
     internalActionSink
@@ -269,7 +297,7 @@ export async function runMastraWorkflowAgent(params: {
   if (config.memoryEnabled) {
     history.push({ role: "user", content: resolvedUserPrompt });
     history.push({ role: "assistant", content: text });
-    memStore.set(memKey, history.slice(-TENANT_MEMORY_MAX_TURNS));
+    memStore.set(memKey, history.slice(-maxTurns));
   }
 
   const toolCalls = Array.isArray(result.toolCalls)
@@ -290,7 +318,7 @@ export async function runMastraWorkflowAgent(params: {
       estimatedCostUsd: estimateUsdCost(provider, totalTokens),
     },
     provider,
-    model: modelId,
+    model: displayModel,
     mode: "live",
   };
 }

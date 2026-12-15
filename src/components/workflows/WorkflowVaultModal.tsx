@@ -16,11 +16,11 @@ export interface WorkflowVaultModalProps {
 }
 
 const PROVIDER_OPTIONS: Array<{ id: WorkflowProviderId; label: string; placeholder: string }> = [
-  { id: "google", label: "Google Gemini", placeholder: "AIzaSy..." },
-  { id: "openai", label: "OpenAI / Compatible", placeholder: "sk-proj-..." },
-  { id: "anthropic", label: "Anthropic Claude", placeholder: "sk-ant-..." },
-  { id: "ollama", label: "Ollama / Local OpenAI-Compat", placeholder: "ollama or token" },
-  { id: "http_bearer", label: "HTTP Bearer / API Key", placeholder: "Bearer secret token" },
+  { id: "flash_api", label: "Flash LLM Engine Key", placeholder: "Paste API Key..." },
+  { id: "chat_v1", label: "Chat Completions (/v1) Key", placeholder: "Paste Bearer / API Key..." },
+  { id: "messages_v1", label: "Messages Reasoning API Key", placeholder: "Paste API Key..." },
+  { id: "local_v1", label: "Local / Custom Endpoint (/v1)", placeholder: "Optional auth token" },
+  { id: "http_bearer", label: "HTTP Bearer / Webhook Secret", placeholder: "Bearer secret token" },
 ];
 
 export function WorkflowVaultModal({
@@ -30,7 +30,7 @@ export function WorkflowVaultModal({
   onRefresh,
 }: WorkflowVaultModalProps) {
   const [name, setName] = useState("");
-  const [provider, setProvider] = useState<WorkflowProviderId>("google");
+  const [provider, setProvider] = useState<WorkflowProviderId>("flash_api");
   const [secretValue, setSecretValue] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,86 +99,80 @@ export function WorkflowVaultModal({
             <span className="h-8 w-8 rounded-xl bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
               <KeyRound className="h-4 w-4" />
             </span>
-            <div className="min-w-0">
-              <h2 className="text-sm font-extrabold text-[var(--ink)] truncate">
-                Encrypted Credentials Vault (BYOK)
+            <div>
+              <h2 className="text-sm font-extrabold text-[var(--ink)]">
+                Credentials Vault (BYOK)
               </h2>
-              <p className="text-[11px] text-[var(--ink-3)] truncate">
-                AES-256-GCM encrypted per tenant workspace · Keys never leave server
+              <p className="text-[11px] text-[var(--ink-3)]">
+                Encrypted at rest with AES-256-GCM · Strictly isolated to your workspace
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Credentials Vault"
-            className="btn press !h-8 !w-8 !p-0 shrink-0"
+            aria-label="Close vault modal"
+            className="btn press !h-8 !w-8 !p-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-4 space-y-4 max-h-[75dvh] overflow-y-auto">
+        <div className="p-4 space-y-4 max-h-[75vh] overflow-y-auto">
           <form onSubmit={handleAdd} className="space-y-3 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
-                  Provider
+                  Provider Adapter
                 </label>
                 <select
                   value={provider}
                   onChange={(e) => setProvider(e.target.value as WorkflowProviderId)}
-                  className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)]"
+                  className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs text-[var(--ink)]"
                 >
-                  {PROVIDER_OPTIONS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
+                  {PROVIDER_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
-                  Credential Label
+                  Label
                 </label>
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Production Gemini Key"
-                  className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)]"
+                  placeholder="e.g. Production AI Key"
+                  className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs text-[var(--ink)]"
                 />
               </div>
             </div>
 
             <div>
               <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
-                API Key / Secret
+                API Key / Secret (never displayed again after save)
               </label>
               <input
                 type="password"
                 value={secretValue}
                 onChange={(e) => setSecretValue(e.target.value)}
-                placeholder={
-                  PROVIDER_OPTIONS.find((p) => p.id === provider)?.placeholder ?? "Enter key..."
-                }
-                className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 text-xs font-mono text-[var(--ink)]"
+                placeholder={PROVIDER_OPTIONS.find((o) => o.id === provider)?.placeholder}
+                className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs font-mono text-[var(--ink)]"
               />
             </div>
 
-            {(provider === "openai" || provider === "ollama") && (
+            {(provider === "chat_v1" || provider === "local_v1") && (
               <div>
                 <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
-                  Custom Base URL (Optional)
+                  Custom Base URL (optional, HTTPS)
                 </label>
                 <input
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
-                  placeholder={
-                    provider === "ollama"
-                      ? "https://your-ollama-proxy.example/v1"
-                      : "https://api.openai.com/v1"
-                  }
-                  className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 text-xs font-mono text-[var(--ink)]"
+                  placeholder="https://api.example.com/v1"
+                  className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs font-mono text-[var(--ink)]"
                 />
               </div>
             )}
@@ -187,39 +181,46 @@ export function WorkflowVaultModal({
               <p className="text-xs font-bold text-rose-600 dark:text-rose-400">{error}</p>
             )}
 
-            <Button type="submit" variant="primary" size="sm" disabled={busy} className="w-full">
+            <Button type="submit" variant="primary" size="sm" disabled={busy}>
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-              Encrypt &amp; Save Credential
+              Encrypt &amp; Save Key
             </Button>
           </form>
 
           <div className="space-y-2">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              Saved Tenant Credentials ({credentials.length})
-            </p>
+            <h3 className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+              Saved Workspace Credentials ({credentials.length})
+            </h3>
             {credentials.length === 0 ? (
-              <p className="text-xs text-[var(--ink-3)] rounded-lg border border-dashed border-[var(--line-mid)] p-3 text-center">
-                No keys saved yet. You can still run Test Runs in free Sandbox Fallback mode or add your BYOK key above.
+              <p className="text-xs text-[var(--ink-3)] py-3 text-center border border-dashed border-[var(--line-mid)] rounded-xl">
+                No BYOK keys saved yet. Without a key, AI Agent nodes run in free sandbox preview mode.
               </p>
             ) : (
-              credentials.map((c) => (
+              credentials.map((cred) => (
                 <div
-                  key={c.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2 text-xs"
+                  key={cred.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="font-bold text-[var(--ink)] truncate">{c.name}</p>
-                    <p className="font-mono text-[10.5px] text-[var(--ink-3)] truncate">
-                      {c.provider} · {c.maskedHint}
+                    <div className="flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                      <span className="text-xs font-bold text-[var(--ink)] truncate">
+                        {cred.name}
+                      </span>
+                      <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-[var(--ink-3)]">
+                        {cred.provider}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11px] text-[var(--ink-3)] mt-0.5">
+                      {cred.maskedHint}
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void handleDelete(c.id)}
-                    aria-label={`Delete ${c.name}`}
-                    className="btn press !h-7 !px-2 text-[11px] text-rose-600 shrink-0"
+                    onClick={() => void handleDelete(cred.id)}
+                    aria-label={`Delete credential ${cred.name}`}
+                    className="btn press !h-8 !px-2 text-rose-600 hover:bg-rose-500/10"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

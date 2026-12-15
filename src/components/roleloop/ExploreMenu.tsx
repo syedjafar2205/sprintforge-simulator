@@ -69,7 +69,7 @@ const PILLARS: Array<{
       },
       {
         title: "AI Workflows & Agents",
-        subtitle: "Multi-tenant visual node automation builder with Mastra AI Agents & BYOK vault",
+        subtitle: "Multi-tenant visual node automation builder with AI Agents & BYOK vault",
         href: "/workflows",
         tag: "New",
       },

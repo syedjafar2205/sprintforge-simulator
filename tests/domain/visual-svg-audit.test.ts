@@ -99,6 +99,6 @@ describe("All 16 Visual Courses SVG/Card Bounds Audit", () => {
     }
 
     console.log("AUDIT_STATS:", JSON.stringify(maxStats, null, 2));
-    expect(VISUAL_TRACK_CATALOG.length).toBe(16);
+    expect(VISUAL_TRACK_CATALOG.length).toBe(18);
   });
 });

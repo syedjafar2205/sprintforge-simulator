@@ -84,6 +84,7 @@ export function AiAcademyView({
   const [paused, setPaused] = useState(false);
   const [playCompleted, setPlayCompleted] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [selectedLabNum, setSelectedLabNum] = useState<number>(101);
 
   const [sandboxOpen, setSandboxOpen] = useState(false);
@@ -171,9 +172,9 @@ export function AiAcademyView({
         }
         return prev + 1;
       });
-    }, 1800);
+    }, Math.round(1800 / Math.max(0.5, playbackSpeed)));
     return () => window.clearInterval(timer);
-  }, [autoplay, paused, lessonLocked, lessonPageMode, totalSteps]);
+  }, [autoplay, paused, lessonLocked, lessonPageMode, totalSteps, playbackSpeed]);
 
   const handleSelectCategory = useCallback((nextCatId: AiAtlasCategoryId) => {
     setCategoryId(nextCatId);
@@ -567,6 +568,8 @@ export function AiAcademyView({
                     }}
                     nextLessonTitle={nextLessonTitle}
                     onNextLesson={() => setLessonPageMode("quiz")}
+                    speedMultiplier={playbackSpeed}
+                    onSpeedChange={setPlaybackSpeed}
                   />
 
                   {/* Page-Wise Next Step: Lesson -> 3-Question Topic Quiz -> Next Topic */}

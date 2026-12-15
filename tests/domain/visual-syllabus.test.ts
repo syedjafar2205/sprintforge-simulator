@@ -9,10 +9,10 @@ import {
 } from "../../src/domain/visual-syllabus/catalog";
 
 describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
-  it("separates Java and Python Zero-to-Hero tracks, removes tools, and keeps all 16 visual tracks intact", () => {
-    expect(VISUAL_TRACK_CATALOG).toHaveLength(16);
+  it("separates Java and Python Zero-to-Hero tracks, removes tools, and keeps all 18 visual tracks intact", () => {
+    expect(VISUAL_TRACK_CATALOG).toHaveLength(18);
     expect(VISUAL_TRACK_CATALOG.some((t) => t.id === ("tools" as string))).toBe(false);
-    expect(TOTAL_VISUAL_LESSONS).toBe(466);
+    expect(TOTAL_VISUAL_LESSONS).toBe(572);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sql")?.lessonCount).toBe(57);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "java")?.lessonCount).toBe(99);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "python")?.lessonCount).toBe(98);
@@ -21,9 +21,13 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "git")?.lessonCount).toBe(12);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "qa_security")?.lessonCount).toBe(12);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "core_cs")?.lessonCount).toBe(16);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "data_eng")?.lessonCount).toBe(12);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "cloud")?.lessonCount).toBe(12);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "cybersec")?.lessonCount).toBe(12);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "backend")?.lessonCount).toBe(38);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "devops")?.lessonCount).toBe(23);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "data_eng")?.lessonCount).toBe(31);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "cloud")?.lessonCount).toBe(27);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "cybersec")?.lessonCount).toBe(23);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "pm")?.lessonCount).toBe(17);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sdlc_adlc")?.lessonCount).toBe(15);
   });
 
   it("maps legacy ?track and ?phase deep-links accurately without dead routes", () => {
@@ -58,9 +62,9 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
     expect(resolveLegacyTrackAndModule("zero-trust", "2").trackId).toBe("cybersec");
   });
 
-  it("loads all 16 lazy tracks and validates every visual lesson", async () => {
+  it("loads all 18 lazy tracks and validates every visual lesson", async () => {
     const allTracks = await loadAllVisualTracks();
-    expect(allTracks).toHaveLength(16);
+    expect(allTracks).toHaveLength(18);
 
     let totalLoaded = 0;
     const seenTrackLessonPairs = new Set<string>();
@@ -116,7 +120,7 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
       totalLoaded += trackLessons;
     }
 
-    expect(totalLoaded).toBe(466);
+    expect(totalLoaded).toBe(572);
   });
 
   it("prepares Java 17 snippets and detects unbalanced syntax cleanly", () => {

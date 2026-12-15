@@ -298,6 +298,8 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
       "qa_security",
       "ml",
       "llm",
+      "pm",
+      "sdlc_adlc",
     ]);
     const LEAK_PATTERNS = [
       /FROM picks the notebook/i,

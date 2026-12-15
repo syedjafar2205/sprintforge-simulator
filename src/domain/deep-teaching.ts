@@ -38,6 +38,8 @@ export type TeachingTrackScope =
   | "llm"
   | "aiops"
   | "stories"
+  | "pm"
+  | "sdlc_adlc"
   | "tools";
 
 interface PatternRule {
@@ -589,6 +591,34 @@ const TRACK_FALLBACK_RULES: Partial<Record<string, PatternRule>> = {
     mistakeInput: "Only testing valid input like qty = 1",
     mistakeOutput: "Also test qty = 0, qty = -5, missing auth, and duplicate submits",
     mistakeWhy: "Most real customer bugs happen on boundary and invalid inputs, not on the happy path.",
+  },
+  pm: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Predictable Delivery",
+    expectedSpace: "Clear Scope & Risk Plan",
+    analogy:
+      "Think of Project Management like planning a college tech fest: you define clear scope (what's in vs out), build a timeline with milestones, assign owners (RACI), and watch risks early so launch day runs smoothly.",
+    brute: "Starting work without agreed scope, owners, or buffer leads to chaos and missed deadlines.",
+    optimal: "Break work into a clear WBS, assign single accountable owners, and track risks and changes visibly.",
+    mistakeLabel: "Common Mistake (Silent Scope Creep)",
+    mistakeInput: "Adding unapproved features mid-sprint without adjusting schedule",
+    mistakeOutput: "Log a formal Change Request & trade off timeline/scope explicitly",
+    mistakeWhy: "Unchecked additions silently derail cost, schedule, and team quality.",
+  },
+  sdlc_adlc: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Repeatable Lifecycle",
+    expectedSpace: "Deterministic + Eval Gates",
+    analogy:
+      "Think of SDLC vs ADLC like building a bridge vs training a self-driving shuttle: traditional SDLC code follows deterministic rules you unit-test once, while AI ADLC agents adapt dynamically and need continuous evaluation, guardrails, and human review gates.",
+    brute: "Deploying AI agents using only deterministic pass/fail assumptions misses probabilistic failures.",
+    optimal: "Combine deterministic SDLC CI/CD reliability with ADLC golden-set evals, trajectories, and safety guardrails.",
+    mistakeLabel: "Common Mistake (Skipping Eval Suites Before Deploying Agents)",
+    mistakeInput: "Prompt tweaked -> shipped straight to live users",
+    mistakeOutput: "Run regression evals + trajectory checks + guardrail assertions first",
+    mistakeWhy: "A single prompt tweak can break earlier tool calls unless automated ADLC evals catch regressions.",
   },
 };
 

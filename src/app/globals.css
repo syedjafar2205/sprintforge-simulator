@@ -436,6 +436,19 @@ html[data-theme=dark] .card-accent {
   animation: rl-stagger-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
 }
 
+@keyframes rl-iso-float-kf {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3.5px);
+  }
+}
+
+.rl-iso-float {
+  animation: rl-iso-float-kf 2.8s ease-in-out infinite;
+}
+
 @media (orientation: landscape) and (max-height: 540px) {
   .rl-code-textarea {
     max-height: 185px;
@@ -479,7 +492,8 @@ html[data-theme=dark] .card-accent {
   .rl-tab-enter,
   .rl-stagger-1,
   .rl-stagger-2,
-  .rl-stagger-3 {
+  .rl-stagger-3,
+  .rl-iso-float {
     animation: none;
   }
   .rl-motion-card:hover,

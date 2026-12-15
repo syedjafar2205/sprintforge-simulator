@@ -64,14 +64,14 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
   },
   {
     id: "backend",
-    name: "Backend APIs (Java & Python)",
-    pillLabel: "Backend APIs (16)",
+    name: "Backend & Distributed Networking",
+    pillLabel: "Backend & Net (38)",
     level: "Intermediate",
     tagline:
-      "Spring Boot & FastAPI request flows, JWT auth boundaries, uploads, real-time & OpenAPI",
+      "HTTP/1-3, TCP/TLS, Spring Boot & FastAPI request flows, JWT auth, resilience & real-time",
     color: "orange",
-    moduleCount: 4,
-    lessonCount: 16,
+    moduleCount: 9,
+    lessonCount: 38,
   },
   {
     id: "git",
@@ -109,46 +109,68 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
   {
     id: "data_eng",
     name: "Data Engineering & Lakehouse",
-    pillLabel: "Data Eng (12)",
+    pillLabel: "Data Eng (31)",
     level: "Intermediate",
     tagline:
       "Medallion lakehouses, Delta/Iceberg, Spark shuffles, Airflow DAGs, dbt contracts, Flink & CDC",
     color: "mint",
-    moduleCount: 3,
-    lessonCount: 12,
+    moduleCount: 10,
+    lessonCount: 31,
   },
   {
     id: "cloud",
     name: "Cloud Architecture & FinOps",
-    pillLabel: "Cloud (12)",
+    pillLabel: "Cloud (27)",
     level: "Intermediate",
     tagline:
       "Compute, Kubernetes, VPC networking, storage tiers, CDN edge, IAM least privilege & multi-region DR",
     color: "cyan",
-    moduleCount: 3,
-    lessonCount: 12,
+    moduleCount: 6,
+    lessonCount: 27,
   },
   {
     id: "devops",
-    name: "DevOps, Docker & CI/CD",
-    pillLabel: "DevOps & CI (16)",
+    name: "DevOps, IaC & GitOps",
+    pillLabel: "DevOps & IaC (23)",
     level: "Intermediate",
     tagline:
-      "Multi-stage Docker builds, GitHub Actions, Kubernetes autoscaling, Terraform & backups",
+      "Containers, Kubernetes, CI/CD canary rollouts, Terraform IaC, GitOps & AIOps telemetry",
     color: "acid",
-    moduleCount: 4,
-    lessonCount: 16,
+    moduleCount: 8,
+    lessonCount: 23,
   },
   {
     id: "cybersec",
     name: "Cybersecurity, Zero Trust & SOC",
-    pillLabel: "CyberSec (12)",
+    pillLabel: "CyberSec (23)",
     level: "Intermediate",
     tagline:
       "Cryptography, TLS/PKI, Zero Trust, SSO/OIDC, JIT access, WAF/DDoS, SIEM/SOAR & SOC 2",
     color: "pink",
-    moduleCount: 3,
-    lessonCount: 12,
+    moduleCount: 6,
+    lessonCount: 23,
+  },
+  {
+    id: "pm",
+    name: "Technical Project Management",
+    pillLabel: "PM (17)",
+    level: "Start Here · Zero to Hero",
+    tagline:
+      "Charter, WBS, Critical Path, PERT estimation, RACI, Earned Value (EVM) & Risk Governance",
+    color: "lavender",
+    moduleCount: 5,
+    lessonCount: 17,
+  },
+  {
+    id: "sdlc_adlc",
+    name: "SDLC & Agentic ADLC",
+    pillLabel: "SDLC / ADLC (15)",
+    level: "Basics → Advanced",
+    tagline:
+      "Waterfall, Agile, DevSecOps CI/CD compared side-by-side with Agentic ADLC & Human Gates",
+    color: "cyan",
+    moduleCount: 4,
+    lessonCount: 15,
   },
   {
     id: "qa_security",
@@ -253,6 +275,18 @@ export function resolveLegacyTrackAndModule(
     rawTrack === "zero-trust"
   ) {
     trackId = "cybersec";
+  } else if (
+    rawTrack === "pm" ||
+    rawTrack === "project-management" ||
+    rawTrack === "project_management"
+  ) {
+    trackId = "pm";
+  } else if (
+    rawTrack === "sdlc_adlc" ||
+    rawTrack === "sdlc" ||
+    rawTrack === "adlc"
+  ) {
+    trackId = "sdlc_adlc";
   } else if (
     rawTrack === "sql" ||
     rawTrack === "sysdesign" ||
@@ -370,6 +404,14 @@ export async function loadVisualTrack(
     case "cybersec": {
       const m = await import("./tracks/cybersec");
       return m.CYBERSEC_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "pm": {
+      const m = await import("./tracks/pm");
+      return m.PM_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "sdlc_adlc": {
+      const m = await import("./tracks/sdlc-adlc");
+      return m.SDLC_ADLC_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
     }
   }
 }

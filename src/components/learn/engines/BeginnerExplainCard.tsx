@@ -112,6 +112,26 @@ const BEGINNER_GLOSSARY: GlossaryRule[] = [
     pattern: /\b(embedding|rag|vector search|kv cache|llm|token limit)\b/i,
     meaning: "Finds the most relevant verified facts first before asking the AI model to write a clear answer.",
   },
+  {
+    term: "TCP Handshake & RTT",
+    pattern: /\b(tcp|syn|syn-ack|3-way handshake|rtt|time_wait|socket)\b/i,
+    meaning: "A quick 3-step hello (SYN, SYN-ACK, ACK) so client and server agree on packet sequence numbers before data flows.",
+  },
+  {
+    term: "WBS / Critical Path / EVM",
+    pattern: /\b(wbs|critical path|pert|raci|earned value|evm|charter|scope creep)\b/i,
+    meaning: "Structured planning tools that break big goals into clear tasks, owners, and zero-slack schedule dates.",
+  },
+  {
+    term: "SDLC & Agentic ADLC",
+    pattern: /\b(sdlc|adlc|waterfall|agile|human gate|canary)\b/i,
+    meaning: "Step-by-step lifecycle from idea to shipped software — ADLC adds AI speed paired with human safety gates.",
+  },
+  {
+    term: "Zero Trust & Least Privilege",
+    pattern: /\b(zero trust|least privilege|tls|pki|oidc|siem|soar|mtls)\b/i,
+    meaning: "Never trust blindly inside a network — verify every identity, token, and permission on every request.",
+  },
 ];
 
 interface TutorReplyState {

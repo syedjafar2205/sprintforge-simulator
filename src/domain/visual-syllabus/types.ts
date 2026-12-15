@@ -16,7 +16,9 @@ export type VisualTrackId =
   | "core_cs"
   | "data_eng"
   | "cloud"
-  | "cybersec";
+  | "cybersec"
+  | "pm"
+  | "sdlc_adlc";
 
 export type AlgoLang = "java" | "python";
 
@@ -260,16 +262,37 @@ export type AppliedDomainKind =
   | "cloud"
   | "cybersec"
   | "aiops"
-  | "stories";
+  | "stories"
+  | "pm"
+  | "sdlc_adlc";
+
+export interface IsoFloorZone {
+  id: string;
+  label: string;
+  fromIdx: number;
+  toIdx: number;
+  tone?: "indigo" | "emerald" | "amber" | "rose" | "sky";
+}
+
+export interface StageNoteCard {
+  title: string;
+  kind: "sparkline" | "bars" | "preview" | "cheatsheet";
+  rows: Array<{ label: string; value: string; pct?: number; badge?: string }>;
+  sparkline?: number[];
+}
 
 export interface AppliedStep {
   tag: "CONCEPT" | "FLOW" | "STATE" | "TRACE" | "WATCH OUT";
   title: string;
   explanation: string;
+  caption?: string;
   notice?: string;
   keyIdea?: string;
   whatChanged?: string[];
   attentionBars?: Array<{ label: string; weight: number; highlight?: boolean }>;
+  zones?: IsoFloorZone[];
+  noteCard?: StageNoteCard;
+  packetLegend?: Array<{ label: string; tone?: "indigo" | "emerald" | "amber" | "violet" | "rose" | "sky" }>;
   code: string;
   activeLines: number[];
   activePacketLabel: string;
@@ -280,6 +303,7 @@ export interface AppliedStep {
     sub: string;
     badge?: string;
     state: "idle" | "active" | "done" | "error";
+    dimmed?: boolean;
   }>;
   stateInspect: Array<{ key: string; val: string; highlight?: boolean }>;
 }

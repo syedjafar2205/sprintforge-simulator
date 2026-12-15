@@ -17,6 +17,7 @@ import {
   Cpu,
   Database,
   GitBranch,
+  Kanban,
   Layers,
   Loader2,
   Lock,
@@ -28,6 +29,7 @@ import {
   ShieldCheck,
   Sparkles,
   Terminal,
+  Workflow,
   X,
 } from "lucide-react";
 import {
@@ -86,6 +88,8 @@ const TRACK_SHORT_LABELS: Record<VisualTrackId, string> = {
   data_eng: "Data Eng",
   cloud: "Cloud",
   cybersec: "CyberSec",
+  pm: "PM",
+  sdlc_adlc: "SDLC / ADLC",
 };
 
 const TRACK_BADGE_COLORS: Record<VisualTrackId, string> = {
@@ -105,6 +109,8 @@ const TRACK_BADGE_COLORS: Record<VisualTrackId, string> = {
   qa_security: "bg-[#D97706] text-white",
   ml: "bg-[#9333EA] text-white",
   llm: "bg-[#6D28D9] text-white",
+  pm: "bg-[#4F46E5] text-white",
+  sdlc_adlc: "bg-[#0284C7] text-white",
 };
 
 const TRACK_ICONS: Record<VisualTrackId, React.ComponentType<{ className?: string }>> = {
@@ -124,6 +130,8 @@ const TRACK_ICONS: Record<VisualTrackId, React.ComponentType<{ className?: strin
   data_eng: Layers,
   cloud: Cloud,
   cybersec: ShieldAlert,
+  pm: Kanban,
+  sdlc_adlc: Workflow,
 };
 
 function buildJavaConsoleStarter(snippet: string, title?: string): string {
@@ -174,6 +182,7 @@ export function VisualStudioShell({
   const [playCompleted, setPlayCompleted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
   const [userScope, setUserScope] = useState("anon");
   const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
@@ -451,9 +460,9 @@ export function VisualStudioShell({
         }
         return prev + 1;
       });
-    }, 1800);
+    }, Math.round(1800 / Math.max(0.5, playbackSpeed)));
     return () => window.clearInterval(timer);
-  }, [autoplay, paused, totalSteps]);
+  }, [autoplay, paused, totalSteps, playbackSpeed]);
 
   // Load all tracks when Search modal opens
   useEffect(() => {
@@ -1145,6 +1154,8 @@ export function VisualStudioShell({
                     }
                     nextLessonTitle={nextLessonItem?.title}
                     onNextLesson={() => setLearnPageMode("quiz")}
+                    speedMultiplier={playbackSpeed}
+                    onSpeedChange={setPlaybackSpeed}
                   />
                 )}
 

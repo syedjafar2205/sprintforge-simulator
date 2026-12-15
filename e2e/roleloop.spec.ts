@@ -530,7 +530,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Replay step/i })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Pause stage/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Hover or tap any server");
-  for (const trackLabel of [/^HTML\/CSS \(/i, /^Backend \(/i, /^JS\/React \(/i, /^Git \(/i, /^QA & Sec \(/i, /^DevOps \(/i, /^Data Eng \(/i, /^Cloud \(/i, /^CyberSec \(/i]) {
+  for (const trackLabel of [/^HTML\/CSS \(/i, /^Backend \(/i, /^JS\/React \(/i, /^Git \(/i, /^QA & Sec \(/i, /^DevOps \(/i, /^Data Eng \(/i, /^Cloud \(/i, /^CyberSec \(/i, /^PM \(/i, /^SDLC \/ ADLC \(/i]) {
     await trackTabs.getByRole("tab", { name: trackLabel }).click();
     await expect(page.locator(".pipe-node").first()).toBeVisible();
   }
@@ -911,11 +911,11 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /2\. Repeat Buyers Detection/i }).click();
   await expect(page.locator("body")).toContainText(/RoleLoop Pro/i);
 
-  // Dedicated AI & Agentic AI Academy (/ai-academy): 114 visual lessons across 7 icon categories + Explore Topics, 25 interactive labs, 25 AI projects & mobile check
+  // Dedicated AI & Agentic AI Academy (/ai-academy): 171 visual lessons across 7 icon categories + Explore Topics, 25 interactive labs, 25 AI projects & mobile check
   await page.goto("/ai-academy");
   await expect(page).toHaveURL(/\/ai-academy/);
   await expect(page.getByRole("heading", { name: /AI & Agentic AI Academy/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Visual Lessons \(114\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visual Lessons \(171\)$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Interactive AI Labs \(25\)$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /^AI Real Projects \(25\)$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();

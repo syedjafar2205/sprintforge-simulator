@@ -650,16 +650,21 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.goto("/templates");
   await page.waitForURL(/\/workspace/);
 
-  // Pro user opens AI Workflows & Agents builder (/workflows) -> runs workflow, inspects 3-pane modal, sticky note & Executions pin debug
+  // Pro user opens AI Workflows & Agents builder (/workflows) -> runs workflow, toggles fullscreen console, bottom dock config, 3-pane modal & Executions pin debug
   await page.locator("aside").first().getByRole("link", { name: /^AI Workflows/i }).click();
   await page.waitForURL(/\/workflows/);
   await expect(page.getByRole("region", { name: /Workflow Visual Canvas/i })).toBeVisible();
   await expect(page.locator("body")).toContainText("AI Triage Agent");
   await expect(page.locator("body")).toContainText("Flash Model");
+  await page.getByRole("button", { name: /Enter Fullscreen Console/i }).click();
+  await expect(page.getByRole("button", { name: /Exit Fullscreen Console/i })).toBeVisible();
+  await page.getByRole("button", { name: /Exit Fullscreen Console/i }).click();
   await page.getByRole("button", { name: /Add Sticky Note/i }).click();
   await page.getByRole("button", { name: /Execute Workflow/i }).click();
   await expect(page.locator("body")).toContainText(/Run succeeded/i, { timeout: 20_000 });
-  await page.getByRole("button", { name: /Open 3-Pane Node Editor/i }).click();
+  await page.getByRole("button", { name: /^Node Config/i }).click();
+  await expect(page.locator("body")).toContainText(/Parameters/i);
+  await page.getByRole("button", { name: /Open 3-Pane Node Editor/i }).first().click();
   await expect(page.getByRole("dialog", { name: /Node Editor:/i })).toBeVisible();
   await expect(page.getByRole("dialog", { name: /Node Editor:/i })).toContainText("OUTPUT");
   await page.getByRole("button", { name: /Close node editor/i }).click();

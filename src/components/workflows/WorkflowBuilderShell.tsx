@@ -30,6 +30,8 @@ import {
   LayoutGrid,
   Loader2,
   Lock,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Pin,
   Play,
@@ -150,7 +152,9 @@ export function WorkflowBuilderShell() {
   const [selectedExecIdx, setSelectedExecIdx] = useState(0);
 
   const [vaultOpen, setVaultOpen] = useState(false);
-  const [logsExpanded, setLogsExpanded] = useState(false);
+  const [bottomDockOpen, setBottomDockOpen] = useState(false);
+  const [bottomDockTab, setBottomDockTab] = useState<"config" | "logs">("config");
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [optionsMenuOpen, setOptionsMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -830,7 +834,8 @@ export function WorkflowBuilderShell() {
         }
         applyStepStatusesToCanvas(json.steps);
         setRuns((prev) => [{ run: json.run!, steps: json.steps! }, ...prev].slice(0, 25));
-        setLogsExpanded(true);
+        setBottomDockTab("logs");
+        setBottomDockOpen(true);
         setStatusBanner({
           ok: json.run.status === "success",
           message:
@@ -861,9 +866,13 @@ export function WorkflowBuilderShell() {
           target.isContentEditable);
 
       if (e.key === "Escape") {
-        setModalEditorNodeId(null);
-        setNodesDrawerOpen(false);
-        setOptionsMenuOpen(false);
+        if (modalEditorNodeId || nodesDrawerOpen || optionsMenuOpen) {
+          setModalEditorNodeId(null);
+          setNodesDrawerOpen(false);
+          setOptionsMenuOpen(false);
+        } else if (isFullscreen) {
+          setIsFullscreen(false);
+        }
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -1072,7 +1081,13 @@ export function WorkflowBuilderShell() {
   const activeExec = filteredRuns[selectedExecIdx] ?? filteredRuns[0] ?? null;
 
   return (
-    <div className="space-y-2.5 min-w-0">
+    <div
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-2 overflow-hidden"
+          : "space-y-2 min-w-0"
+      }
+    >
       <input
         ref={importInputRef}
         type="file"
@@ -1236,6 +1251,22 @@ export function WorkflowBuilderShell() {
           >
             <Save className="h-3.5 w-3.5" />
             <span className="hidden md:inline">Save</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setIsFullscreen((v) => !v)}
+            aria-label={isFullscreen ? "Exit Fullscreen Console" : "Enter Fullscreen Console"}
+            className="!h-8 !px-2 text-[11px]"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">
+              {isFullscreen ? "Exit Full" : "Full Screen"}
+            </span>
           </Button>
 
           {/* ... Options Menu (Duplicate, Export, Import, Delete) */}
@@ -1432,13 +1463,19 @@ export function WorkflowBuilderShell() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
-            {/* Visual Dotted Canvas */}
+          <div className={`w-full ${isFullscreen ? "flex-1 min-h-0 flex flex-col" : ""}`}>
+            {/* Full-Width Visual Dotted Canvas */}
             <section
               aria-label="Workflow Visual Canvas"
               className={`${
                 mobilePane === "canvas" ? "block" : "hidden lg:block"
-              } lg:col-span-8 xl:col-span-9 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-hidden h-[520px] lg:h-[calc(100dvh-235px)] relative`}
+              } w-full rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-hidden ${
+                isFullscreen
+                  ? "flex-1 min-h-[380px]"
+                  : bottomDockOpen
+                    ? "h-[460px] lg:h-[calc(100dvh-430px)] lg:min-h-[340px]"
+                    : "h-[520px] lg:h-[calc(100dvh-215px)]"
+              } relative`}
             >
               {/* Empty Canvas Add First Step Prompt */}
               {rfNodes.length === 0 && (
@@ -1637,133 +1674,239 @@ export function WorkflowBuilderShell() {
               </aside>
             )}
 
-            {/* Right Quick Node Config Drawer */}
-            <aside
-              className={`${
-                mobilePane === "inspector" ? "block" : "hidden lg:block"
-              } lg:col-span-4 xl:col-span-3 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-y-auto lg:h-[calc(100dvh-235px)]`}
-            >
-              <NodeInspectorPanel
-                node={selectedGraphNode}
-                allNodes={allGraphNodes}
-                credentials={credentials}
-                webhook={webhook}
-                plainWebhookSecret={plainWebhookSecret}
-                latestStepLog={selectedNodeId ? stepLogMap.get(selectedNodeId) ?? null : null}
-                stepLogByNodeId={stepLogMap}
-                layoutMode="drawer"
-                runningStep={running}
-                onExecuteStep={(nodeId) => handleTestRun(nodeId)}
-                onOpenModal={() => {
-                  if (selectedNodeId) setModalEditorNodeId(selectedNodeId);
-                }}
-                onChangeNode={(nodeId, patch) => {
-                  setRfNodes((prev) =>
-                    prev.map((n) =>
-                      n.id === nodeId
-                        ? {
-                            ...n,
-                            data: {
-                              ...n.data,
-                              ...(patch.label !== undefined ? { label: patch.label } : {}),
-                              ...(patch.config !== undefined ? { config: patch.config } : {}),
-                              ...(patch.disabled !== undefined ? { disabled: patch.disabled } : {}),
-                              ...(patch.pinnedDataJson !== undefined
-                                ? { pinnedDataJson: patch.pinnedDataJson }
-                                : {}),
-                              ...(patch.settings !== undefined ? { settings: patch.settings } : {}),
-                            },
-                          }
-                        : n
-                    )
-                  );
-                  setDirty(true);
-                }}
-                onDeleteNode={handleDeleteNode}
-                onRotateWebhook={async () => {
-                  if (!activeWorkflow) return;
-                  const res = await fetch(
-                    `/api/workflows/${encodeURIComponent(activeWorkflow.id)}/webhook`,
-                    {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ rotate: Boolean(webhook) }),
+            {/* Mobile Config Inspector Tab (< lg) */}
+            {mobilePane === "inspector" && (
+              <aside className="lg:hidden rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-y-auto max-h-[520px]">
+                <NodeInspectorPanel
+                  node={selectedGraphNode}
+                  allNodes={allGraphNodes}
+                  credentials={credentials}
+                  webhook={webhook}
+                  plainWebhookSecret={plainWebhookSecret}
+                  latestStepLog={selectedNodeId ? stepLogMap.get(selectedNodeId) ?? null : null}
+                  stepLogByNodeId={stepLogMap}
+                  layoutMode="drawer"
+                  runningStep={running}
+                  onExecuteStep={(nodeId) => handleTestRun(nodeId)}
+                  onOpenModal={() => {
+                    if (selectedNodeId) setModalEditorNodeId(selectedNodeId);
+                  }}
+                  onChangeNode={(nodeId, patch) => {
+                    setRfNodes((prev) =>
+                      prev.map((n) =>
+                        n.id === nodeId
+                          ? {
+                              ...n,
+                              data: {
+                                ...n.data,
+                                ...(patch.label !== undefined ? { label: patch.label } : {}),
+                                ...(patch.config !== undefined ? { config: patch.config } : {}),
+                                ...(patch.disabled !== undefined ? { disabled: patch.disabled } : {}),
+                                ...(patch.pinnedDataJson !== undefined
+                                  ? { pinnedDataJson: patch.pinnedDataJson }
+                                  : {}),
+                                ...(patch.settings !== undefined ? { settings: patch.settings } : {}),
+                              },
+                            }
+                          : n
+                      )
+                    );
+                    setDirty(true);
+                  }}
+                  onDeleteNode={handleDeleteNode}
+                  onRotateWebhook={async () => {
+                    if (!activeWorkflow) return;
+                    const res = await fetch(
+                      `/api/workflows/${encodeURIComponent(activeWorkflow.id)}/webhook`,
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ rotate: Boolean(webhook) }),
+                      }
+                    );
+                    if (res.ok) {
+                      const json = (await res.json()) as {
+                        webhook: WorkflowWebhookRecord;
+                        plainHmacSecret?: string;
+                      };
+                      setWebhook(json.webhook);
+                      setPlainWebhookSecret(json.plainHmacSecret ?? null);
                     }
-                  );
-                  if (res.ok) {
-                    const json = (await res.json()) as {
-                      webhook: WorkflowWebhookRecord;
-                      plainHmacSecret?: string;
-                    };
-                    setWebhook(json.webhook);
-                    setPlainWebhookSecret(json.plainHmacSecret ?? null);
-                  }
-                }}
-                onOpenVault={() => setVaultOpen(true)}
-              />
-            </aside>
+                  }}
+                  onOpenVault={() => setVaultOpen(true)}
+                />
+              </aside>
+            )}
           </div>
 
-          {/* Bottom Collapsible Canvas Logs Strip */}
-          <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden">
-            <div className="px-3 py-1.5 flex items-center justify-between gap-2 bg-[var(--paper-2)] text-xs">
-              <button
-                type="button"
-                onClick={() => setLogsExpanded((v) => !v)}
-                className="inline-flex items-center gap-2 font-extrabold text-[var(--ink)] cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#4F46E5]" />
-                Logs ({latestSteps.length})
-                {logsExpanded ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                )}
-              </button>
-              {latestSteps.length > 0 && (
+          {/* Bottom Console Dock (Desktop + Optional Expand): Node Config & Run Logs */}
+          <div className="hidden lg:block rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden shrink-0">
+            <div className="px-3 py-1.5 flex items-center justify-between gap-2 bg-[var(--paper-2)] text-xs border-b border-[var(--line-soft)]">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => applyStepStatusesToCanvas([])}
-                  className="text-[11px] font-bold text-[var(--ink-3)] hover:text-rose-500 cursor-pointer"
+                  onClick={() => {
+                    setBottomDockTab("config");
+                    setBottomDockOpen((v) => (bottomDockTab === "config" ? !v : true));
+                  }}
+                  className={`rounded-md px-2.5 py-1 font-extrabold transition-colors cursor-pointer ${
+                    bottomDockOpen && bottomDockTab === "config"
+                      ? "bg-[#4F46E5] text-white"
+                      : "text-[var(--ink)] hover:bg-[var(--surface)]"
+                  }`}
                 >
-                  Clear execution
+                  Node Config{selectedGraphNode ? `: ${selectedGraphNode.label}` : ""}
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBottomDockTab("logs");
+                    setBottomDockOpen((v) => (bottomDockTab === "logs" ? !v : true));
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-extrabold transition-colors cursor-pointer ${
+                    bottomDockOpen && bottomDockTab === "logs"
+                      ? "bg-[#4F46E5] text-white"
+                      : "text-[var(--ink)] hover:bg-[var(--surface)]"
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Logs ({latestSteps.length})
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {selectedNodeId && (
+                  <button
+                    type="button"
+                    aria-label="Open 3-Pane Node Editor"
+                    onClick={() => setModalEditorNodeId(selectedNodeId)}
+                    className="btn press !h-7 !px-2.5 text-[11px] text-[#4F46E5]"
+                  >
+                    <Maximize2 className="h-3 w-3" />
+                    Open 3-Pane Node Editor
+                  </button>
+                )}
+                {latestSteps.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => applyStepStatusesToCanvas([])}
+                    className="text-[11px] font-bold text-[var(--ink-3)] hover:text-rose-500 cursor-pointer"
+                  >
+                    Clear execution
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label={bottomDockOpen ? "Collapse console dock" : "Expand console dock"}
+                  onClick={() => setBottomDockOpen((v) => !v)}
+                  className="btn press !h-7 !w-7 !p-0"
+                >
+                  {bottomDockOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
-            {logsExpanded && (
-              <div className="p-2.5 max-h-40 overflow-y-auto space-y-1">
-                {latestSteps.length === 0 ? (
-                  <p className="text-[11px] text-[var(--ink-3)]">
-                    No active execution logs. Click Execute Workflow or press Ctrl+Enter.
-                  </p>
+
+            {bottomDockOpen && (
+              <div className="h-[245px] overflow-y-auto">
+                {bottomDockTab === "config" ? (
+                  <NodeInspectorPanel
+                    node={selectedGraphNode}
+                    allNodes={allGraphNodes}
+                    credentials={credentials}
+                    webhook={webhook}
+                    plainWebhookSecret={plainWebhookSecret}
+                    latestStepLog={selectedNodeId ? stepLogMap.get(selectedNodeId) ?? null : null}
+                    stepLogByNodeId={stepLogMap}
+                    layoutMode="drawer"
+                    runningStep={running}
+                    onExecuteStep={(nodeId) => handleTestRun(nodeId)}
+                    onOpenModal={() => {
+                      if (selectedNodeId) setModalEditorNodeId(selectedNodeId);
+                    }}
+                    onChangeNode={(nodeId, patch) => {
+                      setRfNodes((prev) =>
+                        prev.map((n) =>
+                          n.id === nodeId
+                            ? {
+                                ...n,
+                                data: {
+                                  ...n.data,
+                                  ...(patch.label !== undefined ? { label: patch.label } : {}),
+                                  ...(patch.config !== undefined ? { config: patch.config } : {}),
+                                  ...(patch.disabled !== undefined ? { disabled: patch.disabled } : {}),
+                                  ...(patch.pinnedDataJson !== undefined
+                                    ? { pinnedDataJson: patch.pinnedDataJson }
+                                    : {}),
+                                  ...(patch.settings !== undefined ? { settings: patch.settings } : {}),
+                                },
+                              }
+                            : n
+                        )
+                      );
+                      setDirty(true);
+                    }}
+                    onDeleteNode={handleDeleteNode}
+                    onRotateWebhook={async () => {
+                      if (!activeWorkflow) return;
+                      const res = await fetch(
+                        `/api/workflows/${encodeURIComponent(activeWorkflow.id)}/webhook`,
+                        {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ rotate: Boolean(webhook) }),
+                        }
+                      );
+                      if (res.ok) {
+                        const json = (await res.json()) as {
+                          webhook: WorkflowWebhookRecord;
+                          plainHmacSecret?: string;
+                        };
+                        setWebhook(json.webhook);
+                        setPlainWebhookSecret(json.plainHmacSecret ?? null);
+                      }
+                    }}
+                    onOpenVault={() => setVaultOpen(true)}
+                  />
                 ) : (
-                  latestSteps.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedNodeId(s.nodeId);
-                        setModalEditorNodeId(s.nodeId);
-                      }}
-                      className="w-full flex items-center justify-between gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/50 px-2.5 py-1 text-left text-[11px] cursor-pointer"
-                    >
-                      <span className="font-bold text-[var(--ink)] truncate">
-                        <span
-                          className={`mr-1.5 inline-block h-2 w-2 rounded-full ${
-                            s.status === "success"
-                              ? "bg-emerald-500"
-                              : s.status === "error"
-                                ? "bg-rose-500"
-                                : "bg-amber-400"
-                          }`}
-                        />
-                        {s.nodeLabel} ({s.status})
-                      </span>
-                      <span className="font-mono text-[10px] text-[var(--ink-3)] shrink-0">
-                        {s.durationMs}ms
-                      </span>
-                    </button>
-                  ))
+                  <div className="p-2.5 space-y-1">
+                    {latestSteps.length === 0 ? (
+                      <p className="text-[11px] text-[var(--ink-3)]">
+                        No active execution logs. Click Execute Workflow or press Ctrl+Enter.
+                      </p>
+                    ) : (
+                      latestSteps.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedNodeId(s.nodeId);
+                            setModalEditorNodeId(s.nodeId);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/50 px-2.5 py-1.5 text-left text-[11px] cursor-pointer"
+                        >
+                          <span className="font-bold text-[var(--ink)] truncate">
+                            <span
+                              className={`mr-1.5 inline-block h-2 w-2 rounded-full ${
+                                s.status === "success"
+                                  ? "bg-emerald-500"
+                                  : s.status === "error"
+                                    ? "bg-rose-500"
+                                    : "bg-amber-400"
+                              }`}
+                            />
+                            {s.nodeLabel} ({s.status})
+                          </span>
+                          <span className="font-mono text-[10px] text-[var(--ink-3)] shrink-0">
+                            {s.durationMs}ms
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
                 )}
               </div>
             )}

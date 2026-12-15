@@ -670,6 +670,13 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByRole("button", { name: /Close node editor/i }).click();
   await page.getByRole("button", { name: /^Executions/i }).click();
   await expect(page.getByRole("button", { name: /Copy to Editor \(Pin Outputs\)/i })).toBeVisible();
+  await page.getByRole("button", { name: /^Evaluations$/i }).click();
+  await page.getByRole("button", { name: /Run Evaluation Suite/i }).click();
+  await expect(page.locator("body")).toContainText(/PASS/i, { timeout: 20_000 });
+  await page.getByRole("button", { name: /^Templates$/i }).click();
+  await expect(page.getByRole("dialog", { name: /Starter Workflow Templates Gallery/i })).toBeVisible();
+  await page.getByRole("button", { name: /Public Form -> AI Summary -> Email Alert/i }).click();
+  await expect(page.locator("body")).toContainText(/Loaded template/i, { timeout: 15_000 });
   await page.getByRole("button", { name: /^Editor$/i }).click();
 
   // Responsive overflow check across Tablet (768px), Mobile Portrait (360x800), and Mobile Landscape (844x390)

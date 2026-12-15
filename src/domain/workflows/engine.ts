@@ -1,6 +1,16 @@
 import crypto from "crypto";
-import { saveWorkflowRunAndLogs } from "../../repositories/workflow-store";
-import { runWorkflowAgent } from "./agent-runtime";
+import { CronExpressionParser } from "cron-parser";
+import { sendRoleLoopEmail } from "../email";
+import { checkDistributedRateLimit } from "../../repositories/auth-state";
+import {
+  claimCronExecutionSlot,
+  getWorkflowWithActiveVersion,
+  listPublishedWorkflowsWithVersion,
+  resolveCredentialAuthHeader,
+  saveWorkflowRunAndLogs,
+} from "../../repositories/workflow-store";
+import { runWorkflowAgent, type AttachedMcpEndpoint } from "./agent-runtime";
+import { executeSandboxedTransformCode } from "./code-sandbox";
 import {
   assertSafePublicTargetUrl,
   evaluateConditionExpr,
@@ -21,6 +31,8 @@ import type {
 
 const MAX_GRAPH_HOPS = 40;
 const MAX_INLINE_DELAY_MS = 5000;
+const MAX_SUBWORKFLOW_DEPTH = 3;
+const MAX_LOOP_ITEMS = 25;
 
 export interface WorkflowExecutionRequest {
   tenantId: string;
@@ -28,8 +40,10 @@ export interface WorkflowExecutionRequest {
   version: WorkflowVersionRecord;
   triggerType: string;
   triggerPayload: unknown;
-  /** Execute a single step in isolation (with optional upstream context) */
+  /** Execute a single step in isolation */
   targetNodeId?: string;
+  /** Recursion depth for action_subworkflow */
+  depth?: number;
 }
 
 export interface WorkflowExecutionResponse {
@@ -37,10 +51,6 @@ export interface WorkflowExecutionResponse {
   steps: WorkflowStepLogRecord[];
 }
 
-/**
- * Clean queue interface: runs serverless inline on RoleLoop's managed infrastructure,
- * and allows zero-rewrite swap to dedicated background workers when scaling.
- */
 export interface WorkflowQueueAdapter {
   enqueueAndExecute(req: WorkflowExecutionRequest): Promise<WorkflowExecutionResponse>;
 }
@@ -50,7 +60,8 @@ function isNonExecutableMetaNode(kind: WorkflowGraphNode["kind"]): boolean {
     kind === "sticky_note" ||
     kind === "sub_model" ||
     kind === "sub_memory" ||
-    kind === "sub_tool"
+    kind === "sub_tool" ||
+    kind === "sub_mcp"
   );
 }
 
@@ -62,7 +73,8 @@ function isSubNodeEdge(edge: WorkflowGraphEdge, nodeMap: Map<string, WorkflowGra
   if (
     edge.targetHandle === "sub_model" ||
     edge.targetHandle === "sub_memory" ||
-    edge.targetHandle === "sub_tool"
+    edge.targetHandle === "sub_tool" ||
+    edge.targetHandle === "sub_mcp"
   ) {
     return true;
   }
@@ -89,17 +101,17 @@ function findNextEdges(
   return outgoing.filter((e) => (e.sourceHandle || "").toLowerCase() === "default");
 }
 
-/** Merge attached circular sub-nodes (Chat Model, Memory, Tools) into an AI Agent config */
 function mergeConnectedSubNodeConfig(
   agentNode: WorkflowGraphNode,
   nodes: WorkflowGraphNode[],
   edges: WorkflowGraphEdge[]
-): WorkflowNodeConfig {
+): { config: WorkflowNodeConfig; mcpEndpoints: AttachedMcpEndpoint[] } {
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const merged: WorkflowNodeConfig = { ...agentNode.config };
   const attachedTools = new Set<"http_request" | "roleloop_action">(
     agentNode.config.enabledTools ?? []
   );
+  const mcpEndpoints: AttachedMcpEndpoint[] = [];
 
   for (const edge of edges) {
     if (edge.target !== agentNode.id) continue;
@@ -118,13 +130,17 @@ function mergeConnectedSubNodeConfig(
         merged.memoryWindow = sub.config.memoryWindow;
       }
     } else if (sub.kind === "sub_tool") {
-      const tk = sub.config.toolSubKind ?? "roleloop_action";
-      attachedTools.add(tk);
+      attachedTools.add(sub.config.toolSubKind ?? "roleloop_action");
+    } else if (sub.kind === "sub_mcp" && sub.config.mcpServerUrl?.trim()) {
+      mcpEndpoints.push({
+        serverUrl: sub.config.mcpServerUrl.trim(),
+        credentialId: sub.config.mcpCredentialId,
+      });
     }
   }
 
   merged.enabledTools = Array.from(attachedTools);
-  return merged;
+  return { config: merged, mcpEndpoints };
 }
 
 async function executeSingleNode(params: {
@@ -136,30 +152,39 @@ async function executeSingleNode(params: {
   triggerPayload: unknown;
   prevOutput: unknown;
   context: Record<string, unknown>;
+  upstreamBranchOutputs: unknown[];
+  depth: number;
 }): Promise<{
   output: unknown;
   branchHandle?: string;
   tokenUsage?: WorkflowStepLogRecord["tokenUsage"];
 }> {
-  const { tenantId, workflowId, node, allNodes, allEdges, triggerPayload, prevOutput, context } =
-    params;
+  const {
+    tenantId,
+    workflowId,
+    node,
+    allNodes,
+    allEdges,
+    triggerPayload,
+    prevOutput,
+    context,
+    upstreamBranchOutputs,
+    depth,
+  } = params;
 
   if (node.pinnedDataJson && node.pinnedDataJson.trim()) {
-    const pinnedParsed = safeJsonParse<unknown>(node.pinnedDataJson, prevOutput);
     return {
-      output: pinnedParsed,
+      output: safeJsonParse<unknown>(node.pinnedDataJson, prevOutput),
     };
   }
 
-  const cfg =
-    node.kind === "ai_agent"
-      ? mergeConnectedSubNodeConfig(node, allNodes, allEdges)
-      : node.config ?? {};
+  const cfg = node.config ?? {};
 
   switch (node.kind) {
     case "trigger_manual":
     case "trigger_webhook":
-    case "trigger_event": {
+    case "trigger_event":
+    case "trigger_form": {
       const sampleFallback = safeJsonParse<Record<string, unknown>>(cfg.samplePayloadJson, {});
       const resolvedPayload =
         triggerPayload &&
@@ -191,13 +216,18 @@ async function executeSingleNode(params: {
     }
 
     case "ai_agent": {
-      const sysPrompt = resolveTemplateString(cfg.systemPrompt || "", context);
-      const usrPrompt = resolveTemplateString(cfg.userPrompt || "Summarize {{input}}", context);
+      const merged = mergeConnectedSubNodeConfig(node, allNodes, allEdges);
+      const sysPrompt = resolveTemplateString(merged.config.systemPrompt || "", context);
+      const usrPrompt = resolveTemplateString(
+        merged.config.userPrompt || "Summarize {{input}}",
+        context
+      );
       const agentRes = await runWorkflowAgent({
         tenantId,
         workflowId,
         nodeId: node.id,
-        config: cfg,
+        config: merged.config,
+        mcpEndpoints: merged.mcpEndpoints,
         resolvedSystemPrompt: sysPrompt,
         resolvedUserPrompt: usrPrompt,
       });
@@ -251,16 +281,83 @@ async function executeSingleNode(params: {
       return { output: resolveTemplateValue(rawObj, context) };
     }
 
-    case "action_http": {
+    case "logic_code": {
+      const result = executeSandboxedTransformCode({
+        codeScript: cfg.codeScript || "return { ...$input, transformed: true };",
+        input: prevOutput,
+        trigger: triggerPayload,
+        context,
+      });
+      return { output: result ?? {} };
+    }
+
+    case "logic_loop": {
+      const resolvedList = resolveExpressionOperand(cfg.loopItemsExpr || "{{input}}", context);
+      const rawArray = Array.isArray(resolvedList)
+        ? resolvedList
+        : resolvedList && typeof resolvedList === "object"
+          ? Object.entries(resolvedList as Record<string, unknown>).map(([key, value]) => ({
+              key,
+              value,
+            }))
+          : resolvedList !== undefined
+            ? [resolvedList]
+            : [];
+      const cap = Math.max(1, Math.min(MAX_LOOP_ITEMS, Number(cfg.loopMaxItems ?? 10)));
+      const sliced = rawArray.slice(0, cap).map((item, index) => ({ index, item }));
+      return {
+        output: {
+          count: sliced.length,
+          truncated: rawArray.length > cap,
+          items: sliced,
+        },
+      };
+    }
+
+    case "logic_merge": {
+      const branches = upstreamBranchOutputs.length > 0 ? upstreamBranchOutputs : [prevOutput];
+      if (cfg.mergeMode === "append") {
+        return {
+          output: {
+            count: branches.length,
+            items: branches,
+          },
+        };
+      }
+      const combined: Record<string, unknown> = {};
+      for (const entry of branches) {
+        if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+          Object.assign(combined, entry);
+        }
+      }
+      return {
+        output: {
+          ...combined,
+          _mergedBranches: branches.length,
+        },
+      };
+    }
+
+    case "action_http":
+    case "action_connector": {
       const targetUrl = resolveTemplateString(cfg.httpUrl || "", context);
       const safeUrl = assertSafePublicTargetUrl(targetUrl);
-      const method = cfg.httpMethod ?? "GET";
-      const headers = resolveTemplateValue(
+      const method = cfg.httpMethod ?? "POST";
+      const parsedHeaders = resolveTemplateValue(
         safeJsonParse<Record<string, string>>(cfg.httpHeadersJson, {
           "Content-Type": "application/json",
         }),
         context
       ) as Record<string, string>;
+
+      const vaultAuth = await resolveCredentialAuthHeader(tenantId, cfg.httpCredentialId);
+      const headers: Record<string, string> = {
+        ...parsedHeaders,
+        ...(vaultAuth && !parsedHeaders.Authorization && !parsedHeaders.authorization
+          ? { Authorization: vaultAuth }
+          : {}),
+      };
+
       const bodyRaw =
         method === "GET" || method === "DELETE"
           ? undefined
@@ -279,8 +376,75 @@ async function executeSingleNode(params: {
       return {
         output: {
           status: res.status,
+          preset: cfg.connectorPreset,
           url: safeUrl.toString(),
           body: jsonBody ?? text.slice(0, 2000),
+        },
+      };
+    }
+
+    case "action_email": {
+      const allowed = await checkDistributedRateLimit(`wf-email:${tenantId}`, 15, 3_600_000);
+      if (!allowed) {
+        throw new Error("Hourly workflow email limit reached for this tenant.");
+      }
+      const to = resolveTemplateString(cfg.emailTo || "", context).trim();
+      const subject = resolveTemplateString(
+        cfg.emailSubject || "RoleLoop Workflow Notification",
+        context
+      ).trim();
+      const textBody = resolveTemplateString(cfg.emailBody || "", context);
+      const sendRes = await sendRoleLoopEmail({
+        to,
+        subject,
+        heading: subject,
+        text: textBody,
+      });
+      return {
+        output: {
+          to,
+          subject,
+          sent: sendRes.sent,
+          provider: sendRes.provider,
+          note: sendRes.sent ? "Delivered cleanly" : sendRes.reason ?? "SMTP/Resend not configured",
+        },
+      };
+    }
+
+    case "action_subworkflow": {
+      if (depth >= MAX_SUBWORKFLOW_DEPTH) {
+        throw new Error(`Sub-workflow recursion depth exceeded max limit (${MAX_SUBWORKFLOW_DEPTH}).`);
+      }
+      const targetWfId = (cfg.subWorkflowId || "").trim();
+      if (!targetWfId || targetWfId === workflowId) {
+        throw new Error("Select a different valid workflow in this workspace to invoke.");
+      }
+      const loaded = await getWorkflowWithActiveVersion(tenantId, targetWfId);
+      if (!loaded) {
+        throw new Error(`Sub-workflow "${targetWfId}" was not found in this tenant workspace.`);
+      }
+      const payloadObj = resolveTemplateValue(
+        safeJsonParse<Record<string, unknown>>(cfg.subWorkflowPayloadJson, {
+          forwardedInput: prevOutput,
+        }),
+        context
+      );
+      const subRes = await executeWorkflowGraph({
+        tenantId,
+        workflowId: loaded.workflow.id,
+        version: loaded.version,
+        triggerType: `subworkflow:${workflowId}`,
+        triggerPayload: payloadObj,
+        depth: depth + 1,
+      });
+      if (subRes.run.status === "error") {
+        throw new Error(subRes.run.errorMessage ?? "Sub-workflow failed.");
+      }
+      return {
+        output: {
+          subWorkflowId: loaded.workflow.id,
+          runId: subRes.run.id,
+          finalOutput: subRes.run.finalOutput,
         },
       };
     }
@@ -316,6 +480,7 @@ export async function executeWorkflowGraph(
   const startedAt = new Date().toISOString();
   const runId = `wfr_${crypto.randomBytes(8).toString("hex")}`;
   const { nodes, edges, settings } = req.version;
+  const depth = req.depth ?? 0;
 
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const startNode = req.targetNodeId ? nodeMap.get(req.targetNodeId) ?? null : findTriggerNode(nodes);
@@ -338,12 +503,25 @@ export async function executeWorkflowGraph(
     { nodeId: startNode.id, prevOutput: req.triggerPayload ?? {} },
   ];
   const visitedCount = new Map<string, number>();
+  const collectedMergeInputs = new Map<string, unknown[]>();
   let hops = 0;
 
   while (queue.length > 0 && hops < MAX_GRAPH_HOPS) {
     const item = queue.shift()!;
     const node = nodeMap.get(item.nodeId);
     if (!node || isNonExecutableMetaNode(node.kind)) continue;
+
+    if (node.kind === "logic_merge") {
+      const prevArr = collectedMergeInputs.get(node.id) ?? [];
+      prevArr.push(item.prevOutput);
+      collectedMergeInputs.set(node.id, prevArr);
+      const inboundCount = edges.filter(
+        (e) => e.target === node.id && !isSubNodeEdge(e, nodeMap)
+      ).length;
+      if (prevArr.length < inboundCount && queue.some((q) => q.nodeId === node.id)) {
+        continue;
+      }
+    }
 
     const seen = visitedCount.get(node.id) ?? 0;
     if (seen >= 1) {
@@ -352,7 +530,6 @@ export async function executeWorkflowGraph(
     visitedCount.set(node.id, seen + 1);
     hops += 1;
 
-    // Deactivated / muted node cleanly passes payload forward without executing
     if (node.disabled) {
       stepLogs.push({
         id: `wfsl_${crypto.randomBytes(8).toString("hex")}`,
@@ -371,8 +548,7 @@ export async function executeWorkflowGraph(
       context[node.id] = { output: item.prevOutput };
       finalOutput = item.prevOutput;
       if (!req.targetNodeId) {
-        const nextEdges = findNextEdges(node, edges, nodeMap);
-        for (const edge of nextEdges) {
+        for (const edge of findNextEdges(node, edges, nodeMap)) {
           queue.push({ nodeId: edge.target, prevOutput: item.prevOutput });
         }
       }
@@ -404,6 +580,8 @@ export async function executeWorkflowGraph(
           triggerPayload: req.triggerPayload,
           prevOutput: item.prevOutput,
           context,
+          upstreamBranchOutputs: collectedMergeInputs.get(node.id) ?? [],
+          depth,
         });
         break;
       } catch (err) {
@@ -440,13 +618,12 @@ export async function executeWorkflowGraph(
         context[node.id] = { output: errorFallbackOut };
         finalOutput = errorFallbackOut;
         if (!req.targetNodeId) {
-          const nextEdges = findNextEdges(
+          for (const edge of findNextEdges(
             node,
             edges,
             nodeMap,
             onErrorMode === "error_output" ? "false" : undefined
-          );
-          for (const edge of nextEdges) {
+          )) {
             queue.push({ nodeId: edge.target, prevOutput: errorFallbackOut });
           }
         }
@@ -493,8 +670,7 @@ export async function executeWorkflowGraph(
     });
 
     if (!req.targetNodeId) {
-      const nextEdges = findNextEdges(node, edges, nodeMap, stepResult.branchHandle);
-      for (const edge of nextEdges) {
+      for (const edge of findNextEdges(node, edges, nodeMap, stepResult.branchHandle)) {
         queue.push({ nodeId: edge.target, prevOutput: normalizedOutput });
       }
     }
@@ -525,3 +701,83 @@ export const ServerlessWorkflowQueueAdapter: WorkflowQueueAdapter = {
     return executeWorkflowGraph(req);
   },
 };
+
+/** Dispatches matching Published tenant workflows listening for RoleLoop internal events. */
+export async function dispatchRoleLoopWorkflowEvent(
+  tenantId: string,
+  eventName: "task_submitted" | "qualifier_completed" | "project_shipped",
+  payload: Record<string, unknown>
+): Promise<number> {
+  const published = await listPublishedWorkflowsWithVersion(tenantId);
+  let triggered = 0;
+
+  for (const item of published) {
+    const evtNode = item.version.nodes.find(
+      (n) =>
+        n.kind === "trigger_event" &&
+        !n.disabled &&
+        (n.config.eventName ?? "task_submitted") === eventName
+    );
+    if (!evtNode) continue;
+    await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
+      tenantId,
+      workflowId: item.workflow.id,
+      version: item.version,
+      triggerType: `event:${eventName}`,
+      triggerPayload: { event: eventName, ...payload },
+    });
+    triggered += 1;
+  }
+  return triggered;
+}
+
+/** Evaluates Published workflows containing active Schedule (Cron) triggers within the current 5-minute window. */
+export async function runDueCronWorkflows(now = new Date()): Promise<{
+  checked: number;
+  executed: number;
+}> {
+  const published = await listPublishedWorkflowsWithVersion();
+  let checked = 0;
+  let executed = 0;
+
+  for (const item of published) {
+    const cronNode = item.version.nodes.find((n) => n.kind === "trigger_cron" && !n.disabled);
+    if (!cronNode) continue;
+    checked += 1;
+
+    try {
+      const expr = (cronNode.config.cronExpression || "0 9 * * 1-5").trim();
+      const parser = CronExpressionParser.parse(expr, { currentDate: now });
+      const prevRun = parser.prev().toDate();
+      const nextRun = CronExpressionParser.parse(expr, { currentDate: now }).next().toDate();
+      const diffMs = now.getTime() - prevRun.getTime();
+      if (diffMs < 0 || diffMs > 5 * 60_000) continue;
+
+      const slotKey = prevRun.toISOString().slice(0, 16);
+      const claimed = await claimCronExecutionSlot(
+        item.workflow.tenantId,
+        item.workflow.id,
+        slotKey,
+        nextRun.toISOString()
+      );
+      if (!claimed) continue;
+
+      await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
+        tenantId: item.workflow.tenantId,
+        workflowId: item.workflow.id,
+        version: item.version,
+        triggerType: `cron:${slotKey}`,
+        triggerPayload: {
+          scheduledRun: true,
+          slotKey,
+          cron: expr,
+        },
+      });
+      executed += 1;
+    } catch {
+      // Skip malformed cron without blocking remaining tenants
+    }
+  }
+
+  return { checked, executed };
+}

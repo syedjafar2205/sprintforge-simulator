@@ -91,7 +91,8 @@ function isPublicPage(pathname: string): boolean {
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon") ||
     pathname.startsWith("/portfolio/") ||
-    pathname.startsWith("/recruiter/")
+    pathname.startsWith("/recruiter/") ||
+    pathname.startsWith("/forms/")
   );
 }
 
@@ -104,6 +105,7 @@ function isPublicApi(pathname: string, method: string): boolean {
     pathname === "/api/webhooks/github" ||
     pathname === "/api/webhooks/razorpay" ||
     pathname.startsWith("/api/webhooks/workflows/") ||
+    pathname === "/api/workflows/cron/tick" ||
     (pathname === "/api/recruiter" && method === "POST") ||
     (pathname.startsWith("/api/recruiter/") && method === "GET")
   );
@@ -120,6 +122,7 @@ export async function middleware(request: NextRequest) {
       pathname !== "/api/webhooks/github" &&
       pathname !== "/api/webhooks/razorpay" &&
       !pathname.startsWith("/api/webhooks/workflows/") &&
+      pathname !== "/api/workflows/cron/tick" &&
       !isValidSameOriginRequest(request)
     ) {
       return applySecurityHeaders(

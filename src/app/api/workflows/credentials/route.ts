@@ -14,6 +14,7 @@ const ALLOWED_PROVIDERS = new Set<WorkflowProviderId>([
   "messages_v1",
   "local_v1",
   "http_bearer",
+  "oauth2_token",
 ]);
 
 export async function GET(request: Request) {

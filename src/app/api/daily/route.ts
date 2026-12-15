@@ -20,12 +20,15 @@ import {
 } from "../../../domain/security";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
+import { dispatchRoleLoopWorkflowEvent } from "../../../domain/workflows/engine";
+import { resolveWorkflowTenantId } from "../../../domain/workflows/types";
 import {
   ensurePostgresSeededOnce,
   fastTrackStudentPlacement,
   flushPendingPgWrites,
   getStudentDailyWorkspace,
   hydrateStudentWorkspaceFromPostgres,
+  listUsers,
   saveStudentProjectRepoSnapshot,
   selectStudentProject,
   setStudentPaceModeInStore,
@@ -273,6 +276,19 @@ export async function POST(request: Request) {
         typeof body.subItemId === "string" ? sanitizeText(body.subItemId, 80) : undefined
       );
       await flushPendingPgWrites();
+      if (res.evaluation.passed) {
+        const actor = listUsers().find((u) => u.id === effectiveUserId);
+        const tenantId = resolveWorkflowTenantId({
+          id: effectiveUserId,
+          institutionId: actor?.institutionId,
+          userType: actor?.userType ?? "student",
+        });
+        void dispatchRoleLoopWorkflowEvent(tenantId, "task_submitted", {
+          taskId: sanitizeText(body.taskId, 120),
+          userId: effectiveUserId,
+          passed: true,
+        }).catch(() => {});
+      }
       return NextResponse.json(
         { ...res, prVerification },
         {

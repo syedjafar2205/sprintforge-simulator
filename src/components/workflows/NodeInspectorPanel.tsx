@@ -26,6 +26,7 @@ import type {
   WorkflowGraphNode,
   WorkflowNodeConfig,
   WorkflowNodeRuntimeSettings,
+  WorkflowRecord,
   WorkflowStepLogRecord,
   WorkflowWebhookRecord,
 } from "../../domain/workflows/types";
@@ -33,6 +34,7 @@ import type {
 export interface NodeInspectorPanelProps {
   node: WorkflowGraphNode | null;
   allNodes: WorkflowGraphNode[];
+  workflows?: WorkflowRecord[];
   credentials: WorkflowCredentialMeta[];
   webhook: WorkflowWebhookRecord | null;
   plainWebhookSecret?: string | null;
@@ -169,6 +171,7 @@ function DataJsonTableSchemaView({
 export function NodeInspectorPanel({
   node,
   allNodes,
+  workflows = [],
   credentials,
   webhook,
   plainWebhookSecret,
@@ -373,6 +376,65 @@ export function NodeInspectorPanel({
               Click Generate URL to provision a tenant-scoped HTTPS endpoint.
             </p>
           )}
+        </div>
+      )}
+
+      {node.kind === "trigger_form" && (
+        <div className="space-y-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5">
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Hosted Form Title
+            </label>
+            <input
+              value={cfg.formTitle ?? ""}
+              onChange={(e) => updateConfig({ formTitle: e.target.value })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Form Description
+            </label>
+            <input
+              value={cfg.formDescription ?? ""}
+              onChange={(e) => updateConfig({ formDescription: e.target.value })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
+            />
+          </div>
+          <div className="pt-1 border-t border-[var(--line-soft)] space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-extrabold uppercase text-[var(--ink-2)]">
+                Public Hosted Form URL
+              </span>
+              <button
+                type="button"
+                onClick={() => void onRotateWebhook()}
+                className="text-[10.5px] font-bold text-[#4F46E5] hover:underline cursor-pointer"
+              >
+                {webhook ? "Regenerate Link" : "Generate Link"}
+              </button>
+            </div>
+            {webhook ? (
+              <div className="flex items-center gap-1">
+                <input
+                  readOnly
+                  value={`${origin}/forms/${webhook.pathToken}`}
+                  className="flex-1 h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[10px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => copyToken(`${origin}/forms/${webhook.pathToken}`)}
+                  className="btn press !h-7 !px-2"
+                >
+                  <Copy className="h-3 w-3" />
+                </button>
+              </div>
+            ) : (
+              <p className="text-[10.5px] text-[var(--ink-3)]">
+                Generate link &amp; Publish workflow so anyone can submit this form publicly.
+              </p>
+            )}
+          </div>
         </div>
       )}
 
@@ -662,6 +724,48 @@ export function NodeInspectorPanel({
         </div>
       )}
 
+      {node.kind === "sub_mcp" && (
+        <div className="space-y-2">
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              HTTPS MCP Server URL (JSON-RPC 2.0)
+            </label>
+            <input
+              value={cfg.mcpServerUrl ?? ""}
+              onChange={(e) => updateConfig({ mcpServerUrl: e.target.value })}
+              placeholder="https://api.example.com/mcp"
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px] text-[var(--ink)]"
+            />
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-[11px] font-bold text-[var(--ink-2)]">
+                Bearer / OAuth2 Auth Credential
+              </label>
+              <button
+                type="button"
+                onClick={onOpenVault}
+                className="text-[10.5px] font-bold text-[#4F46E5] hover:underline cursor-pointer"
+              >
+                + Vault
+              </button>
+            </div>
+            <select
+              value={cfg.mcpCredentialId ?? ""}
+              onChange={(e) => updateConfig({ mcpCredentialId: e.target.value || undefined })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
+            >
+              <option value="">No Auth Header</option>
+              {credentials.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.maskedHint})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
       {/* LOGIC: IF */}
       {node.kind === "logic_if" && (
         <div className="space-y-2">
@@ -760,6 +864,69 @@ export function NodeInspectorPanel({
         </div>
       )}
 
+      {/* LOGIC: CODE SCRIPT */}
+      {node.kind === "logic_code" && (
+        <div className="space-y-1.5">
+          <label className="block text-[11px] font-bold text-[var(--ink-2)]">
+            JavaScript Transform (uses $input, $trigger, returns JSON)
+          </label>
+          <textarea
+            rows={6}
+            value={cfg.codeScript ?? "return { ...$input };"}
+            onChange={(e) => updateConfig({ codeScript: e.target.value })}
+            className="w-full rounded-lg border border-slate-800 bg-[#0F172A] p-2 font-mono text-[11px] text-emerald-300"
+          />
+        </div>
+      )}
+
+      {/* LOGIC: LOOP OVER ITEMS */}
+      {node.kind === "logic_loop" && (
+        <div className="grid grid-cols-3 gap-2">
+          <div className="col-span-2">
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Array Expression
+            </label>
+            <input
+              value={cfg.loopItemsExpr ?? "{{trigger.items}}"}
+              onChange={(e) => updateConfig({ loopItemsExpr: e.target.value })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Max (≤25)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={25}
+              value={cfg.loopMaxItems ?? 10}
+              onChange={(e) => updateConfig({ loopMaxItems: Number(e.target.value) })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-xs"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* LOGIC: MERGE */}
+      {node.kind === "logic_merge" && (
+        <div>
+          <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+            Merge Mode
+          </label>
+          <select
+            value={cfg.mergeMode ?? "combine"}
+            onChange={(e) =>
+              updateConfig({ mergeMode: e.target.value as "combine" | "append" })
+            }
+            className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
+          >
+            <option value="combine">Combine Objects</option>
+            <option value="append">Append Array Items</option>
+          </select>
+        </div>
+      )}
+
       {/* LOGIC: TRANSFORM OR ACTION: OUTPUT */}
       {(node.kind === "logic_transform" || node.kind === "action_output") && (
         <div>
@@ -785,9 +952,30 @@ export function NodeInspectorPanel({
         </div>
       )}
 
-      {/* ACTION: HTTP */}
-      {node.kind === "action_http" && (
+      {/* ACTION: HTTP & REST CONNECTOR */}
+      {(node.kind === "action_http" || node.kind === "action_connector") && (
         <div className="space-y-2">
+          {node.kind === "action_connector" && (
+            <div>
+              <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+                Connector Preset
+              </label>
+              <select
+                value={cfg.connectorPreset ?? "team_chat_webhook"}
+                onChange={(e) =>
+                  updateConfig({
+                    connectorPreset: e.target.value as WorkflowNodeConfig["connectorPreset"],
+                  })
+                }
+                className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
+              >
+                <option value="team_chat_webhook">Team Messaging Webhook</option>
+                <option value="rest_table_row">REST Table / Spreadsheet API</option>
+                <option value="issue_tracker_rest">Issue Tracker REST API</option>
+                <option value="crm_lead_api">CRM / Lead Webhook API</option>
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
@@ -821,6 +1009,32 @@ export function NodeInspectorPanel({
             </div>
           </div>
           <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-[11px] font-bold text-[var(--ink-2)]">
+                Vault Auth (Bearer / OAuth2)
+              </label>
+              <button
+                type="button"
+                onClick={onOpenVault}
+                className="text-[10.5px] font-bold text-[#4F46E5] hover:underline cursor-pointer"
+              >
+                + Vault
+              </button>
+            </div>
+            <select
+              value={cfg.httpCredentialId ?? ""}
+              onChange={(e) => updateConfig({ httpCredentialId: e.target.value || undefined })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
+            >
+              <option value="">None (Use JSON Headers below)</option>
+              {credentials.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.maskedHint})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
               JSON Body Template
             </label>
@@ -829,6 +1043,78 @@ export function NodeInspectorPanel({
               value={cfg.httpBodyJson ?? "{}"}
               onChange={(e) => updateConfig({ httpBodyJson: e.target.value })}
               className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)]"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ACTION: EMAIL */}
+      {node.kind === "action_email" && (
+        <div className="space-y-2">
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Recipient Email
+            </label>
+            <input
+              value={cfg.emailTo ?? ""}
+              onChange={(e) => updateConfig({ emailTo: e.target.value })}
+              placeholder="{{trigger.body.email}}"
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Subject
+            </label>
+            <input
+              value={cfg.emailSubject ?? ""}
+              onChange={(e) => updateConfig({ emailSubject: e.target.value })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Email Body Template
+            </label>
+            <textarea
+              rows={4}
+              value={cfg.emailBody ?? ""}
+              onChange={(e) => updateConfig({ emailBody: e.target.value })}
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px]"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ACTION: SUB-WORKFLOW */}
+      {node.kind === "action_subworkflow" && (
+        <div className="space-y-2">
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Target Workflow in Workspace
+            </label>
+            <select
+              value={cfg.subWorkflowId ?? ""}
+              onChange={(e) => updateConfig({ subWorkflowId: e.target.value })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
+            >
+              <option value="">Select target workflow...</option>
+              {workflows.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name} ({w.status})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Forwarded JSON Payload
+            </label>
+            <textarea
+              rows={4}
+              value={cfg.subWorkflowPayloadJson ?? "{}"}
+              onChange={(e) => updateConfig({ subWorkflowPayloadJson: e.target.value })}
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px]"
             />
           </div>
         </div>

@@ -134,7 +134,7 @@ function getPool(): Pool | null {
   return globalForPg.__roleloopPgPool;
 }
 
-const SCHEMA_MIGRATION_VERSION = "v5_workflows_builder";
+const SCHEMA_MIGRATION_VERSION = "v6_workflows_p2_p3";
 
 async function ensureTables(pool: Pool): Promise<void> {
   if (!globalForPg.__roleloopPgInit) {
@@ -326,6 +326,21 @@ async function ensureTables(pool: Pool): Promise<void> {
           data JSONB NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS sf_wf_agent_memory (
+          mem_key TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_wf_cron_state (
+          workflow_id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL,
+          last_slot TEXT NOT NULL,
+          next_run_at TIMESTAMPTZ NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_agent_memory_tenant ON sf_wf_agent_memory(tenant_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_cron_tenant ON sf_wf_cron_state(tenant_id, next_run_at ASC);
         CREATE INDEX IF NOT EXISTS idx_sf_wf_workflows_tenant ON sf_wf_workflows(tenant_id, updated_at DESC);
         CREATE INDEX IF NOT EXISTS idx_sf_wf_versions_wf ON sf_wf_versions(workflow_id, tenant_id, version_num DESC);
         CREATE INDEX IF NOT EXISTS idx_sf_wf_runs_wf ON sf_wf_runs(workflow_id, tenant_id, started_at DESC);

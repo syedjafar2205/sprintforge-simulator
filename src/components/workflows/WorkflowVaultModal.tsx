@@ -21,6 +21,11 @@ const PROVIDER_OPTIONS: Array<{ id: WorkflowProviderId; label: string; placehold
   { id: "messages_v1", label: "Messages Reasoning API Key", placeholder: "Paste API Key..." },
   { id: "local_v1", label: "Local / Custom Endpoint (/v1)", placeholder: "Optional auth token" },
   { id: "http_bearer", label: "HTTP Bearer / Webhook Secret", placeholder: "Bearer secret token" },
+  {
+    id: "oauth2_token",
+    label: "Custom OAuth2 Access Token",
+    placeholder: "Paste token or {\"accessToken\":\"...\"}",
+  },
 ];
 
 export function WorkflowVaultModal({
@@ -163,7 +168,7 @@ export function WorkflowVaultModal({
               />
             </div>
 
-            {(provider === "chat_v1" || provider === "local_v1") && (
+            {(provider === "chat_v1" || provider === "local_v1" || provider === "oauth2_token") && (
               <div>
                 <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
                   Custom Base URL (optional, HTTPS)

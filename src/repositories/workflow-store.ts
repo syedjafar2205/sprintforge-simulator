@@ -5,6 +5,7 @@ import { decryptAtRest, encryptAtRest } from "../domain/security";
 import type {
   WorkflowCredentialMeta,
   WorkflowCredentialStored,
+  WorkflowCronStateRecord,
   WorkflowGraphEdge,
   WorkflowGraphNode,
   WorkflowProviderId,
@@ -19,6 +20,8 @@ import type {
 } from "../domain/workflows/types";
 import { getWorkflowPgPool } from "./pg-adapter";
 
+export type AgentMemoryTurn = { role: "user" | "assistant"; content: string };
+
 interface WorkflowLocalStoreShape {
   workflows: WorkflowRecord[];
   versions: WorkflowVersionRecord[];
@@ -26,6 +29,8 @@ interface WorkflowLocalStoreShape {
   stepLogs: WorkflowStepLogRecord[];
   credentials: WorkflowCredentialStored[];
   webhooks: WorkflowWebhookStored[];
+  agentMemory: Record<string, AgentMemoryTurn[]>;
+  cronStates: WorkflowCronStateRecord[];
 }
 
 const DEFAULT_SETTINGS: WorkflowSettings = {
@@ -54,6 +59,8 @@ function emptyStore(): WorkflowLocalStoreShape {
     stepLogs: [],
     credentials: [],
     webhooks: [],
+    agentMemory: {},
+    cronStates: [],
   };
 }
 
@@ -75,6 +82,9 @@ function loadLocalStore(): WorkflowLocalStoreShape {
       stepLogs: Array.isArray(parsed.stepLogs) ? parsed.stepLogs : [],
       credentials: Array.isArray(parsed.credentials) ? parsed.credentials : [],
       webhooks: Array.isArray(parsed.webhooks) ? parsed.webhooks : [],
+      agentMemory:
+        parsed.agentMemory && typeof parsed.agentMemory === "object" ? parsed.agentMemory : {},
+      cronStates: Array.isArray(parsed.cronStates) ? parsed.cronStates : [],
     };
     g.__roleloopWfStoreCache = hydrated;
     return hydrated;
@@ -729,4 +739,173 @@ export async function lookupWebhookByPathToken(
     ? decryptAtRest<string>(rec.encryptedHmacSecret)
     : undefined;
   return { stored: rec, hmacSecret };
+}
+
+export async function loadAgentMemoryTurns(
+  tenantId: string,
+  memKey: string
+): Promise<AgentMemoryTurn[]> {
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{ data: AgentMemoryTurn[] }>(
+      `SELECT data FROM sf_wf_agent_memory WHERE mem_key = $1 AND tenant_id = $2 LIMIT 1`,
+      [memKey, tenantId]
+    );
+    return Array.isArray(res.rows[0]?.data) ? res.rows[0].data : [];
+  }
+  const s = loadLocalStore();
+  return [...(s.agentMemory[`${tenantId}::${memKey}`] ?? [])];
+}
+
+export async function saveAgentMemoryTurns(
+  tenantId: string,
+  memKey: string,
+  turns: AgentMemoryTurn[]
+): Promise<void> {
+  const pool = await getWorkflowPgPool();
+  const now = new Date().toISOString();
+  if (pool) {
+    await pool.query(
+      `INSERT INTO sf_wf_agent_memory (mem_key, tenant_id, data, updated_at)
+       VALUES ($1, $2, $3::jsonb, $4)
+       ON CONFLICT (mem_key) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
+      [memKey, tenantId, JSON.stringify(turns), now]
+    );
+    return;
+  }
+  const s = loadLocalStore();
+  s.agentMemory[`${tenantId}::${memKey}`] = turns;
+  saveLocalStore(s);
+}
+
+export async function resolveCredentialAuthHeader(
+  tenantId: string,
+  credentialId?: string
+): Promise<string | undefined> {
+  if (!credentialId) return undefined;
+  const resolved = await resolveDecryptedSecretForTenant(tenantId, credentialId);
+  if (!resolved) return undefined;
+  const raw = resolved.secret.trim();
+  if (!raw) return undefined;
+
+  if (resolved.provider === "oauth2_token" && raw.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw) as { accessToken?: string; token?: string };
+      const tok = (parsed.accessToken || parsed.token || "").trim();
+      return tok ? (tok.toLowerCase().startsWith("bearer ") ? tok : `Bearer ${tok}`) : undefined;
+    } catch {
+      return `Bearer ${raw}`;
+    }
+  }
+  return raw.toLowerCase().startsWith("bearer ") ? raw : `Bearer ${raw}`;
+}
+
+export async function listPublishedWorkflowsWithVersion(
+  filterTenantId?: string
+): Promise<Array<{ workflow: WorkflowRecord; version: WorkflowVersionRecord }>> {
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const wfRes = await pool.query<{
+      id: string;
+      tenant_id: string;
+      created_by: string;
+      name: string;
+      description: string;
+      status: string;
+      active_version_id: string;
+      created_at: Date;
+      updated_at: Date;
+    }>(
+      filterTenantId
+        ? `SELECT id, tenant_id, created_by, name, description, status, active_version_id, created_at, updated_at
+           FROM sf_wf_workflows WHERE status = 'published' AND tenant_id = $1 ORDER BY updated_at DESC LIMIT 100`
+        : `SELECT id, tenant_id, created_by, name, description, status, active_version_id, created_at, updated_at
+           FROM sf_wf_workflows WHERE status = 'published' ORDER BY updated_at DESC LIMIT 150`,
+      filterTenantId ? [filterTenantId] : []
+    );
+    const out: Array<{ workflow: WorkflowRecord; version: WorkflowVersionRecord }> = [];
+    for (const r of wfRes.rows) {
+      const verRes = await pool.query<{ data: WorkflowVersionRecord }>(
+        `SELECT data FROM sf_wf_versions WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
+        [r.active_version_id, r.tenant_id]
+      );
+      if (verRes.rows[0]?.data) {
+        out.push({
+          workflow: {
+            id: r.id,
+            tenantId: r.tenant_id,
+            createdBy: r.created_by,
+            name: r.name,
+            description: r.description,
+            status: "published",
+            activeVersionId: r.active_version_id,
+            tags: verRes.rows[0].data.settings?.tags ?? [],
+            createdAt: r.created_at.toISOString(),
+            updatedAt: r.updated_at.toISOString(),
+          },
+          version: verRes.rows[0].data,
+        });
+      }
+    }
+    return out;
+  }
+
+  const s = loadLocalStore();
+  return s.workflows
+    .filter((w) => w.status === "published" && (!filterTenantId || w.tenantId === filterTenantId))
+    .map((w) => {
+      const v = s.versions.find((ver) => ver.id === w.activeVersionId && ver.tenantId === w.tenantId);
+      return v ? { workflow: w, version: v } : null;
+    })
+    .filter((x): x is { workflow: WorkflowRecord; version: WorkflowVersionRecord } => Boolean(x));
+}
+
+export async function claimCronExecutionSlot(
+  tenantId: string,
+  workflowId: string,
+  slotKey: string,
+  nextRunAt: string
+): Promise<boolean> {
+  const now = new Date().toISOString();
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const existing = await pool.query<{ last_slot: string }>(
+      `SELECT last_slot FROM sf_wf_cron_state WHERE workflow_id = $1 AND tenant_id = $2 LIMIT 1`,
+      [workflowId, tenantId]
+    );
+    if (existing.rows[0]?.last_slot === slotKey) {
+      return false;
+    }
+    await pool.query(
+      `INSERT INTO sf_wf_cron_state (workflow_id, tenant_id, last_slot, next_run_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (workflow_id) DO UPDATE SET last_slot = EXCLUDED.last_slot, next_run_at = EXCLUDED.next_run_at, updated_at = EXCLUDED.updated_at`,
+      [workflowId, tenantId, slotKey, nextRunAt, now]
+    );
+    return true;
+  }
+
+  const s = loadLocalStore();
+  const found = s.cronStates.find((c) => c.workflowId === workflowId && c.tenantId === tenantId);
+  if (found?.lastSlot === slotKey) return false;
+  s.cronStates = [
+    { workflowId, tenantId, lastSlot: slotKey, nextRunAt, updatedAt: now },
+    ...s.cronStates.filter((c) => !(c.workflowId === workflowId && c.tenantId === tenantId)),
+  ];
+  saveLocalStore(s);
+  return true;
+}
+
+export async function lookupPublishedFormByPathToken(pathToken: string): Promise<{
+  workflow: WorkflowRecord;
+  version: WorkflowVersionRecord;
+  formNode: WorkflowGraphNode;
+} | null> {
+  const wh = await lookupWebhookByPathToken(pathToken);
+  if (!wh) return null;
+  const loaded = await getWorkflowWithActiveVersion(wh.stored.tenantId, wh.stored.workflowId);
+  if (!loaded || loaded.workflow.status !== "published") return null;
+  const formNode = loaded.version.nodes.find((n) => n.kind === "trigger_form");
+  if (!formNode) return null;
+  return { workflow: loaded.workflow, version: loaded.version, formNode };
 }

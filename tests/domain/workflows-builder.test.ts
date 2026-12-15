@@ -13,9 +13,15 @@ import {
   GET as getCredentials,
   POST as postCredential,
 } from "../../src/app/api/workflows/credentials/route";
+import { POST as postWorkflowEval } from "../../src/app/api/workflows/[id]/eval/route";
 import { POST as postPublicWebhook } from "../../src/app/api/webhooks/workflows/[pathToken]/route";
 import { signSessionToken } from "../../src/domain/security";
-import { executeWorkflowGraph } from "../../src/domain/workflows/engine";
+import { executeSandboxedTransformCode } from "../../src/domain/workflows/code-sandbox";
+import {
+  dispatchRoleLoopWorkflowEvent,
+  executeWorkflowGraph,
+  runDueCronWorkflows,
+} from "../../src/domain/workflows/engine";
 import {
   assertSafePublicTargetUrl,
   evaluateConditionExpr,
@@ -35,9 +41,13 @@ import {
 } from "../../src/repositories/store";
 import {
   createWorkflowForTenant,
+  getOrCreateWebhookForWorkflow,
   getWorkflowWithActiveVersion,
   listCredentialsForTenant,
+  loadAgentMemoryTurns,
+  lookupPublishedFormByPathToken,
   resetWorkflowStoreForTests,
+  resolveCredentialAuthHeader,
   resolveDecryptedSecretForTenant,
   saveWorkflowRevision,
   upsertCredentialForTenant,
@@ -488,5 +498,227 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     expect(singleRes.steps).toHaveLength(1);
     expect(singleRes.steps[0].nodeId).toBe("pin1");
     expect(singleRes.steps[0].output).toEqual({ mocked: true, score: 99 });
+  });
+
+  it("supports Phase 2+3 nodes: sandboxed Code VM, Loop, Merge, Sub-Workflows, Persistent Memory, OAuth2 Vault, Cron, Events, Forms & Evaluations", async () => {
+    // 1. Sandboxed JS Code node blocks process/require/prototype and runs safe transforms
+    expect(
+      executeSandboxedTransformCode({
+        codeScript: "return { total: $input.items.length, upper: $trigger.msg.toUpperCase() };",
+        input: { items: [1, 2, 3] },
+        trigger: { msg: "ok" },
+        context: {},
+      })
+    ).toEqual({ total: 3, upper: "OK" });
+    expect(() =>
+      executeSandboxedTransformCode({
+        codeScript: "return process.env;",
+        input: {},
+        trigger: {},
+        context: {},
+      })
+    ).toThrow(/Disallowed token/i);
+
+    // 2. OAuth2 credential formatting
+    const oauthCred = await upsertCredentialForTenant({
+      tenantId: "user:p2-tenant",
+      createdBy: "p2-tenant",
+      name: "Custom REST OAuth2",
+      provider: "oauth2_token",
+      secretValue: JSON.stringify({ accessToken: "oauth2-tok-999" }),
+    });
+    expect(await resolveCredentialAuthHeader("user:p2-tenant", oauthCred.id)).toBe(
+      "Bearer oauth2-tok-999"
+    );
+
+    // 3. Persistent AI Agent Memory + Loop + Code + Email + Form + Cron + Event + Evaluations
+    const subWf = await createWorkflowForTenant({
+      tenantId: "user:p2-tenant",
+      createdBy: "p2-tenant",
+      name: "Child Summary Helper",
+      nodes: [
+        {
+          id: "sub_t",
+          kind: "trigger_manual",
+          label: "Child Start",
+          position: { x: 0, y: 0 },
+          config: {},
+        },
+        {
+          id: "sub_code",
+          kind: "logic_code",
+          label: "Child Transform",
+          position: { x: 240, y: 0 },
+          config: { codeScript: "return { childProcessed: true, input: $trigger };" },
+        },
+      ],
+      edges: [{ id: "se1", source: "sub_t", target: "sub_code" }],
+    });
+
+    const parentTpl = WORKFLOW_STARTER_TEMPLATES.find((t) => t.id === "batch-loop-enricher")!;
+    const parentWf = await createWorkflowForTenant({
+      tenantId: "user:p2-tenant",
+      createdBy: "p2-tenant",
+      name: "Parent Phase 2+3 Pipeline",
+      nodes: [
+        ...parentTpl.nodes,
+        {
+          id: "sub_call",
+          kind: "action_subworkflow",
+          label: "Invoke Child",
+          position: { x: 960, y: 170 },
+          config: {
+            subWorkflowId: subWf.workflow.id,
+            subWorkflowPayloadJson: '{"batch":true}',
+          },
+        },
+      ],
+      edges: [
+        ...parentTpl.edges,
+        { id: "pe_sub", source: "code_loop", target: "sub_call" },
+      ],
+    });
+
+    const parentRun = await executeWorkflowGraph({
+      tenantId: "user:p2-tenant",
+      workflowId: parentWf.workflow.id,
+      version: parentWf.version,
+      triggerType: "manual",
+      triggerPayload: { items: ["alpha", "beta"] },
+    });
+    expect(parentRun.run.status).toBe("success");
+    expect((parentRun.run.finalOutput as { finalOutput?: { childProcessed?: boolean } }).finalOutput?.childProcessed).toBe(
+      true
+    );
+
+    // 4. Persistent AI Agent memory persisted to store (survives across calls)
+    const starterTriage = WORKFLOW_STARTER_TEMPLATES[0];
+    const memWf = await createWorkflowForTenant({
+      tenantId: "user:p2-mem",
+      createdBy: "p2-mem",
+      name: "Persistent Memory Agent",
+      nodes: starterTriage.nodes,
+      edges: starterTriage.edges,
+    });
+    await executeWorkflowGraph({
+      tenantId: "user:p2-mem",
+      workflowId: memWf.workflow.id,
+      version: memWf.version,
+      triggerType: "manual",
+      triggerPayload: { message: "Urgent onboarding thread turn 1" },
+    });
+    const savedTurns = await loadAgentMemoryTurns(
+      "user:p2-mem",
+      `user:p2-mem::${memWf.workflow.id}::triage-thread`
+    );
+    expect(savedTurns.length).toBeGreaterThanOrEqual(2);
+
+    // 5. Cron + Internal RoleLoop Event dispatch (Published only) + Hosted Form lookup
+    const cronWf = await createWorkflowForTenant({
+      tenantId: "user:p2-auto",
+      createdBy: "p2-auto",
+      name: "Every Minute Cron & Event",
+      nodes: [
+        {
+          id: "cron_every_min",
+          kind: "trigger_cron",
+          label: "Every Min",
+          position: { x: 0, y: 0 },
+          config: { cronExpression: "* * * * *" },
+        },
+        {
+          id: "evt_task",
+          kind: "trigger_event",
+          label: "Task Submitted",
+          position: { x: 0, y: 120 },
+          config: { eventName: "task_submitted" },
+        },
+        {
+          id: "form_pub",
+          kind: "trigger_form",
+          label: "Public Form",
+          position: { x: 0, y: 240 },
+          config: {
+            formTitle: "Intake Form",
+            formFields: [{ name: "email", label: "Email", type: "email", required: true }],
+          },
+        },
+        {
+          id: "out_auto",
+          kind: "action_output",
+          label: "Out",
+          position: { x: 300, y: 120 },
+          config: { outputTemplateJson: '{"ok":true}' },
+        },
+      ],
+      edges: [{ id: "ae1", source: "cron_every_min", target: "out_auto" }],
+    });
+    await saveWorkflowRevision({
+      tenantId: "user:p2-auto",
+      workflowId: cronWf.workflow.id,
+      status: "published",
+    });
+
+    const cronPass1 = await runDueCronWorkflows(new Date());
+    expect(cronPass1.executed).toBeGreaterThanOrEqual(1);
+    const cronPass2 = await runDueCronWorkflows(new Date());
+    expect(cronPass2.executed).toBe(0); // Idempotent within same minute slot
+
+    const evtTriggered = await dispatchRoleLoopWorkflowEvent("user:p2-auto", "task_submitted", {
+      taskId: "t-101",
+    });
+    expect(evtTriggered).toBe(1);
+
+    const formWh = await getOrCreateWebhookForWorkflow("user:p2-auto", cronWf.workflow.id);
+    expect(formWh).not.toBeNull();
+    const formLookup = await lookupPublishedFormByPathToken(formWh!.webhook.pathToken);
+    expect(formLookup?.formNode.config.formTitle).toBe("Intake Form");
+
+    // 6. Evaluations endpoint batch scoring
+    const proEvalReg = registerStudent({
+      name: "Eval Pro",
+      email: "eval-pro@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const evalProUser = activateStudentProSubscription({
+      userId: proEvalReg.user.id,
+      razorpayOrderId: "order_wf_eval",
+      razorpayPaymentId: "pay_wf_eval",
+      durationDays: 30,
+    });
+    const evalCookie = `roleloop_session=${signSessionToken({
+      id: evalProUser.id,
+      type: "student",
+      planState: "pro",
+      proExpiresMs: Date.now() + 30 * 86_400_000,
+    })}`;
+    const evalSeedRes = await getWorkflows(
+      authedReq("http://localhost/api/workflows", "GET", evalCookie)
+    );
+    const evalSeedJson = (await evalSeedRes.json()) as { activeWorkflow: { id: string } };
+    const evalPost = await postWorkflowEval(
+      authedReq(
+        `http://localhost/api/workflows/${evalSeedJson.activeWorkflow.id}/eval`,
+        "POST",
+        evalCookie,
+        {
+          cases: [
+            {
+              id: "c1",
+              name: "Urgent keyword matches high priority branch",
+              inputJson: '{"message":"Urgent outage by Friday"}',
+              expectedContains: "high",
+            },
+          ],
+        }
+      ),
+      { params: Promise.resolve({ id: evalSeedJson.activeWorkflow.id }) }
+    );
+    expect(evalPost.status).toBe(200);
+    const evalPostJson = (await evalPost.json()) as { passedCount: number; total: number };
+    expect(evalPostJson.passedCount).toBe(1);
+    expect(evalPostJson.total).toBe(1);
   });
 });

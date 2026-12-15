@@ -4,26 +4,19 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
-import { resolveDecryptedSecretForTenant } from "../../repositories/workflow-store";
+import {
+  loadAgentMemoryTurns,
+  resolveCredentialAuthHeader,
+  resolveDecryptedSecretForTenant,
+  saveAgentMemoryTurns,
+} from "../../repositories/workflow-store";
 import { assertSafePublicTargetUrl, safeJsonParse } from "./expressions";
+import { callMcpServerTool, listMcpServerTools } from "./mcp-client";
 import type { WorkflowNodeConfig, WorkflowTokenUsage } from "./types";
 
 type AgentModelConfig = ConstructorParameters<typeof Agent>[0]["model"];
 
 const TENANT_MEMORY_MAX_TURNS = 10;
-const gMem = globalThis as unknown as {
-  __roleloopAgentMemory?: Map<string, Array<{ role: "user" | "assistant"; content: string }>>;
-};
-
-function getAgentMemoryStore(): Map<
-  string,
-  Array<{ role: "user" | "assistant"; content: string }>
-> {
-  if (!gMem.__roleloopAgentMemory) {
-    gMem.__roleloopAgentMemory = new Map();
-  }
-  return gMem.__roleloopAgentMemory;
-}
 
 export interface AgentRunResult {
   text: string;
@@ -71,9 +64,15 @@ function normalizeProviderKind(raw?: string): "flash_api" | "chat_v1" | "message
   return "flash_api";
 }
 
-function buildAgentTools(
+export interface AttachedMcpEndpoint {
+  serverUrl: string;
+  credentialId?: string;
+}
+
+async function buildAgentTools(
   tenantId: string,
   enabledTools: Array<"http_request" | "roleloop_action">,
+  mcpEndpoints: AttachedMcpEndpoint[],
   internalActionSink: Array<{ action: string; detail: string; ts: string }>
 ) {
   const tools: Record<string, ReturnType<typeof createTool>> = {};
@@ -127,6 +126,30 @@ function buildAgentTools(
     });
   }
 
+  for (const ep of mcpEndpoints.slice(0, 4)) {
+    try {
+      const authHeader = await resolveCredentialAuthHeader(tenantId, ep.credentialId);
+      const discovered = await listMcpServerTools(ep.serverUrl, authHeader);
+      for (const toolDesc of discovered.slice(0, 8)) {
+        const safeToolId = `mcp_${toolDesc.name.replace(/[^a-zA-Z0-9_]/g, "_")}`.slice(0, 48);
+        tools[safeToolId] = createTool({
+          id: safeToolId,
+          description: toolDesc.description,
+          inputSchema: z.record(z.string(), z.unknown()),
+          execute: async (args) =>
+            callMcpServerTool({
+              serverUrl: ep.serverUrl,
+              toolName: toolDesc.name,
+              args: args as Record<string, unknown>,
+              authHeader,
+            }),
+        });
+      }
+    } catch {
+      // Do not crash agent if an optional MCP endpoint is temporarily unreachable
+    }
+  }
+
   return tools;
 }
 
@@ -154,10 +177,19 @@ export async function runWorkflowAgent(params: {
   workflowId: string;
   nodeId: string;
   config: WorkflowNodeConfig;
+  mcpEndpoints?: AttachedMcpEndpoint[];
   resolvedSystemPrompt: string;
   resolvedUserPrompt: string;
 }): Promise<AgentRunResult> {
-  const { tenantId, workflowId, nodeId, config, resolvedSystemPrompt, resolvedUserPrompt } = params;
+  const {
+    tenantId,
+    workflowId,
+    nodeId,
+    config,
+    mcpEndpoints = [],
+    resolvedSystemPrompt,
+    resolvedUserPrompt,
+  } = params;
   const provider = normalizeProviderKind(config.provider);
   const displayModel = config.model?.trim() || "roleloop-flash";
   const runtimeModelId = resolveRuntimeModelId(provider, displayModel);
@@ -188,8 +220,7 @@ export async function runWorkflowAgent(params: {
 
   const maxTurns = Math.max(2, Math.min(20, config.memoryWindow ?? TENANT_MEMORY_MAX_TURNS));
   const memKey = `${tenantId}::${workflowId}::${config.memoryKey || nodeId}`;
-  const memStore = getAgentMemoryStore();
-  const history = config.memoryEnabled ? [...(memStore.get(memKey) ?? [])] : [];
+  const history = config.memoryEnabled ? await loadAgentMemoryTurns(tenantId, memKey) : [];
 
   const structuredInstructions = config.structuredJson
     ? `\n\nRespond STRICTLY with valid JSON matching this schema shape: ${config.jsonSchemaHint || '{"priority":"high|normal","summary":"string","reply":"string"}'}`
@@ -201,7 +232,8 @@ export async function runWorkflowAgent(params: {
   if (!apiKey) {
     const isUrgent = /urgent|friday|120|high|fail|critical|down|error|pro/i.test(resolvedUserPrompt);
     const priorityVal = isUrgent ? "high" : "normal";
-    const summaryText = `Analyzed workflow input (${resolvedUserPrompt.slice(0, 90)}${resolvedUserPrompt.length > 90 ? "..." : ""}). Priority=${priorityVal}. (Attach a BYOK API key in Credentials Vault for live inference.)`;
+    const mcpNote = mcpEndpoints.length > 0 ? ` [${mcpEndpoints.length} MCP endpoint(s) attached]` : "";
+    const summaryText = `Analyzed workflow input (${resolvedUserPrompt.slice(0, 90)}${resolvedUserPrompt.length > 90 ? "..." : ""}). Priority=${priorityVal}.${mcpNote} (Attach a BYOK API key in Credentials Vault for live inference.)`;
     const structuredObj = config.structuredJson
       ? {
           priority: priorityVal,
@@ -213,9 +245,12 @@ export async function runWorkflowAgent(params: {
       : null;
 
     if (config.memoryEnabled) {
-      history.push({ role: "user", content: resolvedUserPrompt });
-      history.push({ role: "assistant", content: summaryText });
-      memStore.set(memKey, history.slice(-maxTurns));
+      const nextTurns = [
+        ...history,
+        { role: "user" as const, content: resolvedUserPrompt },
+        { role: "assistant" as const, content: summaryText },
+      ].slice(-maxTurns);
+      await saveAgentMemoryTurns(tenantId, memKey, nextTurns);
     }
 
     return {
@@ -240,7 +275,7 @@ export async function runWorkflowAgent(params: {
     const msgClient = createAnthropic({ apiKey });
     languageModel = msgClient(runtimeModelId) as unknown as AgentModelConfig;
   } else if (provider === "local_v1") {
-    const localUrl = customBaseUrl || "http://127.0.0.1:11434/v1";
+    const localUrl = customBaseUrl || "https://localhost.invalid/v1";
     assertSafePublicTargetUrl(localUrl);
     const compat = createOpenAI({ apiKey: apiKey || "local-token", baseURL: localUrl });
     languageModel = compat(runtimeModelId) as unknown as AgentModelConfig;
@@ -250,9 +285,10 @@ export async function runWorkflowAgent(params: {
   }
 
   const internalActionSink: Array<{ action: string; detail: string; ts: string }> = [];
-  const tools = buildAgentTools(
+  const tools = await buildAgentTools(
     tenantId,
     config.enabledTools ?? ["roleloop_action"],
+    mcpEndpoints,
     internalActionSink
   );
 
@@ -295,9 +331,12 @@ export async function runWorkflowAgent(params: {
   const totalTokens = Number(usageRaw?.totalTokens ?? promptTokens + completionTokens);
 
   if (config.memoryEnabled) {
-    history.push({ role: "user", content: resolvedUserPrompt });
-    history.push({ role: "assistant", content: text });
-    memStore.set(memKey, history.slice(-maxTurns));
+    const nextTurns = [
+      ...history,
+      { role: "user" as const, content: resolvedUserPrompt },
+      { role: "assistant" as const, content: text },
+    ].slice(-maxTurns);
+    await saveAgentMemoryTurns(tenantId, memKey, nextTurns);
   }
 
   const toolCalls = Array.isArray(result.toolCalls)

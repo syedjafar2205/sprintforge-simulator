@@ -6,21 +6,28 @@ import {
   Bot,
   Braces,
   CheckCircle2,
+  ClipboardList,
   Clock,
+  Code2,
   Cpu,
   Database,
   GitBranch,
+  GitMerge,
   Globe,
   Loader2,
+  Mail,
   Pin,
   Play,
+  Plug,
   Plus,
   Power,
+  Repeat,
   Send,
   Sliders,
   Sparkles,
   Trash2,
   Webhook,
+  Workflow,
   Wrench,
   XCircle,
   Zap,
@@ -44,7 +51,10 @@ export interface CanvasNodeData extends Record<string, unknown> {
   tokensUsed?: number;
   errorMessage?: string;
   onQuickAddAfter?: (sourceNodeId: string) => void;
-  onAddSubNode?: (agentNodeId: string, subKind: "sub_model" | "sub_memory" | "sub_tool") => void;
+  onAddSubNode?: (
+    agentNodeId: string,
+    subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp"
+  ) => void;
   onExecuteStep?: (nodeId: string) => void;
   onToggleDisable?: (nodeId: string) => void;
   onOpenEditor?: (nodeId: string) => void;
@@ -61,17 +71,25 @@ const KIND_STYLES: Record<
 > = {
   trigger_manual: { badge: "Manual Trigger", strip: "bg-sky-500", icon: Play },
   trigger_webhook: { badge: "Webhook Trigger", strip: "bg-sky-600", icon: Webhook },
+  trigger_form: { badge: "Hosted Form", strip: "bg-cyan-600", icon: ClipboardList },
   trigger_cron: { badge: "Cron Schedule", strip: "bg-indigo-500", icon: Clock },
   trigger_event: { badge: "RoleLoop Event", strip: "bg-emerald-500", icon: Sparkles },
   ai_agent: { badge: "AI Agent", strip: "bg-[#4F46E5]", icon: Bot },
   sub_model: { badge: "Chat Model", strip: "bg-indigo-600", icon: Cpu },
   sub_memory: { badge: "Memory", strip: "bg-violet-600", icon: Database },
   sub_tool: { badge: "Agent Tool", strip: "bg-teal-600", icon: Wrench },
+  sub_mcp: { badge: "MCP Server", strip: "bg-fuchsia-600", icon: Plug },
   logic_if: { badge: "If / Else", strip: "bg-amber-500", icon: GitBranch },
   logic_switch: { badge: "Switch Router", strip: "bg-amber-600", icon: GitBranch },
+  logic_code: { badge: "Code Script", strip: "bg-slate-700", icon: Code2 },
+  logic_loop: { badge: "Loop Batch", strip: "bg-orange-500", icon: Repeat },
+  logic_merge: { badge: "Merge", strip: "bg-amber-700", icon: GitMerge },
   logic_delay: { badge: "Wait / Delay", strip: "bg-slate-600", icon: Clock },
   logic_transform: { badge: "Edit Fields", strip: "bg-violet-500", icon: Braces },
   action_http: { badge: "HTTP Request", strip: "bg-emerald-600", icon: Globe },
+  action_connector: { badge: "REST Connector", strip: "bg-emerald-700", icon: Plug },
+  action_email: { badge: "Send Email", strip: "bg-rose-600", icon: Mail },
+  action_subworkflow: { badge: "Sub-Workflow", strip: "bg-indigo-700", icon: Workflow },
   action_roleloop: { badge: "RoleLoop Action", strip: "bg-indigo-600", icon: Sparkles },
   action_output: { badge: "Respond / Output", strip: "bg-teal-600", icon: Send },
   sticky_note: { badge: "Sticky Note", strip: "bg-amber-400", icon: Sparkles },
@@ -295,17 +313,18 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      {/* AI Agent Bottom Sub-Node Ports (Chat Model*, Memory, Tool, Parser) */}
+      {/* AI Agent Bottom Sub-Node Ports (Chat Model*, Memory, Tool, MCP) */}
       {isAgent && (
-        <div className="relative border-t border-[var(--line-soft)] bg-[var(--paper-2)]/70 rounded-b-[10px] px-2 pt-1.5 pb-2.5 grid grid-cols-3 gap-1 text-center">
+        <div className="relative border-t border-[var(--line-soft)] bg-[var(--paper-2)]/70 rounded-b-[10px] px-2 pt-1.5 pb-2.5 grid grid-cols-4 gap-1 text-center">
           {(
             [
               { handle: "sub_model", label: "Model*", kind: "sub_model" as const },
               { handle: "sub_memory", label: "Memory", kind: "sub_memory" as const },
               { handle: "sub_tool", label: "Tool", kind: "sub_tool" as const },
+              { handle: "sub_mcp", label: "MCP", kind: "sub_mcp" as const },
             ] as const
           ).map((slot, idx) => {
-            const leftPct = idx === 0 ? "18%" : idx === 1 ? "50%" : "82%";
+            const leftPct = idx === 0 ? "13%" : idx === 1 ? "38%" : idx === 2 ? "63%" : "87%";
             return (
               <div key={slot.handle} className="relative flex flex-col items-center gap-0.5">
                 <span className="font-mono text-[8.5px] font-extrabold text-[var(--ink-3)]">

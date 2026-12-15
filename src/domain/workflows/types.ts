@@ -11,17 +11,25 @@ export type WorkflowNodeKind =
   | "trigger_webhook"
   | "trigger_cron"
   | "trigger_event"
+  | "trigger_form"
   | "ai_agent"
+  | "sub_model"
+  | "sub_memory"
+  | "sub_tool"
+  | "sub_mcp"
   | "logic_if"
   | "logic_switch"
   | "logic_delay"
   | "logic_transform"
+  | "logic_code"
+  | "logic_loop"
+  | "logic_merge"
   | "action_http"
+  | "action_connector"
+  | "action_email"
+  | "action_subworkflow"
   | "action_roleloop"
   | "action_output"
-  | "sub_model"
-  | "sub_memory"
-  | "sub_tool"
   | "sticky_note";
 
 export type WorkflowProviderId =
@@ -29,7 +37,8 @@ export type WorkflowProviderId =
   | "chat_v1"
   | "messages_v1"
   | "local_v1"
-  | "http_bearer";
+  | "http_bearer"
+  | "oauth2_token";
 
 export type WorkflowStatus = "draft" | "published";
 export type WorkflowRunStatus = "queued" | "running" | "success" | "error" | "cancelled";
@@ -46,11 +55,26 @@ export interface WorkflowNodeRuntimeSettings {
   displayNoteInFlow?: boolean;
 }
 
+export interface WorkflowEvalCase {
+  id: string;
+  name: string;
+  inputJson: string;
+  expectedContains: string;
+}
+
 export interface WorkflowNodeConfig {
   // Trigger configs
   samplePayloadJson?: string;
   cronExpression?: string;
   eventName?: "task_submitted" | "qualifier_completed" | "project_shipped" | "manual";
+  formTitle?: string;
+  formDescription?: string;
+  formFields?: Array<{
+    name: string;
+    label: string;
+    type: "text" | "email" | "textarea";
+    required?: boolean;
+  }>;
 
   // AI Agent & Sub-node configs
   provider?: "flash_api" | "chat_v1" | "messages_v1" | "local_v1";
@@ -67,6 +91,8 @@ export interface WorkflowNodeConfig {
   jsonSchemaHint?: string;
   enabledTools?: Array<"http_request" | "roleloop_action">;
   toolSubKind?: "http_request" | "roleloop_action";
+  mcpServerUrl?: string;
+  mcpCredentialId?: string;
 
   // Logic configs
   conditionLeft?: string;
@@ -76,12 +102,27 @@ export interface WorkflowNodeConfig {
   switchCases?: string[];
   delayMs?: number;
   transformTemplateJson?: string;
+  codeScript?: string;
+  loopItemsExpr?: string;
+  loopMaxItems?: number;
+  mergeMode?: "combine" | "append";
 
   // Action configs
   httpMethod?: "GET" | "POST" | "PUT" | "DELETE";
   httpUrl?: string;
   httpHeadersJson?: string;
   httpBodyJson?: string;
+  httpCredentialId?: string;
+  connectorPreset?:
+    | "team_chat_webhook"
+    | "rest_table_row"
+    | "issue_tracker_rest"
+    | "crm_lead_api";
+  emailTo?: string;
+  emailSubject?: string;
+  emailBody?: string;
+  subWorkflowId?: string;
+  subWorkflowPayloadJson?: string;
   roleloopAction?: "save_note" | "log_audit" | "award_xp";
   roleloopPayload?: string;
   outputTemplateJson?: string;
@@ -117,6 +158,7 @@ export interface WorkflowSettings {
   timeoutMs: number;
   maxRetries: number;
   tags?: string[];
+  evaluations?: WorkflowEvalCase[];
 }
 
 export interface WorkflowRecord {
@@ -212,6 +254,14 @@ export interface WorkflowWebhookRecord {
 
 export interface WorkflowWebhookStored extends WorkflowWebhookRecord {
   encryptedHmacSecret?: unknown;
+}
+
+export interface WorkflowCronStateRecord {
+  workflowId: string;
+  tenantId: string;
+  lastSlot: string;
+  nextRunAt: string;
+  updatedAt: string;
 }
 
 /**

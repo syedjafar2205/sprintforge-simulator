@@ -11,6 +11,8 @@ import {
   parseBoundedJson,
   readVerifiedSessionFromRequest,
 } from "../../../../domain/security";
+import { dispatchRoleLoopWorkflowEvent } from "../../../../domain/workflows/engine";
+import { resolveWorkflowTenantId } from "../../../../domain/workflows/types";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   ensurePostgresSeededOnce,
@@ -131,6 +133,22 @@ export async function POST(request: Request) {
       answerIndex: q.answerIndex,
       explanation: q.explanation,
     };
+  }
+
+  if (action === "submit") {
+    const actor = listUsers().find((u) => u.id === session.id);
+    const tenantId = resolveWorkflowTenantId({
+      id: session.id,
+      institutionId: actor?.institutionId,
+      userType: actor?.userType ?? "student",
+    });
+    void dispatchRoleLoopWorkflowEvent(tenantId, "qualifier_completed", {
+      mockId: mock.id,
+      week: safeWeek,
+      score: evalSummary.score,
+      total: evalSummary.total,
+      passed: evalSummary.score >= mock.passingScore,
+    }).catch(() => {});
   }
 
   return NextResponse.json({

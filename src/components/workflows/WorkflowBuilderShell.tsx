@@ -25,9 +25,11 @@ import {
   ChevronUp,
   Copy,
   Download,
+  FlaskConical,
   History,
   KeyRound,
   LayoutGrid,
+  LayoutTemplate,
   Loader2,
   Lock,
   Maximize2,
@@ -51,10 +53,12 @@ import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import {
   WORKFLOW_NODE_PALETTE,
+  WORKFLOW_STARTER_TEMPLATES,
   type WorkflowPaletteItem,
 } from "../../domain/workflows/templates";
 import type {
   WorkflowCredentialMeta,
+  WorkflowEvalCase,
   WorkflowGraphEdge,
   WorkflowGraphNode,
   WorkflowNodeCategory,
@@ -132,7 +136,20 @@ export function WorkflowBuilderShell() {
   const [addingTag, setAddingTag] = useState(false);
   const [newTagInput, setNewTagInput] = useState("");
 
-  const [viewTab, setViewTab] = useState<"editor" | "executions">("editor");
+  const [viewTab, setViewTab] = useState<"editor" | "executions" | "evaluations">("editor");
+  const [evalCases, setEvalCases] = useState<WorkflowEvalCase[]>([
+    {
+      id: "ev_1",
+      name: "Urgent escalation classification",
+      inputJson: JSON.stringify({ message: "Urgent checkout outage by Friday", body: { email: "vip@roleloop.in" } }),
+      expectedContains: "high",
+    },
+  ]);
+  const [evalResults, setEvalResults] = useState<
+    Array<{ id: string; name: string; passed: boolean; durationMs: number; actualPreview: string }>
+  >([]);
+  const [evalRunning, setEvalRunning] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState<Node<CanvasNodeData>>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -181,7 +198,7 @@ export function WorkflowBuilderShell() {
       stepsMap: Map<string, WorkflowStepLogRecord>,
       handlers: {
         onQuickAddAfter: (id: string) => void;
-        onAddSubNode: (id: string, subKind: "sub_model" | "sub_memory" | "sub_tool") => void;
+        onAddSubNode: (id: string, subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp") => void;
         onExecuteStep: (id: string) => void;
         onToggleDisable: (id: string) => void;
         onOpenEditor: (id: string) => void;
@@ -328,12 +345,19 @@ export function WorkflowBuilderShell() {
   );
 
   const handleAddSubNode = useCallback(
-    (agentNodeId: string, subKind: "sub_model" | "sub_memory" | "sub_tool") => {
+    (agentNodeId: string, subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp") => {
       const paletteItem = WORKFLOW_NODE_PALETTE.find((p) => p.kind === subKind);
       if (!paletteItem) return;
       const agentNode = rfNodes.find((n) => n.id === agentNodeId);
       const basePos = agentNode?.position ?? { x: 360, y: 160 };
-      const offsetX = subKind === "sub_model" ? -60 : subKind === "sub_memory" ? 85 : 230;
+      const offsetX =
+        subKind === "sub_model"
+          ? -80
+          : subKind === "sub_memory"
+            ? 50
+            : subKind === "sub_tool"
+              ? 180
+              : 310;
       const newId = `${subKind}_${Date.now().toString(36).slice(-4)}`;
       const edgeId = `esub_${Date.now().toString(36).slice(-4)}`;
 
@@ -453,6 +477,10 @@ export function WorkflowBuilderShell() {
         setActiveWorkflow(json.workflow);
         setWfName(json.workflow.name);
         setWfTags(json.workflow.tags ?? json.version.settings?.tags ?? []);
+        if (Array.isArray(json.version.settings?.evaluations) && json.version.settings.evaluations.length > 0) {
+          setEvalCases(json.version.settings.evaluations);
+        }
+        setEvalResults([]);
         setRfNodes(toCanvasNodes(json.version.nodes, new Map(), nodeHandlersRef.current));
         setRfEdges(toCanvasEdges(json.version.edges, new Map(), edgeHandlersRef.current));
         setSelectedNodeId(json.version.nodes[0]?.id ?? null);
@@ -921,6 +949,10 @@ export function WorkflowBuilderShell() {
         setActiveWorkflow(json.workflow);
         setWfName(json.workflow.name);
         setWfTags(json.workflow.tags ?? json.version.settings?.tags ?? []);
+        if (Array.isArray(json.version.settings?.evaluations) && json.version.settings.evaluations.length > 0) {
+          setEvalCases(json.version.settings.evaluations);
+        }
+        setEvalResults([]);
         setRfNodes(toCanvasNodes(json.version.nodes, new Map(), nodeHandlersRef.current));
         setRfEdges(toCanvasEdges(json.version.edges, new Map(), edgeHandlersRef.current));
         setSelectedNodeId(json.version.nodes[0]?.id ?? null);
@@ -1183,7 +1215,7 @@ export function WorkflowBuilderShell() {
           </div>
         </div>
 
-        {/* Center: Segmented Editor | Executions Switch */}
+        {/* Center: Segmented Editor | Executions | Evaluations Switch */}
         <div className="flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5">
           <button
             type="button"
@@ -1207,6 +1239,18 @@ export function WorkflowBuilderShell() {
           >
             <History className="h-3 w-3" />
             Executions ({runs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewTab("evaluations")}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              viewTab === "evaluations"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <FlaskConical className="h-3 w-3" />
+            Evaluations
           </button>
         </div>
 
@@ -1234,6 +1278,10 @@ export function WorkflowBuilderShell() {
             </button>
           )}
 
+          <Button type="button" size="sm" onClick={() => setTemplatesOpen(true)} className="!h-8 !px-2 text-[11px]">
+            <LayoutTemplate className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Templates</span>
+          </Button>
           <Button type="button" size="sm" onClick={() => setVaultOpen(true)} className="!h-8 !px-2 text-[11px]">
             <KeyRound className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Vault ({credentials.length})</span>
@@ -1336,7 +1384,177 @@ export function WorkflowBuilderShell() {
         </div>
       )}
 
-      {viewTab === "executions" ? (
+      {viewTab === "evaluations" ? (
+        /* EVALUATIONS DATASET & BATCH SCORER VIEW */
+        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3 min-h-[480px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+            <div>
+              <h2 className="text-sm font-extrabold text-[var(--ink)]">
+                Workflow Evaluations ({evalCases.length} cases)
+              </h2>
+              <p className="text-xs text-[var(--ink-3)]">
+                Test your workflow and AI Agent across multiple input scenarios before publishing.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() =>
+                  setEvalCases((prev) => [
+                    ...prev,
+                    {
+                      id: `ev_${Date.now().toString(36).slice(-4)}`,
+                      name: `Test Case #${prev.length + 1}`,
+                      inputJson: '{"message":"Standard inquiry"}',
+                      expectedContains: "",
+                    },
+                  ])
+                }
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Case
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={evalRunning || !activeWorkflow}
+                onClick={async () => {
+                  if (!activeWorkflow) return;
+                  setEvalRunning(true);
+                  try {
+                    await handleSaveWorkflow(undefined, true);
+                    const res = await fetch(
+                      `/api/workflows/${encodeURIComponent(activeWorkflow.id)}/eval`,
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ cases: evalCases }),
+                      }
+                    );
+                    const json = (await res.json()) as {
+                      ok?: boolean;
+                      passedCount?: number;
+                      total?: number;
+                      results?: Array<{
+                        id: string;
+                        name: string;
+                        passed: boolean;
+                        durationMs: number;
+                        actualPreview: string;
+                      }>;
+                    };
+                    if (res.ok && json.results) {
+                      setEvalResults(json.results);
+                      setStatusBanner({
+                        ok: json.passedCount === json.total,
+                        message: `Evaluations finished: ${json.passedCount}/${json.total} passed.`,
+                      });
+                    }
+                  } finally {
+                    setEvalRunning(false);
+                  }
+                }}
+              >
+                {evalRunning ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" />
+                )}
+                Run Evaluation Suite
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="space-y-2 max-h-[420px] overflow-y-auto">
+              {evalCases.map((c, idx) => (
+                <div
+                  key={c.id}
+                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      value={c.name}
+                      onChange={(e) =>
+                        setEvalCases((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx ? { ...row, name: e.target.value } : row
+                          )
+                        )
+                      }
+                      className="flex-1 h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEvalCases((prev) => prev.filter((_, rIdx) => rIdx !== idx))
+                      }
+                      className="btn press !h-7 !px-2 text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={c.inputJson}
+                    onChange={(e) =>
+                      setEvalCases((prev) =>
+                        prev.map((row, rIdx) =>
+                          rIdx === idx ? { ...row, inputJson: e.target.value } : row
+                        )
+                      )
+                    }
+                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px]"
+                  />
+                  <input
+                    value={c.expectedContains}
+                    onChange={(e) =>
+                      setEvalCases((prev) =>
+                        prev.map((row, rIdx) =>
+                          rIdx === idx ? { ...row, expectedContains: e.target.value } : row
+                        )
+                      )
+                    }
+                    placeholder="Expected output keyword (e.g. high)"
+                    className="w-full h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px]"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2 max-h-[420px] overflow-y-auto">
+              {evalResults.length === 0 ? (
+                <p className="text-xs text-[var(--ink-3)] py-8 text-center border border-dashed border-[var(--line-mid)] rounded-xl">
+                  Click <strong>Run Evaluation Suite</strong> to score all cases.
+                </p>
+              ) : (
+                evalResults.map((res) => (
+                  <div
+                    key={res.id}
+                    className={`rounded-xl border p-3 space-y-1 text-xs ${
+                      res.passed
+                        ? "border-emerald-500/40 bg-emerald-500/10"
+                        : "border-rose-500/40 bg-rose-500/10"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 font-extrabold">
+                      <span>
+                        {res.passed ? "PASS ✓" : "FAIL ✕"} · {res.name}
+                      </span>
+                      <span className="font-mono text-[10px]">{res.durationMs}ms</span>
+                    </div>
+                    <p className="font-mono text-[10.5px] text-[var(--ink-2)] break-all">
+                      {res.actualPreview}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      ) : viewTab === "executions" ? (
         /* EXECUTIONS HISTORY & TIME-TRAVEL DEBUG VIEW */
         <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3 min-h-[480px]">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
@@ -1680,6 +1898,7 @@ export function WorkflowBuilderShell() {
                 <NodeInspectorPanel
                   node={selectedGraphNode}
                   allNodes={allGraphNodes}
+                  workflows={workflows}
                   credentials={credentials}
                   webhook={webhook}
                   plainWebhookSecret={plainWebhookSecret}
@@ -1816,6 +2035,7 @@ export function WorkflowBuilderShell() {
                   <NodeInspectorPanel
                     node={selectedGraphNode}
                     allNodes={allGraphNodes}
+                    workflows={workflows}
                     credentials={credentials}
                     webhook={webhook}
                     plainWebhookSecret={plainWebhookSecret}
@@ -1919,6 +2139,7 @@ export function WorkflowBuilderShell() {
         <NodeInspectorPanel
           node={selectedGraphNode}
           allNodes={allGraphNodes}
+          workflows={workflows}
           credentials={credentials}
           webhook={webhook}
           plainWebhookSecret={plainWebhookSecret}
@@ -1980,6 +2201,88 @@ export function WorkflowBuilderShell() {
         credentials={credentials}
         onRefresh={refreshCredentials}
       />
+
+      {/* Starter Templates Gallery Modal */}
+      {templatesOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Starter Workflow Templates Gallery"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTemplatesOpen(false);
+          }}
+        >
+          <div className="w-full max-w-2xl rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--line-soft)] bg-[var(--paper-2)]">
+              <div className="flex items-center gap-2">
+                <LayoutTemplate className="h-4 w-4 text-[#4F46E5]" />
+                <h2 className="text-sm font-extrabold text-[var(--ink)]">
+                  Workflow Starter Templates ({WORKFLOW_STARTER_TEMPLATES.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplatesOpen(false)}
+                className="btn press !h-8 !w-8 !p-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[75vh] overflow-y-auto">
+              {WORKFLOW_STARTER_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={async () => {
+                    setTemplatesOpen(false);
+                    setSaving(true);
+                    try {
+                      const res = await fetch("/api/workflows", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ name: tpl.name, templateId: tpl.id }),
+                      });
+                      const json = (await res.json()) as {
+                        ok?: boolean;
+                        workflow?: WorkflowRecord;
+                        version?: WorkflowVersionRecord;
+                      };
+                      if (res.ok && json.ok && json.workflow && json.version) {
+                        setWorkflows((prev) => [json.workflow!, ...prev]);
+                        setActiveWorkflow(json.workflow);
+                        setWfName(json.workflow.name);
+                        setWfTags(tpl.tags);
+                        setRfNodes(toCanvasNodes(json.version.nodes, new Map(), nodeHandlersRef.current));
+                        setRfEdges(toCanvasEdges(json.version.edges, new Map(), edgeHandlersRef.current));
+                        setSelectedNodeId(json.version.nodes[0]?.id ?? null);
+                        setDirty(false);
+                        setStatusBanner({ ok: true, message: `Loaded template "${tpl.name}".` });
+                      }
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                  className="text-left rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[#4F46E5] p-3.5 space-y-1.5 transition-colors cursor-pointer"
+                >
+                  <div className="flex flex-wrap gap-1">
+                    {tpl.tags.map((t) => (
+                      <span
+                        key={t}
+                        className="rounded-full bg-[#4F46E5]/10 text-[#4F46E5] px-2 py-0.5 font-mono text-[9.5px] font-bold"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs font-extrabold text-[var(--ink)]">{tpl.name}</p>
+                  <p className="text-[11px] text-[var(--ink-3)] leading-snug">{tpl.description}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

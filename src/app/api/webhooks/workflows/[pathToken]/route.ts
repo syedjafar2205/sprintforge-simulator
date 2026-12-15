@@ -56,11 +56,16 @@ async function handleIncomingWebhook(
   }
 
   let bodyObj: unknown = {};
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (rawText.trim()) {
-    try {
-      bodyObj = JSON.parse(rawText);
-    } catch {
-      bodyObj = { raw: rawText };
+    if (contentType.includes("application/x-www-form-urlencoded")) {
+      bodyObj = Object.fromEntries(new URLSearchParams(rawText).entries());
+    } else {
+      try {
+        bodyObj = JSON.parse(rawText);
+      } catch {
+        bodyObj = { raw: rawText };
+      }
     }
   }
 

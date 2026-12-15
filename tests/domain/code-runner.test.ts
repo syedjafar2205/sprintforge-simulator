@@ -9,6 +9,7 @@ import {
   getStarterIdeFiles,
   runHiddenUnitTestsAsync,
 } from "../../src/domain/code-runner";
+import { getProjectRoleReference } from "../../src/domain/process-tracker";
 
 describe("Zero-Install Browser Coding Runners & Starters", () => {
   it("generates role-appropriate multi-language starter files cleanly", () => {
@@ -54,9 +55,61 @@ describe("Zero-Install Browser Coding Runners & Starters", () => {
     expect(feHtml).toContain("Hello");
 
     const tsxPreview = buildUiPreviewSrcdoc(
-      `export function Card({ stock }: { stock: number }) { if (stock <= 0) return <span>Out of Stock</span>; }`
+      `export function Card({ stock }: { stock: number }) { if (stock <= 0) return <span>Out of Stock</span>; }`,
+      "DocuTruth RAG"
     );
     expect(tsxPreview).toContain("Test Stock = 0");
+    expect(tsxPreview).toContain("DocuTruth RAG");
+    expect(tsxPreview).not.toContain("ShopFast Component Preview");
+  });
+
+  it("executes React TSX files in React TSX Preview Runtime without Unexpected token '<' and validates all coding role references", async () => {
+    const feRef = getProjectRoleReference({
+      projectNumber: 3,
+      sprintNumber: 1,
+      roleId: "frontend",
+      projectSlug: "ragbot",
+      projectName: "DocuTruth RAG",
+      taskTitle: "Question Box",
+      roleName: "Frontend Developer",
+      isCodingRole: true,
+    });
+    expect(feRef.filePath).toContain("RagbotCard.tsx");
+    expect(feRef.referenceCode).not.toContain("ProductCard");
+    expect(feRef.expectedOutput).toContain("RagbotCard");
+
+    const tsxExec = await executeIdeFileInBrowser({
+      path: feRef.filePath,
+      language: "tsx",
+      content: feRef.referenceCode,
+    });
+    expect(tsxExec.ok).toBe(true);
+    expect(tsxExec.output).not.toContain("Unexpected token '<'");
+    expect(tsxExec.runtimeLabel).toBe("React TSX Preview Runtime");
+
+    for (const roleId of ["frontend", "backend", "data_eng", "auto_qa", "devops"] as const) {
+      const ref = getProjectRoleReference({
+        projectNumber: 3,
+        sprintNumber: 1,
+        roleId,
+        projectSlug: "ragbot",
+        projectName: "DocuTruth RAG",
+        taskTitle: "Daily Task",
+        roleName: roleId,
+        isCodingRole: true,
+      });
+      const lang = ref.language as "sql" | "tsx" | "ts" | "python" | "html";
+      const execRes = await executeIdeFileInBrowser({
+        path: ref.filePath,
+        language: lang,
+        content: ref.referenceCode,
+      });
+      if (execRes.runtimeLabel !== "JS Sandbox Fallback") {
+        expect(execRes.ok, `Execution failed for ${roleId}: ${execRes.output}`).toBe(true);
+      }
+      const unitRes = await runHiddenUnitTestsAsync(roleId, ref.referenceCode, lang);
+      expect(unitRes.every((t) => t.passed), `Unit checks failed for ${roleId}`).toBe(true);
+    }
   });
 
   it("prepares Java stdlib constructs (StringBuilder, ArrayDeque, PriorityQueue, Collections, Character) cleanly", () => {

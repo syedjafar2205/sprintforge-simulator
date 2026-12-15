@@ -196,21 +196,21 @@ function SidebarNavLinks({
   ];
 
   return (
-    <div className="flex-1 flex flex-col justify-between gap-2 min-h-0">
+    <div className="flex flex-col gap-1.5">
       {groups.map((grp) => {
         const GroupIcon = grp.icon;
         return (
           <div
             key={grp.label}
-            className="flex-1 flex flex-col justify-between rounded-[10px] border border-white/12 bg-white/[0.04] p-2 gap-1"
+            className="rounded-[10px] border border-white/12 bg-white/[0.04] p-1.5 space-y-1"
           >
             <div className="px-2 py-1 flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
               <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
-              <span className="text-[11px] font-extrabold text-white/95 tracking-wide uppercase">
+              <span className="text-[10.5px] font-extrabold text-white/95 tracking-wide uppercase">
                 {grp.label}
               </span>
             </div>
-            <div className="flex-1 flex flex-col justify-evenly gap-0.5">{grp.links.map(renderLink)}</div>
+            <div className="flex flex-col gap-0.5">{grp.links.map(renderLink)}</div>
           </div>
         );
       })}
@@ -596,9 +596,9 @@ export function AppShell({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
-      <div className="h-[50px] px-3 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
+      <div className="h-[46px] px-3 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
         <Link href="/learn" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
-          <RoleLoopBrand size={24} />
+          <RoleLoopBrand size={22} />
         </Link>
         <button
           type="button"
@@ -620,8 +620,8 @@ export function AppShell({
         </button>
       </div>
 
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2.5 flex flex-col gap-2 min-h-0">
-        <div className="flex-1 flex flex-col gap-2 min-h-0">
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2 space-y-2 min-h-0">
+        <div className="space-y-2">
           {(() => {
             const rawTitle = getMainProjectName(groupName);
             const cleanTitle = rawTitle
@@ -692,6 +692,19 @@ export function AppShell({
 
       {/* Compact Pinned Footer: Plan & Billing (Help moved to Top Bar beside Sign Out) */}
       <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2">
+        <button
+          type="button"
+          onClick={() => setHelpModalOpen(true)}
+          className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1.5 text-left text-white transition-colors cursor-pointer mb-1.5"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#A5B4FC]" />
+            <span className="truncate text-[12px] font-bold">Need Help?</span>
+          </span>
+          <span className="shrink-0 rounded bg-white/12 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-white/90">
+            Support
+          </span>
+        </button>
         <Link
           href="/pricing"
           onClick={() => setMobileOpen(false)}
@@ -786,7 +799,7 @@ export function AppShell({
             )}
             <Link
               href="/workspace"
-              className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
+              className={`${sidebarHidden ? "inline-flex" : "lg:hidden max-[380px]:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
               <RoleLoopBrand
@@ -876,11 +889,11 @@ export function AppShell({
                 )}
               </div>
             )}
-            <ThemeToggle className="!h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px]" />
+            <ThemeToggle className="hidden min-[400px]:inline-flex !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px]" />
             <button
               type="button"
               onClick={() => setHelpModalOpen(true)}
-              className="btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px] font-bold"
+              className="hidden sm:inline-flex btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px] font-bold"
               title="Help & Contact Support"
               aria-label="Help"
             >

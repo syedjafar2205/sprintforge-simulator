@@ -410,14 +410,19 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Take Senior Help/i })).toBeVisible();
   await page.getByRole("button", { name: /Take Senior Help/i }).click();
   await expect(page.locator("body")).toContainText("1. Expected Output");
+  await page.getByRole("button", { name: "3. Reference" }).click();
+  await expect(page.getByRole("button", { name: /Copy Reference/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Expand output panel/i })).toBeVisible();
   await page.getByRole("button", { name: /^Run Code$/i }).click();
   await expect(page.locator("body")).toContainText(/Work input is empty|Write your solution/i);
   await expect(submitBtn).toBeDisabled();
 
-  // Top bar Help button right beside Sign Out & zero STAGE 1/2/3 clutter in sidebar
+  // Top bar Help button right beside Sign Out & compact sidebar Plan & Billing + Need Help? visible inside viewport
   await expect(page.locator("header").getByRole("button", { name: /^Help$/i })).toBeVisible();
   await expect(page.locator("aside")).not.toContainText("STAGE 1");
+  const billingLinkBox = await page.locator("aside").getByRole("link", { name: /Plan & Billing/i }).boundingBox();
+  expect(billingLinkBox).not.toBeNull();
+  expect(billingLinkBox!.y + billingLinkBox!.height).toBeLessThanOrEqual(720);
 
   // "What do these words mean?" & Hinglish controls remain removed across the app
   await expect(page.getByRole("button", { name: /What do these words mean\?/i })).toHaveCount(0);
@@ -652,13 +657,17 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(vp);
-    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/interviews", "/ai-academy", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier"]) {
+    for (const route of ["/", "/workspace", "/workspace?tab=roadmap", "/workspace?tab=quality", "/challenges", "/interviews", "/ai-academy", "/flow", "/tools?tool=github", "/learn", "/playground", "/qualifier", "/pricing", "/portfolio/priya_strict", "/help"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
-      const hasOverflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth
-      );
-      expect(hasOverflow).toBe(false);
+      const layoutAudit = await page.evaluate(() => {
+        const overflow = document.documentElement.scrollWidth > window.innerWidth;
+        const header = document.querySelector("header");
+        const headerOverflow = header ? header.scrollWidth > header.clientWidth + 1 : false;
+        return { overflow, headerOverflow };
+      });
+      expect(layoutAudit.overflow, `Horizontal overflow on ${route} at ${vp.width}x${vp.height}`).toBe(false);
+      expect(layoutAudit.headerOverflow, `Header button overflow on ${route} at ${vp.width}x${vp.height}`).toBe(false);
     }
   }
   await page.setViewportSize({ width: 360, height: 800 });

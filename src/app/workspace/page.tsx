@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   Lightbulb,
   Lock,
   Play,
@@ -24,7 +25,6 @@ import { isAiLiveLabProject } from "../../domain/ai-live-labs";
 import { isAi2026Project } from "../../domain/projects-100";
 import { ROLE_CATALOG } from "../../domain/roles";
 import {
-  getStarterIdeFiles,
   runHiddenUnitTestsAsync,
   type TestCaseResult,
 } from "../../domain/code-runner";
@@ -32,6 +32,7 @@ import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import {
   computeProcessStages,
   createProcessAuditEntry,
+  getProjectRoleReference,
   getProjectWorkspaceFiles,
   isCodingRoleId,
 } from "../../domain/process-tracker";
@@ -240,6 +241,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [showLockedProjectsCatalog, setShowLockedProjectsCatalog] = useState(false);
   const [seniorHelpOpen, setSeniorHelpOpen] = useState(false);
   const [seniorHelpTab, setSeniorHelpTab] = useState<"expected" | "steps" | "pattern">("expected");
+  const [refCopied, setRefCopied] = useState(false);
   const [nonCodeVerified, setNonCodeVerified] = useState(false);
   const [nonCodeError, setNonCodeError] = useState<string | null>(null);
   const [selectingInlineRoleId, setSelectingInlineRoleId] = useState<RoleId | null>(null);
@@ -262,6 +264,7 @@ function StrictRoleDailyWorkspaceContent() {
 
   const selectTaskAndDefaultSubItem = useCallback((task: DailyTask | null) => {
     setSelectedTask(task);
+    setRefCopied(false);
   }, []);
 
   const syncRepoFromWorkspace = useCallback((ws: DailyWorkspacePayload) => {
@@ -1907,13 +1910,18 @@ function StrictRoleDailyWorkspaceContent() {
                   </button>
 
                   {seniorHelpOpen && (() => {
-                    const starterRef = getStarterIdeFiles(
-                      progress.roleId,
-                      projectTrack.id,
-                      progress.projectNumber
-                    )[0];
+                    const roleRef = getProjectRoleReference({
+                      projectNumber: progress.projectNumber,
+                      sprintNumber: progress.sprintNumber,
+                      roleId: progress.roleId,
+                      projectSlug: projectTrack.id,
+                      projectName: projectTrack.name,
+                      taskTitle: selectedTask.title,
+                      roleName: roleDef.name,
+                      isCodingRole: showCodeOrSqlEditor,
+                    });
                     return (
-                      <div className="p-4 border-t border-[var(--line-soft)] space-y-3">
+                      <div className="p-3 sm:p-4 border-t border-[var(--line-soft)] space-y-3">
                         <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-1">
                           {(
                             [
@@ -1926,7 +1934,7 @@ function StrictRoleDailyWorkspaceContent() {
                               key={t.id}
                               type="button"
                               onClick={() => setSeniorHelpTab(t.id)}
-                              className={`rounded-lg px-2 py-1.5 text-[10.5px] font-bold transition-colors cursor-pointer ${
+                              className={`rounded-lg px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[10.5px] font-bold transition-colors cursor-pointer truncate ${
                                 seniorHelpTab === t.id
                                   ? "bg-[#4F46E5] text-white shadow-xs"
                                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -1940,21 +1948,18 @@ function StrictRoleDailyWorkspaceContent() {
                         {seniorHelpTab === "expected" && (
                           <div className="space-y-2 text-xs text-[var(--ink-2)] leading-relaxed">
                             <p className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-                              <Sparkles className="h-3.5 w-3.5 text-[#4F46E5]" />
-                              What your output must match to unlock Submit:
+                              <Sparkles className="h-3.5 w-3.5 text-[#4F46E5] shrink-0" />
+                              Exact Output Required to Unlock Submit ({roleRef.filePath}):
                             </p>
                             <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 space-y-1.5 text-[11.5px]">
                               <p>
-                                <strong className="text-[var(--ink)]">Role Deliverable:</strong>{" "}
+                                <strong className="text-[var(--ink)]">Deliverable:</strong>{" "}
                                 {roleDef.name} — {selectedTask.title}
                               </p>
-                              <p>
-                                <strong className="text-[var(--ink)]">Validation Check:</strong>{" "}
-                                {showCodeOrSqlEditor
-                                  ? "Click Run Code — your handler/query must handle valid inputs (200/201 or expected rows) AND reject invalid/empty inputs cleanly (400 or constraint guard) so all automated checks pass."
-                                  : "Include clear acceptance rules, edge cases, and expected vs actual verification steps, then click Run & Verify Output."}
-                              </p>
                             </div>
+                            <pre className="rounded-xl border border-emerald-500/30 bg-[#0B1120] p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto max-h-48 whitespace-pre-wrap leading-relaxed">
+                              {roleRef.expectedOutput}
+                            </pre>
                           </div>
                         )}
 
@@ -1978,12 +1983,36 @@ function StrictRoleDailyWorkspaceContent() {
 
                         {seniorHelpTab === "pattern" && (
                           <div className="space-y-2">
-                            <p className="text-[11px] font-semibold text-[var(--ink-2)]">
-                              Senior Engineer reference pattern (understand the logic, write it in the editor, and click <strong>Run Code</strong> to verify):
-                            </p>
-                            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-slate-100 overflow-x-auto max-h-52 leading-relaxed rl-code-scroll">
-                              {starterRef?.content ||
-                                `// Goal: ${selectedTask.title}\n// 1. Validate empty/invalid input first\n// 2. Implement core logic cleanly\n// 3. Return expected verified output`}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-[11px] font-semibold text-[var(--ink-2)] min-w-0 truncate">
+                                Exact reference for <strong className="text-[var(--ink)]">{roleRef.filePath}</strong>
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                    void navigator.clipboard.writeText(roleRef.referenceCode);
+                                    setRefCopied(true);
+                                    window.setTimeout(() => setRefCopied(false), 1800);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/10 px-2.5 py-1 text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] hover:bg-[#4F46E5]/20 cursor-pointer shrink-0"
+                              >
+                                {refCopied ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-500" />
+                                    Copied
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3" />
+                                    Copy Reference
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-slate-100 overflow-x-auto max-h-56 leading-relaxed rl-code-scroll">
+                              {roleRef.referenceCode}
                             </pre>
                           </div>
                         )}

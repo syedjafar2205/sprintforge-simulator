@@ -960,8 +960,14 @@ export async function runSqlInBrowserWasm(sql: string): Promise<BrowserRunResult
  */
 const PREVIEW_CSP_META = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;" />`;
 
-export function buildUiPreviewSrcdoc(source: string): string {
+export function buildUiPreviewSrcdoc(source: string, previewTitle?: string): string {
   const trimmed = source.trim().slice(0, MAX_SANDBOX_CODE_CHARS);
+  const compMatch = trimmed.match(/(?:export\s+)?function\s+([A-Z]\w*)\s*\(/);
+  const resolvedPreviewLabel = (
+    previewTitle?.trim() ||
+    compMatch?.[1] ||
+    "Live Component"
+  ).replace(/[<>]/g, "");
   const isFullHtml = /^<!doctype html|<html[\s>]/i.test(trimmed);
   if (isFullHtml) {
     if (/<head[^>]*>/i.test(trimmed)) {
@@ -1023,6 +1029,7 @@ ${PREVIEW_CSP_META}
   <div id="root" class="rl-preview-box"></div>
   <script>
     const src = ${JSON.stringify(trimmed)};
+    const previewLabel = ${JSON.stringify(resolvedPreviewLabel)};
     function renderState(stockVal) {
       const root = document.getElementById("root");
       const handlesZero = /<=\\s*0|===\\s*0|out of stock|disabled/i.test(src);
@@ -1031,8 +1038,8 @@ ${PREVIEW_CSP_META}
         root.innerHTML = '<span role="status" class="badge-error">Out of Stock (stock=' + stockVal + ')</span>' +
           '<button type="button" disabled>Notify When Available</button>';
       } else {
-        root.innerHTML = '<div style="font-weight:800">ShopFast Component Preview (stock=' + stockVal + ')</div>' +
-          (hasBtn ? '<button type="button" onclick="this.textContent=\\'Added!\\'">Add to Cart</button>' : '<p>Component rendered cleanly.</p>');
+        root.innerHTML = '<div style="font-weight:800">' + previewLabel + ' Preview (stock=' + stockVal + ')</div>' +
+          (hasBtn ? '<button type="button" onclick="this.textContent=\\'Verified ✓\\'">Save / Add Action</button>' : '<p>Component rendered cleanly.</p>');
       }
     }
     renderState(5);

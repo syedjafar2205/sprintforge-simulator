@@ -33,6 +33,7 @@ import {
 import {
   buildGitHubCodespacesUrl,
   createProcessAuditEntry,
+  getDefaultRoleRepoFileIndex,
   getProjectWorkspaceFiles,
 } from "../../domain/process-tracker";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
@@ -64,23 +65,6 @@ function toExecutableIdeFile(f: ProjectRepoFile): IdeFile {
     language: mappedLang,
     content: f.content,
   };
-}
-
-function getDefaultActiveFileIndex(
-  files: ProjectRepoFile[],
-  roleId: RoleId
-): number {
-  const preferredIdx = files.findIndex((f) => {
-    if (roleId === "data_eng") return f.path.startsWith("db/");
-    if (roleId === "frontend" || roleId === "ui_ux") {
-      return f.path.startsWith("frontend/") && f.language === "tsx";
-    }
-    if (roleId === "auto_qa" || roleId === "manual_qa") {
-      return f.path.startsWith("tests/");
-    }
-    return f.path.startsWith("backend/") || f.path.startsWith("src/");
-  });
-  return preferredIdx >= 0 ? preferredIdx : 0;
 }
 
 function renderSimpleMarkdown(md: string): React.ReactNode {
@@ -187,25 +171,27 @@ export function MiniIdePanel({
       savedFiles: initialSavedFiles && initialSavedFiles.length > 0 ? initialSavedFiles : roleStarter,
     });
     if (!startEmptyForTask) return fullRepo;
-    const defIdx = getDefaultActiveFileIndex(fullRepo, roleId);
+    const defIdx = getDefaultRoleRepoFileIndex(fullRepo, roleId);
     return fullRepo.map((f, idx) => (idx === defIdx ? { ...f, content: "" } : f));
   }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles, startEmptyForTask]);
 
   const [files, setFiles] = useState<ProjectRepoFile[]>(starterRepoFiles);
   const [activeFileIdx, setActiveFileIdx] = useState(() =>
-    getDefaultActiveFileIndex(starterRepoFiles, roleId)
+    getDefaultRoleRepoFileIndex(starterRepoFiles, roleId)
   );
   const [showExplorerDrawer, setShowExplorerDrawer] = useState(!compactFileTabs);
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({
     root: true,
     frontend: true,
     backend: true,
+    devops: true,
     db: true,
     tests: true,
     ".devcontainer": true,
     src: true,
     services: true,
     preview: true,
+    ai_lab: true,
   });
   const [readmePreviewMode, setReadmePreviewMode] = useState(true);
   const [useMonaco, setUseMonaco] = useState(useMonacoByDefault);
@@ -270,7 +256,7 @@ export function MiniIdePanel({
     let active = true;
     const starter = starterRepoFiles;
     setFiles(starter);
-    setActiveFileIdx(getDefaultActiveFileIndex(starter, roleId));
+    setActiveFileIdx(getDefaultRoleRepoFileIndex(starter, roleId));
     setTestResults(null);
     setRunOutput(null);
     setShowPreview(false);
@@ -283,7 +269,7 @@ export function MiniIdePanel({
         return;
       }
       setFiles(saved.files);
-      const defIdx = getDefaultActiveFileIndex(saved.files, roleId);
+      const defIdx = getDefaultRoleRepoFileIndex(saved.files, roleId);
       setActiveFileIdx(defIdx);
       setOfflineStatus("Restored saved draft");
       if (saved.auditLog) setAuditLog(saved.auditLog);
@@ -333,8 +319,8 @@ export function MiniIdePanel({
 
   const liveSrcDoc = useMemo(() => {
     if (!canPreviewUi || !activeFile) return "";
-    return buildUiPreviewSrcdoc(activeFile.content);
-  }, [canPreviewUi, activeFile]);
+    return buildUiPreviewSrcdoc(activeFile.content, projectName);
+  }, [canPreviewUi, activeFile, projectName]);
 
   function pushAudit(
     stage: ProcessAuditEntry["stage"],
@@ -380,7 +366,7 @@ export function MiniIdePanel({
 
   function handleResetStarter() {
     setFiles(starterRepoFiles);
-    const defIdx = getDefaultActiveFileIndex(starterRepoFiles, roleId);
+    const defIdx = getDefaultRoleRepoFileIndex(starterRepoFiles, roleId);
     setActiveFileIdx(defIdx);
     setTestResults(null);
     setRunOutput(null);
@@ -393,10 +379,13 @@ export function MiniIdePanel({
     });
   }
 
-  async function handleRunActiveCode() {
-    if (!activeFile) return;
-    onActiveCodeChangeRef.current?.(activeFile.content);
-    if (!activeFile.content.trim()) {
+  async function executeAndEvaluateFile(
+    targetFile: ProjectRepoFile,
+    targetTab: "output" | "quality",
+    isUnitRun: boolean
+  ) {
+    onActiveCodeChangeRef.current?.(targetFile.content);
+    if (!targetFile.content.trim()) {
       setRunOutput({
         ok: false,
         label: "Input Required",
@@ -409,19 +398,29 @@ export function MiniIdePanel({
     }
     setRunningCode(true);
     try {
-      if (activeFile.language === "html" || activeFile.language === "tsx") {
+      if (targetFile.language === "html" || targetFile.language === "tsx") {
         setShowPreview(true);
       }
-      const execTarget = toExecutableIdeFile(activeFile);
-      const [res, results] = await Promise.all([
+      const execTarget = toExecutableIdeFile(targetFile);
+      const [res, rawResults] = await Promise.all([
         executeIdeFileInBrowser(execTarget),
         runHiddenUnitTestsAsync(roleId, execTarget.content, execTarget.language),
       ]);
+      const results: TestCaseResult[] = res.ok
+        ? rawResults
+        : [
+            {
+              name: "Runtime execution & syntax check",
+              passed: false,
+              detail: res.output.split("\n")[0] || "Runtime execution error",
+            },
+            ...rawResults,
+          ];
       const passedCount = results.filter((r) => r.passed).length;
       const allMatched = results.length > 0 && passedCount === results.length && res.ok;
       const summary = allMatched
         ? `✓ Expected output matched (${passedCount}/${results.length} checks passed) — Submit Work unlocked!`
-        : `✕ Expected output did NOT match (${passedCount}/${results.length} checks passed). Fix the failing checks below and click Run Code again.`;
+        : `✕ Expected output did NOT match (${passedCount}/${results.length} checks passed). Fix the failing checks below and click ${isUnitRun ? "Run Unit Tests" : "Run Code"} again.`;
       setTestResults(results);
       onTestsUpdated?.(allMatched, summary, results);
       setRunOutput({
@@ -429,63 +428,23 @@ export function MiniIdePanel({
         label: res.runtimeLabel,
         text: `${res.output}\n\n${summary}`,
       });
-      setBottomTab("output");
-      setTerminalLog((prev) => [
-        ...prev,
-        `$ run ${activeFile.path} (${res.runtimeLabel})`,
-        ...res.output.split("\n").slice(0, 6),
-        summary,
-      ]);
-      const nextLogs = pushAudit(
-        "implement",
-        "Ran Code",
-        `${activeFile.path} · ${passedCount}/${results.length} checks passed`,
-        allMatched ? "MATCHED" : "CHECK"
-      );
-      onSnapshotPersist?.({
-        files,
-        qualityReport: liveQualityReport,
-        auditLog: nextLogs,
-      });
-    } finally {
-      setRunningCode(false);
-    }
-  }
-
-  async function handleRunTests() {
-    const targetFile =
-      files.find((f) => f.path === activeFile?.path) ??
-      files.find((f) => f.language === "ts" || f.language === "sql") ??
-      files[0];
-    if (!targetFile) return;
-    setRunningCode(true);
-    try {
-      const execTarget = toExecutableIdeFile(targetFile);
-      const results = await runHiddenUnitTestsAsync(
-        roleId,
-        execTarget.content,
-        execTarget.language
-      );
-      setTestResults(results);
-      const passedCount = results.filter((r) => r.passed).length;
-      const summary = `${passedCount}/${results.length} Browser Unit Tests Passed`;
-      onTestsUpdated?.(passedCount === results.length, summary, results);
       const updatedReport = analyzeCodeQuality(files, {
         testResults: results,
         previousIssueCount: previousIssueCountRef.current,
       });
-      const nextLogs = pushAudit(
-        "test_review",
-        "Unit Tests Executed",
-        `${summary} · Quality Gate: ${updatedReport.status} (${updatedReport.coveragePct}%)`,
-        passedCount === results.length ? "ALL PASS" : "CHECK"
-      );
-      setBottomTab("quality");
+      setBottomTab(allMatched ? targetTab : "output");
       setTerminalLog((prev) => [
         ...prev,
-        `$ npm test (${targetFile.path})`,
-        `Tests: ${passedCount}/${results.length} passed | Quality Gate: ${updatedReport.status} (${updatedReport.coveragePct}% Coverage)`,
+        `$ ${isUnitRun ? "npm test" : "run"} ${targetFile.path} (${res.runtimeLabel})`,
+        ...res.output.split("\n").slice(0, 6),
+        summary,
       ]);
+      const nextLogs = pushAudit(
+        isUnitRun ? "test_review" : "implement",
+        isUnitRun ? "Unit Tests Executed" : "Ran Code",
+        `${targetFile.path} · ${passedCount}/${results.length} checks passed · Gate: ${updatedReport.status}`,
+        allMatched ? "MATCHED" : "CHECK"
+      );
       onSnapshotPersist?.({
         files,
         qualityReport: updatedReport,
@@ -494,6 +453,20 @@ export function MiniIdePanel({
     } finally {
       setRunningCode(false);
     }
+  }
+
+  async function handleRunActiveCode() {
+    if (!activeFile) return;
+    await executeAndEvaluateFile(activeFile, "output", false);
+  }
+
+  async function handleRunTests() {
+    const targetFile =
+      files[getDefaultRoleRepoFileIndex(files, roleId)] ??
+      activeFile ??
+      files[0];
+    if (!targetFile) return;
+    await executeAndEvaluateFile(targetFile, "quality", true);
   }
 
   function runTerminalCommand(e: React.FormEvent) {
@@ -624,7 +597,7 @@ export function MiniIdePanel({
           </span>
         </div>
 
-        <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-1.5 pb-0.5 sm:pb-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setShowExplorerDrawer((v) => !v)}

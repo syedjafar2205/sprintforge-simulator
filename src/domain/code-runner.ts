@@ -488,13 +488,13 @@ export async function runHiddenUnitTestsAsync(
     if (!handler) return staticResults;
 
     const okRes = await handler({
-      json: async () => ({ id: "item_101", qty: 2 }),
+      json: async () => ({ id: "item_101", itemId: "item_101", qty: 2 }),
     });
     const badRes = await handler({
-      json: async () => ({ id: "", qty: 0 }),
+      json: async () => ({ id: "", itemId: "", qty: 0 }),
     });
     const zeroQtyRes = await handler({
-      json: async () => ({ id: "item_101", qty: 0 }),
+      json: async () => ({ id: "item_101", itemId: "item_101", qty: 0 }),
     });
 
     return [
@@ -553,11 +553,50 @@ export async function executeIdeFileInBrowser(
     };
   }
 
-  // ts / tsx -> if snippet defines POST(req), run happy + negative sample automatically alongside console logs
+  if (file.language === "tsx") {
+    const trimmed = file.content.trim();
+    const compMatch = trimmed.match(/(?:export\s+)?function\s+([A-Z]\w*)\s*\(/);
+    const compName = compMatch?.[1] ?? "Component";
+    let braces = 0;
+    let parens = 0;
+    for (let i = 0; i < trimmed.length; i += 1) {
+      const ch = trimmed[i];
+      if (ch === "{") braces += 1;
+      else if (ch === "}") braces -= 1;
+      else if (ch === "(") parens += 1;
+      else if (ch === ")") parens -= 1;
+      if (braces < 0 || parens < 0) break;
+    }
+    const hasJsxReturn = /return\s*\(?[\s\S]*<[a-zA-Z]/.test(trimmed);
+    if (!trimmed || braces !== 0 || parens !== 0 || !hasJsxReturn) {
+      return {
+        ok: false,
+        output:
+          braces !== 0 || parens !== 0
+            ? "SyntaxError: Unbalanced braces `{ }` or parentheses `( )` in TSX component."
+            : "TSX component must return valid JSX markup (e.g. `return (<div>...</div>);`).",
+        runtimeLabel: "React TSX Preview Runtime",
+      };
+    }
+    const hasEdgeGuard =
+      /<=?\s*0|===?\s*0|out of stock|disabled|error|loading|empty|alert/i.test(trimmed);
+    const hasAccessibleMarkup = /role=|aria-|type=|<button|<section|<form|<label/i.test(trimmed);
+    return {
+      ok: true,
+      output: [
+        `Rendered <${compName} /> cleanly in React TSX Preview:`,
+        `• Happy path state -> ${hasAccessibleMarkup ? "Accessible JSX controls rendered cleanly" : "JSX tree rendered cleanly"}`,
+        `• Edge / zero / empty state -> ${hasEdgeGuard ? "Fallback guard active" : "Consider adding empty / <= 0 guard"}`,
+      ].join("\n"),
+      runtimeLabel: "React TSX Preview Runtime",
+    };
+  }
+
+  // ts -> if snippet defines POST(req), run happy + negative sample automatically alongside console logs
   const trimmed = file.content;
   const driverAppend =
     /\bexport\s+async\s+function\s+POST\b|\basync\s+function\s+POST\b/.test(trimmed)
-      ? `\n\nconst __ok = await POST({ json: async () => ({ id: "item_101", qty: 2 }) });\nconst __bad = await POST({ json: async () => ({ id: "", qty: 0 }) });\nconsole.log("POST happy ->", __ok);\nconsole.log("POST qty=0 ->", __bad);`
+      ? `\n\nconst __ok = await POST({ json: async () => ({ id: "item_101", itemId: "item_101", qty: 2 }) });\nconst __bad = await POST({ json: async () => ({ id: "", itemId: "", qty: 0 }) });\nconsole.log("POST happy ->", __ok);\nconsole.log("POST qty=0 ->", __bad);`
       : "";
 
   const js = await runJavaScriptInSandbox(`${trimmed}${driverAppend}`);

@@ -948,7 +948,7 @@ export function AppShell({
           key={pathname}
           className={`rl-page-enter flex-1 max-w-[1480px] w-full mx-auto min-w-0 ${
             pathname.startsWith("/workflows")
-              ? "flex flex-col p-2.5 sm:p-3 lg:p-3.5 pb-6 lg:pb-3.5"
+              ? "flex flex-col p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-4 lg:pb-2"
               : "p-3 pb-24 sm:p-4 sm:pb-24 lg:p-5 lg:pb-24"
           }`}
         >

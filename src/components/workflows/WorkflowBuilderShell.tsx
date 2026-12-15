@@ -16,6 +16,7 @@ import {
   type EdgeTypes,
   type Node,
   type NodeTypes,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -36,6 +37,7 @@ import {
   Maximize2,
   Minimize2,
   MoreHorizontal,
+  Pencil,
   Pin,
   Play,
   Plus,
@@ -177,6 +179,8 @@ export function WorkflowBuilderShell() {
   const [bottomDockTab, setBottomDockTab] = useState<"config" | "logs">("config");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [optionsMenuOpen, setOptionsMenuOpen] = useState(false);
+  const [renamePopoverOpen, setRenamePopoverOpen] = useState(false);
+  const rfInstanceRef = useRef<ReactFlowInstance<Node<CanvasNodeData>, Edge> | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -188,6 +192,13 @@ export function WorkflowBuilderShell() {
   const [copiedLiveUrl, setCopiedLiveUrl] = useState<"page" | "webhook" | null>(null);
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      rfInstanceRef.current?.fitView({ padding: 0.2, duration: 200 });
+    }, 60);
+    return () => clearTimeout(id);
+  }, [bottomDockOpen, isFullscreen, activeWorkflow?.id]);
 
   const stepLogMap = useMemo(() => {
     const m = new Map<string, WorkflowStepLogRecord>();
@@ -1161,8 +1172,8 @@ export function WorkflowBuilderShell() {
     <div
       className={
         isFullscreen
-          ? "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-2 overflow-hidden"
-          : "flex flex-col gap-2 min-w-0 lg:min-h-[calc(100dvh-84px)]"
+          ? "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-1.5 overflow-hidden"
+          : "flex flex-col gap-1.5 min-w-0 lg:h-[calc(100dvh-72px)] lg:overflow-hidden"
       }
     >
       <input
@@ -1173,21 +1184,18 @@ export function WorkflowBuilderShell() {
         className="hidden"
       />
 
-      {/* Top Studio Header */}
-      <div className="shrink-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2">
-        {/* Left: Workspace breadcrumb, name, tags & menu */}
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-          <span className="h-8 w-8 rounded-lg bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
-            <Workflow className="h-4 w-4" />
-          </span>
-          <span className="hidden sm:inline-flex rounded bg-[var(--paper-2)] border border-[var(--line-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-3)]">
-            {tenantId.startsWith("org:") ? "Org" : "Personal"}
+      {/* Single-Row Top Studio Header */}
+      <div className="shrink-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1.5 shadow-[var(--sh-sm)] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 relative z-30">
+        {/* Left: Workspace icon + Workflow switcher + Rename/Tags Popover */}
+        <div className="flex items-center gap-1.5 min-w-0 relative">
+          <span className="h-7 w-7 rounded-lg bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
+            <Workflow className="h-3.5 w-3.5" />
           </span>
           <select
             aria-label="Select workflow"
             value={activeWorkflow?.id ?? ""}
             onChange={(e) => void loadWorkflowDetails(e.target.value)}
-            className="h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 text-xs font-bold text-[var(--ink)] max-w-[145px] sm:max-w-[195px]"
+            className="h-7.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 text-xs font-extrabold text-[var(--ink)] max-w-[165px] xl:max-w-[210px] truncate"
           >
             {workflows.map((w) => (
               <option key={w.id} value={w.id}>
@@ -1195,73 +1203,107 @@ export function WorkflowBuilderShell() {
               </option>
             ))}
           </select>
-          <input
-            aria-label="Workflow name"
-            value={wfName}
-            onChange={(e) => {
-              setWfName(e.target.value);
-              setDirty(true);
-            }}
-            className="h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs font-extrabold text-[var(--ink)] min-w-[125px] flex-1 sm:max-w-[200px]"
-          />
+          <button
+            type="button"
+            aria-label="Rename or tag workflow"
+            title="Rename or manage tags"
+            onClick={() => setRenamePopoverOpen((v) => !v)}
+            className={`btn press !h-7.5 !w-7.5 !p-0 shrink-0 ${
+              renamePopoverOpen ? "border-[#4F46E5] text-[#4F46E5]" : ""
+            }`}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
 
-          {/* Tags */}
-          <div className="hidden md:flex flex-wrap items-center gap-1">
-            {wfTags.map((tag) => (
-              <span
-                key={tag}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-2)]"
-              >
-                {tag}
+          {renamePopoverOpen && (
+            <div className="absolute left-0 top-9 z-50 w-72 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-xl p-3 space-y-2.5 origin-top-left transition-transform duration-150">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                  {tenantId.startsWith("org:") ? "Org" : "Personal"} Workflow
+                </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setWfTags((prev) => prev.filter((t) => t !== tag));
+                  onClick={() => setRenamePopoverOpen(false)}
+                  className="text-xs font-bold text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+              <div>
+                <label className="block text-[10.5px] font-bold text-[var(--ink-2)] mb-1">
+                  Workflow Name
+                </label>
+                <input
+                  aria-label="Workflow name"
+                  value={wfName}
+                  onChange={(e) => {
+                    setWfName(e.target.value);
                     setDirty(true);
                   }}
-                  className="hover:text-rose-500 cursor-pointer"
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-            {addingTag ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const clean = newTagInput.trim();
-                  if (clean && !wfTags.includes(clean)) {
-                    setWfTags((prev) => [...prev, clean].slice(0, 8));
-                    setDirty(true);
-                  }
-                  setNewTagInput("");
-                  setAddingTag(false);
-                }}
-              >
-                <input
-                  autoFocus
-                  value={newTagInput}
-                  onChange={(e) => setNewTagInput(e.target.value)}
-                  onBlur={() => setAddingTag(false)}
-                  placeholder="Tag..."
-                  className="h-6 w-20 rounded-full border border-[#4F46E5] bg-[var(--field)] px-2 text-[10px] font-bold outline-none"
+                  className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs font-bold text-[var(--ink)]"
                 />
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAddingTag(true)}
-                className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-[var(--line-mid)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-3)] hover:text-[#4F46E5] cursor-pointer"
-              >
-                <Tag className="h-2.5 w-2.5" />
-                Tag
-              </button>
-            )}
-          </div>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-[10.5px] font-bold text-[var(--ink-2)]">Tags</span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {wfTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-2)]"
+                    >
+                      {tag}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWfTags((prev) => prev.filter((t) => t !== tag));
+                          setDirty(true);
+                        }}
+                        className="hover:text-rose-500 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  {addingTag ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const clean = newTagInput.trim();
+                        if (clean && !wfTags.includes(clean)) {
+                          setWfTags((prev) => [...prev, clean].slice(0, 8));
+                          setDirty(true);
+                        }
+                        setNewTagInput("");
+                        setAddingTag(false);
+                      }}
+                    >
+                      <input
+                        autoFocus
+                        value={newTagInput}
+                        onChange={(e) => setNewTagInput(e.target.value)}
+                        onBlur={() => setAddingTag(false)}
+                        placeholder="Tag..."
+                        className="h-6 w-20 rounded-full border border-[#4F46E5] bg-[var(--field)] px-2 text-[10px] font-bold outline-none"
+                      />
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setAddingTag(true)}
+                      className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-[var(--line-mid)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-3)] hover:text-[#4F46E5] cursor-pointer"
+                    >
+                      <Tag className="h-2.5 w-2.5" />
+                      Tag
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Center: Segmented Editor | Executions | Evaluations Switch */}
-        <div className="flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5">
+        <div className="flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 shrink-0">
           <button
             type="button"
             onClick={() => setViewTab("editor")}
@@ -1299,12 +1341,8 @@ export function WorkflowBuilderShell() {
           </button>
         </div>
 
-        {/* Right: Auto-Save status, Publish toggle, Vault, New, Options */}
-        <div className="flex flex-wrap items-center gap-1.5 relative">
-          <span className="hidden xl:inline-block font-mono text-[10px] font-bold text-[var(--ink-3)] px-1">
-            {saving ? "Saving..." : dirty ? "Unsaved edits" : "Saved ✓"}
-          </span>
-
+        {/* Right: Primary Studio Actions */}
+        <div className="flex items-center gap-1.5 relative shrink-0">
           {activeWorkflow && (
             <button
               type="button"
@@ -1313,10 +1351,10 @@ export function WorkflowBuilderShell() {
                   activeWorkflow.status === "published" ? "draft" : "published"
                 )
               }
-              className={`h-8 rounded-lg border px-2.5 text-[11px] font-extrabold cursor-pointer transition-colors ${
+              className={`h-7.5 rounded-full border px-2.5 text-[11px] font-extrabold cursor-pointer transition-all active:scale-[0.97] ${
                 activeWorkflow.status === "published"
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                  : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                  : "border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300"
               }`}
             >
               {activeWorkflow.status === "published" ? "Published ✓" : "Publish"}
@@ -1328,7 +1366,7 @@ export function WorkflowBuilderShell() {
             size="sm"
             aria-label="Templates"
             onClick={() => setTemplatesOpen(true)}
-            className="!h-8 !px-2.5 text-[11px] rounded-full"
+            className="!h-7.5 !px-2.5 text-[11px] rounded-full"
           >
             <LayoutTemplate className="h-3.5 w-3.5 text-[#4F46E5]" />
             <span className="hidden sm:inline">Templates</span>
@@ -1336,53 +1374,58 @@ export function WorkflowBuilderShell() {
               {WORKFLOW_STARTER_TEMPLATES.length}
             </span>
           </Button>
-          <Button type="button" size="sm" onClick={() => setVaultOpen(true)} className="!h-8 !px-2 text-[11px]">
+          <Button type="button" size="sm" onClick={() => setVaultOpen(true)} className="!h-7.5 !px-2 text-[11px] rounded-full">
             <KeyRound className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Vault ({credentials.length})</span>
-          </Button>
-          <Button type="button" size="sm" onClick={() => void handleCreateNewWorkflow(false)} className="!h-8 !px-2 text-[11px]">
-            <Plus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">New</span>
           </Button>
           <Button
             type="button"
             size="sm"
             disabled={saving}
             onClick={() => void handleSaveWorkflow()}
-            className="!h-8 !px-2 text-[11px]"
+            className="!h-7.5 !px-2.5 text-[11px] rounded-full"
           >
             <Save className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Save</span>
+            <span className="hidden md:inline">
+              {saving ? "Saving..." : dirty ? "Save*" : "Saved"}
+            </span>
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={() => setIsFullscreen((v) => !v)}
             aria-label={isFullscreen ? "Exit Fullscreen Console" : "Enter Fullscreen Console"}
-            className="!h-8 !px-2 text-[11px]"
+            className="!h-7.5 !px-2 text-[11px] rounded-full"
           >
             {isFullscreen ? (
               <Minimize2 className="h-3.5 w-3.5" />
             ) : (
               <Maximize2 className="h-3.5 w-3.5" />
             )}
-            <span className="hidden sm:inline">
-              {isFullscreen ? "Exit Full" : "Full Screen"}
-            </span>
           </Button>
 
-          {/* ... Options Menu (Duplicate, Export, Import, Delete) */}
+          {/* ... Options Menu (New, Duplicate, Export, Import, Delete) */}
           <button
             type="button"
             aria-label="Workflow options menu"
             onClick={() => setOptionsMenuOpen((v) => !v)}
-            className="btn press !h-8 !w-8 !p-0"
+            className="btn press !h-7.5 !w-7.5 !p-0 rounded-full"
           >
             <MoreHorizontal className="h-4 w-4" />
           </button>
 
           {optionsMenuOpen && (
-            <div className="absolute right-0 top-10 z-50 w-48 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-xl p-1 text-xs">
+            <div className="absolute right-0 top-9 z-50 w-48 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-xl p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setOptionsMenuOpen(false);
+                  void handleCreateNewWorkflow(false);
+                }}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-[var(--paper-2)] text-left font-bold cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#4F46E5]" /> New Workflow
+              </button>
               <button
                 type="button"
                 onClick={() => void handleCreateNewWorkflow(true)}
@@ -1417,9 +1460,9 @@ export function WorkflowBuilderShell() {
       </div>
 
       {activeWorkflow?.status === "published" && webhook && (
-        <div className="shrink-0 rounded-xl border border-emerald-500/35 bg-emerald-500/[0.08] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="shrink-0 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] px-3 py-1 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 text-white px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider shrink-0">
               <Globe className="h-3 w-3" />
               Live URL
             </span>
@@ -1428,12 +1471,12 @@ export function WorkflowBuilderShell() {
               /forms/{webhook.pathToken}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <Link
               href={`/forms/${webhook.pathToken}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[11px] font-extrabold no-underline transition-colors"
+              className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[11px] font-extrabold no-underline transition-colors"
             >
               <ExternalLink className="h-3 w-3" />
               Open Live Agent
@@ -1447,10 +1490,10 @@ export function WorkflowBuilderShell() {
                 setCopiedLiveUrl("page");
                 setTimeout(() => setCopiedLiveUrl(null), 1800);
               }}
-              className="btn press !h-7 !px-2 text-[11px]"
+              className="btn press !h-6.5 !px-2 text-[10.5px] rounded-full"
             >
               <Copy className="h-3 w-3" />
-              {copiedLiveUrl === "page" ? "Copied Link ✓" : "Copy Link"}
+              {copiedLiveUrl === "page" ? "Copied ✓" : "Copy Link"}
             </button>
             <button
               type="button"
@@ -1463,10 +1506,10 @@ export function WorkflowBuilderShell() {
                 setCopiedLiveUrl("webhook");
                 setTimeout(() => setCopiedLiveUrl(null), 1800);
               }}
-              className="btn press !h-7 !px-2 text-[11px]"
+              className="btn press !h-6.5 !px-2 text-[10.5px] rounded-full"
             >
               <Copy className="h-3 w-3" />
-              {copiedLiveUrl === "webhook" ? "Copied API ✓" : "Copy Webhook API"}
+              {copiedLiveUrl === "webhook" ? "Copied API ✓" : "API"}
             </button>
           </div>
         </div>
@@ -1793,7 +1836,7 @@ export function WorkflowBuilderShell() {
 
           <div
             className={`w-full flex flex-col ${
-              isFullscreen ? "flex-1 min-h-0" : "lg:flex-1 lg:min-h-[300px]"
+              isFullscreen ? "flex-1 min-h-0" : "lg:flex-1 lg:min-h-[240px]"
             }`}
           >
             {/* Full-Width Visual Dotted Canvas */}
@@ -1804,7 +1847,7 @@ export function WorkflowBuilderShell() {
               } w-full rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-hidden ${
                 isFullscreen
                   ? "flex-1 min-h-0"
-                  : "h-[430px] sm:h-[480px] lg:flex-1 lg:min-h-[300px]"
+                  : "h-[410px] sm:h-[460px] lg:flex-1 lg:min-h-[240px]"
               } relative`}
             >
               {/* Empty Canvas Add First Step / Templates Prompt */}
@@ -1937,28 +1980,14 @@ export function WorkflowBuilderShell() {
                 </div>
               )}
 
-              {/* Bottom-Center High-Contrast Execute Workflow CTA */}
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20">
-                <button
-                  type="button"
-                  disabled={running}
-                  onClick={() => void handleTestRun()}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#18181B] hover:bg-[#27272A] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] text-white px-5 py-2 text-xs font-extrabold shadow-lg transition-transform active:scale-95 disabled:opacity-60 cursor-pointer"
-                >
-                  {running ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Play className="h-3.5 w-3.5 fill-current" />
-                  )}
-                  {running ? "Executing..." : "Execute Workflow"}
-                </button>
-              </div>
-
               <ReactFlow
                 nodes={rfNodes}
                 edges={rfEdges}
                 nodeTypes={NODE_TYPES}
                 edgeTypes={EDGE_TYPES}
+                onInit={(inst) => {
+                  rfInstanceRef.current = inst;
+                }}
                 onNodesChange={onNodesChange}
                 onNodeDragStop={() => setDirty(true)}
                 onEdgesChange={onEdgesChange}
@@ -2083,17 +2112,17 @@ export function WorkflowBuilderShell() {
             )}
           </div>
 
-          {/* Bottom Console Dock (Desktop + Optional Expand): Node Config & Run Logs */}
-          <div className="hidden lg:block rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden shrink-0">
-            <div className="px-3 pr-28 py-1.5 flex items-center justify-between gap-2 bg-[var(--paper-2)] text-xs border-b border-[var(--line-soft)]">
-              <div className="flex items-center gap-2">
+          {/* Bottom Console Dock & Execute Bar: Unified single Execute CTA across Mobile & Desktop */}
+          <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden shrink-0">
+            <div className="px-2.5 lg:px-3 lg:pr-28 py-1.5 flex items-center justify-between gap-2 bg-[var(--paper-2)] text-xs border-b border-[var(--line-soft)]">
+              <div className="hidden lg:flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     setBottomDockTab("config");
                     setBottomDockOpen((v) => (bottomDockTab === "config" ? !v : true));
                   }}
-                  className={`rounded-md px-2.5 py-1 font-extrabold transition-colors cursor-pointer ${
+                  className={`rounded-full px-2.5 py-1 font-extrabold transition-colors cursor-pointer ${
                     bottomDockOpen && bottomDockTab === "config"
                       ? "bg-[#4F46E5] text-white"
                       : "text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -2107,7 +2136,7 @@ export function WorkflowBuilderShell() {
                     setBottomDockTab("logs");
                     setBottomDockOpen((v) => (bottomDockTab === "logs" ? !v : true));
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-extrabold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-extrabold transition-colors cursor-pointer ${
                     bottomDockOpen && bottomDockTab === "logs"
                       ? "bg-[#4F46E5] text-white"
                       : "text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -2118,7 +2147,21 @@ export function WorkflowBuilderShell() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => void handleTestRun()}
+                className="w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#27272A] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] text-white px-4 py-1.5 lg:py-1 text-xs lg:text-[11px] font-extrabold shadow-xs transition-all active:scale-[0.97] disabled:opacity-60 cursor-pointer shrink-0"
+              >
+                {running ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Play className="h-3 w-3 fill-current" />
+                )}
+                {running ? "Executing..." : "Execute Workflow"}
+              </button>
+
+              <div className="hidden lg:flex items-center gap-2">
                 {selectedNodeId && (
                   <button
                     type="button"
@@ -2155,7 +2198,7 @@ export function WorkflowBuilderShell() {
             </div>
 
             {bottomDockOpen && (
-              <div className="h-[210px] xl:h-[235px] overflow-y-auto">
+              <div className="hidden lg:block h-[160px] xl:h-[185px] overflow-y-auto overscroll-contain">
                 {bottomDockTab === "config" ? (
                   <NodeInspectorPanel
                     node={selectedGraphNode}

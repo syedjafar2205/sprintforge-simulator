@@ -18,6 +18,7 @@ import { POST as postPublicWebhook } from "../../src/app/api/webhooks/workflows/
 import { checkDistributedRateLimit } from "../../src/repositories/auth-state";
 import { signSessionToken } from "../../src/domain/security";
 import { executeSandboxedTransformCode } from "../../src/domain/workflows/code-sandbox";
+import { extractAgentReplyPayload } from "../../src/domain/workflows/extract-reply";
 import {
   dispatchRoleLoopWorkflowEvent,
   executeWorkflowGraph,
@@ -764,5 +765,118 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
       expect(tpl.nodes.length).toBeGreaterThanOrEqual(2);
       expect(tpl.edges.length).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  it("extracts readable replies cleanly and resolves dynamic per-sender memoryKey expressions", async () => {
+    const extracted = extractAgentReplyPayload(
+      { status: "ok" },
+      {
+        object: {
+          reply: "Hello Aarav, I remembered your Backend goal!",
+          priority: "high",
+          summary: "Personalized response",
+        },
+      }
+    );
+    expect(extracted.replyText).toBe("Hello Aarav, I remembered your Backend goal!");
+    expect(extracted.priority).toBe("high");
+
+    const wf = await createWorkflowForTenant({
+      tenantId: "user:chat-mem-1",
+      createdBy: "chat-mem-1",
+      name: "WhatsApp Dynamic Memory Test",
+      nodes: [
+        {
+          id: "t1",
+          kind: "trigger_webhook",
+          label: "WhatsApp Webhook",
+          position: { x: 0, y: 0 },
+          config: {},
+        },
+        {
+          id: "ag1",
+          kind: "ai_agent",
+          label: "Support Agent",
+          position: { x: 250, y: 0 },
+          config: {
+            provider: "flash_api",
+            memoryEnabled: true,
+            memoryKey: "whatsapp:{{trigger.body.From}}",
+            systemPrompt: "Be helpful.",
+            userPrompt: "User {{trigger.body.From}} says: {{trigger.body.Body}}",
+          },
+        },
+      ],
+      edges: [{ id: "e1", source: "t1", target: "ag1" }],
+    });
+
+    const runA = await executeWorkflowGraph({
+      tenantId: "user:chat-mem-1",
+      workflowId: wf.workflow.id,
+      version: wf.version,
+      triggerType: "webhook",
+      triggerPayload: {
+        body: {
+          From: "+919900112233",
+          Body: "My favorite stack is Java.",
+        },
+      },
+    });
+    expect(runA.run.status).toBe("success");
+    const waTurns = await loadAgentMemoryTurns(
+      "user:chat-mem-1",
+      `user:chat-mem-1::${wf.workflow.id}::whatsapp:+919900112233`
+    );
+    expect(waTurns).toHaveLength(2);
+    expect(waTurns[0]?.content).toContain("+919900112233");
+
+    const wfB = await createWorkflowForTenant({
+      tenantId: "user:chat-mem-2",
+      createdBy: "chat-mem-2",
+      name: "Chat Session Isolation Test",
+      nodes: [
+        {
+          id: "t1",
+          kind: "trigger_webhook",
+          label: "Chat Webhook",
+          position: { x: 0, y: 0 },
+          config: {},
+        },
+        {
+          id: "ag1",
+          kind: "ai_agent",
+          label: "Chat Agent",
+          position: { x: 250, y: 0 },
+          config: {
+            provider: "flash_api",
+            memoryEnabled: true,
+            memoryKey: "web-chat",
+            systemPrompt: "Be helpful.",
+            userPrompt: "User says: {{trigger.body.Body}}",
+          },
+        },
+      ],
+      edges: [{ id: "e1", source: "t1", target: "ag1" }],
+    });
+
+    const runB = await executeWorkflowGraph({
+      tenantId: "user:chat-mem-2",
+      workflowId: wfB.workflow.id,
+      version: wfB.version,
+      triggerType: "webhook",
+      triggerPayload: {
+        body: {
+          chatSessionId: "sess_99",
+          Body: "Hi from another user",
+        },
+      },
+    });
+    expect(runB.run.status).toBe("success");
+    const chatTurns = await loadAgentMemoryTurns(
+      "user:chat-mem-2",
+      `user:chat-mem-2::${wfB.workflow.id}::web-chat:sess_99`
+    );
+    expect(chatTurns).toHaveLength(2);
+    expect(chatTurns[0]?.content).toContain("Hi from another user");
   });
 });

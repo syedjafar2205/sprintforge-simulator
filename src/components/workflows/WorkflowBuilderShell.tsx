@@ -35,6 +35,7 @@ import {
   Loader2,
   Lock,
   Maximize2,
+  MessageSquare,
   Minimize2,
   MoreHorizontal,
   Pencil,
@@ -1468,10 +1469,19 @@ export function WorkflowBuilderShell() {
             </span>
             <span className="font-mono text-[11px] font-bold text-[var(--ink)] truncate">
               {typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in"}
-              /forms/{webhook.pathToken}
+              /chat/{webhook.pathToken}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <Link
+              href={`/chat/${webhook.pathToken}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 text-[11px] font-extrabold no-underline transition-colors"
+            >
+              <MessageSquare className="h-3 w-3" />
+              Open Live Chat
+            </Link>
             <Link
               href={`/forms/${webhook.pathToken}`}
               target="_blank"
@@ -1479,21 +1489,21 @@ export function WorkflowBuilderShell() {
               className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[11px] font-extrabold no-underline transition-colors"
             >
               <ExternalLink className="h-3 w-3" />
-              Open Live Agent
+              Open Form
             </Link>
             <button
               type="button"
               onClick={() => {
                 const origin =
                   typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
-                void navigator.clipboard?.writeText(`${origin}/forms/${webhook.pathToken}`);
+                void navigator.clipboard?.writeText(`${origin}/chat/${webhook.pathToken}`);
                 setCopiedLiveUrl("page");
                 setTimeout(() => setCopiedLiveUrl(null), 1800);
               }}
               className="btn press !h-6.5 !px-2 text-[10.5px] rounded-full"
             >
               <Copy className="h-3 w-3" />
-              {copiedLiveUrl === "page" ? "Copied ✓" : "Copy Link"}
+              {copiedLiveUrl === "page" ? "Copied ✓" : "Copy Chat URL"}
             </button>
             <button
               type="button"

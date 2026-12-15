@@ -92,7 +92,8 @@ function isPublicPage(pathname: string): boolean {
     pathname.startsWith("/apple-icon") ||
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/recruiter/") ||
-    pathname.startsWith("/forms/")
+    pathname.startsWith("/forms/") ||
+    pathname.startsWith("/chat/")
   );
 }
 

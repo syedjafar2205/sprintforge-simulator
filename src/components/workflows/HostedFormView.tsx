@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Loader2, Send, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, Loader2, MessageSquare, Send, Sparkles } from "lucide-react";
+import { extractAgentReplyPayload } from "../../domain/workflows/extract-reply";
 
 export interface HostedFormField {
   name: string;
@@ -32,26 +34,6 @@ export function HostedFormView({
     rawJson?: string;
   } | null>(null);
 
-  function extractReadableReply(
-    output: unknown,
-    agentOutput: unknown
-  ): string | undefined {
-    const candidates = [agentOutput, output];
-    for (const item of candidates) {
-      if (!item || typeof item !== "object") continue;
-      const obj = item as Record<string, unknown>;
-      if (obj.object && typeof obj.object === "object") {
-        const inner = obj.object as Record<string, unknown>;
-        if (typeof inner.reply === "string" && inner.reply.trim()) return inner.reply.trim();
-        if (typeof inner.summary === "string" && inner.summary.trim()) return inner.summary.trim();
-      }
-      if (typeof obj.reply === "string" && obj.reply.trim()) return obj.reply.trim();
-      if (typeof obj.text === "string" && obj.text.trim()) return obj.text.trim();
-      if (typeof obj.summary === "string" && obj.summary.trim()) return obj.summary.trim();
-    }
-    return undefined;
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
@@ -78,13 +60,12 @@ export function HostedFormView({
         });
         return;
       }
-      const replyText = extractReadableReply(json.output, json.agentOutput);
-      const rawJson = JSON.stringify(json.agentOutput ?? json.output ?? {}, null, 2);
+      const parsed = extractAgentReplyPayload(json.output, json.agentOutput);
       setSubmitted({
         ok: true,
         message: "Executed cleanly! Here is your Agent's live response:",
-        replyText,
-        rawJson,
+        replyText: parsed.replyText,
+        rawJson: parsed.rawJson,
       });
       setValues({});
     } finally {
@@ -95,11 +76,20 @@ export function HostedFormView({
   return (
     <main className="min-h-screen bg-[#090A10] px-4 py-10 sm:py-14 flex items-center justify-center">
       <div className="w-full max-w-lg rounded-3xl border border-white/15 bg-[var(--surface)] shadow-2xl overflow-hidden">
-        <div className="bg-[#0F1221] text-white px-6 py-5 sm:px-8 border-b border-white/10 space-y-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 text-indigo-200 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider">
-            <Sparkles className="h-3 w-3 text-emerald-300" />
-            Live RoleLoop Agent · {workflowName}
-          </span>
+        <div className="bg-[#0F1221] text-white px-6 py-5 sm:px-8 border-b border-white/10 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 text-indigo-200 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider">
+              <Sparkles className="h-3 w-3 text-emerald-300" />
+              Live RoleLoop Agent · {workflowName}
+            </span>
+            <Link
+              href={`/chat/${pathToken}`}
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 text-[11px] font-extrabold no-underline transition-colors"
+            >
+              <MessageSquare className="h-3 w-3" />
+              Live Chat Mode
+            </Link>
+          </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
             {formTitle}
           </h1>

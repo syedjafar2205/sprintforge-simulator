@@ -222,11 +222,28 @@ async function executeSingleNode(params: {
         merged.config.userPrompt || "Summarize {{input}}",
         context
       );
+      const resolvedMemExpr = merged.config.memoryKey
+        ? resolveTemplateString(merged.config.memoryKey, context).trim()
+        : "";
+      const triggerBody = (context.trigger as { body?: { chatSessionId?: unknown } } | undefined)
+        ?.body;
+      const chatSid =
+        typeof triggerBody?.chatSessionId === "string" ? triggerBody.chatSessionId.trim() : "";
+      const effectiveMemoryKey =
+        resolvedMemExpr && resolvedMemExpr !== merged.config.memoryKey
+          ? resolvedMemExpr
+          : chatSid
+            ? `${resolvedMemExpr || node.id}:${chatSid}`
+            : resolvedMemExpr || merged.config.memoryKey;
       const agentRes = await runWorkflowAgent({
         tenantId,
         workflowId,
         nodeId: node.id,
-        config: merged.config,
+        config: {
+          ...merged.config,
+          memoryKey: effectiveMemoryKey,
+          ...(chatSid ? { memoryEnabled: true } : {}),
+        },
         mcpEndpoints: merged.mcpEndpoints,
         resolvedSystemPrompt: sysPrompt,
         resolvedUserPrompt: usrPrompt,

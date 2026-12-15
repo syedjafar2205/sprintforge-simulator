@@ -689,9 +689,12 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByRole("button", { name: /Run Evaluation Suite/i }).click();
   await expect(page.locator("body")).toContainText(/PASS/i, { timeout: 20_000 });
   await page.getByRole("button", { name: /^Publish$/i }).click();
-  await expect(page.getByRole("link", { name: /Open Live Agent/i })).toBeVisible({ timeout: 10_000 });
-  const liveAgentHref = await page.getByRole("link", { name: /Open Live Agent/i }).getAttribute("href");
-  expect(liveAgentHref).toMatch(/^\/forms\//);
+  await expect(page.getByRole("link", { name: /Open Live Chat/i })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("link", { name: /Open Form/i })).toBeVisible({ timeout: 10_000 });
+  const liveChatHref = await page.getByRole("link", { name: /Open Live Chat/i }).getAttribute("href");
+  const liveFormHref = await page.getByRole("link", { name: /Open Form/i }).getAttribute("href");
+  expect(liveChatHref).toMatch(/^\/chat\//);
+  expect(liveFormHref).toMatch(/^\/forms\//);
   await page.getByRole("button", { name: /^Templates$/i }).click();
   const tplDialog = page.getByRole("dialog", { name: /Starter Workflow Templates Gallery/i });
   await expect(tplDialog).toBeVisible();
@@ -700,6 +703,28 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByRole("button", { name: /Public Form -> AI Summary -> Email Alert/i }).click();
   await expect(page.locator("body")).toContainText(/Loaded template/i, { timeout: 15_000 });
   await page.getByRole("button", { name: /^Editor$/i }).click();
+
+  // Live Conversational AI Chat (/chat/[pathToken]) — AI Chat + WhatsApp Mode + live turn
+  await page.goto(liveChatHref!);
+  await expect(page.getByRole("tab", { name: /AI Chat/i })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /WhatsApp Mode/i })).toBeVisible();
+  await page.getByLabel("Chat message").fill("Urgent onboarding check for order ORD-77");
+  await page.getByRole("button", { name: /Send message/i }).click();
+  await expect(page.locator("body")).toContainText("Urgent onboarding check for order ORD-77");
+  await expect(page.getByText(/Agent is thinking\.\.\./i)).toBeHidden({ timeout: 15_000 });
+  await page.getByRole("tab", { name: /WhatsApp Mode/i }).click();
+  await expect(page.getByText(/Simulated Phone/i)).toBeVisible();
+  await page.getByPlaceholder("Type a WhatsApp message...").fill("Reply in WhatsApp simulator");
+  await page.getByRole("button", { name: /Send message/i }).click();
+  await expect(page.locator("body")).toContainText("Reply in WhatsApp simulator");
+  await expect(page.getByText(/Thinking\.\.\./i)).toBeHidden({ timeout: 15_000 });
+  await page.setViewportSize({ width: 360, height: 800 });
+  const chatMobileOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth
+  );
+  expect(chatMobileOverflow).toBeLessThanOrEqual(2);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/workflows");
 
   // Beginner Slide-by-Slide Agent Guide (/agent-guide) under Create
   await page.locator("aside").first().getByRole("link", { name: /^Agent Guide/i }).click();

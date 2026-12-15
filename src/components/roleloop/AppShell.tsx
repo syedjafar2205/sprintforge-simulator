@@ -196,21 +196,21 @@ function SidebarNavLinks({
   ];
 
   return (
-    <div className="space-y-1.5">
+    <div className="flex-1 flex flex-col justify-between gap-2 min-h-0">
       {groups.map((grp) => {
         const GroupIcon = grp.icon;
         return (
           <div
             key={grp.label}
-            className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1.5 space-y-0.5"
+            className="flex-1 flex flex-col justify-between rounded-[10px] border border-white/12 bg-white/[0.04] p-2 gap-1"
           >
-            <div className="px-2 py-0.5 flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10">
+            <div className="px-2 py-1 flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
               <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
               <span className="text-[11px] font-extrabold text-white/95 tracking-wide uppercase">
                 {grp.label}
               </span>
             </div>
-            <div className="space-y-0.5">{grp.links.map(renderLink)}</div>
+            <div className="flex-1 flex flex-col justify-evenly gap-0.5">{grp.links.map(renderLink)}</div>
           </div>
         );
       })}
@@ -620,8 +620,8 @@ export function AppShell({
         </button>
       </div>
 
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2 flex flex-col justify-between gap-1.5">
-        <div className="space-y-1.5">
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2.5 flex flex-col gap-2 min-h-0">
+        <div className="flex-1 flex flex-col gap-2 min-h-0">
           {(() => {
             const rawTitle = getMainProjectName(groupName);
             const cleanTitle = rawTitle
@@ -662,7 +662,7 @@ export function AppShell({
 
           <nav
             data-tour="tour-sidebar-nav"
-            className="space-y-1"
+            className="flex-1 flex flex-col min-h-0"
             aria-label="Main navigation"
           >
             <Suspense fallback={null}>

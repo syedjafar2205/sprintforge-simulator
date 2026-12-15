@@ -58,16 +58,29 @@ export function ScreenLoaderCard({
 }) {
   return (
     <div
-      className="card p-5 w-56 flex flex-col items-center gap-3.5"
-      style={{ boxShadow: "var(--sh)" }}
+      className="rounded-2xl border border-[#4F46E5]/20 bg-[var(--surface)]/95 backdrop-blur-md p-6 w-64 flex flex-col items-center gap-4 shadow-[0_20px_50px_rgba(27,27,75,0.18)]"
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
-        <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
-      </span>
-      <div className="h-2.5 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] overflow-hidden">
-        <div className="screen-loader-progress" />
+      <div className="relative flex h-12 w-12 items-center justify-center">
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full border-2 border-[#4F46E5]/20"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#4F46E5] border-r-[#6366F1] animate-spin motion-reduce:animate-none"
+        />
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#1B1B4B] to-[#4F46E5] text-white shadow-sm">
+          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+        </span>
       </div>
-      <span className="sr-only">{label}</span>
+      <div className="w-full space-y-2 text-center">
+        <p className="text-xs font-bold tracking-tight text-[var(--ink)] truncate">
+          {label}
+        </p>
+        <div className="h-1.5 w-full rounded-full bg-[#4F46E5]/15 overflow-hidden">
+          <div className="screen-loader-progress rounded-full" />
+        </div>
+      </div>
     </div>
   );
 }

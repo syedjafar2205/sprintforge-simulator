@@ -372,9 +372,68 @@ html[data-theme=dark] .card-accent {
 .screen-loader-progress {
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, var(--yellow), var(--accent), var(--mint));
+  background: linear-gradient(90deg, #4f46e5, #6366f1, #818cf8);
   transform-origin: left center;
-  animation: roleloop-loader-sweep 220ms var(--ease-out) forwards;
+  animation: roleloop-loader-sweep 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* MotionSites-AI Craft: Smooth selection, tactile press & studio micro-motion */
+::selection {
+  background: rgba(79, 70, 229, 0.18);
+  color: inherit;
+}
+
+.rl-motion-card {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.rl-motion-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(27, 27, 75, 0.08);
+}
+
+.rl-motion-card:active {
+  transform: scale(0.985);
+}
+
+.rl-hero-grain {
+  position: relative;
+}
+
+.rl-hero-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.65) 0.6px, transparent 0.6px);
+  background-size: 6px 6px;
+  border-radius: inherit;
+}
+
+@keyframes rl-stagger-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rl-stagger-1 {
+  animation: rl-stagger-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+}
+
+.rl-stagger-2 {
+  animation: rl-stagger-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+}
+
+.rl-stagger-3 {
+  animation: rl-stagger-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
@@ -417,8 +476,15 @@ html[data-theme=dark] .card-accent {
 
 @media (prefers-reduced-motion: reduce) {
   .rl-page-enter,
-  .rl-tab-enter {
+  .rl-tab-enter,
+  .rl-stagger-1,
+  .rl-stagger-2,
+  .rl-stagger-3 {
     animation: none;
+  }
+  .rl-motion-card:hover,
+  .rl-motion-card:active {
+    transform: none;
   }
 }
 

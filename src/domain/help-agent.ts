@@ -669,7 +669,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
   {
     id: "coding-arena",
     phrases: ["coding arena", "coding challenges", "dsa challenges", "360 challenges", "top 75"],
-    keywords: ["arena", "challenges", "leetcode", "dsa", "360", "python", "java", "sql"],
+    keywords: ["arena", "challenges", "Coding Arena", "dsa", "360", "python", "java", "sql"],
     boostPaths: ["/challenges", "/playground"],
     title: "Coding Arena & Top 75 Placement Pattern Ladder",
     steps: [

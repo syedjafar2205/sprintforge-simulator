@@ -924,45 +924,127 @@ export function CodingArena({
 
         {/* Clean Screenshot-1 Style: Left Curated Lists Sidebar + Spacious Minimal Problem Table */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Desktop Left Lists Panel (mirrors Screenshot 1 "Lists") */}
-          <aside className="hidden lg:block lg:col-span-3 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2">
-            <p className="px-2 text-xs font-extrabold text-[var(--ink)]">Lists</p>
-            <div role="tablist" aria-label="Problem lists" className="space-y-0.5">
-              {(
-                [
-                  { id: "Top75", label: "Must-Do 75" },
-                  { id: "Easy", label: "Easy" },
-                  { id: "Medium", label: "Medium" },
-                  { id: "Hard", label: "Hard" },
-                  { id: "Solved", label: "Solved ✓" },
-                  { id: "Weak", label: "Weak Spots" },
-                ] as Array<{ id: DifficultyFilter; label: string }>
-              ).map((item) => {
-                const selected = !searchQuery.trim() && difficultyFilter === item.id;
-                const count = difficultyCounts[item.id];
-                return (
+          {/* Desktop Left Rail: Sticky Curated Lists + Progress + Quick Topic Chips */}
+          <aside className="hidden lg:flex lg:flex-col lg:col-span-3 lg:sticky lg:top-[72px] gap-3">
+            <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2">
+              <p className="px-2 font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                Curated Lists
+              </p>
+              <div role="tablist" aria-label="Problem lists" className="space-y-0.5">
+                {(
+                  [
+                    { id: "Top75", label: "Must-Do 75" },
+                    { id: "Easy", label: "Easy" },
+                    { id: "Medium", label: "Medium" },
+                    { id: "Hard", label: "Hard" },
+                    { id: "Solved", label: "Solved ✓" },
+                    { id: "Weak", label: "Weak Spots" },
+                  ] as Array<{ id: DifficultyFilter; label: string }>
+                ).map((item) => {
+                  const selected = !searchQuery.trim() && difficultyFilter === item.id;
+                  const count = difficultyCounts[item.id];
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      aria-label={`${item.label} (${count})`}
+                      onClick={() => {
+                        setSearchQuery("");
+                        setDifficultyFilter(item.id);
+                        setCurrentPage(1);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                          : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      <span className="truncate">{item.label}</span>
+                      <span className="font-mono text-[11px] tabular-nums opacity-80">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Track Progress Card */}
+            <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                  {lang.toUpperCase()} Progress
+                </p>
+                <span className="font-mono text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] tabular-nums">
+                  {difficultyCounts.Solved}/120
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-[var(--paper-2)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] to-[#6366F1] transition-all duration-300"
+                  style={{ width: `${Math.max(2, Math.round((difficultyCounts.Solved / 120) * 100))}%` }}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 text-center pt-0.5">
+                <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 py-1.5">
+                  <p className="font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300">Easy</p>
+                  <p className="font-mono text-xs font-extrabold text-[var(--ink)] tabular-nums">{difficultyCounts.Easy}</p>
+                </div>
+                <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 py-1.5">
+                  <p className="font-mono text-[10px] font-bold text-amber-700 dark:text-amber-300">Med</p>
+                  <p className="font-mono text-xs font-extrabold text-[var(--ink)] tabular-nums">{difficultyCounts.Medium}</p>
+                </div>
+                <div className="rounded-lg bg-rose-500/10 border border-rose-500/20 py-1.5">
+                  <p className="font-mono text-[10px] font-bold text-rose-700 dark:text-rose-300">Hard</p>
+                  <p className="font-mono text-xs font-extrabold text-[var(--ink)] tabular-nums">{difficultyCounts.Hard}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Topic Filter Chips */}
+            <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                  Popular Patterns
+                </p>
+                {searchQuery.trim() && (
                   <button
-                    key={item.id}
                     type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    aria-label={`${item.label} (${count})`}
                     onClick={() => {
                       setSearchQuery("");
-                      setDifficultyFilter(item.id);
                       setCurrentPage(1);
                     }}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
-                      selected
-                        ? "bg-[var(--accent)]/12 text-[var(--accent)] font-extrabold"
-                        : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]"
-                    }`}
+                    className="text-[10.5px] font-bold text-[#4F46E5] hover:underline cursor-pointer"
                   >
-                    <span className="truncate">{item.label}</span>
-                    <span className="font-mono text-[11px] tabular-nums opacity-80">{count}</span>
+                    Clear
                   </button>
-                );
-              })}
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(lang === "sql"
+                  ? ["JOIN", "GROUP BY", "Window", "CTE", "Index", "Subquery", "Aggregate", "RANK"]
+                  : ["Hash Map", "Stack", "Binary Search", "Two Pointer", "Sliding Window", "Tree", "Graph", "DP"]
+                ).map((topic) => {
+                  const active = searchQuery.toLowerCase() === topic.toLowerCase();
+                  return (
+                    <button
+                      key={topic}
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery(active ? "" : topic);
+                        setCurrentPage(1);
+                      }}
+                      className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                          : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {topic}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </aside>
 

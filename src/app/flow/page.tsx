@@ -157,8 +157,13 @@ export default function SprintDeliveryFlowPage() {
       await fetch("/api/daily", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "select_role", roleId }),
+        body: JSON.stringify({ action: "switch_sandbox_role", roleId }),
       });
+      try {
+        window.sessionStorage.removeItem("roleloop_workspace_cache_v1");
+      } catch {
+        // ignore storage errors
+      }
     } catch {
       // proceed to workspace cleanly even if offline
     } finally {

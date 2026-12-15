@@ -636,12 +636,12 @@ export function LaunchExperience({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 lg:gap-10 items-center">
               {/* Editorial Pitch & CTAs (Second on Mobile below Video, Left on Desktop) */}
               <div className="lg:col-span-5 order-2 lg:order-1 space-y-3 sm:space-y-5 text-left">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#4F46E5]/25 bg-[#EEF2FF] dark:bg-[#312E81]/60 dark:border-[#6366F1]/40 px-3 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-[#C7D2FE]">
+                <div className="rl-stagger-1 inline-flex items-center gap-2 rounded-full border border-[#4F46E5]/25 bg-[#EEF2FF] dark:bg-[#312E81]/60 dark:border-[#6366F1]/40 px-3 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-[#C7D2FE]">
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   Simulated Engineering Workplace · 14 Roles
                 </div>
 
-                <h1 className="display text-[30px] sm:text-5xl lg:text-[56px] leading-[1.06] tracking-tight text-[var(--ink)]">
+                <h1 className="rl-stagger-2 display text-[30px] sm:text-5xl lg:text-[56px] leading-[1.03] tracking-[-0.03em] text-[var(--ink)]">
                   Real Company Workflow.
                   <span className="block bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] dark:from-[#818CF8] dark:to-[#A78BFA] bg-clip-text text-transparent mt-1 sm:mt-1.5">
                     Zero Toy Clones.
@@ -657,7 +657,7 @@ export function LaunchExperience({
                   Zero coding experience needed for Day 1 — Track 1 (57 SQL lessons) &amp; Project 1 Day 1–5 are free.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-0.5 sm:pt-1">
+                <div className="rl-stagger-3 flex flex-wrap items-center gap-2.5 sm:gap-3 pt-0.5 sm:pt-1">
                   <Button
                     type="button"
                     variant="primary"

@@ -682,7 +682,7 @@ export function QualifierClient({
 
             {/* Weak-Spots Spaced Repetition Banner (Pinned top on Weak Spots tab, or below on All) */}
             {mockFilter === "weak" && (
-              <section className="rounded-2xl border border-[#4F46E5]/25 bg-gradient-to-br from-[#1B1B4B] to-[#312E81] text-white p-5 shadow-[var(--sh)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <section className="rl-hero-grain rounded-2xl border border-[#4F46E5]/25 bg-gradient-to-br from-[#1B1B4B] to-[#312E81] text-white p-5 shadow-[var(--sh)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-100">
@@ -1379,7 +1379,7 @@ export function QualifierClient({
         {view === "review" && (
           <div className="space-y-4">
             {/* Executive Scorecard Summary */}
-            <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-5 sm:p-6 shadow-[var(--sh-lg)]">
+            <div className="rl-hero-grain rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-5 sm:p-6 shadow-[var(--sh-lg)]">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">

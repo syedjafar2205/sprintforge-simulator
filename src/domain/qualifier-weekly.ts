@@ -109,13 +109,13 @@ function buildUniqueOptions(
 
 const COMPANY_FOR_MOCK: Record<number, QualifierCompanyTag> = {
   1: "All-MNC Placement",
-  2: "TCS NQT",
-  3: "Infosys",
-  4: "Wipro NLTH",
-  5: "Accenture",
-  6: "Cognizant GenC",
-  7: "Capgemini",
-  8: "Zoho",
+  2: "National Campus OA",
+  3: "Enterprise IT",
+  4: "Graduate Tech OA",
+  5: "Consulting Tech",
+  6: "Core Campus OA",
+  7: "Digital Engineering",
+  8: "Product Craft",
   9: "All-MNC Placement",
   10: "All-MNC Placement",
 };
@@ -677,7 +677,7 @@ function generateWeeklyCodingQuestion(
   }
 
   if (slotIdx === 3) {
-    // Capgemini For-loop XOR accumulator
+    // Digital Engineering For-loop XOR accumulator
     const qInit = 3 + ((weekNumber + mockNumber) % 5);
     let q = qInit;
     const p = 2 + ((weekNumber * 2 + mockNumber) % 7);
@@ -694,7 +694,7 @@ function generateWeeklyCodingQuestion(
       id,
       mockNumber,
       section: "coding",
-      topic: "Capgemini Bitwise Loop",
+      topic: "Digital Engineering Bitwise Loop",
       companyTag,
       difficulty: "Hard",
       prompt: `What integer value does this Week ${weekNumber} pseudo-code output?`,

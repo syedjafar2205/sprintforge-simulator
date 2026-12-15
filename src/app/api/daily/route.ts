@@ -111,6 +111,7 @@ export async function POST(request: Request) {
         | "unlock_bonus_day"
         | "set_pace_mode"
         | "switch_sandbox_role"
+        | "select_role"
         | "select_project"
         | "placement_fast_track"
         | "save_repo_snapshot";
@@ -136,7 +137,7 @@ export async function POST(request: Request) {
     }
     const body = parsedReq.data;
 
-    if (body.action === "switch_sandbox_role") {
+    if (body.action === "switch_sandbox_role" || body.action === "select_role") {
       if (!body.roleId || !(body.roleId in ROLE_CATALOG)) {
         return NextResponse.json({ error: "Valid roleId is required" }, { status: 400 });
       }

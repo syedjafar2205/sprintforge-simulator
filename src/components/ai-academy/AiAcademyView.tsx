@@ -342,10 +342,19 @@ export function AiAcademyView({
                 aria-label="AI Academy Categories"
                 className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
               >
-                {AI_ATLAS_CATEGORIES.map((cat) => {
+                {AI_ATLAS_CATEGORIES.map((cat, cIdx) => {
                   const Icon = CATEGORY_ICONS[cat.id];
                   const isSelected = cat.id === categoryId;
                   const isLockedCat = !effectivePro && cat.id !== "basics" && cat.id !== "stories";
+                  const badgePalette = [
+                    "bg-[#4F46E5] text-white",
+                    "bg-[#7C3AED] text-white",
+                    "bg-[#0284C7] text-white",
+                    "bg-[#0F766E] text-white",
+                    "bg-[#EA580C] text-white",
+                    "bg-[#DB2777] text-white",
+                    "bg-[#059669] text-white",
+                  ][cIdx % 7]!;
                   return (
                     <button
                       key={cat.id}
@@ -353,13 +362,15 @@ export function AiAcademyView({
                       role="tab"
                       aria-selected={isSelected}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                         isSelected
-                          ? "bg-[var(--accent)] text-white shadow-sm"
-                          : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
+                          ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold shadow-xs"
+                          : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)] font-semibold"
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className={`inline-flex h-5 w-5 items-center justify-center rounded-md shrink-0 shadow-2xs ${badgePalette}`}>
+                        <Icon className="h-3 w-3" />
+                      </span>
                       <span>{cat.shortLabel}</span>
                       {isLockedCat && <Lock className="h-2.5 w-2.5 opacity-75 shrink-0" />}
                     </button>

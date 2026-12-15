@@ -84,7 +84,7 @@ export function getNextUnlockDisplayLabel(): string {
   return "04:00 AM IST";
 }
 
-function getTasksForRoleInActiveSprint(
+export function getTasksForRoleInActiveSprint(
   progress: StudentProgress,
   roleId: RoleId
 ): DailyTask[] {
@@ -287,9 +287,31 @@ export function chooseRoleWithHybridAccess(
   const covered = Array.from(
     new Set<RoleId>([...(progress.rolesExperienced ?? [progress.roleId]), roleId])
   );
+
+  // Sync unlocked working days across roles on the SAME project:
+  // If the student progressed to Day N (e.g. Day 5) in another role on this project,
+  // keep Days 1..N accessible in the newly selected role too; if only Day 1 was done, stay on Day 1.
+  let maxCompletedWorkingDay = 1;
+  for (const roleTaskList of Object.values(nextTasksByRole)) {
+    if (!Array.isArray(roleTaskList)) continue;
+    for (const t of roleTaskList) {
+      if (t.status === "completed") {
+        const dNum = t.workingDayNumber ?? t.calendarDay ?? 1;
+        if (dNum > maxCompletedWorkingDay) {
+          maxCompletedWorkingDay = dNum;
+        }
+      }
+    }
+  }
+  const syncedDemoDayOffset = Math.max(
+    progress.demoDayOffset ?? 0,
+    Math.max(0, maxCompletedWorkingDay - 1)
+  );
+
   return {
     ...progress,
     roleId,
+    demoDayOffset: syncedDemoDayOffset,
     rolesExperienced: covered,
     tasks: targetTasks,
     tasksByRole: nextTasksByRole,

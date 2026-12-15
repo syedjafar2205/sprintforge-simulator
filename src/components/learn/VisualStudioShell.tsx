@@ -88,6 +88,25 @@ const TRACK_SHORT_LABELS: Record<VisualTrackId, string> = {
   cybersec: "CyberSec",
 };
 
+const TRACK_BADGE_COLORS: Record<VisualTrackId, string> = {
+  java: "bg-[#EA580C] text-white",
+  python: "bg-[#3776AB] text-white",
+  sql: "bg-[#0F766E] text-white",
+  web: "bg-[#4F46E5] text-white",
+  js_react: "bg-[#0284C7] text-white",
+  backend: "bg-[#1E293B] text-white",
+  git: "bg-[#DC2626] text-white",
+  sysdesign: "bg-[#7C3AED] text-white",
+  core_cs: "bg-[#2563EB] text-white",
+  data_eng: "bg-[#059669] text-white",
+  cloud: "bg-[#0EA5E9] text-white",
+  devops: "bg-[#4338CA] text-white",
+  cybersec: "bg-[#BE123C] text-white",
+  qa_security: "bg-[#D97706] text-white",
+  ml: "bg-[#9333EA] text-white",
+  llm: "bg-[#6D28D9] text-white",
+};
+
 const TRACK_ICONS: Record<VisualTrackId, React.ComponentType<{ className?: string }>> = {
   sql: Database,
   java: Coffee,
@@ -831,13 +850,15 @@ export function VisualStudioShell({
                     aria-selected={isActive}
                     aria-label={`${TRACK_SHORT_LABELS[meta.id]} (${meta.lessonCount} lessons)`}
                     onClick={() => handleSelectTrack(meta.id)}
-                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                       isActive
-                        ? "bg-[var(--accent)] text-white shadow-sm"
-                        : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
+                        ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold shadow-xs"
+                        : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)] font-semibold"
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className={`inline-flex h-5 w-5 items-center justify-center rounded-md shrink-0 shadow-2xs ${TRACK_BADGE_COLORS[meta.id]}`}>
+                      <Icon className="h-3 w-3" />
+                    </span>
                     <span>{TRACK_SHORT_LABELS[meta.id]}</span>
                     {isLocked && <Lock className="h-2.5 w-2.5 opacity-75 shrink-0" />}
                   </button>

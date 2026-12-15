@@ -740,7 +740,7 @@ export default function ZeroInstallPlaygroundPage() {
         {/* Ultra-Clean Screenshot-1 Top Language Icon Strip + Quick Starters (Zero Stacked Cards) */}
         <div
           data-tour="pg-controls"
-          className="md:sticky md:top-[56px] z-30 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 flex flex-col md:flex-row md:items-center justify-between gap-2 shadow-[var(--sh-sm)]"
+          className="md:sticky md:top-[64px] z-30 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-[var(--sh-sm)]"
         >
           <div className="flex items-center gap-2 min-w-0">
             <h1 className="sr-only">Browser Code Playground</h1>

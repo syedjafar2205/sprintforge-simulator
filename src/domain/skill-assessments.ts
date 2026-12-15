@@ -169,7 +169,7 @@ export const SKILL_ASSESSMENTS: SkillAssessmentSpec[] = [
     title: "Must-Do 75 DSA & Algorithms",
     subtitle: "High-frequency sliding window, two pointers, hash maps, trees & DP patterns.",
     overview:
-      "Designed around the exact coding patterns asked in Amazon, Google, Zoho, TCS Digital, and Infosys SP online assessments. Prove your speed and edge-case accuracy.",
+      "Designed around the exact coding patterns asked in Cloud Scale Tech, Google, Product Craft, Enterprise Digital OA, and Specialist Tech OA online assessments. Prove your speed and edge-case accuracy.",
     icon: "dsa",
     durationMinutes: 45,
     maxAttempts: 3,

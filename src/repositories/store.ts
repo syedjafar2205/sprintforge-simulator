@@ -95,6 +95,7 @@ import {
   buildSprintDailyTasks,
   canSwitchRoleInWorkspace,
   chooseRoleWithHybridAccess,
+  getTasksForRoleInActiveSprint,
   createInitialStudentProgress,
   getCrossFunctionalStatus,
   getEffectivePaceMode,
@@ -1436,14 +1437,48 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
   const progress = getOrCreateStudentProgress(userId);
-  if (!canSwitchRoleInWorkspace(progress, user)) {
-    throw new Error(
-      "Complete Sprint 1 or upgrade to RoleLoop Pro (₹199/mo) to unlock flexible 14-role switching."
-    );
+
+  // Unrestricted 14-role switching: preserve role progress & sync unlocked days on the same project
+  const currentRoleTasks = progress.tasks;
+  const nextTasksByRole: Partial<Record<RoleId, typeof progress.tasks>> = {
+    ...(progress.tasksByRole ?? {}),
+    [progress.roleId]: currentRoleTasks,
+  };
+  const targetTasks = getTasksForRoleInActiveSprint(
+    { ...progress, tasksByRole: nextTasksByRole },
+    roleId
+  );
+  nextTasksByRole[roleId] = targetTasks;
+  const covered = Array.from(
+    new Set<RoleId>([...(progress.rolesExperienced ?? [progress.roleId]), roleId])
+  );
+
+  let maxCompletedWorkingDay = 1;
+  for (const roleTaskList of Object.values(nextTasksByRole)) {
+    if (!Array.isArray(roleTaskList)) continue;
+    for (const t of roleTaskList) {
+      if (t.status === "completed") {
+        const dNum = t.workingDayNumber ?? t.calendarDay ?? 1;
+        if (dNum > maxCompletedWorkingDay) maxCompletedWorkingDay = dNum;
+      }
+    }
   }
+  const syncedDemoDayOffset = Math.max(
+    progress.demoDayOffset ?? 0,
+    Math.max(0, maxCompletedWorkingDay - 1)
+  );
 
-  state.studentProgress[userId] = chooseRoleWithHybridAccess(progress, user, roleId);
+  state.studentProgress[userId] = {
+    ...progress,
+    roleId,
+    demoDayOffset: syncedDemoDayOffset,
+    rolesExperienced: covered,
+    tasks: targetTasks,
+    tasksByRole: nextTasksByRole,
+  };
+  user.roleSelected = true;
 
+  persistSingleUser(user);
   persistSingleStudentProgress(userId);
   persistStateIfLocal(state);
   return getStudentDailyWorkspace(userId);
@@ -1473,6 +1508,7 @@ export function selectStudentProject(userId: string, projectNumber: number) {
     ...progress,
     projectNumber: safeProject,
     sprintNumber: 1,
+    sprintStartDate: new Date().toISOString().slice(0, 10),
     demoDayOffset: 0,
     paceMode:
       safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode,

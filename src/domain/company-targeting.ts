@@ -29,18 +29,18 @@ export const COMPANY_TARGET_FILTERS: CompanyTargetFilter[] = [
   { id: "all", label: "All Interview Patterns", matchKeywords: ["*"] },
   {
     id: "top_product",
-    label: "Top Product Pattern (Amazon / Google / Meta)",
-    matchKeywords: ["amazon", "google", "meta", "microsoft", "faang"],
+    label: "Top Product Pattern (Cloud Scale Tech / Google / Meta)",
+    matchKeywords: ["Cloud Scale Tech", "google", "meta", "microsoft", "faang"],
   },
   {
     id: "unicorn_startups",
-    label: "Unicorn & Startups Pattern (Flipkart / Swiggy / Razorpay)",
-    matchKeywords: ["flipkart", "swiggy", "razorpay", "zerodha", "startup"],
+    label: "Unicorn & Startups Pattern (E-Commerce Tech / Consumer Tech / Razorpay)",
+    matchKeywords: ["E-Commerce Tech", "Consumer Tech", "razorpay", "FinTech", "startup"],
   },
   {
     id: "mass_recruiters",
-    label: "Mass Recruiters Pattern (TCS NQT / Infosys / Wipro)",
-    matchKeywords: ["tcs", "infosys", "wipro", "nqt", "accenture", "cognizant", "capgemini", "zoho"],
+    label: "Mass Recruiters Pattern (National Campus OA / Enterprise IT / Global IT)",
+    matchKeywords: ["Campus OA", "Enterprise IT", "Global IT", "nqt", "Consulting Tech", "Enterprise Services", "Digital Engineering", "Product Craft"],
   },
 ];
 
@@ -150,7 +150,7 @@ export interface CompanyOaPresetSpec {
 export const COMPANY_OA_PRESET_SPECS: CompanyOaPresetSpec[] = [
   {
     id: "amazon_sde_45",
-    title: "SDE-1 OA Pattern (Amazon Style)",
+    title: "SDE-1 OA Pattern (Cloud Scale Tech Style)",
     companyLabel: "Top Product · Sliding Window, LRU & Trees",
     targetFilter: "top_product",
     durationMinutes: 45,
@@ -174,7 +174,7 @@ export const COMPANY_OA_PRESET_SPECS: CompanyOaPresetSpec[] = [
   },
   {
     id: "mass_recruiter_30",
-    title: "Campus Coding OA (TCS NQT / Infosys Style)",
+    title: "Campus Coding OA (National Campus OA / Enterprise IT Style)",
     companyLabel: "Mass Recruiter · Fundamentals, Strings & Arrays",
     targetFilter: "mass_recruiters",
     durationMinutes: 30,

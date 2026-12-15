@@ -1800,26 +1800,47 @@ function StrictRoleDailyWorkspaceContent() {
                             { day: 4, tag: "Tests" },
                             { day: 5, tag: "Ship" },
                           ].map((d) => {
+                            const matchingTask = progress.tasks.find(
+                              (t) => (t.workingDayNumber ?? t.calendarDay) === d.day
+                            );
+                            const isUnlocked = Boolean(
+                              matchingTask &&
+                                d.day <= Math.max(1, dailyState.currentCalendarDay)
+                            );
                             const isCurrent = activeDayNum === d.day;
-                            const isPast = d.day < activeDayNum;
+                            const isCompleted = matchingTask?.status === "completed";
                             return (
-                              <div
+                              <button
                                 key={d.day}
-                                className={`rounded-lg border px-1.5 py-1.5 text-center transition-colors ${
+                                type="button"
+                                disabled={!isUnlocked}
+                                onClick={() => {
+                                  if (matchingTask && isUnlocked) {
+                                    selectTaskAndDefaultSubItem(matchingTask);
+                                  }
+                                }}
+                                title={
+                                  isUnlocked
+                                    ? `Switch to Day ${d.day} (${d.tag})`
+                                    : `Day ${d.day} unlocks after completing earlier days`
+                                }
+                                className={`rounded-lg border px-1.5 py-1.5 text-center transition-all ${
                                   isCurrent
-                                    ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-xs"
-                                    : isPast
-                                      ? "border-[#12804a]/35 bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7]"
-                                      : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)]"
+                                    ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-xs cursor-pointer"
+                                    : isCompleted
+                                      ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 cursor-pointer"
+                                      : isUnlocked
+                                        ? "border-[#4F46E5]/30 bg-[var(--surface)] text-[var(--ink)] hover:border-[#4F46E5] cursor-pointer"
+                                        : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] opacity-60 cursor-not-allowed"
                                 }`}
                               >
                                 <p className="font-mono text-[10px] font-black leading-none">
-                                  Day {d.day}{isPast ? " ✓" : ""}
+                                  Day {d.day}{isCompleted ? " ✓" : ""}
                                 </p>
                                 <p className={`text-[9.5px] font-bold mt-0.5 truncate ${isCurrent ? "text-white/90" : ""}`}>
                                   {d.tag}
                                 </p>
-                              </div>
+                              </button>
                             );
                           })}
                         </div>

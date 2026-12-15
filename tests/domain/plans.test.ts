@@ -64,8 +64,9 @@ describe("Pricing Plans, Billing Gate, 5-Day Trial Lock & Razorpay Pro Activatio
     expect(activeTrialStatus.canAccessAllProjects).toBe(false);
     expect(getStudentSessionPlanClaim(reg.user).planState).toBe("free");
 
-    // Cannot freely rotate into Pro roles while on Free Trial
-    expect(() => switchSandboxRole(reg.user.id, "devops")).toThrow(/RoleLoop Pro/i);
+    // Unrestricted 14-role switching works cleanly across roles anytime
+    const switchedWs = switchSandboxRole(reg.user.id, "devops");
+    expect(switchedWs.progress.roleId).toBe("devops");
 
     // Expired trial blocks submissions cleanly and rejects second ₹0 trial claim
     reg.user.trialEndsAt = new Date(Date.now() - 3600_000).toISOString();

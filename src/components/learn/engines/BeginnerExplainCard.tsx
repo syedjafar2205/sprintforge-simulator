@@ -5,12 +5,14 @@ import { AlertTriangle, BookOpen, CheckCircle2, Compass, Layers, Lightbulb, Load
 import {
   buildLessonMultiExamples,
   buildZeroKnowledgeLessonPack,
+  isActualSqlContext,
 } from "../../../domain/deep-teaching";
 
 interface GlossaryRule {
   term: string;
   pattern: RegExp;
   meaning: string;
+  sqlOnly?: boolean;
 }
 
 const BEGINNER_GLOSSARY: GlossaryRule[] = [
@@ -23,31 +25,37 @@ const BEGINNER_GLOSSARY: GlossaryRule[] = [
     term: "SELECT & FROM (SQL)",
     pattern: /\bSELECT\s+[\w*,]+\s+FROM\b/i,
     meaning: "SELECT picks which columns you want to see; FROM picks which table holds the rows.",
+    sqlOnly: true,
   },
   {
     term: "WHERE Filter (SQL)",
     pattern: /\bWHERE\s+[\w.]+\s*(=|>|<|!=|IS\s+NULL|LIKE|BETWEEN|IN\b)/i,
     meaning: "WHERE keeps only rows that pass your rule and hides all other rows before sending results.",
+    sqlOnly: true,
   },
   {
     term: "GROUP BY & HAVING (SQL)",
     pattern: /\b(GROUP\s+BY|HAVING)\b/i,
     meaning: "GROUP BY bundles matching rows into buckets to count/sum them; HAVING filters those buckets afterward.",
+    sqlOnly: true,
   },
   {
     term: "SQL Table JOIN",
     pattern: /\b(INNER\s+JOIN|LEFT\s+JOIN|RIGHT\s+JOIN|FULL\s+JOIN|JOIN\s+\w+\s+ON)\b/i,
     meaning: "Matches two tables side by side (like Orders and Products) using a shared ID column.",
+    sqlOnly: true,
   },
   {
     term: "Index / B-Tree",
     pattern: /\b(b-?tree|seq scan|explain\s+analyze|create\s+index|composite\s+index)\b/i,
     meaning: "Like an A-Z index at the back of a book: jumps straight to a row in ~1ms instead of scanning every page.",
+    sqlOnly: true,
   },
   {
     term: "CTE / Window Function",
     pattern: /\b(ctes?|window\s+functions?|over\s*\(|partition\s+by)\b|\bWITH\s+[a-zA-Z_][a-zA-Z0-9_]*\s+AS\s*\(/i,
     meaning: "WITH creates a clean named helper table; OVER() ranks or totals rows without hiding individual rows.",
+    sqlOnly: true,
   },
   {
     term: "HTTP 400 / 422",
@@ -122,10 +130,14 @@ export function BeginnerExplainCard({
   searchSource,
   exampleOutput,
   lessonTitle,
+  trackId,
+  codeSnippet,
 }: {
   searchSource: string;
   exampleOutput?: string;
   lessonTitle?: string;
+  trackId?: string;
+  codeSnippet?: string;
 }) {
   const [aiReply, setAiReply] = useState<TutorReplyState | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
@@ -138,28 +150,34 @@ export function BeginnerExplainCard({
     setAiLoading(false);
     setActiveTryId("normal");
     setQuickAnswerIdx(null);
-  }, [lessonTitle, searchSource]);
+  }, [lessonTitle, searchSource, trackId]);
+
+  const isSql = useMemo(
+    () => isActualSqlContext(trackId, codeSnippet, `${lessonTitle ?? ""} ${searchSource}`),
+    [trackId, codeSnippet, lessonTitle, searchSource]
+  );
 
   const matchedTerms = useMemo(() => {
-    const combined = `${lessonTitle ?? ""} ${searchSource}`;
+    const combined = `${lessonTitle ?? ""} ${searchSource} ${codeSnippet ?? ""}`;
     const found: GlossaryRule[] = [];
     for (const item of BEGINNER_GLOSSARY) {
+      if (item.sqlOnly && !isSql) continue;
       if (item.pattern.test(combined)) {
         found.push(item);
         if (found.length >= 2) break;
       }
     }
     return found;
-  }, [lessonTitle, searchSource]);
+  }, [lessonTitle, searchSource, codeSnippet, isSql]);
 
   const deepExamples = useMemo(
-    () => buildLessonMultiExamples(searchSource, exampleOutput, lessonTitle),
-    [searchSource, exampleOutput, lessonTitle]
+    () => buildLessonMultiExamples(searchSource, exampleOutput, lessonTitle, trackId, codeSnippet),
+    [searchSource, exampleOutput, lessonTitle, trackId, codeSnippet]
   );
 
   const zeroPack = useMemo(
-    () => buildZeroKnowledgeLessonPack(searchSource, lessonTitle, exampleOutput),
-    [searchSource, lessonTitle, exampleOutput]
+    () => buildZeroKnowledgeLessonPack(searchSource, lessonTitle, exampleOutput, trackId, codeSnippet),
+    [searchSource, lessonTitle, exampleOutput, trackId, codeSnippet]
   );
   const activeTryCase =
     zeroPack.tryCases.find((c) => c.id === activeTryId) ?? zeroPack.tryCases[0]!;

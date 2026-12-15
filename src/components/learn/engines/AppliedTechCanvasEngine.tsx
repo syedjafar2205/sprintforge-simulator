@@ -961,6 +961,8 @@ export function AppliedTechCanvasEngine({
                 )}
 
                 <BeginnerExplainCard
+                  trackId={lesson.domainKind}
+                  codeSnippet={cur.code}
                   lessonTitle={lesson.title}
                   searchSource={`${cur.title} ${cur.explanation} ${cur.notice ?? ""}`}
                 />

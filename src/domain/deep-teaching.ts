@@ -19,7 +19,29 @@ export interface QuestionDeepGuide {
   workedExamples: WorkedExampleItem[];
 }
 
+export type TeachingTrackScope =
+  | "sql"
+  | "java"
+  | "python"
+  | "web"
+  | "js_react"
+  | "backend"
+  | "git"
+  | "sysdesign"
+  | "core_cs"
+  | "data_eng"
+  | "cloud"
+  | "devops"
+  | "cybersec"
+  | "qa_security"
+  | "ml"
+  | "llm"
+  | "aiops"
+  | "stories"
+  | "tools";
+
 interface PatternRule {
+  scope?: "sql" | "non_sql" | "any";
   test: (text: string) => boolean;
   expectedTime: string;
   expectedSpace: string;
@@ -32,13 +54,33 @@ interface PatternRule {
   mistakeWhy: string;
 }
 
+const SQL_STATEMENT_REGEX =
+  /\b(SELECT\s+[\w*.,\s()]+\s+FROM\b|CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)\b|INSERT\s+INTO\b|UPDATE\s+\w+\s+SET\b|DELETE\s+FROM\b|(?:LEFT|INNER|RIGHT|FULL)\s+JOIN\b|GROUP\s+BY\b|EXPLAIN\s+ANALYZE\b)/i;
+
+export function isActualSqlContext(
+  trackId?: string,
+  codeSnippet?: string,
+  fullContext?: string
+): boolean {
+  if (trackId === "sql") return true;
+  if (trackId) {
+    if (trackId === "data_eng" || trackId === "backend") {
+      return Boolean(codeSnippet && SQL_STATEMENT_REGEX.test(codeSnippet));
+    }
+    return false;
+  }
+  const source = codeSnippet ?? fullContext ?? "";
+  return SQL_STATEMENT_REGEX.test(source);
+}
+
 function cleanText(text: string): string {
   return text.replace(/`/g, "").trim();
 }
 
 const SPECIFIC_TOPIC_RULES: PatternRule[] = [
-  // --- SQL Sub-Topics (ordered most-specific -> basic SELECT) ---
+  // --- SQL Sub-Topics (strictly SQL-domain only; never matched on Java/Python/Git/DevOps/etc.) ---
   {
+    scope: "sql",
     test: (t) => /\b(b-?tree|explain\s+analyze|seq scan|create\s+index|composite\s+index)\b/.test(t),
     expectedTime: "~1 ms (Index Scan)",
     expectedSpace: "Small Index Tree",
@@ -52,6 +94,7 @@ const SPECIFIC_TOPIC_RULES: PatternRule[] = [
     mistakeWhy: "Always put the column you filter by first in a multi-column index, or create a separate index on age.",
   },
   {
+    scope: "sql",
     test: (t) => /\b(with\s+\w+\s+as|cte|window\s+function|over\s*\(|partition\s+by|row_number|dense_rank|rank\s*\()\b/.test(t),
     expectedTime: "1 Sorted Pass",
     expectedSpace: "Partition Window",
@@ -65,6 +108,7 @@ const SPECIFIC_TOPIC_RULES: PatternRule[] = [
     mistakeWhy: "GROUP BY collapses rows into one summary row; OVER() keeps every detail row intact.",
   },
   {
+    scope: "sql",
     test: (t) => /\b(begin|commit|rollback|transaction|for update|isolation|deadlock|optimistic lock)\b/.test(t),
     expectedTime: "Atomic Lock",
     expectedSpace: "Row Lock Only",
@@ -78,6 +122,7 @@ const SPECIFIC_TOPIC_RULES: PatternRule[] = [
     mistakeWhy: "Combine the check directly inside the UPDATE WHERE condition or lock the row inside a transaction.",
   },
   {
+    scope: "sql",
     test: (t) => /\b(group\s+by|having)\b/.test(t),
     expectedTime: "1 Group Pass",
     expectedSpace: "1 Bucket Per Group",
@@ -91,6 +136,7 @@ const SPECIFIC_TOPIC_RULES: PatternRule[] = [
     mistakeWhy: "WHERE filters single rows BEFORE counting; HAVING filters counted groups AFTER GROUP BY.",
   },
   {
+    scope: "sql",
     test: (t) => /\b(left\s+join|inner\s+join|right\s+join|full\s+join|join\s+\w+\s+on)\b/.test(t),
     expectedTime: "Indexed Key Join",
     expectedSpace: "Matched Rows",
@@ -104,6 +150,7 @@ const SPECIFIC_TOPIC_RULES: PatternRule[] = [
     mistakeWhy: "INNER JOIN drops items with zero matches. Use LEFT JOIN + IS NULL to find unmatched items.",
   },
   {
+    scope: "sql",
     test: (t) => /\b(order\s+by|limit|offset|distinct)\b/.test(t),
     expectedTime: "O(n log n) / Top-K",
     expectedSpace: "Result Window",
@@ -117,6 +164,7 @@ const SPECIFIC_TOPIC_RULES: PatternRule[] = [
     mistakeWhy: "In SQL, NULL means unknown/empty, so = NULL never matches; always write IS NULL or IS NOT NULL.",
   },
   {
+    scope: "sql",
     test: (t) => /\b(where|between|is\s+null|like\s+'|and\s+|or\s+)\b/.test(t) && /\b(select|from)\b/.test(t),
     expectedTime: "Single Filter Scan",
     expectedSpace: "Matching Rows Only",
@@ -130,6 +178,7 @@ const SPECIFIC_TOPIC_RULES: PatternRule[] = [
     mistakeWhy: "Text values in SQL must use single quotes ('CSE'); numbers like 80 do not use quotes.",
   },
   {
+    scope: "sql",
     test: (t) => /\b(select\s+[\w*,\s]+\s+from|create\s+table|insert\s+into|update\s+\w+\s+set|sql)\b/.test(t),
     expectedTime: "Single Table Read",
     expectedSpace: "Selected Columns Only",
@@ -344,20 +393,231 @@ const DEFAULT_RULE: PatternRule = {
   mistakeWhy: "Always check if the input is empty before accessing the first element.",
 };
 
-function selectTopicRule(text: string, isSqlHint = false): PatternRule {
+const TRACK_FALLBACK_RULES: Partial<Record<string, PatternRule>> = {
+  java: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "O(1) – O(n)",
+    expectedSpace: "Stack + Heap",
+    analogy:
+      "Think of Java variables like labeled storage lockers with strict size tags: an `int` locker holds whole numbers (`int projectsDone = 3`), and a `String` locker holds text (`String student = \"Aarav\"`), so the compiler catches wrong types before your program even runs.",
+    brute: "Repeating manual checks or untyped work makes code harder to read and easier to break.",
+    optimal: "Use clear Java types, methods, and small clean loops so every step is predictable and bug-free.",
+    mistakeLabel: "Common Mistake (Using == Instead of .equals() for Strings)",
+    mistakeInput: 'name == "Aarav"',
+    mistakeOutput: 'name.equals("Aarav")',
+    mistakeWhy: "In Java, == compares object memory addresses for Strings; always use .equals() to compare text values.",
+  },
+  python: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "O(1) – O(n)",
+    expectedSpace: "O(1) – O(n)",
+    analogy:
+      "Think of Python code like writing a clean recipe step by step: indentation groups the steps that belong together, and variables hold values (`score = 92`, `items = [1, 2, 3]`) without boilerplate.",
+    brute: "Nested loops or mutating lists while iterating can cause slow runs or skipped elements.",
+    optimal: "Use clear functions, lists/dicts, and guard empty inputs first so Python code stays concise and fast.",
+    mistakeLabel: "Common Mistake (Mutable Default Argument in Python)",
+    mistakeInput: "def add_item(x, items=[]):",
+    mistakeOutput: "def add_item(x, items=None): items = [] if items is None else items",
+    mistakeWhy: "A default list `[]` is shared across every call; initialize it inside the function using `None`.",
+  },
+  git: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Instant Local Snapshot",
+    expectedSpace: "Delta Objects",
+    analogy:
+      "Think of Git branches like parallel draft notebooks: you make experimental edits on a feature branch without touching the clean `main` notebook until tests pass and your team reviews it.",
+    brute: "Pushing untested changes straight to `main` breaks builds for the entire team.",
+    optimal: "Branch off `main`, commit small focused changes, and merge through a reviewed Pull Request.",
+    mistakeLabel: "Common Mistake (Committing Directly to main Without Pulling)",
+    mistakeInput: "git commit on stale main",
+    mistakeOutput: "git checkout -b feat/my-change -> commit -> Pull Request",
+    mistakeWhy: "Working on a short-lived feature branch keeps `main` always deployable and avoids messy conflicts.",
+  },
+  devops: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Automated CI/CD",
+    expectedSpace: "Immutable Container",
+    analogy:
+      "Think of Docker and CI/CD like shipping sealed food containers with an automated quality inspector: the exact same tested container runs on your laptop, staging, and production servers.",
+    brute: "SSH-ing into a live server to edit files by hand causes 'works on my machine' outages.",
+    optimal: "Build immutable artifacts in CI, run automated tests, and roll out with health checks and fast rollback.",
+    mistakeLabel: "Common Mistake (Deploying Without Health Checks or Rollback)",
+    mistakeInput: "Replace all live instances at once",
+    mistakeOutput: "Rolling/canary deploy + /health readiness probe",
+    mistakeWhy: "Readiness probes stop traffic from hitting a broken release before users see 5xx errors.",
+  },
+  cloud: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Low-Latency Edge / Region",
+    expectedSpace: "Auto-Scaled",
+    analogy:
+      "Think of cloud infrastructure like electricity from a power grid: instead of buying a giant generator for peak festival night, you spin up compute, storage, and load balancers on demand and scale down when quiet.",
+    brute: "Putting everything on one single server creates a single point of failure.",
+    optimal: "Separate stateless app servers, managed storage, and health-checked load balancers across zones.",
+    mistakeLabel: "Common Mistake (Leaving Public Access Open on Storage or DB)",
+    mistakeInput: "0.0.0.0/0 open directly to database port",
+    mistakeOutput: "Private subnet + least-privilege IAM role",
+    mistakeWhy: "Only public load balancers should face the internet; databases stay inside private networks.",
+  },
+  cybersec: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Zero-Trust Verification",
+    expectedSpace: "Minimal Attack Surface",
+    analogy:
+      "Think of application security like airport checkpoints: never trust a boarding pass just because someone walked through the front door — verify identity, check permissions for every action, and sanitize every input.",
+    brute: "Relying only on hiding buttons in the frontend leaves backend APIs wide open.",
+    optimal: "Enforce authentication, ownership checks, parameterized inputs, and least privilege on the server.",
+    mistakeLabel: "Common Mistake (Trusting Client-Sent User IDs or Roles)",
+    mistakeInput: "Accepting userId or isAdmin directly from request body",
+    mistakeOutput: "Always derive identity from the signed server session/token",
+    mistakeWhy: "Attackers can edit any browser request body; only server-verified sessions are trustworthy.",
+  },
+  llm: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Token Stream",
+    expectedSpace: "Context Window",
+    analogy:
+      "Think of an AI / LLM pipeline like an open-book exam: giving the model clean, retrieved reference facts and clear output rules produces accurate answers instead of guesses.",
+    brute: "Stuffing huge unverified text into one vague prompt increases hallucinations and token cost.",
+    optimal: "Retrieve focused context, enforce structured output schemas, and verify tool calls with guardrails.",
+    mistakeLabel: "Common Mistake (Trusting Model Output Without Validation)",
+    mistakeInput: "Executing raw LLM output directly as code or action",
+    mistakeOutput: "Validate schema, permissions, and citations before acting",
+    mistakeWhy: "LLMs predict likely text; deterministic guardrails keep production apps safe and reliable.",
+  },
+  ml: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Train Offline · Infer Fast",
+    expectedSpace: "Model Weights",
+    analogy:
+      "Think of Machine Learning like studying practice exams: the model learns patterns from labeled training examples, then you test it on unseen validation data to make sure it actually generalizes.",
+    brute: "Evaluating accuracy on the same data used for training hides overfitting.",
+    optimal: "Always split train/validation/test sets cleanly and measure generalization on unseen data.",
+    mistakeLabel: "Common Mistake (Data Leakage Between Train and Test Sets)",
+    mistakeInput: "Fitting scalers or encoders on the full dataset before splitting",
+    mistakeOutput: "Split train/test FIRST, then fit preprocessing on train only",
+    mistakeWhy: "Leaking test statistics inflates offline metrics and fails badly in real production.",
+  },
+  web: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "60 FPS Render",
+    expectedSpace: "Responsive DOM",
+    analogy:
+      "Think of a web page like a house: HTML is the walls and doors (structure), CSS is the paint and layout (style), and semantic tags help both browsers and screen readers navigate cleanly.",
+    brute: "Hardcoding fixed pixel widths breaks layouts on 360px mobile screens.",
+    optimal: "Use semantic HTML, Flexbox/Grid, and responsive sizing so layouts adapt cleanly to every viewport.",
+    mistakeLabel: "Common Mistake (Forgetting Mobile Overflow & Accessibility)",
+    mistakeInput: "Fixed width: 900px container on mobile",
+    mistakeOutput: "Use max-width: 100%, flex-wrap, and accessible labels",
+    mistakeWhy: "Fluid containers prevent horizontal scrollbars and keep buttons easy to tap on phones.",
+  },
+  js_react: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Reactive Render",
+    expectedSpace: "Component State",
+    analogy:
+      "Think of React state like a scoreboard: whenever the score updates via `setState`, React automatically redraws only the changed numbers on screen without reloading the whole page.",
+    brute: "Mutating state arrays/objects directly stops React from detecting updates.",
+    optimal: "Update state immutably (`setItems([...items, next])`) and keep derived values computed cleanly.",
+    mistakeLabel: "Common Mistake (Mutating State In-Place)",
+    mistakeInput: "items.push(newItem); setItems(items);",
+    mistakeOutput: "setItems((prev) => [...prev, newItem]);",
+    mistakeWhy: "React compares object references; creating a new array/object triggers a reliable re-render.",
+  },
+  backend: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Low-Latency API",
+    expectedSpace: "Stateless Handler",
+    analogy:
+      "Think of a backend API route like a bank teller: it checks your request form first (validation), verifies your ID (auth), performs the action safely, and returns a clear status code (200/201/400).",
+    brute: "Passing raw request inputs straight into business logic causes crashes and bad state.",
+    optimal: "Validate inputs at the boundary, return clean HTTP status codes, and handle errors predictably.",
+    mistakeLabel: "Common Mistake (Returning 200 OK on Errors or Missing Validation)",
+    mistakeInput: "Crash with 500 when quantity <= 0",
+    mistakeOutput: "Return HTTP 400 Bad Request with clear JSON error",
+    mistakeWhy: "Explicit 4xx validation responses let clients recover cleanly without corrupting server state.",
+  },
+  sysdesign: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "High Throughput",
+    expectedSpace: "Horizontally Scaled",
+    analogy:
+      "Think of system design like running a busy highway toll plaza: adding caches, queues, and multiple lanes (load balancers) keeps traffic moving smoothly even when 10x more cars arrive at once.",
+    brute: "Routing all heavy traffic synchronously through one database bottlenecks fast.",
+    optimal: "Combine caching for hot reads, async queues for slow work, and horizontal scaling for stateless services.",
+    mistakeLabel: "Common Mistake (Ignoring Bottlenecks & Failure Modes)",
+    mistakeInput: "Designing only for 10 users on one box",
+    mistakeOutput: "Identify read/write ratio, cache layer, timeouts & retries",
+    mistakeWhy: "Real distributed systems always plan for latency spikes, retries, and partial node failures.",
+  },
+  core_cs: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "OS / Network / OOP Core",
+    expectedSpace: "Process & Memory",
+    analogy:
+      "Think of Core CS like understanding how a car engine works: knowing how the OS schedules threads, how memory is allocated, and how packets travel over TCP/HTTP lets you debug real production bugs fast.",
+    brute: "Treating memory, threads, and networks as black boxes makes slowdowns mysterious.",
+    optimal: "Connect every high-level feature back to processes, memory layout, locks, and network round-trips.",
+    mistakeLabel: "Common Mistake (Confusing Concurrency, Locks & Deadlocks)",
+    mistakeInput: "Two threads locking resources in opposite order",
+    mistakeOutput: "Always acquire locks in a consistent order or use lock-free designs",
+    mistakeWhy: "Consistent lock ordering eliminates circular waits and prevents production deadlocks.",
+  },
+  qa_security: {
+    scope: "non_sql",
+    test: () => true,
+    expectedTime: "Automated Regression",
+    expectedSpace: "Isolated Test Suite",
+    analogy:
+      "Think of QA & Security testing like a pre-flight checklist: before any release ships, automated tests verify both the happy path and tricky edge cases (empty inputs, 0, double clicks, unauthorized access).",
+    brute: "Clicking around manually once misses regressions every time code changes.",
+    optimal: "Write repeatable unit + integration tests covering normal, boundary, and negative security paths.",
+    mistakeLabel: "Common Mistake (Testing Only the Happy Path)",
+    mistakeInput: "Only testing valid input like qty = 1",
+    mistakeOutput: "Also test qty = 0, qty = -5, missing auth, and duplicate submits",
+    mistakeWhy: "Most real customer bugs happen on boundary and invalid inputs, not on the happy path.",
+  },
+};
+
+function selectTopicRule(
+  text: string,
+  isSqlHint = false,
+  trackId?: string
+): PatternRule {
   const lower = text.toLowerCase();
   for (const rule of SPECIFIC_TOPIC_RULES) {
+    if (rule.scope === "sql" && !isSqlHint) continue;
+    if (rule.scope === "non_sql" && isSqlHint) continue;
     if (rule.test(lower)) return rule;
   }
   if (isSqlHint) {
     return SPECIFIC_TOPIC_RULES[7]!; // basic SELECT / FROM rule
+  }
+  if (trackId && TRACK_FALLBACK_RULES[trackId]) {
+    return TRACK_FALLBACK_RULES[trackId]!;
+  }
+  if (trackId === "aiops" || trackId === "stories") {
+    return TRACK_FALLBACK_RULES.llm!;
   }
   return DEFAULT_RULE;
 }
 
 export function buildQuestionDeepGuide(q: InterviewBankQuestion): QuestionDeepGuide {
   const hay = `${q.title} ${q.companyPattern} ${q.prompt} ${q.starterCode}`;
-  const rule = selectTopicRule(hay, q.lang === "sql");
+  const rule = selectTopicRule(hay, q.lang === "sql", q.lang);
 
   const constraints =
     q.lang === "sql"
@@ -451,34 +711,66 @@ export interface LessonExampleItem {
   detail: string;
 }
 
-function buildTopicChecklist(fullContext: string, isSqlHint: boolean): string[] {
+function buildTopicChecklist(
+  fullContext: string,
+  isSqlHint: boolean,
+  trackId?: string
+): string[] {
   const t = fullContext.toLowerCase();
-  if (/\b(group\s+by|having)\b/.test(t)) {
-    return [
-      "SQL runs in this order: FROM -> WHERE (filters rows) -> GROUP BY (buckets) -> HAVING (filters groups) -> SELECT -> ORDER BY.",
-      "Every non-aggregated column in SELECT should be listed inside GROUP BY.",
-      "Never write COUNT(*) or SUM(...) inside WHERE — put group conditions in HAVING.",
-    ];
-  }
-  if (/\b(left\s+join|inner\s+join|right\s+join|join\s+\w+\s+on)\b/.test(t)) {
-    return [
-      "INNER JOIN keeps only matching pairs; LEFT JOIN keeps every left-side row and fills missing right columns with NULL.",
-      "To find rows with zero matches (e.g., products never ordered), filter WHERE right_table.id IS NULL after LEFT JOIN.",
-      "Always qualify duplicate column names with table aliases (e.g. s.id, m.student_id) so SQL never errors on ambiguous columns.",
-    ];
-  }
-  if (/\b(b-?tree|create\s+index|composite\s+index|explain\s+analyze|seq scan)\b/.test(t)) {
-    return [
-      "Leftmost Prefix Rule: INDEX(user_id, status) speeds up WHERE user_id = 1 AND status = 'paid', NOT status = 'paid' alone.",
-      "Put equality columns (=) first in a composite index before range columns (>, <, BETWEEN).",
-      "Indexes make reads very fast (O(log n)) while adding a tiny overhead to INSERT/UPDATE writes — index columns used in WHERE and JOIN.",
-    ];
-  }
-  if (/\b(select|from|where|order\s+by|limit|insert|update|sql)\b/.test(t) || isSqlHint) {
+  if (isSqlHint) {
+    if (/\b(group\s+by|having)\b/.test(t)) {
+      return [
+        "SQL runs in this order: FROM -> WHERE (filters rows) -> GROUP BY (buckets) -> HAVING (filters groups) -> SELECT -> ORDER BY.",
+        "Every non-aggregated column in SELECT should be listed inside GROUP BY.",
+        "Never write COUNT(*) or SUM(...) inside WHERE — put group conditions in HAVING.",
+      ];
+    }
+    if (/\b(left\s+join|inner\s+join|right\s+join|join\s+\w+\s+on)\b/.test(t)) {
+      return [
+        "INNER JOIN keeps only matching pairs; LEFT JOIN keeps every left-side row and fills missing right columns with NULL.",
+        "To find rows with zero matches (e.g., products never ordered), filter WHERE right_table.id IS NULL after LEFT JOIN.",
+        "Always qualify duplicate column names with table aliases (e.g. s.id, m.student_id) so SQL never errors on ambiguous columns.",
+      ];
+    }
+    if (/\b(b-?tree|create\s+index|composite\s+index|explain\s+analyze|seq scan)\b/.test(t)) {
+      return [
+        "Leftmost Prefix Rule: INDEX(user_id, status) speeds up WHERE user_id = 1 AND status = 'paid', NOT status = 'paid' alone.",
+        "Put equality columns (=) first in a composite index before range columns (>, <, BETWEEN).",
+        "Indexes make reads very fast (O(log n)) while adding a tiny overhead to INSERT/UPDATE writes — index columns used in WHERE and JOIN.",
+      ];
+    }
     return [
       "Text values always need single quotes ('CSE'); numbers like 85 or 100 do not use quotes.",
       "Missing or empty values are NULL: always check with IS NULL or IS NOT NULL (never write = NULL).",
       "Select exact needed columns instead of SELECT *, and add LIMIT when displaying top rows or tables.",
+    ];
+  }
+  if (trackId === "git") {
+    return [
+      "Always create a dedicated feature branch (`git checkout -b feat/...`) instead of committing directly to `main`.",
+      "Run `git status` and `git diff` before committing so secrets or debug files are never committed.",
+      "Keep commits small and focused so code reviews and rollbacks stay clean.",
+    ];
+  }
+  if (trackId === "devops" || trackId === "cloud") {
+    return [
+      "Never hardcode API keys or passwords inside Dockerfiles or config files — inject them via environment secrets.",
+      "Add health/readiness checks so load balancers only route live traffic to healthy instances.",
+      "Automate build, test, and rollback steps in CI/CD so releases are repeatable.",
+    ];
+  }
+  if (trackId === "cybersec") {
+    return [
+      "Always authenticate and authorize on the server — never trust client-side checks or user-supplied role flags.",
+      "Use parameterized queries and output escaping to prevent injection and XSS attacks.",
+      "Apply least privilege so every service and token only has the minimum permissions it needs.",
+    ];
+  }
+  if (trackId === "llm" || trackId === "ml" || trackId === "aiops" || trackId === "stories") {
+    return [
+      "Ground AI responses with verified context/data and validate structured outputs before executing actions.",
+      "Always test edge cases: ambiguous prompts, empty retrieval results, and token/latency budgets.",
+      "Track quality metrics on unseen evaluation cases so improvements are measurable, not guesses.",
     ];
   }
   if (/\b(binary search|rotated|peak)\b/.test(t)) {
@@ -530,12 +822,14 @@ function buildTopicChecklist(fullContext: string, isSqlHint: boolean): string[] 
 export function buildLessonMultiExamples(
   searchSource: string,
   primaryOutput?: string,
-  lessonTitle?: string
+  lessonTitle?: string,
+  trackId?: string,
+  codeSnippet?: string
 ): { analogy: string; examples: LessonExampleItem[]; mistake: string; checklist: string[] } {
   const fullContext = cleanText(`${lessonTitle ?? ""} ${searchSource}`);
-  const isSqlHint = /\b(select\s+|from\s+|sql|table|rows|query)\b/i.test(fullContext);
-  const chosen = selectTopicRule(fullContext, isSqlHint);
-  const checklist = buildTopicChecklist(fullContext, isSqlHint);
+  const isSqlHint = isActualSqlContext(trackId, codeSnippet, fullContext);
+  const chosen = selectTopicRule(fullContext, isSqlHint, trackId);
+  const checklist = buildTopicChecklist(fullContext, isSqlHint, trackId);
 
   const examples: LessonExampleItem[] = [];
   if (primaryOutput) {
@@ -637,24 +931,33 @@ export interface ZeroKnowledgeLessonPack {
   quickCheck: LessonQuickCheck;
 }
 
-const SYMBOL_GUIDE_RULES: Array<{ test: RegExp; token: string; meaning: string }> = [
-  { test: /\bSELECT\b/i, token: "SELECT", meaning: "Picks which columns you want to display in the result." },
-  { test: /\*/i, token: "* (Star)", meaning: "Means 'ALL columns' instead of listing each column name." },
-  { test: /\bFROM\b/i, token: "FROM", meaning: "Names the table/sheet where your data lives." },
-  { test: /\bWHERE\b/i, token: "WHERE", meaning: "Filter rule: keeps only rows matching your condition." },
-  { test: /\bJOIN\b/i, token: "JOIN", meaning: "Connects rows from two tables using a matching ID." },
-  { test: /\bGROUP\s+BY\b/i, token: "GROUP BY", meaning: "Groups identical rows into buckets before counting/summing." },
-  { test: /\bHAVING\b/i, token: "HAVING", meaning: "Filters those grouped buckets after counting/summing." },
-  { test: /\bIS\s+NULL\b/i, token: "IS NULL", meaning: "Checks for empty/missing cells (never use = NULL)." },
-  { test: /;/, token: "; (Semicolon)", meaning: "Marks the end of one statement cleanly." },
-  { test: /=>|->/, token: "-> / =>", meaning: "Shows flow: takes input on the left and produces output on the right." },
-  { test: /\{\}|\{\s*[^}]+\}/, token: "{ }", meaning: "Wraps a block of steps or a key-value map/dictionary." },
-  { test: /\[\s*[^\]]*\]/, token: "[ ]", meaning: "Represents a list/array of items or looks up an index position." },
-  { test: /\([^)]*\)/, token: "( )", meaning: "Holds inputs passed into a function, rule, or query helper." },
-  { test: /==|===/, token: "== / ===", meaning: "Compares two values to ask 'are they equal?' (returns true/false)." },
-  { test: /(^|[^=!<>])=([^=]|$)/, token: "=", meaning: "Stores the right-hand value into the left-hand name (or checks equality in SQL)." },
-  { test: /\bfor\s*\(|\bfor\s+\w+\s+in\b/i, token: "for loop", meaning: "Repeats the steps inside once for every single item." },
-  { test: /\bif\s*\(|\bif\s+[^:]+:/i, token: "if", meaning: "Makes a yes/no decision: only runs the block if the rule is true." },
+const SYMBOL_GUIDE_RULES: Array<{
+  scope: "sql" | "code" | "any";
+  test: RegExp;
+  token: string;
+  meaning: string;
+}> = [
+  { scope: "sql", test: /\bSELECT\b/i, token: "SELECT", meaning: "Picks which columns you want to display in the result." },
+  { scope: "sql", test: /\bSELECT\s+\*/i, token: "* (Star)", meaning: "Means 'ALL columns' instead of listing each column name." },
+  { scope: "sql", test: /\bFROM\b/i, token: "FROM", meaning: "Names the table/sheet where your data lives." },
+  { scope: "sql", test: /\bWHERE\b/i, token: "WHERE", meaning: "Filter rule: keeps only rows matching your condition." },
+  { scope: "sql", test: /\bJOIN\b/i, token: "JOIN", meaning: "Connects rows from two tables using a matching ID." },
+  { scope: "sql", test: /\bGROUP\s+BY\b/i, token: "GROUP BY", meaning: "Groups identical rows into buckets before counting/summing." },
+  { scope: "sql", test: /\bHAVING\b/i, token: "HAVING", meaning: "Filters those grouped buckets after counting/summing." },
+  { scope: "sql", test: /\bIS\s+NULL\b/i, token: "IS NULL", meaning: "Checks for empty/missing cells (never use = NULL)." },
+  { scope: "code", test: /\b(String|int|boolean|double|const|let)\s+[a-zA-Z_]/, token: "Type / Variable", meaning: "Declares a named box to hold a value (text, number, or true/false)." },
+  { scope: "code", test: /\b(System\.out\.print|print\(|console\.log)\b/, token: "print / log", meaning: "Displays the value or message in the console output." },
+  { scope: "code", test: /\b(def|function|class)\s+[a-zA-Z_]/, token: "def / class", meaning: "Defines a reusable function or blueprint you can call anytime." },
+  { scope: "code", test: /\breturn\b/, token: "return", meaning: "Sends the finished result back to whoever called this function." },
+  { scope: "any", test: /;/, token: "; (Semicolon)", meaning: "Marks the end of one statement cleanly." },
+  { scope: "code", test: /=>|->/, token: "-> / =>", meaning: "Shows flow: takes input on the left and produces output on the right." },
+  { scope: "code", test: /\{\}|\{\s*[^}]+\}/, token: "{ }", meaning: "Wraps a block of steps or a key-value map/dictionary." },
+  { scope: "code", test: /\[\s*[^\]]*\]/, token: "[ ]", meaning: "Represents a list/array of items or looks up an index position." },
+  { scope: "any", test: /\([^)]*\)/, token: "( )", meaning: "Holds inputs passed into a function, rule, or helper." },
+  { scope: "code", test: /==|===/, token: "== / ===", meaning: "Compares two values to ask 'are they equal?' (returns true/false)." },
+  { scope: "code", test: /(^|[^=!<>])=([^=]|$)/, token: "=", meaning: "Stores the right-hand value into the left-hand variable name." },
+  { scope: "code", test: /\bfor\s*\(|\bfor\s+\w+\s+in\b/i, token: "for loop", meaning: "Repeats the steps inside once for every single item." },
+  { scope: "code", test: /\bif\s*\(|\bif\s+[^:]+:/i, token: "if", meaning: "Makes a yes/no decision: only runs the block if the rule is true." },
 ];
 
 /**
@@ -664,15 +967,21 @@ const SYMBOL_GUIDE_RULES: Array<{ test: RegExp; token: string; meaning: string }
 export function buildZeroKnowledgeLessonPack(
   searchSource: string,
   lessonTitle?: string,
-  primaryOutput?: string
+  primaryOutput?: string,
+  trackId?: string,
+  codeSnippet?: string
 ): ZeroKnowledgeLessonPack {
   const fullContext = cleanText(`${lessonTitle ?? ""} ${searchSource}`);
-  const isSqlHint = /\b(select\s+|from\s+|sql|table|rows|query)\b/i.test(fullContext);
-  const chosen = selectTopicRule(fullContext, isSqlHint);
+  const isSqlHint = isActualSqlContext(trackId, codeSnippet, fullContext);
+  const chosen = selectTopicRule(fullContext, isSqlHint, trackId);
 
+  // Scan actual code snippet when available so plain English prose never triggers code/SQL symbols
+  const symbolSource = codeSnippet !== undefined ? codeSnippet : fullContext;
   const symbols: SymbolExplanation[] = [];
   for (const rule of SYMBOL_GUIDE_RULES) {
-    if (rule.test.test(fullContext)) {
+    if (rule.scope === "sql" && !isSqlHint) continue;
+    if (rule.scope === "code" && isSqlHint) continue;
+    if (rule.test.test(symbolSource)) {
       symbols.push({ token: rule.token, meaning: rule.meaning });
       if (symbols.length >= 4) break;
     }
@@ -742,35 +1051,67 @@ export function buildZeroKnowledgeLessonPack(
     explanation: "Checking edge cases (empty / 0 / invalid input) first prevents unexpected crashes and wrong answers.",
   };
 
-  if (/\b(group\s+by|having)\b/i.test(fullContext)) {
+  if (isSqlHint) {
+    if (/\b(group\s+by|having)\b/i.test(fullContext)) {
+      quickCheck = {
+        question: "You want only customers with total orders > 2. Which clause filters COUNT(*) > 2?",
+        options: [
+          "HAVING COUNT(*) > 2 (after GROUP BY)",
+          "WHERE COUNT(*) > 2 (before GROUP BY)",
+        ],
+        correctIdx: 0,
+        explanation: "WHERE filters individual rows first; HAVING filters bucket counts after GROUP BY.",
+      };
+    } else if (/\b(left\s+join|inner\s+join|join)\b/i.test(fullContext)) {
+      quickCheck = {
+        question: "You want EVERY student row shown, even if they have 0 exam records. Which JOIN keeps them?",
+        options: [
+          "LEFT JOIN (keeps unmatched left rows with NULL)",
+          "INNER JOIN (drops rows without matches)",
+        ],
+        correctIdx: 0,
+        explanation: "LEFT JOIN always preserves all rows from the left table, filling missing right cells with NULL.",
+      };
+    } else {
+      quickCheck = {
+        question: "In SQL, how do you safely find rows where the phone column is empty?",
+        options: [
+          "WHERE phone IS NULL",
+          "WHERE phone = NULL",
+        ],
+        correctIdx: 0,
+        explanation: "NULL means unknown/missing, so = NULL never returns true — always write IS NULL.",
+      };
+    }
+  } else if (trackId === "git") {
     quickCheck = {
-      question: "You want only customers with total orders > 2. Which clause filters COUNT(*) > 2?",
+      question: "Where should you build and test a new feature before merging into main?",
       options: [
-        "HAVING COUNT(*) > 2 (after GROUP BY)",
-        "WHERE COUNT(*) > 2 (before GROUP BY)",
+        "On a dedicated feature branch reviewed via Pull Request",
+        "Directly on main without testing",
       ],
       correctIdx: 0,
-      explanation: "WHERE filters individual rows first; HAVING filters bucket counts after GROUP BY.",
+      explanation: "Feature branches isolate changes so `main` stays clean and deployable.",
     };
-  } else if (/\b(left\s+join|inner\s+join|join)\b/i.test(fullContext)) {
+  } else if (trackId === "cybersec") {
     quickCheck = {
-      question: "You want EVERY student row shown, even if they have 0 exam records. Which JOIN keeps them?",
+      question: "Where must authentication and permission checks always be enforced?",
       options: [
-        "LEFT JOIN (keeps unmatched left rows with NULL)",
-        "INNER JOIN (drops rows without matches)",
+        "On the backend server using the verified session/token",
+        "Only by hiding buttons in the frontend UI",
       ],
       correctIdx: 0,
-      explanation: "LEFT JOIN always preserves all rows from the left table, filling missing right cells with NULL.",
+      explanation: "Anyone can bypass UI buttons with curl/DevTools — server-side authorization is mandatory.",
     };
-  } else if (/\b(where|is\s+null)\b/i.test(fullContext) || isSqlHint) {
+  } else if (trackId === "llm" || trackId === "ml" || trackId === "aiops" || trackId === "stories") {
     quickCheck = {
-      question: "In SQL, how do you safely find rows where the phone column is empty?",
+      question: "How do you reduce AI hallucinations in production apps?",
       options: [
-        "WHERE phone IS NULL",
-        "WHERE phone = NULL",
+        "Provide grounded context (RAG) and validate structured outputs",
+        "Ask the model to guess without any reference data",
       ],
       correctIdx: 0,
-      explanation: "NULL means unknown/missing, so = NULL never returns true — always write IS NULL.",
+      explanation: "Grounded retrieval plus schema/guardrail validation keeps AI answers accurate and safe.",
     };
   } else if (/\b(hashmap|hash map|dictionary|dict|two sum)\b/i.test(fullContext)) {
     quickCheck = {

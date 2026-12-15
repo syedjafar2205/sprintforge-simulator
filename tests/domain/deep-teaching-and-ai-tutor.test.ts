@@ -12,7 +12,12 @@ import {
   buildLessonMultiExamples,
   buildQuestionDeepGuide,
   buildWorkTaskGuide,
+  buildZeroKnowledgeLessonPack,
 } from "../../src/domain/deep-teaching";
+import {
+  loadVisualTrack,
+  VISUAL_TRACK_CATALOG,
+} from "../../src/domain/visual-syllabus/catalog";
 import { INTERVIEW_BANK_ALL } from "../../src/domain/interview-bank-60";
 import { signSessionToken } from "../../src/domain/security";
 import { callConfiguredLlm, clearLlmCache, getLlmCacheStats } from "../../src/lib/llm-client";
@@ -275,5 +280,105 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
     }
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(performance.now() - t0).toBeLessThan(2000);
+  });
+
+  it("prevents SQL analogies, checklists, and symbols from leaking into any non-SQL visual track across all 16 tracks and Coding Arena", async () => {
+    const NON_SQL_TRACKS = new Set([
+      "java",
+      "python",
+      "web",
+      "js_react",
+      "backend",
+      "git",
+      "sysdesign",
+      "core_cs",
+      "cloud",
+      "devops",
+      "cybersec",
+      "qa_security",
+      "ml",
+      "llm",
+    ]);
+    const LEAK_PATTERNS = [
+      /FROM picks the notebook/i,
+      /WHERE phone = NULL/i,
+      /WHERE branch = 'CSE'/i,
+      /\* \(Star\)/i,
+      /ALL columns/i,
+      /In SQL, how do you safely find rows/i,
+    ];
+
+    let auditedLessons = 0;
+    for (const meta of VISUAL_TRACK_CATALOG) {
+      const track = await loadVisualTrack(meta.id);
+      for (const mod of track.modules) {
+        for (const lesson of mod.lessons) {
+          auditedLessons += 1;
+          const step = lesson.steps[0];
+          if (!step) continue;
+          const codeSnippet =
+            "sql" in step
+              ? step.sql
+              : "code" in step && typeof step.code === "string"
+                ? step.code
+                : "javaCode" in step && typeof step.javaCode === "string"
+                  ? step.javaCode
+                  : undefined;
+          const searchSource = `${step.title} ${step.explanation}`;
+          const multi = buildLessonMultiExamples(
+            searchSource,
+            undefined,
+            lesson.title,
+            meta.id,
+            codeSnippet
+          );
+          const zero = buildZeroKnowledgeLessonPack(
+            searchSource,
+            lesson.title,
+            undefined,
+            meta.id,
+            codeSnippet
+          );
+
+          if (NON_SQL_TRACKS.has(meta.id)) {
+            const hasExplicitSqlCode =
+              meta.id === "backend" &&
+              Boolean(
+                codeSnippet &&
+                  /\b(SELECT\s+[\w*.,\s()]+\s+FROM\b|CREATE\s+TABLE\b|INSERT\s+INTO\b|UPDATE\s+\w+\s+SET\b)/i.test(
+                    codeSnippet
+                  )
+              );
+            if (!hasExplicitSqlCode) {
+              const combined = [
+                multi.analogy,
+                multi.mistake,
+                ...multi.checklist,
+                ...zero.symbols.map((s) => `${s.token} ${s.meaning}`),
+                zero.quickCheck.question,
+                ...zero.quickCheck.options,
+              ].join("\n");
+              for (const leak of LEAK_PATTERNS) {
+                expect(
+                  combined,
+                  `SQL leak detected in track=${meta.id} lesson=${lesson.id} (${lesson.title})`
+                ).not.toMatch(leak);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(auditedLessons).toBeGreaterThanOrEqual(460);
+
+    // Coding Arena Java & Python questions must never leak SQL analogies either
+    for (const q of INTERVIEW_BANK_ALL) {
+      if (q.lang !== "sql") {
+        const g = buildQuestionDeepGuide(q);
+        expect(g.everydayAnalogy, `SQL leak in Arena ${q.id}`).not.toMatch(
+          /FROM picks the notebook|WHERE phone = NULL|GROUP BY merges all students/i
+        );
+      }
+    }
   });
 });

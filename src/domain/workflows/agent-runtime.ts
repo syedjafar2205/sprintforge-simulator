@@ -41,13 +41,17 @@ function estimateUsdCost(provider: string, totalTokens: number): number {
   return Number(((totalTokens / 1000) * ratePer1k).toFixed(6));
 }
 
-function resolveRuntimeModelId(provider: string, requestedModel?: string): string {
-  const trimmed = requestedModel?.trim() || "";
+function resolveRuntimeModelId(
+  provider: string,
+  requestedModel?: string,
+  isGroqKey = false
+): string {
+  const trimmed = (requestedModel ?? "").trim().replace(/^["'`]|["'`]$/g, "");
   if (trimmed && !trimmed.startsWith("roleloop-")) {
     return trimmed;
   }
   if (provider === "chat_v1" || trimmed === "roleloop-chat") {
-    return ["gpt", "4o", "mini"].join("-");
+    return isGroqKey ? "llama-3.1-8b-instant" : ["gpt", "4o", "mini"].join("-");
   }
   if (provider === "messages_v1" || trimmed === "roleloop-reasoner") {
     return ["claude", "3", "5", "haiku", "latest"].join("-");
@@ -193,7 +197,6 @@ export async function runWorkflowAgent(params: {
   } = params;
   const provider = normalizeProviderKind(config.provider);
   const displayModel = config.model?.trim() || "roleloop-flash";
-  const runtimeModelId = resolveRuntimeModelId(provider, displayModel);
 
   let apiKey = "";
   let customBaseUrl = config.baseUrl?.trim() || "";
@@ -279,13 +282,20 @@ export async function runWorkflowAgent(params: {
     return runSandboxFallback();
   }
 
+  const isGroqKey = apiKey.startsWith("gsk_");
+  if (provider === "chat_v1" && !customBaseUrl && isGroqKey) {
+    customBaseUrl = "https://api.groq.com/openai/v1";
+  }
+  const runtimeModelId = resolveRuntimeModelId(provider, displayModel, isGroqKey);
+
   let languageModel: AgentModelConfig;
   if (provider === "chat_v1") {
     const chatClient = createOpenAI({
       apiKey,
       ...(customBaseUrl ? { baseURL: customBaseUrl } : {}),
     });
-    languageModel = chatClient(runtimeModelId) as unknown as AgentModelConfig;
+    // Use .chat() so @ai-sdk/openai sends /chat/completions instead of OpenAI-only /responses
+    languageModel = chatClient.chat(runtimeModelId) as unknown as AgentModelConfig;
   } else if (provider === "messages_v1") {
     const msgClient = createAnthropic({ apiKey });
     languageModel = msgClient(runtimeModelId) as unknown as AgentModelConfig;
@@ -293,7 +303,7 @@ export async function runWorkflowAgent(params: {
     const localUrl = customBaseUrl || "https://localhost.invalid/v1";
     assertSafePublicTargetUrl(localUrl);
     const compat = createOpenAI({ apiKey: apiKey || "local-token", baseURL: localUrl });
-    languageModel = compat(runtimeModelId) as unknown as AgentModelConfig;
+    languageModel = compat.chat(runtimeModelId) as unknown as AgentModelConfig;
   } else {
     const flashClient = createGoogleGenerativeAI({ apiKey });
     languageModel = flashClient(runtimeModelId) as unknown as AgentModelConfig;

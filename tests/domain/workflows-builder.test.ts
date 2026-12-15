@@ -242,7 +242,7 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
       id: proUser.id,
       type: "student",
       planState: "pro",
-      planExpiresMs: Date.now() + 30 * 86_400_000,
+      proExpiresMs: Date.now() + 30 * 86_400_000,
     })}`;
 
     const listRes = await getWorkflows(
@@ -381,7 +381,7 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
       id: otherPro.id,
       type: "student",
       planState: "pro",
-      planExpiresMs: Date.now() + 30 * 86_400_000,
+      proExpiresMs: Date.now() + 30 * 86_400_000,
     })}`;
     const crossTenantGet = await getWorkflowById(
       authedReq(`http://localhost/api/workflows/${wfId}`, "GET", otherCookie),

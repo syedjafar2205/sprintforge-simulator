@@ -548,7 +548,7 @@ export function NodeInspectorPanel({
               onChange={(e) => updateConfig({ credentialId: e.target.value || undefined })}
               className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
             >
-              <option value="">Free Sandbox Simulation (Zero Cost)</option>
+              <option value="">Auto (Latest Vault Key or Free Sandbox)</option>
               {credentials.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.maskedHint})

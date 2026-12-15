@@ -50,6 +50,7 @@ import {
   resetWorkflowStoreForTests,
   resolveCredentialAuthHeader,
   resolveDecryptedSecretForTenant,
+  resolveDefaultSecretForTenantProvider,
   saveWorkflowRevision,
   upsertCredentialForTenant,
 } from "../../src/repositories/workflow-store";
@@ -728,5 +729,29 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     }
     expect(await checkDistributedRateLimit("wf-run:org:campus-3k:stu-a", 30, 60_000)).toBe(false);
     expect(await checkDistributedRateLimit("wf-run:org:campus-3k:stu-b", 30, 60_000)).toBe(true);
+  });
+
+  it("auto-resolves the newest tenant Vault credential by provider and sanitizes legacy starter branding", async () => {
+    await upsertCredentialForTenant({
+      tenantId: "user:vault-auto",
+      createdBy: "vault-auto",
+      name: "Old Flash Key",
+      provider: "flash_api",
+      secretValue: "AIzaOldSecret1111",
+    });
+    const newer = await upsertCredentialForTenant({
+      tenantId: "user:vault-auto",
+      createdBy: "vault-auto",
+      name: "Latest Flash Key",
+      provider: "flash_api",
+      secretValue: "AIzaLatestSecret2222",
+    });
+
+    const resolved = await resolveDefaultSecretForTenantProvider("user:vault-auto", "flash_api");
+    expect(resolved).not.toBeNull();
+    expect(resolved?.id).toBe(newer.id);
+    expect(resolved?.secret).toBe("AIzaLatestSecret2222");
+    expect(await resolveDefaultSecretForTenantProvider("user:vault-auto", "messages_v1")).toBeNull();
+    expect(await resolveDefaultSecretForTenantProvider("user:other-tenant", "flash_api")).toBeNull();
   });
 });

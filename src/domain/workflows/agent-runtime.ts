@@ -8,6 +8,7 @@ import {
   loadAgentMemoryTurns,
   resolveCredentialAuthHeader,
   resolveDecryptedSecretForTenant,
+  resolveDefaultSecretForTenantProvider,
   saveAgentMemoryTurns,
 } from "../../repositories/workflow-store";
 import { assertSafePublicTargetUrl, safeJsonParse } from "./expressions";
@@ -196,6 +197,7 @@ export async function runWorkflowAgent(params: {
 
   let apiKey = "";
   let customBaseUrl = config.baseUrl?.trim() || "";
+  let keySource: "none" | "tenant_vault" | "server_env" = "none";
 
   if (config.credentialId) {
     const cred = await resolveDecryptedSecretForTenant(tenantId, config.credentialId);
@@ -205,17 +207,26 @@ export async function runWorkflowAgent(params: {
       );
     }
     apiKey = cred.secret;
+    keySource = "tenant_vault";
     if (cred.baseUrl) customBaseUrl = cred.baseUrl;
   } else {
-    if (provider === "flash_api") {
-      apiKey =
-        process.env.ROLELOOP_LLM_KEY?.trim() ||
-        process.env.GEMINI_API_KEY?.trim() ||
-        "";
+    const tenantDefaultCred = await resolveDefaultSecretForTenantProvider(tenantId, provider);
+    if (tenantDefaultCred?.secret) {
+      apiKey = tenantDefaultCred.secret;
+      keySource = "tenant_vault";
+      if (tenantDefaultCred.baseUrl) customBaseUrl = tenantDefaultCred.baseUrl;
+    } else {
+      if (provider === "flash_api") {
+        apiKey =
+          process.env.ROLELOOP_LLM_KEY?.trim() ||
+          process.env.GEMINI_API_KEY?.trim() ||
+          "";
+      }
+      if (provider === "chat_v1") apiKey = process.env.OPENAI_API_KEY?.trim() || "";
+      if (provider === "messages_v1") apiKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
+      if (provider === "local_v1") apiKey = "local-token";
+      if (apiKey) keySource = "server_env";
     }
-    if (provider === "chat_v1") apiKey = process.env.OPENAI_API_KEY?.trim() || "";
-    if (provider === "messages_v1") apiKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
-    if (provider === "local_v1") apiKey = "local-token";
   }
 
   const maxTurns = Math.max(2, Math.min(20, config.memoryWindow ?? TENANT_MEMORY_MAX_TURNS));
@@ -228,8 +239,7 @@ export async function runWorkflowAgent(params: {
 
   const fullInstructions = `${resolvedSystemPrompt || "You are a helpful RoleLoop workflow AI agent."}${structuredInstructions}`;
 
-  // Zero-cost sandbox simulation when no BYOK secret is attached yet
-  if (!apiKey) {
+  const runSandboxFallback = async (): Promise<AgentRunResult> => {
     const isUrgent = /urgent|friday|120|high|fail|critical|down|error|pro/i.test(resolvedUserPrompt);
     const priorityVal = isUrgent ? "high" : "normal";
     const mcpNote = mcpEndpoints.length > 0 ? ` [${mcpEndpoints.length} MCP endpoint(s) attached]` : "";
@@ -262,6 +272,11 @@ export async function runWorkflowAgent(params: {
       model: displayModel,
       mode: "dry_run_no_key",
     };
+  };
+
+  // Zero-cost sandbox simulation when no BYOK secret is attached yet
+  if (!apiKey) {
+    return runSandboxFallback();
   }
 
   let languageModel: AgentModelConfig;
@@ -316,10 +331,24 @@ export async function runWorkflowAgent(params: {
       ? Math.max(0, Math.min(1, config.temperature))
       : 0.3;
 
-  const result = await agent.generate(messages, {
-    maxSteps: 3,
-    modelSettings: { temperature },
-  });
+  let result: Awaited<ReturnType<typeof agent.generate>>;
+  try {
+    result = await agent.generate(messages, {
+      maxSteps: 3,
+      modelSettings: { temperature },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (keySource === "server_env") {
+      return runSandboxFallback();
+    }
+    if (/bound service account is deleted or disabled/i.test(msg)) {
+      throw new Error(
+        "Your saved Flash API key was rejected by Google because its Google Cloud service account/project is deleted or disabled. Create a fresh API key in an active project at https://aistudio.google.com/apikey and re-save it in Vault."
+      );
+    }
+    throw err;
+  }
 
   const text = result.text ?? "";
   const parsedObj = config.structuredJson ? extractJsonObject(text) : null;

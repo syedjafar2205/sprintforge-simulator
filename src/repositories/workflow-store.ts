@@ -624,6 +624,33 @@ export async function resolveDecryptedSecretForTenant(
   return { secret, baseUrl: rec.baseUrl, provider: rec.provider };
 }
 
+export async function resolveDefaultSecretForTenantProvider(
+  tenantId: string,
+  provider: WorkflowProviderId
+): Promise<{ id: string; secret: string; baseUrl?: string; provider: WorkflowProviderId } | null> {
+  const pool = await getWorkflowPgPool();
+  let rec: WorkflowCredentialStored | null = null;
+  if (pool) {
+    const res = await pool.query<{ data: WorkflowCredentialStored }>(
+      `SELECT data FROM sf_wf_credentials
+       WHERE tenant_id = $1 AND provider = $2
+       ORDER BY updated_at DESC
+       LIMIT 1`,
+      [tenantId, provider]
+    );
+    rec = res.rows[0]?.data ?? null;
+  } else {
+    const s = loadLocalStore();
+    const matches = s.credentials
+      .filter((c) => c.tenantId === tenantId && c.provider === provider)
+      .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    rec = matches[0] ?? null;
+  }
+  if (!rec) return null;
+  const secret = decryptAtRest<string>(rec.encryptedSecret);
+  return { id: rec.id, secret, baseUrl: rec.baseUrl, provider: rec.provider };
+}
+
 export async function deleteCredentialForTenant(
   tenantId: string,
   credentialId: string

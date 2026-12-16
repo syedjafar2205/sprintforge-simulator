@@ -159,6 +159,13 @@ import {
   triggerFallbackUnblock,
 } from "../domain/workflow";
 
+let entityIdCounter = 0;
+
+function makeUniqueEntityId(prefix: string): string {
+  entityIdCounter += 1;
+  return `${prefix}-${Date.now()}-${entityIdCounter.toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
+}
+
 interface StoreState {
   dbEpoch?: string;
   trialClaimedIps?: string[];
@@ -960,7 +967,7 @@ export function pushNotification(
 ): AppNotification {
   const state = getState();
   const notif: AppNotification = {
-    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("notif"),
     userId,
     title,
     message,
@@ -1896,7 +1903,7 @@ export function registerStudent(input: RegisterStudentInput): {
       ? new Date(Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000).toISOString()
       : undefined;
   const user: User = {
-    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("u"),
     name: cleanName,
     email: cleanEmail,
     userType: "student",
@@ -2407,7 +2414,7 @@ export function loginOrRegisterUser(input: {
   if (existing) return existing;
 
   const user: User = {
-    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("u"),
     name: input.name,
     email: input.email,
     userType: input.userType,
@@ -2981,8 +2988,8 @@ export function createGroup(input: {
   projectNumber?: number;
 }): { group: Group; activeSprint: Sprint } {
   const state = getState();
-  const id = `group-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const inviteCode = `SQD-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const id = makeUniqueEntityId("group");
+  const inviteCode = `SQD-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
   const squadIndex = state.groups.length;
   const track = PROJECT_TRACKS[squadIndex % PROJECT_TRACKS.length];
@@ -3416,7 +3423,7 @@ export function addStandup(input: Omit<Standup, "id" | "createdAt">): Standup {
   const state = getState();
   const standup: Standup = {
     ...input,
-    id: `std-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: makeUniqueEntityId("std"),
     createdAt: new Date().toISOString(),
   };
   state.standups.push(standup);
@@ -3466,7 +3473,7 @@ export function addMentorFeedback(input: {
   const state = getState();
   const mentor = state.users.find((u) => u.id === input.mentorId);
   const feedback: MentorFeedback = {
-    id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("fb"),
     subtaskId: input.subtaskId,
     mentorId: input.mentorId,
     mentorName: mentor?.name ?? "Squad Mentor",
@@ -4397,7 +4404,7 @@ export function createCommercialInstitution(input: {
   }
 
   const inst: Institution = {
-    id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("inst"),
     name: input.name.trim(),
     code: cleanCode,
     adminEmail: input.adminEmail.trim().toLowerCase(),
@@ -4442,7 +4449,7 @@ export function submitInstituteApplication(input: {
   }
 
   const app: InstituteApplication = {
-    id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("app"),
     institutionName: sanitizeText(input.institutionName, 120),
     adminEmail: cleanEmail,
     contactName: sanitizeText(input.contactName, 80) || "Placement Cell",
@@ -4483,7 +4490,7 @@ export function approveInstituteApplication(input: {
   }
 
   const inst: Institution = {
-    id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("inst"),
     name: app.institutionName,
     code: cleanCode,
     adminEmail: app.adminEmail,
@@ -4650,7 +4657,7 @@ export function postSquadMessage(input: {
   const state = getState();
   if (!state.squadMessages) state.squadMessages = [];
   const msg: SquadMessage = {
-    id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: makeUniqueEntityId("msg"),
     channelKey: input.channelKey,
     userId: input.userId,
     senderName: input.senderName,
@@ -4773,7 +4780,7 @@ export function saveMockInterviewScore(input: {
   const state = getState();
   if (!state.interviewScores) state.interviewScores = [];
   const rec: InterviewScoreRecord = {
-    id: `int-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("int"),
     userId: input.userId,
     projectNumber: input.projectNumber,
     sprintNumber: input.sprintNumber,
@@ -4824,7 +4831,7 @@ export function createInterviewRequest(input: {
 
   if (!state.interviewRequests) state.interviewRequests = [];
   const reqRecord: InterviewRequest = {
-    id: `ireq-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("ireq"),
     institutionCode: inst.code,
     studentUsername: student.githubUsername,
     studentUserId: student.id,
@@ -4973,7 +4980,7 @@ export function upsertOAuthStudent(input: {
   const idPrefix = input.provider === "google" ? "u-go" : "u-gh";
 
   const user: User = {
-    id: `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId(idPrefix),
     name:
       sanitizeText(input.name || input.githubUsername || emailLocal, 80) ||
       "Student",
@@ -5346,7 +5353,7 @@ export async function grantProAccessByEmail(input: {
   user.proExpiresAt = proExpiresAt;
 
   const notif: AppNotification = {
-    id: `notif-admin-pro-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+    id: makeUniqueEntityId("notif-admin-pro"),
     userId: user.id,
     title: "RoleLoop Pro Activated",
     message: `Full Pro access has been enabled for your account (${days} days). Sign out and sign back in once if any page still shows Free Starter.`,

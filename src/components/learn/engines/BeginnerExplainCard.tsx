@@ -268,6 +268,27 @@ export function BeginnerExplainCard({
         </button>
       </div>
 
+      {/* SECTION 0: Plain "What Is This?" Intro (Mobile 360px + Desktop) */}
+      <section className="rounded-xl border border-teal-500/25 bg-gradient-to-br from-teal-500/[0.06] via-[var(--surface)] to-[var(--surface)] p-3.5 space-y-2 shadow-[var(--sh-sm)] min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-teal-600 text-white font-mono text-[10px] font-black shrink-0">
+            0
+          </span>
+          <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300 min-w-0 break-words">
+            What Is This? (In Plain Words)
+          </p>
+        </div>
+        <div className="space-y-1.5 pl-0 sm:pl-7 min-w-0">
+          <p className="text-[12.5px] font-bold text-[var(--ink)] leading-relaxed break-words">
+            {stripBackticks(deepExamples.whatIsIt)}
+          </p>
+          <p className="text-[11.5px] font-medium text-[var(--ink-2)] leading-relaxed break-words">
+            <strong className="text-teal-700 dark:text-teal-300">Why teams use it:</strong>{" "}
+            {stripBackticks(deepExamples.whyTeamsUseIt)}
+          </p>
+        </div>
+      </section>
+
       {/* SECTION 1: Plain Real-Life Picture (Indigo Accent Card) */}
       <section className="rounded-xl border border-[#4F46E5]/25 bg-gradient-to-br from-[#4F46E5]/[0.06] via-[var(--surface)] to-[var(--surface)] p-3.5 space-y-1.5 shadow-[var(--sh-sm)]">
         <div className="flex items-center gap-2">

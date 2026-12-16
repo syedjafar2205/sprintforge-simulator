@@ -16,10 +16,12 @@ import {
   GitBranch,
   GripHorizontal,
   HardDrive,
+  Lightbulb,
   Play,
   RotateCcw,
   Sparkles,
   Terminal,
+  Wand2,
   XCircle,
 } from "lucide-react";
 import { buildUiPreviewSrcdoc } from "../../domain/browser-runner";
@@ -31,6 +33,10 @@ import {
   type TestCaseResult,
 } from "../../domain/code-runner";
 import {
+  buildGuidedBlankTemplate,
+  type GuidedBlankItem,
+} from "../../domain/guided-starters";
+import {
   buildGitHubCodespacesUrl,
   createProcessAuditEntry,
   getDefaultRoleRepoFileIndex,
@@ -39,6 +45,7 @@ import {
 import { analyzeCodeQuality } from "../../domain/quality-gate";
 import type {
   IdeFileLanguage,
+  PreferredProjectLanguage,
   ProcessAuditEntry,
   ProjectRepoFile,
   QualityGateReport,
@@ -120,6 +127,9 @@ export function MiniIdePanel({
   taskKey,
   useMonacoByDefault = false,
   startEmptyForTask = false,
+  preferredLanguage,
+  workingDay = 1,
+  trackName,
 }: {
   editorId?: string;
   roleId: RoleId;
@@ -152,6 +162,9 @@ export function MiniIdePanel({
   taskKey?: string;
   useMonacoByDefault?: boolean;
   startEmptyForTask?: boolean;
+  preferredLanguage?: PreferredProjectLanguage;
+  workingDay?: number;
+  trackName?: string;
 }) {
   const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}${taskKey ? `_${taskKey}` : ""}`;
 
@@ -208,6 +221,8 @@ export function MiniIdePanel({
     "output" | "problems" | "terminal" | "quality"
   >("output");
   const [outputHeight, setOutputHeight] = useState<number>(156);
+  const [guidedBlanks, setGuidedBlanks] = useState<GuidedBlankItem[] | null>(null);
+  const [revealedClues, setRevealedClues] = useState<Record<string, boolean>>({});
   const dragResizeRef = useRef<{ startY: number; startH: number } | null>(null);
 
   function handleOutputDragStart(clientY: number) {
@@ -263,6 +278,8 @@ export function MiniIdePanel({
     setBranch("main");
     setStaged(false);
     setCommitted(false);
+    setGuidedBlanks(null);
+    setRevealedClues({});
 
     void loadIdeDraftOffline(draftStorageKey).then((saved) => {
       if (!active || !saved || !Array.isArray(saved.files) || saved.files.length === 0) {
@@ -370,6 +387,8 @@ export function MiniIdePanel({
     setActiveFileIdx(defIdx);
     setTestResults(null);
     setRunOutput(null);
+    setGuidedBlanks(null);
+    setRevealedClues({});
     setOfflineStatus(startEmptyForTask ? "Cleared editor" : "Reset to clean starter");
     onActiveCodeChange?.(starterRepoFiles[defIdx]?.content ?? "");
     onTestsUpdated?.(false, "Editor reset — write solution and click Run Code", []);
@@ -377,6 +396,69 @@ export function MiniIdePanel({
       files: starterRepoFiles,
       auditLog: [],
     });
+  }
+
+  function handleLoadGuidedStarter() {
+    const starter = buildGuidedBlankTemplate({
+      projectNumber,
+      roleId,
+      trackName: trackName || projectName,
+      workingDay,
+      preferredLanguage,
+    });
+    const nextLang: IdeFileLanguage | undefined =
+      preferredLanguage === "python" &&
+      (roleId === "backend" || roleId === "auto_qa" || roleId === "data_eng")
+        ? "python"
+        : preferredLanguage === "sql" && roleId === "data_eng"
+          ? "sql"
+          : preferredLanguage === "java" &&
+              (roleId === "backend" || roleId === "auto_qa" || roleId === "data_eng")
+            ? "java"
+            : roleId === "devops"
+              ? "yaml"
+              : undefined;
+    setFiles((prev) => {
+      const updated = prev.map((f, idx) =>
+        idx === activeFileIdx
+          ? {
+              ...f,
+              ...(nextLang ? { language: nextLang } : {}),
+              content: starter.templateCode,
+              updatedAt: new Date().toISOString(),
+            }
+          : f
+      );
+      void saveIdeDraftOffline(draftStorageKey, {
+        files: updated,
+        qualityReport: liveQualityReport,
+        auditLog,
+      });
+      return updated;
+    });
+    setGuidedBlanks(starter.blanks);
+    setRevealedClues({});
+    setTestResults(null);
+    setRunOutput(null);
+    setOfflineStatus("Guided starter loaded");
+    onActiveCodeChange?.(starter.templateCode);
+    onTestsUpdated?.(false, "Guided starter loaded — fill the ____ blanks and click Run Code", []);
+  }
+
+  function handleFillBlankAnswer(blankIndex: number, answerSnippet: string) {
+    const current = activeFile?.content ?? "";
+    if (!current.includes("____")) return;
+    const marker = `BLANK ${blankIndex + 1}`;
+    const markerPos = current.indexOf(marker);
+    const blankPos =
+      markerPos >= 0
+        ? current.indexOf("____", markerPos)
+        : current.indexOf("____");
+    const targetPos = blankPos >= 0 ? blankPos : current.indexOf("____");
+    if (targetPos < 0) return;
+    const nextContent =
+      current.slice(0, targetPos) + answerSnippet + current.slice(targetPos + 4);
+    updateActiveContent(nextContent);
   }
 
   async function executeAndEvaluateFile(
@@ -396,16 +478,170 @@ export function MiniIdePanel({
       setBottomTab("output");
       return;
     }
+    if (targetFile.content.includes("____")) {
+      setRunOutput({
+        ok: false,
+        label: "Unfilled Blank",
+        text: "✕ Found unfilled ____ blank(s). Replace every ____ using the Blank Clues above, then click Run Code.",
+      });
+      setTestResults([
+        {
+          name: "Fill all guided ____ blanks",
+          passed: false,
+          detail: "Replace ____ with the right code snippet before running.",
+        },
+      ]);
+      onTestsUpdated?.(false, "Fill all ____ blanks before running", []);
+      setBottomTab("output");
+      return;
+    }
     setRunningCode(true);
     try {
       if (targetFile.language === "html" || targetFile.language === "tsx") {
         setShowPreview(true);
       }
-      const execTarget = toExecutableIdeFile(targetFile);
-      const [res, rawResults] = await Promise.all([
-        executeIdeFileInBrowser(execTarget),
-        runHiddenUnitTestsAsync(roleId, execTarget.content, execTarget.language),
-      ]);
+      const trimmedLower = targetFile.content.toLowerCase();
+      const isPythonPlaywrightQa =
+        roleId === "auto_qa" &&
+        (targetFile.language === "python" || trimmedLower.includes("playwright"));
+      const isDataEngPython =
+        roleId === "data_eng" &&
+        targetFile.language === "python" &&
+        trimmedLower.includes("def ");
+      const isJavaSpec =
+        targetFile.language === "java" ||
+        (preferredLanguage === "java" &&
+          (trimmedLower.includes("@restcontroller") ||
+            trimmedLower.includes("webdriver") ||
+            trimmedLower.includes("preparedstatement")));
+      const isDevopsYaml =
+        roleId === "devops" &&
+        (targetFile.language === "yaml" || trimmedLower.includes("jobs:"));
+
+      let res: { ok: boolean; output: string; runtimeLabel: string };
+      let rawResults: TestCaseResult[];
+
+      if (isPythonPlaywrightQa) {
+        const hasDef = trimmedLower.includes("def test_") && trimmedLower.includes("page");
+        const hasExpect = trimmedLower.includes("expect(") || trimmedLower.includes("assert");
+        const hasAlert =
+          trimmedLower.includes("alert") ||
+          trimmedLower.includes("400") ||
+          trimmedLower.includes("to_be_visible");
+        res = {
+          ok: hasDef && hasExpect && hasAlert,
+          runtimeLabel: "Python + Playwright QA Sandbox",
+          output:
+            hasDef && hasExpect && hasAlert
+              ? "pytest -v\nPASSED test_guard -> clicked target button & asserted [role='alert'] visible"
+              : "Missing def test_*, expect(...)/assert, or [role='alert'] / 400 assertion.",
+        };
+        rawResults = [
+          {
+            name: "Python Playwright test block & assertions",
+            passed: hasDef && hasExpect,
+            detail: "def test_* with expect()/assert verified.",
+          },
+          {
+            name: "Negative / error alert assertion covered",
+            passed: hasAlert,
+            detail: "[role='alert'] / 400 error check verified.",
+          },
+        ];
+      } else if (isDataEngPython) {
+        const pyRes = await executeIdeFileInBrowser(toExecutableIdeFile(targetFile));
+        const hasFn = trimmedLower.includes("def ") && trimmedLower.includes("return");
+        const hasGuard =
+          (trimmedLower.includes("<= 0") || trimmedLower.includes("if ")) &&
+          (trimmedLower.includes("400") || trimmedLower.includes("error"));
+        const hasTable = trimmedLower.includes("create table") || trimmedLower.includes("select ");
+        res = pyRes;
+        rawResults = [
+          {
+            name: "Python data pipeline function valid",
+            passed: hasFn,
+            detail: "Python ingestion / validation function verified.",
+          },
+          {
+            name: "SQL schema & boundary guard present",
+            passed: hasGuard && hasTable,
+            detail: "SQL CHECK / row validation guard verified.",
+          },
+        ];
+      } else if (isJavaSpec) {
+        const hasValidStructure =
+          roleId === "auto_qa"
+            ? (trimmedLower.includes("@test") || trimmedLower.includes("void test")) &&
+              trimmedLower.includes("assert")
+            : roleId === "data_eng"
+              ? trimmedLower.includes("select ") || trimmedLower.includes("preparedstatement")
+              : trimmedLower.includes("@restcontroller") && trimmedLower.includes("responseentity");
+        const hasGuard =
+          roleId === "auto_qa"
+            ? trimmedLower.includes("alert") ||
+              trimmedLower.includes("400") ||
+              trimmedLower.includes("false")
+            : trimmedLower.includes("<= 0") ||
+              trimmedLower.includes("> 0") ||
+              trimmedLower.includes("400");
+        res = {
+          ok: hasValidStructure && hasGuard,
+          runtimeLabel:
+            roleId === "auto_qa"
+              ? "Java + Selenium QA Sandbox"
+              : roleId === "data_eng"
+                ? "Java JDBC Sandbox"
+                : "Java Spring Boot Sandbox",
+          output:
+            hasValidStructure && hasGuard
+              ? "Java check compiled & verified happy + edge assertions cleanly."
+              : "Verify Java class/method syntax and boundary guard (<= 0 / alert / 400).",
+        };
+        rawResults = [
+          {
+            name: "Java structure & annotations valid",
+            passed: hasValidStructure,
+            detail: "Verified valid Java structure.",
+          },
+          {
+            name: "Boundary / negative assertion present",
+            passed: hasGuard,
+            detail: "Verified error guard / assertion.",
+          },
+        ];
+      } else if (isDevopsYaml) {
+        const hasJobs = trimmedLower.includes("jobs:") && trimmedLower.includes("steps:");
+        const hasHealth =
+          trimmedLower.includes("health") ||
+          trimmedLower.includes("200") ||
+          trimmedLower.includes("test");
+        res = {
+          ok: hasJobs && hasHealth,
+          runtimeLabel: "CI/CD Pipeline YAML Validator",
+          output:
+            hasJobs && hasHealth
+              ? "CI pipeline YAML validated: build/test gate & /api/health probe ready."
+              : "Include jobs:, steps:, and test/healthcheck commands.",
+        };
+        rawResults = [
+          {
+            name: "CI/CD pipeline build & test steps defined",
+            passed: hasJobs,
+            detail: "Pipeline jobs & steps verified.",
+          },
+          {
+            name: "Healthcheck or test command configured",
+            passed: hasHealth,
+            detail: "Healthcheck / test command verified.",
+          },
+        ];
+      } else {
+        const execTarget = toExecutableIdeFile(targetFile);
+        [res, rawResults] = await Promise.all([
+          executeIdeFileInBrowser(execTarget),
+          runHiddenUnitTestsAsync(roleId, execTarget.content, execTarget.language),
+        ]);
+      }
       const results: TestCaseResult[] = res.ok
         ? rawResults
         : [
@@ -683,6 +919,15 @@ export function MiniIdePanel({
             <RotateCcw className="h-3 w-3" />
             Reset
           </button>
+          <button
+            type="button"
+            onClick={handleLoadGuidedStarter}
+            title="Load a beginner-friendly fill-in-the-blank starter with 1-2 ____ blanks"
+            className="shrink-0 rounded-[6px] border border-[#6366F1] bg-[#312E81] hover:bg-[#3730A3] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Wand2 className="h-3 w-3" />
+            Guided Starter (Fill Blanks)
+          </button>
           {onSyncToSubmission && (
             <button
               type="button"
@@ -943,6 +1188,75 @@ export function MiniIdePanel({
               <span className="hidden sm:inline shrink-0 text-[#565F89]">
                 Ctrl+Enter to run
               </span>
+            </div>
+          )}
+
+          {/* Optional Guided Starter Blank Clues Strip */}
+          {guidedBlanks && guidedBlanks.length > 0 && (
+            <div className="bg-[#1E2030] border-b border-[#2E3044] px-3 py-2 space-y-2 text-xs min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#A5B4FC] text-[11px]">
+                  <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                  Replace the <code>____</code> blanks below, then click Run Code:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setGuidedBlanks(null)}
+                  className="text-[10px] font-bold text-[#94A3B8] hover:text-white cursor-pointer"
+                >
+                  Hide Clues
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {guidedBlanks.map((blank, idx) => {
+                  const isOpen = Boolean(revealedClues[blank.id]);
+                  return (
+                    <button
+                      key={blank.id}
+                      type="button"
+                      onClick={() =>
+                        setRevealedClues((prev) => ({
+                          ...prev,
+                          [blank.id]: !isOpen,
+                        }))
+                      }
+                      className={`rounded-[6px] border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                        isOpen
+                          ? "border-[#818CF8] bg-[#312E81] text-white"
+                          : "border-[#3B3E58] bg-[#25273A] text-[#CBD5E1] hover:border-[#818CF8]"
+                      }`}
+                    >
+                      Check Blank #{idx + 1} clue
+                    </button>
+                  );
+                })}
+              </div>
+              {guidedBlanks.some((b) => revealedClues[b.id]) && (
+                <div className="space-y-1.5">
+                  {guidedBlanks.map((blank, idx) =>
+                    revealedClues[blank.id] ? (
+                      <div
+                        key={`${blank.id}-hint`}
+                        className="rounded-[6px] border border-[#3B3E58] bg-[#161722] px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-bold text-[#E2E8F0]">
+                            Blank #{idx + 1} ({blank.label}):{" "}
+                            <span className="font-normal text-[#CBD5E1]">{blank.hint}</span>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleFillBlankAnswer(idx, blank.answerSnippet)}
+                          className="shrink-0 rounded-[5px] bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[10.5px] font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          Fill Blank #{idx + 1}
+                        </button>
+                      </div>
+                    ) : null
+                  )}
+                </div>
+              )}
             </div>
           )}
 

@@ -5,18 +5,24 @@ import Link from "next/link";
 import {
   Award,
   BookOpen,
+  Bot,
   Briefcase,
   Check,
   CheckCircle2,
   Code2,
   Copy,
   ExternalLink,
+  FileText,
+  Globe,
+  MessageSquare,
   Mic,
+  Play,
   QrCode,
   Rocket,
   Search,
   ShieldCheck,
   Sparkles,
+  Workflow,
 } from "lucide-react";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { AtsScoreBreakdown } from "../../domain/portfolio-export";
@@ -57,6 +63,16 @@ export interface PortfolioMembershipItem {
   roleColor: string;
 }
 
+export interface PortfolioPublishedDemoItem {
+  id: string;
+  name: string;
+  description: string;
+  chatPath: string;
+  formPath: string;
+  runCount: number;
+  updatedAt: string;
+}
+
 export interface PortfolioInteractiveHubProps {
   studentName: string;
   githubUsername: string;
@@ -81,6 +97,7 @@ export interface PortfolioInteractiveHubProps {
   memberships: PortfolioMembershipItem[];
   groups: Array<{ id: string; name: string; isOpenTeam: boolean }>;
   feedbacks: Array<{ id: string; mentorName: string; comment: string }>;
+  publishedDemos?: PortfolioPublishedDemoItem[];
 }
 
 function buildMatrixCells(seedText: string): boolean[][] {
@@ -191,14 +208,21 @@ export function PortfolioInteractiveHub({
   memberships,
   groups,
   feedbacks,
+  publishedDemos = [],
 }: PortfolioInteractiveHubProps) {
   const [activeTab, setActiveTab] = useState<
-    "overview" | "roles" | "evidence" | "interviews"
+    "overview" | "roles" | "evidence" | "demos" | "interviews"
   >("overview");
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [certVerifiedOpen, setCertVerifiedOpen] = useState(false);
+  const [specPreviewOpen, setSpecPreviewOpen] = useState(false);
+
+  const primaryRoleName =
+    memberships[0]?.roleName ??
+    dailyDeliverables[0]?.roleName ??
+    "Full-Stack Engineer";
 
   const allRoleEntries = useMemo(
     () => Object.values(ROLE_CATALOG),
@@ -375,16 +399,17 @@ export function PortfolioInteractiveHub({
       <div
         role="tablist"
         aria-label="Portfolio sections"
-        className="rounded-2xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-1 grid grid-cols-2 sm:grid-cols-4 gap-1 print:hidden"
+        className="rounded-2xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-1 grid grid-cols-2 sm:grid-cols-5 gap-1 print:hidden"
       >
         {(
           [
             { id: "overview", label: "Summary & Bullets" },
             { id: "roles", label: `Role Matrix (${rolesCoveredCount}/14)` },
             { id: "evidence", label: `Deliverables (${totalDeliverableCount})` },
+            { id: "demos", label: `Live Demos (${publishedDemos.length})` },
             { id: "interviews", label: `Interviews (${interviewScores.length})` },
           ] as const
-        ).map((tab) => {
+        ).map((tab, idx) => {
           const active = activeTab === tab.id;
           return (
             <button
@@ -394,6 +419,8 @@ export function PortfolioInteractiveHub({
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
               className={`h-9 px-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer truncate ${
+                idx === 4 ? "col-span-2 sm:col-span-1" : ""
+              } ${
                 active
                   ? "bg-[var(--surface)] text-[#4F46E5] dark:text-[#A5B4FC] shadow-[var(--sh-sm)] font-bold"
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -769,7 +796,211 @@ export function PortfolioInteractiveHub({
         </section>
       )}
 
-      {/* TAB 4: MOCK INTERVIEW & PRACTICE SCORES */}
+      {/* TAB 4: LIVE AI AGENT & PROJECT DEMOS */}
+      {activeTab === "demos" && (
+        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
+                <Bot className="h-4 w-4 text-[#4F46E5] dark:text-[#A5B4FC] shrink-0" />
+                Live AI Agent &amp; Project Demos ({publishedDemos.length})
+              </h3>
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                Launch published AI agents, live chat endpoints, and hosted intake forms directly from this verified portfolio.
+              </p>
+            </div>
+            <Link
+              href="/workflows"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-xs font-semibold text-[var(--ink)] no-underline transition-colors shrink-0"
+            >
+              <Workflow className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#A5B4FC]" />
+              Open AI Workflows &rarr;
+            </Link>
+          </div>
+
+          {publishedDemos.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {publishedDemos.map((demo) => (
+                <article
+                  key={demo.id}
+                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/60 p-4 flex flex-col justify-between gap-3 min-w-0"
+                >
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="text-sm font-bold text-[var(--ink)] break-words">
+                          {demo.name}
+                        </h4>
+                        <p className="text-[11px] font-mono text-[var(--ink-3)] mt-0.5">
+                          Updated {new Date(demo.updatedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <Globe className="h-3 w-3" />
+                          Live
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] border border-[var(--line-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)] tabular-nums">
+                          <Play className="h-2.5 w-2.5 text-[#4F46E5]" />
+                          {demo.runCount} {demo.runCount === 1 ? "run" : "runs"}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed break-words">
+                      {demo.description || "Published interactive AI workflow & agent demo."}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line-soft)]">
+                    <Link
+                      href={demo.chatPath}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold no-underline transition-colors"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      Open Live AI Chat
+                      <ExternalLink className="h-3 w-3 opacity-80" />
+                    </Link>
+                    <Link
+                      href={demo.formPath}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold no-underline transition-colors"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      Open Hosted Form
+                      <ExternalLink className="h-3 w-3 opacity-80" />
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Interactive Shipped Project Spec Preview Fallback */}
+              <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/60 p-4 space-y-3 min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center rounded-md bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+                      Project #{currentProjectNumber} · {primaryRoleName}
+                    </span>
+                    <h4 className="text-sm font-bold text-[var(--ink)] mt-1.5 break-words">
+                      {projectTitle ?? `Company Sprint Project #${currentProjectNumber}`}
+                    </h4>
+                    {projectDomain && (
+                      <p className="text-[11px] text-[var(--ink-2)] mt-0.5">{projectDomain}</p>
+                    )}
+                  </div>
+                  <span className="inline-flex items-center rounded-full bg-indigo-500/10 border border-indigo-500/25 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] shrink-0">
+                    Spec Preview
+                  </span>
+                </div>
+
+                {techStack && techStack.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {techStack.slice(0, 6).map((tech) => (
+                      <span
+                        key={tech}
+                        className="rounded-md border border-[var(--line-soft)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--ink-2)]"
+                      >
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSpecPreviewOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {specPreviewOpen
+                      ? "Hide Project Spec Preview"
+                      : "Try Live Shipped Project Spec Preview"}
+                  </button>
+                  <Link
+                    href="/playground"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 text-xs font-semibold text-[var(--ink)] no-underline transition-colors"
+                  >
+                    <Code2 className="h-3.5 w-3.5 text-[#4F46E5]" />
+                    Run in Playground
+                  </Link>
+                </div>
+
+                {specPreviewOpen && (
+                  <div className="rounded-lg border border-[#4F46E5]/25 bg-[var(--surface)] p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
+                        Interactive Architecture Brief
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(
+                            "spec-preview",
+                            `${projectTitle ?? `Project #${currentProjectNumber}`} (${primaryRoleName})\nStack: ${(techStack ?? []).join(", ")}\nVerified Deliverables: ${totalDeliverableCount}`
+                          )
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-2)] hover:text-[#4F46E5] cursor-pointer"
+                      >
+                        {copiedId === "spec-preview" ? (
+                          <Check className="h-3 w-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        {copiedId === "spec-preview" ? "Copied" : "Copy Spec"}
+                      </button>
+                    </div>
+                    <p className="text-[var(--ink-2)] leading-relaxed">
+                      Simulated production sprint for{" "}
+                      <strong className="text-[var(--ink)]">{primaryRoleName}</strong> covering{" "}
+                      <strong className="text-[var(--ink)]">{rolesCoveredCount}/14</strong> engineering roles with{" "}
+                      <strong className="text-[var(--ink)]">{totalDeliverableCount}</strong> verified deliverable(s) and{" "}
+                      <strong className="text-[var(--ink)]">{reliabilityScore}%</strong> delivery reliability.
+                    </p>
+                    {resumeBullets[0] && (
+                      <p className="rounded-md bg-[var(--paper-2)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink)] break-words">
+                        &bull; {resumeBullets[0]}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Publish Prompt Card */}
+              <div className="rounded-xl border border-dashed border-[var(--line-mid)] bg-[var(--paper-2)]/40 p-4 flex flex-col justify-between gap-3 min-w-0">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="h-7 w-7 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
+                      <Workflow className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    </span>
+                    <h4 className="text-sm font-bold text-[var(--ink)]">
+                      No Published AI Agents Yet
+                    </h4>
+                  </div>
+                  <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                    Build an agent in <strong>AI Workflows</strong> and toggle <strong>Publish</strong> to showcase live interactive <code>/chat/...</code> and <code>/forms/...</code> demos right on your public portfolio.
+                  </p>
+                </div>
+                <div>
+                  <Link
+                    href="/workflows"
+                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold no-underline transition-colors"
+                  >
+                    <Bot className="h-3.5 w-3.5" />
+                    Publish from AI Workflows &rarr;
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 5: MOCK INTERVIEW & PRACTICE SCORES */}
       {activeTab === "interviews" && (
         <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

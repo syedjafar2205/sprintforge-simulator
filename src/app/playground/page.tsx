@@ -4,15 +4,21 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookmarkPlus,
+  Bug,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Code2,
   Copy,
   Eye,
+  ListTree,
   Lock,
+  Pause,
   Play,
   RotateCcw,
   Search,
   Sparkles,
+  Terminal,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
@@ -43,6 +49,12 @@ import {
 } from "../../domain/oa-judge-runtime";
 import type { OaChallengeResult, User } from "../../domain/types";
 import { getUserPlanStatus } from "../../domain/plans";
+import { explainCodeSnippet } from "../../domain/code-explainer";
+import {
+  buildStepTrace,
+  type StepDebugLanguage,
+  type StepTraceResult,
+} from "../../domain/step-debugger";
 
 const FALLBACK_OA_CHALLENGE: PublicOaChallenge = {
   id: "oa-two-sum-js",
@@ -269,6 +281,11 @@ export default function ZeroInstallPlaygroundPage() {
     source?: string;
   } | null>(null);
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop">("mobile");
+  const [rightPanelTab, setRightPanelTab] = useState<"console" | "explain" | "debug">("console");
+  const [selectedExplainLine, setSelectedExplainLine] = useState<number>(1);
+  const [traceResult, setTraceResult] = useState<StepTraceResult | null>(null);
+  const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
+  const [autoPlaying, setAutoPlaying] = useState<boolean>(false);
   const [snippetTitle, setSnippetTitle] = useState("");
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
   const [oaMode, setOaMode] = useState(false);
@@ -451,6 +468,9 @@ export default function ZeroInstallPlaygroundPage() {
     : codeByLang[lang];
 
   function updateCode(next: string) {
+    setTraceResult(null);
+    setActiveStepIdx(0);
+    setAutoPlaying(false);
     if (oaMode) {
       setOaCodeById((prev) => ({ ...prev, [activeChallenge.id]: next }));
       return;
@@ -729,6 +749,50 @@ export default function ZeroInstallPlaygroundPage() {
     [lang, currentCode]
   );
 
+  const explainerLang = lang === "js" ? "javascript" : lang;
+  const explainedLines = useMemo(
+    () => explainCodeSnippet(currentCode, explainerLang),
+    [currentCode, explainerLang]
+  );
+  const activeExplainedLine = useMemo(() => {
+    if (explainedLines.length === 0) return null;
+    return (
+      explainedLines.find((item) => item.lineNumber === selectedExplainLine) ??
+      explainedLines[0]
+    );
+  }, [explainedLines, selectedExplainLine]);
+
+  useEffect(() => {
+    if (oaMode) {
+      setRightPanelTab("console");
+      setAutoPlaying(false);
+    }
+  }, [oaMode]);
+
+  useEffect(() => {
+    if (!autoPlaying || !traceResult?.supported || traceResult.steps.length === 0) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveStepIdx((prev) => {
+        if (prev >= traceResult.steps.length - 1) {
+          setAutoPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 750);
+    return () => window.clearInterval(timer);
+  }, [autoPlaying, traceResult]);
+
+  function handleStartStepTrace() {
+    const debugLang: StepDebugLanguage = lang === "js" ? "javascript" : lang;
+    const res = buildStepTrace(currentCode, debugLang);
+    setTraceResult(res);
+    setActiveStepIdx(0);
+    setAutoPlaying(false);
+  }
+
   return (
     <AppShell
       groupName="Coding Playground"
@@ -752,6 +816,10 @@ export default function ZeroInstallPlaygroundPage() {
                 setLang(nextLang as PlaygroundLang);
                 setOutput(null);
                 setOaOutcome(null);
+                setTraceResult(null);
+                setActiveStepIdx(0);
+                setAutoPlaying(false);
+                setSelectedExplainLine(1);
               }}
               options={[
                 { id: "python", label: "Python 3.12 (WASM)", shortLabel: "Python" },
@@ -1121,9 +1189,301 @@ export default function ZeroInstallPlaygroundPage() {
             </div>
           </Card>
 
-          {/* Right Console / Live Preview & Bookmarks (fits both landscape and portrait cleanly) */}
+          {/* Right Console / Explain Lines / Step Debugger & Bookmarks (fits both 360px mobile and desktop cleanly) */}
           <div className="md:col-span-5 min-w-0 md:sticky md:top-[72px] space-y-4">
-            {lang === "html" && !oaMode ? (
+            {!oaMode && (
+              <div
+                role="tablist"
+                aria-label="Playground output and learning tools"
+                className="grid grid-cols-3 gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightPanelTab === "console"}
+                  onClick={() => {
+                    setAutoPlaying(false);
+                    setRightPanelTab("console");
+                  }}
+                  className={`min-h-[36px] px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    rightPanelTab === "console"
+                      ? "bg-[var(--ink)] text-white"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <Terminal className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Console</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightPanelTab === "explain"}
+                  onClick={() => {
+                    setAutoPlaying(false);
+                    setRightPanelTab("explain");
+                  }}
+                  className={`min-h-[36px] px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    rightPanelTab === "explain"
+                      ? "bg-[var(--ink)] text-white"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <ListTree className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Explain Lines</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightPanelTab === "debug"}
+                  onClick={() => setRightPanelTab("debug")}
+                  className={`min-h-[36px] px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    rightPanelTab === "debug"
+                      ? "bg-[var(--ink)] text-white"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <Bug className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Step Debugger</span>
+                </button>
+              </div>
+            )}
+
+            {!oaMode && rightPanelTab === "explain" ? (
+              <Card className="p-3 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Click Any Line to Translate ($0)</Label>
+                  <Mark color="surface" className="text-[10px] font-mono">
+                    {explainedLines.length} lines
+                  </Mark>
+                </div>
+
+                <div className="max-h-[230px] sm:max-h-[260px] overflow-y-auto rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#1B1B1A] divide-y divide-white/10">
+                  {explainedLines.map((item) => {
+                    const isSelected = activeExplainedLine?.lineNumber === item.lineNumber;
+                    return (
+                      <button
+                        key={item.lineNumber}
+                        type="button"
+                        onClick={() => setSelectedExplainLine(item.lineNumber)}
+                        className={`min-h-[34px] w-full text-left flex items-start gap-2 px-2.5 py-1.5 cursor-pointer transition-colors ${
+                          isSelected
+                            ? "bg-[var(--accent)]/30 text-white border-l-4 border-l-[var(--accent)]"
+                            : "text-[#E5E7EB] hover:bg-white/5"
+                        }`}
+                      >
+                        <span className="w-6 shrink-0 text-right font-mono text-[11px] text-[#9CA3AF] select-none pt-0.5">
+                          {item.lineNumber}
+                        </span>
+                        <span className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-pre">
+                          {item.code.length > 0 ? item.code : " "}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeExplainedLine && (
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[var(--ink)]">
+                        Line {activeExplainedLine.lineNumber}
+                      </span>
+                      <Mark color="indigo" className="text-[10px]">
+                        {activeExplainedLine.roleTag}
+                      </Mark>
+                    </div>
+                    <pre className="rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink)] overflow-x-auto whitespace-pre-wrap break-words">
+                      {activeExplainedLine.code.trim() || "(empty line)"}
+                    </pre>
+                    <p className="text-xs sm:text-sm font-medium text-[var(--ink)] leading-relaxed">
+                      {activeExplainedLine.summary}
+                    </p>
+                  </div>
+                )}
+              </Card>
+            ) : !oaMode && rightPanelTab === "debug" ? (
+              <Card className="p-3 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Step-by-Step Variable Debugger</Label>
+                  {traceResult?.supported && traceResult.steps.length > 0 && (
+                    <Mark color="mint" className="text-[10px] font-mono">
+                      Step {Math.min(activeStepIdx, traceResult.steps.length - 1) + 1} /{" "}
+                      {traceResult.steps.length}
+                    </Mark>
+                  )}
+                </div>
+
+                {!traceResult ? (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-3">
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                      Walk through your code line by line and watch variables and console output
+                      update live in your browser ($0, zero server calls).
+                    </p>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={handleStartStepTrace}
+                      className="w-full sm:w-auto !min-h-[40px]"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Start Step Trace
+                    </Button>
+                  </div>
+                ) : !traceResult.supported || traceResult.steps.length === 0 ? (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-3">
+                    <p className="text-xs font-medium text-[var(--ink)] leading-relaxed">
+                      {traceResult.reason ?? "No traceable lines found in this snippet."}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" size="sm" onClick={handleStartStepTrace}>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Re-try Trace
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setRightPanelTab("explain")}
+                      >
+                        <ListTree className="h-3.5 w-3.5" />
+                        Open Explain Lines
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  (() => {
+                    const safeIdx = Math.min(activeStepIdx, traceResult.steps.length - 1);
+                    const step = traceResult.steps[safeIdx];
+                    const varEntries = Object.entries(step.variables);
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={safeIdx <= 0}
+                            onClick={() => {
+                              setAutoPlaying(false);
+                              setActiveStepIdx((p) => Math.max(0, p - 1));
+                            }}
+                            className="!min-h-[34px]"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            Prev
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            disabled={safeIdx >= traceResult.steps.length - 1}
+                            onClick={() => {
+                              setAutoPlaying(false);
+                              setActiveStepIdx((p) =>
+                                Math.min(traceResult.steps.length - 1, p + 1)
+                              );
+                            }}
+                            className="!min-h-[34px]"
+                          >
+                            Next Line
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={autoPlaying ? "accent" : "default"}
+                            onClick={() => {
+                              if (safeIdx >= traceResult.steps.length - 1) {
+                                setActiveStepIdx(0);
+                              }
+                              setAutoPlaying((v) => !v);
+                            }}
+                            className="!min-h-[34px]"
+                          >
+                            {autoPlaying ? (
+                              <Pause className="h-3.5 w-3.5" />
+                            ) : (
+                              <Play className="h-3.5 w-3.5" />
+                            )}
+                            {autoPlaying ? "Pause" : "Auto Play"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              setAutoPlaying(false);
+                              setActiveStepIdx(0);
+                            }}
+                            className="!min-h-[34px]"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Reset
+                          </Button>
+                        </div>
+
+                        {traceResult.reason && (
+                          <Mark color="yellow" className="text-[11px] block">
+                            {traceResult.reason}
+                          </Mark>
+                        )}
+
+                        <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#1B1B1A] text-white p-2.5 space-y-1">
+                          <span className="text-[10px] font-mono font-bold uppercase text-[#93C5FD]">
+                            Line {step.lineNumber}
+                          </span>
+                          <pre className="font-mono text-xs whitespace-pre-wrap break-words">
+                            Line {step.lineNumber}: {step.codeLine || "(blank)"}
+                          </pre>
+                        </div>
+
+                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-3)]">
+                            What Just Happened
+                          </span>
+                          <p className="text-xs font-medium text-[var(--ink)] leading-relaxed">
+                            {step.note}
+                          </p>
+                        </div>
+
+                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-2">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-3)]">
+                            Live Variables Watch ({varEntries.length})
+                          </span>
+                          {varEntries.length === 0 ? (
+                            <p className="text-xs text-[var(--ink-2)]">
+                              No variables assigned yet at this step.
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {varEntries.map(([name, val]) => (
+                                <span
+                                  key={name}
+                                  className="inline-flex flex-wrap items-baseline gap-1 max-w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1 font-mono text-[11px] break-all"
+                                >
+                                  <strong className="text-[var(--accent)]">{name}</strong>
+                                  <span className="text-[var(--ink-3)]">=</span>
+                                  <span className="text-[var(--ink)]">{val}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-3)]">
+                            Console Output So Far
+                          </span>
+                          <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#102218] text-[#6EE7B7] p-2.5 font-mono text-xs max-h-28 overflow-auto whitespace-pre-wrap break-words">
+                            {step.outputSoFar.length > 0
+                              ? step.outputSoFar.join("\n")
+                              : "(No output printed yet at this step)"}
+                          </pre>
+                        </div>
+                      </div>
+                    );
+                  })()
+                )}
+              </Card>
+            ) : lang === "html" && !oaMode ? (
               <Card className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label className="flex items-center gap-1.5">
@@ -1280,6 +1640,10 @@ export default function ZeroInstallPlaygroundPage() {
                           setCodeByLang((p) => ({ ...p, [s.lang]: s.code }));
                           setOutput(null);
                           setOaOutcome(null);
+                          setTraceResult(null);
+                          setActiveStepIdx(0);
+                          setAutoPlaying(false);
+                          setSelectedExplainLine(1);
                         }}
                         className="text-left min-w-0 flex-1"
                       >

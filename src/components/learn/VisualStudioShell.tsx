@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Atom,
+  Award,
   Brain,
   CheckCircle2,
   ChevronLeft,
@@ -16,6 +17,7 @@ import {
   Container,
   Cpu,
   Database,
+  Flame,
   GitBranch,
   Kanban,
   Layers,
@@ -59,8 +61,10 @@ import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
 import { CourseDrawer } from "./CourseDrawer";
 import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
+import { DailyWarmupModal } from "./DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
 import { TopicMasteryQuiz } from "./TopicMasteryQuiz";
+import { TrackCertificateModal } from "./TrackCertificateModal";
 import { AlgoCanvasEngine } from "./engines/AlgoCanvasEngine";
 import { AppliedTechCanvasEngine } from "./engines/AppliedTechCanvasEngine";
 import { SqlCanvasEngine } from "./engines/SqlCanvasEngine";
@@ -185,7 +189,10 @@ export function VisualStudioShell({
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
   const [userScope, setUserScope] = useState("anon");
+  const [studentName, setStudentName] = useState("RoleLoop Learner");
   const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
+  const [warmupOpen, setWarmupOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
   const [learnTourOpen, setLearnTourOpen, closeLearnTour] = useFirstTimeScreenTour(
     "learn",
     true,
@@ -213,6 +220,7 @@ export function VisualStudioShell({
       const uid = u?.id || "anon";
       setUserScope(uid);
       if (u) {
+        if (u.name) setStudentName(u.name);
         const ps = getUserPlanStatus(u);
         setPlanAllowed(ps.canUseVisualHub || ps.canUseStarterVisualTrack);
         setFullHubAllowed(ps.canUseVisualHub);
@@ -286,6 +294,7 @@ export function VisualStudioShell({
           const uid = dailyData?.user?.id || "anon";
           setUserScope(uid);
           if (dailyData?.user) {
+            if (dailyData.user.name) setStudentName(dailyData.user.name);
             const ps = getUserPlanStatus(dailyData.user);
             setPlanAllowed(ps.canUseVisualHub || ps.canUseStarterVisualTrack);
             setFullHubAllowed(ps.canUseVisualHub);
@@ -595,7 +604,14 @@ export function VisualStudioShell({
         return;
       }
 
-      if (searchOpen || courseDrawerOpen || sandboxOpen || learnTourOpen) {
+      if (
+        searchOpen ||
+        courseDrawerOpen ||
+        sandboxOpen ||
+        learnTourOpen ||
+        warmupOpen ||
+        certOpen
+      ) {
         return;
       }
 
@@ -736,6 +752,16 @@ export function VisualStudioShell({
 
   const activeMeta =
     VISUAL_TRACK_CATALOG.find((t) => t.id === trackId) ?? VISUAL_TRACK_CATALOG[0];
+
+  const trackTotalLessons = activeTrack
+    ? activeTrack.modules.reduce((acc, m) => acc + m.lessons.length, 0)
+    : activeMeta.lessonCount;
+  const trackCompletedLessons = activeTrack
+    ? activeTrack.modules.reduce(
+        (acc, m) => acc + m.lessons.filter((l) => completedIds.includes(l.id)).length,
+        0
+      )
+    : 0;
 
   const isJavaAlgoContext =
     activeLesson?.kind === "algo" && (trackId === "java" || algoLang === "java");
@@ -914,7 +940,7 @@ export function VisualStudioShell({
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end">
               {activeLesson && (fullHubAllowed || trackId === "sql") && (
                 <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
                   <button
@@ -941,6 +967,26 @@ export function VisualStudioShell({
                   </button>
                 </div>
               )}
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setWarmupOpen(true)}
+                className="!min-h-8 !h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+              >
+                <Flame className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
+                <span>Daily 5m Warmup</span>
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setCertOpen(true)}
+                className="!min-h-8 !h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+              >
+                <Award className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                <span>Track Certificate</span>
+              </Button>
 
               <Link
                 href={`/playground?lang=${practiceHandoff.lang}&from=learn`}
@@ -1230,6 +1276,24 @@ export function VisualStudioShell({
           </div>
         )}
       </div>
+
+      {/* Daily 5-Minute Warmup Modal */}
+      <DailyWarmupModal
+        open={warmupOpen}
+        onClose={() => setWarmupOpen(false)}
+        contextLabel="Visual Learning Hub"
+      />
+
+      {/* Verified Track Micro-Certificate Modal */}
+      <TrackCertificateModal
+        open={certOpen}
+        onClose={() => setCertOpen(false)}
+        studentName={studentName}
+        trackName={activeMeta.name}
+        trackSubtitle={activeMeta.tagline}
+        completedLessons={trackCompletedLessons}
+        totalLessons={trackTotalLessons}
+      />
 
       {/* Course Modules Accordion Drawer */}
       <CourseDrawer

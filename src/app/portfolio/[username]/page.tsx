@@ -13,6 +13,7 @@ import {
   getPortfolioByUsername,
   hydratePortfolioByUsernameFromPostgres,
 } from "../../../repositories/store";
+import { listPublishedWorkflowDemosForTenant } from "../../../repositories/workflow-store";
 
 export default async function PortfolioPage({
   params,
@@ -128,6 +129,9 @@ export default async function PortfolioPage({
   const cleanStudentName = portfolio.user.name
     .replace(/\s*\(Interactive Demo\)/gi, "")
     .trim();
+  const publishedDemos = await listPublishedWorkflowDemosForTenant(
+    `user:${portfolio.user.id}`
+  );
 
   return (
     <PortfolioShell username={username} isInstituteView={isInstituteView}>
@@ -291,6 +295,7 @@ export default async function PortfolioPage({
             memberships={portfolio.memberships}
             groups={portfolio.groups}
             feedbacks={portfolio.feedbacks}
+            publishedDemos={publishedDemos}
           />
 
           <JdMatcherPanel

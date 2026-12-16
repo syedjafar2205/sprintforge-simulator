@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -14,6 +14,7 @@ import {
   Eye,
   FileText,
   Mic,
+  MicOff,
   Pause,
   Play,
   RotateCcw,
@@ -59,6 +60,51 @@ function formatTimer(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  0: SpeechRecognitionAlternativeLike;
+  length: number;
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+const VOICE_UNSUPPORTED_MSG =
+  "Voice input requires Chrome/Edge speech support — type or paste your answer below cleanly.";
+
+function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null {
+  if (typeof window === "undefined") return null;
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return win.SpeechRecognition || win.webkitSpeechRecognition || null;
+}
+
 export function FresherInterviewHub() {
   const [studioMode, setStudioMode] = useState<"mock" | "bank" | "resume">("mock");
   const [activeRound, setActiveRound] = useState<InterviewRoundId>("aptitude");
@@ -67,9 +113,14 @@ export function FresherInterviewHub() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [draftAnswer, setDraftAnswer] = useState("");
   const [evaluated, setEvaluated] = useState(false);
+  const [timerPreset, setTimerPreset] = useState<90 | 120>(120);
   const [timerSeconds, setTimerSeconds] = useState(120);
   const [timerRunning, setTimerRunning] = useState(false);
   const [practicedIds, setPracticedIds] = useState<string[]>([]);
+  const [isListening, setIsListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState("");
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   useEffect(() => {
     try {
@@ -100,6 +151,99 @@ export function FresherInterviewHub() {
     return () => window.clearInterval(t);
   }, [timerRunning, timerSeconds]);
 
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.abort?.();
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore cleanup errors
+      }
+      recognitionRef.current = null;
+    };
+  }, []);
+
+  function stopVoiceDictation() {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore stop errors
+    }
+    recognitionRef.current = null;
+    setIsListening(false);
+    setInterimTranscript("");
+  }
+
+  function handleToggleVoiceDictation() {
+    if (isListening) {
+      stopVoiceDictation();
+      return;
+    }
+    const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
+    if (!SpeechRecognitionCtor) {
+      setVoiceNotice(VOICE_UNSUPPORTED_MSG);
+      return;
+    }
+    try {
+      setVoiceNotice(null);
+      const recognition = new SpeechRecognitionCtor();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = "en-US";
+      recognition.onresult = (event) => {
+        let finalChunk = "";
+        let interimChunk = "";
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const result = event.results[i];
+          const transcript = result[0]?.transcript ?? "";
+          if (result.isFinal) {
+            finalChunk += `${transcript} `;
+          } else {
+            interimChunk += transcript;
+          }
+        }
+        setInterimTranscript(interimChunk.trim());
+        const cleanFinal = finalChunk.trim();
+        if (cleanFinal) {
+          setDraftAnswer((prev) => {
+            if (!prev.trim()) return cleanFinal;
+            const sep = /[\s\n]$/.test(prev) ? "" : " ";
+            return `${prev}${sep}${cleanFinal}`;
+          });
+        }
+      };
+      recognition.onerror = (event) => {
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          setVoiceNotice("Microphone access was blocked — enable mic permissions or type/paste your answer below.");
+        } else if (event.error !== "aborted" && event.error !== "no-speech") {
+          setVoiceNotice(VOICE_UNSUPPORTED_MSG);
+        }
+        setIsListening(false);
+        setInterimTranscript("");
+        recognitionRef.current = null;
+      };
+      recognition.onend = () => {
+        setIsListening(false);
+        setInterimTranscript("");
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setVoiceNotice(VOICE_UNSUPPORTED_MSG);
+      setIsListening(false);
+      setInterimTranscript("");
+      recognitionRef.current = null;
+    }
+  }
+
+  function selectTimerPreset(seconds: 90 | 120) {
+    setTimerPreset(seconds);
+    setTimerRunning(false);
+    setTimerSeconds(seconds);
+  }
+
   function markPracticed(id: string) {
     setPracticedIds((prev) => {
       if (prev.includes(id)) return prev;
@@ -114,10 +258,11 @@ export function FresherInterviewHub() {
   }
 
   function resetQuestionState() {
+    stopVoiceDictation();
     setDraftAnswer("");
     setEvaluated(false);
     setTimerRunning(false);
-    setTimerSeconds(120);
+    setTimerSeconds(timerPreset);
   }
 
   const activeRoundMeta =
@@ -323,28 +468,76 @@ export function FresherInterviewHub() {
                 )}
               </div>
 
-              {/* Compact 2:00 Mock Interview Countdown Timer */}
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1 text-xs font-mono font-extrabold">
-                <Clock className={`h-3.5 w-3.5 ${timerSeconds <= 20 ? "text-[#dc2626]" : "text-[var(--accent)]"}`} />
-                <span className="tabular-nums">{formatTimer(timerSeconds)}</span>
+              {/* Compact Timer (90s Rapid-Fire / 2:00) + Voice Dictation Controls */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div
+                  role="group"
+                  aria-label="Timer preset"
+                  className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-mono font-extrabold"
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectTimerPreset(90)}
+                    aria-pressed={timerPreset === 90}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
+                      timerPreset === 90
+                        ? "bg-[var(--accent)] text-white"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    90s Rapid-Fire
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectTimerPreset(120)}
+                    aria-pressed={timerPreset === 120}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
+                      timerPreset === 120
+                        ? "bg-[var(--accent)] text-white"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    2:00
+                  </button>
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1 text-xs font-mono font-extrabold">
+                  <Clock className={`h-3.5 w-3.5 ${timerSeconds <= 20 ? "text-[#dc2626]" : "text-[var(--accent)]"}`} />
+                  <span className="tabular-nums">{formatTimer(timerSeconds)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setTimerRunning((r) => !r)}
+                    aria-label={timerRunning ? "Pause timer" : "Start timer"}
+                    className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    {timerRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimerRunning(false);
+                      setTimerSeconds(timerPreset);
+                    }}
+                    aria-label="Reset timer"
+                    className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setTimerRunning((r) => !r)}
-                  aria-label={timerRunning ? "Pause timer" : "Start timer"}
-                  className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                  onClick={handleToggleVoiceDictation}
+                  aria-pressed={isListening}
+                  aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-extrabold cursor-pointer transition-colors ${
+                    isListening
+                      ? "border-[#dc2626] bg-[#dc2626]/10 text-[#dc2626]"
+                      : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--accent)]"
+                  }`}
                 >
-                  {timerRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTimerRunning(false);
-                    setTimerSeconds(120);
-                  }}
-                  aria-label="Reset timer"
-                  className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" />
+                  {isListening ? <MicOff className="h-3.5 w-3.5 shrink-0" /> : <Mic className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />}
+                  <span>{isListening ? "Stop Mic" : "Voice Dictation"}</span>
                 </button>
               </div>
             </div>
@@ -354,9 +547,39 @@ export function FresherInterviewHub() {
                 {activeQuestion.question}
               </h2>
               <p className="text-xs text-[var(--ink-3)]">
-                Tip: Start the 2-minute timer and draft your concise explanation below (or speak aloud and jot key points).
+                Tip: Start the {timerPreset === 90 ? "90s Rapid-Fire" : "2:00"} timer and draft your concise explanation below (or use Voice Dictation to speak your answer).
               </p>
             </div>
+
+            {isListening && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-lg border border-[#dc2626]/30 bg-[#dc2626]/8 px-3 py-2 text-xs space-y-1"
+              >
+                <div className="flex items-center gap-2 font-extrabold text-[#dc2626]">
+                  <span className="h-2 w-2 rounded-full bg-[#dc2626] animate-pulse" />
+                  <span>Listening...</span>
+                  <span className="font-normal text-[var(--ink-2)]">
+                    Speak clearly — final sentences append to your answer below.
+                  </span>
+                </div>
+                {interimTranscript && (
+                  <p className="text-[11px] italic text-[var(--ink-2)] break-words">
+                    “{interimTranscript}”
+                  </p>
+                )}
+              </div>
+            )}
+
+            {voiceNotice && (
+              <div
+                role="alert"
+                className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-[var(--ink)]"
+              >
+                {voiceNotice}
+              </div>
+            )}
 
             <textarea
               value={draftAnswer}
@@ -403,6 +626,7 @@ export function FresherInterviewHub() {
                   size="sm"
                   variant="primary"
                   onClick={() => {
+                    stopVoiceDictation();
                     setTimerRunning(false);
                     setEvaluated(true);
                   }}

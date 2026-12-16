@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import {
   Activity,
+  Award,
   BookOpen,
   Bot,
   Brain,
@@ -12,6 +13,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Cpu,
+  Flame,
   FlaskConical,
   Layers,
   Lock,
@@ -26,10 +28,13 @@ import {
   type AiAtlasCategoryId,
 } from "../../domain/ai-atlas-tracks";
 import { AI_LIVE_LAB_SPECS } from "../../domain/ai-live-labs";
+import { buildLessonMultiExamples } from "../../domain/deep-teaching";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 import { CourseDrawer } from "../learn/CourseDrawer";
+import { DailyWarmupModal } from "../learn/DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "../learn/LiveSandboxDrawer";
 import { TopicMasteryQuiz } from "../learn/TopicMasteryQuiz";
+import { TrackCertificateModal } from "../learn/TrackCertificateModal";
 import { AppliedTechCanvasEngine } from "../learn/engines/AppliedTechCanvasEngine";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
@@ -76,6 +81,8 @@ export function AiAcademyView({
   );
   const [categoryId, setCategoryId] = useState<AiAtlasCategoryId>("basics");
   const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
+  const [warmupOpen, setWarmupOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
   const [moduleIdx, setModuleIdx] = useState(0);
   const [lessonIdx, setLessonIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
@@ -105,6 +112,20 @@ export function AiAcademyView({
   const activeLesson = activeModule.lessons[lessonIdx] ?? activeModule.lessons[0];
   const totalSteps = activeLesson.steps.length;
   const clampedStepIdx = Math.max(0, Math.min(stepIdx, Math.max(0, totalSteps - 1)));
+  const activeStep = activeLesson.steps[clampedStepIdx] ?? activeLesson.steps[0];
+
+  const activeLessonGuide = useMemo(() => {
+    const stepText = activeStep
+      ? `${activeStep.title} ${activeStep.explanation} ${activeStep.keyIdea ?? ""}`
+      : "";
+    return buildLessonMultiExamples(
+      stepText,
+      undefined,
+      activeLesson.title,
+      activeLesson.domainKind || "llm",
+      activeStep?.code
+    );
+  }, [activeLesson.title, activeLesson.domainKind, activeStep]);
 
   const isFreeAiLesson = useCallback(
     (lessonId: string) =>
@@ -318,6 +339,27 @@ export function AiAcademyView({
               <Cpu className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
               <span>AI Real Projects ({aiProjects.length})</span>
             </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setWarmupOpen(true)}
+              className="!min-h-8 !h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+            >
+              <Flame className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
+              <span>Daily 5m Warmup</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setCertOpen(true)}
+              className="!min-h-8 !h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+            >
+              <Award className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+              <span>Track Certificate</span>
+            </Button>
           </div>
 
           {!effectivePro && (
@@ -545,6 +587,23 @@ export function AiAcademyView({
                       <span>Lesson Mastered · Counted in Verified ATS Score</span>
                     </div>
                   )}
+                  <div className="rounded-[var(--r-lg)] border border-teal-500/25 bg-gradient-to-r from-teal-500/[0.07] via-[var(--surface)] to-[var(--surface)] px-3.5 py-2.5 sm:px-4 sm:py-3 space-y-1 shadow-[var(--sh-sm)] min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span className="inline-flex items-center rounded-md bg-teal-600/15 px-1.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300 shrink-0">
+                        What Is This Topic?
+                      </span>
+                      <span className="text-xs font-extrabold text-[var(--ink)] break-words min-w-0">
+                        {activeLesson.title}
+                      </span>
+                    </div>
+                    <p className="text-[12px] sm:text-[12.5px] font-semibold text-[var(--ink)] leading-relaxed break-words">
+                      {activeLessonGuide.whatIsIt.replace(/`/g, "")}
+                    </p>
+                    <p className="text-[11px] sm:text-[11.5px] text-[var(--ink-2)] leading-relaxed break-words">
+                      <strong className="text-teal-700 dark:text-teal-300">Why teams need it:</strong>{" "}
+                      {activeLessonGuide.whyTeamsUseIt.replace(/`/g, "")}
+                    </p>
+                  </div>
                   <AppliedTechCanvasEngine
                     lesson={activeLesson}
                     stepIdx={clampedStepIdx}
@@ -743,6 +802,21 @@ export function AiAcademyView({
         onCodeChange={setSandboxCode}
         defaultCode={sandboxDefaultCode}
         lessonTitle={activeLesson.title}
+      />
+
+      <DailyWarmupModal
+        open={warmupOpen}
+        onClose={() => setWarmupOpen(false)}
+        contextLabel="AI & Agentic AI Academy"
+      />
+
+      <TrackCertificateModal
+        open={certOpen}
+        onClose={() => setCertOpen(false)}
+        trackName="AI & Agentic AI Systems"
+        trackSubtitle={activeCategory.title}
+        completedLessons={masteredAiCount}
+        totalLessons={ALL_AI_ACADEMY_LESSONS.length}
       />
 
       <LobbyWalkthrough

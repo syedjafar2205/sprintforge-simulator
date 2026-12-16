@@ -20,6 +20,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
+  Check,
   CheckCircle2,
   Code2,
   Copy,
@@ -43,6 +44,7 @@ import {
   Pin,
   Play,
   Plus,
+  RefreshCw,
   Save,
   Search,
   ShieldCheck,
@@ -112,6 +114,19 @@ type InsertContext =
   | { kind: "after_node"; sourceNodeId: string }
   | { kind: "between_edge"; edgeId: string; source: string; target: string; sourceHandle?: string | null };
 
+type WorkflowDirectoryItem = {
+  id: string;
+  name: string;
+  description: string;
+  status: WorkflowRecord["status"];
+  pathToken: string | null;
+  runCount: number;
+  totalTokens: number;
+  lastRunStatus: WorkflowRunRecord["status"] | null;
+  updatedAt: string;
+  nodeCount: number;
+};
+
 function fromReactFlowGraph(
   rfNodes: Array<Node<CanvasNodeData>>,
   rfEdges: Edge[]
@@ -150,7 +165,7 @@ export function WorkflowBuilderShell() {
   const [addingTag, setAddingTag] = useState(false);
   const [newTagInput, setNewTagInput] = useState("");
 
-  const [viewTab, setViewTab] = useState<"editor" | "executions" | "evaluations">("editor");
+  const [viewTab, setViewTab] = useState<"editor" | "executions" | "evaluations" | "agents">("editor");
   const [evalCases, setEvalCases] = useState<WorkflowEvalCase[]>([
     {
       id: "ev_1",
@@ -244,6 +259,9 @@ export function WorkflowBuilderShell() {
   const [approvalSubmitting, setApprovalSubmitting] = useState(false);
 
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [agentDirectory, setAgentDirectory] = useState<WorkflowDirectoryItem[]>([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [copiedAgentAction, setCopiedAgentAction] = useState<string | null>(null);
   const [embedModalOpen, setEmbedModalOpen] = useState(false);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -701,6 +719,73 @@ export function WorkflowBuilderShell() {
       active = false;
     };
   }, [loadWorkflowDetails, setRfEdges, setRfNodes, toCanvasEdges, toCanvasNodes]);
+
+  const loadAgentsDirectory = useCallback(async () => {
+    setDirectoryLoading(true);
+    try {
+      const listRes = await fetch("/api/workflows", { cache: "no-store" });
+      let wfList = workflows;
+      if (listRes.ok) {
+        const listJson = (await listRes.json()) as { workflows?: WorkflowRecord[] };
+        if (Array.isArray(listJson.workflows)) {
+          wfList = listJson.workflows;
+          setWorkflows(listJson.workflows);
+        }
+      }
+      const items = await Promise.all(
+        wfList.map(async (wf): Promise<WorkflowDirectoryItem> => {
+          const [wfRes, runsRes, whRes] = await Promise.all([
+            fetch(`/api/workflows/${encodeURIComponent(wf.id)}`, { cache: "no-store" }),
+            fetch(`/api/workflows/${encodeURIComponent(wf.id)}/run`, { cache: "no-store" }),
+            fetch(`/api/workflows/${encodeURIComponent(wf.id)}/webhook`, { cache: "no-store" }),
+          ]);
+          let nodeCount = 0;
+          if (wfRes.ok) {
+            const wfJson = (await wfRes.json()) as { version?: WorkflowVersionRecord };
+            nodeCount = Array.isArray(wfJson.version?.nodes) ? wfJson.version.nodes.length : 0;
+          }
+          let runCount = 0;
+          let totalTokens = 0;
+          let lastRunStatus: WorkflowRunRecord["status"] | null = null;
+          if (runsRes.ok) {
+            const runsJson = (await runsRes.json()) as {
+              runs?: Array<{ run: WorkflowRunRecord }>;
+            };
+            const list = runsJson.runs ?? [];
+            runCount = list.length;
+            totalTokens = list.reduce((sum, item) => sum + (Number(item.run.totalTokens) || 0), 0);
+            lastRunStatus = list[0]?.run.status ?? null;
+          }
+          let pathToken: string | null = null;
+          if (whRes.ok) {
+            const whJson = (await whRes.json()) as { webhook?: WorkflowWebhookRecord | null };
+            pathToken = whJson.webhook?.pathToken ?? null;
+          }
+          return {
+            id: wf.id,
+            name: wf.name,
+            description: wf.description ?? "",
+            status: wf.status,
+            pathToken,
+            runCount,
+            totalTokens,
+            lastRunStatus,
+            updatedAt: wf.updatedAt,
+            nodeCount,
+          };
+        })
+      );
+      setAgentDirectory(items);
+    } finally {
+      setDirectoryLoading(false);
+    }
+  }, [workflows]);
+
+  useEffect(() => {
+    if (viewTab === "agents" && hasProAccess) {
+      void loadAgentsDirectory();
+    }
+  }, [hasProAccess, loadAgentsDirectory, viewTab]);
 
   const handleSaveWorkflow = useCallback(
     async (nextStatus?: "draft" | "published", silent = false) => {
@@ -1529,8 +1614,8 @@ export function WorkflowBuilderShell() {
           )}
         </div>
 
-        {/* Center: Segmented Editor | Executions | Evaluations Switch */}
-        <div className="flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 shrink-0">
+        {/* Center: Segmented Editor | Executions | Evaluations | Published Agents Switch */}
+        <div className="flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 max-w-full">
           <button
             type="button"
             onClick={() => setViewTab("editor")}
@@ -1565,6 +1650,18 @@ export function WorkflowBuilderShell() {
           >
             <FlaskConical className="h-3 w-3" />
             Evaluations
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewTab("agents")}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              viewTab === "agents"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <Globe className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+            Published Agents
           </button>
         </div>
 
@@ -1789,7 +1886,224 @@ export function WorkflowBuilderShell() {
         </div>
       )}
 
-      {viewTab === "evaluations" ? (
+      {viewTab === "agents" ? (
+        /* PUBLISHED AGENTS CONTROL CENTER VIEW */
+        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
+            <div className="min-w-0">
+              <h2 className="text-sm font-extrabold text-[var(--ink)] flex items-center gap-2">
+                <Globe className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                Published Agents &amp; Workflow Directory ({agentDirectory.length || workflows.length})
+              </h2>
+              <p className="text-xs text-[var(--ink-3)] mt-0.5">
+                Launch live chat portals, copy hosted form links or embed widgets, and jump directly into any workflow flow.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void loadAgentsDirectory()}
+                disabled={directoryLoading}
+                className="!h-8 !px-3 text-xs"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${directoryLoading ? "animate-spin" : ""}`} />
+                {directoryLoading ? "Refreshing..." : "Refresh"}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => setViewTab("editor")}
+                className="!h-8 !px-3 text-xs"
+              >
+                Back to Editor
+              </Button>
+            </div>
+          </div>
+
+          {directoryLoading && agentDirectory.length === 0 ? (
+            <div className="py-12 flex items-center justify-center gap-2 text-xs font-semibold text-[var(--ink-3)]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" />
+              Loading workspace workflows...
+            </div>
+          ) : (agentDirectory.length === 0 && workflows.length === 0) ? (
+            <div className="py-12 text-center space-y-2">
+              <p className="text-xs text-[var(--ink-3)]">
+                No workflows found in this tenant yet. Create one in the Editor or start from a template.
+              </p>
+              <Button type="button" size="sm" onClick={() => setViewTab("editor")}>
+                Go to Canvas Editor
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(agentDirectory.length > 0
+                ? agentDirectory
+                : workflows.map((wf) => ({
+                    id: wf.id,
+                    name: wf.name,
+                    description: wf.description ?? "",
+                    status: wf.status,
+                    pathToken: wf.id === activeWorkflow?.id ? webhook?.pathToken ?? null : null,
+                    runCount: wf.id === activeWorkflow?.id ? runs.length : 0,
+                    totalTokens: 0,
+                    lastRunStatus: null,
+                    updatedAt: wf.updatedAt,
+                    nodeCount: wf.id === activeWorkflow?.id ? rfNodes.length : 0,
+                  }))
+              ).map((item) => {
+                const isPublished = item.status === "published";
+                const canOpenLive = isPublished && Boolean(item.pathToken);
+                const chatPath = item.pathToken ? `/chat/${item.pathToken}` : "";
+                const formPath = item.pathToken ? `/forms/${item.pathToken}` : "";
+                const itemEmbedScript = item.pathToken
+                  ? `<!-- RoleLoop AI Workflow Chat Widget -->\n<script\n  src="${originUrl}/api/workflows/widget/${item.pathToken}"\n  async\n></script>`
+                  : "";
+
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/60 p-4 flex flex-col justify-between gap-3 min-w-0"
+                  >
+                    <div className="space-y-2 min-w-0">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-extrabold text-[var(--ink)] break-words">
+                            {item.name}
+                          </h3>
+                          <p className="text-xs text-[var(--ink-2)] mt-0.5 break-words">
+                            {item.description || "AI agent & automation workflow."}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold shrink-0 ${
+                            isPublished
+                              ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                              : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                          }`}
+                        >
+                          {isPublished ? "Published" : "Draft"}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[var(--ink-3)]">
+                        <span className="rounded-md border border-[var(--line-soft)] bg-[var(--surface)] px-2 py-0.5 text-[var(--ink-2)] tabular-nums">
+                          {item.runCount} {item.runCount === 1 ? "run" : "runs"}
+                        </span>
+                        <span className="rounded-md border border-[var(--line-soft)] bg-[var(--surface)] px-2 py-0.5 text-[var(--ink-2)] tabular-nums">
+                          {item.nodeCount} {item.nodeCount === 1 ? "node" : "nodes"}
+                        </span>
+                        <span>
+                          Updated {new Date(item.updatedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--line-soft)]">
+                      {canOpenLive ? (
+                        <Link
+                          href={chatPath}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 h-7.5 text-[11px] font-extrabold no-underline transition-colors"
+                        >
+                          <MessageSquare className="h-3 w-3" />
+                          Open Live Chat
+                          <ExternalLink className="h-2.5 w-2.5 opacity-80" />
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          title="Publish this workflow to activate live chat"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-3)] px-2.5 h-7.5 text-[11px] font-bold opacity-60 cursor-not-allowed"
+                        >
+                          <MessageSquare className="h-3 w-3" />
+                          Open Live Chat
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={!canOpenLive}
+                        onClick={() => {
+                          if (!canOpenLive) return;
+                          void navigator.clipboard?.writeText(`${originUrl}${chatPath}`);
+                          setCopiedAgentAction(`chat:${item.id}`);
+                          setTimeout(() => setCopiedAgentAction(null), 1800);
+                        }}
+                        className="btn press !h-7.5 !px-2.5 text-[11px] disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {copiedAgentAction === `chat:${item.id}` ? (
+                          <Check className="h-3 w-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        {copiedAgentAction === `chat:${item.id}` ? "Copied ✓" : "Copy Chat URL"}
+                      </button>
+
+                      {canOpenLive ? (
+                        <Link
+                          href={formPath}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 h-7.5 text-[11px] font-extrabold no-underline transition-colors"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Open Form
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          title="Publish this workflow to activate hosted form"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-3)] px-2.5 h-7.5 text-[11px] font-bold opacity-60 cursor-not-allowed"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Open Form
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={!canOpenLive}
+                        onClick={() => {
+                          if (!canOpenLive || !itemEmbedScript) return;
+                          void navigator.clipboard?.writeText(itemEmbedScript);
+                          setCopiedAgentAction(`embed:${item.id}`);
+                          setTimeout(() => setCopiedAgentAction(null), 1800);
+                        }}
+                        className="btn press !h-7.5 !px-2.5 text-[11px] text-[#4F46E5] border-[#4F46E5]/35 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {copiedAgentAction === `embed:${item.id}` ? (
+                          <Check className="h-3 w-3 text-emerald-600" />
+                        ) : (
+                          <Code2 className="h-3 w-3" />
+                        )}
+                        {copiedAgentAction === `embed:${item.id}`
+                          ? "Copied <script> ✓"
+                          : "Copy Embed <script>"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void loadWorkflowDetails(item.id);
+                          setViewTab("editor");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[#4F46E5] text-[var(--ink)] px-2.5 h-7.5 text-[11px] font-extrabold cursor-pointer transition-colors ml-auto"
+                      >
+                        Edit Flow &rarr;
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : viewTab === "evaluations" ? (
         /* EVALUATIONS DATASET & A/B COMPARE SCORER VIEW */
         <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">

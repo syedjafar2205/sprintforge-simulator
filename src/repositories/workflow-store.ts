@@ -11,6 +11,7 @@ import type {
   WorkflowProviderId,
   WorkflowRecord,
   WorkflowRunRecord,
+  WorkflowRunStatus,
   WorkflowSettings,
   WorkflowStatus,
   WorkflowStepLogRecord,
@@ -1065,4 +1066,170 @@ export async function lookupPublishedFormByPathToken(pathToken: string): Promise
     loaded.version.nodes.find((n) => n.kind.startsWith("trigger_"));
   if (!formNode) return null;
   return { workflow: loaded.workflow, version: loaded.version, formNode };
+}
+
+export interface WorkflowDirectoryEntry {
+  id: string;
+  name: string;
+  description: string;
+  status: WorkflowStatus;
+  pathToken: string | null;
+  runCount: number;
+  totalTokens: number;
+  lastRunStatus: WorkflowRunStatus | null;
+  updatedAt: string;
+  nodeCount: number;
+}
+
+export interface PublishedWorkflowDemoSummary {
+  id: string;
+  name: string;
+  description: string;
+  chatPath: string;
+  formPath: string;
+  runCount: number;
+  updatedAt: string;
+}
+
+/**
+ * Lists safe, secret-free workflow directory entries for a single tenant
+ * across both Postgres and local file/in-memory stores.
+ */
+export async function listWorkflowDirectoryForTenant(
+  tenantId: string
+): Promise<WorkflowDirectoryEntry[]> {
+  const cleanTenant = tenantId.trim();
+  if (!cleanTenant) return [];
+
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const [wfRes, runRes, whRes] = await Promise.all([
+      pool.query<{
+        id: string;
+        name: string;
+        description: string;
+        status: string;
+        updated_at: Date | string;
+        version_data: WorkflowVersionRecord | null;
+      }>(
+        `SELECT w.id, w.name, w.description, w.status, w.updated_at, v.data AS version_data
+         FROM sf_wf_workflows w
+         LEFT JOIN sf_wf_versions v ON v.id = w.active_version_id AND v.tenant_id = w.tenant_id
+         WHERE w.tenant_id = $1
+         ORDER BY w.updated_at DESC`,
+        [cleanTenant]
+      ),
+      pool.query<{
+        workflow_id: string;
+        run_count: number;
+        total_tokens: string | number;
+        last_run_status: WorkflowRunStatus | null;
+      }>(
+        `SELECT
+           workflow_id,
+           COUNT(*)::int AS run_count,
+           COALESCE(SUM(CASE WHEN (data->>'totalTokens') ~ '^[0-9]+$' THEN (data->>'totalTokens')::bigint ELSE 0 END), 0)::bigint AS total_tokens,
+           (ARRAY_AGG(status ORDER BY started_at DESC))[1] AS last_run_status
+         FROM sf_wf_runs
+         WHERE tenant_id = $1
+         GROUP BY workflow_id`,
+        [cleanTenant]
+      ),
+      pool.query<{ workflow_id: string; path_token: string }>(
+        `SELECT workflow_id, path_token
+         FROM sf_wf_webhooks
+         WHERE tenant_id = $1 AND is_active = TRUE`,
+        [cleanTenant]
+      ),
+    ]);
+
+    const runMap = new Map(runRes.rows.map((r) => [r.workflow_id, r]));
+    const whMap = new Map(whRes.rows.map((w) => [w.workflow_id, w.path_token]));
+
+    const entries: WorkflowDirectoryEntry[] = [];
+    for (const r of wfRes.rows) {
+      const status: WorkflowStatus = r.status === "published" ? "published" : "draft";
+      let pathToken: string | null = whMap.get(r.id) ?? null;
+      if (status === "published" && !pathToken) {
+        const provisioned = await getOrCreateWebhookForWorkflow(cleanTenant, r.id, false);
+        pathToken = provisioned?.webhook.pathToken ?? null;
+      }
+      const runAgg = runMap.get(r.id);
+      const nodeCount = Array.isArray(r.version_data?.nodes) ? r.version_data.nodes.length : 0;
+      const updatedAt =
+        r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at);
+
+      entries.push({
+        id: r.id,
+        name: r.name,
+        description: r.description ?? "",
+        status,
+        pathToken,
+        runCount: Number(runAgg?.run_count ?? 0),
+        totalTokens: Number(runAgg?.total_tokens ?? 0),
+        lastRunStatus: runAgg?.last_run_status ?? null,
+        updatedAt,
+        nodeCount,
+      });
+    }
+    return entries;
+  }
+
+  const s = loadLocalStore();
+  const tenantWorkflows = s.workflows
+    .filter((w) => w.tenantId === cleanTenant)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  const entries: WorkflowDirectoryEntry[] = [];
+  for (const w of tenantWorkflows) {
+    const version = s.versions.find(
+      (v) => v.id === w.activeVersionId && v.tenantId === cleanTenant
+    );
+    const wfRuns = s.runs
+      .filter((r) => r.workflowId === w.id && r.tenantId === cleanTenant)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    const wh = s.webhooks.find(
+      (item) => item.workflowId === w.id && item.tenantId === cleanTenant && item.isActive
+    );
+    let pathToken: string | null = wh?.pathToken ?? null;
+    if (w.status === "published" && !pathToken) {
+      const provisioned = await getOrCreateWebhookForWorkflow(cleanTenant, w.id, false);
+      pathToken = provisioned?.webhook.pathToken ?? null;
+    }
+
+    entries.push({
+      id: w.id,
+      name: w.name,
+      description: w.description ?? "",
+      status: w.status,
+      pathToken,
+      runCount: wfRuns.length,
+      totalTokens: wfRuns.reduce((sum, r) => sum + (Number(r.totalTokens) || 0), 0),
+      lastRunStatus: wfRuns[0]?.status ?? null,
+      updatedAt: w.updatedAt,
+      nodeCount: Array.isArray(version?.nodes) ? version.nodes.length : 0,
+    });
+  }
+  return entries;
+}
+
+/**
+ * Returns safe read-only metadata for published live AI workflow demos
+ * belonging strictly to the given tenant (zero credentials or secrets exposed).
+ */
+export async function listPublishedWorkflowDemosForTenant(
+  tenantId: string
+): Promise<PublishedWorkflowDemoSummary[]> {
+  const directory = await listWorkflowDirectoryForTenant(tenantId);
+  return directory
+    .filter((entry) => entry.status === "published" && Boolean(entry.pathToken))
+    .map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      description: entry.description,
+      chatPath: `/chat/${entry.pathToken!}`,
+      formPath: `/forms/${entry.pathToken!}`,
+      runCount: entry.runCount,
+      updatedAt: entry.updatedAt,
+    }));
 }

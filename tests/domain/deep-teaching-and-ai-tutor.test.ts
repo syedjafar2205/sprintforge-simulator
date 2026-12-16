@@ -14,6 +14,7 @@ import {
   buildWorkTaskGuide,
   buildZeroKnowledgeLessonPack,
 } from "../../src/domain/deep-teaching";
+import { ALL_AI_ACADEMY_LESSONS } from "../../src/domain/ai-atlas-tracks";
 import {
   loadVisualTrack,
   VISUAL_TRACK_CATALOG,
@@ -353,6 +354,8 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
               );
             if (!hasExplicitSqlCode) {
               const combined = [
+                multi.whatIsIt,
+                multi.whyTeamsUseIt,
                 multi.analogy,
                 multi.mistake,
                 ...multi.checklist,
@@ -368,10 +371,30 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
               }
             }
           }
+          expect(multi.whatIsIt.trim().length, `Missing whatIsIt in ${meta.id}/${lesson.id}`).toBeGreaterThan(25);
+          expect(multi.whyTeamsUseIt.trim().length, `Missing whyTeamsUseIt in ${meta.id}/${lesson.id}`).toBeGreaterThan(20);
         }
       }
     }
-    expect(auditedLessons).toBeGreaterThanOrEqual(460);
+    expect(auditedLessons).toBe(582);
+
+    // Every single one of the 176 AI Academy lessons must also have crisp What-Is-It + Why-Teams-Use-It
+    expect(ALL_AI_ACADEMY_LESSONS.length).toBe(176);
+    for (const aiLesson of ALL_AI_ACADEMY_LESSONS) {
+      const step = aiLesson.steps[0];
+      const guide = buildLessonMultiExamples(
+        step ? `${step.title} ${step.explanation}` : "",
+        undefined,
+        aiLesson.title,
+        aiLesson.domainKind || "llm",
+        step?.code
+      );
+      expect(guide.whatIsIt.trim().length, `Missing AI whatIsIt in ${aiLesson.id}`).toBeGreaterThan(25);
+      expect(guide.whyTeamsUseIt.trim().length, `Missing AI whyTeamsUseIt in ${aiLesson.id}`).toBeGreaterThan(20);
+      for (const leak of LEAK_PATTERNS) {
+        expect(`${guide.whatIsIt}\n${guide.whyTeamsUseIt}\n${guide.analogy}`).not.toMatch(leak);
+      }
+    }
 
     // Coding Arena Java & Python questions must never leak SQL analogies either
     for (const q of INTERVIEW_BANK_ALL) {
@@ -379,6 +402,81 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
         const g = buildQuestionDeepGuide(q);
         expect(g.everydayAnalogy, `SQL leak in Arena ${q.id}`).not.toMatch(
           /FROM picks the notebook|WHERE phone = NULL|GROUP BY merges all students/i
+        );
+      }
+    }
+  });
+
+  it("provides tailored What-Is-It & Why-Teams-Use-It across basic and advanced topics in all 18 tracks with zero SQL leaks", () => {
+    const cases: Array<{
+      trackId: string;
+      title: string;
+      source: string;
+      code?: string;
+      expectWhatMatch: RegExp;
+    }> = [
+      // Basic + Advanced SQL & Data
+      { trackId: "sql", title: "Basic SELECT Columns", source: "Query rows", code: "SELECT id, name FROM students;", expectWhatMatch: /sql|select|table/i },
+      { trackId: "sql", title: "B-Tree Indexes & Lookups", source: "Create index on user_id", code: "CREATE INDEX idx_u ON orders(user_id);", expectWhatMatch: /b\+ tree|sorted lookup tree/i },
+      { trackId: "sql", title: "EXPLAIN ANALYZE Plans", source: "Inspect seq scan vs index scan", code: "EXPLAIN ANALYZE SELECT * FROM orders;", expectWhatMatch: /explain analyze|x-ray/i },
+      { trackId: "sql", title: "CTEs & Window Functions", source: "WITH ranked AS (...) OVER (PARTITION BY dept)", code: "WITH ranked AS (SELECT id FROM emp) SELECT * FROM ranked;", expectWhatMatch: /cte|window function/i },
+      { trackId: "sql", title: "MVCC & Isolation Levels", source: "Dirty read, phantom read, lost update", code: "BEGIN; SELECT * FROM wallet FOR UPDATE; COMMIT;", expectWhatMatch: /mvcc|isolation/i },
+      { trackId: "data_eng", title: "Medallion Lakehouse & Delta Iceberg", source: "Bronze silver gold parquet tables", expectWhatMatch: /medallion|lakehouse|delta|iceberg/i },
+      { trackId: "data_eng", title: "Spark Shuffle & Data Skew", source: "Broadcast join vs repartition", expectWhatMatch: /spark|shuffle/i },
+      { trackId: "data_eng", title: "Airflow DAGs, dbt & CDC", source: "Orchestrate idempotent pipeline", expectWhatMatch: /airflow|dbt|cdc/i },
+
+      // Basic + Advanced DSA & Core CS
+      { trackId: "java", title: "Variables & Data Types", source: "int count = 5; String name = 'Aarav';", expectWhatMatch: /variable|storage box/i },
+      { trackId: "java", title: "Heaps & Priority Queues", source: "Top K frequent items", expectWhatMatch: /heap|priority queue/i },
+      { trackId: "python", title: "Tries & Autocomplete", source: "Prefix tree word lookup", expectWhatMatch: /trie|prefix tree/i },
+      { trackId: "python", title: "Dynamic Programming & Memoization", source: "Coin change DP table", expectWhatMatch: /dynamic programming|overlapping/i },
+      { trackId: "java", title: "Union-Find Connected Components", source: "Disjoint set path compression", expectWhatMatch: /union-find|disjoint set/i },
+      { trackId: "core_cs", title: "OS Deadlocks, Mutexes & Paging", source: "Circular lock wait and page fault", expectWhatMatch: /deadlock|paging|context switching/i },
+      { trackId: "core_cs", title: "TCP 3-Way Handshake & TLS", source: "SYN SYN-ACK ACK packet flow", expectWhatMatch: /tcp|tls|dns/i },
+
+      // Basic + Advanced Web, JS/React, Git, Backend & System Design
+      { trackId: "web", title: "Flexbox & Responsive Layout", source: "Semantic HTML and CSS Grid", expectWhatMatch: /semantic html|flexbox|css grid/i },
+      { trackId: "js_react", title: "JS Event Loop & Microtasks", source: "Call stack vs promise queue", expectWhatMatch: /event loop|microtask|closures/i },
+      { trackId: "js_react", title: "React Hooks & useState", source: "Component state and useEffect cleanup", expectWhatMatch: /react|hooks|state/i },
+      { trackId: "git", title: "Feature Branches & Pull Requests", source: "git checkout -b and merge cleanly", expectWhatMatch: /git|snapshot|branches/i },
+      { trackId: "backend", title: "REST API Validation & JWT Auth", source: "Return HTTP 400 on bad input", expectWhatMatch: /rest api|validation|http/i },
+      { trackId: "backend", title: "Circuit Breaker & Retries", source: "Exponential backoff with jitter", expectWhatMatch: /circuit breaker|backoff|idempotency/i },
+      { trackId: "sysdesign", title: "Consistent Hashing & Virtual Nodes", source: "Hash ring minimizes key moves", expectWhatMatch: /consistent hashing|ring/i },
+      { trackId: "sysdesign", title: "Load Balancing & Health Probes", source: "Round robin and least connections", expectWhatMatch: /load balancer/i },
+      { trackId: "sysdesign", title: "Rate Limiting (Token Bucket)", source: "Protect API from burst floods", expectWhatMatch: /rate limiting|token bucket/i },
+      { trackId: "sysdesign", title: "Caching & Cache Invalidation", source: "Redis LRU TTL cache-aside", expectWhatMatch: /caching|redis|ram/i },
+      { trackId: "sysdesign", title: "Message Queues & Kafka", source: "Consumer groups and DLQ", expectWhatMatch: /message queue|kafka/i },
+      { trackId: "sysdesign", title: "Saga & Transactional Outbox", source: "Compensating distributed transactions", expectWhatMatch: /saga|outbox/i },
+      { trackId: "sysdesign", title: "CQRS & Event Sourcing", source: "Append-only events and read projections", expectWhatMatch: /cqrs|event sourcing/i },
+      { trackId: "sysdesign", title: "Sharding & Replication", source: "Primary replica and shard keys", expectWhatMatch: /replication|sharding/i },
+      { trackId: "sysdesign", title: "API Gateway vs Service Mesh", source: "Ingress gateway vs Envoy sidecar", expectWhatMatch: /api gateway|service mesh/i },
+
+      // Cloud, DevOps, CyberSec, QA, PM, SDLC/ADLC
+      { trackId: "cloud", title: "Kubernetes Pods & HPA", source: "Ingress and autoscaling pods", expectWhatMatch: /kubernetes|pods|hpa/i },
+      { trackId: "devops", title: "Terraform IaC & GitOps Canary", source: "Remote state and progressive rollout", expectWhatMatch: /terraform|gitops|canary/i },
+      { trackId: "cybersec", title: "Zero Trust, OIDC, PKI & SIEM", source: "Least privilege and SSRF WAF defense", expectWhatMatch: /zero trust|oidc|siem/i },
+      { trackId: "qa_security", title: "Playwright E2E & XSS Defense", source: "Sanitize inputs and run regression assertions", expectWhatMatch: /qa|sanitization|parameterized/i },
+      { trackId: "pm", title: "WBS, Critical Path & RACI", source: "Prevent scope creep with clear owners", expectWhatMatch: /wbs|critical path|raci/i },
+      { trackId: "sdlc_adlc", title: "SDLC vs Agentic ADLC", source: "Deterministic CI plus human gates", expectWhatMatch: /sdlc|adlc/i },
+
+      // ML & AI / Agentic AI
+      { trackId: "ml", title: "Gradient Descent & Data Leakage", source: "Split train val test before scaling", expectWhatMatch: /machine learning|patterns/i },
+      { trackId: "llm", title: "Transformers & Self-Attention", source: "Subword tokens and context window", expectWhatMatch: /transformer|self-attention|tokens/i },
+      { trackId: "llm", title: "Hybrid Vector Search, Rerankers & Graph RAG", source: "BM25 + HNSW embeddings", expectWhatMatch: /embeddings|hybrid rag|graph rag/i },
+      { trackId: "llm", title: "LoRA & Fine-Tuning", source: "QLoRA adapter weights", expectWhatMatch: /fine-tuning|lora/i },
+      { trackId: "llm", title: "ReAct Loop, Tool Calling & MCP", source: "Model Context Protocol JSON schemas", expectWhatMatch: /react|mcp|model context protocol/i },
+      { trackId: "llm", title: "Multi-Agent Supervisor & Handoff", source: "Worker agents and checkpointing", expectWhatMatch: /multi-agent supervisor/i },
+      { trackId: "llm", title: "Guardrails, Prompt Injection & Red-Teaming", source: "Sandboxing and PII redaction", expectWhatMatch: /guardrails|prompt injection|red-teaming/i },
+      { trackId: "llm", title: "Golden Evals, KV-Cache & Circuit Breakers", source: "Prefix KV cache and paged attention", expectWhatMatch: /kv-cache/i },
+    ];
+
+    for (const c of cases) {
+      const res = buildLessonMultiExamples(c.source, undefined, c.title, c.trackId, c.code);
+      expect(res.whatIsIt, `Failed whatIsIt match for ${c.trackId}: ${c.title}`).toMatch(c.expectWhatMatch);
+      expect(res.whyTeamsUseIt.trim().length, `Empty whyTeamsUseIt for ${c.title}`).toBeGreaterThan(20);
+      if (c.trackId !== "sql") {
+        expect(`${res.whatIsIt}\n${res.whyTeamsUseIt}\n${res.analogy}`).not.toMatch(
+          /FROM picks the notebook|WHERE phone = NULL|WHERE branch = 'CSE'|GROUP BY merges all students/i
         );
       }
     }

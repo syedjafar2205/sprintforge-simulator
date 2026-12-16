@@ -16,6 +16,7 @@ import {
   Search,
   Send,
   Sparkles,
+  Wand2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { ProjectProductLogo } from "../../components/roleloop/ProjectProductLogo";
@@ -23,6 +24,12 @@ import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import { isAiLiveLabProject } from "../../domain/ai-live-labs";
+import { explainCodeSnippet } from "../../domain/code-explainer";
+import { getDomainEntity } from "../../domain/expected-vault";
+import {
+  buildGuidedBlankTemplate,
+  type GuidedBlankItem,
+} from "../../domain/guided-starters";
 import { isAi2026Project } from "../../domain/projects-100";
 import { ROLE_CATALOG } from "../../domain/roles";
 import {
@@ -48,7 +55,10 @@ import {
   isCodingRoleId,
 } from "../../domain/process-tracker";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
+import { AutoQaTargetPreview } from "../../components/workspace/AutoQaTargetPreview";
 import { MiniIdePanel } from "../../components/workspace/MiniIdePanel";
+import { SeniorPrBugSpotter } from "../../components/workspace/SeniorPrBugSpotter";
+import { ZeroCodeSoftwareSandbox } from "../../components/workspace/ZeroCodeSoftwareSandbox";
 import { ShippedProjectCardModal } from "../../components/portfolio/ShippedProjectCardModal";
 import type {
   CareerTrackId,
@@ -321,8 +331,12 @@ function StrictRoleDailyWorkspaceContent() {
   const [seniorHelpOpen, setSeniorHelpOpen] = useState(false);
   const [seniorHelpTab, setSeniorHelpTab] = useState<"expected" | "steps" | "pattern">("expected");
   const [refCopied, setRefCopied] = useState(false);
+  const [selectedRefLineIdx, setSelectedRefLineIdx] = useState<number>(0);
   const [nonCodeVerified, setNonCodeVerified] = useState(false);
   const [nonCodeError, setNonCodeError] = useState<string | null>(null);
+  const [showZeroCodeSandbox, setShowZeroCodeSandbox] = useState(false);
+  const [nonCodeGuidedBlanks, setNonCodeGuidedBlanks] = useState<GuidedBlankItem[] | null>(null);
+  const [nonCodeRevealedClues, setNonCodeRevealedClues] = useState<Record<string, boolean>>({});
   const [selectingInlineRoleId, setSelectingInlineRoleId] = useState<RoleId | null>(null);
   const [pendingRoleId, setPendingRoleId] = useState<RoleId>("backend");
   const [roleTrackFilter, setRoleTrackFilter] = useState<
@@ -344,6 +358,11 @@ function StrictRoleDailyWorkspaceContent() {
   const selectTaskAndDefaultSubItem = useCallback((task: DailyTask | null) => {
     setSelectedTask(task);
     setRefCopied(false);
+    setSelectedRefLineIdx(0);
+    setNonCodeGuidedBlanks(null);
+    setNonCodeRevealedClues({});
+    setNonCodeVerified(false);
+    setNonCodeError(null);
   }, []);
 
   const syncRepoFromWorkspace = useCallback((ws: DailyWorkspacePayload) => {
@@ -582,9 +601,42 @@ function StrictRoleDailyWorkspaceContent() {
           ]
         : [];
 
+  const activeEntity = getDomainEntity(progress.projectNumber, projectTrack.name);
+
   const canSubmitWork = showCodeOrSqlEditor
     ? notes.trim().length > 0 && Boolean(ideTestStatus?.allPassed)
     : notes.trim().length >= 25 && nonCodeVerified;
+
+  function handleLoadNonCodeGuidedStarter() {
+    if (!selectedTask) return;
+    const starter = buildGuidedBlankTemplate({
+      projectNumber: progress.projectNumber,
+      roleId: progress.roleId,
+      trackName: projectTrack.name,
+      workingDay: selectedTask.workingDayNumber ?? selectedTask.calendarDay ?? 1,
+      preferredLanguage: effectiveStackLanguage,
+    });
+    setNotes(starter.templateCode);
+    setNonCodeGuidedBlanks(starter.blanks);
+    setNonCodeRevealedClues({});
+    setNonCodeVerified(false);
+    setNonCodeError(null);
+  }
+
+  function handleFillNonCodeBlank(blankIndex: number, answerSnippet: string) {
+    if (!notes.includes("____")) return;
+    const marker = `BLANK ${blankIndex + 1}`;
+    const markerPos = notes.indexOf(marker);
+    const blankPos =
+      markerPos >= 0 ? notes.indexOf("____", markerPos) : notes.indexOf("____");
+    const targetPos = blankPos >= 0 ? blankPos : notes.indexOf("____");
+    if (targetPos < 0) return;
+    const nextNotes =
+      notes.slice(0, targetPos) + answerSnippet + notes.slice(targetPos + 4);
+    setNotes(nextNotes);
+    setNonCodeVerified(false);
+    setNonCodeError(null);
+  }
 
   function handleCheckNonCodeOutput() {
     setNonCodeError(null);
@@ -592,6 +644,11 @@ function StrictRoleDailyWorkspaceContent() {
     if (!trimmed) {
       setNonCodeVerified(false);
       setNonCodeError("Work input is empty. Write your solution for today's task first, then click Run & Verify Output.");
+      return;
+    }
+    if (trimmed.includes("____")) {
+      setNonCodeVerified(false);
+      setNonCodeError("Please replace every ____ blank using the Blank Clues above before verifying.");
       return;
     }
     if (trimmed.length < 25) {
@@ -1398,6 +1455,36 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             </Card>
 
+            <div className="space-y-2 min-w-0">
+              <button
+                type="button"
+                aria-expanded={showZeroCodeSandbox}
+                onClick={() => setShowZeroCodeSandbox((v) => !v)}
+                className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-[#4F46E5]/30 bg-[var(--surface)] hover:bg-[var(--paper-2)] px-3.5 py-2 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs cursor-pointer transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    New to Coding? See How Software Works in 3 Mins
+                  </span>
+                </span>
+                {showZeroCodeSandbox ? (
+                  <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                )}
+              </button>
+              {showZeroCodeSandbox && (
+                <ZeroCodeSoftwareSandbox
+                  projectName={projectTrack.name}
+                  uiItem={activeEntity.uiItem}
+                  endpoint={activeEntity.endpoint}
+                  tableName={activeEntity.table}
+                  badInput={activeEntity.shortBad}
+                />
+              )}
+            </div>
+
             {!effectivePlan.canAccessAllProjects && starterProj && (
               <Card variant="accent" accentColor="acid" className="p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1823,6 +1910,37 @@ function StrictRoleDailyWorkspaceContent() {
           </div>
           );
         })() : selectedTask ? (
+          <div className="space-y-3 min-w-0">
+            <div className="space-y-2 min-w-0">
+              <button
+                type="button"
+                aria-expanded={showZeroCodeSandbox}
+                onClick={() => setShowZeroCodeSandbox((v) => !v)}
+                className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-[#4F46E5]/30 bg-[var(--surface)] hover:bg-[var(--paper-2)] px-3.5 py-2 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs cursor-pointer transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    New to Coding? See How Software Works in 3 Mins
+                  </span>
+                </span>
+                {showZeroCodeSandbox ? (
+                  <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                )}
+              </button>
+              {showZeroCodeSandbox && (
+                <ZeroCodeSoftwareSandbox
+                  projectName={projectTrack.name}
+                  uiItem={activeEntity.uiItem}
+                  endpoint={activeEntity.endpoint}
+                  tableName={activeEntity.table}
+                  badInput={activeEntity.shortBad}
+                />
+              )}
+            </div>
+
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-3.5 sm:p-5 shadow-[var(--sh)]">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* LEFT SIDE: Student Input Box + Submit */}
@@ -1908,6 +2026,9 @@ function StrictRoleDailyWorkspaceContent() {
                         projectNumber={progress.projectNumber}
                         sprintNumber={progress.sprintNumber}
                         projectName={projectTrack.name}
+                        trackName={projectTrack.name}
+                        workingDay={selectedTask.workingDayNumber ?? selectedTask.calendarDay ?? 1}
+                        preferredLanguage={effectiveStackLanguage}
                         initialSavedFiles={data.savedProjectRepo?.files}
                         taskKey={selectedTask.id}
                         compactFileTabs={true}
@@ -1981,22 +2102,103 @@ function StrictRoleDailyWorkspaceContent() {
                           className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-3.5 text-sm focus:border-[#4F46E5] focus:outline-none"
                         />
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="default"
-                            onClick={handleCheckNonCodeOutput}
-                            className="!h-9 !px-3.5 text-xs font-bold"
-                          >
-                            <Play className="h-3.5 w-3.5 text-[#4F46E5]" />
-                            Run &amp; Verify Output
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="default"
+                              onClick={handleCheckNonCodeOutput}
+                              className="!h-9 !px-3.5 text-xs font-bold"
+                            >
+                              <Play className="h-3.5 w-3.5 text-[#4F46E5]" />
+                              Run &amp; Verify Output
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="default"
+                              onClick={handleLoadNonCodeGuidedStarter}
+                              className="!h-9 !px-3 text-xs font-bold border-[#4F46E5]/35 text-[#4F46E5] dark:text-[#A5B4FC]"
+                            >
+                              <Wand2 className="h-3.5 w-3.5" />
+                              Guided Starter (Fill Blanks)
+                            </Button>
+                          </div>
                           {nonCodeError && (
                             <span className="text-xs font-bold text-rose-600 dark:text-rose-400">
                               {nonCodeError}
                             </span>
                           )}
                         </div>
+                        {nonCodeGuidedBlanks && nonCodeGuidedBlanks.length > 0 && (
+                          <div className="rounded-xl border border-[#4F46E5]/25 bg-[var(--paper-2)] p-3 space-y-2 text-xs min-w-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-[var(--ink)] inline-flex items-center gap-1.5">
+                                <Lightbulb className="h-3.5 w-3.5 text-[#4F46E5]" />
+                                Replace the <code>____</code> blanks above, then click Run &amp; Verify Output:
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setNonCodeGuidedBlanks(null)}
+                                className="text-[11px] font-bold text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
+                              >
+                                Hide Clues
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {nonCodeGuidedBlanks.map((blank, idx) => {
+                                const isOpen = Boolean(nonCodeRevealedClues[blank.id]);
+                                return (
+                                  <button
+                                    key={blank.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setNonCodeRevealedClues((prev) => ({
+                                        ...prev,
+                                        [blank.id]: !isOpen,
+                                      }))
+                                    }
+                                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                                      isOpen
+                                        ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                                        : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]"
+                                    }`}
+                                  >
+                                    Check Blank #{idx + 1} clue
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {nonCodeGuidedBlanks.some((b) => nonCodeRevealedClues[b.id]) && (
+                              <div className="space-y-1.5">
+                                {nonCodeGuidedBlanks.map((blank, idx) =>
+                                  nonCodeRevealedClues[blank.id] ? (
+                                    <div
+                                      key={`${blank.id}-noncode-hint`}
+                                      className="rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]"
+                                    >
+                                      <p className="min-w-0 font-bold text-[var(--ink)]">
+                                        Blank #{idx + 1} ({blank.label}):{" "}
+                                        <span className="font-normal text-[var(--ink-2)]">
+                                          {blank.hint}
+                                        </span>
+                                      </p>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleFillNonCodeBlank(idx, blank.answerSnippet)
+                                        }
+                                        className="shrink-0 rounded-md bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[10.5px] font-bold cursor-pointer whitespace-nowrap"
+                                      >
+                                        Fill Blank #{idx + 1}
+                                      </button>
+                                    </div>
+                                  ) : null
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -2276,76 +2478,163 @@ function StrictRoleDailyWorkspaceContent() {
                           </ol>
                         )}
 
-                        {seniorHelpTab === "pattern" && (
-                          <div className="space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-[11px] font-semibold text-[var(--ink-2)] min-w-0 truncate">
-                                Exact reference ({stackBadgeLabel}) for{" "}
-                                <strong className="text-[var(--ink)]">{roleRef.filePath}</strong>
+                        {seniorHelpTab === "pattern" && (() => {
+                          const explainedLines = explainCodeSnippet(
+                            roleRef.referenceCode,
+                            roleRef.language
+                          );
+                          const nonBlankFallbackIdx = Math.max(
+                            0,
+                            explainedLines.findIndex(
+                              (l) => l.code.trim().length > 0 && !/^\s*(\/\/|#|--)/.test(l.code)
+                            )
+                          );
+                          const activeLine =
+                            explainedLines[selectedRefLineIdx] ??
+                            explainedLines[nonBlankFallbackIdx] ??
+                            explainedLines[0];
+                          return (
+                            <div className="space-y-2 min-w-0">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[11px] font-semibold text-[var(--ink-2)] min-w-0 truncate">
+                                  Exact reference ({stackBadgeLabel}) for{" "}
+                                  <strong className="text-[var(--ink)]">{roleRef.filePath}</strong>
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                      void navigator.clipboard.writeText(roleRef.referenceCode);
+                                      setRefCopied(true);
+                                      window.setTimeout(() => setRefCopied(false), 1800);
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/10 px-2.5 py-1 text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] hover:bg-[#4F46E5]/20 cursor-pointer shrink-0"
+                                >
+                                  {refCopied ? (
+                                    <>
+                                      <Check className="h-3 w-3 text-emerald-500" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3 w-3" />
+                                      Copy Reference
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                              <p className="text-[11px] font-semibold text-[#4F46E5] dark:text-[#A5B4FC]">
+                                Tap any line below to see what it does in plain English:
                               </p>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                    void navigator.clipboard.writeText(roleRef.referenceCode);
-                                    setRefCopied(true);
-                                    window.setTimeout(() => setRefCopied(false), 1800);
-                                  }
-                                }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/10 px-2.5 py-1 text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] hover:bg-[#4F46E5]/20 cursor-pointer shrink-0"
+                              <div
+                                role="list"
+                                aria-label="Interactive clickable reference lines"
+                                className="rounded-xl border border-slate-800 bg-[#0F172A] p-2 font-mono text-[11px] text-slate-100 overflow-auto max-h-72 leading-relaxed rl-code-scroll space-y-0.5"
                               >
-                                {refCopied ? (
-                                  <>
-                                    <Check className="h-3 w-3 text-emerald-500" />
-                                    Copied
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="h-3 w-3" />
-                                    Copy Reference
-                                  </>
-                                )}
-                              </button>
+                                {explainedLines.map((item, idx) => {
+                                  const isPicked = idx === (activeLine ? activeLine.lineNumber - 1 : 0);
+                                  return (
+                                    <button
+                                      key={item.lineNumber}
+                                      type="button"
+                                      onClick={() => setSelectedRefLineIdx(idx)}
+                                      className={`w-full text-left flex items-start gap-2 rounded-md px-2 py-1 transition-colors cursor-pointer ${
+                                        isPicked
+                                          ? "bg-[#4F46E5]/35 text-white ring-1 ring-[#818CF8]"
+                                          : "hover:bg-white/5 text-slate-200"
+                                      }`}
+                                    >
+                                      <span className="w-6 shrink-0 text-right font-mono text-[10px] text-slate-400 select-none pt-0.5">
+                                        {item.lineNumber}
+                                      </span>
+                                      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                                        {item.code || " "}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              {activeLine && (
+                                <div className="rounded-xl border border-[#4F46E5]/25 bg-[#4F46E5]/[0.07] p-2.5 space-y-1 text-xs min-w-0">
+                                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
+                                      Line {activeLine.lineNumber} · {activeLine.roleTag}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11.5px] font-semibold text-[var(--ink)] leading-snug break-words">
+                                    {activeLine.summary}
+                                  </p>
+                                </div>
+                              )}
                             </div>
-                            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-slate-100 overflow-auto max-h-72 leading-relaxed rl-code-scroll">
-                              {roleRef.referenceCode}
-                            </pre>
-                          </div>
-                        )}
+                          );
+                        })()}
                       </div>
                     );
                   })()}
                 </div>
+
+                {progress.roleId === "auto_qa" && (
+                  <AutoQaTargetPreview
+                    projectNumber={progress.projectNumber}
+                    shortName={activeEntity.shortName}
+                    stackLabel={getRoleAwareStackLabel(
+                      progress.roleId,
+                      effectiveStackLanguage
+                    )}
+                    uiItem={activeEntity.uiItem}
+                    endpoint={activeEntity.endpoint}
+                    field={activeEntity.field}
+                    shortBad={activeEntity.shortBad}
+                    ideSyncCount={ideSyncCount}
+                  />
+                )}
               </div>
             </div>
           </div>
+          <SeniorPrBugSpotter
+            projectNumber={progress.projectNumber}
+            roleId={progress.roleId}
+            preferredLanguage={effectiveStackLanguage}
+            workingDay={selectedTask.workingDayNumber ?? 1}
+          />
+          </div>
         ) : (
-          <Card className="p-8 text-center space-y-3">
-            <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />
-            <div className="flex justify-center">
-              <Mark color="acid">COMPLETED TODAY ✓</Mark>
-            </div>
-            <h2 className="headline text-2xl">
-              Done for today!
-            </h2>
-            <p className="text-sm text-[var(--ink-2)] max-w-xl mx-auto">
-              {dailyState.lockedCount > 0
-                ? `Done for today! Try the next Visual Lesson or Playground challenge while Day ${
-                    dailyState.currentCalendarDay + 1
-                  } unlocks tomorrow at ${
-                    data.nextUnlockLabel ?? "04:00 AM IST"
-                  }.`
-                : "Sprint complete! Keep building your streak cleanly."}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2.5 pt-1">
-              <Link href="/learn" prefetch={false} className="btn btn-primary press text-xs">
-                Try Next Visual Lesson →
-              </Link>
-              <Link href="/playground" prefetch={false} className="btn press text-xs">
-                Try Playground Challenge →
-              </Link>
-            </div>
-          </Card>
+          <div className="space-y-3 min-w-0">
+            <Card className="p-8 text-center space-y-3">
+              <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--success)]" />
+              <div className="flex justify-center">
+                <Mark color="acid">COMPLETED TODAY ✓</Mark>
+              </div>
+              <h2 className="headline text-2xl">
+                Done for today!
+              </h2>
+              <p className="text-sm text-[var(--ink-2)] max-w-xl mx-auto">
+                {dailyState.lockedCount > 0
+                  ? `Done for today! Try the next Visual Lesson or Playground challenge while Day ${
+                      dailyState.currentCalendarDay + 1
+                    } unlocks tomorrow at ${
+                      data.nextUnlockLabel ?? "04:00 AM IST"
+                    }.`
+                  : "Sprint complete! Keep building your streak cleanly."}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                <Link href="/learn" prefetch={false} className="btn btn-primary press text-xs">
+                  Try Next Visual Lesson →
+                </Link>
+                <Link href="/playground" prefetch={false} className="btn press text-xs">
+                  Try Playground Challenge →
+                </Link>
+              </div>
+            </Card>
+            <SeniorPrBugSpotter
+              projectNumber={progress.projectNumber}
+              roleId={progress.roleId}
+              preferredLanguage={effectiveStackLanguage}
+              workingDay={1}
+            />
+          </div>
         )}
         </div>
       </div>

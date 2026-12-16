@@ -79,12 +79,16 @@ export async function POST(request: Request) {
     ? WORKFLOW_STARTER_TEMPLATES.find((t) => t.id === parsed.data.templateId)
     : undefined;
 
-  const nodes = Array.isArray(parsed.data.nodes) && parsed.data.nodes.length > 0
+  const nodes = Array.isArray(parsed.data.nodes)
     ? parsed.data.nodes
-    : tpl?.nodes ?? WORKFLOW_STARTER_TEMPLATES[0].nodes;
+    : tpl
+      ? tpl.nodes
+      : [];
   const edges = Array.isArray(parsed.data.edges)
     ? parsed.data.edges
-    : tpl?.edges ?? WORKFLOW_STARTER_TEMPLATES[0].edges;
+    : tpl
+      ? tpl.edges
+      : [];
 
   const created = await createWorkflowForTenant({
     tenantId: auth.tenantId,

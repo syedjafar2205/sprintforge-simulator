@@ -937,7 +937,7 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     expect((legacyRun.steps[1]?.output as { simulatedSink?: boolean })?.simulatedSink).toBe(true);
   });
 
-  it("resolves authentic service brand icons for WhatsApp, GitHub, Email, JS, AI Agent, and custom overrides", () => {
+  it("resolves authentic service brand icons for WhatsApp, GitHub, Email, JS, AI Agent, and custom overrides", async () => {
     expect(
       resolveNodeVisualIdentity({ kind: "trigger_webhook", label: "WhatsApp Webhook" }).iconId
     ).toBe("whatsapp");
@@ -968,5 +968,41 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
       }).iconId
     ).toBe("slack");
     expect(WORKFLOW_ICON_CHOICES.length).toBeGreaterThanOrEqual(15);
+
+    // Creating a new blank workflow without templateId returns an empty canvas (0 nodes, 0 edges)
+    const blankReg = registerStudent({
+      name: "Blank Builder",
+      email: "blank-wf@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const blankUser = activateStudentProSubscription({
+      userId: blankReg.user.id,
+      razorpayOrderId: "order_blank_1",
+      razorpayPaymentId: "pay_blank_1",
+      durationDays: 30,
+    });
+    const blankCookie = `roleloop_session=${signSessionToken({
+      id: blankUser.id,
+      type: "student",
+      planState: "pro",
+      proExpiresMs: Date.now() + 30 * 86_400_000,
+    })}`;
+    const blankRes = await postWorkflows(
+      authedReq("http://localhost/api/workflows", "POST", blankCookie, {
+        name: "My Blank WhatsApp Flow",
+        nodes: [],
+        edges: [],
+      })
+    );
+    expect(blankRes.status).toBe(200);
+    const blankJson = (await blankRes.json()) as {
+      ok: boolean;
+      version: { nodes: unknown[]; edges: unknown[] };
+    };
+    expect(blankJson.ok).toBe(true);
+    expect(blankJson.version.nodes).toHaveLength(0);
+    expect(blankJson.version.edges).toHaveLength(0);
   });
 });

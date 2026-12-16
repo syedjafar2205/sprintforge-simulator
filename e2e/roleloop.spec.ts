@@ -708,6 +708,9 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByRole("button", { name: /Public Form -> AI Summary -> Email Alert/i }).click();
   await expect(page.locator("body")).toContainText(/Loaded template/i, { timeout: 15_000 });
   await page.getByRole("button", { name: /^Editor$/i }).click();
+  await page.getByRole("button", { name: /Workflow options menu/i }).click();
+  await page.getByRole("button", { name: /New Blank Workflow/i }).click();
+  await expect(page.getByRole("button", { name: /Add first step/i })).toBeVisible({ timeout: 10_000 });
 
   // Live Conversational AI Chat (/chat/[pathToken]) — AI Chat + WhatsApp Mode + live turn
   await page.goto(liveChatHref!);

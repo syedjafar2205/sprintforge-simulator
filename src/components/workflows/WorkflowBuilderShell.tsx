@@ -993,8 +993,8 @@ export function WorkflowBuilderShell() {
           name: duplicateFromCurrent
             ? `${wfName || "Workflow"} (Copy)`
             : `AI Workflow #${workflows.length + 1}`,
-          templateId: duplicateFromCurrent ? undefined : "ai-triage-router",
-          ...(currGraph ? { nodes: currGraph.nodes, edges: currGraph.edges } : {}),
+          nodes: currGraph ? currGraph.nodes : [],
+          edges: currGraph ? currGraph.edges : [],
         }),
       });
       const json = (await res.json()) as {
@@ -1007,16 +1007,25 @@ export function WorkflowBuilderShell() {
         setActiveWorkflow(json.workflow);
         setWfName(json.workflow.name);
         setWfTags(json.workflow.tags ?? json.version.settings?.tags ?? []);
-        if (Array.isArray(json.version.settings?.evaluations) && json.version.settings.evaluations.length > 0) {
-          setEvalCases(json.version.settings.evaluations);
-        }
+        setWebhook(null);
+        setPlainWebhookSecret(null);
+        setEvalCases(
+          Array.isArray(json.version.settings?.evaluations)
+            ? json.version.settings.evaluations
+            : []
+        );
         setEvalResults([]);
         setRfNodes(toCanvasNodes(json.version.nodes, new Map(), nodeHandlersRef.current));
         setRfEdges(toCanvasEdges(json.version.edges, new Map(), edgeHandlersRef.current));
         setSelectedNodeId(json.version.nodes[0]?.id ?? null);
         setLatestSteps([]);
         setDirty(false);
-        setStatusBanner({ ok: true, message: `Created "${json.workflow.name}".` });
+        setStatusBanner({
+          ok: true,
+          message: duplicateFromCurrent
+            ? `Duplicated "${json.workflow.name}".`
+            : `Created blank "${json.workflow.name}". Click + Add first step.`,
+        });
       }
     } finally {
       setSaving(false);
@@ -1426,7 +1435,7 @@ export function WorkflowBuilderShell() {
                 }}
                 className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-[var(--paper-2)] text-left font-bold cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5 text-[#4F46E5]" /> New Workflow
+                <Plus className="h-3.5 w-3.5 text-[#4F46E5]" /> New Blank Workflow
               </button>
               <button
                 type="button"

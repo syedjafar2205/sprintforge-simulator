@@ -163,138 +163,147 @@ const SLIDES: GuideSlide[] = [
         tip: "Once saved in Vault, RoleLoop automatically picks up your latest Flash key on AI Agent nodes — even if the node dropdown is left on Auto!",
       },
       {
-        heading: "Option C — Fast Free Alternative: Groq API Key",
+        heading: "Option C — Fast Free Key: Groq API (Recommended for Speed)",
         points: [
-          "1. Create a free key at https://console.groq.com/keys (no credit card needed).",
-          "2. In Vault, choose 'Chat Completions (/v1) Key', paste your key, and set Custom Base URL to: https://api.groq.com/openai/v1",
-          "3. In Node Config, set Provider to Chat Completions (/v1) and model to e.g. openai/gpt-oss-20b.",
+          "1. Sign up free at https://console.groq.com/keys (no credit card needed) and create your own gsk_... key.",
+          "2. In RoleLoop -> Create -> AI Workflows -> click 'Vault' -> choose 'Chat Completions (/v1) Key' -> paste your gsk_... key and click Save.",
+          "3. Inside any AI Agent's right-side 'Node Config' panel, set Provider = 'Chat Completions (/v1)' and Model ID = 'openai/gpt-oss-20b' (or leave 'roleloop-chat' — RoleLoop auto-picks it for Groq keys).",
+          "4. Every student uses their own Vault key in their own account, so 3,000+ students can run Groq bots without blocking each other.",
         ],
+        tip: "With a gsk_... Groq key saved in Vault, RoleLoop automatically routes requests to https://api.groq.com/openai/v1 — you don't even have to type a custom URL.",
       },
     ],
     snippets: [
       {
-        label: "Groq Custom Base URL (Paste in Vault -> Chat Completions)",
-        code: "https://api.groq.com/openai/v1",
+        label: "Recommended Fast Groq Model ID (Paste in AI Agent -> Model ID)",
+        code: "openai/gpt-oss-20b",
       },
     ],
   },
   {
     id: "first-ai-agent",
     stepLabel: "Slide 4 of 10",
-    title: "How to Create Your First AI Agent (Point-to-Point)",
+    title: "Example 1: Build a ChatGPT-Style AI Assistant (2 Nodes)",
     summary:
-      "Follow these exact 6 steps to build a working AI Agent from a blank canvas in under 3 minutes.",
+      "Start from a completely blank canvas and build your own live ChatGPT-style study tutor, coding helper, or Q&A assistant in under 3 minutes.",
     icon: Bot,
     category: "Recipes",
     diagram: [
-      { title: "Manual Trigger", subtitle: "Test message JSON", tone: "trigger" },
-      { title: "AI Agent", subtitle: "System Instructions", tone: "agent" },
-      { title: "Respond / Output", subtitle: "Final clean reply", tone: "action" },
+      { title: "Webhook Trigger", subtitle: "Receives chat messages", tone: "trigger" },
+      { title: "AI Agent + Memory", subtitle: "Chat Completions (/v1)", tone: "agent" },
+      { title: "Open Live Chat", subtitle: "Full ChatGPT UI", tone: "action" },
     ],
     sections: [
       {
-        heading: "Point-by-point build steps",
+        heading: "Step-by-step from a Blank Canvas",
         points: [
-          "Step 1: Go to Create -> AI Workflows and click '+ New' (or choose a starter from 'Templates').",
-          "Step 2: Click the '+' icon in the canvas rail -> add 'Manual Trigger'. Put a sample JSON like {\"message\": \"Hi, what is your refund policy?\"}.",
-          "Step 3: Click '+' after the trigger -> add 'AI Agent'.",
-          "Step 4: Double-click the AI Agent node to open the 3-Pane Editor. Write plain-English System Instructions explaining its job and tone.",
-          "Step 5: In User Prompt, enter {{trigger.message}} so the AI reads whatever message started the run.",
-          "Step 6: Click 'Execute Workflow' at the bottom center. Open the 'Logs' dock to see the exact text & JSON produced, then click 'Save' & 'Publish'.",
+          "Step 1: Go to Create -> AI Workflows -> click '...' (top-right options) -> choose 'New Blank Workflow'.",
+          "Step 2: Click 'Add first step...' on the blank canvas -> pick 'Webhook Trigger'.",
+          "Step 3: Click '+' (right tool rail) -> add 'AI Agent' -> drag a wire from the Trigger's right dot to the AI Agent's left dot.",
+          "Step 4: Click the AI Agent node and configure it in the right 'Node Config' panel: Provider = 'Chat Completions (/v1)', Model ID = 'openai/gpt-oss-20b', User Prompt = {{trigger.message}}, and tick 'Window Memory' (leave 'Output Parser (JSON)' unchecked for natural chat).",
+          "Step 5: Click 'Execute Workflow' (bottom-center of canvas) -> verify green checkmarks in the right 'Logs' tab -> click 'Save' -> click 'Publish'.",
+          "Step 6: Click 'Open Live Chat' in the green 'Live' bar at the top — you now have a full ChatGPT-style thread ('AI Chat' tab) with memory and 'New Chat'!",
         ],
       },
       {
-        heading: "Where is my Agent after building it? (How real users reach it)",
+        heading: "3 Ways users reach your Agent after Publish",
         points: [
-          "Think of the entire connected flow (Trigger -> AI Agent -> Logic -> Action) AS your Agent. Inside the canvas, the 'AI Agent' box is its thinking brain.",
-          "1. For a ready-to-share webpage users can open right away: Use 'Hosted Web Form' as your Trigger, click 'Publish', and copy the live /forms/... link shown inside the Trigger's Node Config.",
-          "2. For a website chat widget, mobile app, or WhatsApp bot: Use 'Webhook Trigger', click 'Publish', and copy its Live Webhook URL inside the Trigger's Node Config — any app calling that URL gets your Agent's reply.",
-          "3. For automatic background runs: Use 'Schedule (Cron)' or 'RoleLoop Event' — it runs on its own without anyone opening a link.",
+          "1. Live ChatGPT & WhatsApp Screen: Click 'Open Live Chat' (/chat/...) in the green Live bar to talk to your agent directly.",
+          "2. Public Intake Form: Use 'Hosted Web Form' as your Trigger and click 'Open Form' (/forms/...) for a shareable web form page.",
+          "3. Developer API Webhook: Click 'API' in the green Live bar to copy the HTTPS endpoint and call it from your own React, mobile, or backend project.",
         ],
       },
     ],
     snippets: [
       {
-        label: "Starter System Instructions (Copy & Paste)",
-        code: "You are a friendly support assistant for ShopFast. Answer customer questions clearly in 2-3 short sentences. Never invent prices or policies.",
+        label: "ChatGPT Assistant System Instructions (Copy & Paste)",
+        code: "You are a clear, helpful ChatGPT-style coding and study assistant. Explain step by step with concise examples and remember what the user told you earlier.",
+      },
+      {
+        label: "User Prompt Expression for ChatGPT Assistant",
+        code: "{{trigger.message}}",
       },
     ],
-    actionHref: { label: "Try in AI Workflows Builder", href: "/workflows" },
+    actionHref: { label: "Try Blank Workflow in Builder", href: "/workflows" },
   },
   {
     id: "website-chatbot",
     stepLabel: "Slide 5 of 10",
-    title: "How to Build a Chatbot (Remembering Conversation)",
+    title: "Example 2: Build a Website Customer Support Chatbot",
     summary:
-      "A real chatbot remembers what the user said earlier instead of treating every message like a stranger. Turning on Persistent Memory makes this work automatically.",
+      "Build an FAQ or campus portal chatbot that remembers every visitor separately by userId and works both in RoleLoop's Live Chat and on your own HTML/React site.",
     icon: MessageSquare,
     category: "Recipes",
     diagram: [
-      { title: "Webhook / Form", subtitle: "userId + message", tone: "trigger" },
-      { title: "AI Agent", subtitle: "Memory ON (per user)", tone: "agent" },
-      { title: "Respond / Output", subtitle: "Returns reply JSON", tone: "action" },
+      { title: "Website Chat Hook", subtitle: "userId + message", tone: "trigger" },
+      { title: "AI Agent + Memory", subtitle: "Session Key = userId", tone: "agent" },
+      { title: "Live Chat / API", subtitle: "Returns agent reply", tone: "action" },
     ],
     sections: [
       {
-        heading: "How Chatbot Memory works",
+        heading: "Build & connect your Website Chatbot step-by-step",
         points: [
-          "1. Trigger: Use 'Webhook Trigger' so your app/frontend can POST {" + '"userId": "user_42", "message": "Hello"' + "}.",
-          "2. AI Agent Settings: Turn ON 'Window Memory' (or attach the Persistent Memory sub-node at the bottom of the AI Agent).",
-          "3. CRITICAL STEP — Set Memory Key dynamically: Set 'Memory Key' to {{trigger.body.userId}} (or {{trigger.body.email}}). Now User A's chat history is completely separate from User B's!",
-          "4. Turn OFF Structured JSON if you just want natural conversational text, OR keep it ON with {\"reply\": \"string\"} for clean app parsing.",
-          "5. Finish with 'Respond / Output' returning {{agent_1.output.text}} so the caller receives the reply immediately.",
+          "1. Start from '...' -> 'New Blank Workflow' -> add 'Webhook Trigger' and rename it 'Website Chat Hook'.",
+          "2. Add 'AI Agent' and connect Website Chat Hook -> AI Agent. Set System Instructions to your product/campus FAQs, and set User Prompt to: Visitor ({{trigger.body.userId}}): {{trigger.message}}",
+          "3. Turn ON 'Window Memory', then click '+' under 'Memory' on the bottom of the AI Agent card -> set Session Key to {{trigger.body.userId}} so Visitor A never mixes with Visitor B.",
+          "4. Keep 'Output Parser (JSON)' OFF for natural conversation replies, click 'Execute Workflow', then 'Save' and 'Publish'.",
+          "5. Test immediately via 'Open Live Chat', or click 'API' in the green Live bar and POST { userId, message } JSON from your own website frontend.",
         ],
-        tip: "RoleLoop saves the last 10–20 turns cleanly inside PostgreSQL per tenant and Memory Key — zero external Redis or vector database needed.",
+        tip: "RoleLoop saves conversation turns per Session Key cleanly in PostgreSQL — zero extra database or Redis setup needed.",
       },
     ],
     snippets: [
       {
-        label: "Dynamic Chatbot Memory Key Expression",
+        label: "Per-Visitor Memory Session Key Expression",
         code: "{{trigger.body.userId}}",
       },
       {
-        label: "Sample Webhook POST Payload to Test Your Chatbot",
-        code: '{\n  "userId": "student_101",\n  "message": "Remember that my favorite track is Backend Java. What should I learn first?"\n}',
+        label: "Sample POST JSON From Your Website to RoleLoop API",
+        code: '{\n  "userId": "visitor_101",\n  "message": "Remember I am preparing for Backend Java. How much is Pro?"\n}',
       },
     ],
   },
   {
     id: "whatsapp-agent",
     stepLabel: "Slide 6 of 10",
-    title: "How to Build a WhatsApp Auto-Reply Agent",
+    title: "Example 3: WhatsApp Auto-Reply Agent (Step-by-Step)",
     summary:
-      "Connect WhatsApp messages to RoleLoop using a Webhook Trigger + AI Agent + HTTP Request so incoming messages get smart replies automatically.",
+      "Build a real WhatsApp AI bot from a blank canvas with green WhatsApp badges, per-phone memory, instant browser testing in WhatsApp Mode, and optional real-phone webhook connection.",
     icon: PhoneBadgeIcon,
     category: "Recipes",
     diagram: [
-      { title: "WhatsApp -> Webhook", subtitle: "Phone + text JSON", tone: "trigger" },
-      { title: "AI Agent + Memory", subtitle: "Key = Sender Phone", tone: "agent" },
-      { title: "HTTP POST", subtitle: "Send Reply via API", tone: "action" },
+      { title: "WhatsApp Webhook", subtitle: "From + ProfileName + Body", tone: "trigger" },
+      { title: "AI Agent + Memory", subtitle: "Key = {{trigger.body.From}}", tone: "agent" },
+      { title: "WhatsApp Reply", subtitle: "Live WhatsApp Mode / API", tone: "action" },
     ],
     sections: [
       {
-        heading: "Before you start (Honest setup note)",
+        heading: "Part A — Build & test on RoleLoop in 3 minutes (Blank Canvas)",
         points: [
-          "RoleLoop connects to WhatsApp through standard HTTPS Webhooks and HTTP Requests (there isn't a separate 1-click Meta login button yet).",
-          "Easiest free way to test on your own phone: Twilio WhatsApp Sandbox (forwards incoming WhatsApp texts directly via POST JSON with no extra verify server) OR Meta WhatsApp Cloud API (if your Meta webhook forwarder relays POST events to RoleLoop).",
+          "1. Click '...' -> 'New Blank Workflow' -> 'Add first step...' -> add 'Webhook Trigger' and rename it 'WhatsApp Webhook' (it automatically gets the green WhatsApp logo!).",
+          "2. Add 'AI Agent' -> connect WhatsApp Webhook -> AI Agent -> set Provider = 'Chat Completions (/v1)', Model ID = 'openai/gpt-oss-20b'.",
+          "3. Set System Instructions (e.g. 'Reply warmly in 2-3 short lines for WhatsApp support.') and User Prompt to: Sender: {{trigger.body.ProfileName}} ({{trigger.body.From}})\nMessage: {{trigger.body.Body}}",
+          "4. Tick 'Window Memory', click '+' under Memory on the AI Agent bottom edge, and set Session Key = {{trigger.body.From}} so every phone number keeps its own chat history.",
+          "5. Optional: add 'Respond / Output' renamed 'Send WhatsApp Reply', connect AI Agent -> Send WhatsApp Reply, and return { reply: {{<AGENT_ID>.output.text}} } (check Node (<id>) at the top of Node Config).",
+          "6. Click 'Execute Workflow' -> 'Save' -> 'Publish' -> click 'Open Live Chat' and switch to the 'WhatsApp Mode' tab! Test different Simulated Phone numbers to verify separate memory.",
         ],
       },
       {
-        heading: "Exact 6 steps to wire your WhatsApp Agent",
+        heading: "Part B — Connect to a Real Phone Number (Twilio / Meta Cloud API)",
         points: [
-          "1. Add 'Webhook Trigger' on your canvas, click 'Save', and click 'Publish' (Draft webhooks return 409; it MUST be Published to go live!).",
-          "2. Copy your RoleLoop Webhook URL from Node Config and paste it as the incoming webhook URL in Twilio Sandbox or your WhatsApp gateway.",
-          "3. Open 'Vault': save your Gemini/Groq key AND save your WhatsApp/Twilio token under 'HTTP Bearer / Webhook Secret'.",
-          "4. Connect 'AI Agent': set User Prompt to {{trigger.body.Body}} (or {{trigger.body.message}}) and Memory Key to {{trigger.body.From}} so each phone number has its own chat memory.",
-          "5. Connect 'HTTP Request' node after AI Agent: set Method = POST, URL = your provider's Send Message API URL, select your Vault Bearer token, and inject {{agent_1.output.text}} in the message body.",
-          "6. Test locally first with Manual/Webhook sample JSON -> watch Logs -> then message your sandbox number on WhatsApp!",
+          "To forward real WhatsApp messages from your own phone: click 'API' in the green Live bar (or copy Tenant Webhook URL inside WhatsApp Webhook's Node Config) and paste that HTTPS URL into Twilio WhatsApp Sandbox (no verify server needed) or your Meta WhatsApp webhook relay.",
+          "To send the reply back to Twilio/Meta automatically, attach an 'HTTP Request' node after AI Agent with Method = POST, URL = your provider's Messages API, and your Vault Bearer token.",
         ],
       },
     ],
     snippets: [
       {
-        label: "WhatsApp Reply HTTP Body Template (Example JSON)",
-        code: '{\n  "to": "{{trigger.body.From}}",\n  "type": "text",\n  "text": {\n    "body": "{{agent_1.output.text}}"\n  }\n}',
+        label: "WhatsApp AI Agent User Prompt (Copy & Paste)",
+        code: "Sender: {{trigger.body.ProfileName}} ({{trigger.body.From}})\nMessage: {{trigger.body.Body}}",
+      },
+      {
+        label: "WhatsApp Reply Output JSON (Replace <AGENT_ID> with your AI node id)",
+        code: '{\n  "ok": true,\n  "channel": "whatsapp",\n  "to": "{{trigger.body.From}}",\n  "reply": "{{agent_1.output.text}}"\n}',
       },
     ],
   },
@@ -395,12 +404,20 @@ const SLIDES: GuideSlide[] = [
     ],
     sections: [
       {
+        heading: "3 Golden Rules So Students Never Get Stuck",
+        points: [
+          "Rule 1 — Always check Node (<id>) at the top of Node Config: If your AI Agent node ID is agent_42, write {{agent_42.output.text}} instead of assuming agent_1.",
+          "Rule 2 — Save & Publish before opening Live Chat or API: Draft workflows return 409 when called externally. Click 'Save', then 'Publish' to activate the green Live bar.",
+          "Rule 3 — Keep 'Output Parser (JSON)' OFF for normal chatbots: Turn it ON only when an If / Else branch needs structured fields like priority ('high' vs 'normal').",
+        ],
+      },
+      {
         heading: "Instant Fix Table for Beginners",
         points: [
-          "Error: 'The bound service account is deleted or disabled' -> Your Google AI Studio key belongs to a deleted/inactive GCP project. Open aistudio.google.com/apikey -> Create API key in NEW project -> re-save in Vault.",
+          "Error: 'The bound service account is deleted or disabled' -> Your Flash API key belongs to a deleted project. Open aistudio.google.com/apikey -> Create API key in NEW project (or use a free Groq gsk_... key under Chat API).",
           "Error: 'Webhook returns 409' -> Your workflow is still in Draft mode. Click the amber 'Publish' button in the top bar.",
-          "Issue: 'If/Else always goes False' -> Make sure 'Structured JSON Output' is checked on the AI Agent node so output.object.priority exists.",
-          "Issue: 'Chatbot forgets earlier messages' -> Turn ON 'Window Memory' and use a stable Memory Key like {{trigger.body.userId}}.",
+          "Issue: 'If/Else always goes False' -> Make sure 'Output Parser (JSON)' is checked on the AI Agent node so output.object.priority exists.",
+          "Issue: 'Chatbot forgets earlier messages' -> Turn ON 'Window Memory' and attach '+' Memory with a dynamic Session Key like {{trigger.body.From}} or {{trigger.body.userId}}.",
         ],
       },
     ],
@@ -496,7 +513,7 @@ export function AgentGuideShell() {
             </span>
           </div>
 
-          <div className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-x-visible pb-1 lg:pb-0">
+          <div className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar lg:overflow-x-visible pb-1 lg:pb-0">
             {SLIDES.map((s, idx) => {
               const active = idx === activeIdx;
               const Icon = s.icon;

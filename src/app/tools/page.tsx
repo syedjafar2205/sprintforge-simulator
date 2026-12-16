@@ -18,6 +18,7 @@ import {
   Table2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
+import { RoleLoopIsoIcon, type IsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -399,14 +400,14 @@ function CompanyToolsContent() {
     }
   }
 
-  const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType }> = {
-    jira: { label: "Sprint Board", icon: Kanban },
-    github: { label: "PR Gate", icon: GitBranch },
-    figma: { label: "UI Spec", icon: Figma },
-    contentful: { label: "Copy Studio", icon: FileText },
-    db: { label: "DB Studio", icon: Table2 },
-    postman: { label: "API Sandbox", icon: Database },
-    sentry: { label: "Bug Monitor", icon: Activity },
+  const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType; isoIcon: IsoIconName }> = {
+    jira: { label: "Sprint Board", icon: Kanban, isoIcon: "sprint_board" },
+    github: { label: "PR Gate", icon: GitBranch, isoIcon: "pr_gate" },
+    figma: { label: "UI Spec", icon: Figma, isoIcon: "ui_spec" },
+    contentful: { label: "Copy Studio", icon: FileText, isoIcon: "copy_studio" },
+    db: { label: "DB Studio", icon: Table2, isoIcon: "db_studio" },
+    postman: { label: "API Sandbox", icon: Database, isoIcon: "api_sandbox" },
+    sentry: { label: "Bug Monitor", icon: Activity, isoIcon: "bug_monitor" },
   };
   const crossRoleBanner = ws && activeTool
     ? getCrossRoleToolBanner(activeTool, ws.progress.roleId, ws.roleDef.name)
@@ -521,7 +522,6 @@ function CompanyToolsContent() {
                 >
                   {[...recommendedTools, ...exploreTools].map((t) => {
                     const meta = toolMeta[t];
-                    const Icon = meta.icon;
                     const isActive = activeTool === t;
                     return (
                       <button
@@ -541,7 +541,7 @@ function CompanyToolsContent() {
                             : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
                         }`}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <RoleLoopIsoIcon name={meta.isoIcon} size={18} />
                         <span>{meta.label}</span>
                       </button>
                     );

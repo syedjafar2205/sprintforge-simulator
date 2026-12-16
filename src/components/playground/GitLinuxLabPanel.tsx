@@ -55,7 +55,7 @@ export function GitLinuxLabPanel() {
       <Card className="lg:col-span-5 p-4 space-y-3.5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Mark color="indigo">Interactive Shell · $0 Browser Lab</Mark>
+            <Mark color="indigo">Interactive Shell · Browser Lab</Mark>
             <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
               {completedSteps.length}/{puzzle.expectedSteps.length} Steps
             </span>

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Bot, CheckCircle2, GitBranch, Layers, ShieldCheck, Users } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
+import { RoleLoopIsoIcon, getRoleIsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
 import { FlowBlueprintDiagram } from "../../components/flow/FlowBlueprintDiagram";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
@@ -315,7 +316,8 @@ export default function SprintDeliveryFlowPage() {
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1">
-                                <span className="font-mono text-[10px] font-black opacity-80">
+                                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-black opacity-85">
+                                  <RoleLoopIsoIcon name={getRoleIsoIconName(st.roleId)} size={18} />
                                   #{st.stepNumber}
                                 </span>
                                 {isStudentSeat && (

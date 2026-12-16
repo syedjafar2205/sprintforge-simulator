@@ -20,6 +20,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
+import { RoleLoopIsoIcon, getRoleIsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
 import { ProjectProductLogo } from "../../components/roleloop/ProjectProductLogo";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
@@ -1893,10 +1894,7 @@ function StrictRoleDailyWorkspaceContent() {
                     <div className="space-y-1.5 w-full">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="h-3 w-3 rounded-full border border-[var(--ink)] shrink-0"
-                            style={{ backgroundColor: `var(--${def.color})` }}
-                          />
+                          <RoleLoopIsoIcon name={getRoleIsoIconName(rId)} size={20} />
                           <h2 className="text-sm font-extrabold text-[var(--ink)] truncate">
                             {def.name}
                           </h2>

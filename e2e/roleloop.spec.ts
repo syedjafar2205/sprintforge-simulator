@@ -300,7 +300,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await adminCtx.close();
 
   // Sign out & sign back in so the student session refreshes to Pro
-  await page.getByRole("button", { name: /Sign Out/i }).first().click();
+  await page.getByRole("button", { name: /^Log Out$/i }).first().click();
   await expect(page).toHaveURL("/");
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(proEmail);
@@ -1065,7 +1065,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Close upgrade popup/i }).click();
 
   // Sign out cleanly, register a 2nd account from the SAME IP -> Free Starter succeeds with zero IP restriction!
-  await page.getByRole("button", { name: /Sign Out/i }).click();
+  await page.getByRole("button", { name: /^Log Out$/i }).first().click();
   await expect(page).toHaveURL("/");
   const secondEmail = `neha_ip_e2e_${Date.now()}@testmail.in`;
   await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
@@ -1087,7 +1087,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.waitForURL(/\/learn/);
   await expect(page.locator("body")).not.toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);
   await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro|Pro/i);
-  await page.getByRole("button", { name: /Sign Out/i }).first().click();
+  await page.getByRole("button", { name: /^Log Out$/i }).first().click();
 
   // Trying a wrong/different password for first student MUST fail & stay unauthenticated!
   await expect(page).toHaveURL("/");
@@ -1105,7 +1105,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.waitForURL(/\/learn/);
   await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();
 
-  await page.getByRole("button", { name: /Sign Out/i }).click();
+  await page.getByRole("button", { name: /^Log Out$/i }).first().click();
   await expect(page).toHaveURL("/");
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\?login=required/);

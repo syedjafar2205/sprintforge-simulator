@@ -394,7 +394,7 @@ export function BeginnerExplainCard({
               type="button"
               onClick={handleToggleSpeech}
               aria-pressed={isSpeaking}
-              title="Listen to plain-English audio explanation ($0 browser voice)"
+              title="Listen to plain-English audio explanation"
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
                 isSpeaking
                   ? "border-rose-500 bg-rose-500/12 text-rose-700 dark:text-rose-300"

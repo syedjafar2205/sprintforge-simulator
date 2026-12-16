@@ -1009,7 +1009,7 @@ export function NodeInspectorPanel({
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                  Local $0 Knowledge Base (TF-IDF / BM25)
+                  Local Knowledge Base (TF-IDF / BM25)
                 </span>
                 <span className="rounded-full bg-emerald-600 text-white px-2 py-0.5 font-mono text-[9.5px] font-bold">
                   {totalChunks} chunks

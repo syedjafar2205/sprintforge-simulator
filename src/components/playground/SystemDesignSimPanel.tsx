@@ -16,6 +16,7 @@ import {
   type SystemDesignNodeId,
 } from "../../domain/interactive-labs";
 import { Card, Mark } from "../roleloop/ui";
+import { RoleLoopIsoIcon } from "../roleloop/RoleLoopIsoIcon";
 
 export function SystemDesignSimPanel() {
   const [rps, setRps] = useState(25000);
@@ -76,6 +77,36 @@ export function SystemDesignSimPanel() {
               onChange={(e) => setRps(Number(e.target.value))}
               className="w-full accent-[#4F46E5] cursor-pointer"
             />
+          </div>
+        </div>
+
+        {/* Live Visual Architecture Traffic Flow Strip */}
+        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 overflow-x-auto">
+          <div className="flex items-center justify-between gap-2 min-w-[540px]">
+            {[
+              { label: `${(sim.rps / 1000).toFixed(0)}k Users`, icon: "team" as const, active: true },
+              { label: "Edge CDN", icon: "role_devops" as const, active: enabledNodes.includes("cdn") },
+              { label: "Load Balancer", icon: "role_arch" as const, active: enabledNodes.includes("load_balancer") },
+              { label: enabledNodes.includes("api_autoscale") ? "API (4x Pods)" : "API (1x Pod)", icon: "api_sandbox" as const, active: true },
+              { label: "Cache", icon: "qual_shortcuts" as const, active: enabledNodes.includes("redis_cache") },
+              { label: enabledNodes.includes("read_replica") ? "Primary + Replica" : "Primary DB", icon: "db_studio" as const, active: true },
+            ].map((node, idx, arr) => (
+              <React.Fragment key={node.label}>
+                <div
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold shrink-0 transition-all ${
+                    node.active
+                      ? "border-[#4F46E5]/45 bg-[var(--surface)] text-[var(--ink)] shadow-2xs"
+                      : "border-dashed border-[var(--line-mid)] bg-transparent text-[var(--ink-3)] opacity-55"
+                  }`}
+                >
+                  <RoleLoopIsoIcon name={node.icon} size={16} />
+                  <span>{node.label}</span>
+                </div>
+                {idx < arr.length - 1 && (
+                  <span className="font-mono text-xs font-black text-[var(--ink-3)] shrink-0">→</span>
+                )}
+              </React.Fragment>
+            ))}
           </div>
         </div>
 

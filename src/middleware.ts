@@ -46,7 +46,7 @@ function applySecurityHeaders(
   );
   response.headers.set(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=()"
+    "camera=(), microphone=(self), geolocation=()"
   );
   response.headers.set(
     "Content-Security-Policy",

@@ -18,6 +18,7 @@ import { ExploreMenu } from "./ExploreMenu";
 import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
 import { RoleLoopBrand } from "./RoleLoopLogo";
+import { RoleLoopIsoIcon, type IsoIconName } from "./RoleLoopIsoIcon";
 import { ProjectProductLogo } from "./ProjectProductLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
@@ -84,6 +85,7 @@ interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
+  isoIcon?: IsoIconName;
   color: string;
   section: NavSection;
   badge?: string;
@@ -181,11 +183,15 @@ function SidebarNavLinks({
         }`}
       >
         <span className="min-w-0 flex-1 flex items-center gap-2">
-          <ItemIcon
-            className={`h-4 w-4 shrink-0 ${
-              isActive ? "text-[#4F46E5]" : "text-[#A5B4FC]"
-            }`}
-          />
+          {item.isoIcon ? (
+            <RoleLoopIsoIcon name={item.isoIcon} size={18} />
+          ) : (
+            <ItemIcon
+              className={`h-4 w-4 shrink-0 ${
+                isActive ? "text-[#4F46E5]" : "text-[#A5B4FC]"
+              }`}
+            />
+          )}
           <span className="truncate">{item.label}</span>
           {isNew && !isActive && (
             <span className="rounded bg-[#7C3AED] px-1.5 py-0.5 text-[9.5px] font-bold text-white leading-none shrink-0">
@@ -684,6 +690,7 @@ export function AppShell({
       href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
       label: "Visual Learning Hub",
       icon: Layers,
+      isoIcon: "visual_hub",
       color: "pink",
       section: "LEARN & BUILD LABS",
       locked: isProLocked && !starterVisualAllowed,
@@ -697,6 +704,7 @@ export function AppShell({
       href: "/ai-academy",
       label: "AI & Agentic AI",
       icon: Bot,
+      isoIcon: "ai_academy",
       color: "lavender",
       section: "LEARN & BUILD LABS",
       locked: false,
@@ -706,6 +714,7 @@ export function AppShell({
       href: "/challenges",
       label: "Coding Arena",
       icon: Trophy,
+      isoIcon: "coding_arena",
       color: "cyan",
       section: "LEARN & BUILD LABS",
       locked: false,
@@ -715,6 +724,7 @@ export function AppShell({
       href: "/playground",
       label: "Coding Playground",
       icon: Terminal,
+      isoIcon: "playground",
       color: "cyan",
       section: "LEARN & BUILD LABS",
       badge: isProLocked ? "Browser IDE Free" : undefined,
@@ -723,6 +733,7 @@ export function AppShell({
       href: "/workspace?tab=roadmap",
       label: "My Projects",
       icon: FolderKanban,
+      isoIcon: "projects",
       color: "orange",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
@@ -732,6 +743,7 @@ export function AppShell({
       href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
       label: "My Team",
       icon: Users,
+      isoIcon: "team",
       color: "lavender",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
@@ -741,6 +753,7 @@ export function AppShell({
       href: "/workspace",
       label: "My Work",
       icon: Code2,
+      isoIcon: "my_work",
       color: "blue",
       section: "HOME",
       badge: isProLocked ? "Project 1 · Days 1–5" : undefined,
@@ -749,6 +762,7 @@ export function AppShell({
       href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
       label: "Work Tools",
       icon: Wrench,
+      isoIcon: "work_tools",
       color: "blue",
       section: "LEARN & BUILD LABS",
       locked: isProLocked,
@@ -758,6 +772,7 @@ export function AppShell({
       href: isProLocked ? "/pricing?upgrade=pro" : "/workflows",
       label: "AI Workflows",
       icon: Workflow,
+      isoIcon: "workflows",
       color: "violet",
       section: "LEARN & BUILD LABS",
       locked: isProLocked,
@@ -767,6 +782,7 @@ export function AppShell({
       href: "/agent-guide",
       label: "Agent Guide",
       icon: GraduationCap,
+      isoIcon: "agent_guide",
       color: "blue",
       section: "LEARN & BUILD LABS",
     },
@@ -774,6 +790,7 @@ export function AppShell({
       href: "/qualifier",
       label: "Qualifier Test",
       icon: ClipboardCheck,
+      isoIcon: "qualifier",
       color: "mint",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
@@ -783,6 +800,7 @@ export function AppShell({
       href: "/interviews",
       label: "Interview Prep",
       icon: Mic,
+      isoIcon: "interviews",
       color: "blue",
       section: "MY WORK & REPORTS",
       badge: "4 Rounds · Tech to HR",
@@ -791,6 +809,7 @@ export function AppShell({
       href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,
       label: "My Portfolio",
       icon: Award,
+      isoIcon: "portfolio",
       color: "acid",
       section: "MY WORK & REPORTS",
       locked: false,
@@ -1123,18 +1142,6 @@ export function AppShell({
               <HelpCircle className="h-4 w-4 shrink-0 text-[var(--accent)]" />
               <span className="hidden lg:inline">Help</span>
             </button>
-            {pathname !== "/" && (
-              <button
-                type="button"
-                onClick={() => void handleUniversalSignOut()}
-                className="btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px] font-bold"
-                title="Sign Out"
-                aria-label="Sign Out"
-              >
-                <LogOut className="h-4 w-4 shrink-0" />
-                <span className="hidden lg:inline">Sign Out</span>
-              </button>
-            )}
           </div>
         </header>
 

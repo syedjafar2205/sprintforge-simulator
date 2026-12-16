@@ -41,6 +41,7 @@ import {
 } from "../../components/roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button } from "../../components/roleloop/ui";
+import { RoleLoopIsoIcon, type IsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
 import { AptitudeShortcutsPanel } from "./AptitudeShortcutsPanel";
 import { APTITUDE_SHORTCUT_TOPICS } from "../../domain/aptitude-shortcuts";
 import { getUserPlanStatus } from "../../domain/plans";
@@ -549,8 +550,8 @@ export function QualifierClient({
             <header className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-10 w-10 rounded-xl bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 border border-[#4F46E5]/20 flex items-center justify-center shrink-0">
-                    <ClipboardCheck className="h-5 w-5 text-[#4F46E5] dark:text-[#818CF8]" />
+                  <div className="h-11 w-11 rounded-xl bg-[#EEF2FF] dark:bg-[#312E81]/50 border border-[var(--ink)]/20 flex items-center justify-center shrink-0 shadow-xs">
+                    <RoleLoopIsoIcon name="qualifier" size={24} />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -657,14 +658,13 @@ export function QualifierClient({
                 >
                   {(
                     [
-                      { id: "all", label: "All Mocks", count: weeklyMocks.length, icon: LayoutGrid },
-                      { id: "aptitude", label: "Aptitude", count: 15, icon: Brain },
-                      { id: "technical", label: "Technical", count: 15, icon: Code2 },
-                      { id: "weak", label: "Weak Spots", count: qualWeakItems.length, icon: RotateCcw },
-                      { id: "shortcuts", label: "Quant Shortcuts", count: APTITUDE_SHORTCUT_TOPICS.length, icon: BookOpen },
+                      { id: "all", label: "All Mocks", count: weeklyMocks.length, iso: "qual_all" as IsoIconName },
+                      { id: "aptitude", label: "Aptitude", count: 15, iso: "qual_aptitude" as IsoIconName },
+                      { id: "technical", label: "Technical", count: 15, iso: "qual_technical" as IsoIconName },
+                      { id: "weak", label: "Weak Spots", count: qualWeakItems.length, iso: "qual_weak" as IsoIconName },
+                      { id: "shortcuts", label: "Quant Shortcuts", count: APTITUDE_SHORTCUT_TOPICS.length, iso: "qual_shortcuts" as IsoIconName },
                     ] as const
                   ).map((tab) => {
-                    const Icon = tab.icon;
                     const active = mockFilter === tab.id;
                     return (
                       <button
@@ -673,19 +673,19 @@ export function QualifierClient({
                         role="tab"
                         aria-selected={active}
                         onClick={() => setMockFilter(tab.id)}
-                        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold transition-all cursor-pointer border ${
                           active
-                            ? "bg-[#4F46E5] text-white shadow-sm"
-                            : "bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] border border-[var(--line-soft)]"
+                            ? "border-[var(--ink)] bg-[#4F46E5] text-white shadow-sm"
+                            : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[#4F46E5]/50 hover:bg-[var(--surface)]"
                         }`}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <RoleLoopIsoIcon name={tab.iso} size={16} />
                         <span>{tab.label}</span>
                         <span
                           className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
                             active
                               ? "bg-white/20 text-white"
-                              : "bg-[var(--surface)] text-[var(--ink-3)]"
+                              : "bg-[var(--surface)] text-[var(--ink-2)]"
                           }`}
                         >
                           {tab.count}
@@ -809,54 +809,66 @@ export function QualifierClient({
                   : "";
                 const isCopied = copiedShareId === mock.id;
 
+                const pastelThemes = [
+                  { header: "bg-[#EEF2FF] dark:bg-[#312E81]/35", iso: "qual_all" as IsoIconName },
+                  { header: "bg-[#ECFDF5] dark:bg-[#065F46]/30", iso: "qual_technical" as IsoIconName },
+                  { header: "bg-[#FEF9C3] dark:bg-[#713F12]/30", iso: "qual_aptitude" as IsoIconName },
+                  { header: "bg-[#E0F2FE] dark:bg-[#0C4A6E]/35", iso: "qual_shortcuts" as IsoIconName },
+                ];
+                const cardTheme = pastelThemes[idx % pastelThemes.length]!;
+
                 return (
                   <article
                     key={mock.id}
                     data-tour={idx === 0 ? "qf-actions" : undefined}
-                    className="group rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] shadow-[var(--sh-sm)] hover:shadow-[var(--sh)] hover:border-[#4F46E5]/35 transition-all overflow-hidden flex flex-col"
+                    className="group rounded-2xl border border-[var(--ink)]/20 bg-[var(--surface)] shadow-[var(--sh-sm)] hover:shadow-[var(--sh)] hover:border-[#4F46E5]/60 transition-all overflow-hidden flex flex-col"
                   >
-                    {/* Subtle Top Indigo / Emerald Status Bar */}
-                    <div className={`h-1 w-full ${statusBarColor}`} />
+                    {/* Split-Pane Tactile Pastel Header Strip */}
+                    <div
+                      className={`px-4 py-2.5 border-b border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 ${cardTheme.header}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--ink)]/15 bg-[var(--surface)] shadow-2xs shrink-0">
+                          <RoleLoopIsoIcon name={cardTheme.iso} size={18} />
+                        </span>
+                        <span className="inline-flex items-center rounded-full border border-[var(--ink)]/15 bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[var(--ink)]">
+                          Mock #{mock.mockNumber}
+                        </span>
+                        <span className="inline-flex items-center rounded-full bg-[var(--surface)]/80 border border-[var(--line-mid)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-2)] truncate max-w-[190px]">
+                          {mock.companyPattern}
+                        </span>
+                      </div>
+
+                      {saved ? (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                            isQualified
+                              ? "bg-emerald-600 text-white"
+                              : "bg-amber-500 text-[#111]"
+                          }`}
+                        >
+                          {isQualified ? (
+                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                          ) : (
+                            <AlertTriangle className="h-3 w-3 shrink-0" />
+                          )}
+                          {isQualified ? `Passed · ${saved.score}/${saved.total}` : `${saved.score}/${saved.total}`}
+                        </span>
+                      ) : locked ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] border border-[var(--line-mid)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-2)]">
+                          <Lock className="h-3 w-3" />
+                          Pro
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] border border-emerald-500/35 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Ready
+                        </span>
+                      )}
+                    </div>
 
                     <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
                       <div className="space-y-3">
-                        {/* Card Top Row */}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                            <span className="inline-flex items-center rounded-md bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 px-2 py-0.5 font-mono text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
-                              Mock #{mock.mockNumber}
-                            </span>
-                            <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)] truncate max-w-[190px]">
-                              {mock.companyPattern}
-                            </span>
-                          </div>
-
-                          {saved ? (
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                                isQualified
-                                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
-                                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25"
-                              }`}
-                            >
-                              {isQualified ? (
-                                <CheckCircle2 className="h-3 w-3 shrink-0" />
-                              ) : (
-                                <AlertTriangle className="h-3 w-3 shrink-0" />
-                              )}
-                              {isQualified ? `Passed · ${saved.score}/${saved.total}` : `${saved.score}/${saved.total}`}
-                            </span>
-                          ) : locked ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--paper-2)] border border-[var(--line-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-3)]">
-                              <Lock className="h-3 w-3" />
-                              Pro
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full bg-[var(--paper-2)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-3)]">
-                              Ready
-                            </span>
-                          )}
-                        </div>
 
                         {/* Title & Description */}
                         <div className="space-y-1">

@@ -86,6 +86,7 @@ import type {
 import { Card, Mark, Button } from "../roleloop/ui";
 import { InteractiveWorkflowEdge, type InteractiveEdgeData } from "./InteractiveWorkflowEdge";
 import { NodeInspectorPanel } from "./NodeInspectorPanel";
+import { RoleLoopIsoIcon } from "../roleloop/RoleLoopIsoIcon";
 import { StickyCanvasNode } from "./StickyCanvasNode";
 import { WorkflowCanvasNode, type CanvasNodeData } from "./WorkflowCanvasNode";
 import { WorkflowNodeLogo } from "./WorkflowNodeLogo";
@@ -1501,7 +1502,7 @@ export function WorkflowBuilderShell() {
       />
 
       {/* Single-Row Top Studio Header */}
-      <div className="shrink-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1.5 shadow-[var(--sh-sm)] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 relative z-30">
+      <div className="shrink-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1.5 shadow-[var(--sh-sm)] flex flex-wrap 2xl:flex-nowrap items-center justify-between gap-2 relative z-50">
         {/* Left: Workspace icon + Workflow switcher + Rename/Tags Popover */}
         <div className="flex items-center gap-1.5 min-w-0 relative">
           <span className="h-7 w-7 rounded-lg bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
@@ -1619,52 +1620,53 @@ export function WorkflowBuilderShell() {
         </div>
 
         {/* Center: Segmented Editor | Executions | Evaluations | Published Agents Switch */}
-        <div className="flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 max-w-full">
+        <div className="flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 max-w-full shrink-0">
           <button
             type="button"
             onClick={() => setViewTab("editor")}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer ${
+            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewTab === "editor"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
+            <RoleLoopIsoIcon name="wf_editor" size={14} />
             Editor
           </button>
           <button
             type="button"
             onClick={() => setViewTab("executions")}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewTab === "executions"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
-            <History className="h-3 w-3" />
+            <RoleLoopIsoIcon name="wf_runs" size={14} />
             Executions ({runs.length})
           </button>
           <button
             type="button"
             onClick={() => setViewTab("evaluations")}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewTab === "evaluations"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
-            <FlaskConical className="h-3 w-3" />
+            <RoleLoopIsoIcon name="wf_evals" size={14} />
             Evaluations
           </button>
           <button
             type="button"
             onClick={() => setViewTab("agents")}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewTab === "agents"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
-            <Globe className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+            <RoleLoopIsoIcon name="wf_live" size={14} />
             Published Agents
           </button>
         </div>
@@ -3316,7 +3318,7 @@ export function WorkflowBuilderShell() {
                     Embed Chat Bubble on Any Website
                   </h3>
                   <p className="text-[11px] text-[var(--ink-3)]">
-                    Paste this 3-line snippet before <code>&lt;/body&gt;</code> on your portfolio or landing page ($0).
+                    Paste this 3-line snippet before <code>&lt;/body&gt;</code> on your portfolio or landing page.
                   </p>
                 </div>
               </div>

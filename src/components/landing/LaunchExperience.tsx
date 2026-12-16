@@ -12,6 +12,7 @@ import {
   Code2,
   Cpu,
   Database,
+  Download,
   FileText,
   GitBranch,
   GraduationCap,
@@ -1705,20 +1706,30 @@ export function LaunchExperience({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 shrink-0">
               <p className="text-[11px] sm:text-xs font-semibold text-[var(--ink-2)]">
-                Recorded live in RoleLoop — Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free.
+                Recorded live in RoleLoop — 4K 60fps walkthrough. Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free.
               </p>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  setDemoVideoOpen(false);
-                  onOpenAuth({ portal: "student", studentTab: "register" });
-                }}
-              >
-                Start Free Account
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href="/demo-walkthrough.mp4"
+                  download="RoleLoop-Launch-4K-60fps.mp4"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 h-8 text-xs font-bold text-[var(--ink)] hover:bg-[#EEF2FF] hover:text-[#4F46E5] hover:border-[#4F46E5]/30 dark:hover:bg-[#312E81]/50 dark:hover:text-[#C7D2FE] transition-colors no-underline"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  Download 4K MP4
+                </a>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setDemoVideoOpen(false);
+                    onOpenAuth({ portal: "student", studentTab: "register" });
+                  }}
+                >
+                  Start Free Account
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
           </div>
         </div>

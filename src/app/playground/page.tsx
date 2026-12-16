@@ -765,7 +765,7 @@ export default function ZeroInstallPlaygroundPage() {
 
           <div
             data-tour="pg-starters"
-            className="flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-1.5 pb-0.5 md:pb-0"
+            className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5 md:pb-0"
           >
             {getFiveLineStarters(lang).map((item) => (
               <button

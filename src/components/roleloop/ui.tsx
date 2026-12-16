@@ -304,6 +304,10 @@ export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
     } else {
       document.documentElement.removeAttribute("data-theme");
     }
+    const headerHex = next === "dark" ? "#1a1c33" : "#ffffff";
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      m.setAttribute("content", headerHex);
+    });
     try {
       localStorage.setItem("roleloop-theme", next);
     } catch {

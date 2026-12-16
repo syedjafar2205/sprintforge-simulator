@@ -178,7 +178,7 @@ export function WorkflowVaultModal({
                   onChange={(e) => setBaseUrl(e.target.value)}
                   placeholder={
                     provider === "chat_v1"
-                      ? "https://api.groq.com/openai/v1 (leave blank for default)"
+                      ? "https://your-endpoint.example/v1 (leave blank for default)"
                       : "https://api.example.com/v1"
                   }
                   className="w-full h-9 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs font-mono text-[var(--ink)]"

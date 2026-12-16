@@ -284,7 +284,7 @@ export function CodeEditorBox({
       <div
         role="toolbar"
         aria-label="Mobile quick code symbols"
-        className="flex md:hidden items-center gap-1.5 px-2.5 py-2 bg-[#161722] border-t border-[#2E3044] overflow-x-auto"
+        className="flex md:hidden items-center gap-1.5 px-2.5 pr-24 py-2 bg-[#161722] border-t border-[#2E3044] overflow-x-auto no-scrollbar"
       >
         {MOBILE_QUICK_KEYS.map((item) => (
           <button

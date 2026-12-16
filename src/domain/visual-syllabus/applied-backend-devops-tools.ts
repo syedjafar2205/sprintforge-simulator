@@ -1133,7 +1133,7 @@ print("Mass-assign:", validate_order_dto({"product_id": "sku_9", "qty": 2, "is_a
               tag: "FLOW",
               title: "2. 400 vs 422 vs 409 Errors & Zero-Stack-Trace 500s",
               explanation:
-                "A global exception handler turns domain failures into one predictable JSON error envelope: `400` for malformed JSON syntax, `422` for valid JSON failing field rules, `409` for state conflicts, and generic `500 INTERNAL_ERROR` (logging full tracebacks only to Sentry/logs).",
+                "A global exception handler turns domain failures into one predictable JSON error envelope: `400` for malformed JSON syntax, `422` for valid JSON failing field rules, `409` for state conflicts, and generic `500 INTERNAL_ERROR` (logging full tracebacks only to server/error logs).",
               keyIdea: "Return accurate HTTP status codes with a consistent JSON error structure—and never leak stack traces to clients.",
               whatChanged: [
                 "Wired global `@app.exception_handler` for uniform `{ error: { code, requestId } }`",
@@ -1153,7 +1153,7 @@ def handle_app_error(req: Request, exc: AppError):
               stages: [
                 st("err", "Domain Error", "422 / 409", "error", "Caught"),
                 st("hdl", "Global Advice", "Format JSON", "active", "Safe"),
-                st("log", "Sentry Log", "Full Stack Kept", "done"),
+                st("log", "Error Log", "Full Stack Kept", "done"),
               ],
               inspect: [
                 kv("stack_exposed", "False", true),
@@ -1951,7 +1951,7 @@ import { getOrderSummary } from "@/modules/orders/public-api";`,
               tag: "FLOW",
               title: "2. Ports & Adapters (Hexagonal) Make Testing Instant & Swappable",
               explanation:
-                "In Hexagonal Architecture, the Domain Core defines abstract Ports (`PaymentGatewayPort`, `OrderRepoPort`). Postgres, Stripe, or FastAPI live on the outside as Adapters implementing those Ports—so domain unit tests run in 2ms with zero Docker or network!",
+                "In Hexagonal Architecture, the Domain Core defines abstract Ports (`PaymentGatewayPort`, `OrderRepoPort`). Postgres, Payment Gateway, or FastAPI live on the outside as Adapters implementing those Ports—so domain unit tests run in 2ms with zero Docker or network!",
               keyIdea: "Depend on abstractions (Ports) inside your core; swap real Postgres/HTTP adapters at the edges.",
               whatChanged: [
                 "Extracted `PaymentGatewayPort` interface out of checkout business logic",
@@ -2059,7 +2059,7 @@ await eventBus.publish("order.paid", { orderId: "ORD-77", userId: "u_9", cents: 
               tag: "FLOW",
               title: "2. Microkernel / Plugin Architecture for Extensible Platforms",
               explanation:
-                "Platforms like VS Code, Webpack, and payment gateways keep a tiny Core Kernel (`lifecycle hooks` + `Registry`) while features ship as isolated Plugins (`StripePlugin`, `WebhookPlugin`, `TaxPlugin`) implementing a stable SDK contract.",
+                "Platforms like IDEs, bundlers, and payment gateways keep a tiny Core Kernel (`lifecycle hooks` + `Registry`) while features ship as isolated Plugins (`CardPlugin`, `WebhookPlugin`, `TaxPlugin`) implementing a stable SDK contract.",
               keyIdea: "Plugin architectures isolate third-party or feature extensions behind a strict Core SDK contract.",
               whatChanged: [
                 "Defined `TaxCalculatorPlugin` interface loaded from registry",
@@ -2147,7 +2147,7 @@ for s in steps:
               tag: "CONCEPT",
               title: "1. Why Distributed Two-Phase Commit (2PC) Fails Microservices",
               explanation:
-                "You can't wrap `Orders DB`, `Inventory DB`, and `Stripe` inside one SQL `BEGIN; ... COMMIT;`. Two-Phase Commit holds cross-network locks that freeze everything if one service hiccups! The Saga Pattern breaks a distributed workflow into local ACID transactions paired with Compensating Actions on failure.",
+                "You can't wrap `Orders DB`, `Inventory DB`, and `PaymentGateway` inside one SQL `BEGIN; ... COMMIT;`. Two-Phase Commit holds cross-network locks that freeze everything if one service hiccups! The Saga Pattern breaks a distributed workflow into local ACID transactions paired with Compensating Actions on failure.",
               caption: "Local TX 1 -> Local TX 2 -> Failure at TX 3 -> Compensate TX 2 -> Compensate TX 1",
               keyIdea: "Sagas trade strict global locking for Eventual Consistency + explicit Compensating Rollback steps.",
               whatChanged: [
@@ -5168,7 +5168,7 @@ for s in strategies:
                 "Mirrored 10% of live read traffic asynchronously to `pricing-v2`",
                 "Fixed 2 edge-case rounding diffs found in shadow logs before cutover",
               ],
-              notice: "Only shadow read-only endpoints—or mock/disable side-effects (emails, Stripe charges) in the shadow environment!",
+              notice: "Only shadow read-only endpoints—or mock/disable side-effects (emails, payment charges) in the shadow environment!",
               code: `# Service Mesh / Gateway traffic mirror:
 mirror:
   destination: pricing-v2
@@ -6906,8 +6906,8 @@ print(f"99.9% SLO gives {error_budget_reqs:,} allowed failed requests/month befo
           "yaml",
           `golden_path = {
     "template": "python-fastapi-service",
-    "provisions": ["Git Repo + CI", "Helm Chart", "OTel + Sentry", "Managed PG + Vault"],
-    "time_to_prod": "15 minutes (self-serve, zero Jira tickets!)",
+    "provisions": ["Git Repo + CI", "Helm Chart", "OTel + Alerts", "Managed PG + Vault"],
+    "time_to_prod": "15 minutes (self-serve, zero manual tickets!)",
 }
 print("IDP Golden Path:", golden_path)`,
           [
@@ -6915,7 +6915,7 @@ print("IDP Golden Path:", golden_path)`,
               tag: "CONCEPT",
               title: "1. Treating Devs as Customers With Self-Serve Golden Paths",
               explanation:
-                "Filing 6 Jira tickets to Ops just to spin up a new microservice, Postgres DB, CI pipeline, and OTel dashboard slows product teams to a crawl. Platform Engineering builds an Internal Developer Platform (IDP) with paved 'Golden Path' templates so devs self-serve production-ready services in 15 minutes!",
+                "Filing 6 ops tickets just to spin up a new microservice, Postgres DB, CI pipeline, and OTel dashboard slows product teams to a crawl. Platform Engineering builds an Internal Developer Platform (IDP) with paved 'Golden Path' templates so devs self-serve production-ready services in 15 minutes!",
               caption: "Developer Self-Serve Portal -> Paved Golden Path Template -> Compliant Prod Service",
               keyIdea: "An IDP makes the secure, observable, compliant way the EASIEST way for product developers.",
               whatChanged: [
@@ -7190,7 +7190,7 @@ print("Safe AI-in-the-Loop Deployment:", ai_deploy_guard)`,
               tag: "FLOW",
               title: "2. AI-Generated Post-Incident Summaries & Safe Rollback Copilots",
               explanation:
-                "During a 3 AM outage, an AI Incident Copilot correlates recent GitOps commits, Sentry stack traces, and OTel slow spans into a 5-bullet hypothesis—and proposes a concrete `git revert` PR for the human Incident Commander to approve in 1 click!",
+                "During a 3 AM outage, an AI Incident Copilot correlates recent GitOps commits, error stack traces, and OTel slow spans into a 5-bullet hypothesis—and proposes a concrete `git revert` PR for the human Incident Commander to approve in 1 click!",
               keyIdea: "AI Copilots compress incident triage from 30 minutes of tab-hopping to 2 minutes—with human-in-the-loop execution.",
               whatChanged: [
                 "Incident Copilot linked `sha-9f3a2c1` to sudden Redis timeout spike",

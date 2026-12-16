@@ -186,24 +186,24 @@ export function ContentfulTool({
   ].filter(Boolean) as string[];
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col rounded-lg overflow-hidden border border-[#CFD9E0] bg-[#F7F9FC] text-[#111] text-xs">
+    <div className="flex-1 min-h-0 flex flex-col rounded-lg overflow-hidden border border-[#CFD9E0] dark:border-[#30363D] bg-[#F7F9FC] dark:bg-[#0D1117] text-[#111] dark:text-[#E6EDF3] text-xs">
       {/* Top Bar */}
-      <div className="bg-white border-b border-[#DCE4EC] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-white dark:bg-[#161B22] border-b border-[#DCE4EC] dark:border-[#30363D] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-extrabold text-sm text-[#0B3954] flex items-center gap-1.5">
-            <FileText className="h-4 w-4 text-[#0073E6]" />
+          <span className="font-extrabold text-sm text-[#0B3954] dark:text-[#E6EDF3] flex items-center gap-1.5">
+            <FileText className="h-4 w-4 text-[#0073E6] dark:text-[#58A6FF]" />
             Copy Studio · Headless CMS
           </span>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
               cmsStatus === "Published"
-                ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                : "bg-amber-100 text-amber-800 border border-amber-300"
+                ? "bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
+                : "bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700"
             }`}
           >
             {cmsStatus}
           </span>
-          <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+          <span className="rounded-full bg-slate-100 dark:bg-[#21262D] border border-slate-200 dark:border-[#30363D] px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-[#8B949E]">
             Locales: {translatedCount}/{locales.length} ready
           </span>
         </div>
@@ -213,7 +213,7 @@ export function ContentfulTool({
             aria-label="Entry Locale"
             value={cmsLocale}
             onChange={(e) => handleLocaleSwitch(e.target.value)}
-            className="rounded border border-[#CFD9E0] bg-white px-2 py-1 text-[11px] font-bold"
+            className="rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2 py-1 text-[11px] font-bold"
           >
             {locales.map((loc) => (
               <option key={loc} value={loc}>
@@ -226,14 +226,14 @@ export function ContentfulTool({
             type="button"
             disabled={validationErrors.length > 0}
             onClick={() => handleStatusSave("Published")}
-            className="rounded bg-[#0073E6] hover:bg-[#005BB5] disabled:opacity-50 text-white px-3 py-1.5 font-bold"
+            className="rounded bg-[#0073E6] hover:bg-[#005BB5] disabled:opacity-50 text-white px-3 py-1.5 font-bold cursor-pointer"
           >
             Publish Live
           </button>
           <button
             type="button"
             onClick={() => handleStatusSave("Draft")}
-            className="rounded border border-[#CFD9E0] bg-white hover:bg-slate-50 px-3 py-1.5 font-bold"
+            className="rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#21262D] dark:text-[#E6EDF3] hover:bg-slate-50 dark:hover:bg-[#30363D] px-3 py-1.5 font-bold cursor-pointer"
           >
             Save Draft
           </button>
@@ -241,7 +241,7 @@ export function ContentfulTool({
       </div>
 
       {/* Sub-Tabs */}
-      <div className="bg-white border-b border-[#DCE4EC] px-4 flex flex-wrap gap-2 text-[11px] font-bold">
+      <div className="bg-white dark:bg-[#161B22] border-b border-[#DCE4EC] dark:border-[#30363D] px-4 flex flex-wrap gap-2 text-[11px] font-bold">
         {[
           { id: "editor", label: "Entry Editor", icon: FileText },
           { id: "seo", label: "SEO & Meta", icon: Search },
@@ -254,10 +254,10 @@ export function ContentfulTool({
               key={tab.id}
               type="button"
               onClick={() => setCmsTab(tab.id as typeof cmsTab)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 cursor-pointer ${
                 cmsTab === tab.id
-                  ? "border-[#0073E6] text-[#0073E6]"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
+                  ? "border-[#0073E6] text-[#0073E6] dark:border-[#58A6FF] dark:text-[#58A6FF]"
+                  : "border-transparent text-slate-600 dark:text-[#8B949E] hover:text-slate-900 dark:hover:text-[#E6EDF3]"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -272,20 +272,20 @@ export function ContentfulTool({
         {cmsTab === "editor" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Left Fields */}
-            <div className="lg:col-span-6 space-y-3 bg-white rounded-lg border border-[#DCE4EC] p-4">
+            <div className="lg:col-span-6 space-y-3 bg-white dark:bg-[#161B22] rounded-lg border border-[#DCE4EC] dark:border-[#30363D] p-4">
               {validationErrors.length > 0 && (
-                <div className="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-bold text-rose-800">
+                <div className="rounded border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 px-3 py-2 text-[11px] font-bold text-rose-800 dark:text-rose-200">
                   {validationErrors[0]}
                 </div>
               )}
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-bold text-slate-700">Headline *</label>
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-[#C9D1D9]">Headline *</label>
                   <button
                     type="button"
                     onClick={() => setCompareLocale((c) => !c)}
-                    className="text-[10px] font-bold text-[#0073E6] hover:underline inline-flex items-center gap-1"
+                    className="text-[10px] font-bold text-[#0073E6] dark:text-[#58A6FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Globe2 className="h-3 w-3" />
                     {compareLocale ? "Hide en-IN Ref" : "Compare vs en-IN"}
@@ -301,17 +301,17 @@ export function ContentfulTool({
                       [cmsLocale]: { ...prev[cmsLocale], headline: val, subcopy: cmsSubcopy, cta: cmsCta },
                     }));
                   }}
-                  className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs font-semibold"
+                  className="w-full rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 text-xs font-semibold"
                 />
                 {compareLocale && cmsLocale !== "en-IN" && (
-                  <p className="mt-1 rounded bg-slate-50 border border-slate-200 px-2 py-1 text-[10px] text-slate-600">
+                  <p className="mt-1 rounded bg-slate-50 dark:bg-[#21262D] border border-slate-200 dark:border-[#30363D] px-2 py-1 text-[10px] text-slate-600 dark:text-[#8B949E]">
                     en-IN: {localeBank["en-IN"]?.headline}
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Subcopy *</label>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-[#C9D1D9] mb-1">Subcopy *</label>
                 <textarea
                   rows={3}
                   value={cmsSubcopy}
@@ -323,13 +323,13 @@ export function ContentfulTool({
                       [cmsLocale]: { headline: cmsHeadline, subcopy: val, cta: cmsCta },
                     }));
                   }}
-                  className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs"
+                  className="w-full rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-[#C9D1D9] mb-1">
                     CTA Button Label *
                   </label>
                   <input
@@ -342,25 +342,25 @@ export function ContentfulTool({
                         [cmsLocale]: { headline: cmsHeadline, subcopy: cmsSubcopy, cta: val },
                       }));
                     }}
-                    className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs font-bold"
+                    className="w-full rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 text-xs font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-[#C9D1D9] mb-1">
                     Scheduled Publish
                   </label>
                   <input
                     type="datetime-local"
                     value={scheduledDate}
                     onChange={(e) => setScheduledDate(e.target.value)}
-                    className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs"
+                    className="w-full rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1.5 flex items-center gap-1">
-                  <ImageIcon className="h-3.5 w-3.5 text-[#0073E6]" />
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-[#C9D1D9] mb-1.5 flex items-center gap-1">
+                  <ImageIcon className="h-3.5 w-3.5 text-[#0073E6] dark:text-[#58A6FF]" />
                   Hero Banner Asset
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -369,10 +369,10 @@ export function ContentfulTool({
                       key={asset.id}
                       type="button"
                       onClick={() => setSelectedAssetId(asset.id)}
-                      className={`rounded border px-2.5 py-1.5 text-[10px] font-bold flex items-center gap-1.5 ${
+                      className={`rounded border px-2.5 py-1.5 text-[10px] font-bold flex items-center gap-1.5 cursor-pointer ${
                         selectedAssetId === asset.id
-                          ? "border-[#0073E6] bg-blue-50 text-[#0073E6]"
-                          : "border-[#CFD9E0] bg-white text-slate-700"
+                          ? "border-[#0073E6] bg-blue-50 text-[#0073E6] dark:border-[#58A6FF] dark:bg-[#1F6FEB]/20 dark:text-[#58A6FF]"
+                          : "border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#21262D] text-slate-700 dark:text-[#C9D1D9]"
                       }`}
                     >
                       <span
@@ -387,15 +387,15 @@ export function ContentfulTool({
             </div>
 
             {/* Right Preview vs JSON */}
-            <div className="lg:col-span-6 space-y-3 bg-white rounded-lg border border-[#DCE4EC] p-4">
+            <div className="lg:col-span-6 space-y-3 bg-white dark:bg-[#161B22] rounded-lg border border-[#DCE4EC] dark:border-[#30363D] p-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-[#8B949E]">
                   {cmsJsonPreview ? "Delivery JSON API Output" : "Live Visual Preview"}
                 </span>
                 <button
                   type="button"
                   onClick={() => setCmsJsonPreview(!cmsJsonPreview)}
-                  className="rounded border border-[#CFD9E0] bg-slate-50 hover:bg-slate-100 px-2.5 py-1 text-[10px] font-bold"
+                  className="rounded border border-[#CFD9E0] dark:border-[#30363D] bg-slate-50 dark:bg-[#21262D] dark:text-[#E6EDF3] hover:bg-slate-100 dark:hover:bg-[#30363D] px-2.5 py-1 text-[10px] font-bold cursor-pointer"
                 >
                   {cmsJsonPreview ? "Show Visual Card" : "Inspect JSON API"}
                 </button>
@@ -452,32 +452,32 @@ export function ContentfulTool({
 
         {cmsTab === "seo" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-6 bg-white rounded-lg border border-[#DCE4EC] p-4 space-y-3">
+            <div className="lg:col-span-6 bg-white dark:bg-[#161B22] rounded-lg border border-[#DCE4EC] dark:border-[#30363D] p-4 space-y-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">URL Slug</label>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-[#C9D1D9] mb-1">URL Slug</label>
                 <input
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
-                  className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 font-mono text-xs"
+                  className="w-full rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 font-mono text-xs"
                 />
               </div>
               <div>
                 <div className="flex justify-between text-[11px] mb-1">
-                  <label className="font-bold text-slate-700">Meta Title</label>
-                  <span className={metaTitle.length > 60 ? "text-rose-600 font-bold" : "text-slate-500"}>
+                  <label className="font-bold text-slate-700 dark:text-[#C9D1D9]">Meta Title</label>
+                  <span className={metaTitle.length > 60 ? "text-rose-600 font-bold" : "text-slate-500 dark:text-[#8B949E]"}>
                     {metaTitle.length}/60 chars
                   </span>
                 </div>
                 <input
                   value={metaTitle}
                   onChange={(e) => setMetaTitle(e.target.value)}
-                  className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs"
+                  className="w-full rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 text-xs"
                 />
               </div>
               <div>
                 <div className="flex justify-between text-[11px] mb-1">
-                  <label className="font-bold text-slate-700">Meta Description</label>
-                  <span className={metaDescription.length > 160 ? "text-rose-600 font-bold" : "text-slate-500"}>
+                  <label className="font-bold text-slate-700 dark:text-[#C9D1D9]">Meta Description</label>
+                  <span className={metaDescription.length > 160 ? "text-rose-600 font-bold" : "text-slate-500 dark:text-[#8B949E]"}>
                     {metaDescription.length}/160 chars
                   </span>
                 </div>
@@ -485,42 +485,42 @@ export function ContentfulTool({
                   rows={3}
                   value={metaDescription}
                   onChange={(e) => setMetaDescription(e.target.value)}
-                  className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs"
+                  className="w-full rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 text-xs"
                 />
               </div>
             </div>
 
-            <div className="lg:col-span-6 bg-white rounded-lg border border-[#DCE4EC] p-4 space-y-2">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+            <div className="lg:col-span-6 bg-white dark:bg-[#161B22] rounded-lg border border-[#DCE4EC] dark:border-[#30363D] p-4 space-y-2">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-[#8B949E]">
                 Search Engine Result Preview
               </p>
-              <div className="rounded border border-slate-200 p-3.5 space-y-1 bg-white">
-                <p className="text-[11px] text-emerald-700 font-mono truncate">
+              <div className="rounded border border-slate-200 dark:border-[#30363D] p-3.5 space-y-1 bg-white dark:bg-[#0D1117]">
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono truncate">
                   https://www.roleloop.in/{slug}
                 </p>
-                <p className="text-sm font-bold text-[#1A0DAB]">{metaTitle || cmsHeadline}</p>
-                <p className="text-xs text-[#4D5156] leading-relaxed">{metaDescription}</p>
+                <p className="text-sm font-bold text-[#1A0DAB] dark:text-[#58A6FF]">{metaTitle || cmsHeadline}</p>
+                <p className="text-xs text-[#4D5156] dark:text-[#8B949E] leading-relaxed">{metaDescription}</p>
               </div>
             </div>
           </div>
         )}
 
         {cmsTab === "revisions" && (
-          <div className="bg-white rounded-lg border border-[#DCE4EC] divide-y divide-slate-200">
+          <div className="bg-white dark:bg-[#161B22] rounded-lg border border-[#DCE4EC] dark:border-[#30363D] divide-y divide-slate-200 dark:divide-[#30363D]">
             {revisions.map((rev) => (
               <div key={rev.id} className="p-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-[#0073E6]">{rev.id}</span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold">
+                    <span className="font-mono font-bold text-[#0073E6] dark:text-[#58A6FF]">{rev.id}</span>
+                    <span className="rounded bg-slate-100 dark:bg-[#21262D] px-1.5 py-0.5 text-[10px] font-bold">
                       {rev.locale}
                     </span>
-                    <span className="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-bold">
+                    <span className="rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 text-[10px] font-bold">
                       {rev.status}
                     </span>
-                    <span className="text-[10px] text-slate-500">{rev.time}</span>
+                    <span className="text-[10px] text-slate-500 dark:text-[#8B949E]">{rev.time}</span>
                   </div>
-                  <p className="font-semibold text-slate-800">{rev.headline}</p>
+                  <p className="font-semibold text-slate-800 dark:text-[#E6EDF3]">{rev.headline}</p>
                 </div>
                 <button
                   type="button"
@@ -539,7 +539,7 @@ export function ContentfulTool({
                     });
                     setCmsTab("editor");
                   }}
-                  className="inline-flex items-center gap-1 rounded border border-[#CFD9E0] bg-white hover:bg-slate-50 px-2.5 py-1 text-[10px] font-bold"
+                  className="inline-flex items-center gap-1 rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#21262D] dark:text-[#E6EDF3] hover:bg-slate-50 dark:hover:bg-[#30363D] px-2.5 py-1 text-[10px] font-bold cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Restore Version
@@ -550,25 +550,25 @@ export function ContentfulTool({
         )}
 
         {cmsTab === "schema" && (
-          <div className="space-y-3 bg-white rounded-lg border border-[#DCE4EC] p-4">
-            <div className="flex flex-wrap items-end gap-2 pb-3 border-b border-slate-200">
+          <div className="space-y-3 bg-white dark:bg-[#161B22] rounded-lg border border-[#DCE4EC] dark:border-[#30363D] p-4">
+            <div className="flex flex-wrap items-end gap-2 pb-3 border-b border-slate-200 dark:border-[#30363D]">
               <div className="flex-1 min-w-[160px]">
-                <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                <label className="block text-[10px] font-bold text-slate-600 dark:text-[#8B949E] mb-1">
                   New Schema Field Key
                 </label>
                 <input
                   value={newFieldName}
                   onChange={(e) => setNewFieldName(e.target.value)}
                   placeholder="e.g. badgeColor"
-                  className="w-full rounded border border-[#CFD9E0] px-2.5 py-1.5 text-xs font-mono"
+                  className="w-full rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 text-xs font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-600 mb-1">Type</label>
+                <label className="block text-[10px] font-bold text-slate-600 dark:text-[#8B949E] mb-1">Type</label>
                 <select
                   value={newFieldType}
                   onChange={(e) => setNewFieldType(e.target.value)}
-                  className="rounded border border-[#CFD9E0] bg-white px-2.5 py-1.5 text-xs"
+                  className="rounded border border-[#CFD9E0] dark:border-[#30363D] bg-white dark:bg-[#0D1117] dark:text-[#E6EDF3] px-2.5 py-1.5 text-xs"
                 >
                   <option>Short Text</option>
                   <option>Long Text</option>
@@ -592,29 +592,29 @@ export function ContentfulTool({
                   ]);
                   setNewFieldName("");
                 }}
-                className="inline-flex items-center gap-1 rounded bg-[#0073E6] text-white px-3 py-1.5 text-xs font-bold"
+                className="inline-flex items-center gap-1 rounded bg-[#0073E6] text-white px-3 py-1.5 text-xs font-bold cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Field
               </button>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-[#21262D]">
               {schemaFields.map((item) => (
                 <div key={item.field} className="py-2 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                    <code className="font-mono font-bold text-slate-800">{item.field}</code>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <code className="font-mono font-bold text-slate-800 dark:text-[#E6EDF3]">{item.field}</code>
+                    <span className="rounded bg-slate-100 dark:bg-[#21262D] px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-[#8B949E]">
                       {item.type}
                     </span>
                     {item.required && (
-                      <span className="rounded bg-rose-50 text-rose-700 px-1.5 py-0.5 text-[10px] font-bold">
+                      <span className="rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-1.5 py-0.5 text-[10px] font-bold">
                         Required
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-500">{item.limit}</span>
+                  <span className="text-[11px] text-slate-500 dark:text-[#8B949E]">{item.limit}</span>
                 </div>
               ))}
             </div>

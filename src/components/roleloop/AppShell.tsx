@@ -638,15 +638,18 @@ export function AppShell({
         >
           <PanelLeftClose className="h-3.5 w-3.5" />
         </button>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          className="lg:hidden inline-flex items-center justify-center h-7 w-7 rounded-[7px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
-          aria-label="Close navigation"
-          title="Close navigation"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex items-center gap-1.5 lg:hidden">
+          <ThemeToggle className="min-[400px]:hidden !h-7 !px-2 !border-white/15 !bg-white/10 !text-white text-[11px]" />
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex items-center justify-center h-7 w-7 rounded-[7px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
+            aria-label="Close navigation"
+            title="Close navigation"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
 
       <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-1.5 space-y-1.5 min-h-0">
@@ -1073,6 +1076,7 @@ export function AppShell({
           projectNumber: phaseNumber,
           isPro: !isProLocked,
         }}
+        hideFloatingTrigger={mobileOpen}
         onOpenSupport={() => setHelpModalOpen(true)}
         onOpenPricing={() => void openUpgradeModal()}
       />

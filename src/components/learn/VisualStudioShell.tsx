@@ -890,9 +890,9 @@ export function VisualStudioShell({
             </div>
           </div>
 
-          {/* Crisp 1-Line Lesson Bar + Page-Wise Step/Quiz Indicator */}
+          {/* Crisp Lesson Bar (Full readable title on mobile + inline mode/controls) */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)]">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
               {activeModule && (
                 <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0 tabular-nums">
                   M{activeModule.moduleNumber} · {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}

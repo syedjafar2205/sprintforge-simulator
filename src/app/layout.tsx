@@ -74,8 +74,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8f5ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#232321" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a1c33" },
   ],
 };
 
@@ -83,8 +83,14 @@ const themeInitScript = `
 (function() {
   try {
     var saved = localStorage.getItem('roleloop-theme');
+    var color = '#ffffff';
     if (saved === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
+      color = '#1a1c33';
+    }
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < metas.length; i++) {
+      metas[i].setAttribute('content', color);
     }
   } catch (e) {}
 })();

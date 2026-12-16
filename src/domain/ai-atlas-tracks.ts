@@ -1267,7 +1267,7 @@ console.log("Refund 8500:", requiresApproval("refund", 8500));`,
             explanation:
               "When FinPay pauses for a manager to approve a ₹8,500 payout, the agent serializes its exact state to the database so execution resumes cleanly hours later.",
             keyIdea: "Durable checkpoints let human-in-the-loop workflows survive restarts and delays.",
-            whatChanged: ["Persisted checkpoint ID and pending action diff","Sent Slack/DevDesk approval card with Approve/Reject"],
+            whatChanged: ["Persisted checkpoint ID and pending action diff","Sent Team Chat approval card with Approve/Reject"],
             code: `await checkpoints.save(runId, { messages, pendingToolCall });
 return { status: "AWAITING_APPROVAL", approvalId: runId };`,
             activeLines: [1,2],
@@ -7189,7 +7189,7 @@ print("Closed-loop AIOps record:", feedback)`,
               "After any self-healing action (pod restart or traffic shift), AIOps watches SLO error rates for 5 minutes to verify true recovery, then generates a timeline-backed postmortem draft for the team.",
             caption: "Verify health recovery post-action and auto-draft timeline postmortems.",
             keyIdea: "An automated fix is only complete after 5 minutes of verified green SLOs.",
-            whatChanged: ["Verified p99 latency & 5xx recovery for 5m","Drafted Slack/Wiki postmortem timeline"],
+            whatChanged: ["Verified p99 latency & 5xx recovery for 5m","Drafted Team Chat postmortem timeline"],
             code: `if slo_watch.is_green(window_min=5):
     mark_healed(inc); generate_postmortem_draft(inc.timeline)
 else:
@@ -7505,7 +7505,7 @@ console.log("Model Registry record:", modelVersion);`,
             title: "1. The Model Registry Is the Single Source of Truth for Deployable Models",
             explanation:
               "Never deploy `model_final_v2_REAL.pkl` from an engineer's laptop. A Model Registry stores immutable versioned bundles (`fraud-xgb:v14`) with training commit, dataset hash, evaluation metrics, and lifecycle stage.",
-            caption: "Immutable registry versions replace ad-hoc filenames and Slack-shared weights.",
+            caption: "Immutable registry versions replace ad-hoc filenames and chat-shared weights.",
             keyIdea: "Every production model version traces back cleanly to its exact code, data, and metrics.",
             whatChanged: ["Registered immutable model artifact fraud-xgb:v14","Linked dataset & git commit metadata"],
             zones: [{"id":"reg","label":"Model Registry Lifecycle","fromIdx":0,"toIdx":2,"tone":"indigo"}],

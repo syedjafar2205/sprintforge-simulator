@@ -702,7 +702,7 @@ for p in protocols:
               tag: "CONCEPT",
               title: "1. Single Sign-On (SSO) & Central Identity Provider (IdP)",
               explanation:
-                "Giving employees 25 separate passwords across Git, Cloud, Jira, and BI makes offboarding a nightmare. Enterprise SSO centralizes login at one Identity Provider (IdP) enforcing phishing-resistant FIDO2 MFA—and SCIM auto-deprovisions accounts the moment someone leaves.",
+                "Giving employees 25 separate passwords across Git, Cloud, Sprint Board, and BI makes offboarding a nightmare. Enterprise SSO centralizes login at one Identity Provider (IdP) enforcing phishing-resistant FIDO2 MFA—and SCIM auto-deprovisions accounts the moment someone leaves.",
               caption: "User -> Central IdP (FIDO2 MFA) -> Signed OIDC JWT or SAML XML Assertion -> Enterprise Apps",
               keyIdea: "Central IdP SSO + SCIM provisioning lets one click disable access across every company tool in seconds.",
               whatChanged: [
@@ -1920,7 +1920,7 @@ print("NIST 800-61 IR Lifecycle:", " -> ".join(phases))`,
             },
             {
               tag: "WATCH OUT",
-              title: "3. Watch Out: Blame Culture, Slack Leaks & Untested Tabletop Plans",
+              title: "3. Watch Out: Blame Culture, Chat Leaks & Untested Tabletop Plans",
               explanation:
                 "Blaming an engineer hides root causes; discussing a breach on public channels tips off attackers; and an unpracticed IR PDF fails under stress! Run quarterly tabletop drills, keep sensitive war rooms private, and write blameless post-mortems with tracked CI fixes.",
               keyIdea: "Practice IR tabletop drills quarterly with Legal/Comms, and turn every post-mortem into permanent guardrails.",
@@ -2139,7 +2139,7 @@ for p in pentest_phases:
                 "Defined explicit in-scope domains, excluded DoS, and emergency contact",
                 "Retested all 4 High findings after PR merges to confirm 100% closure",
               ],
-              notice: "Gray-box pentesting (giving testers Swagger/OpenAPI specs + non-admin test accounts) yields 3x deeper findings than blind black-box tests!",
+              notice: "Gray-box pentesting (giving testers OpenAPI specs + non-admin test accounts) yields 3x deeper findings than blind black-box tests!",
               code: `rules_of_engagement:
   mode:         gray_box_with_openapi_spec
   in_scope:     ["https://staging-api.example.com"]
@@ -2284,7 +2284,7 @@ expected_rp_id   = "login.company.com"
               notice: "Never test your team with cruel fake layoff/bonus phishing traps—keep simulations educational and supportive.",
               code: `helpdesk_mfa_reset_policy:
   verify_identity: "Live video call + government/employee badge + manager ack"
-  cooldown_alert:  "Notify user's primary email & Slack on any MFA change"`,
+  cooldown_alert:  "Notify user's primary email & Team Chat on any MFA change"`,
               activeLines: [2, 3],
               packet: "Helpdesk Guard",
               telemetry: [

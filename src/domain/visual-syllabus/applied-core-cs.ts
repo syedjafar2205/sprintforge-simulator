@@ -618,12 +618,12 @@ export const CORE_CS_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
           {
             title: "2. Abstraction: Expose 'What', Hide 'How'",
             explanation:
-              "Callers use `paymentGateway.charge(order)` without caring whether Stripe, Razorpay, or a test mock runs underneath — swapping providers touches 1 class.",
+              "Callers use `paymentGateway.charge(order)` without caring whether Card, UPI, or a test mock runs underneath — swapping providers touches 1 class.",
             code: `interface PaymentGateway { charge(orderId: string, paise: number): Promise<Receipt>; }`,
             packet: "Clean Contract",
             stages: [
               st("c", "Checkout Flow", "Calls interface charge()", "done"),
-              st("g", "Razorpay Adapter", "Real Payment Details", "active"),
+              st("g", "Gateway Adapter", "Real Payment Details", "active"),
               st("s", "Test Mock Swap", "Easy Unit Testing ✓", "done"),
             ],
             telemetry: [tm("Coupling", "Loose"), tm("Mockable", "100%"), tm("Refactor Risk", "Low")],

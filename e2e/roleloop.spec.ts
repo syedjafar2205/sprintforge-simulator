@@ -747,7 +747,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).toContainText("Slide 2 of 10");
   await page.getByRole("button", { name: /WhatsApp Auto-Reply Agent/i }).click();
   await expect(page.locator("body")).toContainText("Slide 6 of 10");
-  await expect(page.locator("body")).toContainText("Twilio WhatsApp Sandbox");
+  await expect(page.locator("body")).toContainText("Messaging Relay Sandbox");
 
   // Responsive overflow check across Tablet (768px), Mobile Portrait (360x800), and Mobile Landscape (844x390)
   for (const vp of [

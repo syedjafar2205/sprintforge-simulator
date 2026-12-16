@@ -1682,7 +1682,7 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             telemetry: [tm("Cloud Secrets", "Exposed!", "bad"), tm("Private IP", "Unchecked", "bad")],
             stages: [
               st("inj", "Injected URL", "169.254.169.254", "error", "Internal IP"),
-              st("fch", "Naive fetch()", "Reads AWS/GCP creds", "error", "Breach"),
+              st("fch", "Naive fetch()", "Reads Cloud IAM", "error", "Breach"),
             ],
             stateInspect: [
               kv("target", "Cloud metadata & 127.0.0.1", true),

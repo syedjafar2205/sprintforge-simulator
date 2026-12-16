@@ -102,7 +102,7 @@ const ROLE_INCIDENT_BANK: Record<
     {
       kind: "prod_incident",
       severity: "P0_PROD",
-      sender: "Sentry Frontend Alert",
+      sender: "Bug Monitor Frontend Alert",
       title: "TypeError: Cannot read properties of undefined (reading 'price')",
       message:
         "Production crash on ProductCard when API returns an item with missing variant price.",
@@ -200,7 +200,7 @@ const ROLE_INCIDENT_BANK: Record<
     {
       kind: "prod_incident",
       severity: "P0_PROD",
-      sender: "Live Telemetry (Sentry)",
+      sender: "Live Telemetry (Bug Monitor)",
       title: "5xx Spike (18% Error Rate) After Release v2.4.1",
       message:
         "Checkout latency jumped from 180ms to 4,200ms after deploy. Triage logs, mitigate, and file post-mortem.",

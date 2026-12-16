@@ -1138,7 +1138,7 @@ export function CodingArena({
 
               <nav
                 aria-label="Coding problems pagination"
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 sm:pr-36 text-xs"
               >
                 <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
                   Showing {pagination.startIndex}–{pagination.endIndex} of {filteredQuestions.length} · Page {pagination.currentPage} of {pagination.totalPages}
@@ -1547,7 +1547,7 @@ export function CodingArena({
 
                 {/* Progressive Hints (clean & unobtrusive) */}
                 <div className="space-y-2 pt-1 border-t border-[var(--line-soft)]">
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 pr-20 sm:pr-0">
                     <Button
                       type="button"
                       size="sm"
@@ -1711,7 +1711,7 @@ export function CodingArena({
                     <div className="flex flex-wrap items-center justify-between gap-1">
                       <strong className="text-[var(--ink)]">{aiTutorReply.headline}</strong>
                       <span className="font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
-                        {aiTutorReply.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
+                        {aiTutorReply.source === "groq" ? "AI Tutor" : "Guided Breakdown"}
                       </span>
                     </div>
                     <p className="text-[var(--ink-2)] leading-relaxed">{aiTutorReply.analogy}</p>
@@ -1948,7 +1948,7 @@ export function CodingArena({
                     {aiTutorReply.headline}
                   </span>
                   <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                    {aiTutorReply.source === "groq" ? "AI Tutor (Groq)" : "Guided Breakdown"}
+                    {aiTutorReply.source === "groq" ? "AI Tutor" : "Guided Breakdown"}
                   </span>
                 </div>
                 <p className="text-xs text-[var(--ink-2)] leading-relaxed">{aiTutorReply.analogy}</p>

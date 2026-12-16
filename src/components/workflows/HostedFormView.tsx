@@ -74,7 +74,7 @@ export function HostedFormView({
   }
 
   return (
-    <main className="min-h-screen bg-[#090A10] px-4 py-10 sm:py-14 flex items-center justify-center">
+    <main className="min-h-dvh bg-[#090A10] px-4 py-10 sm:py-14 flex items-center justify-center">
       <div className="w-full max-w-lg rounded-3xl border border-white/15 bg-[var(--surface)] shadow-2xl overflow-hidden">
         <div className="bg-[#0F1221] text-white px-6 py-5 sm:px-8 border-b border-white/10 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">

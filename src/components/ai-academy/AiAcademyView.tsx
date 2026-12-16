@@ -393,9 +393,9 @@ export function AiAcademyView({
               </div>
             </div>
 
-            {/* Row 2: Crisp 1-Line Lesson Bar + 1. Lesson | 2. Quiz + Prev/Next */}
+            {/* Row 2: Crisp Lesson Bar + 1. Lesson | 2. Quiz + Prev/Next */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)]">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
                 <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0 tabular-nums">
                   M{activeModule.moduleNumber} · {lessonIdx + 1}/{activeModule.lessons.length}
                 </span>

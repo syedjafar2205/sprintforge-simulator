@@ -733,7 +733,7 @@ export function MockInterviewPanel({
             <span>
               Grader:{" "}
               {score.mode === "llm"
-                ? "Live AI · Gemini/Groq"
+                ? "Live AI · Instant Grader"
                 : "Built-In Concept Rubric · Instant Offline"}
             </span>
           </div>

@@ -201,15 +201,15 @@ const SLIDES: GuideSlide[] = [
   {
     id: "first-ai-agent",
     stepLabel: "Slide 4 of 10",
-    title: "Example 1: Build a ChatGPT-Style AI Assistant (2 Nodes)",
+    title: "Example 1: Build a Conversational AI Assistant (2 Nodes)",
     summary:
-      "Start from a completely blank canvas and build your own live ChatGPT-style study tutor, coding helper, or Q&A assistant in under 3 minutes.",
+      "Start from a completely blank canvas and build your own live interactive AI study tutor, coding helper, or Q&A assistant in under 3 minutes.",
     icon: Bot,
     category: "Recipes",
     diagram: [
       { title: "Webhook Trigger", subtitle: "Receives chat messages", tone: "trigger" },
       { title: "AI Agent + Memory", subtitle: "Chat Completions (/v1)", tone: "agent" },
-      { title: "Open Live Chat", subtitle: "Full ChatGPT UI", tone: "action" },
+      { title: "Open Live Chat", subtitle: "Full AI Chat UI", tone: "action" },
     ],
     sections: [
       {
@@ -218,15 +218,15 @@ const SLIDES: GuideSlide[] = [
           "Step 1: Go to Create -> AI Workflows -> click '...' (top-right options) -> choose 'New Blank Workflow'.",
           "Step 2: Click 'Add first step...' on the blank canvas -> pick 'Webhook Trigger'.",
           "Step 3: Click '+' (right tool rail) -> add 'AI Agent' -> drag a wire from the Trigger's right dot to the AI Agent's left dot.",
-          "Step 4: Click the AI Agent node and configure it in the right 'Node Config' panel: Provider = 'Chat Completions (/v1)', Model ID = 'openai/gpt-oss-20b', User Prompt = {{trigger.message}}, and tick 'Window Memory' (leave 'Output Parser (JSON)' unchecked for natural chat).",
+          "Step 4: Click the AI Agent node and configure it in the right 'Node Config' panel: Provider = 'Chat Completions (/v1)', Model ID = 'roleloop-chat', User Prompt = {{trigger.message}}, and tick 'Window Memory' (leave 'Output Parser (JSON)' unchecked for natural chat).",
           "Step 5: Click 'Execute Workflow' (bottom-center of canvas) -> verify green checkmarks in the right 'Logs' tab -> click 'Save' -> click 'Publish'.",
-          "Step 6: Click 'Open Live Chat' in the green 'Live' bar at the top — you now have a full ChatGPT-style thread ('AI Chat' tab) with memory and 'New Chat'!",
+          "Step 6: Click 'Open Live Chat' in the green 'Live' bar at the top — you now have a full conversational AI thread ('AI Chat' tab) with memory and 'New Chat'!",
         ],
       },
       {
         heading: "3 Ways users reach your Agent after Publish",
         points: [
-          "1. Live ChatGPT & WhatsApp Screen: Click 'Open Live Chat' (/chat/...) in the green Live bar to talk to your agent directly.",
+          "1. Live AI Chat & Messaging Screen: Click 'Open Live Chat' (/chat/...) in the green Live bar to talk to your agent directly.",
           "2. Public Intake Form: Use 'Hosted Web Form' as your Trigger and click 'Open Form' (/forms/...) for a shareable web form page.",
           "3. Developer API Webhook: Click 'API' in the green Live bar to copy the HTTPS endpoint and call it from your own React, mobile, or backend project.",
         ],
@@ -234,11 +234,11 @@ const SLIDES: GuideSlide[] = [
     ],
     snippets: [
       {
-        label: "ChatGPT Assistant System Instructions (Copy & Paste)",
-        code: "You are a clear, helpful ChatGPT-style coding and study assistant. Explain step by step with concise examples and remember what the user told you earlier.",
+        label: "Conversational AI System Instructions (Copy & Paste)",
+        code: "You are a clear, helpful interactive coding and study assistant. Explain step by step with concise examples and remember what the user told you earlier.",
       },
       {
-        label: "User Prompt Expression for ChatGPT Assistant",
+        label: "User Prompt Expression for AI Assistant",
         code: "{{trigger.message}}",
       },
     ],
@@ -305,10 +305,10 @@ const SLIDES: GuideSlide[] = [
         ],
       },
       {
-        heading: "Part B — Connect to a Real Phone Number (Twilio / Meta Cloud API)",
+        heading: "Part B — Connect to a Real Messaging Relay",
         points: [
-          "To forward real WhatsApp messages from your own phone: click 'API' in the green Live bar (or copy Tenant Webhook URL inside WhatsApp Webhook's Node Config) and paste that HTTPS URL into Twilio WhatsApp Sandbox (no verify server needed) or your Meta WhatsApp webhook relay.",
-          "To send the reply back to Twilio/Meta automatically, attach an 'HTTP Request' node after AI Agent with Method = POST, URL = your provider's Messages API, and your Vault Bearer token.",
+          "To forward live mobile messages from your own phone: click 'API' in the green Live bar (or copy Tenant Webhook URL inside the Messaging Webhook Node Config) and paste that HTTPS URL into your Messaging Relay Sandbox or messaging webhook relay.",
+          "To send the reply back automatically, attach an 'HTTP Request' node after AI Agent with Method = POST, URL = your provider's Messages API, and your Vault Bearer token.",
         ],
       },
     ],

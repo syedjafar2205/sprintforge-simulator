@@ -24,9 +24,9 @@ export function PublicPageChrome({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--paper)] text-[var(--ink)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--paper)] text-[var(--ink)]">
       {/* Shared RoleLoop Sticky Navigation */}
-      <header className="sticky top-0 z-40 border-b border-[var(--line-soft)] bg-[var(--paper)]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[var(--line-soft)] bg-[var(--paper)]/92 backdrop-blur-md pt-[env(safe-area-inset-top)]">
         <div className="mx-auto max-w-[1220px] px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <Link href="/" aria-label="RoleLoop Home" className="shrink-0">

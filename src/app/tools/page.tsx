@@ -63,7 +63,8 @@ interface DailyWorkspacePayload {
 
 function CompanyToolsContent() {
   const searchParams = useSearchParams();
-  const requestedTool = searchParams.get("tool") as ToolTab | null;
+  const rawToolParam = searchParams.get("tool");
+  const requestedTool = (rawToolParam === "copy" ? "contentful" : rawToolParam) as ToolTab | null;
 
   const [ws, setWs] = useState<DailyWorkspacePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -511,12 +512,12 @@ function CompanyToolsContent() {
               }`}
               data-tour="tools-picker"
             >
-              <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                 {/* Clickable Top Tool Icon Pills */}
                 <div
                   role="tablist"
                   aria-label="Select company tool"
-                  className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
+                  className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 w-full lg:w-auto lg:flex-1 min-w-0"
                 >
                   {[...recommendedTools, ...exploreTools].map((t) => {
                     const meta = toolMeta[t];
@@ -548,7 +549,7 @@ function CompanyToolsContent() {
                 </div>
 
                 {/* Compact Right Actions */}
-                <div className="flex items-center gap-1.5 shrink-0 pl-1 border-l border-[var(--line-soft)]">
+                <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 w-full lg:w-auto pt-1.5 lg:pt-0 lg:pl-1.5 border-t lg:border-t-0 lg:border-l border-[var(--line-soft)]">
                   <Button
                     type="button"
                     size="sm"
@@ -637,7 +638,7 @@ function CompanyToolsContent() {
           </div>
 
           {/* Interactive Tool Workbench */}
-          <div className={isFullscreen ? "flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 flex flex-col gap-3" : ""}>
+          <div className={isFullscreen ? "flex-1 min-h-0 overflow-y-auto p-2.5 pb-20 sm:p-4 sm:pb-20 flex flex-col gap-3" : ""}>
             <div
               data-tour="tools-stage"
               className={`rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden shadow-[var(--sh-sm)] ${
@@ -763,7 +764,7 @@ function CompanyToolsContent() {
               </div>
             </div>
 
-            <Card variant="flat" className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+            <Card variant="flat" className="p-3.5 pr-24 sm:p-4 sm:pr-40 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
                 <span className="text-xs font-bold truncate">

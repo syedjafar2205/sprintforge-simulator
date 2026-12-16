@@ -2140,7 +2140,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 "RoleLoop's public endpoints (`/api/sprints/42`) use standard REST GET/POST verbs, status codes, and CDN-friendly URL caching.",
               calloutTitle: "Good to know",
               callout:
-                "REST shines at public boundaries because browsers, CDNs, curl, and Postman understand HTTP verbs natively.",
+                "REST shines at public boundaries because browsers, CDNs, curl, and API clients understand HTTP verbs natively.",
               whatChanged: [
                 "+ REST GET /api/sprints/42 returns cacheable JSON",
                 "~ Mobile page needs 3 chained calls (sprint -> stories -> authors)",
@@ -2920,7 +2920,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 "Gateway injects `trace_id=tr_89ab`. Now one waterfall timeline shows Gateway (4ms) -> Auth (12ms) -> GradeSvc (840ms SQL lock!) -> Response—pinpointing the root span in 10 seconds.",
               calloutTitle: "Key idea",
               callout:
-                "Log structured JSON (`{ ts, level, trace_id, user_id, duration_ms }`) so clicking any Sentry alert jumps directly to its distributed trace.",
+                "Log structured JSON (`{ ts, level, trace_id, user_id, duration_ms }`) so clicking any Bug Monitor alert jumps directly to its distributed trace.",
               whatChanged: [
                 "+ Propagated trace_id across HTTP + Queue headers",
                 "+ Structured JSON logs + Prometheus RED histogram exported",
@@ -2935,7 +2935,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 n("gw", 14, 50, "Gateway [tr_89ab]", "Span 1: 4ms", "active", "4ms"),
                 n("svc", 48, 28, "GradeSvc [tr_89ab]", "Span 2: 840ms SQL!", "hot", "840ms Found"),
                 n("otel", 48, 74, "OTel Collector", "Logs + Metrics + Traces", "added", "Correlated"),
-                n("dash", 84, 50, "Grafana / Sentry", "Waterfall Pinpoints DB", "cached", "MTTR 3m ✓"),
+                n("dash", 84, 50, "Metrics / Trace", "Waterfall Pinpoints DB", "cached", "MTTR 3m ✓"),
               ],
               packets: [
                 p("gw", "svc", "request", "traceparent: tr_89ab"),

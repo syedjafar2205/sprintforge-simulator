@@ -138,7 +138,7 @@ export const INTERVIEW_BANK_PYTHON: InterviewBankQuestion[] = [
     title: "6. Top K Frequent Error Codes",
     difficulty: "Medium",
     companyPattern: "Frequency Map + Sort/Bucket · O(n log n)",
-    realTimeContext: "Extract the K most common HTTP/Sentry error codes from alert logs.",
+    realTimeContext: "Extract the K most common HTTP / runtime error codes from alert logs.",
     prompt: "Implement solve(nums, k) returning top k most frequent items sorted highest count first (ties broken by smaller item).",
     starterCode: `def solve(nums, k):\n    # Return top k frequent numbers/items\n    return []`,
     hint1: "Count frequencies in a dict (`counts[x] = counts.get(x, 0) + 1`).",

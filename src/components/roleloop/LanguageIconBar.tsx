@@ -78,8 +78,8 @@ export function LanguageIconBar({
       aria-label={ariaLabel}
       className={
         orientation === "vertical"
-          ? "flex flex-row md:flex-col items-center gap-1.5 overflow-x-auto md:overflow-visible py-0.5"
-          : "flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-1.5 py-0.5"
+          ? "flex flex-row md:flex-col items-center gap-1.5 overflow-x-auto no-scrollbar md:overflow-visible py-0.5 max-w-full"
+          : "flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 py-0.5 max-w-full"
       }
     >
       {options.map((opt) => {

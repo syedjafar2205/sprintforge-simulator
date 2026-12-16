@@ -102,10 +102,12 @@ export function RoleLoopGuideAgent({
   userContext,
   onOpenSupport,
   onOpenPricing,
+  hideFloatingTrigger = false,
 }: {
   userContext?: HelpUserContext;
   onOpenSupport: () => void;
   onOpenPricing: () => void;
+  hideFloatingTrigger?: boolean;
 }) {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
@@ -766,11 +768,14 @@ export function RoleLoopGuideAgent({
         </div>
       )}
 
-      {/* Draggable / Floating AI Popup Trigger (hidden only when screen space is too tight so it NEVER overlaps chat) */}
-      {!(open && placement.hideTriggerWhileOpen) && (
+      {/* Draggable / Floating AI Popup Trigger (hidden when mobile nav drawer is open or tight dialog placement hides it) */}
+      {!hideFloatingTrigger && !(open && placement.hideTriggerWhileOpen) && (
         <div
           className="fixed z-[45] print:hidden select-none"
-          style={{ right: `${pos.right}px`, bottom: `${pos.bottom}px` }}
+          style={{
+            right: `${pos.right}px`,
+            bottom: `calc(${pos.bottom}px + env(safe-area-inset-bottom, 0px))`,
+          }}
         >
           <button
             type="button"
@@ -780,11 +785,12 @@ export function RoleLoopGuideAgent({
             aria-expanded={open}
             aria-label="Ask RoleLoop Help Guide (drag to move)"
             title="Ask any RoleLoop question or drag to move"
-            className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
+            className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--surface)]/95 backdrop-blur-sm text-[var(--ink)] hover:border-[var(--accent)] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
           >
             <GripHorizontal className="h-3.5 w-3.5 opacity-55 shrink-0 hidden sm:inline" />
             <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--accent)] shrink-0" />
-            <span>Ask Help</span>
+            <span className="max-[420px]:hidden">Ask Help</span>
+            <span className="min-[421px]:hidden">Help</span>
           </button>
         </div>
       )}

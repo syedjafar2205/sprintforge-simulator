@@ -2500,7 +2500,7 @@ export function WorkflowBuilderShell() {
                       className="w-full h-8.5 rounded-full border border-white/15 bg-white/[0.07] pl-8.5 pr-3 text-xs text-white placeholder:text-white/45 outline-none focus:border-indigo-400"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                     {categories.map((cat) => {
                       const active = templateCategory === cat;
                       return (

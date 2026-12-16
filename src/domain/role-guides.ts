@@ -122,7 +122,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Caching, Queues, Idempotency & CAP Trade-offs",
       "Database Sharding, Replication & Failure Modes",
     ],
-    toolsUsed: ["OpenAPI / Swagger", "API Sandbox Collections", "Sequence & C4 Diagrams"],
+    toolsUsed: ["OpenAPI Spec", "API Sandbox Collections", "Sequence & C4 Diagrams"],
     interviewFocus: [
       "Design a flash-sale checkout API that prevents overselling and duplicate charges under 5k RPS.",
       "When would you choose cursor pagination over OFFSET, and async queues over synchronous REST?",
@@ -209,7 +209,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Auth (JWT/Sessions/RBAC), Rate Limiting & Idempotency",
       "Clean Layered Architecture, Testing & Observability",
     ],
-    toolsUsed: ["Java/Python/Node IDE", "API Sandbox / Swagger", "PR Gate & SQL Lab"],
+    toolsUsed: ["Java/Python/Node IDE", "API Sandbox / OpenAPI", "PR Gate & SQL Lab"],
     interviewFocus: [
       "How do you prevent double-spending or overselling when 500 concurrent requests hit `/checkout`?",
       "Design an idempotent webhook processor and retry/DLQ mechanism at ₹0 extra infrastructure failure.",

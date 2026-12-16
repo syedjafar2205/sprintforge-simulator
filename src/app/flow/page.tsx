@@ -219,7 +219,7 @@ export default function SprintDeliveryFlowPage() {
               data-tour="flow-tabs"
               role="tablist"
               aria-label="Switch workflow view"
-              className="inline-flex rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-1 text-xs font-extrabold overflow-x-auto max-w-full"
+              className="inline-flex rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-1 text-xs font-extrabold overflow-x-auto no-scrollbar max-w-full"
             >
               {(
                 [
@@ -506,7 +506,7 @@ export default function SprintDeliveryFlowPage() {
               step: "Phase 1 · Scoping",
               sdlcTitle: "Requirements & PRD Spec",
               sdlcDetail: "Define exact deterministic rules, API contracts, edge-case inputs, and binary acceptance criteria.",
-              sdlcArtifact: "PRD + Jira Ticket + OpenAPI Contract",
+              sdlcArtifact: "PRD + Sprint Board Ticket + OpenAPI Contract",
               adlcTitle: "Autonomy Scoping & Risk Tier",
               adlcDetail: "Decide what the agent can do autonomously vs. what requires Human-in-the-Loop approval (read vs. write vs. money transfer).",
               adlcArtifact: "Autonomy Boundary Matrix + Action Policy",

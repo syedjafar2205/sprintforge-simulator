@@ -171,9 +171,9 @@ export function SentryTool({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
+      <div className="flex flex-col lg:grid lg:grid-cols-12 lg:flex-1 lg:min-h-0">
         {/* Left Issues Queue + Frequency Sparkline */}
-        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#3F335B] bg-[#191526] p-3 space-y-2 overflow-y-auto">
+        <div className="lg:col-span-4 max-h-64 lg:max-h-none border-b lg:border-b-0 lg:border-r border-[#3F335B] bg-[#191526] p-3 space-y-2 overflow-y-auto shrink-0 lg:shrink">
           <p className="text-[10px] font-bold uppercase text-[#A59BC4]">
             Active Issues ({visibleIssues.length})
           </p>

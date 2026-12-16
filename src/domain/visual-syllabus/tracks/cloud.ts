@@ -3156,7 +3156,7 @@ for s in signals:
               tag: "WATCH OUT",
               title: "3. Watch Out: Unmonitored Audit Logs & Alert Fatigue",
               explanation:
-                "Collecting terabytes of Cloud Audit logs without tested detection rules—or flooding Slack with 500 noisy low-severity pings/day—leaves real breaches buried in noise.",
+                "Collecting terabytes of Cloud Audit logs without tested detection rules—or flooding Team Chat with 500 noisy low-severity pings/day—leaves real breaches buried in noise.",
               keyIdea: "Treat SIEM detections as tested code (Detection-as-Code) and route only high-fidelity P1s to pagers.",
               whatChanged: [
                 "Pruned noisy informational alerts into weekly posture digests",

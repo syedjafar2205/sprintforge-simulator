@@ -377,7 +377,7 @@ export function JiraTool({
           ))}
         </div>
       ) : (
-        <div className="flex-1 min-h-0 p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-y-auto">
+        <div className="flex flex-col lg:grid lg:grid-cols-12 lg:flex-1 lg:min-h-0 p-3 sm:p-4 gap-4 lg:overflow-y-auto">
           {/* 4 Drag-and-Drop Kanban Columns */}
           <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 items-start">
             {COLUMN_META.map((colMeta) => {

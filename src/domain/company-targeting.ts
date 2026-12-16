@@ -29,13 +29,13 @@ export const COMPANY_TARGET_FILTERS: CompanyTargetFilter[] = [
   { id: "all", label: "All Interview Patterns", matchKeywords: ["*"] },
   {
     id: "top_product",
-    label: "Top Product Pattern (Cloud Scale Tech / Google / Meta)",
-    matchKeywords: ["Cloud Scale Tech", "google", "meta", "microsoft", "faang"],
+    label: "Top Product Pattern (Cloud Scale Tech & Systems)",
+    matchKeywords: ["Cloud Scale Tech", "Core Systems", "Algorithms"],
   },
   {
     id: "unicorn_startups",
-    label: "Unicorn & Startups Pattern (E-Commerce Tech / Consumer Tech / Razorpay)",
-    matchKeywords: ["E-Commerce Tech", "Consumer Tech", "razorpay", "FinTech", "startup"],
+    label: "Unicorn & Startups Pattern (E-Commerce Tech & FinTech)",
+    matchKeywords: ["E-Commerce Tech", "Consumer Tech", "FinTech", "startup"],
   },
   {
     id: "mass_recruiters",
@@ -162,7 +162,7 @@ export const COMPANY_OA_PRESET_SPECS: CompanyOaPresetSpec[] = [
   },
   {
     id: "google_swe_60",
-    title: "SWE L3 OA Pattern (Google Style)",
+    title: "SWE L3 OA Pattern (Cloud Scale Systems Style)",
     companyLabel: "Top Product · Graphs, DP & Intervals",
     targetFilter: "top_product",
     durationMinutes: 60,

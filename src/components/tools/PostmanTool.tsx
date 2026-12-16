@@ -366,9 +366,9 @@ export function PostmanTool({
         </form>
       )}
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
+      <div className="flex flex-col lg:grid lg:grid-cols-12 lg:flex-1 lg:min-h-0">
         {/* Left Sidebar: Collections / History / Environments */}
-        <div className="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-[#383838] bg-[#202020] p-3 flex flex-col gap-2.5 min-w-0 overflow-y-auto">
+        <div className="lg:col-span-3 max-h-60 lg:max-h-none border-b lg:border-b-0 lg:border-r border-[#383838] bg-[#202020] p-3 flex flex-col gap-2.5 min-w-0 overflow-y-auto shrink-0 lg:shrink">
           <div className="grid grid-cols-3 gap-1 shrink-0">
             {(
               [

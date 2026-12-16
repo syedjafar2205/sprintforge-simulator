@@ -247,7 +247,7 @@ export function GithubPrTool({
                   ? "bg-[#8957E5] text-white"
                   : prApproved && !changesBlocked
                     ? "bg-[#238636] text-white"
-                    : "bg-[#21262D] text-[#484F58] cursor-not-allowed"
+                    : "bg-[#21262D] border border-[#30363D] text-[#9CA3AF] cursor-not-allowed"
               }`}
             >
               {prMerged

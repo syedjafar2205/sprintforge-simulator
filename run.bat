@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0"
-echo Starting SprintForge with latest updates...
+echo Starting RoleLoop with latest updates...
 if not exist node_modules (
   call npm install
 )

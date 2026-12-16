@@ -31,7 +31,7 @@ export default function PublicAiProjectsPage() {
             25 Real-World AI Engineering Labs Built for 2026 Tech Interviews.
           </h1>
           <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            Stop building basic ChatGPT wrappers. Ship production AI safety, retrieval, privacy,
+            Stop building basic AI wrappers. Ship production AI safety, retrieval, privacy,
             cost control, and automated eval pipelines inside RoleLoop&apos;s interactive
             browser workbench with Python &amp; TypeScript starters.
           </p>

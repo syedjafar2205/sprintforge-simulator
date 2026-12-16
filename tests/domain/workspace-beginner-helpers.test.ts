@@ -7,6 +7,10 @@ import { AutoQaTargetPreview } from "../../src/components/workspace/AutoQaTarget
 import { ZeroCodeSoftwareSandbox } from "../../src/components/workspace/ZeroCodeSoftwareSandbox";
 import { runHiddenUnitTests } from "../../src/domain/code-runner";
 import { buildGuidedBlankTemplate } from "../../src/domain/guided-starters";
+import {
+  getDefaultRoleRepoFileIndex,
+  getProjectWorkspaceFiles,
+} from "../../src/domain/process-tracker";
 import type { PreferredProjectLanguage, RoleId } from "../../src/domain/types";
 
 const ROOT = process.cwd();
@@ -221,5 +225,79 @@ describe("Workspace Beginner Helpers & Automation QA Preview", () => {
     expect(wsSrc).toContain("Guided Starter (Fill Blanks)");
     expect(ideSrc).toContain("Guided Starter (Fill Blanks)");
     expect(ideSrc).toContain("Check Blank #");
+    expect(ideSrc).toContain("Switching IDE to {switchingLanguageLabel}");
+    expect(ideSrc).toContain('preferredLanguage ?? "javascript"');
+    expect(wsSrc).toContain("switchingLanguageLabel=");
+  });
+
+  it("switches IDE workspace default file cleanly across JS/TS, Python, and Java without stale TS tabs", () => {
+    const jsFiles = getProjectWorkspaceFiles({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "backend",
+      projectSlug: "shopfast",
+      projectName: "ShopFast Commerce",
+      preferredLanguage: "javascript",
+    });
+    const jsIdx = getDefaultRoleRepoFileIndex(jsFiles, "backend", "javascript");
+    expect(jsFiles[jsIdx]?.path).toMatch(/\.ts$/);
+
+    const pyFiles = getProjectWorkspaceFiles({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "backend",
+      projectSlug: "shopfast",
+      projectName: "ShopFast Commerce",
+      preferredLanguage: "python",
+    });
+    const pyIdx = getDefaultRoleRepoFileIndex(pyFiles, "backend", "python");
+    expect(pyFiles[pyIdx]?.path).toMatch(/_router\.py$/);
+    expect(pyFiles[pyIdx]?.language).toBe("python");
+
+    const javaFiles = getProjectWorkspaceFiles({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "backend",
+      projectSlug: "shopfast",
+      projectName: "ShopFast Commerce",
+      preferredLanguage: "java",
+    });
+    const javaIdx = getDefaultRoleRepoFileIndex(javaFiles, "backend", "java");
+    expect(javaFiles[javaIdx]?.path).toMatch(/Controller\.java$/);
+    expect(javaFiles[javaIdx]?.language).toBe("java");
+
+    const pyQaFiles = getProjectWorkspaceFiles({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "auto_qa",
+      projectSlug: "shopfast",
+      projectName: "ShopFast Commerce",
+      preferredLanguage: "python",
+    });
+    const pyQaIdx = getDefaultRoleRepoFileIndex(pyQaFiles, "auto_qa", "python");
+    expect(pyQaFiles[pyQaIdx]?.path).toMatch(/_playwright_test\.py$/);
+
+    const javaQaFiles = getProjectWorkspaceFiles({
+      projectNumber: 1,
+      sprintNumber: 1,
+      roleId: "auto_qa",
+      projectSlug: "shopfast",
+      projectName: "ShopFast Commerce",
+      preferredLanguage: "java",
+    });
+    const javaQaIdx = getDefaultRoleRepoFileIndex(javaQaFiles, "auto_qa", "java");
+    expect(javaQaFiles[javaQaIdx]?.path).toMatch(/SeleniumTest\.java$/);
+  });
+
+  it("shows a loading spinner and banner while publishing an AI workflow until the live URL renders", () => {
+    const wfSrc = fs.readFileSync(
+      path.join(ROOT, "src/components/workflows/WorkflowBuilderShell.tsx"),
+      "utf8"
+    );
+    expect(wfSrc).toContain("const [publishing, setPublishing] = useState(false)");
+    expect(wfSrc).toContain("Publishing...");
+    expect(wfSrc).toContain(
+      "Publishing live AI agent &amp; generating shareable Chat and Form URLs..."
+    );
   });
 });

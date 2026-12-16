@@ -275,6 +275,7 @@ export function WorkflowBuilderShell() {
   const rfInstanceRef = useRef<ReactFlowInstance<Node<CanvasNodeData>, Edge> | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [running, setRunning] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{
@@ -790,7 +791,9 @@ export function WorkflowBuilderShell() {
   const handleSaveWorkflow = useCallback(
     async (nextStatus?: "draft" | "published", silent = false) => {
       if (!activeWorkflow) return null;
+      const isPublishingAction = nextStatus === "published";
       setSaving(true);
+      if (isPublishingAction) setPublishing(true);
       if (!silent) setStatusBanner(null);
       try {
         const { nodes, edges } = fromReactFlowGraph(rfNodes, rfEdges);
@@ -846,6 +849,7 @@ export function WorkflowBuilderShell() {
         return json.workflow;
       } finally {
         setSaving(false);
+        if (isPublishingAction) setPublishing(false);
       }
     },
     [activeWorkflow, rfEdges, rfNodes, webhook, wfName, wfTags]
@@ -1670,18 +1674,26 @@ export function WorkflowBuilderShell() {
           {activeWorkflow && (
             <button
               type="button"
+              disabled={saving || publishing}
               onClick={() =>
                 void handleSaveWorkflow(
                   activeWorkflow.status === "published" ? "draft" : "published"
                 )
               }
-              className={`h-7.5 rounded-full border px-2.5 text-[11px] font-extrabold cursor-pointer transition-all active:scale-[0.97] ${
-                activeWorkflow.status === "published"
-                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                  : "border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+              className={`h-7.5 rounded-full border px-2.5 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-all active:scale-[0.97] ${
+                publishing
+                  ? "border-[#4F46E5]/40 bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC]"
+                  : activeWorkflow.status === "published"
+                    ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                    : "border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300"
               }`}
             >
-              {activeWorkflow.status === "published" ? "Published ✓" : "Publish"}
+              {publishing && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+              {publishing
+                ? "Publishing..."
+                : activeWorkflow.status === "published"
+                  ? "Published ✓"
+                  : "Publish"}
             </button>
           )}
 
@@ -1786,7 +1798,18 @@ export function WorkflowBuilderShell() {
         </div>
       </div>
 
-      {activeWorkflow?.status === "published" && webhook && (
+      {publishing && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="shrink-0 rounded-xl border border-[#4F46E5]/30 bg-[#4F46E5]/[0.08] px-3 py-1.5 flex items-center gap-2 text-xs font-bold text-[#4F46E5] dark:text-[#A5B4FC]"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+          <span>Publishing live AI agent &amp; generating shareable Chat and Form URLs...</span>
+        </div>
+      )}
+
+      {!publishing && activeWorkflow?.status === "published" && webhook && (
         <div className="shrink-0 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-1 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider shrink-0">

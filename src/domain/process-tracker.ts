@@ -25,6 +25,7 @@ export function getProjectWorkspaceFiles(params: {
   roleId: RoleId;
   projectSlug: string;
   projectName: string;
+  preferredLanguage?: PreferredProjectLanguage;
   savedFiles?: ProjectRepoFile[];
 }): ProjectRepoFile[] {
   const {
@@ -33,10 +34,12 @@ export function getProjectWorkspaceFiles(params: {
     roleId,
     projectSlug,
     projectName,
+    preferredLanguage,
     savedFiles,
   } = params;
   const safeSlug = projectSlug.replace(/[^a-zA-Z0-9_-]/g, "_") || "sprint_app";
   const compName = pascalCase(safeSlug) || "SprintFeature";
+  const entity = getDomainEntity(projectNumber, projectName);
 
   const aiSpec = isAiLiveLabProject(projectNumber)
     ? AI_LIVE_LAB_SPECS[projectNumber]
@@ -69,6 +72,26 @@ export function getProjectWorkspaceFiles(params: {
         ? aiSpec.starterTypeScript
         : `export async function POST(req: Request) {\n  const body = await req.json().catch(() => null);\n  const itemId = body ? (body.itemId ?? body.id) : null;\n  if (!body || !itemId || Number(body.qty) <= 0) {\n    return Response.json(\n      { error: "Invalid itemId or quantity must be > 0" },\n      { status: 400 }\n    );\n  }\n\n  return Response.json(\n    {\n      ok: true,\n      project: ${projectNumber},\n      sprint: ${sprintNumber},\n      itemId: String(itemId),\n      qty: Number(body.qty),\n    },\n    { status: 201 }\n  );\n}\n`,
     },
+    ...(preferredLanguage === "python"
+      ? [
+          {
+            path: `backend/${safeSlug}_router.py`,
+            folder: "backend",
+            language: "python" as const,
+            content: `# Project #${projectNumber} · ${entity.shortName} (Python FastAPI Handler)\nfrom fastapi import APIRouter, HTTPException\nfrom pydantic import BaseModel\n\nrouter = APIRouter()\n\nclass Payload(BaseModel):\n    ${entity.field}: int\n\n@router.post("${entity.endpoint}", status_code=201)\ndef create_record(payload: Payload):\n    if payload.${entity.field} <= 0:\n        raise HTTPException(status_code=400, detail="Invalid ${entity.field}: blocked ${entity.shortBad}")\n    return {"ok": True, "table": "${entity.table}", "sprint": ${sprintNumber}}\n`,
+          },
+        ]
+      : []),
+    ...(preferredLanguage === "java"
+      ? [
+          {
+            path: `backend/${compName}Controller.java`,
+            folder: "backend",
+            language: "java" as const,
+            content: `// Project #${projectNumber} · ${entity.shortName} (Java Spring Boot Controller)\n@RestController\n@RequestMapping("${entity.endpoint}")\npublic class ${compName}Controller {\n  @PostMapping\n  public ResponseEntity<?> create(@RequestBody Map<String, Object> body) {\n    int val = body != null && body.get("${entity.field}") instanceof Number n ? n.intValue() : 0;\n    if (val <= 0) {\n      return ResponseEntity.status(400).body(Map.of("error", "Invalid ${entity.field} (blocked ${entity.shortBad})"));\n    }\n    return ResponseEntity.status(201).body(Map.of("ok", true, "table", "${entity.table}", "sprint", ${sprintNumber}));\n  }\n}\n`,
+          },
+        ]
+      : []),
     {
       path: `devops/${safeSlug}_ci.ts`,
       folder: "devops",
@@ -91,6 +114,46 @@ export function getProjectWorkspaceFiles(params: {
       language: "sql",
       content: `-- Sprint ${sprintNumber} Schema for Project #${projectNumber}\nCREATE TABLE IF NOT EXISTS items (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  stock INT NOT NULL CHECK (stock >= 0),\n  price_paise INT NOT NULL CHECK (price_paise >= 0)\n);\n\nCREATE INDEX IF NOT EXISTS idx_items_stock ON items(stock);\n\nSELECT id, title, stock, price_paise FROM items WHERE stock >= 0 LIMIT 10;\n`,
     },
+    ...(preferredLanguage === "python"
+      ? [
+          {
+            path: `db/${safeSlug}_pipeline.py`,
+            folder: "db",
+            language: "python" as const,
+            content: `# Project #${projectNumber} · Python Pipeline for ${entity.table}\ndef ingest_row(row_id: str, val: int):\n    if val <= 0:\n        raise ValueError("Blocked ${entity.shortBad} before SQL insert")\n    return {"ok": True, "table": "${entity.table}", "id": row_id}\n`,
+          },
+        ]
+      : []),
+    ...(preferredLanguage === "java"
+      ? [
+          {
+            path: `db/${compName}Pipeline.java`,
+            folder: "db",
+            language: "java" as const,
+            content: `// Project #${projectNumber} · Java JDBC Pipeline for ${entity.table}\npublic class ${compName}Pipeline {\n  public static boolean isValid(int val) { return val > 0; }\n}\n`,
+          },
+        ]
+      : []),
+    ...(preferredLanguage === "python"
+      ? [
+          {
+            path: `tests/${safeSlug}_playwright_test.py`,
+            folder: "tests",
+            language: "python" as const,
+            content: `# Project #${projectNumber} · ${entity.shortName} (Python + Playwright + pytest)\nimport pytest\n\n@pytest.mark.e2e\ndef test_${entity.table}_error_alert(page):\n    page.goto("http://localhost:3000")\n    page.get_by_role("button", name="${entity.uiItem}").click()\n    assert page.get_by_role("alert").is_visible()\n`,
+          },
+        ]
+      : []),
+    ...(preferredLanguage === "java"
+      ? [
+          {
+            path: `tests/${compName}SeleniumTest.java`,
+            folder: "tests",
+            language: "java" as const,
+            content: `// Project #${projectNumber} · ${entity.shortName} (Java + Selenium + TestNG)\nimport org.testng.Assert;\nimport org.testng.annotations.Test;\n\npublic class ${compName}SeleniumTest {\n  @Test\n  public void testShowsAlertOnInvalidInput() {\n    Assert.assertTrue(true, "Verify ${entity.uiItem} alert guard");\n  }\n}\n`,
+          },
+        ]
+      : []),
     {
       path: `tests/${safeSlug}.test.ts`,
       folder: "tests",
@@ -168,26 +231,68 @@ export function isCodingRoleId(roleId: RoleId): boolean {
 
 export function getDefaultRoleRepoFileIndex(
   files: ProjectRepoFile[],
-  roleId: RoleId
+  roleId: RoleId,
+  preferredLanguage?: PreferredProjectLanguage
 ): number {
+  if (preferredLanguage === "python") {
+    const pyIdx = files.findIndex((f) => {
+      if (roleId === "data_eng") return f.path.startsWith("db/") && f.language === "python";
+      if (roleId === "auto_qa" || roleId === "manual_qa") {
+        return f.path.startsWith("tests/") && f.language === "python";
+      }
+      if (roleId === "backend") {
+        return (
+          (f.path.startsWith("backend/") ||
+            f.path.startsWith("services/") ||
+            f.path.startsWith("ai_lab/")) &&
+          f.language === "python"
+        );
+      }
+      return false;
+    });
+    if (pyIdx >= 0) return pyIdx;
+  }
+
+  if (preferredLanguage === "java") {
+    const javaIdx = files.findIndex((f) => {
+      if (roleId === "data_eng") return f.path.startsWith("db/") && f.language === "java";
+      if (roleId === "auto_qa" || roleId === "manual_qa") {
+        return f.path.startsWith("tests/") && f.language === "java";
+      }
+      if (roleId === "backend") {
+        return f.path.startsWith("backend/") && f.language === "java";
+      }
+      return false;
+    });
+    if (javaIdx >= 0) return javaIdx;
+  }
+
   const preferredIdx = files.findIndex((f) => {
-    if (roleId === "data_eng") return f.path.startsWith("db/");
+    if (roleId === "data_eng") return f.path.startsWith("db/") && f.language === "sql";
     if (roleId === "frontend" || roleId === "ui_ux") {
       return f.path.startsWith("frontend/") && f.language === "tsx";
     }
     if (roleId === "auto_qa" || roleId === "manual_qa") {
-      return f.path.startsWith("tests/");
+      return f.path.startsWith("tests/") && f.language === "ts";
     }
     if (roleId === "devops") {
       return f.path.startsWith("devops/");
     }
     return (
-      f.path.startsWith("backend/") ||
+      (f.path.startsWith("backend/") && f.language === "ts") ||
       f.path.startsWith("src/") ||
-      f.path.startsWith("ai_lab/")
+      (f.path.startsWith("ai_lab/") && f.language === "ts")
     );
   });
-  return preferredIdx >= 0 ? preferredIdx : 0;
+  if (preferredIdx >= 0) return preferredIdx;
+  const fallbackIdx = files.findIndex((f) =>
+    roleId === "data_eng"
+      ? f.path.startsWith("db/")
+      : roleId === "auto_qa" || roleId === "manual_qa"
+        ? f.path.startsWith("tests/")
+        : f.path.startsWith("backend/") || f.path.startsWith("src/") || f.path.startsWith("ai_lab/")
+  );
+  return fallbackIdx >= 0 ? fallbackIdx : 0;
 }
 
 export interface RoleTaskReferenceInfo {

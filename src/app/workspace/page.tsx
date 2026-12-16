@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Copy,
   Lightbulb,
+  Loader2,
   Lock,
   Play,
   Search,
@@ -282,8 +283,18 @@ function StrictRoleDailyWorkspaceContent() {
     []
   );
 
+  const [languageSwitching, setLanguageSwitching] = useState<PreferredProjectLanguage | null>(null);
+
   async function handleSetPreferredLanguage(next: PreferredProjectLanguage) {
+    setLanguageSwitching(next);
     setActiveLanguage(next);
+    setNotes("");
+    setEvalResult(null);
+    setIdeTestStatus(null);
+    setIdeTestResults([]);
+    setNonCodeVerified(false);
+    setNonCodeError(null);
+    setNonCodeGuidedBlanks(null);
     try {
       localStorage.setItem("roleloop_project_lang", next);
     } catch {
@@ -317,6 +328,8 @@ function StrictRoleDailyWorkspaceContent() {
       }
     } catch {
       // keep optimistic UI language if offline
+    } finally {
+      setLanguageSwitching(null);
     }
   }
 
@@ -1084,17 +1097,20 @@ function StrictRoleDailyWorkspaceContent() {
                 >
                   {availableStacks.map((l) => {
                     const isLangActive = effectiveStackLanguage === l.id;
+                    const isThisSwitching = languageSwitching === l.id;
                     return (
                       <button
                         key={l.id}
                         type="button"
+                        disabled={Boolean(languageSwitching)}
                         onClick={() => void handleSetPreferredLanguage(l.id)}
-                        className={`h-6 px-2 rounded-md cursor-pointer transition-colors ${
+                        className={`h-6 px-2 rounded-md inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-colors ${
                           isLangActive
                             ? "bg-[var(--accent)] text-white shadow-xs"
                             : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                         }`}
                       >
+                        {isThisSwitching && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
                         {l.shortLabel}
                       </button>
                     );
@@ -2029,6 +2045,11 @@ function StrictRoleDailyWorkspaceContent() {
                         trackName={projectTrack.name}
                         workingDay={selectedTask.workingDayNumber ?? selectedTask.calendarDay ?? 1}
                         preferredLanguage={effectiveStackLanguage}
+                        switchingLanguageLabel={
+                          languageSwitching
+                            ? getRoleAwareStackLabel(progress.roleId, languageSwitching)
+                            : null
+                        }
                         initialSavedFiles={data.savedProjectRepo?.files}
                         taskKey={selectedTask.id}
                         compactFileTabs={true}

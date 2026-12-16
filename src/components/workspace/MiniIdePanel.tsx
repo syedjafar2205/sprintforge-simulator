@@ -17,6 +17,7 @@ import {
   GripHorizontal,
   HardDrive,
   Lightbulb,
+  Loader2,
   Play,
   RotateCcw,
   Sparkles,
@@ -130,6 +131,7 @@ export function MiniIdePanel({
   preferredLanguage,
   workingDay = 1,
   trackName,
+  switchingLanguageLabel = null,
 }: {
   editorId?: string;
   roleId: RoleId;
@@ -165,8 +167,9 @@ export function MiniIdePanel({
   preferredLanguage?: PreferredProjectLanguage;
   workingDay?: number;
   trackName?: string;
+  switchingLanguageLabel?: string | null;
 }) {
-  const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}${taskKey ? `_${taskKey}` : ""}`;
+  const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}_${preferredLanguage ?? "javascript"}${taskKey ? `_${taskKey}` : ""}`;
 
   const starterRepoFiles = useMemo(() => {
     const roleStarter = getStarterIdeFiles(roleId, projectSlug, projectNumber).map((s) => ({
@@ -181,16 +184,17 @@ export function MiniIdePanel({
       roleId,
       projectSlug,
       projectName,
+      preferredLanguage,
       savedFiles: initialSavedFiles && initialSavedFiles.length > 0 ? initialSavedFiles : roleStarter,
     });
     if (!startEmptyForTask) return fullRepo;
-    const defIdx = getDefaultRoleRepoFileIndex(fullRepo, roleId);
+    const defIdx = getDefaultRoleRepoFileIndex(fullRepo, roleId, preferredLanguage);
     return fullRepo.map((f, idx) => (idx === defIdx ? { ...f, content: "" } : f));
-  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles, startEmptyForTask]);
+  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, preferredLanguage, initialSavedFiles, startEmptyForTask]);
 
   const [files, setFiles] = useState<ProjectRepoFile[]>(starterRepoFiles);
   const [activeFileIdx, setActiveFileIdx] = useState(() =>
-    getDefaultRoleRepoFileIndex(starterRepoFiles, roleId)
+    getDefaultRoleRepoFileIndex(starterRepoFiles, roleId, preferredLanguage)
   );
   const [showExplorerDrawer, setShowExplorerDrawer] = useState(!compactFileTabs);
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({
@@ -270,8 +274,10 @@ export function MiniIdePanel({
   useEffect(() => {
     let active = true;
     const starter = starterRepoFiles;
+    const initIdx = getDefaultRoleRepoFileIndex(starter, roleId, preferredLanguage);
     setFiles(starter);
-    setActiveFileIdx(getDefaultRoleRepoFileIndex(starter, roleId));
+    setActiveFileIdx(initIdx);
+    setOfflineStatus("Auto-save Ready");
     setTestResults(null);
     setRunOutput(null);
     setShowPreview(false);
@@ -280,23 +286,31 @@ export function MiniIdePanel({
     setCommitted(false);
     setGuidedBlanks(null);
     setRevealedClues({});
+    onActiveCodeChangeRef.current?.(starter[initIdx]?.content ?? "");
 
     void loadIdeDraftOffline(draftStorageKey).then((saved) => {
       if (!active || !saved || !Array.isArray(saved.files) || saved.files.length === 0) {
         return;
       }
-      setFiles(saved.files);
-      const defIdx = getDefaultRoleRepoFileIndex(saved.files, roleId);
+      const savedByPath = new Map(saved.files.map((f) => [f.path, f]));
+      const merged = starter.map((b) => savedByPath.get(b.path) ?? b);
+      for (const f of saved.files) {
+        if (!starter.some((b) => b.path === f.path)) {
+          merged.push(f);
+        }
+      }
+      setFiles(merged);
+      const defIdx = getDefaultRoleRepoFileIndex(merged, roleId, preferredLanguage);
       setActiveFileIdx(defIdx);
       setOfflineStatus("Restored saved draft");
       if (saved.auditLog) setAuditLog(saved.auditLog);
-      onActiveCodeChangeRef.current?.(saved.files[defIdx]?.content ?? "");
+      onActiveCodeChangeRef.current?.(merged[defIdx]?.content ?? "");
     });
 
     return () => {
       active = false;
     };
-  }, [roleId, projectSlug, draftStorageKey, starterRepoFiles]);
+  }, [roleId, projectSlug, preferredLanguage, draftStorageKey, starterRepoFiles]);
 
   const activeFile = files[activeFileIdx] ?? files[0];
   const canPreviewUi =
@@ -383,7 +397,7 @@ export function MiniIdePanel({
 
   function handleResetStarter() {
     setFiles(starterRepoFiles);
-    const defIdx = getDefaultRoleRepoFileIndex(starterRepoFiles, roleId);
+    const defIdx = getDefaultRoleRepoFileIndex(starterRepoFiles, roleId, preferredLanguage);
     setActiveFileIdx(defIdx);
     setTestResults(null);
     setRunOutput(null);
@@ -805,7 +819,22 @@ export function MiniIdePanel({
   }
 
   return (
-    <div className="rounded-[12px] overflow-hidden border-2 border-[var(--ink)] bg-[#1A1B26] text-[#E2E8F0] font-sans shadow-[var(--sh-sm)]">
+    <div className="relative rounded-[12px] overflow-hidden border-2 border-[var(--ink)] bg-[#1A1B26] text-[#E2E8F0] font-sans shadow-[var(--sh-sm)]">
+      {switchingLanguageLabel && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2.5 bg-[#1A1B26]/85 backdrop-blur-[2px] text-[#E2E8F0]"
+        >
+          <Loader2 className="w-7 h-7 animate-spin text-[#8B5CF6]" />
+          <div className="text-[13px] font-bold tracking-tight">
+            Switching IDE to {switchingLanguageLabel}...
+          </div>
+          <div className="text-[11px] text-[#94A3B8]">
+            Loading files, syntax starter &amp; verifier
+          </div>
+        </div>
+      )}
       {/* VS Code Workbench Top Title & Action Bar */}
       <div className="bg-[#161722] border-b border-[#2E3044] px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
         <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
@@ -1144,7 +1173,10 @@ export function MiniIdePanel({
           {/* VS Code Single-Row Scrollable File Tabs */}
           <div className="bg-[#181926] border-b border-[#2E3044] flex items-center justify-between gap-2 text-xs">
             <div className="flex flex-nowrap items-center overflow-x-auto min-w-0">
-              {files.slice(0, 8).map((f, idx) => (
+              {files
+                .map((f, idx) => ({ f, idx }))
+                .filter(({ idx }) => (activeFileIdx >= 8 ? idx < 7 || idx === activeFileIdx : idx < 8))
+                .map(({ f, idx }) => (
                 <button
                   key={f.path}
                   type="button"

@@ -249,7 +249,7 @@ function StrictRoleDailyWorkspaceContent() {
     } catch {
       // ignore storage errors
     }
-    return "python";
+    return "javascript";
   });
 
   const applyWorkspaceLanguageSync = useCallback(
@@ -899,10 +899,10 @@ function StrictRoleDailyWorkspaceContent() {
     setEvalResult(null);
     setBannerMsg(null);
     try {
-      const selectedBuildLang =
+      const explicitLang =
         languageFilter !== "all"
           ? languageFilter
-          : data?.progress.preferredLanguage ?? activeLanguage;
+          : data?.progress.preferredLanguage;
       const res = await fetch("/api/daily", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -910,7 +910,7 @@ function StrictRoleDailyWorkspaceContent() {
         body: JSON.stringify({
           action: "select_project",
           projectNumber,
-          preferredLanguage: selectedBuildLang,
+          ...(explicitLang ? { preferredLanguage: explicitLang } : {}),
         }),
       });
       const body = (await res.json()) as {

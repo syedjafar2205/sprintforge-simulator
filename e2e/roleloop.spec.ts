@@ -1022,11 +1022,11 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /2\. Repeat Buyers Detection/i }).click();
   await expect(page.locator("body")).toContainText(/RoleLoop Pro/i);
 
-  // Dedicated AI & Agentic AI Academy (/ai-academy): 171 visual lessons across 7 icon categories + Explore Topics, 25 interactive labs, 25 AI projects & mobile check
+  // Dedicated AI & Agentic AI Academy (/ai-academy): 176 visual lessons across 7 icon categories + Explore Topics, 25 interactive labs, 25 AI projects & mobile check
   await page.goto("/ai-academy");
   await expect(page).toHaveURL(/\/ai-academy/);
   await expect(page.getByRole("heading", { name: /AI & Agentic AI Academy/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Visual Lessons \(171\)$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visual Lessons \(176\)$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Interactive AI Labs \(25\)$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /^AI Real Projects \(25\)$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();

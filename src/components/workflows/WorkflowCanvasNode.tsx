@@ -5,6 +5,7 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import {
   CheckCircle2,
   Loader2,
+  PauseCircle,
   Pin,
   Play,
   Plus,
@@ -36,7 +37,7 @@ export interface CanvasNodeData extends Record<string, unknown> {
   onQuickAddAfter?: (sourceNodeId: string) => void;
   onAddSubNode?: (
     agentNodeId: string,
-    subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp"
+    subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp" | "sub_knowledge"
   ) => void;
   onExecuteStep?: (nodeId: string) => void;
   onToggleDisable?: (nodeId: string) => void;
@@ -55,6 +56,7 @@ const KIND_STYLES: Record<WorkflowNodeKind, { badge: string }> = {
   sub_memory: { badge: "Memory" },
   sub_tool: { badge: "Agent Tool" },
   sub_mcp: { badge: "MCP Server" },
+  sub_knowledge: { badge: "Knowledge Base" },
   logic_if: { badge: "If / Else" },
   logic_switch: { badge: "Switch Router" },
   logic_code: { badge: "Code Script" },
@@ -62,6 +64,7 @@ const KIND_STYLES: Record<WorkflowNodeKind, { badge: string }> = {
   logic_merge: { badge: "Merge" },
   logic_delay: { badge: "Wait / Delay" },
   logic_transform: { badge: "Edit Fields" },
+  logic_approval: { badge: "Human Approval" },
   action_http: { badge: "HTTP Request" },
   action_connector: { badge: "REST Connector" },
   action_email: { badge: "Send Email" },
@@ -99,14 +102,21 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
       ? "border-[#4F46E5] ring-2 ring-[#4F46E5]/30"
       : status === "error"
         ? "border-rose-500"
-        : status === "success"
-          ? "border-emerald-500"
-          : status === "running"
-            ? "border-[#4F46E5] animate-pulse"
-            : "border-[var(--line-mid)]";
+        : status === "awaiting_approval"
+          ? "border-amber-500 ring-2 ring-amber-500/25"
+          : status === "success"
+            ? "border-emerald-500"
+            : status === "running"
+              ? "border-[#4F46E5] animate-pulse"
+              : "border-[var(--line-mid)]";
 
-  // Circular Sub-node card (Model / Memory / Tool hanging under AI Agent)
+  // Circular Sub-node card (Model / Memory / Tool / Knowledge hanging under AI Agent)
   if (isSubNode) {
+    const docCount =
+      nodeData.kind === "sub_knowledge"
+        ? (nodeData.config.knowledgeDocs?.length ?? 0) +
+          (nodeData.config.knowledgeText?.trim() ? 1 : 0)
+        : 0;
     return (
       <div className="group relative flex flex-col items-center">
         <Handle
@@ -114,6 +124,21 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
           position={Position.Top}
           className="!h-2.5 !w-2.5 !border-2 !border-white !bg-[#4F46E5]"
         />
+        {nodeData.kind === "sub_knowledge" && (
+          <>
+            <Handle
+              type="target"
+              position={Position.Left}
+              className="!h-2.5 !w-2.5 !border-2 !border-white !bg-emerald-500"
+            />
+            <Handle
+              type="source"
+              id="pipeline"
+              position={Position.Right}
+              className="!h-2.5 !w-2.5 !border-2 !border-white !bg-emerald-500"
+            />
+          </>
+        )}
         <div
           className={`h-12 w-12 rounded-full border-2 bg-[var(--surface)] shadow-[var(--sh-sm)] flex items-center justify-center transition-all ${borderClass}`}
         >
@@ -125,8 +150,9 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
             rounded="full"
           />
         </div>
-        <span className="mt-1 max-w-[115px] truncate rounded bg-[var(--surface)]/95 px-1.5 py-0.5 text-[10.5px] font-extrabold text-[var(--ink)] border border-[var(--line-soft)] shadow-xs">
+        <span className="mt-1 max-w-[125px] truncate rounded bg-[var(--surface)]/95 px-1.5 py-0.5 text-[10.5px] font-extrabold text-[var(--ink)] border border-[var(--line-soft)] shadow-xs">
           {nodeData.label}
+          {docCount > 0 ? ` (${docCount})` : ""}
         </span>
       </div>
     );
@@ -144,6 +170,8 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
     subtitle = `${nodeData.config.httpMethod || "GET"} ${nodeData.config.httpUrl || "https://..."}`;
   } else if (nodeData.kind === "trigger_cron") {
     subtitle = `cron: ${nodeData.config.cronExpression || "0 9 * * 1-5"}`;
+  } else if (nodeData.kind === "logic_approval") {
+    subtitle = nodeData.config.approvalTitle || "Pause for Approve / Reject";
   } else {
     subtitle = meta.badge;
   }
@@ -272,6 +300,11 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
               </span>
             )}
             {status === "running" && <Loader2 className="h-4 w-4 text-[#4F46E5] animate-spin" />}
+            {status === "awaiting_approval" && (
+              <span title="Awaiting Human Approval">
+                <PauseCircle className="h-4 w-4 text-amber-500" />
+              </span>
+            )}
             {status === "success" && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
             {status === "error" && <XCircle className="h-4 w-4 text-rose-500" />}
           </div>
@@ -296,18 +329,19 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      {/* AI Agent Bottom Sub-Node Ports (Chat Model*, Memory, Tool, MCP) */}
+      {/* AI Agent Bottom Sub-Node Ports (Chat Model*, Memory, Tool, MCP, Docs) */}
       {isAgent && (
-        <div className="relative border-t border-[var(--line-soft)] bg-[var(--paper-2)]/70 rounded-b-[10px] px-2 pt-1.5 pb-2.5 grid grid-cols-4 gap-1 text-center">
+        <div className="relative border-t border-[var(--line-soft)] bg-[var(--paper-2)]/70 rounded-b-[10px] px-2 pt-1.5 pb-2.5 grid grid-cols-5 gap-1 text-center">
           {(
             [
               { handle: "sub_model", label: "Model*", kind: "sub_model" as const },
               { handle: "sub_memory", label: "Memory", kind: "sub_memory" as const },
               { handle: "sub_tool", label: "Tool", kind: "sub_tool" as const },
               { handle: "sub_mcp", label: "MCP", kind: "sub_mcp" as const },
+              { handle: "sub_knowledge", label: "Docs", kind: "sub_knowledge" as const },
             ] as const
           ).map((slot, idx) => {
-            const leftPct = idx === 0 ? "13%" : idx === 1 ? "38%" : idx === 2 ? "63%" : "87%";
+            const leftPct = `${10 + idx * 20}%`;
             return (
               <div key={slot.handle} className="relative flex flex-col items-center gap-0.5">
                 <span className="font-mono text-[8.5px] font-extrabold text-[var(--ink-3)]">

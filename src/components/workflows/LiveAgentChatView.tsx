@@ -108,11 +108,25 @@ export function LiveAgentChatView({
       });
       const json = (await res.json()) as {
         ok?: boolean;
+        status?: string;
         error?: string;
         output?: unknown;
         agentOutput?: unknown;
         totalTokens?: number;
       };
+
+      if (res.ok && json.status === "awaiting_approval") {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a_${Date.now()}`,
+            role: "assistant",
+            text: "Submitted for human approval. A reviewer will approve & continue shortly.",
+            time: nowTimeLabel(),
+          },
+        ]);
+        return;
+      }
 
       if (!res.ok || !json.ok) {
         setMessages((prev) => [

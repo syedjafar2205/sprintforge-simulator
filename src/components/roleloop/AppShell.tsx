@@ -166,7 +166,7 @@ function SidebarNavLinks({
         key={item.href + item.label}
         href={item.href}
         onClick={() => onNavigate(item.href)}
-        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[3.5px] text-[12px] leading-tight transition-colors no-underline ${
+        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[4px] text-[12px] leading-tight transition-colors no-underline ${
           isActive
             ? "bg-white text-[#1B1B4B] font-extrabold shadow-sm"
             : "text-white/85 font-semibold hover:bg-white/10 hover:text-white"
@@ -209,15 +209,15 @@ function SidebarNavLinks({
   ];
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex-1 flex flex-col justify-between gap-2">
       {groups.map((grp) => {
         const GroupIcon = grp.icon;
         return (
           <div
             key={grp.label}
-            className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1 space-y-0.5"
+            className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1.5 space-y-1"
           >
-            <div className="px-2 py-[3px] flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
+            <div className="px-2 py-1 flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
               <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
               <span className="text-[10px] font-extrabold text-white/95 tracking-wide uppercase">
                 {grp.label}
@@ -652,8 +652,8 @@ export function AppShell({
         </div>
       </div>
 
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-1.5 space-y-1.5 min-h-0">
-        <div className="space-y-1.5">
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2 min-h-0">
+        <div className="min-h-full flex flex-col justify-between gap-2">
           {(() => {
             const rawTitle = getMainProjectName(groupName);
             const cleanTitle = rawTitle
@@ -666,7 +666,7 @@ export function AppShell({
               <Link
                 href="/workspace"
                 onClick={() => setMobileOpen(false)}
-                className="block rounded-[9px] border border-[#818CF8]/35 bg-gradient-to-br from-[#4F46E5]/30 via-white/[0.07] to-transparent px-2.5 py-1.5 space-y-1 hover:border-[#A5B4FC]/60 transition-colors no-underline group"
+                className="block shrink-0 rounded-[9px] border border-[#818CF8]/35 bg-gradient-to-br from-[#4F46E5]/30 via-white/[0.07] to-transparent px-2.5 py-2 space-y-1 hover:border-[#A5B4FC]/60 transition-colors no-underline group"
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="inline-flex items-center gap-1 font-mono text-[9px] font-extrabold uppercase tracking-wider text-[#C7D2FE]">
@@ -722,21 +722,8 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Compact Pinned Footer: Plan & Billing (Help moved to Top Bar beside Sign Out) */}
+      {/* Compact Pinned Footer: Plan & Billing (Help lives in Top Header Bar) */}
       <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2">
-        <button
-          type="button"
-          onClick={() => setHelpModalOpen(true)}
-          className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1.5 text-left text-white transition-colors cursor-pointer mb-1.5"
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#A5B4FC]" />
-            <span className="truncate text-[12px] font-bold">Need Help?</span>
-          </span>
-          <span className="shrink-0 rounded bg-white/12 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-white/90">
-            Support
-          </span>
-        </button>
         <Link
           href="/pricing"
           onClick={() => setMobileOpen(false)}
@@ -949,7 +936,7 @@ export function AppShell({
 
         <main
           key={pathname}
-          className={`rl-page-enter flex-1 max-w-[1480px] w-full mx-auto min-w-0 ${
+          className={`rl-page-enter flex-1 max-w-[1480px] w-full mx-auto min-w-0 overflow-x-clip ${
             pathname.startsWith("/workflows")
               ? "flex flex-col p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-4 lg:pb-2"
               : "p-3 pb-24 sm:p-4 sm:pb-24 lg:p-5 lg:pb-24"

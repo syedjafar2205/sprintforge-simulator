@@ -5,6 +5,7 @@ import { ROLE_CATALOG } from "../../../domain/roles";
 import type {
   CiStatus,
   PaceMode,
+  PreferredProjectLanguage,
   ProcessAuditEntry,
   ProcessStageState,
   ProjectRepoFile,
@@ -32,10 +33,19 @@ import {
   saveStudentProjectRepoSnapshot,
   selectStudentProject,
   setStudentPaceModeInStore,
+  setStudentPreferredLanguage,
   submitStudentDailyTask,
   switchSandboxRole,
   unlockBonusDayInStore,
 } from "../../../repositories/store";
+
+const ALLOWED_PROJECT_LANGUAGES = new Set<PreferredProjectLanguage>([
+  "python",
+  "java",
+  "javascript",
+  "sql",
+  "cloud_devops",
+]);
 
 const ALLOWED_CI_STATUS = new Set<CiStatus>([
   "not_required",
@@ -116,9 +126,11 @@ export async function POST(request: Request) {
         | "switch_sandbox_role"
         | "select_role"
         | "select_project"
+        | "set_language"
         | "placement_fast_track"
         | "save_repo_snapshot";
       paceMode?: PaceMode;
+      preferredLanguage?: PreferredProjectLanguage;
       userId?: string;
       taskId?: string;
       subItemId?: string;
@@ -140,11 +152,27 @@ export async function POST(request: Request) {
     }
     const body = parsedReq.data;
 
+    if (body.action === "set_language") {
+      if (!body.preferredLanguage || !ALLOWED_PROJECT_LANGUAGES.has(body.preferredLanguage)) {
+        return NextResponse.json(
+          { error: "Valid preferredLanguage is required" },
+          { status: 400 }
+        );
+      }
+      const workspace = setStudentPreferredLanguage(effectiveUserId, body.preferredLanguage);
+      await flushPendingPgWrites();
+      return NextResponse.json({ workspace });
+    }
+
     if (body.action === "switch_sandbox_role" || body.action === "select_role") {
       if (!body.roleId || !(body.roleId in ROLE_CATALOG)) {
         return NextResponse.json({ error: "Valid roleId is required" }, { status: 400 });
       }
-      const workspace = switchSandboxRole(effectiveUserId, body.roleId);
+      const validLang =
+        body.preferredLanguage && ALLOWED_PROJECT_LANGUAGES.has(body.preferredLanguage)
+          ? body.preferredLanguage
+          : undefined;
+      const workspace = switchSandboxRole(effectiveUserId, body.roleId, validLang);
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }
@@ -155,7 +183,11 @@ export async function POST(request: Request) {
         const proErr = enforceStudentPlanAccess(session, "pro_projects");
         if (proErr) return proErr;
       }
-      const workspace = selectStudentProject(effectiveUserId, targetProj);
+      const validLang =
+        body.preferredLanguage && ALLOWED_PROJECT_LANGUAGES.has(body.preferredLanguage)
+          ? body.preferredLanguage
+          : undefined;
+      const workspace = selectStudentProject(effectiveUserId, targetProj, validLang);
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }

@@ -90,6 +90,54 @@ export const CORE_CS_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
       moduleNumber: 1,
       title: "Operating Systems (Processes, Scheduling, Deadlocks & Paging)",
       lessons: [
+        makeCoreLesson("cs-00-what-are-os-dbms-cn-oop", 1, "What Are Operating Systems, Databases, Networks & OOP?", "javascript", [
+          {
+            title: "1. The 4 Core CS Pillars Behind Every Real Software Application",
+            explanation:
+              "Every time a user taps Buy on ShopFast, four systems work together: the Operating System (OS) runs programs on CPU/RAM, Computer Networks (CN) carry packets safely over HTTPS, the DBMS saves orders permanently, and OOP organizes application code cleanly.",
+            notice: "Placement interviews test these 4 pillars because every real backend outage touches at least one of them!",
+            code: `// 1. OS: Gives CPU & RAM to running app processes
+// 2. CN: Routes browser HTTPS request to server IP
+// 3. DBMS: Saves order safely on disk (ACID)
+// 4. OOP: Models Order, Cart & Payment cleanly`,
+            packet: "4 Core Pillars",
+            stages: [
+              st("cn", "Network (CN)", "Carries HTTPS request", "done"),
+              st("os", "OS Kernel", "Schedules CPU & RAM", "active", "Runtime"),
+              st("db", "DBMS + OOP", "Clean code + safe disk", "done"),
+            ],
+            telemetry: [tm("OS", "CPU & RAM"), tm("DBMS", "Safe Disk Data"), tm("CN + OOP", "Packets & Design")],
+          },
+          {
+            title: "2. How OS, DBMS, Networks & OOP Fit Into One Request",
+            explanation:
+              "When StudentPortal opens a lesson: Network (DNS + TCP) delivers the request -> OS wakes a worker thread -> OOP service objects validate rules -> DBMS fetches stored records safely without losing data even if power cuts.",
+            code: `class OrderService { // OOP: bundles data + validation logic
+  checkout(cart) { return db.saveAtomic(cart); } // DBMS + OS
+}`,
+            packet: "End-to-End Flow",
+            stages: [
+              st("net", "DNS + TCP", "Finds & connects server", "done"),
+              st("oop", "OOP Service", "Encapsulates app rules", "active"),
+              st("dbms", "ACID DBMS", "Persists safely", "done"),
+            ],
+            telemetry: [tm("Latency", "~25 ms"), tm("Data Safety", "ACID"), tm("Code Reuse", "OOP Modular")],
+          },
+          {
+            title: "3. Watch Out: Never Treat Core CS as Memorized Definitions Alone",
+            explanation:
+              "Memorizing 'ACID' or 'Deadlock' word-for-word fails follow-up questions. Connect every concept to a real bug: why double-charging needs DBMS locks, why infinite loops freeze OS threads, and why TCP prevents dropped packets.",
+            code: `// Always tie theory -> real failure mode:
+// OS Deadlock = two workers stuck waiting on each other forever`,
+            packet: "Theory -> Real Bug",
+            stages: [
+              st("th", "Concept", "Deadlock / Index / TCP", "done"),
+              st("bg", "Real Bug", "Hung API / Slow Page", "active"),
+              st("fx", "Root Fix", "Lock order / Index ✓", "done"),
+            ],
+            telemetry: [tm("Interview Mode", "Problem Solving"), tm("Memorize Only", "Avoid"), tm("Readiness", "High ✓")],
+          },
+        ]),
         makeCoreLesson("cs-01-process-vs-thread", 1, "Process vs Thread & Context Switch", "javascript", [
           {
             title: "1. Process Isolation vs Shared Heap",

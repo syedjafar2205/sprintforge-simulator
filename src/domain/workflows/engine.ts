@@ -4,6 +4,8 @@ import { sendRoleLoopEmail } from "../email";
 import { checkDistributedRateLimit } from "../../repositories/auth-state";
 import {
   claimCronExecutionSlot,
+  getWorkflowRunForTenant,
+  getWorkflowVersionForTenant,
   getWorkflowWithActiveVersion,
   listPublishedWorkflowsWithVersion,
   resolveCredentialAuthHeader,
@@ -11,6 +13,12 @@ import {
 } from "../../repositories/workflow-store";
 import { runWorkflowAgent, type AttachedMcpEndpoint } from "./agent-runtime";
 import { executeSandboxedTransformCode } from "./code-sandbox";
+import {
+  formatKnowledgeContextBlock,
+  retrieveKnowledgeChunks,
+  type KnowledgeDocumentInput,
+  type KnowledgeMatch,
+} from "./knowledge";
 import {
   assertSafePublicTargetUrl,
   evaluateConditionExpr,
@@ -74,7 +82,8 @@ function isSubNodeEdge(edge: WorkflowGraphEdge, nodeMap: Map<string, WorkflowGra
     edge.targetHandle === "sub_model" ||
     edge.targetHandle === "sub_memory" ||
     edge.targetHandle === "sub_tool" ||
-    edge.targetHandle === "sub_mcp"
+    edge.targetHandle === "sub_mcp" ||
+    edge.targetHandle === "sub_knowledge"
   ) {
     return true;
   }
@@ -82,7 +91,9 @@ function isSubNodeEdge(edge: WorkflowGraphEdge, nodeMap: Map<string, WorkflowGra
 }
 
 function findTriggerNode(nodes: WorkflowGraphNode[]): WorkflowGraphNode | null {
-  const executable = nodes.filter((n) => !isNonExecutableMetaNode(n.kind));
+  const executable = nodes.filter(
+    (n) => !isNonExecutableMetaNode(n.kind) && n.kind !== "sub_knowledge"
+  );
   return executable.find((n) => n.kind.startsWith("trigger_")) ?? executable[0] ?? null;
 }
 
@@ -105,13 +116,26 @@ function mergeConnectedSubNodeConfig(
   agentNode: WorkflowGraphNode,
   nodes: WorkflowGraphNode[],
   edges: WorkflowGraphEdge[]
-): { config: WorkflowNodeConfig; mcpEndpoints: AttachedMcpEndpoint[] } {
+): {
+  config: WorkflowNodeConfig;
+  mcpEndpoints: AttachedMcpEndpoint[];
+  knowledgeSources: Array<{ text?: string; docs?: KnowledgeDocumentInput[]; topK?: number }>;
+} {
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const merged: WorkflowNodeConfig = { ...agentNode.config };
   const attachedTools = new Set<"http_request" | "roleloop_action">(
     agentNode.config.enabledTools ?? []
   );
   const mcpEndpoints: AttachedMcpEndpoint[] = [];
+  const knowledgeSources: Array<{ text?: string; docs?: KnowledgeDocumentInput[]; topK?: number }> = [];
+
+  if (agentNode.config.knowledgeText?.trim() || (agentNode.config.knowledgeDocs?.length ?? 0) > 0) {
+    knowledgeSources.push({
+      text: agentNode.config.knowledgeText,
+      docs: agentNode.config.knowledgeDocs,
+      topK: agentNode.config.knowledgeTopK,
+    });
+  }
 
   for (const edge of edges) {
     if (edge.target !== agentNode.id) continue;
@@ -143,11 +167,44 @@ function mergeConnectedSubNodeConfig(
         serverUrl: sub.config.mcpServerUrl.trim(),
         credentialId: sub.config.mcpCredentialId,
       });
+    } else if (sub.kind === "sub_knowledge") {
+      knowledgeSources.push({
+        text: sub.config.knowledgeText,
+        docs: sub.config.knowledgeDocs,
+        topK: sub.config.knowledgeTopK,
+      });
     }
   }
 
   merged.enabledTools = Array.from(attachedTools);
-  return { config: merged, mcpEndpoints };
+  return { config: merged, mcpEndpoints, knowledgeSources };
+}
+
+function resolveKnowledgeQuery(
+  cfg: WorkflowNodeConfig,
+  prevOutput: unknown,
+  context: Record<string, unknown>
+): string {
+  if (cfg.knowledgeQueryExpr?.trim()) {
+    const resolved = resolveTemplateString(cfg.knowledgeQueryExpr, context).trim();
+    if (resolved) return resolved;
+  }
+  const prevObj = prevOutput && typeof prevOutput === "object" ? (prevOutput as Record<string, unknown>) : null;
+  if (prevObj) {
+    if (typeof prevObj.message === "string" && prevObj.message.trim()) return prevObj.message.trim();
+    if (typeof prevObj.text === "string" && prevObj.text.trim()) return prevObj.text.trim();
+    if (typeof prevObj.query === "string" && prevObj.query.trim()) return prevObj.query.trim();
+    const prevBody = prevObj.body && typeof prevObj.body === "object" ? (prevObj.body as Record<string, unknown>) : null;
+    if (prevBody) {
+      if (typeof prevBody.Body === "string" && prevBody.Body.trim()) return prevBody.Body.trim();
+      if (typeof prevBody.message === "string" && prevBody.message.trim()) return prevBody.message.trim();
+    }
+  }
+  const trig = context.trigger && typeof context.trigger === "object" ? (context.trigger as Record<string, unknown>) : null;
+  if (trig && typeof trig.message === "string" && trig.message.trim()) {
+    return trig.message.trim();
+  }
+  return typeof prevOutput === "string" ? prevOutput : JSON.stringify(prevOutput ?? "");
 }
 
 async function executeSingleNode(params: {
@@ -222,6 +279,25 @@ async function executeSingleNode(params: {
       };
     }
 
+    case "sub_knowledge": {
+      const query = resolveKnowledgeQuery(cfg, prevOutput, context);
+      const matches = retrieveKnowledgeChunks({
+        query,
+        knowledgeText: cfg.knowledgeText,
+        knowledgeDocs: cfg.knowledgeDocs,
+        topK: cfg.knowledgeTopK ?? 4,
+      });
+      return {
+        output: {
+          query,
+          matchCount: matches.length,
+          matches,
+          contextText: formatKnowledgeContextBlock(matches),
+          input: prevOutput,
+        },
+      };
+    }
+
     case "ai_agent": {
       const merged = mergeConnectedSubNodeConfig(node, allNodes, allEdges);
       const sysPrompt = resolveTemplateString(merged.config.systemPrompt || "", context);
@@ -229,6 +305,33 @@ async function executeSingleNode(params: {
         merged.config.userPrompt || "Summarize {{input}}",
         context
       );
+
+      // Gather RAG matches from attached sub_knowledge sub-nodes or upstream pipeline sub_knowledge output
+      let knowledgeMatches: KnowledgeMatch[] = [];
+      if (merged.knowledgeSources.length > 0) {
+        const combinedText = merged.knowledgeSources
+          .map((ks) => ks.text || "")
+          .filter(Boolean)
+          .join("\n\n");
+        const combinedDocs = merged.knowledgeSources.flatMap((ks) => ks.docs ?? []);
+        const topK = merged.knowledgeSources.reduce(
+          (mx, ks) => Math.max(mx, ks.topK ?? 4),
+          4
+        );
+        knowledgeMatches = retrieveKnowledgeChunks({
+          query: usrPrompt,
+          knowledgeText: combinedText,
+          knowledgeDocs: combinedDocs,
+          topK,
+        });
+      } else if (
+        prevOutput &&
+        typeof prevOutput === "object" &&
+        Array.isArray((prevOutput as { matches?: unknown }).matches)
+      ) {
+        knowledgeMatches = (prevOutput as { matches: KnowledgeMatch[] }).matches;
+      }
+
       const resolvedMemExpr = merged.config.memoryKey
         ? resolveTemplateString(merged.config.memoryKey, context).trim()
         : "";
@@ -252,12 +355,32 @@ async function executeSingleNode(params: {
           ...(chatSid ? { memoryEnabled: true } : {}),
         },
         mcpEndpoints: merged.mcpEndpoints,
+        knowledgeMatches,
         resolvedSystemPrompt: sysPrompt,
         resolvedUserPrompt: usrPrompt,
       });
       return {
         output: agentRes,
         tokenUsage: agentRes.tokenUsage,
+      };
+    }
+
+    case "logic_approval": {
+      const approvalTitle = resolveTemplateString(
+        cfg.approvalTitle || "Human Approval Required",
+        context
+      );
+      const approvalMessage = resolveTemplateString(
+        cfg.approvalMessage || "Review upstream output before continuing.",
+        context
+      );
+      return {
+        output: {
+          awaitingApproval: true,
+          title: approvalTitle,
+          message: approvalMessage,
+          preview: prevOutput,
+        },
       };
     }
 
@@ -523,36 +646,50 @@ async function executeSingleNode(params: {
   }
 }
 
-export async function executeWorkflowGraph(
-  req: WorkflowExecutionRequest
-): Promise<WorkflowExecutionResponse> {
-  const startedAt = new Date().toISOString();
-  const runId = `wfr_${crypto.randomBytes(8).toString("hex")}`;
-  const { nodes, edges, settings } = req.version;
-  const depth = req.depth ?? 0;
-
+async function runGraphLoop(params: {
+  runId: string;
+  tenantId: string;
+  workflowId: string;
+  version: WorkflowVersionRecord;
+  triggerType: string;
+  triggerPayload: unknown;
+  targetNodeId?: string;
+  depth: number;
+  startedAt: string;
+  initialQueue: Array<{ nodeId: string; prevOutput: unknown }>;
+  initialContext: Record<string, unknown>;
+  initialStepLogs: WorkflowStepLogRecord[];
+  initialVisited: Map<string, number>;
+  initialMergeInputs: Map<string, unknown[]>;
+  initialTotalTokens: number;
+  initialEstimatedCostUsd: number;
+  initialFinalOutput: unknown;
+}): Promise<WorkflowExecutionResponse> {
+  const {
+    runId,
+    tenantId,
+    workflowId,
+    version,
+    triggerType,
+    triggerPayload,
+    targetNodeId,
+    depth,
+    startedAt,
+  } = params;
+  const { nodes, edges, settings } = version;
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-  const startNode = req.targetNodeId ? nodeMap.get(req.targetNodeId) ?? null : findTriggerNode(nodes);
-  if (!startNode) {
-    throw new Error("Workflow has zero nodes to execute.");
-  }
+  const stepLogs = [...params.initialStepLogs];
+  const context: Record<string, unknown> = { ...params.initialContext };
+  const queue = [...params.initialQueue];
+  const visitedCount = new Map(params.initialVisited);
+  const collectedMergeInputs = new Map(params.initialMergeInputs);
 
-  const stepLogs: WorkflowStepLogRecord[] = [];
-  const context: Record<string, unknown> = {
-    trigger: req.triggerPayload ?? {},
-    input: req.triggerPayload ?? {},
-  };
-
-  let finalOutput: unknown = null;
+  let finalOutput: unknown = params.initialFinalOutput;
   let runError: string | undefined;
-  let totalTokens = 0;
-  let estimatedCostUsd = 0;
-
-  const queue: Array<{ nodeId: string; prevOutput: unknown }> = [
-    { nodeId: startNode.id, prevOutput: req.triggerPayload ?? {} },
-  ];
-  const visitedCount = new Map<string, number>();
-  const collectedMergeInputs = new Map<string, unknown[]>();
+  let pausedAtApproval = false;
+  let approvalCheckpoint: WorkflowRunRecord["approvalCheckpoint"];
+  let totalTokens = params.initialTotalTokens;
+  let estimatedCostUsd = params.initialEstimatedCostUsd;
   let hops = 0;
 
   while (queue.length > 0 && hops < MAX_GRAPH_HOPS) {
@@ -583,7 +720,7 @@ export async function executeWorkflowGraph(
       stepLogs.push({
         id: `wfsl_${crypto.randomBytes(8).toString("hex")}`,
         runId,
-        tenantId: req.tenantId,
+        tenantId,
         nodeId: node.id,
         nodeLabel: node.label,
         nodeKind: node.kind,
@@ -596,12 +733,60 @@ export async function executeWorkflowGraph(
       });
       context[node.id] = { output: item.prevOutput };
       finalOutput = item.prevOutput;
-      if (!req.targetNodeId) {
+      if (!targetNodeId) {
         for (const edge of findNextEdges(node, edges, nodeMap)) {
           queue.push({ nodeId: edge.target, prevOutput: item.prevOutput });
         }
       }
       continue;
+    }
+
+    // Pause execution at Human Approval Gate when running full DAG
+    if (node.kind === "logic_approval" && !targetNodeId && !(node.pinnedDataJson && node.pinnedDataJson.trim())) {
+      context.input = item.prevOutput;
+      const approvalTitle = resolveTemplateString(
+        node.config?.approvalTitle || "Human Approval Required",
+        context
+      );
+      const approvalMessage = resolveTemplateString(
+        node.config?.approvalMessage || "Review upstream output before continuing.",
+        context
+      );
+      const pauseOutput = {
+        awaitingApproval: true,
+        nodeId: node.id,
+        title: approvalTitle,
+        message: approvalMessage,
+        preview: item.prevOutput,
+      };
+      stepLogs.push({
+        id: `wfsl_${crypto.randomBytes(8).toString("hex")}`,
+        runId,
+        tenantId,
+        nodeId: node.id,
+        nodeLabel: node.label,
+        nodeKind: node.kind,
+        status: "awaiting_approval",
+        attempt: 1,
+        input: item.prevOutput,
+        output: pauseOutput,
+        durationMs: 1,
+        createdAt: new Date().toISOString(),
+      });
+      pausedAtApproval = true;
+      finalOutput = pauseOutput;
+      approvalCheckpoint = {
+        pendingNodeId: node.id,
+        pendingNodeLabel: node.label,
+        approvalTitle,
+        approvalMessage,
+        prevOutput: item.prevOutput,
+        context: safeJsonParse<Record<string, unknown>>(JSON.stringify(context), {}),
+        remainingQueue: [...queue],
+        visitedNodeIds: Array.from(visitedCount.keys()),
+        collectedMergeInputs: Object.fromEntries(collectedMergeInputs.entries()),
+      };
+      break;
     }
 
     context.input = item.prevOutput;
@@ -621,12 +806,12 @@ export async function executeWorkflowGraph(
       attemptsMade = attempt;
       try {
         stepResult = await executeSingleNode({
-          tenantId: req.tenantId,
-          workflowId: req.workflowId,
+          tenantId,
+          workflowId,
           node,
           allNodes: nodes,
           allEdges: edges,
-          triggerPayload: req.triggerPayload,
+          triggerPayload,
           prevOutput: item.prevOutput,
           context,
           upstreamBranchOutputs: collectedMergeInputs.get(node.id) ?? [],
@@ -649,7 +834,7 @@ export async function executeWorkflowGraph(
       stepLogs.push({
         id: `wfsl_${crypto.randomBytes(8).toString("hex")}`,
         runId,
-        tenantId: req.tenantId,
+        tenantId,
         nodeId: node.id,
         nodeLabel: node.label,
         nodeKind: node.kind,
@@ -666,7 +851,7 @@ export async function executeWorkflowGraph(
         const errorFallbackOut = { error: msg, input: item.prevOutput };
         context[node.id] = { output: errorFallbackOut };
         finalOutput = errorFallbackOut;
-        if (!req.targetNodeId) {
+        if (!targetNodeId) {
           for (const edge of findNextEdges(
             node,
             edges,
@@ -705,7 +890,7 @@ export async function executeWorkflowGraph(
     stepLogs.push({
       id: `wfsl_${crypto.randomBytes(8).toString("hex")}`,
       runId,
-      tenantId: req.tenantId,
+      tenantId,
       nodeId: node.id,
       nodeLabel: node.label,
       nodeKind: node.kind,
@@ -718,7 +903,7 @@ export async function executeWorkflowGraph(
       createdAt: new Date().toISOString(),
     });
 
-    if (!req.targetNodeId) {
+    if (!targetNodeId) {
       for (const edge of findNextEdges(node, edges, nodeMap, stepResult.branchHandle)) {
         queue.push({ nodeId: edge.target, prevOutput: normalizedOutput });
       }
@@ -727,22 +912,192 @@ export async function executeWorkflowGraph(
 
   const run: WorkflowRunRecord = {
     id: runId,
-    workflowId: req.workflowId,
-    versionId: req.version.id,
-    tenantId: req.tenantId,
-    triggerType: req.targetNodeId ? `step:${req.targetNodeId}` : req.triggerType,
-    status: runError ? "error" : "success",
-    triggerPayload: req.triggerPayload ?? {},
+    workflowId,
+    versionId: version.id,
+    tenantId,
+    triggerType: targetNodeId ? `step:${targetNodeId}` : triggerType,
+    status: runError ? "error" : pausedAtApproval ? "awaiting_approval" : "success",
+    triggerPayload: triggerPayload ?? {},
     finalOutput,
     totalTokens,
     estimatedCostUsd,
     startedAt,
-    finishedAt: new Date().toISOString(),
+    ...(pausedAtApproval ? {} : { finishedAt: new Date().toISOString() }),
     ...(runError ? { errorMessage: runError } : {}),
+    ...(approvalCheckpoint ? { approvalCheckpoint } : {}),
   };
 
   await saveWorkflowRunAndLogs(run, stepLogs);
   return { run, steps: stepLogs };
+}
+
+export async function executeWorkflowGraph(
+  req: WorkflowExecutionRequest
+): Promise<WorkflowExecutionResponse> {
+  const startedAt = new Date().toISOString();
+  const runId = `wfr_${crypto.randomBytes(8).toString("hex")}`;
+  const { nodes } = req.version;
+  const depth = req.depth ?? 0;
+
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const startNode = req.targetNodeId ? nodeMap.get(req.targetNodeId) ?? null : findTriggerNode(nodes);
+  if (!startNode) {
+    throw new Error("Workflow has zero nodes to execute.");
+  }
+
+  return runGraphLoop({
+    runId,
+    tenantId: req.tenantId,
+    workflowId: req.workflowId,
+    version: req.version,
+    triggerType: req.triggerType,
+    triggerPayload: req.triggerPayload ?? {},
+    targetNodeId: req.targetNodeId,
+    depth,
+    startedAt,
+    initialQueue: [{ nodeId: startNode.id, prevOutput: req.triggerPayload ?? {} }],
+    initialContext: {
+      trigger: req.triggerPayload ?? {},
+      input: req.triggerPayload ?? {},
+    },
+    initialStepLogs: [],
+    initialVisited: new Map(),
+    initialMergeInputs: new Map(),
+    initialTotalTokens: 0,
+    initialEstimatedCostUsd: 0,
+    initialFinalOutput: null,
+  });
+}
+
+/**
+ * Resumes or rejects a workflow run paused at a `logic_approval` gate.
+ */
+export async function resumeWorkflowRunAfterApproval(params: {
+  tenantId: string;
+  workflowId: string;
+  runId: string;
+  decision: "approve" | "reject";
+  note?: string;
+  actorId?: string;
+}): Promise<WorkflowExecutionResponse> {
+  const found = await getWorkflowRunForTenant(params.tenantId, params.workflowId, params.runId);
+  if (!found) {
+    throw new Error("Workflow run not found in this tenant workspace.");
+  }
+  const { run, steps } = found;
+  if (run.status !== "awaiting_approval" || !run.approvalCheckpoint) {
+    throw new Error("This workflow run is not awaiting human approval.");
+  }
+
+  const checkpoint = run.approvalCheckpoint;
+  const decidedAt = new Date().toISOString();
+  const cleanNote = params.note?.trim() || "";
+
+  if (params.decision === "reject") {
+    const updatedSteps = steps.map((s) =>
+      s.nodeId === checkpoint.pendingNodeId && s.status === "awaiting_approval"
+        ? {
+            ...s,
+            status: "error" as const,
+            errorMessage: cleanNote ? `Rejected: ${cleanNote}` : "Rejected by human reviewer",
+            output: {
+              approved: false,
+              decision: "reject",
+              note: cleanNote,
+              input: checkpoint.prevOutput,
+            },
+          }
+        : s
+    );
+    const rejectedRun: WorkflowRunRecord = {
+      ...run,
+      status: "rejected",
+      finishedAt: decidedAt,
+      errorMessage: cleanNote
+        ? `Approval rejected: ${cleanNote}`
+        : "Stopped at Human Approval Gate (Rejected).",
+      finalOutput: {
+        approved: false,
+        decision: "reject",
+        note: cleanNote,
+      },
+      approvalCheckpoint: {
+        ...checkpoint,
+        decisionNote: cleanNote || undefined,
+        decidedAt,
+        decidedBy: params.actorId,
+      },
+    };
+    await saveWorkflowRunAndLogs(rejectedRun, updatedSteps);
+    return { run: rejectedRun, steps: updatedSteps };
+  }
+
+  const version =
+    (await getWorkflowVersionForTenant(params.tenantId, params.workflowId, run.versionId)) ??
+    (await getWorkflowWithActiveVersion(params.tenantId, params.workflowId))?.version;
+  if (!version) {
+    throw new Error("Workflow version not found for resuming run.");
+  }
+
+  const nodeMap = new Map(version.nodes.map((n) => [n.id, n]));
+  const pendingNode = nodeMap.get(checkpoint.pendingNodeId);
+  const approvedOutput = {
+    approved: true,
+    decision: "approve",
+    note: cleanNote,
+    decidedAt,
+    input: checkpoint.prevOutput,
+  };
+
+  const updatedSteps = steps.map((s) =>
+    s.nodeId === checkpoint.pendingNodeId && s.status === "awaiting_approval"
+      ? {
+          ...s,
+          status: "success" as const,
+          output: approvedOutput,
+        }
+      : s
+  );
+
+  const nextContext: Record<string, unknown> = {
+    ...(checkpoint.context ?? {}),
+    [checkpoint.pendingNodeId]: { output: approvedOutput },
+  };
+  const nextVisited = new Map<string, number>();
+  for (const nid of checkpoint.visitedNodeIds ?? []) {
+    nextVisited.set(nid, 1);
+  }
+  const nextMerge = new Map<string, unknown[]>(
+    Object.entries(checkpoint.collectedMergeInputs ?? {})
+  );
+  const nextQueue: Array<{ nodeId: string; prevOutput: unknown }> = [];
+  if (pendingNode) {
+    for (const edge of findNextEdges(pendingNode, version.edges, nodeMap)) {
+      nextQueue.push({ nodeId: edge.target, prevOutput: approvedOutput });
+    }
+  }
+  for (const qItem of checkpoint.remainingQueue ?? []) {
+    nextQueue.push(qItem);
+  }
+
+  return runGraphLoop({
+    runId: run.id,
+    tenantId: params.tenantId,
+    workflowId: params.workflowId,
+    version,
+    triggerType: run.triggerType,
+    triggerPayload: run.triggerPayload,
+    depth: 0,
+    startedAt: run.startedAt,
+    initialQueue: nextQueue,
+    initialContext: nextContext,
+    initialStepLogs: updatedSteps,
+    initialVisited: nextVisited,
+    initialMergeInputs: nextMerge,
+    initialTotalTokens: run.totalTokens ?? 0,
+    initialEstimatedCostUsd: run.estimatedCostUsd ?? 0,
+    initialFinalOutput: approvedOutput,
+  });
 }
 
 export const ServerlessWorkflowQueueAdapter: WorkflowQueueAdapter = {

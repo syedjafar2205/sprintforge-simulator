@@ -51,6 +51,107 @@ const JS_REACT_TRACK: VisualTrack<AppliedVisualLesson> = {
         {
           kind: "applied",
           domainKind: "js_react",
+          id: "js-00-what-is-js-react",
+          moduleNumber: 1,
+          title: "What Is JavaScript, Variables, Events & React Components?",
+          codeLang: "javascript",
+          runnableSnippet: `let cartCount = 0;
+function addItemToCart(itemName) {
+  cartCount = cartCount + 1;
+  console.log("Added:", itemName, "| Cart count:", cartCount);
+}
+addItemToCart("Desk Lamp");
+addItemToCart("USB-C Cable");`,
+          steps: [
+            aStep({
+              tag: "CONCEPT",
+              title: "1. JavaScript Makes Static Web Pages Interactive With Variables & Functions",
+              explanation:
+                "HTML builds page structure and CSS adds colors and layout. JavaScript (JS) adds brains: `const` and `let` variables store data like `cartCount = 0`, and functions run logic when a ShopFast shopper acts.",
+              notice:
+                "Prefer `const` by default for values that stay fixed, and `let` only when a value changes over time.",
+              code: `const storeName = "ShopFast";
+let cartCount = 0;
+function addToCart() {
+  cartCount += 1;
+}`,
+              activeLines: [1, 2, 4],
+              activePacketLabel: "Variables Store State -> Functions Update It",
+              telemetry: [
+                tm("HTML", "Page Structure", "ok"),
+                tm("CSS", "Visual Styling", "ok"),
+                tm("JavaScript", "Interactive Brain", "ok"),
+              ],
+              stages: [
+                st("var", "Variables", "const / let hold data", "done"),
+                st("fn", "Function", "addToCart() runs logic", "active", "JS Brain"),
+                st("ui", "Updated Value", "cartCount = 1", "done"),
+              ],
+              stateInspect: [
+                kv("storeName", '"ShopFast"'),
+                kv("cartCount", "1", true),
+              ],
+            }),
+            aStep({
+              tag: "FLOW",
+              title: "2. Browser Events & React Components Turn Clicks Into UI Updates",
+              explanation:
+                "When a user clicks a button, the browser fires an Event (`onClick`). Instead of manually hunting DOM nodes, React lets you build reusable UI blocks (Components) where changing `state` automatically re-draws the screen.",
+              notice:
+                "Think of a React Component as a function: `UI = Component(props, state)`.",
+              code: `function CartButton({ label }) {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount(count + 1)}>{label} ({count})</button>;
+}`,
+              activeLines: [2, 3],
+              activePacketLabel: "Click Event -> setCount -> React Re-Renders UI",
+              telemetry: [
+                tm("Event", "onClick Fired", "ok"),
+                tm("React State", "count: 0 -> 1", "ok"),
+                tm("DOM Sync", "Automatic", "ok"),
+              ],
+              stages: [
+                st("clk", "User Click", "Fires onClick event", "done"),
+                st("stt", "useState(0)", "Updates count -> 1", "active", "State"),
+                st("dom", "React Render", "Updates button text", "done"),
+              ],
+              stateInspect: [
+                kv("prop_label", '"Add Item"'),
+                kv("state_count", "1", true),
+              ],
+            }),
+            aStep({
+              tag: "WATCH OUT",
+              title: "3. Watch Out: Never Mutate React State Directly (`count = count + 1`)",
+              explanation:
+                "If you change a plain variable instead of calling `setCount(...)`, React has no idea anything changed and leaves old numbers on screen! Always trigger updates through the setter function.",
+              notice:
+                "Calling `setCount(c => c + 1)` keeps your React UI and data 100% in sync.",
+              code: `// WRONG: count += 1 (screen stays stuck at 0!)
+// RIGHT: tell React to re-render with the new value:
+setCount((prev) => prev + 1);`,
+              activeLines: [3],
+              activePacketLabel: "Setter Function Triggers Clean React Re-Render",
+              telemetry: [
+                tm("Direct Mutate", "UI Stale!", "bad"),
+                tm("setCount()", "Re-Renders ✓", "ok"),
+                tm("UI Sync", "100% Fresh", "ok"),
+              ],
+              stages: [
+                st("bad", "Direct Edit", "React misses change", "error"),
+                st("set", "setCount()", "Notifies React", "active", "Setter"),
+                st("ok", "Screen Fresh", "Shows new count", "done"),
+              ],
+              stateInspect: [
+                kv("update_method", "setCount(prev => prev + 1)", true),
+                kv("screen_synced", "true"),
+              ],
+            }),
+          ],
+        },
+        {
+          kind: "applied",
+          domainKind: "js_react",
           id: "js-01-call-stack-heap-contexts",
           moduleNumber: 1,
           title: "Call Stack, Heap & Contexts",
@@ -2204,6 +2305,108 @@ const ML_TRACK: VisualTrack<AppliedVisualLesson> = {
         {
           kind: "applied",
           domainKind: "ml",
+          id: "ml-00-what-is-machine-learning",
+          moduleNumber: 1,
+          title: "What Is Machine Learning? Rules vs Learning From Data + Supervised vs Unsupervised",
+          codeLang: "python",
+          runnableSnippet: `# Traditional code needs manual threshold rules; ML learns from past examples:
+past_deliveries = [
+    {"km": 2, "rain": 0, "eta_min": 14},
+    {"km": 6, "rain": 1, "eta_min": 32},
+    {"km": 9, "rain": 1, "eta_min": 44},
+]
+# Simple learned rule from FoodDash history: ~4 min per km + 6 min if raining
+pred_eta = 4 * 5 + 6 * 1
+print("Predicted FoodDash ETA (5km, raining):", pred_eta, "mins")`,
+          steps: [
+            aStep({
+              tag: "CONCEPT",
+              title: "1. Traditional Code Uses Fixed Rules; Machine Learning Learns Patterns From Data",
+              explanation:
+                "In normal programming, engineers write explicit formulas (`if km > 5: eta = 30`). In Machine Learning (ML), you feed thousands of past FoodDash deliveries into an algorithm and it discovers the mathematical relationship automatically.",
+              notice:
+                "ML turns `(Past Examples) -> (Trained Model)` so the computer writes its own decision weights.",
+              code: `# Normal Code:  Rules + Data  -> Answers
+# Machine Learning: Data + Answers -> Learned Rules (Model)
+model.fit(past_trips, actual_delivery_minutes)`,
+              activeLines: [2, 3],
+              activePacketLabel: "Past Data + Answers -> Learned ML Model",
+              telemetry: [
+                tm("Normal Code", "Human writes rules", "ok"),
+                tm("ML Training", "Learns from history", "ok"),
+                tm("Adapts", "Retrain on new data", "ok"),
+              ],
+              stages: [
+                st("dat", "Past Examples", "km, rain, traffic", "done"),
+                st("fit", "model.fit()", "Finds best weights", "active", "Training"),
+                st("mdl", "Trained Model", "Predicts new trips", "done"),
+              ],
+              stateInspect: [
+                kv("inputs", "distance_km, is_raining"),
+                kv("learned_target", "eta_minutes", true),
+              ],
+            }),
+            aStep({
+              tag: "FLOW",
+              title: "2. Supervised (Labeled Answers) vs Unsupervised (Finding Hidden Groups)",
+              explanation:
+                "Supervised Learning trains with known answer labels—either predicting a number (Regression: FoodDash ETA) or a category (Classification: Spam vs Safe). Unsupervised Learning has NO labels and discovers natural clusters (grouping ShopFast shoppers by habit).",
+              notice:
+                "Almost 90% of industry business ML models start with Supervised Learning on clean tabular rows.",
+              code: `# Supervised (has labels y):
+eta = regressor.predict([[5.0, 1]])      # Number -> Regression
+is_fraud = classifier.predict([[9900]])  # Label  -> Classification
+# Unsupervised (no labels):
+cluster_id = kmeans.predict(user_stats)  # Groups similar users`,
+              activeLines: [2, 3, 5],
+              activePacketLabel: "Regression / Classification vs Clustering",
+              telemetry: [
+                tm("Supervised", "Has y Labels", "ok"),
+                tm("Unsupervised", "Finds Clusters", "ok"),
+                tm("FoodDash ETA", "Regression", "ok"),
+              ],
+              stages: [
+                st("sup", "Supervised", "Number or Category", "done", "Labeled"),
+                st("uns", "Unsupervised", "Groups similar rows", "active", "No Labels"),
+                st("use", "Pick Right Type", "Matches business goal", "done"),
+              ],
+              stateInspect: [
+                kv("supervised_types", "Regression, Classification", true),
+                kv("unsupervised_type", "Clustering (K-Means)"),
+              ],
+            }),
+            aStep({
+              tag: "WATCH OUT",
+              title: "3. Watch Out: Never Grade a Model on the Same Data It Memorized!",
+              explanation:
+                "A model that scores 99% on training examples can fail miserably on tomorrow's real users if it merely memorized noise (Overfitting). Always hold out a separate Test Split it has never seen before.",
+              notice:
+                "Think of Train Split as homework practice and Test Split as the unseen final exam.",
+              code: `X_train, X_test, y_train, y_test = split_data(X, y, test_ratio=0.2)
+model.fit(X_train, y_train)
+print("Real Exam Score:", model.score(X_test, y_test))`,
+              activeLines: [1, 2, 3],
+              activePacketLabel: "80% Practice Train -> 20% Unseen Test Exam",
+              telemetry: [
+                tm("Train Split", "80% Practice", "ok"),
+                tm("Test Split", "20% Unseen Exam", "ok"),
+                tm("Overfitting", "Caught Early", "ok"),
+              ],
+              stages: [
+                st("spl", "Split 80 / 20", "Hold out test rows", "done"),
+                st("trn", "Fit on 80%", "Learns general rule", "active"),
+                st("tst", "Grade on 20%", "Proves real accuracy", "done", "Exam"),
+              ],
+              stateInspect: [
+                kv("train_share", "80%"),
+                kv("test_share", "20% unseen", true),
+              ],
+            }),
+          ],
+        },
+        {
+          kind: "applied",
+          domainKind: "ml",
           id: "ml-01-feature-matrices-vectorization",
           moduleNumber: 1,
           title: "Feature Matrices & Vectorization",
@@ -3856,6 +4059,106 @@ const LLM_TRACK: VisualTrack<AppliedVisualLesson> = {
       moduleNumber: 1,
       title: "Tokens & Embeddings",
       lessons: [
+        {
+          kind: "applied",
+          domainKind: "llm",
+          id: "llm-00-what-is-genai-llm-agent",
+          moduleNumber: 1,
+          title: "What Is Generative AI, an LLM & an AI Agent?",
+          codeLang: "python",
+          runnableSnippet: `def simple_chatbot(question):
+    return "Draft reply for: " + question
+
+def shopfast_agent(order_id):
+    db = {"SF-101": "Out for delivery"}
+    return f"Checked live DB -> {order_id}: {db.get(order_id, 'Unknown')}"
+
+print(simple_chatbot("How do I write a bio?"))
+print(shopfast_agent("SF-101"))`,
+          steps: [
+            aStep({
+              tag: "CONCEPT",
+              title: "1. Generative AI Creates New Content; an LLM Specializes in Language",
+              explanation:
+                "Traditional ML predicts a score or category (like 'spam' vs 'not spam'). Generative AI creates brand-new text, images, audio, or code. A Large Language Model (LLM) is the text-specialist engine behind chatbots and coding assistants.",
+              notice:
+                "Think of an LLM as a super-reader trained on billions of pages that generates the most helpful continuation to your Prompt.",
+              code: `# Predictive ML -> outputs a number/label: 0.92 (spam)
+# Generative LLM -> writes new text from your prompt:
+reply = llm.generate("Write a friendly ShopFast refund confirmation email.")`,
+              activeLines: [3],
+              activePacketLabel: "Prompt In -> New Generated Text Out",
+              telemetry: [
+                tm("Predictive ML", "Scores & Labels", "ok"),
+                tm("Generative AI", "Creates Content", "ok"),
+                tm("LLM", "Language Engine", "ok"),
+              ],
+              stages: [
+                st("prm", "Your Prompt", "Plain English ask", "done"),
+                st("llm", "LLM Brain", "Generates reply word-by-word", "active", "GenAI"),
+                st("txt", "New Output", "Email, summary, or code", "done"),
+              ],
+              stateInspect: [
+                kv("model_family", "Large Language Model", true),
+                kv("output_kind", "New generated text"),
+              ],
+            }),
+            aStep({
+              tag: "FLOW",
+              title: "2. LLM + Company Docs (RAG) + Live Tools = Practical AI Agent",
+              explanation:
+                "A bare LLM only knows public training text from the past. Adding Retrieval (RAG) lets it read your StudentPortal PDFs, and adding Tools + a Loop turns it into an AI Agent that looks up live ShopFast orders and finishes multi-step tasks.",
+              notice:
+                "Progression: Plain LLM (writes) -> RAG (reads your docs) -> AI Agent (acts via tools).",
+              code: `# 1. LLM: answers general questions
+# 2. RAG: searches your private handbook first
+# 3. Agent: calls lookup_order() tool -> verifies -> answers`,
+              activeLines: [1, 2, 3],
+              activePacketLabel: "LLM -> RAG Grounding -> Tool-Using Agent",
+              telemetry: [
+                tm("Plain LLM", "Public Knowledge", "ok"),
+                tm("+ RAG", "Reads Your Docs", "ok"),
+                tm("+ Tools", "AI Agent Acts", "ok"),
+              ],
+              stages: [
+                st("llm", "1. Plain LLM", "Writes & reasons", "done"),
+                st("rag", "2. + RAG Docs", "Grounds in private data", "active", "Facts"),
+                st("agt", "3. + Agent Tools", "Checks live DB & acts", "done"),
+              ],
+              stateInspect: [
+                kv("rag_role", "Supplies private facts"),
+                kv("agent_role", "Runs tools in a loop", true),
+              ],
+            }),
+            aStep({
+              tag: "WATCH OUT",
+              title: "3. Watch Out: Every LLM Has a Memory Limit (Context) and Can Guess Wrong",
+              explanation:
+                "An LLM has no permanent brain between sessions—it only sees what fits inside the current Context Window prompt. If needed facts aren't in the prompt or retrieved by tools, it may hallucinate plausible-sounding guesses.",
+              notice:
+                "Always keep prompts concise, attach verified context, and require approval before any write tool runs.",
+              code: `# Always bound context and verify live facts before replying:
+if not retrieved_facts:
+    return "I could not find a verified record for that request."`,
+              activeLines: [2, 3],
+              activePacketLabel: "Verify Context -> Refuse Guessing Safely",
+              telemetry: [
+                tm("Context Limit", "Fixed Window", "warn"),
+                tm("Fact Check", "Required", "ok"),
+                tm("Safe Fallback", "Abstain cleanly", "ok"),
+              ],
+              stages: [
+                st("ctx", "Context Window", "Fits prompt + docs", "done"),
+                st("chk", "Fact Check", "Verifies real source", "active", "Guard"),
+                st("out", "Honest Reply", "Zero fake claims", "done"),
+              ],
+              stateInspect: [
+                kv("stateless", "Must pass needed context", true),
+                kv("hallucination_fix", "RAG + Tool Grounding"),
+              ],
+            }),
+          ],
+        },
         {
           kind: "applied",
           domainKind: "llm",

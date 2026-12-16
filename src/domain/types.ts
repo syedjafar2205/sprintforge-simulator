@@ -79,6 +79,16 @@ export type CareerTrackId =
   | "qa_devops_sec"
   | "full_14_rotation";
 
+export type ProjectLanguageId =
+  | "all"
+  | "python"
+  | "java"
+  | "javascript"
+  | "sql"
+  | "cloud_devops";
+
+export type PreferredProjectLanguage = Exclude<ProjectLanguageId, "all">;
+
 export interface User {
   id: string;
   name: string;
@@ -106,6 +116,7 @@ export interface User {
   skillLevel?: "zero" | "basics";
   placementTimeline?: "30d" | "90d" | "6m";
   preferredTechStack?: string;
+  preferredLanguage?: PreferredProjectLanguage;
   careerTrack?: CareerTrackId;
   planTier?: "free_trial" | "pro";
   planSelectionPending?: boolean;
@@ -193,6 +204,7 @@ export interface StudentProgress {
   fastTrackedFromProject?: number;
   placementDiagnosticScore?: number;
   preferredTechStack?: string;
+  preferredLanguage?: PreferredProjectLanguage;
   paceMode?: PaceMode;
   bonusUnlockDate?: string;
   bonusUnlocksUsedToday?: number;

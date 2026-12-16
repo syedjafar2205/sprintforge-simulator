@@ -141,6 +141,126 @@ const BACKEND_TRACK: VisualTrack<AppliedVisualLesson> = {
       title: "Transport TCP & UDP",
       lessons: [
         makeBackendLesson(
+          "be-00-what-is-backend-api-db",
+          1,
+          "What Is a Backend Server, API Request/Response & Database?",
+          "python",
+          `orders_db = {"SF-101": {"item": "Desk Lamp", "total": 799}}
+
+def handle_get_order(order_id):
+    order = orders_db.get(order_id)
+    if not order:
+        return {"status": 404, "error": "Order not found"}
+    return {"status": 200, "data": order}
+
+print(handle_get_order("SF-101"))
+print(handle_get_order("SF-999"))`,
+          [
+            {
+              tag: "CONCEPT",
+              title: "1. Frontend Shows Screens; Backend Runs Secret Logic & Checks Permissions",
+              explanation:
+                "Your browser or phone app (Frontend) displays buttons and forms, but anyone can edit frontend code in DevTools! The Backend is a trusted server running 24/7 that checks login cookies, validates rules, and protects prices.",
+              caption: "Frontend (Browser UI) -> HTTPS API Request -> Trusted Backend Server",
+              keyIdea: "Never trust browser inputs—the Backend server is the single source of truth for rules and security.",
+              whatChanged: [
+                "Separated untrusted browser UI from trusted backend validation",
+                "Verified user session and item price on the server before saving",
+              ],
+              notice: "Even if a user alters a button price in Chrome DevTools, the Backend recalculates the real total.",
+              zones: [
+                { id: "fe", label: "Browser Client", fromIdx: 0, toIdx: 0, tone: "sky" },
+                { id: "be", label: "Backend + DB", fromIdx: 1, toIdx: 2, tone: "emerald" },
+              ],
+              code: `# Frontend asks Backend over HTTPS:
+# POST /api/orders  body: {"item_id": 103, "qty": 2}
+def create_order(user, item_id, qty):
+    if qty <= 0:
+        return 400, {"error": "Quantity must be positive"}
+    return 201, {"total": lookup_price(item_id) * qty}`,
+              activeLines: [3, 4, 6],
+              packet: "Request -> Validate -> Reply",
+              telemetry: [
+                tm("Frontend", "Draws UI", "ok"),
+                tm("Backend", "Checks Rules", "ok"),
+                tm("Trust", "Server-Side", "ok"),
+              ],
+              stages: [
+                st("ui", "Browser UI", "Sends JSON request", "done"),
+                st("api", "Backend API", "Checks auth & qty", "active", "Server"),
+                st("res", "HTTP 201", "Returns verified order", "done"),
+              ],
+              inspect: [
+                kv("client_role", "Display UI & send requests"),
+                kv("server_role", "Auth, rules, price truth", true),
+              ],
+            },
+            {
+              tag: "FLOW",
+              title: "2. API Request/Response Cycle + Permanent Storage in a Database",
+              explanation:
+                "An API is a clear menu of URLs (`GET /orders`, `POST /orders`) with JSON payloads. Because server RAM resets on restart, the Backend reads and writes permanent records inside a Database (like PostgreSQL or Redis).",
+              keyIdea: "APIs carry structured JSON messages; Databases persist records safely across restarts.",
+              whatChanged: [
+                "Matched HTTP method + URL route to a backend handler function",
+                "Fetched permanent order record from persistent database storage",
+              ],
+              notice: "2xx status codes mean success (200 OK, 201 Created); 4xx means client mistake (400, 404); 5xx means server crash.",
+              code: `# API Route: GET /api/orders/SF-101
+def get_order(order_id):
+    record = db.find_by_id("orders", order_id)
+    return (200, record) if record else (404, {"error": "Not found"})`,
+              activeLines: [2, 3, 4],
+              packet: "API Route -> DB Read -> 200 JSON",
+              telemetry: [
+                tm("Request", "GET /orders/SF-101", "ok"),
+                tm("Storage", "Persistent DB", "ok"),
+                tm("Response", "200 JSON", "ok"),
+              ],
+              stages: [
+                st("req", "HTTP Request", "GET /orders/SF-101", "done"),
+                st("srv", "API Handler", "Queries database", "active", "200 OK"),
+                st("db", "Database", "Durable disk storage", "done"),
+              ],
+              inspect: [
+                kv("status_200", "Found & returned JSON", true),
+                kv("status_404", "Record missing"),
+              ],
+            },
+            {
+              tag: "WATCH OUT",
+              title: "3. Watch Out: Never Store State Only in Server Memory or Skip Timeouts!",
+              explanation:
+                "If you save carts in a plain Python dict on one server, restarting or adding a second server loses everyone's carts! Put shared state in a Database/Cache, and always set timeouts on outgoing calls.",
+              keyIdea: "Keep Backend servers stateless by storing durable data in shared Databases.",
+              whatChanged: [
+                "Moved user session/cart data out of local RAM into shared database",
+                "Added 3-second timeout guard on payment gateway call",
+              ],
+              notice: "Stateless backends let you scale from 1 server to 10 servers cleanly behind a load balancer.",
+              code: `# Stateless Backend: store shared data in DB/Redis, not local RAM!
+order = db.save_order(user_id=u.id, items=cart)
+payment = gateway.charge(order.id, timeout_sec=3.0)`,
+              activeLines: [2, 3],
+              packet: "Stateless Server + Timeout",
+              telemetry: [
+                tm("Local RAM", "0 Shared State", "ok"),
+                tm("Scale Out", "Multi-Server Ready", "ok"),
+                tm("Timeout", "3.0s Guarded", "ok"),
+              ],
+              stages: [
+                st("lb", "Any Server", "Stateless worker", "done"),
+                st("db", "Shared DB", "Survives restarts", "active", "Durable"),
+                st("gw", "Timeout 3s", "Never hangs forever", "done"),
+              ],
+              inspect: [
+                kv("stateless_api", "true", true),
+                kv("rpc_timeout", "3.0s"),
+              ],
+            },
+          ]
+        ),
+        makeBackendLesson(
           "be-01-tcp-handshake-teardown",
           1,
           "TCP 3-Way Handshake & Teardown",
@@ -4514,6 +4634,120 @@ const DEVOPS_TRACK: VisualTrack<AppliedVisualLesson> = {
       moduleNumber: 1,
       title: "Version Control & Collaboration",
       lessons: [
+        makeDevopsLesson(
+          "devops-00-what-is-devops-cicd-containers",
+          1,
+          "What Is DevOps, CI/CD & Containers?",
+          "yaml",
+          `pipeline = ["1. Git Push", "2. CI Tests", "3. Build Container", "4. Deploy Live"]
+for step in pipeline:
+    print("Running stage ->", step)`,
+          [
+            {
+              tag: "CONCEPT",
+              title: "1. DevOps Connects Writing Code (Dev) With Running It Reliably (Ops)",
+              explanation:
+                "Years ago, developers tossed zip files to an operations team and prayed they worked in production. DevOps unites both: engineers automate builds, testing, deployment, and health monitoring so releases happen safely every day instead of twice a year.",
+              caption: "Code Change -> Automated Checks -> Reliable Live App -> Monitoring",
+              keyIdea: "DevOps replaces risky manual server logins with repeatable automated pipelines.",
+              whatChanged: [
+                "Replaced manual SSH file uploads with automated release steps",
+                "Shared ownership from commit to production uptime metrics",
+              ],
+              notice: "Good DevOps makes shipping small changes boring, fast, and easy to roll back.",
+              zones: [
+                { id: "dev", label: "Dev Commit", fromIdx: 0, toIdx: 0, tone: "sky" },
+                { id: "ops", label: "Automated Pipeline", fromIdx: 1, toIdx: 2, tone: "emerald" },
+              ],
+              code: `# Manual era: SSH into server -> copy files -> hope nothing breaks
+# DevOps era: every Git push triggers an automated pipeline:
+stages: [lint, unit_test, build_image, deploy_canary]`,
+              activeLines: [3],
+              packet: "Dev + Ops Automated Loop",
+              telemetry: [
+                tm("Manual SSH", "Eliminated", "ok"),
+                tm("Release Cadence", "Daily Safe", "ok"),
+                tm("Rollback", "1-Click", "ok"),
+              ],
+              stages: [
+                st("dev", "Code Commit", "Developer pushes PR", "done"),
+                st("auto", "Automation", "Tests & builds app", "active", "DevOps"),
+                st("prod", "Live Service", "Monitored 24/7", "done"),
+              ],
+              inspect: [
+                kv("goal", "Fast, safe, repeatable shipping", true),
+                kv("manual_steps", "0"),
+              ],
+            },
+            {
+              tag: "FLOW",
+              title: "2. CI/CD: Automated Guard Dog (CI) + Automated Delivery Truck (CD)",
+              explanation:
+                "Continuous Integration (CI) automatically runs linters and unit tests on every pull request so broken code never merges. Continuous Delivery/Deployment (CD) takes green builds and ships them smoothly to staging and production.",
+              keyIdea: "CI catches bugs before merge; CD ships verified builds without human copy-paste errors.",
+              whatChanged: [
+                "Blocked broken PR automatically when a unit test failed in CI",
+                "Promoted passing container build straight to staging via CD",
+              ],
+              notice: "Never skip CI checks for 'just a one-line fix'—those are the exact fixes that take down Friday evenings.",
+              code: `on: [pull_request]
+jobs:
+  ci_verify:
+    runs-on: ubuntu-latest
+    steps: [checkout, npm test, docker build]`,
+              activeLines: [1, 3, 5],
+              packet: "PR -> CI Green -> CD Ship",
+              telemetry: [
+                tm("CI Gate", "Tests Pass ✓", "ok"),
+                tm("CD Deploy", "Automated", "ok"),
+                tm("Broken Merges", "Blocked", "ok"),
+              ],
+              stages: [
+                st("pr", "Open PR", "Code pushed", "done"),
+                st("ci", "CI Checks", "Lint + Tests run", "active", "CI Gate"),
+                st("cd", "CD Rollout", "Ships green build", "done"),
+              ],
+              inspect: [
+                kv("ci_meaning", "Continuous Integration (Test)"),
+                kv("cd_meaning", "Continuous Delivery (Ship)", true),
+              ],
+            },
+            {
+              tag: "WATCH OUT",
+              title: "3. Containers Fix 'It Works on My Laptop!' Forever",
+              explanation:
+                "An app often crashes on a server because Python, Node, or OS libraries differ from your laptop. A Container (Docker) packs your code AND exact runtime dependencies into one portable sealed box that runs identically everywhere.",
+              keyIdea: "Containers freeze code + runtime + libraries together so dev, CI, and prod match 100%.",
+              whatChanged: [
+                "Packaged FoodDash API + exact Node 20 runtime into one image",
+                "Ran identical container image in local laptop, CI, and prod",
+              ],
+              notice: "Never put secret API keys inside a Container image—inject secrets safely at runtime via env/vaults.",
+              code: `FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+CMD ["node", "server.js"]`,
+              activeLines: [1, 4, 6],
+              packet: "Portable Container Box",
+              telemetry: [
+                tm("Laptop vs Prod", "100% Identical", "ok"),
+                tm("Boot Time", "< 1 sec", "ok"),
+                tm("Secrets in Image", "0 (Env Only)", "ok"),
+              ],
+              stages: [
+                st("df", "Dockerfile", "Blueprint recipe", "done"),
+                st("img", "Docker Image", "Sealed portable box", "active", "Same Env"),
+                st("run", "Runs Anywhere", "Laptop = CI = Prod", "done"),
+              ],
+              inspect: [
+                kv("works_on_my_machine", "Solved by containers", true),
+                kv("secret_rule", "Runtime env only"),
+              ],
+            },
+          ]
+        ),
         makeDevopsLesson(
           "devops-01-gitflow-vs-trunk",
           1,

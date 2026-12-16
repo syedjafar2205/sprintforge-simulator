@@ -860,7 +860,7 @@ export default function ZeroInstallPlaygroundPage() {
                   qTerm || showAllCatalog ? filteredExams : filteredExams.slice(0, 18);
                 return (
                   <>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                       {visibleExams.map(({ ex, num }) => (
                         <Link
                           key={ex.id}

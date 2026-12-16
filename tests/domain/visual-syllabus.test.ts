@@ -12,20 +12,20 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
   it("separates Java and Python Zero-to-Hero tracks, removes tools, and keeps all 18 visual tracks intact", () => {
     expect(VISUAL_TRACK_CATALOG).toHaveLength(18);
     expect(VISUAL_TRACK_CATALOG.some((t) => t.id === ("tools" as string))).toBe(false);
-    expect(TOTAL_VISUAL_LESSONS).toBe(572);
+    expect(TOTAL_VISUAL_LESSONS).toBe(582);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sql")?.lessonCount).toBe(57);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "java")?.lessonCount).toBe(99);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "python")?.lessonCount).toBe(98);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sysdesign")?.lessonCount).toBe(40);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sysdesign")?.lessonCount).toBe(41);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "web")?.lessonCount).toBe(12);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "git")?.lessonCount).toBe(12);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "qa_security")?.lessonCount).toBe(12);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "core_cs")?.lessonCount).toBe(16);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "backend")?.lessonCount).toBe(38);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "devops")?.lessonCount).toBe(23);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "git")?.lessonCount).toBe(13);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "qa_security")?.lessonCount).toBe(13);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "core_cs")?.lessonCount).toBe(17);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "backend")?.lessonCount).toBe(39);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "devops")?.lessonCount).toBe(24);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "data_eng")?.lessonCount).toBe(31);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "cloud")?.lessonCount).toBe(27);
-    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "cybersec")?.lessonCount).toBe(23);
+    expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "cybersec")?.lessonCount).toBe(24);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "pm")?.lessonCount).toBe(17);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sdlc_adlc")?.lessonCount).toBe(15);
   });
@@ -120,7 +120,7 @@ describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
       totalLoaded += trackLessons;
     }
 
-    expect(totalLoaded).toBe(572);
+    expect(totalLoaded).toBe(582);
   });
 
   it("prepares Java 17 snippets and detects unbalanced syntax cleanly", () => {

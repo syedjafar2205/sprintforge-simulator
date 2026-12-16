@@ -5,7 +5,14 @@ import { checkDistributedRateLimit } from "../../../../../repositories/auth-stat
 import {
   getWorkflowWithActiveVersion,
   lookupWebhookByPathToken,
+  recordWebhookCaptureForWorkflow,
 } from "../../../../../repositories/workflow-store";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, X-RoleLoop-Signature",
+};
 
 async function handleIncomingWebhook(
   request: Request,
@@ -71,32 +78,43 @@ async function handleIncomingWebhook(
 
   const url = new URL(request.url);
   const queryObj = Object.fromEntries(url.searchParams.entries());
+  const triggerPayload = {
+    method,
+    query: queryObj,
+    body: bodyObj,
+    message:
+      typeof (bodyObj as { message?: unknown })?.message === "string"
+        ? (bodyObj as { message: string }).message
+        : JSON.stringify(bodyObj),
+  };
+
+  await recordWebhookCaptureForWorkflow(stored.tenantId, stored.workflowId, triggerPayload);
+
   const result = await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
     tenantId: stored.tenantId,
     workflowId: stored.workflowId,
     version: loaded.version,
     triggerType: "webhook",
-    triggerPayload: {
-      method,
-      query: queryObj,
-      body: bodyObj,
-      message:
-        typeof (bodyObj as { message?: unknown })?.message === "string"
-          ? (bodyObj as { message: string }).message
-          : JSON.stringify(bodyObj),
-    },
+    triggerPayload,
   });
 
   const agentStep = result.steps.find((s) => s.nodeKind === "ai_agent");
 
-  return NextResponse.json({
-    ok: result.run.status === "success",
-    runId: result.run.id,
-    status: result.run.status,
-    output: result.run.finalOutput,
-    agentOutput: agentStep?.output ?? null,
-    totalTokens: result.run.totalTokens,
-  });
+  return NextResponse.json(
+    {
+      ok: result.run.status === "success",
+      runId: result.run.id,
+      status: result.run.status,
+      output: result.run.finalOutput,
+      agentOutput: agentStep?.output ?? null,
+      totalTokens: result.run.totalTokens,
+    },
+    { headers: CORS_HEADERS }
+  );
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
 export async function POST(

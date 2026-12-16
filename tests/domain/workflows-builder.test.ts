@@ -14,11 +14,21 @@ import {
   POST as postCredential,
 } from "../../src/app/api/workflows/credentials/route";
 import { POST as postWorkflowEval } from "../../src/app/api/workflows/[id]/eval/route";
+import { POST as postApproveRun } from "../../src/app/api/workflows/[id]/runs/[runId]/approve/route";
+import { GET as getWidgetScript } from "../../src/app/api/workflows/widget/[pathToken]/route";
 import { POST as postPublicWebhook } from "../../src/app/api/webhooks/workflows/[pathToken]/route";
 import { checkDistributedRateLimit } from "../../src/repositories/auth-state";
 import { signSessionToken } from "../../src/domain/security";
 import { executeSandboxedTransformCode } from "../../src/domain/workflows/code-sandbox";
 import { extractAgentReplyPayload } from "../../src/domain/workflows/extract-reply";
+import {
+  chunkKnowledgeDocuments,
+  retrieveKnowledgeChunks,
+} from "../../src/domain/workflows/knowledge";
+import {
+  exportWorkflowToPortableJson,
+  validateAndParseImportedWorkflowJson,
+} from "../../src/domain/workflows/portable-json";
 import {
   dispatchRoleLoopWorkflowEvent,
   executeWorkflowGraph,
@@ -1049,5 +1059,442 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     expect(smartOutput.config.brandIcon).toBe("whatsapp");
     expect(smartOutput.config.outputTemplateJson).toContain("{{agent_ovul.output.text}}");
     expect(smartOutput.config.outputTemplateJson).toContain("{{trigger.body.From}}");
+  });
+
+  it("supports $0 Knowledge Base chunking & TF-IDF/BM25 retrieval both as sub-node and pipeline step", async () => {
+    const longPolicy = [
+      "Shipping Policy: Domestic orders ship within 3 business days via express courier. International delivery takes 7 to 12 business days depending on customs clearance.",
+      "Refund Policy: Customers can request a 100% full refund within 14 calendar days of purchase if course modules are under 20% completed. Refunds process in 5 business days.",
+      "Support Hours: Our student mentor desk operates Monday through Friday from 9:00 AM to 6:00 PM IST.",
+    ].join(" ".repeat(8));
+
+    const chunks = chunkKnowledgeDocuments({
+      knowledgeText: longPolicy,
+      knowledgeDocs: [
+        {
+          name: "faq.md",
+          content:
+            "Enterprise Campus Licensing: Colleges receive 14-seat squads, placement analytics, and dedicated sprint mentors.",
+        },
+      ],
+      chunkSize: 300,
+      overlap: 50,
+    });
+    expect(chunks.length).toBeGreaterThanOrEqual(3);
+
+    const refundMatches = retrieveKnowledgeChunks({
+      query: "How many days do I have to get a refund?",
+      knowledgeText: longPolicy,
+      knowledgeDocs: [
+        {
+          name: "faq.md",
+          content: "Enterprise Campus Licensing includes 14-seat squads.",
+        },
+      ],
+      topK: 2,
+    });
+    expect(refundMatches.length).toBeGreaterThanOrEqual(1);
+    expect(refundMatches[0].text.toLowerCase()).toContain("refund");
+
+    // 1. Sub-node attached to AI Agent
+    const ragSubWf = await createWorkflowForTenant({
+      tenantId: "user:rag-sub-1",
+      createdBy: "rag-sub-1",
+      name: "RAG Support Bot",
+      nodes: [
+        {
+          id: "t1",
+          kind: "trigger_manual",
+          label: "Trigger",
+          position: { x: 0, y: 0 },
+          config: {},
+        },
+        {
+          id: "kb1",
+          kind: "sub_knowledge",
+          label: "Policy Docs",
+          position: { x: 250, y: 180 },
+          config: {
+            knowledgeText:
+              "Refund Policy: Full refund within 14 days.\nCertificate Policy: Awarded upon 100% sprint completion.",
+            knowledgeDocs: [{ name: "pricing.txt", content: "Pro plan costs ₹199 per month." }],
+            knowledgeTopK: 2,
+          },
+        },
+        {
+          id: "ag1",
+          kind: "ai_agent",
+          label: "Grounded Agent",
+          position: { x: 250, y: 0 },
+          config: {
+            provider: "flash_api",
+            systemPrompt: "Answer using knowledge base.",
+            userPrompt: "{{trigger.message}}",
+            structuredJson: true,
+          },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "t1", target: "ag1" },
+        { id: "ekb", source: "kb1", target: "ag1", targetHandle: "sub_knowledge" },
+      ],
+    });
+
+    const ragRun = await executeWorkflowGraph({
+      tenantId: "user:rag-sub-1",
+      workflowId: ragSubWf.workflow.id,
+      version: ragSubWf.version,
+      triggerType: "manual",
+      triggerPayload: { message: "What is the refund policy?" },
+    });
+    expect(ragRun.run.status).toBe("success");
+    const agentOut = ragRun.steps.find((s) => s.nodeId === "ag1")?.output as {
+      text: string;
+      knowledgeMatches?: Array<{ text: string; score: number }>;
+    };
+    expect(agentOut.knowledgeMatches?.length).toBeGreaterThanOrEqual(1);
+    expect(agentOut.knowledgeMatches?.[0]?.text).toContain("Refund Policy");
+    expect(agentOut.text).toContain("Refund Policy");
+
+    // 2. Direct pipeline node execution (trigger -> sub_knowledge -> ai_agent)
+    const pipeWf = await createWorkflowForTenant({
+      tenantId: "user:rag-pipe-1",
+      createdBy: "rag-pipe-1",
+      name: "Pipeline RAG Flow",
+      nodes: [
+        { id: "t1", kind: "trigger_manual", label: "Trigger", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "kb_pipe",
+          kind: "sub_knowledge",
+          label: "Retrieve Docs",
+          position: { x: 220, y: 0 },
+          config: {
+            knowledgeText: "Certificate Policy: Issued immediately after final demo.",
+            knowledgeQueryExpr: "{{trigger.message}}",
+            knowledgeTopK: 2,
+          },
+        },
+        {
+          id: "ag_pipe",
+          kind: "ai_agent",
+          label: "Agent",
+          position: { x: 450, y: 0 },
+          config: { provider: "flash_api", userPrompt: "{{trigger.message}}", structuredJson: false },
+        },
+      ],
+      edges: [
+        { id: "ep1", source: "t1", target: "kb_pipe" },
+        { id: "ep2", source: "kb_pipe", target: "ag_pipe" },
+      ],
+    });
+    const pipeRun = await executeWorkflowGraph({
+      tenantId: "user:rag-pipe-1",
+      workflowId: pipeWf.workflow.id,
+      version: pipeWf.version,
+      triggerType: "manual",
+      triggerPayload: { message: "When is my certificate issued?" },
+    });
+    expect(pipeRun.run.status).toBe("success");
+    const kbStepOut = pipeRun.steps.find((s) => s.nodeId === "kb_pipe")?.output as {
+      matchCount: number;
+      matches: Array<{ text: string }>;
+    };
+    expect(kbStepOut.matchCount).toBe(1);
+    expect(kbStepOut.matches[0].text).toContain("Certificate Policy");
+  });
+
+  it("pauses at Human Approval Gate, enforces tenant isolation on approve/reject, and resumes downstream nodes", async () => {
+    const proReg = registerStudent({
+      name: "Approval Owner",
+      email: "approval-owner@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const proUser = activateStudentProSubscription({
+      userId: proReg.user.id,
+      razorpayOrderId: "order_appr_1",
+      razorpayPaymentId: "pay_appr_1",
+      durationDays: 30,
+    });
+    const ownerCookie = `roleloop_session=${signSessionToken({
+      id: proUser.id,
+      type: "student",
+      planState: "pro",
+      proExpiresMs: Date.now() + 30 * 86_400_000,
+    })}`;
+
+    const otherReg = registerStudent({
+      name: "Other Tenant",
+      email: "approval-other@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const otherUser = activateStudentProSubscription({
+      userId: otherReg.user.id,
+      razorpayOrderId: "order_appr_2",
+      razorpayPaymentId: "pay_appr_2",
+      durationDays: 30,
+    });
+    const otherCookie = `roleloop_session=${signSessionToken({
+      id: otherUser.id,
+      type: "student",
+      planState: "pro",
+      proExpiresMs: Date.now() + 30 * 86_400_000,
+    })}`;
+
+    const wfRes = await postWorkflows(
+      authedReq("http://localhost/api/workflows", "POST", ownerCookie, {
+        name: "Approval Gated Alert",
+        nodes: [
+          {
+            id: "t1",
+            kind: "trigger_manual",
+            label: "Trigger",
+            position: { x: 0, y: 0 },
+            config: { samplePayloadJson: '{"message":"Send announcement to cohort"}' },
+          },
+          {
+            id: "gate1",
+            kind: "logic_approval",
+            label: "Lead Review Gate",
+            position: { x: 250, y: 0 },
+            config: {
+              approvalTitle: "Confirm Cohort Announcement",
+              approvalMessage: "Check {{trigger.message}}",
+            },
+          },
+          {
+            id: "act1",
+            kind: "action_roleloop",
+            label: "Publish Note",
+            position: { x: 500, y: 0 },
+            config: { roleloopAction: "save_note", roleloopPayload: "Approved: {{trigger.message}}" },
+          },
+        ],
+        edges: [
+          { id: "e1", source: "t1", target: "gate1" },
+          { id: "e2", source: "gate1", target: "act1" },
+        ],
+      })
+    );
+    const wfJson = (await wfRes.json()) as { workflow: { id: string } };
+    const wfId = wfJson.workflow.id;
+
+    // 1. Run pauses at logic_approval; downstream action_roleloop has not run yet
+    const pausedRes = await postWorkflowRun(
+      authedReq(`http://localhost/api/workflows/${wfId}/run`, "POST", ownerCookie, {
+        triggerPayload: { message: "Launch Sprint 2" },
+      }),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    expect(pausedRes.status).toBe(200);
+    const pausedJson = (await pausedRes.json()) as {
+      run: { id: string; status: string };
+      steps: Array<{ nodeId: string; status: string }>;
+    };
+    expect(pausedJson.run.status).toBe("awaiting_approval");
+    expect(pausedJson.steps.some((s) => s.nodeId === "act1")).toBe(false);
+
+    // 2. Cross-tenant approval attempt is rejected with 404
+    const crossApprove = await postApproveRun(
+      authedReq(
+        `http://localhost/api/workflows/${wfId}/runs/${pausedJson.run.id}/approve`,
+        "POST",
+        otherCookie,
+        { decision: "approve" }
+      ),
+      { params: Promise.resolve({ id: wfId, runId: pausedJson.run.id }) }
+    );
+    expect(crossApprove.status).toBe(404);
+
+    // 3. Owner approves -> downstream action_roleloop executes cleanly
+    const okApprove = await postApproveRun(
+      authedReq(
+        `http://localhost/api/workflows/${wfId}/runs/${pausedJson.run.id}/approve`,
+        "POST",
+        ownerCookie,
+        { decision: "approve", note: "Looks good!" }
+      ),
+      { params: Promise.resolve({ id: wfId, runId: pausedJson.run.id }) }
+    );
+    expect(okApprove.status).toBe(200);
+    const resumedJson = (await okApprove.json()) as {
+      run: { status: string };
+      steps: Array<{ nodeId: string; status: string }>;
+    };
+    expect(resumedJson.run.status).toBe("success");
+    expect(resumedJson.steps.some((s) => s.nodeId === "act1" && s.status === "success")).toBe(true);
+
+    // 4. Reject flow marks run rejected without running downstream node
+    const paused2Res = await postWorkflowRun(
+      authedReq(`http://localhost/api/workflows/${wfId}/run`, "POST", ownerCookie, {
+        triggerPayload: { message: "Risky broadcast" },
+      }),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    const paused2Json = (await paused2Res.json()) as { run: { id: string } };
+    const rejRes = await postApproveRun(
+      authedReq(
+        `http://localhost/api/workflows/${wfId}/runs/${paused2Json.run.id}/approve`,
+        "POST",
+        ownerCookie,
+        { decision: "reject", note: "Wait until Monday" }
+      ),
+      { params: Promise.resolve({ id: wfId, runId: paused2Json.run.id }) }
+    );
+    expect(rejRes.status).toBe(200);
+    const rejJson = (await rejRes.json()) as {
+      run: { status: string; errorMessage?: string };
+      steps: Array<{ nodeId: string; status: string }>;
+    };
+    expect(rejJson.run.status).toBe("rejected");
+    expect(rejJson.run.errorMessage).toContain("Wait until Monday");
+    expect(rejJson.steps.some((s) => s.nodeId === "act1")).toBe(false);
+  });
+
+  it("strips credentials on JSON export/import, serves safe widget JS for published flows, captures live webhooks, and runs A/B evals", async () => {
+    // 1. Export strips all credentialIds; import validates schema and strips credentials
+    const exported = exportWorkflowToPortableJson({
+      name: "Portable Flow",
+      description: "Test export",
+      tags: ["Support"],
+      nodes: [
+        {
+          id: "ag1",
+          kind: "ai_agent",
+          label: "Agent",
+          position: { x: 10, y: 20 },
+          config: { credentialId: "cred_secret_123", model: "roleloop-flash" },
+        },
+        {
+          id: "http1",
+          kind: "action_http",
+          label: "HTTP",
+          position: { x: 250, y: 20 },
+          config: { httpCredentialId: "cred_http_999", mcpCredentialId: "cred_mcp_888" },
+        },
+      ],
+      edges: [{ id: "e1", source: "ag1", target: "http1" }],
+    });
+    const serializedExport = JSON.stringify(exported);
+    expect(serializedExport).not.toContain("cred_secret_123");
+    expect(serializedExport).not.toContain("cred_http_999");
+    expect(serializedExport).not.toContain("cred_mcp_888");
+    expect(exported.description).toBe("Test export");
+
+    const badImport = validateAndParseImportedWorkflowJson('{"nodes":[{"id":"1","kind":"invalid_kind"}]}');
+    expect(badImport.ok).toBe(false);
+
+    const goodImport = validateAndParseImportedWorkflowJson(serializedExport);
+    expect(goodImport.ok).toBe(true);
+
+    // 2. Widget script endpoint (404 when missing/unpublished -> 200 JS when published) + Webhook Capture + A/B Eval
+    const proReg = registerStudent({
+      name: "Widget & Eval User",
+      email: "widget-eval@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const proUser = activateStudentProSubscription({
+      userId: proReg.user.id,
+      razorpayOrderId: "order_wid_1",
+      razorpayPaymentId: "pay_wid_1",
+      durationDays: 30,
+    });
+    const cookie = `roleloop_session=${signSessionToken({
+      id: proUser.id,
+      type: "student",
+      planState: "pro",
+      proExpiresMs: Date.now() + 30 * 86_400_000,
+    })}`;
+
+    const wfSeed = await getWorkflows(authedReq("http://localhost/api/workflows", "GET", cookie));
+    const wfSeedJson = (await wfSeed.json()) as { activeWorkflow: { id: string } };
+    const wfId = wfSeedJson.activeWorkflow.id;
+
+    const whCreate = await postWorkflowWebhook(
+      authedReq(`http://localhost/api/workflows/${wfId}/webhook`, "POST", cookie, { rotate: true }),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    const whJson = (await whCreate.json()) as { webhook: { pathToken: string } };
+    const pathToken = whJson.webhook.pathToken;
+
+    // Missing token -> 404
+    const missingWidget = await getWidgetScript(
+      new Request("http://localhost/api/workflows/widget/does-not-exist"),
+      { params: Promise.resolve({ pathToken: "does-not-exist" }) }
+    );
+    expect(missingWidget.status).toBe(404);
+
+    // Draft workflow -> 404
+    const draftWidget = await getWidgetScript(
+      new Request(`http://localhost/api/workflows/widget/${pathToken}`),
+      { params: Promise.resolve({ pathToken }) }
+    );
+    expect(draftWidget.status).toBe(404);
+
+    // Publish -> 200 JavaScript widget
+    await patchWorkflowById(
+      authedReq(`http://localhost/api/workflows/${wfId}`, "PATCH", cookie, { status: "published" }),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    const liveWidget = await getWidgetScript(
+      new Request(`https://www.roleloop.in/api/workflows/widget/${pathToken}`),
+      { params: Promise.resolve({ pathToken }) }
+    );
+    expect(liveWidget.status).toBe(200);
+    expect(liveWidget.headers.get("content-type")).toContain("application/javascript");
+    const widgetJs = await liveWidget.text();
+    expect(widgetJs).toContain("/api/webhooks/workflows/");
+    expect(widgetJs).toContain("/chat/");
+
+    // Live webhook capture stores payload on webhook metadata
+    const liveHookRes = await postPublicWebhook(
+      new Request(`http://localhost/api/webhooks/workflows/${pathToken}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "Urgent live capture test" }),
+      }),
+      { params: Promise.resolve({ pathToken }) }
+    );
+    expect(liveHookRes.status).toBe(200);
+    const whInfoAfter = await getOrCreateWebhookForWorkflow(`user:${proUser.id}`, wfId, false);
+    expect((whInfoAfter?.webhook.lastCapturedPayload as { message?: string })?.message).toBe(
+      "Urgent live capture test"
+    );
+
+    // A/B Compare Mode in Evaluations
+    const abRes = await postWorkflowEval(
+      authedReq(`http://localhost/api/workflows/${wfId}/eval`, "POST", cookie, {
+        cases: [
+          {
+            id: "ab1",
+            name: "Urgent ticket",
+            inputJson: '{"message":"Urgent outage"}',
+            expectedContains: "high",
+          },
+        ],
+        variantA: { label: "Prompt A", systemPrompt: "Classify priority." },
+        variantB: { label: "Prompt B", systemPrompt: "Classify priority and summarize." },
+      }),
+      { params: Promise.resolve({ id: wfId }) }
+    );
+    expect(abRes.status).toBe(200);
+    const abJson = (await abRes.json()) as {
+      ok: boolean;
+      summaryA: { label: string; passRatePct: number; avgLatencyMs: number; totalTokens: number };
+      summaryB: { label: string; passRatePct: number; avgLatencyMs: number; totalTokens: number };
+      results: unknown[];
+      resultsB: unknown[];
+    };
+    expect(abJson.ok).toBe(true);
+    expect(abJson.summaryA.label).toBe("Prompt A");
+    expect(abJson.summaryB.label).toBe("Prompt B");
+    expect(abJson.summaryB.passRatePct).toBe(100);
+    expect(abJson.results).toHaveLength(1);
+    expect(abJson.resultsB).toHaveLength(1);
   });
 });

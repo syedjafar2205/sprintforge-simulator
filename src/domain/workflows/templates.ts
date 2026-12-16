@@ -157,6 +157,19 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
       mcpServerUrl: "https://www.roleloop.in/mcp",
     },
   },
+  {
+    kind: "sub_knowledge",
+    category: "subnode",
+    label: "Knowledge Base (RAG)",
+    description: "Local $0 document & FAQ chunking (TF-IDF/BM25) for grounded AI answers",
+    defaultConfig: {
+      knowledgeText:
+        "Refund Policy: Full refunds are available within 14 days of purchase.\nSupport Hours: Monday to Friday, 9 AM to 6 PM IST.",
+      knowledgeDocs: [],
+      knowledgeTopK: 4,
+      knowledgeQueryExpr: "{{trigger.message}}",
+    },
+  },
 
   // Logic & Developer Flow
   {
@@ -207,6 +220,16 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     description: "Combine outputs from parallel workflow branches cleanly",
     defaultConfig: {
       mergeMode: "combine",
+    },
+  },
+  {
+    kind: "logic_approval",
+    category: "logic",
+    label: "Human Approval Gate",
+    description: "Pause workflow run and wait for Approve or Reject before downstream actions",
+    defaultConfig: {
+      approvalTitle: "Approve Action Before Continuing",
+      approvalMessage: "Review the upstream AI output and decide whether to proceed.",
     },
   },
   {

@@ -103,6 +103,131 @@ export const CYBERSEC_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
       title: "Cryptography & Trust Foundations",
       lessons: [
         makeCyberLesson(
+          "cy-00-what-is-cybersecurity-cia",
+          1,
+          "What Is Cybersecurity? Threats, Attacks & the CIA Triad",
+          "python",
+          `cia_triad = {
+    "Confidentiality": "Only authorized people can read private data (Encryption + Auth)",
+    "Integrity": "Data cannot be secretly altered in transit or DB (Signatures + Hashes)",
+    "Availability": "Legitimate users can reach the app reliably (DDoS protection + Backups)",
+}
+for pillar, rule in cia_triad.items():
+    print(f"{pillar}: {rule}")`,
+          [
+            {
+              tag: "CONCEPT",
+              title: "1. What Is Cybersecurity? Protecting Apps, Data & Users From Real Threats",
+              explanation:
+                "Every web app like ShopFast or StudentPortal sits on the open internet where attackers probe for weak passwords, stolen tokens, tampered prices, and traffic floods. Cybersecurity builds layered defenses (Defense in Depth) so no single mistake exposes the company.",
+              caption: "Public Internet Threats -> Layered Security Controls -> Protected Users & Data",
+              keyIdea: "Security means protecting against unauthorized reading, silent tampering, and forced downtime.",
+              whatChanged: [
+                "Mapped common real-world threats against layered app defenses",
+                "Verified protection across network, server, and database boundaries",
+              ],
+              notice: "Never rely on just ONE lock (like hiding a URL)—use authentication, encryption, and input checks together.",
+              zones: [
+                { id: "att", label: "Threat Vectors", fromIdx: 0, toIdx: 0, tone: "rose" },
+                { id: "def", label: "Defense Layers", fromIdx: 1, toIdx: 2, tone: "emerald" },
+              ],
+              noteCard: {
+                title: "The CIA Triad at a Glance",
+                kind: "cheatsheet",
+                rows: [
+                  { label: "Confidentiality", value: "Keep secrets private", badge: "TLS + Auth" },
+                  { label: "Integrity", value: "Detect tampering", badge: "Hashes / Sign" },
+                  { label: "Availability", value: "Keep service online", badge: "Rate Limit" },
+                ],
+              },
+              code: `# Security checks every request passes before touching data:
+# 1. HTTPS TLS encrypts Wi-Fi traffic (Confidentiality)
+# 2. HMAC/Auth verifies user & price wasn't altered (Integrity)
+# 3. Rate Limiter blocks flood bots (Availability)`,
+              activeLines: [2, 3, 4],
+              packet: "CIA Triad Defense",
+              telemetry: [
+                tm("Confidentiality", "Encrypted ✓", "ok"),
+                tm("Integrity", "Tamper-Proof", "ok"),
+                tm("Availability", "Rate-Limited", "ok"),
+              ],
+              stages: [
+                st("req", "Public Request", "Arrives from internet", "done"),
+                st("cia", "CIA Controls", "Encrypt · Verify · Limit", "active", "3 Pillars"),
+                st("safe", "Safe Execution", "Protected data ✓", "done"),
+              ],
+              inspect: [
+                kv("c_confidentiality", "HTTPS + Least Privilege", true),
+                kv("i_integrity", "Checksums + Validation"),
+                kv("a_availability", "Backups + Rate Limits"),
+              ],
+            },
+            {
+              tag: "FLOW",
+              title: "2. The CIA Triad in Action: Confidentiality, Integrity & Availability",
+              explanation:
+                "Confidentiality stops eavesdroppers from reading student emails on café Wi-Fi. Integrity stops a buyer from changing a ₹999 cart price to ₹1 in transit. Availability stops a botnet flood from crashing ShopFast checkout.",
+              keyIdea: "Every security tool maps directly to protecting Confidentiality, Integrity, or Availability.",
+              whatChanged: [
+                "Blocked Wi-Fi snooping with TLS encryption (Confidentiality)",
+                "Rejected tampered ₹1 checkout price on server (Integrity)",
+              ],
+              notice: "A backup only protects Availability if you periodically test restoring from it!",
+              code: `def verify_checkout(user, item_id, qty):
+    require_authenticated(user)       # Confidentiality
+    real_price = db.get_price(item_id) # Integrity (ignore client price!)
+    rate_limit(user.id, max_per_min=20) # Availability`,
+              activeLines: [2, 3, 4],
+              packet: "Auth + Server Truth + Limit",
+              telemetry: [
+                tm("Snooping", "Blocked (TLS)", "ok"),
+                tm("Price Tamper", "Blocked (Server)", "ok"),
+                tm("Bot Flood", "Blocked (Limit)", "ok"),
+              ],
+              stages: [
+                st("c", "Auth + TLS", "Blocks eavesdroppers", "done"),
+                st("i", "Server Price", "Blocks price tampering", "active", "Integrity"),
+                st("a", "Rate Limiter", "Keeps checkout fast", "done"),
+              ],
+              inspect: [
+                kv("trusted_price_source", "Server DB", true),
+                kv("defense_layers", "3 Active"),
+              ],
+            },
+            {
+              tag: "WATCH OUT",
+              title: "3. Watch Out: Never Trust 'Security by Obscurity' or Frontend-Only Checks!",
+              explanation:
+                "Hiding an `/admin-secret-99` route or disabling a Delete button in React CSS does NOT stop attackers—they inspect network calls and call your API directly with `curl`. Always enforce permissions and checks on the backend server!",
+              keyIdea: "Assume attackers can read all frontend code and craft any HTTP request manually.",
+              whatChanged: [
+                "Moved admin role enforcement from UI-hide to backend API middleware",
+                "Blocked direct curl bypass attempts with HTTP 403 Forbidden",
+              ],
+              notice: "UI hiding is only for clean UX—real security ALWAYS lives on the server.",
+              code: `# Server middleware MUST verify role on every request:
+if not current_user.is_admin:
+    return HttpResponse(status=403, body="Forbidden")`,
+              activeLines: [2, 3],
+              packet: "Server Auth Gate",
+              telemetry: [
+                tm("UI-Only Hide", "Bypassed in 5s!", "bad"),
+                tm("Server 403 Gate", "Enforced ✓", "ok"),
+                tm("Risk", "Mitigated", "ok"),
+              ],
+              stages: [
+                st("att", "Direct curl Call", "Skips frontend UI", "error"),
+                st("srv", "Backend Auth", "Checks real session role", "active", "403 Gate"),
+                st("blk", "Blocked Cleanly", "Zero leak ✓", "done"),
+              ],
+              inspect: [
+                kv("ui_only_security", "Unsafe", false),
+                kv("server_enforcement", "Required", true),
+              ],
+            },
+          ]
+        ),
+        makeCyberLesson(
           "cy-01-symmetric-asymmetric-encryption",
           1,
           "Symmetric vs Asymmetric Encryption (Start From Zero)",

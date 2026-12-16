@@ -131,6 +131,7 @@ import type {
   InterviewScoreRecord,
   MentorFeedback,
   PaceMode,
+  PreferredProjectLanguage,
   ProcessAuditEntry,
   ProcessStageState,
   ProjectRepoFile,
@@ -1231,7 +1232,9 @@ export function getStudentDailyWorkspace(userId: string) {
     planStatus: getUserPlanStatus(user),
     progress: {
       ...progress,
-      tasks: progress.tasks.map(hydrateDailyTaskForDisplay),
+      tasks: progress.tasks.map((t) =>
+        hydrateDailyTaskForDisplay(t, progress.preferredLanguage)
+      ),
     },
     projectTrack,
     roleDef,
@@ -1402,7 +1405,13 @@ export function setStudentPaceModeInStore(userId: string, paceMode: PaceMode) {
   const anyDone = progress.tasks.some((t) => !t.isWeekend && t.status === "completed");
   const nextTasks = anyDone
     ? progress.tasks
-    : buildSprintDailyTasks(progress.projectNumber, progress.sprintNumber, progress.roleId, resolvedPace);
+    : buildSprintDailyTasks(
+        progress.projectNumber,
+        progress.sprintNumber,
+        progress.roleId,
+        resolvedPace,
+        progress.preferredLanguage
+      );
   state.studentProgress[userId] = {
     ...progress,
     paceMode: resolvedPace,
@@ -1432,25 +1441,69 @@ export function advanceStudentDemoDay(userId: string) {
   return getStudentDailyWorkspace(userId);
 }
 
-export function switchSandboxRole(userId: string, roleId: RoleId) {
+export function setStudentPreferredLanguage(
+  userId: string,
+  preferredLanguage: PreferredProjectLanguage
+) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
   const progress = getOrCreateStudentProgress(userId);
 
+  const hydratedCurrentTasks = progress.tasks.map((t) =>
+    hydrateDailyTaskForDisplay(t, preferredLanguage)
+  );
+  const nextTasksByRole: Partial<Record<RoleId, typeof progress.tasks>> = {};
+  for (const [rKey, rTasks] of Object.entries(progress.tasksByRole ?? {})) {
+    if (Array.isArray(rTasks)) {
+      nextTasksByRole[rKey as RoleId] = rTasks.map((t) =>
+        hydrateDailyTaskForDisplay(t, preferredLanguage)
+      );
+    }
+  }
+  nextTasksByRole[progress.roleId] = hydratedCurrentTasks;
+
+  state.studentProgress[userId] = {
+    ...progress,
+    preferredLanguage,
+    tasks: hydratedCurrentTasks,
+    tasksByRole: nextTasksByRole,
+  };
+  user.preferredLanguage = preferredLanguage;
+
+  persistSingleUser(user);
+  persistSingleStudentProgress(userId);
+  persistStateIfLocal(state);
+  return getStudentDailyWorkspace(userId);
+}
+
+export function switchSandboxRole(
+  userId: string,
+  roleId: RoleId,
+  preferredLanguage?: PreferredProjectLanguage
+) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+  const progress = getOrCreateStudentProgress(userId);
+  const effectiveLang = preferredLanguage ?? progress.preferredLanguage;
+  const progressWithLang: StudentProgress = effectiveLang
+    ? { ...progress, preferredLanguage: effectiveLang }
+    : progress;
+
   // Unrestricted 14-role switching: preserve role progress & sync unlocked days on the same project
-  const currentRoleTasks = progress.tasks;
+  const currentRoleTasks = progressWithLang.tasks;
   const nextTasksByRole: Partial<Record<RoleId, typeof progress.tasks>> = {
-    ...(progress.tasksByRole ?? {}),
-    [progress.roleId]: currentRoleTasks,
+    ...(progressWithLang.tasksByRole ?? {}),
+    [progressWithLang.roleId]: currentRoleTasks,
   };
   const targetTasks = getTasksForRoleInActiveSprint(
-    { ...progress, tasksByRole: nextTasksByRole },
+    { ...progressWithLang, tasksByRole: nextTasksByRole },
     roleId
   );
   nextTasksByRole[roleId] = targetTasks;
   const covered = Array.from(
-    new Set<RoleId>([...(progress.rolesExperienced ?? [progress.roleId]), roleId])
+    new Set<RoleId>([...(progressWithLang.rolesExperienced ?? [progressWithLang.roleId]), roleId])
   );
 
   let maxCompletedWorkingDay = 1;
@@ -1464,12 +1517,12 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
     }
   }
   const syncedDemoDayOffset = Math.max(
-    progress.demoDayOffset ?? 0,
+    progressWithLang.demoDayOffset ?? 0,
     Math.max(0, maxCompletedWorkingDay - 1)
   );
 
   state.studentProgress[userId] = {
-    ...progress,
+    ...progressWithLang,
     roleId,
     demoDayOffset: syncedDemoDayOffset,
     rolesExperienced: covered,
@@ -1477,6 +1530,9 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
     tasksByRole: nextTasksByRole,
   };
   user.roleSelected = true;
+  if (effectiveLang) {
+    user.preferredLanguage = effectiveLang;
+  }
 
   persistSingleUser(user);
   persistSingleStudentProgress(userId);
@@ -1484,7 +1540,11 @@ export function switchSandboxRole(userId: string, roleId: RoleId) {
   return getStudentDailyWorkspace(userId);
 }
 
-export function selectStudentProject(userId: string, projectNumber: number) {
+export function selectStudentProject(
+  userId: string,
+  projectNumber: number,
+  preferredLanguage?: PreferredProjectLanguage
+) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
@@ -1495,6 +1555,7 @@ export function selectStudentProject(userId: string, projectNumber: number) {
     );
   }
   const progress = getOrCreateStudentProgress(userId);
+  const effectiveLang = preferredLanguage ?? progress.preferredLanguage;
   const covered = Array.from(
     new Set<RoleId>([...(progress.rolesExperienced ?? []), progress.roleId])
   );
@@ -1502,7 +1563,8 @@ export function selectStudentProject(userId: string, projectNumber: number) {
     safeProject,
     1,
     progress.roleId,
-    safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode
+    safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode,
+    effectiveLang
   );
   state.studentProgress[userId] = {
     ...progress,
@@ -1510,6 +1572,7 @@ export function selectStudentProject(userId: string, projectNumber: number) {
     sprintNumber: 1,
     sprintStartDate: new Date().toISOString().slice(0, 10),
     demoDayOffset: 0,
+    preferredLanguage: effectiveLang,
     paceMode:
       safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode,
     rolesExperienced: covered,
@@ -1517,6 +1580,9 @@ export function selectStudentProject(userId: string, projectNumber: number) {
     tasksByRole: { [progress.roleId]: nextProjTasks },
   };
   user.projectSelected = true;
+  if (effectiveLang) {
+    user.preferredLanguage = effectiveLang;
+  }
   persistSingleUser(user);
   persistSingleStudentProgress(userId);
   persistStateIfLocal(state);
@@ -3070,7 +3136,8 @@ export function selectStudentRoleAndJoinRoom(
       progress.projectNumber,
       progress.sprintNumber,
       roleId,
-      resolvedPace
+      resolvedPace,
+      progress.preferredLanguage
     );
     state.studentProgress[userId] = {
       ...progress,

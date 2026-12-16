@@ -112,7 +112,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(proHtml).toContain("All Features Unlocked");
   });
 
-  it("keeps Playground locked by default on Free Starter (Console only), pins Need Help cleanly to sidebar bottom, and renders zero duplicate ScreenLoaderCard overlays inside subpages", () => {
+  it("keeps Playground locked by default on Free Starter (Console only), pins Plan & Billing cleanly to sidebar bottom without duplicate Need Help, and renders zero duplicate ScreenLoaderCard overlays inside subpages", () => {
     const root = path.resolve(__dirname, "../..");
     const playgroundSrc = fs.readFileSync(
       path.join(root, "src/app/playground/page.tsx"),
@@ -128,6 +128,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       "utf8"
     );
     expect(appShellSrc).toContain("justify-between");
+    expect(appShellSrc).not.toContain("Need Help?");
+    expect(appShellSrc).toContain("Plan &amp; Billing");
 
     const toolsSrc = fs.readFileSync(path.join(root, "src/app/tools/page.tsx"), "utf8");
     const workspaceSrc = fs.readFileSync(path.join(root, "src/app/workspace/page.tsx"), "utf8");

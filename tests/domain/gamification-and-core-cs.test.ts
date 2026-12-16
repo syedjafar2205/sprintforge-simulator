@@ -73,7 +73,7 @@ describe("Zero-Cost Gamification (Streak, XP & Share Cards) & Core CS Track", ()
     expect(cText).toContain("5/360 Challenges");
   });
 
-  it("loads the 16-lesson Visual Core CS track (OS, DBMS, CN, OOPs) and resolves deep links", async () => {
+  it("loads the 17-lesson Visual Core CS track (Basics + OS, DBMS, CN, OOPs) and resolves deep links", async () => {
     const route = resolveLegacyTrackAndModule("dbms", "2");
     expect(route.trackId).toBe("core_cs");
     expect(route.moduleIdx).toBe(1);
@@ -81,6 +81,6 @@ describe("Zero-Cost Gamification (Streak, XP & Share Cards) & Core CS Track", ()
     const track = await loadVisualTrack("core_cs");
     expect(track.modules).toHaveLength(4);
     const total = track.modules.reduce((acc, m) => acc + m.lessons.length, 0);
-    expect(total).toBe(16);
+    expect(total).toBe(17);
   });
 });

@@ -454,6 +454,38 @@ const GIT_TRACK: VisualTrack<AppliedVisualLesson> = {
       moduleNumber: 1,
       title: "Git Basics, Staging & Undo Safety",
       lessons: [
+        makeLesson("git", "git-00-what-is-version-control", 1, "What Is Version Control & Why Do Teams Use Git?", "bash", [
+          {
+            title: "1. Version Control Saves Time-Travel Checkpoints Instead of `final_v2_real.zip`",
+            explanation:
+              "Without version control, copying folders like `project_v1`, `project_final2` overwrites teammate work and hides what broke. Git is a lightweight time-machine that records every saved snapshot (Commit) with who changed what and why.",
+            notice: "Every commit works like a save point in a game—you can jump back or compare any two versions instantly.",
+            code: `# Stop copying folders! Start a tracked Git repository once:\ngit init\ngit status`,
+            packet: "Git Tracks Every File Change Cleanly ✓",
+            telemetry: [tm("Save Points", "Named Commits"), tm("History", "Full Undo ✓"), tm("Folder Copies", "Zero Needed")],
+            stages: [st("old", "Messy Zips", "final_v2_FIX.zip", "error"), st("git", "Git Repo", "Clean snapshots", "active", "HISTORY"), st("safe", "Safe Undo", "Jump back anytime ✓", "done")],
+          },
+          {
+            tag: "FLOW",
+            title: "2. Local Repo (Your Laptop) vs Remote Host (GitHub Team Hub)",
+            explanation:
+              "Git runs right on your laptop so you can inspect diffs and commit offline. A remote server like GitHub holds the team's shared copy so you `git push` your branch for review and `git pull` teammates' updates.",
+            code: `# Work safely on your own branch, then share with team:\ngit switch -c feat/cart-badge\ngit push -u origin feat/cart-badge`,
+            packet: "Local Laptop Commits Sync Cleanly to Shared Team Repo ✓",
+            telemetry: [tm("Local Git", "Works Offline"), tm("Remote Hub", "Team Backup"), tm("Branches", "Zero Collisions")],
+            stages: [st("loc", "Your Laptop", "Edit & commit safely", "done"), st("psh", "git push", "Uploads your branch", "active", "SYNC"), st("team", "Shared Hub", "Teammates review PR ✓", "done")],
+          },
+          {
+            tag: "WATCH OUT",
+            title: "3. Watch Out: Never Edit Live `main` Without a Branch & Pull First!",
+            explanation:
+              "Coding directly on `main` risks colliding with 5 teammates' edits at once. Always `git pull` latest `main`, create a short branch, and merge via Pull Request so nobody's work gets wiped.",
+            code: `git switch main && git pull\ngit switch -c fix/checkout-typo`,
+            packet: "Fresh Branch Off Latest main Prevents Overwrites ✓",
+            telemetry: [tm("Direct main Edit", "Avoid!"), tm("Branch Workflow", "Safe ✓"), tm("Conflicts", "Minimal")],
+            stages: [st("pll", "git pull main", "Gets latest code", "done"), st("br", "New Branch", "Isolated workspace", "active"), st("pr", "Pull Request", "Safe team merge ✓", "done")],
+          },
+        ]),
         makeLesson("git", "git-01-add-commit", 1, "Stage (git add) & Clean Commits", "bash", [
           {
             title: "1. Working Tree -> Staging Area -> Saved Commit Snapshot",
@@ -818,6 +850,38 @@ const QA_SECURITY_TRACK: VisualTrack<AppliedVisualLesson> = {
       moduleNumber: 1,
       title: "Manual QA, Edge Cases & Bug Reports",
       lessons: [
+        makeLesson("qa_security", "qa-00-what-is-software-testing", 1, "What Is Software Testing, SDLC QA & Finding Bugs Early?", "javascript", [
+          {
+            title: "1. Software Testing Checks That Features Actually Work Before Users Hit Bugs",
+            explanation:
+              "Developers write code to solve a goal, while Quality Assurance (QA) tries realistic and messy user inputs to prove it behaves safely. Testing verifies both functional correctness (does ShopFast add tax?) and security/safety (can someone enter `-5` qty?).",
+            notice: "Finding a bug during coding takes 5 minutes to fix; finding it after launch costs 10x–50x more time and user trust!",
+            code: `function calcTotal(price, qty) {\n  if (qty <= 0) throw new Error("Invalid quantity");\n  return price * qty;\n}`,
+            packet: "QA Verifies Valid Totals AND Blocks Negative Traps ✓",
+            telemetry: [tm("Early Fix Cost", "5 Mins ✓"), tm("Prod Crash Cost", "Hours + Trust"), tm("Goal", "Zero Surprises")],
+            stages: [st("req", "Requirement", "Qty must be > 0", "done"), st("tst", "QA Check", "Tests 2 AND -1", "active", "VERIFY"), st("ship", "Safe Release", "Users protected ✓", "done")],
+          },
+          {
+            tag: "FLOW",
+            title: "2. The Testing Pyramid: Fast Unit Tests + API Checks + End-to-End Clicks",
+            explanation:
+              "Teams run hundreds of fast Unit tests (checking single functions in milliseconds), dozens of API/Integration tests (checking server + database routes), and a few End-to-End browser tests (simulating a real user checkout).",
+            code: `// 1. Unit Test (1ms): expect(calcTotal(100, 2)).toBe(200)\n// 2. API Test (40ms): POST /orders {qty: 2} -> 201 Created\n// 3. E2E Browser (2s): Click Buy -> See Receipt`,
+            packet: "Layered Testing Catches Bugs Fast at Every Level ✓",
+            telemetry: [tm("Unit Tests", "Fast (ms)"), tm("API Tests", "Real Routes"), tm("E2E Browser", "Full Flow ✓")],
+            stages: [st("u", "Unit (Many)", "Pure logic in ms", "done"), st("a", "API (Medium)", "Routes + DB checks", "active"), st("e", "E2E (Key Flows)", "Real browser click ✓", "done")],
+          },
+          {
+            tag: "WATCH OUT",
+            title: "3. Watch Out: 'It Compiled Without Errors' Does NOT Mean It Is Bug-Free!",
+            explanation:
+              "Code with zero syntax errors can still multiply by the wrong tax rate, freeze on empty lists, or expose another user's private order. Always run tests against real requirements and edge cases before clicking Done.",
+            code: `// Compiles cleanly, YET buggy if discount > price!\nconst finalPrice = Math.max(0, price - discount); // Clamped >= 0 ✓`,
+            packet: "Requirement + Edge Checks Catch Silent Logic Bugs ✓",
+            telemetry: [tm("Syntax Check", "Not Enough"), tm("Logic Check", "Required ✓"), tm("Negative Total", "Blocked")],
+            stages: [st("cmp", "Compiles", "No red squiggles", "done"), st("bug", "Silent Logic Bug", "Price = -50?!", "error"), st("grd", "Assert >= 0", "Caught by test ✓", "done")],
+          },
+        ]),
         makeLesson("qa_security", "qa-01-happy-vs-edge-matrix", 1, "Happy Path vs Edge-Case Matrix", "javascript", [
           {
             title: "1. Every Feature Needs Both Happy Tests AND Mistake/Edge Tests",

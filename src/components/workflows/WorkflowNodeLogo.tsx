@@ -2,6 +2,7 @@
 
 import React from "react";
 import {
+  BookOpen,
   Bot,
   Braces,
   ClipboardList,
@@ -14,6 +15,7 @@ import {
   Plug,
   Repeat,
   Send,
+  ShieldCheck,
   Sparkles,
   Workflow,
   Wrench,
@@ -54,6 +56,8 @@ export type WorkflowBrandIconId =
   | "subworkflow"
   | "output"
   | "tool"
+  | "knowledge"
+  | "approval"
   | "sticky";
 
 export const WORKFLOW_ICON_CHOICES: Array<{ id: WorkflowBrandIconId; label: string }> = [
@@ -94,6 +98,7 @@ const DEFAULT_BY_KIND: Record<WorkflowNodeKind, ResolvedNodeIdentity> = {
   sub_memory: { iconId: "postgres", stripClass: "bg-[#336791]", badgeBgClass: "bg-[#336791] text-white" },
   sub_tool: { iconId: "tool", stripClass: "bg-teal-600", badgeBgClass: "bg-teal-600 text-white" },
   sub_mcp: { iconId: "mcp", stripClass: "bg-fuchsia-600", badgeBgClass: "bg-fuchsia-600 text-white" },
+  sub_knowledge: { iconId: "knowledge", stripClass: "bg-emerald-600", badgeBgClass: "bg-emerald-600 text-white" },
   logic_if: { iconId: "logic_if", stripClass: "bg-amber-500", badgeBgClass: "bg-amber-500 text-white" },
   logic_switch: { iconId: "logic_switch", stripClass: "bg-amber-600", badgeBgClass: "bg-amber-600 text-white" },
   logic_code: { iconId: "javascript", stripClass: "bg-amber-400", badgeBgClass: "bg-[#F7DF1E] text-[#111827]" },
@@ -101,6 +106,7 @@ const DEFAULT_BY_KIND: Record<WorkflowNodeKind, ResolvedNodeIdentity> = {
   logic_merge: { iconId: "logic_merge", stripClass: "bg-amber-700", badgeBgClass: "bg-amber-700 text-white" },
   logic_delay: { iconId: "logic_delay", stripClass: "bg-slate-600", badgeBgClass: "bg-slate-600 text-white" },
   logic_transform: { iconId: "logic_transform", stripClass: "bg-violet-500", badgeBgClass: "bg-violet-500 text-white" },
+  logic_approval: { iconId: "approval", stripClass: "bg-amber-600", badgeBgClass: "bg-amber-600 text-white" },
   action_http: { iconId: "http", stripClass: "bg-emerald-600", badgeBgClass: "bg-emerald-600 text-white" },
   action_connector: { iconId: "http", stripClass: "bg-emerald-700", badgeBgClass: "bg-emerald-700 text-white" },
   action_email: { iconId: "email", stripClass: "bg-[#EA4335]", badgeBgClass: "bg-[#EA4335] text-white" },
@@ -335,6 +341,10 @@ function renderBrandSvg(iconId: WorkflowBrandIconId, className = "h-4 w-4") {
       return <Send className={className} />;
     case "tool":
       return <Wrench className={className} />;
+    case "knowledge":
+      return <BookOpen className={className} />;
+    case "approval":
+      return <ShieldCheck className={className} />;
     case "http":
       return <Globe className={className} />;
     case "sticky":

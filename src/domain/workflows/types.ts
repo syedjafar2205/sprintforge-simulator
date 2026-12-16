@@ -17,6 +17,7 @@ export type WorkflowNodeKind =
   | "sub_memory"
   | "sub_tool"
   | "sub_mcp"
+  | "sub_knowledge"
   | "logic_if"
   | "logic_switch"
   | "logic_delay"
@@ -24,6 +25,7 @@ export type WorkflowNodeKind =
   | "logic_code"
   | "logic_loop"
   | "logic_merge"
+  | "logic_approval"
   | "action_http"
   | "action_connector"
   | "action_email"
@@ -41,8 +43,21 @@ export type WorkflowProviderId =
   | "oauth2_token";
 
 export type WorkflowStatus = "draft" | "published";
-export type WorkflowRunStatus = "queued" | "running" | "success" | "error" | "cancelled";
-export type WorkflowStepStatus = "idle" | "running" | "success" | "error" | "skipped";
+export type WorkflowRunStatus =
+  | "queued"
+  | "running"
+  | "awaiting_approval"
+  | "rejected"
+  | "success"
+  | "error"
+  | "cancelled";
+export type WorkflowStepStatus =
+  | "idle"
+  | "running"
+  | "awaiting_approval"
+  | "success"
+  | "error"
+  | "skipped";
 
 export interface WorkflowNodeRuntimeSettings {
   alwaysOutputData?: boolean;
@@ -93,6 +108,10 @@ export interface WorkflowNodeConfig {
   toolSubKind?: "http_request" | "roleloop_action";
   mcpServerUrl?: string;
   mcpCredentialId?: string;
+  knowledgeText?: string;
+  knowledgeDocs?: Array<{ name: string; content: string; size?: number }>;
+  knowledgeTopK?: number;
+  knowledgeQueryExpr?: string;
 
   // Logic configs
   conditionLeft?: string;
@@ -106,6 +125,8 @@ export interface WorkflowNodeConfig {
   loopItemsExpr?: string;
   loopMaxItems?: number;
   mergeMode?: "combine" | "append";
+  approvalTitle?: string;
+  approvalMessage?: string;
 
   // Action configs
   httpMethod?: "GET" | "POST" | "PUT" | "DELETE";
@@ -212,6 +233,21 @@ export interface WorkflowStepLogRecord {
   createdAt: string;
 }
 
+export interface WorkflowApprovalCheckpoint {
+  pendingNodeId: string;
+  pendingNodeLabel: string;
+  approvalTitle?: string;
+  approvalMessage?: string;
+  prevOutput: unknown;
+  context: Record<string, unknown>;
+  remainingQueue: Array<{ nodeId: string; prevOutput: unknown }>;
+  visitedNodeIds: string[];
+  collectedMergeInputs?: Record<string, unknown[]>;
+  decisionNote?: string;
+  decidedAt?: string;
+  decidedBy?: string;
+}
+
 export interface WorkflowRunRecord {
   id: string;
   workflowId: string;
@@ -226,6 +262,7 @@ export interface WorkflowRunRecord {
   startedAt: string;
   finishedAt?: string;
   errorMessage?: string;
+  approvalCheckpoint?: WorkflowApprovalCheckpoint;
 }
 
 export interface WorkflowCredentialMeta {
@@ -253,6 +290,8 @@ export interface WorkflowWebhookRecord {
   isActive: boolean;
   hasHmacSecret: boolean;
   createdAt: string;
+  lastCapturedPayload?: unknown;
+  lastCapturedAt?: string;
 }
 
 export interface WorkflowWebhookStored extends WorkflowWebhookRecord {

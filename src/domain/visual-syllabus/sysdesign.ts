@@ -63,6 +63,114 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
       lessons: [
         {
           kind: "sysdesign",
+          id: "sd-00-what-is-system-design",
+          moduleNumber: 1,
+          title: "What Is System Design? Single Server vs Scaling to Millions",
+          duration: "5 min",
+          difficulty: "Beginner",
+          goals: [
+            "Understand why apps start on 1 simple server + 1 database before scaling out",
+            "See the exact moment a single machine saturates CPU, RAM, or disk during a traffic spike",
+            "Learn how Load Balancers, Caching, and Replicas grow capacity step-by-step",
+          ],
+          packetLegend: [
+            { kind: "request", label: "User Request" },
+            { kind: "response", label: "Fast Response" },
+            { kind: "heavy", label: "Overloaded Server" },
+          ],
+          steps: [
+            step({
+              tag: "SETUP",
+              title: "1. Day 1 Architecture: One Web Server + One Database",
+              explanation:
+                "Every startup like ShopFast begins simple: users connect over the internet to ONE application server talking to ONE database. At 100 users a day, this is cheap, fast, and easy to debug.",
+              calloutTitle: "Good to know",
+              callout:
+                "Never start with 20 complex microservices on Day 1—one clean server handles thousands of early users easily.",
+              whatChanged: [
+                "+ Browser sends GET /products to single ShopFast server",
+                "+ Server reads PostgreSQL and replies in 35ms",
+              ],
+              telemetry: [
+                t("Users", "100 / min", "ok"),
+                t("Server CPU", "12%", "ok"),
+                t("Latency", "35 ms", "ok"),
+                t("Servers", "1 Box", "ok"),
+              ],
+              nodes: [
+                n("users", 14, 50, "100 Users", "Laptop & Phone", "active", "Normal"),
+                n("srv", 50, 50, "App Server", "1 Machine", "active", "CPU 12%"),
+                n("db", 86, 50, "Database", "Primary DB", "idle", "20% Load"),
+              ],
+              packets: [
+                p("users", "srv", "request", "GET /products"),
+                p("srv", "db", "request", "Fetch Items"),
+                p("srv", "users", "response", "35ms JSON"),
+              ],
+            }),
+            step({
+              tag: "PROBLEM",
+              title: "2. Traffic Spikes to 50,000 Users -> Single Server Overheats!",
+              explanation:
+                "During a FoodDash dinner rush or ShopFast flash sale, 50,000 people click at once. One server hits 100% CPU, queues pile up, and if that one machine crashes, the entire site goes dark (Single Point of Failure).",
+              calloutTitle: "Watch out",
+              callout:
+                "Buying a bigger machine (Vertical Scaling) eventually hits hardware price ceilings and still leaves zero backup if it crashes.",
+              whatChanged: [
+                "~ Traffic jumps 500x -> single server CPU spikes to 99%",
+                "! Requests time out after 4,200ms in waiting queue",
+              ],
+              telemetry: [
+                t("Users", "50,000 / min", "bad"),
+                t("Server CPU", "99% Saturated", "bad"),
+                t("Latency", "4,200 ms", "bad"),
+                t("Backup", "0 (SPOF)", "bad"),
+              ],
+              nodes: [
+                n("users", 14, 50, "50k Users", "Flash Sale Rush", "hot", "Spike!"),
+                n("srv", 50, 50, "App Server", "Queue Overflow", "hot", "CPU 99%"),
+                n("db", 86, 50, "Database", "Too Many Conns", "hot", "94% Load"),
+              ],
+              packets: [
+                p("users", "srv", "heavy", "50k Requests/min"),
+                p("srv", "db", "heavy", "Slow Queries"),
+              ],
+            }),
+            step({
+              tag: "SCALE",
+              title: "3. System Design Fix: Load Balancer + Multiple Servers + Cache",
+              explanation:
+                "System Design is choosing the right building blocks as load grows: add a Load Balancer to spread traffic across 3+ servers, plus a fast Cache (Redis) for hot reads so the database stays calm.",
+              calloutTitle: "Key idea",
+              callout:
+                "Scale only the real bottleneck: add stateless App Servers for CPU, a Cache for repeated reads, and DB Replicas when reads overwhelm storage.",
+              whatChanged: [
+                "+ Added Load Balancer routing across 3 App Servers",
+                "+ Added Redis Cache serving 85% of product reads in 2ms",
+              ],
+              telemetry: [
+                t("Users", "50,000 / min", "ok"),
+                t("Server CPU", "34% Each", "ok"),
+                t("Latency", "22 ms", "ok"),
+                t("Uptime", "No SPOF ✓", "ok"),
+              ],
+              nodes: [
+                n("users", 10, 50, "50k Users", "Flash Sale", "active", "Smooth"),
+                n("lb", 36, 50, "Load Balancer", "Splits Traffic", "added", "Healthy"),
+                n("srv", 64, 24, "3x App Servers", "Horizontal Scale", "active", "CPU 34%"),
+                n("cache", 64, 78, "Redis Cache", "Hot Reads 2ms", "cached", "85% Hit"),
+                n("db", 90, 50, "Primary DB", "Writes + Misses", "idle", "30% Load"),
+              ],
+              packets: [
+                p("users", "lb", "request", "HTTPS Traffic"),
+                p("lb", "srv", "request", "Even Split"),
+                p("srv", "cache", "response", "2ms Cache Hit"),
+              ],
+            }),
+          ],
+        },
+        {
+          kind: "sysdesign",
           id: "sd-01-how-request-travels",
           moduleNumber: 1,
           title: "How a Request Travels",

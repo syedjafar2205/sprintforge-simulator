@@ -1029,7 +1029,7 @@ export function VisualStudioShell({
                 <p className="font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink-3)]">
                   Course Syllabus Preview ({activeTrack.modules.length} Modules · {activeMeta.lessonCount} Lessons — Locked on Free)
                 </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pr-1 pb-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   {activeTrack.modules.map((mod) => (
                     <a
                       key={mod.moduleNumber}

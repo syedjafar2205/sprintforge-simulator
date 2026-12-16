@@ -28,6 +28,12 @@ import {
   runHiddenUnitTestsAsync,
   type TestCaseResult,
 } from "../../domain/code-runner";
+import {
+  PREFERRED_LANGUAGE_OPTIONS,
+  PROJECT_LANGUAGE_META,
+  PROJECT_LANGUAGE_OPTIONS,
+  matchesProjectLanguage,
+} from "../../domain/progression";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import {
   computeProcessStages,
@@ -42,7 +48,9 @@ import { ShippedProjectCardModal } from "../../components/portfolio/ShippedProje
 import type {
   CareerTrackId,
   DailyTask,
+  PreferredProjectLanguage,
   ProcessAuditEntry,
+  ProjectLanguageId,
   ProjectRepoFile,
   ProjectRepoSnapshot,
   QualityGateReport,
@@ -64,6 +72,8 @@ interface RoadmapItem {
   coreLearning?: string;
   keyDeliverable?: string;
   techStack?: string[];
+  languages?: PreferredProjectLanguage[];
+  primaryLanguage?: PreferredProjectLanguage;
   assignedRoleName: string;
   status: "completed" | "active" | "locked";
 }
@@ -83,6 +93,8 @@ interface DailyWorkspacePayload {
     realWorldScenario?: string;
     keyDeliverable?: string;
     techStack?: string[];
+    languages?: PreferredProjectLanguage[];
+    primaryLanguage?: PreferredProjectLanguage;
   };
   roleDef: RoleDefinition;
   dailyState: {
@@ -219,22 +231,84 @@ function StrictRoleDailyWorkspaceContent() {
     "all" | "AI Live" | "AI & 2026" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
   const [projectSearch, setProjectSearch] = useState("");
-  const [projectLang, setProjectLang] = useState<"java" | "python" | "typescript">(() => {
+  const [languageFilter, setLanguageFilter] = useState<ProjectLanguageId>("all");
+  const [activeLanguage, setActiveLanguage] = useState<PreferredProjectLanguage>(() => {
     if (typeof window === "undefined") return "python";
     try {
       const saved = localStorage.getItem("roleloop_project_lang");
-      if (saved === "java" || saved === "python" || saved === "typescript") return saved;
+      if (saved === "typescript") return "javascript";
+      if (
+        saved === "python" ||
+        saved === "java" ||
+        saved === "javascript" ||
+        saved === "sql" ||
+        saved === "cloud_devops"
+      ) {
+        return saved;
+      }
     } catch {
       // ignore storage errors
     }
     return "python";
   });
-  function handlePickProjectLang(next: "java" | "python" | "typescript") {
-    setProjectLang(next);
+
+  const applyWorkspaceLanguageSync = useCallback(
+    (ws: DailyWorkspacePayload) => {
+      const serverLang = ws.progress?.preferredLanguage;
+      if (serverLang) {
+        setActiveLanguage(serverLang);
+        try {
+          localStorage.setItem("roleloop_project_lang", serverLang);
+        } catch {
+          // ignore storage errors
+        }
+      }
+    },
+    []
+  );
+
+  async function handleSetPreferredLanguage(next: PreferredProjectLanguage) {
+    setActiveLanguage(next);
     try {
       localStorage.setItem("roleloop_project_lang", next);
     } catch {
       // ignore storage errors
+    }
+    try {
+      const res = await fetch("/api/daily", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          action: "set_language",
+          preferredLanguage: next,
+        }),
+      });
+      if (!res.ok) return;
+      const body = (await res.json()) as { workspace?: DailyWorkspacePayload };
+      if (body.workspace) {
+        writeCachedWorkspacePayload(body.workspace);
+        setData(body.workspace);
+        const currentCalDay = selectedTask?.calendarDay;
+        const refreshedTask =
+          (currentCalDay
+            ? body.workspace.progress.tasks.find((t) => t.calendarDay === currentCalDay) ??
+              body.workspace.dailyState.missedTasks.find((t) => t.calendarDay === currentCalDay) ??
+              (body.workspace.dailyState.todayTask?.calendarDay === currentCalDay
+                ? body.workspace.dailyState.todayTask
+                : null)
+            : null) ?? pickActionableTask(body.workspace);
+        selectTaskAndDefaultSubItem(refreshedTask);
+      }
+    } catch {
+      // keep optimistic UI language if offline
+    }
+  }
+
+  function handleCatalogLanguageFilterChange(next: ProjectLanguageId) {
+    setLanguageFilter(next);
+    if (next !== "all") {
+      void handleSetPreferredLanguage(next);
     }
   }
   const [showAllProjects, setShowAllProjects] = useState(false);
@@ -339,6 +413,7 @@ function StrictRoleDailyWorkspaceContent() {
       }
       writeCachedWorkspacePayload(json);
       setData(json);
+      applyWorkspaceLanguageSync(json);
       syncRepoFromWorkspace(json);
       selectTaskAndDefaultSubItem(pickActionableTask(json));
     } catch {
@@ -346,7 +421,7 @@ function StrictRoleDailyWorkspaceContent() {
     } finally {
       window.clearTimeout(timer);
     }
-  }, [router, selectTaskAndDefaultSubItem, syncRepoFromWorkspace]);
+  }, [applyWorkspaceLanguageSync, router, selectTaskAndDefaultSubItem, syncRepoFromWorkspace]);
 
   useEffect(() => {
     const cached = readCachedWorkspacePayload();
@@ -423,6 +498,7 @@ function StrictRoleDailyWorkspaceContent() {
     progress.completedProjectsCount === 0 &&
     dailyState.completedTasks.length === 0;
   const projectQuery = projectSearch.trim().toLowerCase();
+  const effectiveLangFilter: ProjectLanguageId = languageFilter;
   const filteredRoadmap = roadmap.filter((r) => {
     if (tierFilter === "AI Live") {
       if (r.difficulty !== "AI Live" && !isAiLiveLabProject(r.projectNumber)) return false;
@@ -431,6 +507,12 @@ function StrictRoleDailyWorkspaceContent() {
     } else if (tierFilter !== "all" && r.difficulty !== tierFilter) {
       return false;
     }
+    if (effectiveLangFilter !== "all") {
+      const projLangs = r.languages ?? [];
+      if (!matchesProjectLanguage(projLangs, effectiveLangFilter)) {
+        return false;
+      }
+    }
     if (!projectQuery) return true;
     return (
       r.name.toLowerCase().includes(projectQuery) ||
@@ -438,12 +520,17 @@ function StrictRoleDailyWorkspaceContent() {
       r.featureScope.toLowerCase().includes(projectQuery) ||
       (r.coreLearning ?? "").toLowerCase().includes(projectQuery) ||
       (r.techStack ?? []).some((t) => t.toLowerCase().includes(projectQuery)) ||
+      (r.languages ?? []).some((l) =>
+        PROJECT_LANGUAGE_META[l].label.toLowerCase().includes(projectQuery)
+      ) ||
       `#${r.projectNumber}`.includes(projectQuery) ||
       String(r.projectNumber) === projectQuery
     );
   });
   const visibleRoadmapProjects =
-    projectQuery || showAllProjects ? filteredRoadmap : filteredRoadmap.slice(0, 12);
+    projectQuery || showAllProjects || effectiveLangFilter !== "all"
+      ? filteredRoadmap
+      : filteredRoadmap.slice(0, 12);
   const primarySubItem = selectedTask?.subItems[0] ?? null;
 
   const showCodeOrSqlEditor = isCodingRoleId(progress.roleId);
@@ -790,6 +877,7 @@ function StrictRoleDailyWorkspaceContent() {
         }
         writeCachedWorkspacePayload(body.workspace);
         setData(body.workspace);
+        applyWorkspaceLanguageSync(body.workspace);
         syncRepoFromWorkspace(body.workspace);
         selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
         setBannerMsg(`Starting role set to ${ROLE_CATALOG[roleId].name}! Let's solve Day 1.`);
@@ -811,6 +899,10 @@ function StrictRoleDailyWorkspaceContent() {
     setEvalResult(null);
     setBannerMsg(null);
     try {
+      const selectedBuildLang =
+        languageFilter !== "all"
+          ? languageFilter
+          : data?.progress.preferredLanguage ?? activeLanguage;
       const res = await fetch("/api/daily", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -818,6 +910,7 @@ function StrictRoleDailyWorkspaceContent() {
         body: JSON.stringify({
           action: "select_project",
           projectNumber,
+          preferredLanguage: selectedBuildLang,
         }),
       });
       const body = (await res.json()) as {
@@ -835,6 +928,7 @@ function StrictRoleDailyWorkspaceContent() {
         }
         writeCachedWorkspacePayload(body.workspace);
         setData(body.workspace);
+        applyWorkspaceLanguageSync(body.workspace);
         syncRepoFromWorkspace(body.workspace);
         setNotes("");
         selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
@@ -895,28 +989,26 @@ function StrictRoleDailyWorkspaceContent() {
               <div
                 role="group"
                 aria-label="Workspace build language"
-                className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold shrink-0"
+                className="inline-flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold shrink-0"
               >
-                {(
-                  [
-                    { id: "java", label: "Java" },
-                    { id: "python", label: "Python" },
-                    { id: "typescript", label: "TypeScript" },
-                  ] as const
-                ).map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    onClick={() => handlePickProjectLang(l.id)}
-                    className={`h-6 px-2 rounded-md cursor-pointer transition-colors ${
-                      projectLang === l.id
-                        ? "bg-[var(--accent)] text-white shadow-xs"
-                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    {l.label}
-                  </button>
-                ))}
+                {PREFERRED_LANGUAGE_OPTIONS.map((l) => {
+                  const isLangActive =
+                    (progress.preferredLanguage ?? activeLanguage) === l.id;
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => void handleSetPreferredLanguage(l.id)}
+                      className={`h-6 px-2 rounded-md cursor-pointer transition-colors ${
+                        isLangActive
+                          ? "bg-[var(--accent)] text-white shadow-xs"
+                          : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {l.shortLabel}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -950,33 +1042,23 @@ function StrictRoleDailyWorkspaceContent() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-                  {/* Build Language Selector (Java | Python | TypeScript) */}
-                  <div
-                    role="group"
-                    aria-label="Choose project build language"
-                    className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold shrink-0"
+                  {/* Programming Language Selector */}
+                  <select
+                    aria-label="Filter projects by programming language"
+                    value={languageFilter}
+                    onChange={(e) =>
+                      handleCatalogLanguageFilterChange(
+                        e.target.value as ProjectLanguageId
+                      )
+                    }
+                    className="h-8 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
                   >
-                    {(
-                      [
-                        { id: "java", label: "Java" },
-                        { id: "python", label: "Python" },
-                        { id: "typescript", label: "TypeScript" },
-                      ] as const
-                    ).map((l) => (
-                      <button
-                        key={l.id}
-                        type="button"
-                        onClick={() => handlePickProjectLang(l.id)}
-                        className={`h-7 px-2.5 rounded-md cursor-pointer transition-colors ${
-                          projectLang === l.id
-                            ? "bg-[var(--accent)] text-white shadow-xs"
-                            : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                        }`}
-                      >
+                    {PROJECT_LANGUAGE_OPTIONS.map((l) => (
+                      <option key={l.id} value={l.id}>
                         {l.label}
-                      </button>
+                      </option>
                     ))}
-                  </div>
+                  </select>
 
                   <div className="relative flex-1 sm:w-56 min-w-[160px]">
                     <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1130,9 +1212,21 @@ function StrictRoleDailyWorkspaceContent() {
                             {item.featureScope}
                           </p>
 
-                          {(item.techStack?.length ?? 0) > 0 && (
+                          {((item.techStack?.length ?? 0) > 0 || (item.languages?.length ?? 0) > 0) && (
                             <div className="flex flex-wrap gap-1.5 pt-0.5">
-                              {item.techStack!.slice(0, 4).map((tech) => (
+                              {(() => {
+                                const badgeLang: PreferredProjectLanguage =
+                                  languageFilter !== "all" &&
+                                  (item.languages ?? []).includes(languageFilter)
+                                    ? languageFilter
+                                    : item.primaryLanguage ?? "javascript";
+                                return (
+                                  <span className="rounded-md border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-mono font-extrabold text-[var(--accent)]">
+                                    {PROJECT_LANGUAGE_META[badgeLang].shortLabel}
+                                  </span>
+                                );
+                              })()}
+                              {(item.techStack ?? []).slice(0, 3).map((tech) => (
                                 <span
                                   key={tech}
                                   className="rounded-md border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-mono font-bold text-[var(--ink-2)]"
@@ -1274,6 +1368,25 @@ function StrictRoleDailyWorkspaceContent() {
                 <p className="text-xs sm:text-sm text-[var(--ink-2)]">
                   {starterProj.coreLearning || starterProj.keyDeliverable || "Real-world commerce workflow with interactive code checks."}
                 </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-extrabold text-[var(--ink-2)] mr-1">
+                    Build Language:
+                  </span>
+                  {PREFERRED_LANGUAGE_OPTIONS.filter((l) => l.id !== "cloud_devops").map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => void handleSetPreferredLanguage(l.id)}
+                      className={`rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-extrabold cursor-pointer transition-colors ${
+                        activeLanguage === l.id
+                          ? "border-[var(--ink)] bg-[var(--accent)] text-white"
+                          : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
+                      }`}
+                    >
+                      {l.shortLabel}
+                    </button>
+                  ))}
+                </div>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Button
                     type="button"
@@ -1306,6 +1419,22 @@ function StrictRoleDailyWorkspaceContent() {
                     />
                   </div>
                   <select
+                    aria-label="Filter projects by programming language"
+                    value={languageFilter}
+                    onChange={(e) =>
+                      handleCatalogLanguageFilterChange(
+                        e.target.value as ProjectLanguageId
+                      )
+                    }
+                    className="h-9 sm:w-52 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
+                  >
+                    {PROJECT_LANGUAGE_OPTIONS.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
                     aria-label="Filter projects by tier"
                     value={tierFilter}
                     onChange={(e) =>
@@ -1332,7 +1461,7 @@ function StrictRoleDailyWorkspaceContent() {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[780px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   {visibleRoadmapProjects.map((item) => {
                     const lockedProj =
                       !effectivePlan.canAccessAllProjects && item.projectNumber > 1;
@@ -1365,6 +1494,28 @@ function StrictRoleDailyWorkspaceContent() {
                           <p className="text-xs text-[var(--ink-2)] line-clamp-2">
                             {item.coreLearning || item.keyDeliverable || "Real-world team scenario with interactive checks."}
                           </p>
+                          <div className="flex flex-wrap gap-1">
+                            {(() => {
+                              const badgeLang: PreferredProjectLanguage =
+                                languageFilter !== "all" &&
+                                (item.languages ?? []).includes(languageFilter)
+                                  ? languageFilter
+                                  : item.primaryLanguage ?? "javascript";
+                              return (
+                                <span className="rounded border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-mono font-extrabold text-[var(--accent)]">
+                                  {PROJECT_LANGUAGE_META[badgeLang].shortLabel}
+                                </span>
+                              );
+                            })()}
+                            {(item.techStack ?? []).slice(0, 2).map((t) => (
+                              <span
+                                key={t}
+                                className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--ink-2)]"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                         {lockedProj ? (
                           <Link
@@ -1496,6 +1647,29 @@ function StrictRoleDailyWorkspaceContent() {
                     {opt.label}
                   </button>
                 ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line-soft)]">
+                <span className="text-[11px] font-extrabold text-[var(--ink-2)] mr-1">
+                  Programming Language:
+                </span>
+                {PREFERRED_LANGUAGE_OPTIONS.map((l) => {
+                  const isLangActive =
+                    (progress.preferredLanguage ?? activeLanguage) === l.id;
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => void handleSetPreferredLanguage(l.id)}
+                      className={`rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-extrabold transition-colors cursor-pointer ${
+                        isLangActive
+                          ? "border-[var(--ink)] bg-[var(--accent)] text-white"
+                          : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
+                      }`}
+                    >
+                      {l.shortLabel}
+                    </button>
+                  );
+                })}
               </div>
             </Card>
 
@@ -1957,8 +2131,10 @@ function StrictRoleDailyWorkspaceContent() {
                                 {roleDef.name} — {selectedTask.title}
                               </p>
                             </div>
-                            <pre className="rounded-xl border border-emerald-500/30 bg-[#0B1120] p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto max-h-48 whitespace-pre-wrap leading-relaxed">
-                              {roleRef.expectedOutput}
+                            <pre className="rounded-xl border border-emerald-500/30 bg-[#0B1120] p-3 font-mono text-[11px] text-emerald-300 overflow-auto max-h-72 whitespace-pre-wrap leading-relaxed">
+                              {activeLanguage !== "javascript" && selectedTask.expectedResultExample
+                                ? selectedTask.expectedResultExample
+                                : roleRef.expectedOutput}
                             </pre>
                           </div>
                         )}
@@ -1985,13 +2161,18 @@ function StrictRoleDailyWorkspaceContent() {
                           <div className="space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <p className="text-[11px] font-semibold text-[var(--ink-2)] min-w-0 truncate">
-                                Exact reference for <strong className="text-[var(--ink)]">{roleRef.filePath}</strong>
+                                Exact reference ({PROJECT_LANGUAGE_META[progress.preferredLanguage ?? activeLanguage].shortLabel}) for{" "}
+                                <strong className="text-[var(--ink)]">{roleRef.filePath}</strong>
                               </p>
                               <button
                                 type="button"
                                 onClick={() => {
+                                  const refText =
+                                    activeLanguage !== "javascript" && selectedTask.expectedResultExample
+                                      ? selectedTask.expectedResultExample
+                                      : roleRef.referenceCode;
                                   if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                    void navigator.clipboard.writeText(roleRef.referenceCode);
+                                    void navigator.clipboard.writeText(refText);
                                     setRefCopied(true);
                                     window.setTimeout(() => setRefCopied(false), 1800);
                                   }
@@ -2011,8 +2192,10 @@ function StrictRoleDailyWorkspaceContent() {
                                 )}
                               </button>
                             </div>
-                            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-slate-100 overflow-x-auto max-h-56 leading-relaxed rl-code-scroll">
-                              {roleRef.referenceCode}
+                            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-slate-100 overflow-auto max-h-72 leading-relaxed rl-code-scroll">
+                              {activeLanguage !== "javascript" && selectedTask.expectedResultExample
+                                ? selectedTask.expectedResultExample
+                                : roleRef.referenceCode}
                             </pre>
                           </div>
                         )}

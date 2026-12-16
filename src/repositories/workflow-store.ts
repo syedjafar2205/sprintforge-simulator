@@ -512,8 +512,63 @@ export async function listWorkflowRunsForTenant(
     .slice(0, 20);
   return runs.map((run) => ({
     run,
-    steps: s.stepLogs.filter((st) => st.runId === run.id && st.tenantId === tenantId),
+    steps: s.stepLogs
+      .filter((st) => st.runId === run.id && st.tenantId === tenantId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
   }));
+}
+
+export async function getWorkflowRunForTenant(
+  tenantId: string,
+  workflowId: string,
+  runId: string
+): Promise<{ run: WorkflowRunRecord; steps: WorkflowStepLogRecord[] } | null> {
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const runRes = await pool.query<{ data: WorkflowRunRecord }>(
+      `SELECT data FROM sf_wf_runs WHERE id = $1 AND workflow_id = $2 AND tenant_id = $3 LIMIT 1`,
+      [runId, workflowId, tenantId]
+    );
+    if (runRes.rows.length === 0) return null;
+    const stepsRes = await pool.query<{ data: WorkflowStepLogRecord }>(
+      `SELECT data FROM sf_wf_step_logs WHERE run_id = $1 AND tenant_id = $2 ORDER BY created_at ASC`,
+      [runId, tenantId]
+    );
+    return {
+      run: runRes.rows[0].data,
+      steps: stepsRes.rows.map((r) => r.data),
+    };
+  }
+
+  const s = loadLocalStore();
+  const run = s.runs.find(
+    (r) => r.id === runId && r.workflowId === workflowId && r.tenantId === tenantId
+  );
+  if (!run) return null;
+  const steps = s.stepLogs
+    .filter((st) => st.runId === run.id && st.tenantId === tenantId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return { run, steps };
+}
+
+export async function getWorkflowVersionForTenant(
+  tenantId: string,
+  workflowId: string,
+  versionId: string
+): Promise<WorkflowVersionRecord | null> {
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{ data: WorkflowVersionRecord }>(
+      `SELECT data FROM sf_wf_versions WHERE id = $1 AND workflow_id = $2 AND tenant_id = $3 LIMIT 1`,
+      [versionId, workflowId, tenantId]
+    );
+    return res.rows[0]?.data ? sanitizeVersionNodes(res.rows[0].data) : null;
+  }
+  const s = loadLocalStore();
+  const ver = s.versions.find(
+    (v) => v.id === versionId && v.workflowId === workflowId && v.tenantId === tenantId
+  );
+  return ver ? sanitizeVersionNodes(ver) : null;
 }
 
 export async function listCredentialsForTenant(
@@ -697,6 +752,10 @@ export async function getOrCreateWebhookForWorkflow(
             isActive: d.isActive,
             hasHmacSecret: d.hasHmacSecret,
             createdAt: d.createdAt,
+            ...(d.lastCapturedPayload !== undefined
+              ? { lastCapturedPayload: d.lastCapturedPayload }
+              : {}),
+            ...(d.lastCapturedAt ? { lastCapturedAt: d.lastCapturedAt } : {}),
           },
         };
       }
@@ -714,6 +773,10 @@ export async function getOrCreateWebhookForWorkflow(
             isActive: found.isActive,
             hasHmacSecret: found.hasHmacSecret,
             createdAt: found.createdAt,
+            ...(found.lastCapturedPayload !== undefined
+              ? { lastCapturedPayload: found.lastCapturedPayload }
+              : {}),
+            ...(found.lastCapturedAt ? { lastCapturedAt: found.lastCapturedAt } : {}),
           },
         };
       }
@@ -796,6 +859,41 @@ export async function lookupWebhookByPathToken(
     ? decryptAtRest<string>(rec.encryptedHmacSecret)
     : undefined;
   return { stored: rec, hmacSecret };
+}
+
+export async function recordWebhookCaptureForWorkflow(
+  tenantId: string,
+  workflowId: string,
+  payload: unknown
+): Promise<void> {
+  const now = new Date().toISOString();
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{ data: WorkflowWebhookStored }>(
+      `SELECT data FROM sf_wf_webhooks WHERE workflow_id = $1 AND tenant_id = $2 LIMIT 1`,
+      [workflowId, tenantId]
+    );
+    const existing = res.rows[0]?.data;
+    if (!existing) return;
+    const updated: WorkflowWebhookStored = {
+      ...existing,
+      lastCapturedPayload: payload,
+      lastCapturedAt: now,
+    };
+    await pool.query(
+      `UPDATE sf_wf_webhooks SET data = $3::jsonb WHERE workflow_id = $1 AND tenant_id = $2`,
+      [workflowId, tenantId, JSON.stringify(updated)]
+    );
+    return;
+  }
+
+  const s = loadLocalStore();
+  s.webhooks = s.webhooks.map((wh) =>
+    wh.workflowId === workflowId && wh.tenantId === tenantId
+      ? { ...wh, lastCapturedPayload: payload, lastCapturedAt: now }
+      : wh
+  );
+  saveLocalStore(s);
 }
 
 export async function loadAgentMemoryTurns(

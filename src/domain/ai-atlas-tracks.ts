@@ -78,10 +78,357 @@ function makeTrackLesson(
 }
 
 // ============================================================================
-// CATEGORY 1: AI AGENTS, LLMs & MCP (5 Modules, 23 Lessons)
+// CATEGORY 1: AI AGENTS, LLMs & MCP (6 Modules, 26 Lessons)
 // ============================================================================
 
 const AGENTS_MCP_MODULES: VisualModule<AppliedVisualLesson>[] = [
+  {
+    moduleNumber: 0,
+    title: "Module 0 · AI & Agentic AI Foundations (Start From Zero)",
+    lessons: [
+      makeTrackLesson(
+        "agm-00-what-is-ai",
+        0,
+        "What Is AI? Rules vs Learning From Examples",
+        "llm",
+        "python",
+        `def rule_route(msg):
+    return "billing" if "refund" in msg.lower() else "general"
+
+# AI learns meaning from examples instead of exact keyword matching:
+examples = [
+    ("charged twice on FoodDash", "billing"),
+    ("rider cannot find gate", "delivery"),
+]
+print("Rule-based:", rule_route("charged twice on FoodDash"))
+print("AI understands meaning:", examples[0][1])`,
+        [
+          {
+            tag: "CONCEPT",
+            title: "1. Traditional Code Follows Fixed Rules; AI Learns Patterns From Examples",
+            explanation:
+              "Normal software only does what you explicitly type with `if/else` rules. Artificial Intelligence (AI) studies thousands of real examples first, so when a FoodDash customer writes 'charged twice', it knows that means billing—even without the word 'refund'.",
+            caption: "Fixed rules match exact words; AI learns meaning from past examples.",
+            keyIdea: "Use normal code for exact rules and AI when inputs are messy human language.",
+            whatChanged: [
+              "Compared rigid keyword check against learned pattern recognition",
+              "Routed messy customer message accurately without hardcoding every phrase",
+            ],
+            zones: [
+              { id: "in", label: "Customer Input", fromIdx: 0, toIdx: 0, tone: "sky" },
+              { id: "ai", label: "AI Pattern Brain", fromIdx: 1, toIdx: 2, tone: "indigo" },
+            ],
+            code: `# Normal code only knows words you hardcode:
+if "refund" in message:
+    queue = "billing"
+# AI learns from examples: "charged twice" -> "billing"`,
+            activeLines: [2, 4],
+            activePacketLabel: "Examples -> Pattern Brain",
+            telemetry: [
+              tm("Keyword Rule", "Misses phrasing", "warn"),
+              tm("AI Meaning", "94% Match", "ok"),
+              tm("Setup", "Example-driven", "ok"),
+            ],
+            stages: [
+              st("msg", "User Message", "charged twice on FoodDash", "done"),
+              st("ai", "AI Model", "Matches learned meaning", "active", "Pattern"),
+              st("q", "Billing Queue", "Correct team routed", "done"),
+            ],
+            stateInspect: [
+              kv("input", "charged twice on FoodDash"),
+              kv("predicted_team", "billing", true),
+            ],
+          },
+          {
+            tag: "FLOW",
+            title: "2. Three Everyday AI Types: Predictive ML, Generative LLMs & Agents",
+            explanation:
+              "Predictive AI forecasts a number or label (like FoodDash delivery time). Generative AI (LLMs) writes replies or summaries. Agentic AI goes one step further: it uses tools to check live data and finish multi-step tasks.",
+            caption: "Predict a score -> Generate text -> Act with tools to finish a goal.",
+            keyIdea: "ML predicts numbers/categories, LLMs generate text, and Agents take goal-driven actions.",
+            whatChanged: [
+              "Classified three real product tasks across ML, LLM, and Agent layers",
+              "Matched each task to the simplest AI capability needed",
+            ],
+            code: `eta_mins = ml_model.predict(distance_km=4.2)        # 1. Predict
+reply    = llm.write("Explain delay politely")      # 2. Generate
+ticket   = agent.run("Check ShopFast order #SF-12") # 3. Act with tools`,
+            activeLines: [1, 2, 3],
+            activePacketLabel: "ML -> LLM -> Agent",
+            telemetry: [
+              tm("Predict (ML)", "ETA: 22 mins", "ok"),
+              tm("Create (LLM)", "Draft Reply", "ok"),
+              tm("Act (Agent)", "Checks Order DB", "ok"),
+            ],
+            stages: [
+              st("ml", "Predictive ML", "Forecasts 22 min ETA", "done"),
+              st("llm", "Generative LLM", "Drafts polite update", "active", "Text"),
+              st("agt", "AI Agent", "Looks up live order", "done"),
+            ],
+            stateInspect: [
+              kv("ml_output", "22 mins"),
+              kv("agent_action", "lookup_order(#SF-12)", true),
+            ],
+          },
+          {
+            tag: "WATCH OUT",
+            title: "3. Watch Out: Never Ask AI to Do Exact Math or Basic Database Rules",
+            explanation:
+              "AI guesses probable patterns—it is NOT a calculator or ledger. Always keep prices, discounts, permissions, and inventory counts in normal deterministic code and SQL.",
+            caption: "Keep math and money rules in normal code; save AI for messy text.",
+            notice: "Use code for exact math (100% deterministic) and AI for language understanding.",
+            keyIdea: "Best real-world apps combine deterministic code for truth with AI for language.",
+            whatChanged: [
+              "Kept ShopFast cart total calculation inside exact code",
+              "Reserved AI strictly for summarizing customer reviews",
+            ],
+            code: `# Exact code for money (100% reliable):
+total_cents = unit_price_cents * qty
+# AI only for messy human text:
+summary = llm.summarize(customer_reviews)`,
+            activeLines: [2, 4],
+            activePacketLabel: "Code Math + AI Text",
+            telemetry: [
+              tm("Cart Math", "100% Exact", "ok"),
+              tm("Latency", "< 1 ms", "ok"),
+              tm("Hallucination", "0% on Math", "ok"),
+            ],
+            stages: [
+              st("math", "Normal Code", "Totals & Permissions", "done", "100% Exact"),
+              st("text", "AI Layer", "Summaries & Triage", "active", "Language"),
+              st("app", "Reliable App", "Fast + Trustworthy", "done"),
+            ],
+            stateInspect: [
+              kv("math_owner", "Deterministic Code", true),
+              kv("text_owner", "AI Model"),
+            ],
+          },
+        ]
+      ),
+      makeTrackLesson(
+        "agm-00b-what-is-llm-prompt",
+        0,
+        "What Is an LLM & Prompt? System vs User",
+        "llm",
+        "python",
+        `system_rule = "You are a StudentPortal tutor. Answer in 2 short sentences."
+user_question = "Why use an index in SQL?"
+prompt = f"[SYSTEM] {system_rule}\\n[USER] {user_question}"
+print(prompt)`,
+        [
+          {
+            tag: "CONCEPT",
+            title: "1. What Is an LLM? A Giant Text Engine Trained to Predict Helpful Replies",
+            explanation:
+              "A Large Language Model (LLM) is an AI trained on billions of documents, code files, and conversations. You send it a text instruction called a Prompt, and it predicts a coherent, helpful response word by word.",
+            caption: "Prompt (Your Request) -> LLM Brain -> Generated Answer.",
+            keyIdea: "An LLM turns a clear Prompt into structured text, summaries, or code.",
+            whatChanged: [
+              "Sent plain-English prompt to the LLM",
+              "Received concise explanation tailored to the request",
+            ],
+            code: `prompt = "Summarize these 3 ShopFast bug reports in 2 bullets."
+reply = llm.generate(prompt)
+print(reply)`,
+            activeLines: [1, 2],
+            activePacketLabel: "Prompt -> LLM -> Reply",
+            telemetry: [
+              tm("Input", "Plain Prompt", "ok"),
+              tm("Brain", "LLM Model", "ok"),
+              tm("Output", "2-Bullet Summary", "ok"),
+            ],
+            stages: [
+              st("prm", "Your Prompt", "Clear plain-English task", "done"),
+              st("llm", "LLM Engine", "Reads & predicts reply", "active", "Predicts"),
+              st("out", "Answer", "2 concise bullets", "done"),
+            ],
+            stateInspect: [
+              kv("input_type", "Text Prompt"),
+              kv("output_type", "Text Reply", true),
+            ],
+          },
+          {
+            tag: "FLOW",
+            title: "2. System Prompt Sets the Rules; User Prompt Supplies the Question",
+            explanation:
+              "Production apps split prompts into two parts: a System Prompt (written by engineers to set role, tone, and safety rules) and a User Prompt (what the student or customer just typed).",
+            caption: "System rules stay pinned at the top; user questions change every turn.",
+            keyIdea: "Always separate developer rules (System) from end-user input (User).",
+            whatChanged: [
+              "Pinned StudentPortal tutor rules inside the System message",
+              "Passed live student question cleanly inside the User message",
+            ],
+            code: `messages = [
+  {"role": "system", "content": "Be concise. If unsure, say I don't know."},
+  {"role": "user", "content": "Explain why HTTP 404 happens."},
+]`,
+            activeLines: [2, 3],
+            activePacketLabel: "System Rules + User Ask",
+            telemetry: [
+              tm("System Role", "Sets Guardrails", "ok"),
+              tm("User Role", "Current Question", "ok"),
+              tm("Tone Match", "Consistent", "ok"),
+            ],
+            stages: [
+              st("sys", "System Prompt", "Role + safety rules", "done", "Pinned"),
+              st("usr", "User Prompt", "Live student question", "active"),
+              st("ans", "Guided Reply", "Follows all rules", "done"),
+            ],
+            stateInspect: [
+              kv("system_rule", "Concise + refuse guesses", true),
+              kv("user_turn", "Explain HTTP 404"),
+            ],
+          },
+          {
+            tag: "WATCH OUT",
+            title: "3. Watch Out: Without Real Context, LLMs Guess Confidently (Hallucinate)",
+            explanation:
+              "An LLM does not magically know your private ShopFast order database or today's prices. If you ask about private data without pasting it into the prompt, it may invent plausible-sounding fake details!",
+            caption: "Attach real facts in the prompt and tell the model to say 'Not found' if missing.",
+            notice: "Always ground answers in real retrieved facts + give an explicit 'say unknown' escape hatch.",
+            keyIdea: "Prompts must supply private facts; never expect the model to memorize your company DB.",
+            whatChanged: [
+              "Added real order snippet into prompt context",
+              "Added explicit refusal instruction for missing data",
+            ],
+            code: `# Grounded prompt prevents guessing:
+context = "Order #SF-12: status=Shipped, eta=Tomorrow"
+prompt = f"Use ONLY context below. Say UNKNOWN if missing.\\n{context}"`,
+            activeLines: [2, 3],
+            activePacketLabel: "Grounded Context Gate",
+            telemetry: [
+              tm("Private Facts", "Injected", "ok"),
+              tm("Guess Risk", "Blocked", "ok"),
+              tm("Fallback", "Say UNKNOWN", "ok"),
+            ],
+            stages: [
+              st("ctx", "Real Context", "Order #SF-12 facts", "done"),
+              st("grd", "Grounding Rule", "Cite only real facts", "active", "Safe"),
+              st("rep", "Verified Reply", "Zero invented data", "done"),
+            ],
+            stateInspect: [
+              kv("grounded", "true", true),
+              kv("hallucination_risk", "Low"),
+            ],
+          },
+        ]
+      ),
+      makeTrackLesson(
+        "agm-00c-agent-vs-workflow",
+        0,
+        "What Is an AI Agent vs Workflow? Tools & Memory",
+        "llm",
+        "python",
+        `def lookup_order(order_id):
+    return {"id": order_id, "status": "Out for delivery"}
+
+goal = "Where is ShopFast order SF-104?"
+tool_result = lookup_order("SF-104")
+print(f"Agent checked tool -> {tool_result['id']} is {tool_result['status']}")`,
+        [
+          {
+            tag: "CONCEPT",
+            title: "1. A Workflow Follows Fixed Steps; an AI Agent Decides Its Own Next Step",
+            explanation:
+              "A standard Workflow always runs Step A -> Step B -> Step C in the exact order a developer coded. An AI Agent is given a Goal and a toolbox, and the LLM decides which tool to call, reads the result, and loops until the goal is solved.",
+            caption: "Workflow = fixed railroad track. AI Agent = goal + tools + decision loop.",
+            keyIdea: "Agents shine when the exact number or order of steps depends on what you discover mid-task.",
+            whatChanged: [
+              "Compared static A -> B -> C pipeline against dynamic Goal -> Think -> Act loop",
+              "Let agent choose lookup_order() dynamically from user question",
+            ],
+            code: `# Fixed workflow: always runs steps 1 -> 2 -> 3
+# AI Agent loop:
+while not solved and steps < 5:
+    action = llm.pick_next_tool(goal, memory)
+    memory.append(run_tool(action))`,
+            activeLines: [3, 4, 5],
+            activePacketLabel: "Goal -> Pick Tool -> Observe",
+            telemetry: [
+              tm("Workflow", "Fixed Path", "ok"),
+              tm("AI Agent", "Dynamic Loop", "ok"),
+              tm("Step Budget", "Max 5 Steps", "ok"),
+            ],
+            stages: [
+              st("gol", "User Goal", "Check order SF-104", "done"),
+              st("thk", "Agent Brain", "Picks lookup_order()", "active", "Loop"),
+              st("obs", "Tool Result", "Reads live status", "done"),
+            ],
+            stateInspect: [
+              kv("architecture", "Goal + Tools + Loop", true),
+              kv("step_cap", "5"),
+            ],
+          },
+          {
+            tag: "FLOW",
+            title: "2. The 4 Building Blocks: Brain (LLM), Tools, Memory & Guardrails",
+            explanation:
+              "Every helpful AI Agent combines four simple pieces: 1) An LLM Brain to reason, 2) Safe Tools (read DB, run tests, search docs), 3) Memory (remembering earlier steps and preferences), and 4) Guardrails (step limits and permission checks).",
+            caption: "Brain + Tools + Memory + Guardrails = Safe Production AI Agent.",
+            keyIdea: "The LLM never touches your database directly—your backend executes approved Tools on its behalf.",
+            whatChanged: [
+              "Connected read-only order lookup tool via server allowlist",
+              "Stored tool observation in working memory for the final reply",
+            ],
+            code: `agent_kit = {
+  "brain": "LLM",
+  "tools": ["lookup_order", "search_faq"],
+  "memory": ["User asked about SF-104"],
+  "guardrails": {"max_steps": 5, "require_approval": ["refund"]},
+}`,
+            activeLines: [2, 3, 4, 5],
+            activePacketLabel: "4 Agent Building Blocks",
+            telemetry: [
+              tm("Tools", "2 Allowlisted", "ok"),
+              tm("Memory", "Active Scratchpad", "ok"),
+              tm("Guardrail", "Refund Locked", "ok"),
+            ],
+            stages: [
+              st("brn", "1. LLM Brain", "Plans next check", "done"),
+              st("tls", "2. Safe Tools", "Runs lookup_order", "active", "Allowlist"),
+              st("mem", "3. Memory + Rules", "Tracks facts & caps", "done"),
+            ],
+            stateInspect: [
+              kv("allowed_tools", "lookup_order, search_faq", true),
+              kv("approval_needed", "refund"),
+            ],
+          },
+          {
+            tag: "WATCH OUT",
+            title: "3. Watch Out: Always Gate Risky Actions & Cap Loop Turns",
+            explanation:
+              "Letting an agent automatically issue refunds, delete records, or loop forever without a cap is dangerous. Keep read-only lookups automatic, require human approval for money/write actions, and enforce a strict `max_steps` limit.",
+            caption: "Read automatically; ask a human before writing or spending money.",
+            notice: "Human-in-the-loop (HITL) approvals + max_steps protect users and budgets.",
+            keyIdea: "Start every agent with read-only tools and add human approval before any write action.",
+            whatChanged: [
+              "Paused refund action for human reviewer approval",
+              "Enforced max_steps=5 circuit breaker",
+            ],
+            code: `if tool.is_write_action:
+    return pause_for_human_approval(tool, args)
+execute_read_only_tool(tool, args)`,
+            activeLines: [1, 2],
+            activePacketLabel: "Human Approval Gate",
+            telemetry: [
+              tm("Read Tools", "Auto-Allowed", "ok"),
+              tm("Write Tools", "Human Gate", "ok"),
+              tm("Max Steps", "5 Cap", "ok"),
+            ],
+            stages: [
+              st("rd", "Read Lookup", "Auto-runs safely", "done"),
+              st("gt", "Write / Refund", "Waits for human OK", "active", "HITL Gate"),
+              st("ok", "Safe Finish", "Zero rogue writes", "done"),
+            ],
+            stateInspect: [
+              kv("hitl_gate", "Required on writes", true),
+              kv("max_steps", "5"),
+            ],
+          },
+        ]
+      ),
+    ],
+  },
   {
     moduleNumber: 1,
     title: "Module 1 · LLM Core & The Agent Loop",

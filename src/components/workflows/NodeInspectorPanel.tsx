@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import {
   Check,
   Copy,
+  FileText,
   Maximize2,
   Pin,
   PinOff,
@@ -11,9 +12,11 @@ import {
   Power,
   RefreshCw,
   Settings2,
+  ShieldCheck,
   Sliders,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -25,6 +28,7 @@ import {
   safeJsonParse,
   validateCronSchedule,
 } from "../../domain/workflows/expressions";
+import { chunkKnowledgeDocuments } from "../../domain/workflows/knowledge";
 import type {
   WorkflowCredentialMeta,
   WorkflowGraphNode,
@@ -47,6 +51,8 @@ export interface NodeInspectorPanelProps {
   credentials: WorkflowCredentialMeta[];
   webhook: WorkflowWebhookRecord | null;
   plainWebhookSecret?: string | null;
+  latestWebhookPayload?: unknown;
+  latestWebhookCapturedAt?: string | null;
   latestStepLog?: WorkflowStepLogRecord | null;
   stepLogByNodeId?: Map<string, WorkflowStepLogRecord>;
   layoutMode?: "drawer" | "modal";
@@ -57,8 +63,60 @@ export interface NodeInspectorPanelProps {
   onChangeNode: (nodeId: string, patch: Partial<WorkflowGraphNode>) => void;
   onDeleteNode: (nodeId: string) => void;
   onRotateWebhook: () => Promise<void>;
+  onRefreshWebhookCapture?: () => Promise<void> | void;
   onOpenVault: () => void;
 }
+
+const SAMPLE_TRIGGER_PAYLOADS: Array<{ label: string; payload: Record<string, unknown> }> = [
+  {
+    label: "WhatsApp Message",
+    payload: {
+      body: {
+        From: "+919876543210",
+        ProfileName: "Aarav",
+        Body: "Hi, my order #ORD-449 is delayed. Can I get an update?",
+      },
+      message: "Hi, my order #ORD-449 is delayed. Can I get an update?",
+    },
+  },
+  {
+    label: "Support Ticket Form",
+    payload: {
+      body: {
+        name: "Riya Sharma",
+        email: "riya@roleloop.in",
+        category: "billing",
+        message: "Urgent: Charged twice for Pro renewal this morning.",
+      },
+      message: "Urgent: Charged twice for Pro renewal this morning.",
+    },
+  },
+  {
+    label: "E-Commerce Order",
+    payload: {
+      event: "order.created",
+      body: {
+        orderId: "ORD-9921",
+        customerEmail: "kiran@roleloop.in",
+        totalInr: 2499,
+        items: ["Mechanical Keyboard", "USB-C Cable"],
+      },
+      message: "New order ORD-9921 worth ₹2,499 placed by kiran@roleloop.in",
+    },
+  },
+  {
+    label: "Resume Lead",
+    payload: {
+      body: {
+        candidateName: "Meenakshi S",
+        email: "meenakshi@roleloop.in",
+        targetRole: "Backend Engineer",
+        skills: ["Node.js", "PostgreSQL", "TypeScript"],
+      },
+      message: "Backend Engineer candidate Meenakshi S submitted portfolio.",
+    },
+  },
+];
 
 type DataViewMode = "schema" | "table" | "json";
 
@@ -184,6 +242,8 @@ export function NodeInspectorPanel({
   credentials,
   webhook,
   plainWebhookSecret,
+  latestWebhookPayload,
+  latestWebhookCapturedAt,
   latestStepLog,
   stepLogByNodeId,
   layoutMode = "drawer",
@@ -194,6 +254,7 @@ export function NodeInspectorPanel({
   onChangeNode,
   onDeleteNode,
   onRotateWebhook,
+  onRefreshWebhookCapture,
   onOpenVault,
 }: NodeInspectorPanelProps) {
   const [copiedText, setCopiedText] = useState<string | null>(null);
@@ -545,16 +606,91 @@ export function NodeInspectorPanel({
       )}
 
       {isTrigger && (
-        <div>
-          <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
-            Sample Test Payload (JSON)
-          </label>
-          <textarea
-            rows={4}
-            value={cfg.samplePayloadJson ?? "{}"}
-            onChange={(e) => updateConfig({ samplePayloadJson: e.target.value })}
-            className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)]"
-          />
+        <div className="space-y-2.5">
+          {(node.kind === "trigger_webhook" ||
+            node.kind === "trigger_manual" ||
+            node.kind === "trigger_form") && (
+            <div className="space-y-1.5 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5">
+              <span className="block font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                1-Click Sample Payloads
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {SAMPLE_TRIGGER_PAYLOADS.map((sample) => (
+                  <button
+                    key={sample.label}
+                    type="button"
+                    onClick={() =>
+                      updateConfig({ samplePayloadJson: JSON.stringify(sample.payload, null, 2) })
+                    }
+                    className="rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/60 px-2 py-1 text-[10.5px] font-bold text-[var(--ink)] cursor-pointer transition-colors"
+                  >
+                    {sample.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Sample Test Payload (JSON)
+            </label>
+            <textarea
+              rows={4}
+              value={cfg.samplePayloadJson ?? "{}"}
+              onChange={(e) => updateConfig({ samplePayloadJson: e.target.value })}
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)]"
+            />
+          </div>
+
+          {(node.kind === "trigger_webhook" ||
+            node.kind === "trigger_manual" ||
+            node.kind === "trigger_form") && (
+            <div className="space-y-2 rounded-xl border border-[#4F46E5]/25 bg-[#4F46E5]/[0.04] p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[#4F46E5]">
+                  Live Webhook Request Debugger
+                </span>
+                {onRefreshWebhookCapture && (
+                  <button
+                    type="button"
+                    onClick={() => void onRefreshWebhookCapture()}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#4F46E5] hover:underline cursor-pointer"
+                  >
+                    <RefreshCw className="h-2.5 w-2.5" />
+                    Refresh
+                  </button>
+                )}
+              </div>
+              {latestWebhookPayload !== undefined && latestWebhookPayload !== null ? (
+                <>
+                  {latestWebhookCapturedAt && (
+                    <p className="font-mono text-[9.5px] text-[var(--ink-3)]">
+                      Captured: {new Date(latestWebhookCapturedAt).toLocaleString()}
+                    </p>
+                  )}
+                  <pre className="rounded-lg border border-slate-800 bg-[#0F172A] p-2 font-mono text-[10px] text-emerald-300 overflow-x-auto max-h-36">
+                    {JSON.stringify(latestWebhookPayload, null, 2)}
+                  </pre>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateConfig({
+                        samplePayloadJson: JSON.stringify(latestWebhookPayload, null, 2),
+                      })
+                    }
+                    className="btn press !h-7 !px-2.5 text-[10.5px] text-[#4F46E5]"
+                  >
+                    Load Last Live Webhook into Test Payload
+                  </button>
+                </>
+              ) : (
+                <p className="text-[10.5px] text-[var(--ink-3)]">
+                  No live webhook request captured yet. Publish and send a POST request to inspect and replay it here.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -858,6 +994,175 @@ export function NodeInspectorPanel({
               ))}
             </select>
           </div>
+        </div>
+      )}
+
+      {node.kind === "sub_knowledge" && (() => {
+        const docs = cfg.knowledgeDocs ?? [];
+        const totalChunks = chunkKnowledgeDocuments({
+          knowledgeText: cfg.knowledgeText,
+          knowledgeDocs: docs,
+        }).length;
+
+        return (
+          <div className="space-y-2.5">
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  Local $0 Knowledge Base (TF-IDF / BM25)
+                </span>
+                <span className="rounded-full bg-emerald-600 text-white px-2 py-0.5 font-mono text-[9.5px] font-bold">
+                  {totalChunks} chunks
+                </span>
+              </div>
+              <label className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-emerald-500/50 bg-[var(--surface)] hover:border-emerald-500 px-3 py-2 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer transition-colors">
+                <Upload className="h-3.5 w-3.5 text-emerald-600" />
+                Upload .txt / .md / .csv / .json
+                <input
+                  type="file"
+                  multiple
+                  accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []).slice(0, 6);
+                    if (files.length === 0) return;
+                    Promise.all(
+                      files.map(
+                        (file) =>
+                          new Promise<{ name: string; content: string; size: number }>((resolve) => {
+                            const reader = new FileReader();
+                            reader.onload = () =>
+                              resolve({
+                                name: file.name,
+                                content: String(reader.result ?? "").slice(0, 120_000),
+                                size: file.size,
+                              });
+                            reader.onerror = () =>
+                              resolve({ name: file.name, content: "", size: file.size });
+                            reader.readAsText(file);
+                          })
+                      )
+                    ).then((loadedDocs) => {
+                      const valid = loadedDocs.filter((d) => d.content.trim().length > 0);
+                      if (valid.length > 0) {
+                        const existingByName = new Map(docs.map((d) => [d.name, d]));
+                        for (const d of valid) existingByName.set(d.name, d);
+                        updateConfig({ knowledgeDocs: Array.from(existingByName.values()) });
+                      }
+                    });
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+
+              {docs.length > 0 && (
+                <div className="space-y-1">
+                  {docs.map((d) => (
+                    <div
+                      key={d.name}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] px-2 py-1 text-[10.5px]"
+                    >
+                      <span className="inline-flex items-center gap-1.5 min-w-0 font-bold text-[var(--ink)]">
+                        <FileText className="h-3 w-3 text-emerald-600 shrink-0" />
+                        <span className="truncate">{d.name}</span>
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono text-[9.5px] text-[var(--ink-3)]">
+                          {d.content.length} chars
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateConfig({
+                              knowledgeDocs: docs.filter((item) => item.name !== d.name),
+                            })
+                          }
+                          className="text-rose-500 hover:text-rose-600 cursor-pointer"
+                          aria-label={`Remove ${d.name}`}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+                Paste FAQ / Policy / Product Docs
+              </label>
+              <textarea
+                rows={5}
+                value={cfg.knowledgeText ?? ""}
+                onChange={(e) => updateConfig({ knowledgeText: e.target.value })}
+                placeholder="Paste your pricing, refund policy, API docs, or syllabus notes here..."
+                className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 text-xs text-[var(--ink)]"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+                  Search Query Expression
+                </label>
+                <input
+                  value={cfg.knowledgeQueryExpr ?? "{{trigger.message}}"}
+                  onChange={(e) => updateConfig({ knowledgeQueryExpr: e.target.value })}
+                  className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px] text-[var(--ink)]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+                  Top K (1–10)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={cfg.knowledgeTopK ?? 4}
+                  onChange={(e) => updateConfig({ knowledgeTopK: Number(e.target.value) })}
+                  className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-xs text-[var(--ink)]"
+                />
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* LOGIC: HUMAN APPROVAL GATE */}
+      {node.kind === "logic_approval" && (
+        <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-2.5">
+          <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Human-in-the-Loop Gate
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Approval Checkpoint Title
+            </label>
+            <input
+              value={cfg.approvalTitle ?? "Approve Action Before Continuing"}
+              onChange={(e) => updateConfig({ approvalTitle: e.target.value })}
+              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs text-[var(--ink)]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+              Reviewer Prompt / Context Message
+            </label>
+            <textarea
+              rows={3}
+              value={cfg.approvalMessage ?? ""}
+              onChange={(e) => updateConfig({ approvalMessage: e.target.value })}
+              placeholder="Review {{agent_1.output.text}} before sending email..."
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 text-xs text-[var(--ink)]"
+            />
+          </div>
+          <p className="text-[10.5px] text-[var(--ink-3)]">
+            Pauses the run at this step so a teammate can click <strong>Approve &amp; Continue</strong> or <strong>Reject</strong> in Logs or Executions.
+          </p>
         </div>
       )}
 

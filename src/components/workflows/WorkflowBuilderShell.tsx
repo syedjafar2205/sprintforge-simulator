@@ -21,6 +21,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import {
   CheckCircle2,
+  Code2,
   Copy,
   Download,
   ExternalLink,
@@ -44,6 +45,7 @@ import {
   Plus,
   Save,
   Search,
+  ShieldCheck,
   Sparkles,
   StickyNote,
   Tag,
@@ -57,6 +59,10 @@ import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import { buildSmartNodeDefaultsForAdd } from "../../domain/workflows/channel-presets";
 import {
+  exportWorkflowToPortableJson,
+  validateAndParseImportedWorkflowJson,
+} from "../../domain/workflows/portable-json";
+import {
   WORKFLOW_NODE_PALETTE,
   WORKFLOW_STARTER_TEMPLATES,
   type WorkflowPaletteItem,
@@ -68,6 +74,7 @@ import type {
   WorkflowGraphEdge,
   WorkflowGraphNode,
   WorkflowNodeCategory,
+  WorkflowNodeConfig,
   WorkflowRecord,
   WorkflowRunRecord,
   WorkflowStepLogRecord,
@@ -153,8 +160,65 @@ export function WorkflowBuilderShell() {
     },
   ]);
   const [evalResults, setEvalResults] = useState<
-    Array<{ id: string; name: string; passed: boolean; durationMs: number; actualPreview: string }>
+    Array<{
+      id: string;
+      name: string;
+      passed: boolean;
+      durationMs: number;
+      totalTokens?: number;
+      actualPreview: string;
+    }>
   >([]);
+  const [evalCompareMode, setEvalCompareMode] = useState(false);
+  const [evalVariantA, setEvalVariantA] = useState<{
+    label: string;
+    provider: NonNullable<WorkflowNodeConfig["provider"]>;
+    model: string;
+    systemPrompt: string;
+  }>({
+    label: "Variant A (Baseline)",
+    provider: "flash_api",
+    model: "",
+    systemPrompt: "",
+  });
+  const [evalVariantB, setEvalVariantB] = useState<{
+    label: string;
+    provider: NonNullable<WorkflowNodeConfig["provider"]>;
+    model: string;
+    systemPrompt: string;
+  }>({
+    label: "Variant B (Challenger)",
+    provider: "flash_api",
+    model: "",
+    systemPrompt:
+      "You are an ultra-concise, structured workflow assistant. Classify priority='high' for urgent blockers and return 1 crisp next action.",
+  });
+  const [evalCompareData, setEvalCompareData] = useState<{
+    summaryA: {
+      label: string;
+      passedCount: number;
+      total: number;
+      passRatePct: number;
+      avgLatencyMs: number;
+      totalTokens: number;
+    };
+    summaryB?: {
+      label: string;
+      passedCount: number;
+      total: number;
+      passRatePct: number;
+      avgLatencyMs: number;
+      totalTokens: number;
+    };
+    resultsB?: Array<{
+      id: string;
+      name: string;
+      passed: boolean;
+      durationMs: number;
+      totalTokens?: number;
+      actualPreview: string;
+    }>;
+  } | null>(null);
   const [evalRunning, setEvalRunning] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [templateCategory, setTemplateCategory] = useState<"All" | WorkflowTemplateCategory>("All");
@@ -174,10 +238,17 @@ export function WorkflowBuilderShell() {
   const [plainWebhookSecret, setPlainWebhookSecret] = useState<string | null>(null);
   const [runs, setRuns] = useState<Array<{ run: WorkflowRunRecord; steps: WorkflowStepLogRecord[] }>>([]);
   const [latestSteps, setLatestSteps] = useState<WorkflowStepLogRecord[]>([]);
-  const [execFilter, setExecFilter] = useState<"all" | "success" | "error">("all");
+  const [execFilter, setExecFilter] = useState<"all" | "success" | "awaiting_approval" | "error">("all");
   const [selectedExecIdx, setSelectedExecIdx] = useState(0);
+  const [approvalNote, setApprovalNote] = useState("");
+  const [approvalSubmitting, setApprovalSubmitting] = useState(false);
 
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [embedModalOpen, setEmbedModalOpen] = useState(false);
+  const [copiedEmbed, setCopiedEmbed] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importJsonText, setImportJsonText] = useState("");
+  const [importTargetMode, setImportTargetMode] = useState<"replace" | "create">("replace");
   const [bottomDockOpen, setBottomDockOpen] = useState(true);
   const [bottomDockTab, setBottomDockTab] = useState<"config" | "logs">("config");
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -192,7 +263,7 @@ export function WorkflowBuilderShell() {
     ok: boolean;
     message: string;
   } | null>(null);
-  const [copiedLiveUrl, setCopiedLiveUrl] = useState<"page" | "webhook" | null>(null);
+  const [copiedLiveUrl, setCopiedLiveUrl] = useState<"page" | "webhook" | "embed" | null>(null);
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -217,7 +288,10 @@ export function WorkflowBuilderShell() {
       stepsMap: Map<string, WorkflowStepLogRecord>,
       handlers: {
         onQuickAddAfter: (id: string) => void;
-        onAddSubNode: (id: string, subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp") => void;
+        onAddSubNode: (
+          id: string,
+          subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp" | "sub_knowledge"
+        ) => void;
         onExecuteStep: (id: string) => void;
         onToggleDisable: (id: string) => void;
         onOpenEditor: (id: string) => void;
@@ -270,7 +344,9 @@ export function WorkflowBuilderShell() {
         const isSub =
           e.targetHandle === "sub_model" ||
           e.targetHandle === "sub_memory" ||
-          e.targetHandle === "sub_tool";
+          e.targetHandle === "sub_tool" ||
+          e.targetHandle === "sub_mcp" ||
+          e.targetHandle === "sub_knowledge";
         const srcLog = stepsMap.get(e.source);
         const executedOk = srcLog?.status === "success";
         return {
@@ -364,19 +440,24 @@ export function WorkflowBuilderShell() {
   );
 
   const handleAddSubNode = useCallback(
-    (agentNodeId: string, subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp") => {
+    (
+      agentNodeId: string,
+      subKind: "sub_model" | "sub_memory" | "sub_tool" | "sub_mcp" | "sub_knowledge"
+    ) => {
       const paletteItem = WORKFLOW_NODE_PALETTE.find((p) => p.kind === subKind);
       if (!paletteItem) return;
       const agentNode = rfNodes.find((n) => n.id === agentNodeId);
       const basePos = agentNode?.position ?? { x: 360, y: 160 };
       const offsetX =
         subKind === "sub_model"
-          ? -80
+          ? -110
           : subKind === "sub_memory"
-            ? 50
+            ? 0
             : subKind === "sub_tool"
-              ? 180
-              : 310;
+              ? 110
+              : subKind === "sub_mcp"
+                ? 220
+                : 330;
       const newId = `${subKind}_${Date.now().toString(36).slice(-4)}`;
       const edgeId = `esub_${Date.now().toString(36).slice(-4)}`;
 
@@ -705,7 +786,9 @@ export function WorkflowBuilderShell() {
               isSubEdge:
                 params.targetHandle === "sub_model" ||
                 params.targetHandle === "sub_memory" ||
-                params.targetHandle === "sub_tool",
+                params.targetHandle === "sub_tool" ||
+                params.targetHandle === "sub_mcp" ||
+                params.targetHandle === "sub_knowledge",
               onInsertBetween: edgeHandlersRef.current.onInsertBetween,
               onDeleteEdge: edgeHandlersRef.current.onDeleteEdge,
             } satisfies InteractiveEdgeData,
@@ -925,17 +1008,70 @@ export function WorkflowBuilderShell() {
         setBottomDockTab("logs");
         setBottomDockOpen(true);
         setStatusBanner({
-          ok: json.run.status === "success",
+          ok: json.run.status === "success" || json.run.status === "awaiting_approval",
           message:
-            json.run.status === "success"
-              ? `Run succeeded across ${json.steps.length} node(s) (${json.run.totalTokens} tokens). Click any node to view Input/Output.`
-              : json.run.errorMessage ?? "Workflow failed on a node.",
+            json.run.status === "awaiting_approval"
+              ? "Paused at Human Approval Gate — review and Approve or Reject in Logs or Executions."
+              : json.run.status === "success"
+                ? `Run succeeded across ${json.steps.length} node(s) (${json.run.totalTokens} tokens). Click any node to view Input/Output.`
+                : json.run.errorMessage ?? "Workflow failed on a node.",
         });
       } finally {
         setRunning(false);
       }
     },
     [activeWorkflow, applyStepStatusesToCanvas, handleSaveWorkflow, rfNodes]
+  );
+
+  const handleApprovalDecision = useCallback(
+    async (runId: string, decision: "approve" | "reject") => {
+      if (!activeWorkflow) return;
+      setApprovalSubmitting(true);
+      try {
+        const res = await fetch(
+          `/api/workflows/${encodeURIComponent(activeWorkflow.id)}/runs/${encodeURIComponent(runId)}/approve`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              decision,
+              ...(approvalNote.trim() ? { note: approvalNote.trim() } : {}),
+            }),
+          }
+        );
+        const json = (await res.json()) as {
+          ok?: boolean;
+          run?: WorkflowRunRecord;
+          steps?: WorkflowStepLogRecord[];
+          error?: string;
+        };
+        if (!res.ok || !json.run || !json.steps) {
+          setStatusBanner({ ok: false, message: json.error ?? "Approval update failed." });
+          return;
+        }
+        setRuns((prev) =>
+          prev.map((item) =>
+            item.run.id === json.run!.id ? { run: json.run!, steps: json.steps! } : item
+          )
+        );
+        if (runs[0]?.run.id === json.run.id || latestSteps.some((s) => s.runId === json.run!.id)) {
+          applyStepStatusesToCanvas(json.steps);
+        }
+        setApprovalNote("");
+        setStatusBanner({
+          ok: json.run.status === "success" || json.run.status === "awaiting_approval",
+          message:
+            decision === "approve"
+              ? json.run.status === "awaiting_approval"
+                ? "Approved! Paused at the next approval gate."
+                : `Approved & resumed cleanly (${json.steps.length} step(s)).`
+              : "Run stopped at Human Approval Gate (Rejected).",
+        });
+      } finally {
+        setApprovalSubmitting(false);
+      }
+    },
+    [activeWorkflow, applyStepStatusesToCanvas, approvalNote, latestSteps, runs]
   );
 
   executeStepRef.current = (nodeId: string) => {
@@ -954,10 +1090,18 @@ export function WorkflowBuilderShell() {
           target.isContentEditable);
 
       if (e.key === "Escape") {
-        if (modalEditorNodeId || nodesDrawerOpen || optionsMenuOpen) {
+        if (
+          modalEditorNodeId ||
+          nodesDrawerOpen ||
+          optionsMenuOpen ||
+          embedModalOpen ||
+          importModalOpen
+        ) {
           setModalEditorNodeId(null);
           setNodesDrawerOpen(false);
           setOptionsMenuOpen(false);
+          setEmbedModalOpen(false);
+          setImportModalOpen(false);
         } else if (isFullscreen) {
           setIsFullscreen(false);
         }
@@ -1054,13 +1198,13 @@ export function WorkflowBuilderShell() {
   function handleExportJson() {
     if (!activeWorkflow) return;
     const { nodes, edges } = fromReactFlowGraph(rfNodes, rfEdges);
-    const payload = {
+    const payload = exportWorkflowToPortableJson({
       name: wfName,
+      description: activeWorkflow.description,
       tags: wfTags,
       nodes,
       edges,
-      exportedAt: new Date().toISOString(),
-    };
+    });
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1069,6 +1213,78 @@ export function WorkflowBuilderShell() {
     a.click();
     URL.revokeObjectURL(url);
     setOptionsMenuOpen(false);
+    setStatusBanner({
+      ok: true,
+      message: "Exported portable workflow JSON (all credential secrets stripped).",
+    });
+  }
+
+  async function applyImportedJsonText(rawText: string, mode: "replace" | "create") {
+    const validated = validateAndParseImportedWorkflowJson(rawText);
+    if (!validated.ok) {
+      setStatusBanner({ ok: false, message: validated.error });
+      return;
+    }
+
+    if (mode === "create" || !activeWorkflow) {
+      setSaving(true);
+      try {
+        const res = await fetch("/api/workflows", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: validated.data.name,
+            description: validated.data.description,
+            nodes: validated.data.nodes,
+            edges: validated.data.edges,
+          }),
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          workflow?: WorkflowRecord;
+          version?: WorkflowVersionRecord;
+          error?: string;
+        };
+        if (!res.ok || !json.workflow || !json.version) {
+          setStatusBanner({ ok: false, message: json.error ?? "Failed to create imported workflow." });
+          return;
+        }
+        setWorkflows((prev) => [json.workflow!, ...prev]);
+        setActiveWorkflow(json.workflow);
+        setWfName(json.workflow.name);
+        setWfTags(validated.data.tags);
+        setWebhook(null);
+        setPlainWebhookSecret(null);
+        setRfNodes(toCanvasNodes(json.version.nodes, new Map(), nodeHandlersRef.current));
+        setRfEdges(toCanvasEdges(json.version.edges, new Map(), edgeHandlersRef.current));
+        setSelectedNodeId(json.version.nodes[0]?.id ?? null);
+        setLatestSteps([]);
+        setDirty(false);
+        setImportModalOpen(false);
+        setImportJsonText("");
+        setStatusBanner({
+          ok: true,
+          message: `Imported "${json.workflow.name}" as a new workflow (credentials stripped).`,
+        });
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    setWfName(validated.data.name);
+    setWfTags(validated.data.tags);
+    setRfNodes(toCanvasNodes(validated.data.nodes, new Map(), nodeHandlersRef.current));
+    setRfEdges(toCanvasEdges(validated.data.edges, new Map(), edgeHandlersRef.current));
+    setSelectedNodeId(validated.data.nodes[0]?.id ?? null);
+    setLatestSteps([]);
+    setDirty(true);
+    setImportModalOpen(false);
+    setImportJsonText("");
+    setStatusBanner({
+      ok: true,
+      message: "Replaced draft canvas from imported JSON (credentials stripped).",
+    });
   }
 
   function handleImportJson(e: React.ChangeEvent<HTMLInputElement>) {
@@ -1076,29 +1292,11 @@ export function WorkflowBuilderShell() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || "{}")) as {
-          name?: string;
-          tags?: string[];
-          nodes?: WorkflowGraphNode[];
-          edges?: WorkflowGraphEdge[];
-        };
-        if (Array.isArray(parsed.nodes)) {
-          if (parsed.name) setWfName(parsed.name);
-          if (Array.isArray(parsed.tags)) setWfTags(parsed.tags);
-          setRfNodes(toCanvasNodes(parsed.nodes, new Map(), nodeHandlersRef.current));
-          setRfEdges(
-            toCanvasEdges(
-              Array.isArray(parsed.edges) ? parsed.edges : [],
-              new Map(),
-              edgeHandlersRef.current
-            )
-          );
-          setDirty(true);
-          setStatusBanner({ ok: true, message: "Imported workflow JSON cleanly." });
-        }
-      } catch {
-        setStatusBanner({ ok: false, message: "Invalid workflow JSON file." });
+      const content = String(reader.result || "");
+      if (importModalOpen) {
+        setImportJsonText(content);
+      } else {
+        void applyImportedJsonText(content, importTargetMode);
       }
     };
     reader.readAsText(file);
@@ -1180,13 +1378,29 @@ export function WorkflowBuilderShell() {
     execFilter === "all" ? true : item.run.status === execFilter
   );
   const activeExec = filteredRuns[selectedExecIdx] ?? filteredRuns[0] ?? null;
+  const latestWebhookRun = runs.find((item) => item.run.triggerType === "webhook") ?? null;
+  const latestWebhookPayload =
+    webhook?.lastCapturedPayload ?? latestWebhookRun?.run.triggerPayload ?? undefined;
+  const latestWebhookCapturedAt =
+    webhook?.lastCapturedAt ?? latestWebhookRun?.run.startedAt ?? null;
+  const latestPendingApprovalRun =
+    runs.find((item) => item.run.status === "awaiting_approval")?.run ?? null;
+  const originUrl =
+    typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
+  const embedScriptCode = webhook
+    ? `<!-- RoleLoop AI Workflow Chat Widget -->\n<script\n  src="${originUrl}/api/workflows/widget/${webhook.pathToken}"\n  async\n></script>`
+    : "";
 
   return (
     <div
       className={
         isFullscreen
-          ? "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-1.5 overflow-hidden"
-          : "flex flex-col gap-1.5 min-w-0 lg:h-[calc(100dvh-72px)] lg:overflow-hidden"
+          ? viewTab === "editor"
+            ? "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-1.5 overflow-hidden"
+            : "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-1.5 overflow-y-auto"
+          : viewTab === "editor"
+            ? "flex flex-col gap-1.5 min-w-0 lg:[@media(min-height:640px)]:h-[calc(100dvh-72px)] lg:[@media(min-height:640px)]:overflow-hidden"
+            : "flex flex-col gap-1.5 min-w-0"
       }
     >
       <input
@@ -1455,7 +1669,10 @@ export function WorkflowBuilderShell() {
               </button>
               <button
                 type="button"
-                onClick={() => importInputRef.current?.click()}
+                onClick={() => {
+                  setOptionsMenuOpen(false);
+                  setImportModalOpen(true);
+                }}
                 className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-[var(--paper-2)] text-left font-bold cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" /> Import JSON
@@ -1520,6 +1737,19 @@ export function WorkflowBuilderShell() {
             <button
               type="button"
               onClick={() => {
+                void navigator.clipboard?.writeText(embedScriptCode);
+                setCopiedLiveUrl("embed");
+                setEmbedModalOpen(true);
+                setTimeout(() => setCopiedLiveUrl(null), 1800);
+              }}
+              className="btn press !h-6.5 !px-2 text-[10.5px] rounded-full text-[#4F46E5] border-[#4F46E5]/35"
+            >
+              <Code2 className="h-3 w-3" />
+              {copiedLiveUrl === "embed" ? "Copied <script> ✓" : "Copy Embed <script>"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 const origin =
                   typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
                 void navigator.clipboard?.writeText(
@@ -1560,18 +1790,31 @@ export function WorkflowBuilderShell() {
       )}
 
       {viewTab === "evaluations" ? (
-        /* EVALUATIONS DATASET & BATCH SCORER VIEW */
-        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3 min-h-[420px] lg:flex-1 lg:min-h-0 overflow-y-auto">
+        /* EVALUATIONS DATASET & A/B COMPARE SCORER VIEW */
+        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
             <div>
               <h2 className="text-sm font-extrabold text-[var(--ink)]">
                 Workflow Evaluations ({evalCases.length} cases)
               </h2>
               <p className="text-xs text-[var(--ink-3)]">
-                Test your workflow and AI Agent across multiple input scenarios before publishing.
+                Test your workflow and AI Agent across multiple input scenarios or compare Prompt/Model A vs B side by side.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setEvalCompareMode((v) => !v)}
+                className={
+                  evalCompareMode
+                    ? "!border-[#4F46E5] !bg-[#4F46E5]/10 !text-[#4F46E5]"
+                    : ""
+                }
+              >
+                <FlaskConical className="h-3.5 w-3.5" />
+                {evalCompareMode ? "A/B Compare: ON" : "A/B Compare Mode"}
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -1605,7 +1848,15 @@ export function WorkflowBuilderShell() {
                       {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ cases: evalCases }),
+                        body: JSON.stringify({
+                          cases: evalCases,
+                          ...(evalCompareMode
+                            ? {
+                                variantA: evalVariantA,
+                                variantB: evalVariantB,
+                              }
+                            : {}),
+                        }),
                       }
                     );
                     const json = (await res.json()) as {
@@ -1617,14 +1868,50 @@ export function WorkflowBuilderShell() {
                         name: string;
                         passed: boolean;
                         durationMs: number;
+                        totalTokens?: number;
                         actualPreview: string;
                       }>;
+                      summaryA?: {
+                        label: string;
+                        passedCount: number;
+                        total: number;
+                        passRatePct: number;
+                        avgLatencyMs: number;
+                        totalTokens: number;
+                      };
+                      resultsB?: Array<{
+                        id: string;
+                        name: string;
+                        passed: boolean;
+                        durationMs: number;
+                        totalTokens?: number;
+                        actualPreview: string;
+                      }>;
+                      summaryB?: {
+                        label: string;
+                        passedCount: number;
+                        total: number;
+                        passRatePct: number;
+                        avgLatencyMs: number;
+                        totalTokens: number;
+                      };
                     };
                     if (res.ok && json.results) {
                       setEvalResults(json.results);
+                      if (json.summaryA) {
+                        setEvalCompareData({
+                          summaryA: json.summaryA,
+                          summaryB: json.summaryB,
+                          resultsB: json.resultsB,
+                        });
+                      } else {
+                        setEvalCompareData(null);
+                      }
                       setStatusBanner({
                         ok: json.passedCount === json.total,
-                        message: `Evaluations finished: ${json.passedCount}/${json.total} passed.`,
+                        message: json.summaryB
+                          ? `A/B Eval done: A=${json.summaryA?.passRatePct ?? 0}% vs B=${json.summaryB.passRatePct}%`
+                          : `Evaluations finished: ${json.passedCount}/${json.total} passed.`,
                       });
                     }
                   } finally {
@@ -1637,13 +1924,109 @@ export function WorkflowBuilderShell() {
                 ) : (
                   <Play className="h-3.5 w-3.5" />
                 )}
-                Run Evaluation Suite
+                {evalCompareMode ? "Run A/B Comparison" : "Run Evaluation Suite"}
               </Button>
             </div>
           </div>
 
+          {evalCompareMode && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-xl border border-[#4F46E5]/25 bg-[#4F46E5]/[0.04] p-3 text-xs">
+              {(
+                [
+                  {
+                    key: "A",
+                    state: evalVariantA,
+                    setter: setEvalVariantA,
+                    badge: "bg-slate-800 text-white",
+                  },
+                  {
+                    key: "B",
+                    state: evalVariantB,
+                    setter: setEvalVariantB,
+                    badge: "bg-[#4F46E5] text-white",
+                  },
+                ] as const
+              ).map(({ key, state, setter, badge }) => (
+                <div
+                  key={key}
+                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-extrabold ${badge}`}>
+                      Variant {key}
+                    </span>
+                    <input
+                      value={state.label}
+                      onChange={(e) => setter((prev) => ({ ...prev, label: e.target.value }))}
+                      className="flex-1 h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs font-bold"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={state.provider}
+                      onChange={(e) =>
+                        setter((prev) => ({
+                          ...prev,
+                          provider: e.target.value as NonNullable<WorkflowNodeConfig["provider"]>,
+                        }))
+                      }
+                      className="h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs"
+                    >
+                      <option value="flash_api">Flash LLM Engine</option>
+                      <option value="chat_v1">Chat Completions (/v1)</option>
+                      <option value="messages_v1">Messages Reasoning API</option>
+                      <option value="local_v1">Local / Custom (/v1)</option>
+                    </select>
+                    <input
+                      value={state.model}
+                      onChange={(e) => setter((prev) => ({ ...prev, model: e.target.value }))}
+                      placeholder="Model override (optional)"
+                      className="h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px]"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={state.systemPrompt}
+                    onChange={(e) => setter((prev) => ({ ...prev, systemPrompt: e.target.value }))}
+                    placeholder={
+                      key === "A"
+                        ? "Optional System Prompt override for A (blank = canvas default)"
+                        : "System Prompt for Variant B..."
+                    }
+                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] p-2 text-xs"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {evalCompareMode && evalCompareData?.summaryB && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {[evalCompareData.summaryA, evalCompareData.summaryB].map((sum, idx) => (
+                <div
+                  key={sum.label + idx}
+                  className={`rounded-xl border p-3 flex items-center justify-between gap-2 ${
+                    idx === 1 && sum.passRatePct >= evalCompareData.summaryA.passRatePct
+                      ? "border-[#4F46E5]/50 bg-[#4F46E5]/[0.06]"
+                      : "border-[var(--line-soft)] bg-[var(--paper-2)]"
+                  }`}
+                >
+                  <div>
+                    <p className="font-extrabold text-[var(--ink)]">{sum.label}</p>
+                    <p className="text-[11px] text-[var(--ink-3)]">
+                      {sum.passedCount}/{sum.total} cases passed · Avg {sum.avgLatencyMs}ms · {sum.totalTokens} tokens
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[var(--surface)] border border-[var(--line-mid)] px-2.5 py-1 font-mono text-sm font-black text-[var(--ink)]">
+                    {sum.passRatePct}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <div className="space-y-2 max-h-[420px] overflow-y-auto">
+            <div className="space-y-2">
               {evalCases.map((c, idx) => (
                 <div
                   key={c.id}
@@ -1699,44 +2082,85 @@ export function WorkflowBuilderShell() {
               ))}
             </div>
 
-            <div className="space-y-2 max-h-[420px] overflow-y-auto">
+            <div className="space-y-2">
               {evalResults.length === 0 ? (
                 <p className="text-xs text-[var(--ink-3)] py-8 text-center border border-dashed border-[var(--line-mid)] rounded-xl">
-                  Click <strong>Run Evaluation Suite</strong> to score all cases.
+                  Click <strong>{evalCompareMode ? "Run A/B Comparison" : "Run Evaluation Suite"}</strong> to score all cases.
                 </p>
               ) : (
-                evalResults.map((res) => (
-                  <div
-                    key={res.id}
-                    className={`rounded-xl border p-3 space-y-1 text-xs ${
-                      res.passed
-                        ? "border-emerald-500/40 bg-emerald-500/10"
-                        : "border-rose-500/40 bg-rose-500/10"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 font-extrabold">
-                      <span>
-                        {res.passed ? "PASS ✓" : "FAIL ✕"} · {res.name}
-                      </span>
-                      <span className="font-mono text-[10px]">{res.durationMs}ms</span>
+                evalResults.map((res, idx) => {
+                  const resB = evalCompareMode ? evalCompareData?.resultsB?.[idx] : undefined;
+                  if (resB) {
+                    return (
+                      <div
+                        key={res.id}
+                        className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 space-y-2 text-xs"
+                      >
+                        <p className="font-extrabold text-[var(--ink)]">{res.name}</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {[
+                            { label: evalCompareData?.summaryA.label ?? "Variant A", item: res },
+                            { label: evalCompareData?.summaryB?.label ?? "Variant B", item: resB },
+                          ].map((side) => (
+                            <div
+                              key={side.label}
+                              className={`rounded-lg border p-2 space-y-1 ${
+                                side.item.passed
+                                  ? "border-emerald-500/40 bg-emerald-500/10"
+                                  : "border-rose-500/40 bg-rose-500/10"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1 font-bold text-[11px]">
+                                <span className="truncate">{side.label}</span>
+                                <span>{side.item.passed ? "PASS ✓" : "FAIL ✕"}</span>
+                              </div>
+                              <p className="font-mono text-[10px] text-[var(--ink-3)]">
+                                {side.item.durationMs}ms · {side.item.totalTokens ?? 0} tok
+                              </p>
+                              <p className="font-mono text-[10px] text-[var(--ink-2)] break-all">
+                                {side.item.actualPreview}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div
+                      key={res.id}
+                      className={`rounded-xl border p-3 space-y-1 text-xs ${
+                        res.passed
+                          ? "border-emerald-500/40 bg-emerald-500/10"
+                          : "border-rose-500/40 bg-rose-500/10"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-extrabold">
+                        <span>
+                          {res.passed ? "PASS ✓" : "FAIL ✕"} · {res.name}
+                        </span>
+                        <span className="font-mono text-[10px]">
+                          {res.durationMs}ms · {res.totalTokens ?? 0} tok
+                        </span>
+                      </div>
+                      <p className="font-mono text-[10.5px] text-[var(--ink-2)] break-all">
+                        {res.actualPreview}
+                      </p>
                     </div>
-                    <p className="font-mono text-[10.5px] text-[var(--ink-2)] break-all">
-                      {res.actualPreview}
-                    </p>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
         </div>
       ) : viewTab === "executions" ? (
         /* EXECUTIONS HISTORY & TIME-TRAVEL DEBUG VIEW */
-        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3 min-h-[420px] lg:flex-1 lg:min-h-0 overflow-y-auto">
+        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-extrabold text-[var(--ink)]">Execution Logs</h2>
               <div className="flex rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
-                {(["all", "success", "error"] as const).map((f) => (
+                {(["all", "success", "awaiting_approval", "error"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -1745,7 +2169,7 @@ export function WorkflowBuilderShell() {
                       execFilter === f ? "bg-[#4F46E5] text-white" : "text-[var(--ink-3)]"
                     }`}
                   >
-                    {f}
+                    {f === "awaiting_approval" ? "Pending" : f}
                   </button>
                 ))}
               </div>
@@ -1775,7 +2199,7 @@ export function WorkflowBuilderShell() {
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-              <div className="lg:col-span-5 space-y-1.5 max-h-[420px] overflow-y-auto">
+              <div className="lg:col-span-5 space-y-1.5">
                 {filteredRuns.map(({ run, steps }, idx) => (
                   <button
                     key={run.id}
@@ -1790,7 +2214,11 @@ export function WorkflowBuilderShell() {
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span
                         className={`font-extrabold ${
-                          run.status === "success" ? "text-emerald-600" : "text-rose-600"
+                          run.status === "success"
+                            ? "text-emerald-600"
+                            : run.status === "awaiting_approval"
+                              ? "text-amber-600"
+                              : "text-rose-600"
                         }`}
                       >
                         {run.status.toUpperCase()} · {run.triggerType}
@@ -1805,7 +2233,48 @@ export function WorkflowBuilderShell() {
                   </button>
                 ))}
               </div>
-              <div className="lg:col-span-7 space-y-2 max-h-[420px] overflow-y-auto">
+              <div className="lg:col-span-7 space-y-2">
+                {activeExec?.run.status === "awaiting_approval" && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2 text-xs">
+                    <div className="flex items-center gap-1.5 font-extrabold text-amber-800 dark:text-amber-200">
+                      <ShieldCheck className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span>
+                        {activeExec.run.approvalCheckpoint?.approvalTitle ||
+                          "Human Approval Required"}
+                      </span>
+                    </div>
+                    {activeExec.run.approvalCheckpoint?.approvalMessage && (
+                      <p className="text-[11.5px] text-[var(--ink-2)]">
+                        {activeExec.run.approvalCheckpoint.approvalMessage}
+                      </p>
+                    )}
+                    <input
+                      value={approvalNote}
+                      onChange={(e) => setApprovalNote(e.target.value)}
+                      placeholder="Optional reviewer note..."
+                      className="w-full h-8 rounded-lg border border-amber-500/35 bg-[var(--field)] px-2.5 text-xs text-[var(--ink)]"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={approvalSubmitting}
+                        onClick={() => void handleApprovalDecision(activeExec.run.id, "approve")}
+                        className="btn btn-primary press !h-8 !px-3 text-xs"
+                      >
+                        {approvalSubmitting ? "Resuming..." : "Approve & Continue"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={approvalSubmitting}
+                        onClick={() => void handleApprovalDecision(activeExec.run.id, "reject")}
+                        className="btn press !h-8 !px-3 text-xs text-rose-600 border-rose-500/40"
+                      >
+                        Reject & Stop
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {activeExec?.steps.map((s) => (
                   <div
                     key={s.id}
@@ -1871,7 +2340,7 @@ export function WorkflowBuilderShell() {
               } lg:min-w-0 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-hidden ${
                 isFullscreen
                   ? "flex-1 min-h-0"
-                  : "h-[410px] sm:h-[460px] lg:h-auto lg:flex-1 lg:min-h-[260px]"
+                  : "h-[410px] sm:h-[460px] lg:h-auto lg:flex-1 min-h-[420px] lg:[@media(min-height:640px)]:min-h-[260px]"
               } relative transition-all`}
             >
               {/* Floating Single-Line Status Toast (Zero Layout Shift) */}
@@ -2254,6 +2723,8 @@ export function WorkflowBuilderShell() {
                     credentials={credentials}
                     webhook={webhook}
                     plainWebhookSecret={plainWebhookSecret}
+                    latestWebhookPayload={latestWebhookPayload}
+                    latestWebhookCapturedAt={latestWebhookCapturedAt}
                     latestStepLog={selectedNodeId ? stepLogMap.get(selectedNodeId) ?? null : null}
                     stepLogByNodeId={stepLogMap}
                     layoutMode="drawer"
@@ -2304,10 +2775,57 @@ export function WorkflowBuilderShell() {
                         setPlainWebhookSecret(json.plainHmacSecret ?? null);
                       }
                     }}
+                    onRefreshWebhookCapture={() =>
+                      activeWorkflow ? loadWorkflowDetails(activeWorkflow.id) : Promise.resolve()
+                    }
                     onOpenVault={() => setVaultOpen(true)}
                   />
                 ) : (
-                  <div className="p-2.5 space-y-1.5">
+                  <div className="p-2.5 space-y-2">
+                    {latestPendingApprovalRun && (
+                      <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-2 text-xs">
+                        <div className="flex items-center gap-1.5 font-extrabold text-amber-800 dark:text-amber-200">
+                          <ShieldCheck className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                          <span className="truncate">
+                            {latestPendingApprovalRun.approvalCheckpoint?.approvalTitle ||
+                              "Human Approval Required"}
+                          </span>
+                        </div>
+                        {latestPendingApprovalRun.approvalCheckpoint?.approvalMessage && (
+                          <p className="text-[11px] text-[var(--ink-2)]">
+                            {latestPendingApprovalRun.approvalCheckpoint.approvalMessage}
+                          </p>
+                        )}
+                        <input
+                          value={approvalNote}
+                          onChange={(e) => setApprovalNote(e.target.value)}
+                          placeholder="Optional note..."
+                          className="w-full h-7 rounded-lg border border-amber-500/35 bg-[var(--field)] px-2 text-[11px] text-[var(--ink)]"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={approvalSubmitting}
+                            onClick={() =>
+                              void handleApprovalDecision(latestPendingApprovalRun.id, "approve")
+                            }
+                            className="btn btn-primary press !h-7 !px-2.5 text-[11px]"
+                          >
+                            {approvalSubmitting ? "Resuming..." : "Approve & Continue"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={approvalSubmitting}
+                            onClick={() =>
+                              void handleApprovalDecision(latestPendingApprovalRun.id, "reject")
+                            }
+                            className="btn press !h-7 !px-2.5 text-[11px] text-rose-600 border-rose-500/40"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {latestSteps.length === 0 ? (
                       <p className="text-[11px] text-[var(--ink-3)] py-6 text-center">
                         No execution logs yet. Click Execute Workflow or press Ctrl+Enter.
@@ -2375,6 +2893,8 @@ export function WorkflowBuilderShell() {
           credentials={credentials}
           webhook={webhook}
           plainWebhookSecret={plainWebhookSecret}
+          latestWebhookPayload={latestWebhookPayload}
+          latestWebhookCapturedAt={latestWebhookCapturedAt}
           latestStepLog={stepLogMap.get(modalEditorNodeId) ?? null}
           stepLogByNodeId={stepLogMap}
           layoutMode="modal"
@@ -2423,6 +2943,9 @@ export function WorkflowBuilderShell() {
               setPlainWebhookSecret(json.plainHmacSecret ?? null);
             }
           }}
+          onRefreshWebhookCapture={() =>
+            activeWorkflow ? loadWorkflowDetails(activeWorkflow.id) : Promise.resolve()
+          }
           onOpenVault={() => setVaultOpen(true)}
         />
       )}
@@ -2433,6 +2956,156 @@ export function WorkflowBuilderShell() {
         credentials={credentials}
         onRefresh={refreshCredentials}
       />
+
+      {/* Website Chat Bubble Embed Snippet Modal */}
+      {embedModalOpen && webhook && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Website Chat Bubble Embed Snippet"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEmbedModalOpen(false);
+          }}
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="h-8 w-8 rounded-xl bg-[#4F46E5]/15 text-[#4F46E5] flex items-center justify-center">
+                  <Code2 className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-[var(--ink)]">
+                    Embed Chat Bubble on Any Website
+                  </h3>
+                  <p className="text-[11px] text-[var(--ink-3)]">
+                    Paste this 3-line snippet before <code>&lt;/body&gt;</code> on your portfolio or landing page ($0).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close embed modal"
+                onClick={() => setEmbedModalOpen(false)}
+                className="btn press !h-7.5 !w-7.5 !p-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto">
+              {embedScriptCode}
+            </pre>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[var(--ink-3)]">
+                Talks directly to your live Published workflow endpoint.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(embedScriptCode);
+                  setCopiedEmbed(true);
+                  setTimeout(() => setCopiedEmbed(false), 1800);
+                }}
+                className="btn btn-primary press !h-8 !px-3 text-xs"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {copiedEmbed ? "Copied Snippet ✓" : "Copy Embed Code"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Portable Workflow JSON Import Modal */}
+      {importModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Import Workflow JSON"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setImportModalOpen(false);
+          }}
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl p-5 space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold text-[var(--ink)]">
+                  Import Portable Workflow JSON
+                </h3>
+                <p className="text-[11px] text-[var(--ink-3)]">
+                  Upload a <code>.json</code> export or paste JSON below. Schema is validated and credential IDs are stripped safely.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close import modal"
+                onClick={() => setImportModalOpen(false)}
+                className="btn press !h-7.5 !w-7.5 !p-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 font-bold">
+                <button
+                  type="button"
+                  onClick={() => setImportTargetMode("replace")}
+                  className={`px-2.5 py-1 rounded cursor-pointer ${
+                    importTargetMode === "replace" ? "bg-[#4F46E5] text-white" : "text-[var(--ink-3)]"
+                  }`}
+                >
+                  Replace Current Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportTargetMode("create")}
+                  className={`px-2.5 py-1 rounded cursor-pointer ${
+                    importTargetMode === "create" ? "bg-[#4F46E5] text-white" : "text-[var(--ink-3)]"
+                  }`}
+                >
+                  Create New Workflow
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => importInputRef.current?.click()}
+                className="btn press !h-7.5 !px-2.5 text-[11px]"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Choose .json File
+              </button>
+            </div>
+
+            <textarea
+              rows={8}
+              value={importJsonText}
+              onChange={(e) => setImportJsonText(e.target.value)}
+              placeholder='{"name":"My Workflow","nodes":[...],"edges":[...]}'
+              className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-2.5 font-mono text-[11px] text-[var(--ink)]"
+            />
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(false)}
+                className="btn press !h-8 !px-3"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!importJsonText.trim() || saving}
+                onClick={() => void applyImportedJsonText(importJsonText, importTargetMode)}
+                className="btn btn-primary press !h-8 !px-3"
+              >
+                {saving ? "Importing..." : "Validate & Import"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Editorial Agent Templates Gallery Modal */}
       {templatesOpen && (() => {
@@ -2523,7 +3196,7 @@ export function WorkflowBuilderShell() {
               </div>
 
               {/* 20-Template Responsive Card Grid */}
-              <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3 overflow-y-auto flex-1 bg-[var(--paper)]">
+              <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3 overflow-y-auto flex-1 min-h-0 bg-[var(--paper)]">
                 {visibleTemplates.length === 0 ? (
                   <p className="md:col-span-2 text-center py-10 text-xs font-semibold text-[var(--ink-3)]">
                     No templates match &ldquo;{templateQuery}&rdquo;. Try clearing your search.

@@ -12,6 +12,11 @@ import {
   saveAgentMemoryTurns,
 } from "../../repositories/workflow-store";
 import { assertSafePublicTargetUrl, safeJsonParse } from "./expressions";
+import {
+  formatKnowledgeContextBlock,
+  retrieveKnowledgeChunks,
+  type KnowledgeMatch,
+} from "./knowledge";
 import { callMcpServerTool, listMcpServerTools } from "./mcp-client";
 import type { WorkflowNodeConfig, WorkflowTokenUsage } from "./types";
 
@@ -28,6 +33,7 @@ export interface AgentRunResult {
   provider: string;
   model: string;
   mode: "live" | "dry_run_no_key";
+  knowledgeMatches?: KnowledgeMatch[];
 }
 
 function estimateUsdCost(provider: string, totalTokens: number): number {
@@ -184,6 +190,7 @@ export async function runWorkflowAgent(params: {
   nodeId: string;
   config: WorkflowNodeConfig;
   mcpEndpoints?: AttachedMcpEndpoint[];
+  knowledgeMatches?: KnowledgeMatch[];
   resolvedSystemPrompt: string;
   resolvedUserPrompt: string;
 }): Promise<AgentRunResult> {
@@ -237,24 +244,47 @@ export async function runWorkflowAgent(params: {
   const memKey = `${tenantId}::${workflowId}::${config.memoryKey || nodeId}`;
   const history = config.memoryEnabled ? await loadAgentMemoryTurns(tenantId, memKey) : [];
 
+  const matches =
+    params.knowledgeMatches && params.knowledgeMatches.length > 0
+      ? params.knowledgeMatches
+      : config.knowledgeText || (config.knowledgeDocs && config.knowledgeDocs.length > 0)
+        ? retrieveKnowledgeChunks({
+            query: resolvedUserPrompt,
+            knowledgeText: config.knowledgeText,
+            knowledgeDocs: config.knowledgeDocs,
+            topK: config.knowledgeTopK ?? 4,
+          })
+        : [];
+  const knowledgeBlock = formatKnowledgeContextBlock(matches);
+
   const structuredInstructions = config.structuredJson
     ? `\n\nRespond with ONE raw JSON object as plain text matching this schema shape (do NOT call any tool named "JSON" and do NOT wrap in markdown code fences): ${config.jsonSchemaHint || '{"priority":"high|normal","summary":"string","reply":"string"}'}`
     : "";
 
-  const fullInstructions = `${resolvedSystemPrompt || "You are a helpful RoleLoop workflow AI agent."}${structuredInstructions}`;
+  const knowledgeInstructions = knowledgeBlock
+    ? `\n\n### Grounded Knowledge Base Citations\n${knowledgeBlock}\nUse these verified citations when answering.`
+    : "";
+
+  const fullInstructions = `${resolvedSystemPrompt || "You are a helpful RoleLoop workflow AI agent."}${knowledgeInstructions}${structuredInstructions}`;
 
   const runSandboxFallback = async (): Promise<AgentRunResult> => {
     const isUrgent = /urgent|friday|120|high|fail|critical|down|error|pro/i.test(resolvedUserPrompt);
     const priorityVal = isUrgent ? "high" : "normal";
     const mcpNote = mcpEndpoints.length > 0 ? ` [${mcpEndpoints.length} MCP endpoint(s) attached]` : "";
-    const summaryText = `Analyzed workflow input (${resolvedUserPrompt.slice(0, 90)}${resolvedUserPrompt.length > 90 ? "..." : ""}). Priority=${priorityVal}.${mcpNote} (Attach a BYOK API key in Credentials Vault for live inference.)`;
+    const kbSnippet =
+      matches.length > 0
+        ? ` [Knowledge: ${matches[0].sourceName} — ${matches[0].text.slice(0, 120)}${matches[0].text.length > 120 ? "..." : ""}]`
+        : "";
+    const summaryText = `Analyzed workflow input (${resolvedUserPrompt.slice(0, 90)}${resolvedUserPrompt.length > 90 ? "..." : ""}). Priority=${priorityVal}.${mcpNote}${kbSnippet} (Attach a BYOK API key in Credentials Vault for live inference.)`;
     const structuredObj = config.structuredJson
       ? {
           priority: priorityVal,
           summary: summaryText,
-          reply: isUrgent
-            ? "Escalating high-priority request for immediate follow-up."
-            : "Logged request for standard processing.",
+          reply: matches.length > 0
+            ? `Based on ${matches[0].sourceName}: ${matches[0].text.slice(0, 180)}`
+            : isUrgent
+              ? "Escalating high-priority request for immediate follow-up."
+              : "Logged request for standard processing.",
         }
       : null;
 
@@ -275,6 +305,7 @@ export async function runWorkflowAgent(params: {
       provider,
       model: displayModel,
       mode: "dry_run_no_key",
+      ...(matches.length > 0 ? { knowledgeMatches: matches } : {}),
     };
   };
 
@@ -421,5 +452,6 @@ export async function runWorkflowAgent(params: {
     provider,
     model: displayModel,
     mode: "live",
+    ...(matches.length > 0 ? { knowledgeMatches: matches } : {}),
   };
 }

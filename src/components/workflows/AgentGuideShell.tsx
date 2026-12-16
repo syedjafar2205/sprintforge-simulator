@@ -172,11 +172,29 @@ const SLIDES: GuideSlide[] = [
         ],
         tip: "With a gsk_... Groq key saved in Vault, RoleLoop automatically routes requests to https://api.groq.com/openai/v1 — you don't even have to type a custom URL.",
       },
+      {
+        heading: "All Supported Model IDs Cheat Sheet (By Provider)",
+        points: [
+          "Groq (Provider: Chat Completions (/v1), key gsk_...): openai/gpt-oss-20b (Fastest ~1,000 tok/s, default for roleloop-chat) | openai/gpt-oss-120b (Stronger 120B reasoning) | llama-3.1-8b-instant | llama-3.3-70b-versatile (Llama models require access in Groq Console).",
+          "Google Gemini (Provider: Flash LLM Engine, key AIza...): gemini-3.8-flash (Latest coding & tool-calling Flash) | gemini-3.6-flash (Fast stable) | gemini-3.5-flash-lite (Lowest latency for high-volume chat) | gemini-2.5-flash (Fallback) | gemini-4-carbon / gemini-4-argon (Flagship, if enabled on project).",
+          "OpenAI (Provider: Chat Completions (/v1), key sk-...): gpt-4o-mini (Default if left on roleloop-chat) | gpt-4.1-mini (1M context) | gpt-5-mini | gpt-5.",
+          "Anthropic Claude (Provider: Messages Reasoning API, key sk-ant-...): claude-haiku-5-5 | claude-haiku-4-5 | claude-sonnet-5-5 | claude-opus-5-5.",
+          "Local / Ollama / Custom (/v1) (Provider: Local / Custom (/v1)): llama3.2 (Default) | qwen2.5:7b | mistral (or any loaded model tag).",
+        ],
+      },
     ],
     snippets: [
       {
-        label: "Recommended Fast Groq Model ID (Paste in AI Agent -> Model ID)",
+        label: "Fastest Free Groq Model ID (Chat Completions (/v1))",
         code: "openai/gpt-oss-20b",
+      },
+      {
+        label: "Best Free Google Gemini Model IDs (Flash LLM Engine)",
+        code: "gemini-3.8-flash\ngemini-3.5-flash-lite",
+      },
+      {
+        label: "OpenAI & Anthropic Model IDs",
+        code: "OpenAI (Chat Completions): gpt-4o-mini  |  gpt-4.1-mini\nAnthropic (Messages API): claude-haiku-5-5  |  claude-sonnet-5-5",
       },
     ],
   },
@@ -280,12 +298,10 @@ const SLIDES: GuideSlide[] = [
       {
         heading: "Part A — Build & test on RoleLoop in 3 minutes (Blank Canvas)",
         points: [
-          "1. Click '...' -> 'New Blank Workflow' -> 'Add first step...' -> add 'Webhook Trigger' and rename it 'WhatsApp Webhook' (it automatically gets the green WhatsApp logo!).",
-          "2. Add 'AI Agent' -> connect WhatsApp Webhook -> AI Agent -> set Provider = 'Chat Completions (/v1)', Model ID = 'openai/gpt-oss-20b'.",
-          "3. Set System Instructions (e.g. 'Reply warmly in 2-3 short lines for WhatsApp support.') and User Prompt to: Sender: {{trigger.body.ProfileName}} ({{trigger.body.From}})\nMessage: {{trigger.body.Body}}",
-          "4. Tick 'Window Memory', click '+' under Memory on the AI Agent bottom edge, and set Session Key = {{trigger.body.From}} so every phone number keeps its own chat history.",
-          "5. Optional: add 'Respond / Output' renamed 'Send WhatsApp Reply', connect AI Agent -> Send WhatsApp Reply, and return { reply: {{<AGENT_ID>.output.text}} } (check Node (<id>) at the top of Node Config).",
-          "6. Click 'Execute Workflow' -> 'Save' -> 'Publish' -> click 'Open Live Chat' and switch to the 'WhatsApp Mode' tab! Test different Simulated Phone numbers to verify separate memory.",
+          "1. Click '...' -> 'New Blank Workflow' -> 'Add first step...' -> add 'Webhook Trigger' -> click the 1-Click 'WhatsApp' Channel Preset button inside Node Config (or rename it 'WhatsApp Webhook') to turn it green and auto-fill the WhatsApp test JSON.",
+          "2. Add 'AI Agent' -> connect WhatsApp Webhook -> AI Agent. Your WhatsApp System Instructions, User Prompt, Window Memory, and Session Key ({{trigger.body.From}}) are filled automatically! Set Provider = 'Chat Completions (/v1)' and Model ID = 'openai/gpt-oss-20b' (or Flash + gemini-3.8-flash).",
+          "3. Click '+' -> under Actions add 'Respond / Output' -> connect AI Agent -> Send WhatsApp Reply (auto-wired to your exact AI Agent ID automatically!).",
+          "4. Click 'Execute Workflow' -> 'Save' -> 'Publish' -> click 'Open Live Chat' and switch to the 'WhatsApp Mode' tab to test multiple phone numbers with separate memory!",
         ],
       },
       {

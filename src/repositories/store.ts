@@ -3949,6 +3949,44 @@ export function flagPasswordResetRequest(
   }
 }
 
+function computeStudentActivityStats(
+  prog: StudentProgress | undefined,
+  ws: StudentToolWorkspace | undefined
+) {
+  const shippedDaysCount = prog
+    ? prog.tasks.filter((t) => t.status === "completed").length
+    : 0;
+  const codingSolvedCount = ws
+    ? Object.values(ws.interviewBankAttempts ?? {}).filter(
+        (a) => a?.solvedIndependently || (a?.solutionViewed && (a?.attemptsRun ?? 0) > 0)
+      ).length
+    : 0;
+  const examsPassedCount = ws
+    ? Object.values(ws.oaResults ?? {}).filter((o) => o?.passed).length
+    : 0;
+  const mocksQualifiedCount = ws
+    ? Object.values(ws.qualifierAttempts ?? {}).filter((q) => q?.qualified).length
+    : 0;
+  const visualLessonsDone = ws && Array.isArray(ws.masteredTopicIds)
+    ? ws.masteredTopicIds.length
+    : 0;
+  const rolesCoveredCount =
+    prog && Array.isArray(prog.rolesExperienced) && prog.rolesExperienced.length > 0
+      ? prog.rolesExperienced.length
+      : 1;
+
+  const stats = computeStudentStreakAndXp({
+    shippedDaysCount,
+    codingSolvedCount,
+    examsPassedCount,
+    mocksQualifiedCount,
+    visualLessonsDone,
+    rolesCoveredCount,
+  });
+
+  return { shippedDaysCount, stats };
+}
+
 export function getSuperAdminOverview() {
   const state = getState();
   const institutions = state.institutions.map((inst) => {
@@ -3983,11 +4021,72 @@ export function getSuperAdminOverview() {
     createdAt: app.createdAt,
   }));
 
+  const customers = state.users
+    .filter((u) => u.userType === "student")
+    .map((u) => {
+      const plan = getUserPlanStatus(u);
+      const planCategory: "pro_active" | "free_trial" | "registered_pending" | "expired" =
+        plan.hasProAccess
+          ? "pro_active"
+          : plan.planSelectionPending
+            ? "registered_pending"
+            : plan.proExpired || plan.trialExpired
+              ? "expired"
+              : "free_trial";
+      const progress = state.studentProgress[u.id];
+      const paymentSource: "Razorpay" | "Admin Grant" | "Campus" | "Free" =
+        u.razorpayPaymentId && !u.razorpayPaymentId.startsWith("pay_admin")
+          ? "Razorpay"
+          : u.razorpayPaymentId?.startsWith("pay_admin")
+            ? "Admin Grant"
+            : u.institutionId &&
+                u.institutionId !== "inst-open-cohort" &&
+                u.institutionId !== "inst-ind"
+              ? "Campus"
+              : "Free";
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        githubUsername: u.githubUsername,
+        planCategory,
+        badgeLabel: plan.badgeLabel,
+        hasProAccess: plan.hasProAccess,
+        planTier: u.planTier ?? "free_trial",
+        daysLeft: plan.proDaysLeft ?? (plan.hasProAccess ? undefined : plan.trialDaysLeft),
+        proActivatedAt: u.proActivatedAt,
+        proExpiresAt: plan.proExpiresAt ?? u.proExpiresAt,
+        trialStartedAt: u.trialStartedAt,
+        trialEndsAt: plan.trialEndsAt ?? u.trialEndsAt,
+        emailVerified: Boolean(u.emailVerified),
+        paymentSource,
+        razorpayOrderId: u.razorpayOrderId,
+        xp: computeStudentActivityStats(progress, state.toolWorkspaces?.[u.id]).stats.xp,
+        completedDays: progress ? progress.tasks.filter((t) => t.status === "completed").length : 0,
+        isDemoAccount: isReservedDemoEmail(u.email),
+      };
+    })
+    .sort((a, b) => {
+      const dateA = Date.parse(a.proActivatedAt || a.trialStartedAt || "") || 0;
+      const dateB = Date.parse(b.proActivatedAt || b.trialStartedAt || "") || 0;
+      return dateB - dateA;
+    });
+
+  const customerCounts = {
+    total: customers.length,
+    proActive: customers.filter((c) => c.planCategory === "pro_active").length,
+    freeTrial: customers.filter((c) => c.planCategory === "free_trial").length,
+    registeredPending: customers.filter((c) => c.planCategory === "registered_pending").length,
+    expired: customers.filter((c) => c.planCategory === "expired").length,
+  };
+
   return {
     totalInstitutions: institutions.length,
-    totalStudents: state.users.filter((u) => u.userType === "student").length,
+    totalStudents: customers.length,
     totalSquads: state.groups.length,
     pendingApplicationsCount: applications.filter((a) => a.status === "pending").length,
+    customerCounts,
+    customers,
     applications,
     institutions,
   };
@@ -5292,36 +5391,7 @@ export function getStudentLeaderboardSnapshot(
   const scored = students.map((u) => {
     const prog = state.studentProgress[u.id];
     const ws = state.toolWorkspaces?.[u.id];
-    const shippedDaysCount = prog
-      ? prog.tasks.filter((t) => t.status === "completed").length
-      : 0;
-    const codingSolvedCount = ws
-      ? Object.values(ws.interviewBankAttempts ?? {}).filter(
-          (a) => a?.solvedIndependently || (a?.solutionViewed && (a?.attemptsRun ?? 0) > 0)
-        ).length
-      : 0;
-    const examsPassedCount = ws
-      ? Object.values(ws.oaResults ?? {}).filter((o) => o?.passed).length
-      : 0;
-    const mocksQualifiedCount = ws
-      ? Object.values(ws.qualifierAttempts ?? {}).filter((q) => q?.qualified).length
-      : 0;
-    const visualLessonsDone = ws && Array.isArray(ws.masteredTopicIds)
-      ? ws.masteredTopicIds.length
-      : 0;
-    const rolesCoveredCount =
-      prog && Array.isArray(prog.rolesExperienced) && prog.rolesExperienced.length > 0
-        ? prog.rolesExperienced.length
-        : 1;
-
-    const stats = computeStudentStreakAndXp({
-      shippedDaysCount,
-      codingSolvedCount,
-      examsPassedCount,
-      mocksQualifiedCount,
-      visualLessonsDone,
-      rolesCoveredCount,
-    });
+    const { stats } = computeStudentActivityStats(prog, ws);
 
     return {
       userId: u.id,

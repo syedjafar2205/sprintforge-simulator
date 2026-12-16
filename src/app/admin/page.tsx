@@ -2,7 +2,23 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, CheckCircle2, Clock, KeyRound, Loader2, LogOut, Plus, RotateCcw, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import {
+  Building2,
+  CheckCircle2,
+  Clock,
+  Crown,
+  Download,
+  KeyRound,
+  Loader2,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { BackButton } from "../../components/roleloop/BackButton";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
@@ -34,13 +50,62 @@ interface AdminApplicationRow {
   createdAt: string;
 }
 
+type CustomerPlanFilter = "all" | "pro_active" | "free_trial" | "registered_pending" | "expired";
+
+interface AdminCustomerRow {
+  id: string;
+  name: string;
+  email: string;
+  githubUsername: string;
+  planCategory: Exclude<CustomerPlanFilter, "all">;
+  badgeLabel: string;
+  hasProAccess: boolean;
+  planTier: "free_trial" | "pro";
+  daysLeft?: number;
+  proActivatedAt?: string;
+  proExpiresAt?: string;
+  trialStartedAt?: string;
+  trialEndsAt?: string;
+  emailVerified: boolean;
+  paymentSource: "Razorpay" | "Admin Grant" | "Campus" | "Free";
+  razorpayOrderId?: string;
+  xp: number;
+  completedDays: number;
+  isDemoAccount: boolean;
+}
+
 interface AdminOverview {
   totalInstitutions: number;
   totalStudents: number;
   totalSquads: number;
   pendingApplicationsCount: number;
+  customerCounts?: {
+    total: number;
+    proActive: number;
+    freeTrial: number;
+    registeredPending: number;
+    expired: number;
+  };
+  customers?: AdminCustomerRow[];
   applications: AdminApplicationRow[];
   institutions: AdminInstitutionRow[];
+}
+
+function escapeCsvCell(value: string | number | boolean | undefined): string {
+  const raw = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function formatShortDate(iso?: string): string {
+  if (!iso) return "—";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "—";
+  return new Date(ms).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function suggestCode(collegeName: string): string {
@@ -92,6 +157,9 @@ export default function SuperAdminPage() {
   const [grantEmail, setGrantEmail] = useState("");
   const [grantDays, setGrantDays] = useState("365");
   const [grantBusy, setGrantBusy] = useState(false);
+  const [customerFilter, setCustomerFilter] = useState<CustomerPlanFilter>("all");
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerLimit, setCustomerLimit] = useState(50);
 
   async function handleResetInstitutePassword(instId: string) {
     if (!resetInstPassword.trim()) return;
@@ -282,9 +350,8 @@ export default function SuperAdminPage() {
     }
   }
 
-  async function handleGrantProByEmail(e: React.FormEvent) {
-    e.preventDefault();
-    if (grantBusy || !grantEmail.trim()) return;
+  async function activateProForEmail(email: string, durationDays: number): Promise<boolean> {
+    if (grantBusy || !email.trim()) return false;
     setGrantBusy(true);
     setNotice(null);
     try {
@@ -293,8 +360,8 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "grant_pro_access",
-          email: grantEmail.trim(),
-          durationDays: Number(grantDays) || 365,
+          email: email.trim(),
+          durationDays,
         }),
       });
       const json = (await res.json()) as {
@@ -310,16 +377,69 @@ export default function SuperAdminPage() {
       };
       if (!res.ok || !json.ok || !json.granted) {
         setNotice(json.error ?? "Failed to grant Pro access");
-        return;
+        return false;
       }
       if (json.overview) setOverview(json.overview);
       setNotice(
         `Granted RoleLoop Pro (${json.granted.durationDays} days) to ${json.granted.name} (${json.granted.email}). Sign out and sign back in on that account once to refresh its session.`
       );
-      setGrantEmail("");
+      return true;
     } finally {
       setGrantBusy(false);
     }
+  }
+
+  async function handleGrantProByEmail(e: React.FormEvent) {
+    e.preventDefault();
+    const ok = await activateProForEmail(grantEmail, Number(grantDays) || 365);
+    if (ok) setGrantEmail("");
+  }
+
+  function handleExportCustomersCsv(rows: AdminCustomerRow[]) {
+    const header = [
+      "Name",
+      "Email",
+      "Username",
+      "Plan Status",
+      "Badge",
+      "Days Left",
+      "Payment Source",
+      "Email Verified",
+      "Joined / Trial Start",
+      "Pro Activated",
+      "Pro Expires",
+      "XP",
+      "Completed Days",
+    ];
+    const lines = [
+      header.map((h) => escapeCsvCell(h)).join(","),
+      ...rows.map((r) =>
+        [
+          r.name,
+          r.email,
+          r.githubUsername,
+          r.planCategory,
+          r.badgeLabel,
+          r.daysLeft ?? "",
+          r.paymentSource,
+          r.emailVerified ? "Yes" : "No",
+          r.trialStartedAt ?? "",
+          r.proActivatedAt ?? "",
+          r.proExpiresAt ?? "",
+          r.xp,
+          r.completedDays,
+        ]
+          .map((cell) => escapeCsvCell(cell))
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `roleloop-customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   async function handleResetUsersProgressDay1(singleEmail?: string) {
@@ -403,6 +523,25 @@ export default function SuperAdminPage() {
   const pendingApps = (overview?.applications ?? []).filter(
     (a) => a.status === "pending"
   );
+  const allCustomers = overview?.customers ?? [];
+  const counts = overview?.customerCounts ?? {
+    total: allCustomers.length,
+    proActive: allCustomers.filter((c) => c.planCategory === "pro_active").length,
+    freeTrial: allCustomers.filter((c) => c.planCategory === "free_trial").length,
+    registeredPending: allCustomers.filter((c) => c.planCategory === "registered_pending").length,
+    expired: allCustomers.filter((c) => c.planCategory === "expired").length,
+  };
+  const qNorm = customerQuery.trim().toLowerCase();
+  const filteredCustomers = allCustomers.filter((c) => {
+    if (customerFilter !== "all" && c.planCategory !== customerFilter) return false;
+    if (!qNorm) return true;
+    return (
+      c.name.toLowerCase().includes(qNorm) ||
+      c.email.toLowerCase().includes(qNorm) ||
+      c.githubUsername.toLowerCase().includes(qNorm)
+    );
+  });
+  const visibleCustomers = filteredCustomers.slice(0, customerLimit);
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
@@ -513,6 +652,208 @@ export default function SuperAdminPage() {
                 {notice}
               </Card>
             )}
+
+            {/* Registered Customers & Pro Plan Directory */}
+            <Card className="p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="headline text-xl flex items-center gap-2">
+                    <Users className="h-5 w-5 text-[var(--accent)]" />
+                    Registered Customers &amp; Plans ({counts.total})
+                  </h2>
+                  <p className="text-xs text-[var(--ink-2)]">
+                    See everyone signed up, check who is <strong>Pro Active</strong> vs <strong>5-Day Free Trial</strong> vs <strong>Just Registered</strong> or <strong>Expired</strong>, and activate Pro in 1 click.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleExportCustomersCsv(filteredCustomers)}
+                  disabled={filteredCustomers.length === 0}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV ({filteredCustomers.length})
+                </Button>
+              </div>
+
+              {/* Plan Status Filter Pills + Search */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter customers by plan">
+                  {(
+                    [
+                      { id: "all", label: `All (${counts.total})` },
+                      { id: "pro_active", label: `Pro Active (${counts.proActive})` },
+                      { id: "free_trial", label: `Free Trial (${counts.freeTrial})` },
+                      { id: "registered_pending", label: `Just Registered (${counts.registeredPending})` },
+                      { id: "expired", label: `Expired (${counts.expired})` },
+                    ] as const
+                  ).map((tab) => {
+                    const active = customerFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setCustomerFilter(tab.id);
+                          setCustomerLimit(50);
+                        }}
+                        className={`rounded-full border-2 px-3 py-1 text-xs font-extrabold cursor-pointer transition-colors ${
+                          active
+                            ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                            : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="relative w-full lg:w-72">
+                  <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
+                    aria-label="Search customers by name or email"
+                    placeholder="Search name or email..."
+                    value={customerQuery}
+                    onChange={(e) => {
+                      setCustomerQuery(e.target.value);
+                      setCustomerLimit(50);
+                    }}
+                    className="!pl-8 !h-9 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Customers Table */}
+              {visibleCustomers.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--line-mid)] p-6 text-center text-xs text-[var(--ink-3)]">
+                  No customers match this filter.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-[var(--line-mid)]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[var(--paper-2)] border-b border-[var(--line-mid)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-3)]">
+                      <tr>
+                        <th className="px-3 py-2.5 font-extrabold">Customer</th>
+                        <th className="px-3 py-2.5 font-extrabold">Plan Status</th>
+                        <th className="px-3 py-2.5 font-extrabold">Source &amp; Dates</th>
+                        <th className="px-3 py-2.5 font-extrabold">Progress</th>
+                        <th className="px-3 py-2.5 font-extrabold text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--line-soft)] bg-[var(--surface)]">
+                      {visibleCustomers.map((c) => {
+                        const badgeClass =
+                          c.planCategory === "pro_active"
+                            ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                            : c.planCategory === "free_trial"
+                              ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                              : c.planCategory === "registered_pending"
+                                ? "border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                                : "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300";
+
+                        const statusText =
+                          c.planCategory === "pro_active"
+                            ? `Pro Active${typeof c.daysLeft === "number" ? ` · ${c.daysLeft}d left` : ""}`
+                            : c.planCategory === "free_trial"
+                              ? `Free Trial · ${c.daysLeft ?? 5}d left`
+                              : c.planCategory === "registered_pending"
+                                ? "Just Registered (Plan Pending)"
+                                : "Expired";
+
+                        return (
+                          <tr key={c.id} className="hover:bg-[var(--paper-2)]/60">
+                            <td className="px-3 py-2.5 align-top">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-extrabold text-[var(--ink)]">{c.name}</span>
+                                {c.emailVerified && (
+                                  <span title="Email Verified">
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                                  </span>
+                                )}
+                                {c.isDemoAccount && (
+                                  <span className="rounded px-1.5 py-0.5 font-mono text-[9px] font-bold bg-[var(--paper-2)] border border-[var(--line-mid)] text-[var(--ink-3)]">
+                                    DEMO
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-mono text-[11px] text-[var(--ink-2)]">{c.email}</p>
+                            </td>
+
+                            <td className="px-3 py-2.5 align-top">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${badgeClass}`}
+                              >
+                                {c.planCategory === "pro_active" && <Crown className="h-3 w-3" />}
+                                {statusText}
+                              </span>
+                            </td>
+
+                            <td className="px-3 py-2.5 align-top text-[11px] text-[var(--ink-2)] space-y-0.5">
+                              <p className="font-bold text-[var(--ink)]">{c.paymentSource}</p>
+                              <p>
+                                Joined: {formatShortDate(c.trialStartedAt || c.proActivatedAt)}
+                                {c.proExpiresAt ? ` · Exp: ${formatShortDate(c.proExpiresAt)}` : ""}
+                              </p>
+                            </td>
+
+                            <td className="px-3 py-2.5 align-top font-mono text-[11px] text-[var(--ink-2)]">
+                              <p>{c.xp} XP</p>
+                              <p>{c.completedDays} days</p>
+                            </td>
+
+                            <td className="px-3 py-2.5 align-top text-right">
+                              {!c.hasProAccess ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="primary"
+                                  disabled={grantBusy}
+                                  onClick={() => void activateProForEmail(c.email, 365)}
+                                  className="!h-7 !px-2.5 text-[11px]"
+                                >
+                                  Make Pro (1 Yr)
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={grantBusy}
+                                  onClick={() => {
+                                    setGrantEmail(c.email);
+                                    document.getElementById("admin-grant-pro-email")?.focus();
+                                  }}
+                                  className="!h-7 !px-2 text-[11px]"
+                                >
+                                  Extend
+                                </Button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {filteredCustomers.length > visibleCustomers.length && (
+                <div className="flex items-center justify-between text-xs text-[var(--ink-2)] pt-1">
+                  <span>
+                    Showing {visibleCustomers.length} of {filteredCustomers.length} customers
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setCustomerLimit((n) => n + 100)}
+                  >
+                    Load 100 More
+                  </Button>
+                </div>
+              )}
+            </Card>
 
             {/* Pending Campus Pilot Applications Queue */}
             <Card className="p-5 space-y-4">

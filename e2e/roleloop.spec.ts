@@ -285,10 +285,14 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await adminPage.getByPlaceholder("Enter Super-Admin secret key...").fill("e2e-superadmin-test-key");
   await adminPage.getByRole("button", { name: /Unlock Super-Admin Console/i }).click();
   await expect(adminPage.locator("#admin-grant-pro-email")).toBeVisible();
+  await expect(adminPage.locator("body")).toContainText(/Registered Customers & Plans/i);
+  await expect(adminPage.locator("body")).toContainText(proEmail);
   await adminPage.locator("#admin-grant-pro-email").fill(proEmail);
   await adminPage.locator("#admin-grant-pro-days").selectOption("365");
   await adminPage.getByRole("button", { name: /Grant Full Pro Access/i }).click();
   await expect(adminPage.locator("body")).toContainText(/Granted RoleLoop Pro/i);
+  await adminPage.getByRole("tab", { name: /^Pro Active/i }).click();
+  await expect(adminPage.locator("table")).toContainText(proEmail);
   const adminOverflow = await adminPage.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth
   );

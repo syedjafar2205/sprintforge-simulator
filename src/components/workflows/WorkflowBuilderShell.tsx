@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
+import { buildSmartNodeDefaultsForAdd } from "../../domain/workflows/channel-presets";
 import {
   WORKFLOW_NODE_PALETTE,
   WORKFLOW_STARTER_TEMPLATES,
@@ -783,14 +784,15 @@ export function WorkflowBuilderShell() {
       }
     }
 
+    const smart = buildSmartNodeDefaultsForAdd(item, allGraphNodes);
     const newNode: Node<CanvasNodeData> = {
       id,
       type: "wfNode",
       position: nextPos,
       data: {
-        label: item.label,
+        label: smart.label,
         kind: item.kind,
-        config: { ...item.defaultConfig },
+        config: smart.config,
         stepStatus: "idle",
         ...nodeHandlersRef.current,
       },

@@ -17,6 +17,10 @@ import {
   X,
 } from "lucide-react";
 import {
+  buildChannelPresetPatch,
+  WORKFLOW_CHANNEL_PRESETS,
+} from "../../domain/workflows/channel-presets";
+import {
   resolveTemplateString,
   safeJsonParse,
   validateCronSchedule,
@@ -310,8 +314,62 @@ export function NodeInspectorPanel({
     ? safeJsonParse(node.pinnedDataJson, {})
     : latestStepLog?.output ?? null;
 
+  const showChannelPresets =
+    node.kind === "trigger_webhook" ||
+    node.kind === "trigger_manual" ||
+    node.kind === "ai_agent" ||
+    node.kind === "action_output";
+
   const renderParametersForm = () => (
     <div className="space-y-3 text-xs">
+      {/* 1-Click Channel Auto-Presets (Auto-fills WhatsApp / ChatGPT / Telegram / Slack / Email payloads & prompts) */}
+      {showChannelPresets && (
+        <div className="space-y-1.5 rounded-xl border border-[#4F46E5]/20 bg-[#4F46E5]/[0.04] p-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[#4F46E5]">
+              1-Click Channel Preset (Auto-Fills Prompts & JSON)
+            </span>
+            {copiedText?.startsWith("preset:") && (
+              <span className="font-mono text-[9.5px] font-extrabold text-emerald-600">
+                Applied ✓
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {WORKFLOW_CHANNEL_PRESETS.map((preset) => {
+              const active = cfg.brandIcon === preset.brandIcon;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    onChangeNode(
+                      node.id,
+                      buildChannelPresetPatch({ preset: preset.id, node, allNodes })
+                    );
+                    setCopiedText(`preset:${preset.id}`);
+                    setTimeout(() => setCopiedText(null), 1500);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                    active
+                      ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                      : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink)] hover:border-[#4F46E5]/50"
+                  }`}
+                >
+                  <WorkflowNodeLogo
+                    kind={node.kind}
+                    label={preset.label}
+                    config={{ ...cfg, brandIcon: preset.brandIcon }}
+                    size="sm"
+                  />
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Dynamic Variable Chips */}
       <div className="space-y-1">
         <span className="font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
@@ -651,6 +709,20 @@ export function NodeInspectorPanel({
                   Output Parser (JSON)
                 </label>
               </div>
+
+              {cfg.memoryEnabled && (
+                <div>
+                  <label className="block text-[11px] font-bold text-[var(--ink-2)] mb-1">
+                    Memory Session Key
+                  </label>
+                  <input
+                    value={cfg.memoryKey ?? "default-thread"}
+                    onChange={(e) => updateConfig({ memoryKey: e.target.value })}
+                    placeholder="{{trigger.body.From}} or {{trigger.body.userId}}"
+                    className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px] text-[var(--ink)]"
+                  />
+                </div>
+              )}
 
               {cfg.structuredJson && (
                 <div>

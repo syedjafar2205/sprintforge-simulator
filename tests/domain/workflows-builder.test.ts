@@ -41,6 +41,10 @@ import {
   WORKFLOW_ICON_CHOICES,
 } from "../../src/components/workflows/WorkflowNodeLogo";
 import {
+  buildChannelPresetPatch,
+  buildSmartNodeDefaultsForAdd,
+} from "../../src/domain/workflows/channel-presets";
+import {
   activateStudentProSubscription,
   registerStudent,
   resetStoreForTests,
@@ -1004,5 +1008,46 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     expect(blankJson.ok).toBe(true);
     expect(blankJson.version.nodes).toHaveLength(0);
     expect(blankJson.version.edges).toHaveLength(0);
+
+    // Smart Channel Presets automatically fill WhatsApp payload, AI prompt, Memory Key & actual AI Agent ID in Reply JSON
+    const waTrigNode = {
+      id: "trig_wa1",
+      kind: "trigger_webhook" as const,
+      label: "Webhook Trigger",
+      position: { x: 0, y: 0 },
+      config: {},
+    };
+    const trigPatch = buildChannelPresetPatch({
+      preset: "whatsapp",
+      node: waTrigNode,
+      allNodes: [waTrigNode],
+    });
+    expect(trigPatch.label).toBe("WhatsApp Webhook");
+    expect(trigPatch.config?.brandIcon).toBe("whatsapp");
+    expect(trigPatch.config?.samplePayloadJson).toContain("+919876543210");
+
+    const updatedTrigNode = { ...waTrigNode, ...trigPatch, config: trigPatch.config ?? {} };
+    const aiPalette = WORKFLOW_NODE_PALETTE.find((p) => p.kind === "ai_agent")!;
+    const smartAgent = buildSmartNodeDefaultsForAdd(aiPalette, [updatedTrigNode]);
+    expect(smartAgent.config.userPrompt).toContain("{{trigger.body.Body}}");
+    expect(smartAgent.config.memoryEnabled).toBe(true);
+    expect(smartAgent.config.memoryKey).toBe("{{trigger.body.From}}");
+    expect(smartAgent.config.structuredJson).toBe(false);
+
+    const outPalette = WORKFLOW_NODE_PALETTE.find((p) => p.kind === "action_output")!;
+    const smartOutput = buildSmartNodeDefaultsForAdd(outPalette, [
+      updatedTrigNode,
+      {
+        id: "agent_ovul",
+        kind: "ai_agent",
+        label: smartAgent.label,
+        position: { x: 300, y: 0 },
+        config: smartAgent.config,
+      },
+    ]);
+    expect(smartOutput.label).toBe("Send WhatsApp Reply");
+    expect(smartOutput.config.brandIcon).toBe("whatsapp");
+    expect(smartOutput.config.outputTemplateJson).toContain("{{agent_ovul.output.text}}");
+    expect(smartOutput.config.outputTemplateJson).toContain("{{trigger.body.From}}");
   });
 });

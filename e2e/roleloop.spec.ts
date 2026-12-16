@@ -669,6 +669,11 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
     () => document.documentElement.scrollHeight <= window.innerHeight + 2
   );
   expect(wfDesktopFit).toBe(true);
+  const canvasBox = await page.getByRole("region", { name: /Workflow Visual Canvas/i }).boundingBox();
+  const sideConfigBox = await page.getByLabel("Node Config & Execution Logs").boundingBox();
+  expect(canvasBox && sideConfigBox).toBeTruthy();
+  expect(canvasBox!.width).toBeGreaterThan(sideConfigBox!.width * 1.8);
+  expect(Math.abs(canvasBox!.y - sideConfigBox!.y)).toBeLessThan(10);
   await expect(page.locator("body")).toContainText("AI Triage Agent");
   await expect(page.locator("body")).toContainText("Flash Model");
   await page.getByRole("button", { name: /Enter Fullscreen Console/i }).click();

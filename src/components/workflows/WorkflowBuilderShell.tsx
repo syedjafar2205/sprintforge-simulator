@@ -21,8 +21,6 @@ import {
 import "@xyflow/react/dist/style.css";
 import {
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Download,
   ExternalLink,
@@ -38,6 +36,8 @@ import {
   MessageSquare,
   Minimize2,
   MoreHorizontal,
+  PanelRightClose,
+  PanelRightOpen,
   Pencil,
   Pin,
   Play,
@@ -177,7 +177,7 @@ export function WorkflowBuilderShell() {
   const [selectedExecIdx, setSelectedExecIdx] = useState(0);
 
   const [vaultOpen, setVaultOpen] = useState(false);
-  const [bottomDockOpen, setBottomDockOpen] = useState(false);
+  const [bottomDockOpen, setBottomDockOpen] = useState(true);
   const [bottomDockTab, setBottomDockTab] = useState<"config" | "logs">("config");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [optionsMenuOpen, setOptionsMenuOpen] = useState(false);
@@ -1462,11 +1462,11 @@ export function WorkflowBuilderShell() {
       </div>
 
       {activeWorkflow?.status === "published" && webhook && (
-        <div className="shrink-0 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] px-3 py-1 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs">
+        <div className="shrink-0 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-1 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider shrink-0">
               <Globe className="h-3 w-3" />
-              Live URL
+              Live
             </span>
             <span className="font-mono text-[11px] font-bold text-[var(--ink)] truncate">
               {typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in"}
@@ -1478,7 +1478,7 @@ export function WorkflowBuilderShell() {
               href={`/chat/${webhook.pathToken}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 text-[11px] font-extrabold no-underline transition-colors"
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-0.5 h-6.5 text-[11px] font-extrabold no-underline transition-colors"
             >
               <MessageSquare className="h-3 w-3" />
               Open Live Chat
@@ -1487,7 +1487,7 @@ export function WorkflowBuilderShell() {
               href={`/forms/${webhook.pathToken}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[11px] font-extrabold no-underline transition-colors"
+              className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-0.5 h-6.5 text-[11px] font-extrabold no-underline transition-colors"
             >
               <ExternalLink className="h-3 w-3" />
               Open Form
@@ -1526,9 +1526,9 @@ export function WorkflowBuilderShell() {
         </div>
       )}
 
-      {statusBanner && (
+      {statusBanner && viewTab !== "editor" && (
         <div
-          className={`rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 ${
+          className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs flex items-center justify-between gap-2 ${
             statusBanner.ok
               ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 font-bold"
               : "border-rose-500/35 bg-rose-500/10 text-rose-800 dark:text-rose-200 font-bold"
@@ -1846,21 +1846,50 @@ export function WorkflowBuilderShell() {
           </div>
 
           <div
-            className={`w-full flex flex-col ${
-              isFullscreen ? "flex-1 min-h-0" : "lg:flex-1 lg:min-h-[240px]"
+            className={`w-full flex flex-col lg:flex-row lg:gap-2.5 ${
+              isFullscreen ? "flex-1 min-h-0" : "lg:flex-1 lg:min-h-[260px]"
             }`}
           >
-            {/* Full-Width Visual Dotted Canvas */}
+            {/* LEFT 70% CONSOLE: Visual Dotted Canvas + Floating Actions */}
             <section
               aria-label="Workflow Visual Canvas"
               className={`${
                 mobilePane === "canvas" ? "block" : "hidden lg:block"
-              } w-full rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-hidden ${
+              } w-full ${
+                bottomDockOpen ? "lg:w-[70%]" : "lg:w-full"
+              } lg:min-w-0 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-hidden ${
                 isFullscreen
                   ? "flex-1 min-h-0"
-                  : "h-[410px] sm:h-[460px] lg:flex-1 lg:min-h-[240px]"
-              } relative`}
+                  : "h-[410px] sm:h-[460px] lg:h-auto lg:flex-1 lg:min-h-[260px]"
+              } relative transition-all`}
             >
+              {/* Floating Single-Line Status Toast (Zero Layout Shift) */}
+              {statusBanner && (
+                <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-6rem)] max-w-[540px] flex justify-center">
+                  <div
+                    className={`pointer-events-auto rounded-full border px-3 py-1 text-[11px] font-extrabold shadow-lg backdrop-blur-md flex items-center gap-2 ${
+                      statusBanner.ok
+                        ? "border-emerald-500/45 bg-emerald-950/90 text-emerald-200"
+                        : "border-rose-500/50 bg-rose-950/92 text-rose-200"
+                    }`}
+                  >
+                    {statusBanner.ok ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    ) : (
+                      <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                    )}
+                    <span className="truncate">{statusBanner.message}</span>
+                    <button
+                      type="button"
+                      aria-label="Dismiss notification"
+                      onClick={() => setStatusBanner(null)}
+                      className="opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
               {/* Empty Canvas Add First Step / Templates Prompt */}
               {rfNodes.length === 0 && (
                 <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none p-4">
@@ -1927,6 +1956,60 @@ export function WorkflowBuilderShell() {
                 >
                   <LayoutGrid className="h-4 w-4" />
                 </button>
+                <button
+                  type="button"
+                  title={bottomDockOpen ? "Collapse Node Config Panel" : "Open Node Config Panel"}
+                  aria-label={bottomDockOpen ? "Collapse Node Config Panel" : "Open Node Config Panel"}
+                  onClick={() => setBottomDockOpen((v) => !v)}
+                  className="hidden lg:flex h-8 w-8 rounded-lg hover:bg-[var(--paper-2)] text-[var(--ink-2)] items-center justify-center cursor-pointer border-t border-[var(--line-soft)]"
+                >
+                  {bottomDockOpen ? (
+                    <PanelRightClose className="h-3.5 w-3.5" />
+                  ) : (
+                    <PanelRightOpen className="h-3.5 w-3.5 text-[#4F46E5]" />
+                  )}
+                </button>
+              </div>
+
+              {/* Floating Bottom-Center Execute Pill on Desktop Console */}
+              <div className="hidden lg:flex items-center gap-1.5 absolute bottom-3 left-1/2 -translate-x-1/2 z-20 rounded-full border border-white/15 bg-[#0F1221]/92 backdrop-blur-md p-1 shadow-xl">
+                <button
+                  type="button"
+                  disabled={running}
+                  onClick={() => void handleTestRun()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-4 py-1.5 text-[11px] font-extrabold shadow-xs transition-all active:scale-[0.97] disabled:opacity-60 cursor-pointer shrink-0"
+                >
+                  {running ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Play className="h-3 w-3 fill-current" />
+                  )}
+                  {running ? "Executing..." : "Execute Workflow"}
+                </button>
+                {!bottomDockOpen && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBottomDockTab("config");
+                        setBottomDockOpen(true);
+                      }}
+                      className="rounded-full px-2.5 py-1 text-[11px] font-bold text-white/85 hover:text-white hover:bg-white/10 cursor-pointer"
+                    >
+                      Node Config
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBottomDockTab("logs");
+                        setBottomDockOpen(true);
+                      }}
+                      className="rounded-full px-2.5 py-1 text-[11px] font-bold text-white/85 hover:text-white hover:bg-white/10 cursor-pointer"
+                    >
+                      Logs ({latestSteps.length})
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* Slide-Over Nodes Drawer (Desktop & Mobile Palette) */}
@@ -2071,159 +2154,87 @@ export function WorkflowBuilderShell() {
               </aside>
             )}
 
-            {/* Mobile Config Inspector Tab (< lg) */}
-            {mobilePane === "inspector" && (
-              <aside className="lg:hidden rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-y-auto max-h-[520px]">
-                <NodeInspectorPanel
-                  node={selectedGraphNode}
-                  allNodes={allGraphNodes}
-                  workflows={workflows}
-                  credentials={credentials}
-                  webhook={webhook}
-                  plainWebhookSecret={plainWebhookSecret}
-                  latestStepLog={selectedNodeId ? stepLogMap.get(selectedNodeId) ?? null : null}
-                  stepLogByNodeId={stepLogMap}
-                  layoutMode="drawer"
-                  runningStep={running}
-                  onExecuteStep={(nodeId) => handleTestRun(nodeId)}
-                  onOpenModal={() => {
-                    if (selectedNodeId) setModalEditorNodeId(selectedNodeId);
-                  }}
-                  onChangeNode={(nodeId, patch) => {
-                    setRfNodes((prev) =>
-                      prev.map((n) =>
-                        n.id === nodeId
-                          ? {
-                              ...n,
-                              data: {
-                                ...n.data,
-                                ...(patch.label !== undefined ? { label: patch.label } : {}),
-                                ...(patch.config !== undefined ? { config: patch.config } : {}),
-                                ...(patch.disabled !== undefined ? { disabled: patch.disabled } : {}),
-                                ...(patch.pinnedDataJson !== undefined
-                                  ? { pinnedDataJson: patch.pinnedDataJson }
-                                  : {}),
-                                ...(patch.settings !== undefined ? { settings: patch.settings } : {}),
-                              },
-                            }
-                          : n
-                      )
-                    );
-                    setDirty(true);
-                  }}
-                  onDeleteNode={handleDeleteNode}
-                  onRotateWebhook={async () => {
-                    if (!activeWorkflow) return;
-                    const res = await fetch(
-                      `/api/workflows/${encodeURIComponent(activeWorkflow.id)}/webhook`,
-                      {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ rotate: Boolean(webhook) }),
-                      }
-                    );
-                    if (res.ok) {
-                      const json = (await res.json()) as {
-                        webhook: WorkflowWebhookRecord;
-                        plainHmacSecret?: string;
-                      };
-                      setWebhook(json.webhook);
-                      setPlainWebhookSecret(json.plainHmacSecret ?? null);
-                    }
-                  }}
-                  onOpenVault={() => setVaultOpen(true)}
-                />
-              </aside>
-            )}
-          </div>
-
-          {/* Bottom Console Dock & Execute Bar: Unified single Execute CTA across Mobile & Desktop */}
-          <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden shrink-0">
-            <div className="px-2.5 lg:px-3 lg:pr-28 py-1.5 flex items-center justify-between gap-2 bg-[var(--paper-2)] text-xs border-b border-[var(--line-soft)]">
-              <div className="hidden lg:flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBottomDockTab("config");
-                    setBottomDockOpen((v) => (bottomDockTab === "config" ? !v : true));
-                  }}
-                  className={`rounded-full px-2.5 py-1 font-extrabold transition-colors cursor-pointer ${
-                    bottomDockOpen && bottomDockTab === "config"
-                      ? "bg-[#4F46E5] text-white"
-                      : "text-[var(--ink)] hover:bg-[var(--surface)]"
-                  }`}
-                >
-                  Node Config{selectedGraphNode ? `: ${selectedGraphNode.label}` : ""}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBottomDockTab("logs");
-                    setBottomDockOpen((v) => (bottomDockTab === "logs" ? !v : true));
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-extrabold transition-colors cursor-pointer ${
-                    bottomDockOpen && bottomDockTab === "logs"
-                      ? "bg-[#4F46E5] text-white"
-                      : "text-[var(--ink)] hover:bg-[var(--surface)]"
-                  }`}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Logs ({latestSteps.length})
-                </button>
-              </div>
-
-              <button
-                type="button"
-                disabled={running}
-                onClick={() => void handleTestRun()}
-                className="w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#27272A] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] text-white px-4 py-1.5 lg:py-1 text-xs lg:text-[11px] font-extrabold shadow-xs transition-all active:scale-[0.97] disabled:opacity-60 cursor-pointer shrink-0"
-              >
-                {running ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <Play className="h-3 w-3 fill-current" />
-                )}
-                {running ? "Executing..." : "Execute Workflow"}
-              </button>
-
-              <div className="hidden lg:flex items-center gap-2">
-                {selectedNodeId && (
+            {/* RIGHT 30% NODE CONFIG & LOGS PANEL (Desktop Side Split + Mobile Tab 3) */}
+            <aside
+              aria-label="Node Config & Execution Logs"
+              className={`${
+                mobilePane === "inspector" ? "flex" : "hidden"
+              } ${
+                bottomDockOpen ? "lg:flex" : "lg:hidden"
+              } flex-col lg:w-[30%] lg:min-w-[300px] lg:max-w-[430px] shrink-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden ${
+                isFullscreen ? "lg:h-full" : "max-h-[540px] lg:max-h-none lg:h-auto lg:min-h-[260px]"
+              }`}
+            >
+              {/* Unified Side Panel Tabs & Quick Tools */}
+              <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 bg-[var(--paper-2)] border-b border-[var(--line-soft)] text-xs shrink-0">
+                <div className="flex items-center gap-1 min-w-0">
                   <button
                     type="button"
-                    aria-label="Open 3-Pane Node Editor"
-                    onClick={() => setModalEditorNodeId(selectedNodeId)}
-                    className="btn press !h-7 !px-2.5 text-[11px] text-[#4F46E5]"
+                    onClick={() => {
+                      setBottomDockTab("config");
+                      setBottomDockOpen(true);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer shrink-0 ${
+                      bottomDockTab === "config"
+                        ? "bg-[#4F46E5] text-white"
+                        : "text-[var(--ink-2)] hover:bg-[var(--surface)]"
+                    }`}
                   >
-                    <Maximize2 className="h-3 w-3" />
-                    Open 3-Pane Node Editor
+                    Node Config
                   </button>
-                )}
-                {latestSteps.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => applyStepStatusesToCanvas([])}
-                    className="text-[11px] font-bold text-[var(--ink-3)] hover:text-rose-500 cursor-pointer"
+                    onClick={() => {
+                      setBottomDockTab("logs");
+                      setBottomDockOpen(true);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer shrink-0 ${
+                      bottomDockTab === "logs"
+                        ? "bg-[#4F46E5] text-white"
+                        : "text-[var(--ink-2)] hover:bg-[var(--surface)]"
+                    }`}
                   >
-                    Clear execution
+                    <Sparkles className="h-3 w-3" />
+                    Logs ({latestSteps.length})
                   </button>
-                )}
-                <button
-                  type="button"
-                  aria-label={bottomDockOpen ? "Collapse console dock" : "Expand console dock"}
-                  onClick={() => setBottomDockOpen((v) => !v)}
-                  className="btn press !h-7 !w-7 !p-0"
-                >
-                  {bottomDockOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronUp className="h-3.5 w-3.5" />
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  {selectedNodeId && (
+                    <button
+                      type="button"
+                      title="Open 3-Pane Node Editor"
+                      aria-label="Open 3-Pane Node Editor"
+                      onClick={() => setModalEditorNodeId(selectedNodeId)}
+                      className="btn press !h-7 !px-2 text-[10.5px] text-[#4F46E5]"
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                      <span className="hidden xl:inline">3-Pane</span>
+                    </button>
                   )}
-                </button>
+                  {latestSteps.length > 0 && (
+                    <button
+                      type="button"
+                      title="Clear execution logs"
+                      onClick={() => applyStepStatusesToCanvas([])}
+                      className="text-[10.5px] font-bold text-[var(--ink-3)] hover:text-rose-500 px-1.5 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Collapse side panel"
+                    onClick={() => setBottomDockOpen(false)}
+                    className="hidden lg:inline-flex btn press !h-7 !w-7 !p-0"
+                  >
+                    <PanelRightClose className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {bottomDockOpen && (
-              <div className="hidden lg:block h-[160px] xl:h-[185px] overflow-y-auto overscroll-contain">
+              {/* Scrollable Inspector / Logs Body */}
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
                 {bottomDockTab === "config" ? (
                   <NodeInspectorPanel
                     node={selectedGraphNode}
@@ -2285,10 +2296,10 @@ export function WorkflowBuilderShell() {
                     onOpenVault={() => setVaultOpen(true)}
                   />
                 ) : (
-                  <div className="p-2.5 space-y-1">
+                  <div className="p-2.5 space-y-1.5">
                     {latestSteps.length === 0 ? (
-                      <p className="text-[11px] text-[var(--ink-3)]">
-                        No active execution logs. Click Execute Workflow or press Ctrl+Enter.
+                      <p className="text-[11px] text-[var(--ink-3)] py-6 text-center">
+                        No execution logs yet. Click Execute Workflow or press Ctrl+Enter.
                       </p>
                     ) : (
                       latestSteps.map((s) => (
@@ -2299,7 +2310,7 @@ export function WorkflowBuilderShell() {
                             setSelectedNodeId(s.nodeId);
                             setModalEditorNodeId(s.nodeId);
                           }}
-                          className="w-full flex items-center justify-between gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/50 px-2.5 py-1.5 text-left text-[11px] cursor-pointer"
+                          className="w-full flex items-center justify-between gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/50 px-2.5 py-2 text-left text-[11px] cursor-pointer"
                         >
                           <span className="font-bold text-[var(--ink)] truncate">
                             <span
@@ -2322,7 +2333,24 @@ export function WorkflowBuilderShell() {
                   </div>
                 )}
               </div>
-            )}
+            </aside>
+          </div>
+
+          {/* Mobile Execute Workflow Bar (< lg only) */}
+          <div className="lg:hidden rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-2 shrink-0">
+            <button
+              type="button"
+              disabled={running}
+              onClick={() => void handleTestRun()}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#27272A] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] text-white px-4 py-2 text-xs font-extrabold shadow-xs transition-all active:scale-[0.97] disabled:opacity-60 cursor-pointer"
+            >
+              {running ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              )}
+              {running ? "Executing..." : "Execute Workflow"}
+            </button>
           </div>
         </>
       )}

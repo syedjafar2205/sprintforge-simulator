@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Cpu, Lock, ShieldCheck } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+import { ProjectProductLogo } from "../../components/roleloop/ProjectProductLogo";
 import { AI_LIVE_LAB_SPECS } from "../../domain/ai-live-labs";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 
@@ -67,7 +68,18 @@ export default function PublicAiProjectsPage() {
                   <ShieldCheck className="h-3 w-3" /> Real-Time Sandbox · Pro
                 </span>
               </div>
-              <h2 className="text-lg font-extrabold text-[var(--ink)]">{spec.name}</h2>
+              <div className="flex items-start gap-3">
+                <ProjectProductLogo
+                  projectNumber={lab.projectNumber}
+                  name={spec.name}
+                  domain={spec.domain}
+                  size="md"
+                  showMonogram={false}
+                />
+                <h2 className="text-lg font-extrabold text-[var(--ink)] leading-snug pt-0.5">
+                  {spec.name}
+                </h2>
+              </div>
               <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed">
                 {lab.realTimeDescription}
               </p>

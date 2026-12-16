@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Cpu, Layers, Lock } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+import { ProjectProductLogo } from "../../components/roleloop/ProjectProductLogo";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 
 export const metadata: Metadata = {
@@ -77,7 +78,18 @@ export default function PublicProjectsCatalogPage() {
                     <Lock className="h-3 w-3" /> Pro ₹199/mo
                   </span>
                 </div>
-                <h3 className="text-base font-extrabold text-[var(--ink)]">{proj.name}</h3>
+                <div className="flex items-start gap-3">
+                  <ProjectProductLogo
+                    projectNumber={proj.projectNumber}
+                    name={proj.name}
+                    domain={proj.domain}
+                    size="md"
+                    showMonogram={false}
+                  />
+                  <h3 className="text-base font-extrabold text-[var(--ink)] leading-snug pt-0.5">
+                    {proj.name}
+                  </h3>
+                </div>
                 <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed">
                   {proj.realWorldScenario}
                 </p>
@@ -122,9 +134,18 @@ export default function PublicProjectsCatalogPage() {
                       )}
                     </span>
                   </div>
-                  <h3 className="text-sm font-extrabold text-[var(--ink)] leading-snug">
-                    {proj.name}
-                  </h3>
+                  <div className="flex items-start gap-2.5">
+                    <ProjectProductLogo
+                      projectNumber={proj.projectNumber}
+                      name={proj.name}
+                      domain={proj.domain}
+                      size="sm"
+                      showMonogram={false}
+                    />
+                    <h3 className="text-sm font-extrabold text-[var(--ink)] leading-snug">
+                      {proj.name}
+                    </h3>
+                  </div>
                   <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed line-clamp-3">
                     {proj.realWorldScenario}
                   </p>

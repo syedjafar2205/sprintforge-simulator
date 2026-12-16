@@ -7,7 +7,9 @@ import {
   Atom,
   Award,
   Brain,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -64,6 +66,11 @@ import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
 import { DailyWarmupModal } from "./DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
 import { TopicMasteryQuiz } from "./TopicMasteryQuiz";
+import {
+  TARGET_ROLE_PACKS,
+  buildDailyStudyPlan,
+  type TargetRolePackId,
+} from "../../domain/student-cockpit";
 import { TrackCertificateModal } from "./TrackCertificateModal";
 import { AlgoCanvasEngine } from "./engines/AlgoCanvasEngine";
 import { AppliedTechCanvasEngine } from "./engines/AppliedTechCanvasEngine";
@@ -211,6 +218,24 @@ export function VisualStudioShell({
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [learnReady, setLearnReady] = useState(false);
   const [learnPageMode, setLearnPageMode] = useState<"lesson" | "quiz">("lesson");
+  const [dailyPlanExpanded, setDailyPlanExpanded] = useState(false);
+  const [rolePackId, setRolePackId] = useState<TargetRolePackId>("fullstack_js");
+  const [dailyDoneMap, setDailyDoneMap] = useState<Record<string, boolean>>({});
+  const [dueReviewCount, setDueReviewCount] = useState(0);
+
+  const todayPlanDateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const dailyPlan = useMemo(
+    () =>
+      buildDailyStudyPlan({
+        packId: rolePackId,
+        dueReviewCount,
+      }),
+    [rolePackId, dueReviewCount]
+  );
+  const dailyDoneCount = useMemo(
+    () => dailyPlan.tasks.filter((t) => Boolean(dailyDoneMap[t.id])).length,
+    [dailyPlan.tasks, dailyDoneMap]
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -232,10 +257,34 @@ export function VisualStudioShell({
         ? parsedDone.filter((x): x is string => typeof x === "string")
         : [];
       if (doneArr.length > 0) setCompletedIds(doneArr);
+
+      const savedPack = localStorage.getItem(`roleloop_role_pack_${uid}`) as TargetRolePackId | null;
+      if (savedPack && TARGET_ROLE_PACKS.some((p) => p.id === savedPack)) {
+        setRolePackId(savedPack);
+      }
+      const rawPlanDone = localStorage.getItem(`roleloop_daily_plan_${uid}_${todayPlanDateKey}`);
+      if (rawPlanDone) {
+        const parsedPlan = JSON.parse(rawPlanDone) as Record<string, boolean>;
+        if (parsedPlan && typeof parsedPlan === "object") setDailyDoneMap(parsedPlan);
+      }
+      const rawQ = localStorage.getItem(`roleloop_wrong_queue_${uid}`);
+      if (rawQ) {
+        const qArr = JSON.parse(rawQ) as Array<{ resolved?: boolean; nextReviewAt?: string }>;
+        if (Array.isArray(qArr)) {
+          const now = Date.now();
+          setDueReviewCount(
+            qArr.filter(
+              (item) =>
+                !item.resolved &&
+                (!item.nextReviewAt || Date.parse(item.nextReviewAt) <= now)
+            ).length
+          );
+        }
+      }
     } catch {
       // ignore storage errors
     }
-  }, []);
+  }, [todayPlanDateKey]);
 
   const completedIdsRef = useRef<string[]>([]);
   const postedInFlightRef = useRef<Set<string>>(new Set());
@@ -1040,6 +1089,137 @@ export function VisualStudioShell({
               </Button>
             </div>
           </div>
+        </div>
+
+        {/* Slim Collapsible Today's 45-Min Study Plan + Target Role Pack (Zero Clutter) */}
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+                Today&apos;s {dailyPlan.totalMinutes}m Plan
+              </span>
+              <span className="text-xs font-extrabold text-[var(--ink)] truncate">
+                {dailyDoneCount}/{dailyPlan.tasks.length} Done
+              </span>
+              <span className="hidden sm:inline text-[11px] font-semibold text-[var(--ink-2)] truncate">
+                · Target: {dailyPlan.pack.shortLabel} ({dailyPlan.pack.dailyFocusLabel})
+              </span>
+              {dueReviewCount > 0 && (
+                <Link
+                  href="/challenges?tab=notebook"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-800 dark:text-amber-300 no-underline hover:bg-amber-500/20"
+                >
+                  {dueReviewCount} Due Flashcard{dueReviewCount === 1 ? "" : "s"} →
+                </Link>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setDailyPlanExpanded((v) => !v)}
+              aria-expanded={dailyPlanExpanded}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer shrink-0 transition-colors"
+            >
+              <span>{dailyPlanExpanded ? "Hide Plan" : "Open Daily Plan"}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${dailyPlanExpanded ? "rotate-180" : ""}`}
+              />
+            </button>
+          </div>
+
+          {dailyPlanExpanded && (
+            <div className="mt-2.5 pt-2.5 border-t border-[var(--line-soft)] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-[var(--ink-2)] uppercase tracking-wider font-mono">
+                  Pick Target Role Pack
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {TARGET_ROLE_PACKS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setRolePackId(p.id);
+                        try {
+                          localStorage.setItem(`roleloop_role_pack_${userScope}`, p.id);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className={`rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                        rolePackId === p.id
+                          ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                          : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {p.shortLabel}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {dailyPlan.tasks.map((task) => {
+                  const checked = Boolean(dailyDoneMap[task.id]);
+                  return (
+                    <div
+                      key={task.id}
+                      className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 transition-colors ${
+                        checked
+                          ? "border-emerald-500/40 bg-emerald-500/[0.06]"
+                          : "border-[var(--line-soft)] bg-[var(--paper-2)]/70"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = { ...dailyDoneMap, [task.id]: !checked };
+                          setDailyDoneMap(next);
+                          try {
+                            localStorage.setItem(
+                              `roleloop_daily_plan_${userScope}_${todayPlanDateKey}`,
+                              JSON.stringify(next)
+                            );
+                          } catch {
+                            // ignore
+                          }
+                        }}
+                        className="text-left flex items-start gap-2 cursor-pointer"
+                      >
+                        <span
+                          className={`mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded border shrink-0 ${
+                            checked
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-[var(--ink-3)] bg-[var(--surface)]"
+                          }`}
+                        >
+                          {checked && <Check className="h-3 w-3" />}
+                        </span>
+                        <span className="min-w-0">
+                          <span
+                            className={`block text-xs font-extrabold leading-snug ${
+                              checked ? "line-through text-[var(--ink-3)]" : "text-[var(--ink)]"
+                            }`}
+                          >
+                            {task.label}
+                          </span>
+                          <span className="block text-[10.5px] text-[var(--ink-2)] mt-0.5">
+                            {task.minutes}m · {task.detail}
+                          </span>
+                        </span>
+                      </button>
+                      <Link
+                        href={task.href}
+                        className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] hover:underline no-underline self-start pl-6"
+                      >
+                        <span>{task.ctaLabel}</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Tier 3: Elevated High-Contrast Visual Learning Canvas */}

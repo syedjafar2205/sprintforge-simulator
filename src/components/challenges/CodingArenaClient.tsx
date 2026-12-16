@@ -176,6 +176,7 @@ export function CodingArenaClient({
         onUpdateAttempts={handleUpdateAttempts}
         proUnlocked={proUnlocked}
         planLoaded={ready}
+        userScope={userIdScope}
         wrongQueue={wrongQueue}
         onUpdateWrongQueue={handleUpdateWrongQueue}
       />

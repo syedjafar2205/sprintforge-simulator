@@ -65,12 +65,20 @@ import { buildOaJudgeScript, parseOaJudgeOutput, type OaChallenge, type OaJudgeC
 import {
   enqueueWrongAnswers,
   markReviewItemResult,
+  splitReviewQueue,
 } from "../../domain/spaced-repetition";
+import { translateExecutionError } from "../../domain/student-cockpit";
+import {
+  createFriendDuelCode,
+  resolveFriendDuelSession,
+  type FriendDuelSession,
+} from "../../domain/interactive-labs";
 import type { InterviewBankAttempt, SpacedRepetitionItem } from "../../domain/types";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 import { SKILL_ASSESSMENTS } from "../../domain/skill-assessments";
 import { LanguageIconBar, type LangIconId } from "../roleloop/LanguageIconBar";
 import { SyntaxCodeBlock } from "../roleloop/SyntaxCodeBlock";
+import { MistakeNotebookPanel } from "./MistakeNotebookPanel";
 import { SkillAssessmentsView } from "./SkillAssessmentsView";
 import {
   CHALLENGES_WALKTHROUGH_STEPS,
@@ -86,6 +94,7 @@ export interface CodingArenaProps {
   onUpdateAttempts: (next: Record<string, InterviewBankAttempt>) => void;
   proUnlocked: boolean;
   planLoaded?: boolean;
+  userScope?: string;
   wrongQueue?: SpacedRepetitionItem[];
   onUpdateWrongQueue?: (next: SpacedRepetitionItem[]) => void;
 }
@@ -186,11 +195,66 @@ export function CodingArena({
   onUpdateAttempts,
   proUnlocked,
   planLoaded = true,
+  userScope = "anon",
   wrongQueue = [],
   onUpdateWrongQueue,
 }: CodingArenaProps) {
   const [lang, setLang] = useState<InterviewBankLang>("python");
-  const [arenaMode, setArenaMode] = useState<"problems" | "assessments">("problems");
+  const [arenaMode, setArenaMode] = useState<"problems" | "assessments" | "notebook">("problems");
+  const [duelSession, setDuelSession] = useState<FriendDuelSession | null>(null);
+  const [duelSecondsLeft, setDuelSecondsLeft] = useState<number>(15 * 60);
+  const [copiedDuelLink, setCopiedDuelLink] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    if (tab === "notebook") setArenaMode("notebook");
+    else if (tab === "assessments") setArenaMode("assessments");
+
+    const duelParam = params.get("duel");
+    if (duelParam) {
+      const resolved = resolveFriendDuelSession(duelParam, questions);
+      if (resolved && resolved.questions.length > 0) {
+        setDuelSession(resolved);
+        setDuelSecondsLeft(resolved.durationSeconds);
+        setLang(resolved.lang);
+        setActiveId(resolved.questions[0]!.id);
+      }
+    }
+  }, [questions]);
+
+  useEffect(() => {
+    if (!duelSession || duelSecondsLeft <= 0) return;
+    const t = window.setInterval(() => {
+      setDuelSecondsLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [duelSession, duelSecondsLeft]);
+
+  function startFriendDuel() {
+    const code = createFriendDuelCode(lang);
+    const resolved = resolveFriendDuelSession(code, questions);
+    if (!resolved || resolved.questions.length === 0) return;
+    setDuelSession(resolved);
+    setDuelSecondsLeft(resolved.durationSeconds);
+    setArenaMode("problems");
+    setLang(resolved.lang);
+    setActiveId(resolved.questions[0]!.id);
+    setLeftTab("problem");
+    setResultState(null);
+    if (typeof window !== "undefined") {
+      const url = `${window.location.origin}/challenges?duel=${encodeURIComponent(resolved.code)}`;
+      void navigator.clipboard?.writeText(url).catch(() => {});
+      setCopiedDuelLink(true);
+      window.setTimeout(() => setCopiedDuelLink(false), 2600);
+    }
+  }
+
+  const dueMistakeCount = useMemo(
+    () => splitReviewQueue(wrongQueue).dueNow.length,
+    [wrongQueue]
+  );
   const freeIds = useMemo(() => buildFreeChallengeIdSet(questions), [questions]);
   const ladderMap = useMemo(() => buildPlacementLadder75(questions), [questions]);
   const ladderStats = useMemo(
@@ -706,14 +770,18 @@ export function CodingArena({
             </div>
             <h1 className="headline text-lg sm:text-xl flex items-center gap-2">
               <Code2 className="h-5 w-5 text-[var(--accent)] shrink-0" />
-              {arenaMode === "assessments" ? "Skill Assessments" : "All Problems & Skill Assessments"}
+              {arenaMode === "assessments"
+                ? "Skill Assessments"
+                : arenaMode === "notebook"
+                  ? "Mistake Notebook & 5-Min Flashcards"
+                  : "All Problems & Skill Assessments"}
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <div
               role="tablist"
               aria-label="Coding Arena view mode"
-              className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
+              className="inline-flex flex-wrap items-center gap-1 rounded-[10px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
             >
               <button
                 type="button"
@@ -741,7 +809,34 @@ export function CodingArena({
               >
                 Skill Assessments ({SKILL_ASSESSMENTS.length})
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={arenaMode === "notebook"}
+                onClick={() => setArenaMode("notebook")}
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] text-xs font-extrabold transition-colors cursor-pointer ${
+                  arenaMode === "notebook"
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <span>Mistake Notebook</span>
+                {dueMistakeCount > 0 && (
+                  <span className="rounded-full bg-amber-500 text-[#111] px-1.5 py-0.2 font-mono text-[10px] font-black">
+                    {dueMistakeCount}
+                  </span>
+                )}
+              </button>
             </div>
+            <button
+              type="button"
+              onClick={startFriendDuel}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] border border-[#4F46E5]/40 bg-[#4F46E5]/10 hover:bg-[#4F46E5]/20 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer transition-colors"
+              title="Generate a shared 15-min 2-question duel link to challenge a friend"
+            >
+              <Share2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{copiedDuelLink ? "Duel Link Copied!" : "1v1 Friend Duel"}</span>
+            </button>
             <LobbyTourButton
               onClick={() => setChTourOpen(true)}
               ariaLabel="Start Coding Arena Walkthrough"
@@ -756,7 +851,18 @@ export function CodingArena({
         </div>
       </Card>
 
-      {arenaMode === "assessments" ? (
+      {arenaMode === "notebook" ? (
+        <MistakeNotebookPanel
+          userScope={userScope}
+          wrongQueue={wrongQueue}
+          onUpdateWrongQueue={onUpdateWrongQueue}
+          questions={questions}
+          onOpenChallenge={(q) => {
+            setArenaMode("problems");
+            openChallenge(q);
+          }}
+        />
+      ) : arenaMode === "assessments" ? (
         <SkillAssessmentsView
           solvedCountByLang={{
             python: stats.byLang.python.independent + stats.byLang.python.guided,
@@ -1233,6 +1339,67 @@ export function CodingArena({
 
   return (
     <div className="space-y-4 pb-16 lg:pb-4">
+      {duelSession && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border-2 border-[#4F46E5] bg-[#4F46E5]/[0.08] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="rounded-full bg-[#4F46E5] text-white px-2.5 py-0.5 font-mono text-[10px] font-black uppercase">
+              1v1 Duel · {duelSession.code}
+            </span>
+            <span className="font-mono text-xs font-black text-[var(--ink)] tabular-nums">
+              {formatOaCountdown(duelSecondsLeft)}
+            </span>
+            <div className="inline-flex items-center gap-1">
+              {duelSession.questions.map((dq, idx) => {
+                const solved = Boolean(attempts[dq.id]?.solvedIndependently);
+                return (
+                  <button
+                    key={dq.id}
+                    type="button"
+                    onClick={() => openChallenge(dq)}
+                    className={`rounded-lg border px-2 py-0.5 text-[11px] font-extrabold cursor-pointer ${
+                      activeQuestion.id === dq.id
+                        ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                        : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)]"
+                    }`}
+                  >
+                    Q{idx + 1} {solved ? "✓" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window === "undefined") return;
+                const url = `${window.location.origin}/challenges?duel=${encodeURIComponent(duelSession.code)}`;
+                void navigator.clipboard?.writeText(url).catch(() => {});
+                setCopiedDuelLink(true);
+                window.setTimeout(() => setCopiedDuelLink(false), 2200);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 h-7 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer"
+            >
+              {copiedDuelLink ? <Check className="h-3 w-3 text-emerald-600" /> : <Share2 className="h-3 w-3" />}
+              {copiedDuelLink ? "Link Copied!" : "Copy Invite Link"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDuelSession(null);
+                setActiveId(null);
+              }}
+              className="rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 h-7 text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              Exit Duel
+            </button>
+          </div>
+        </div>
+      )}
       {oaExam && oaSecondsLeft !== null ? (
         <div
           className={`rounded-[var(--r-sm)] border-2 px-3.5 py-2.5 space-y-2 ${
@@ -1859,6 +2026,35 @@ export function CodingArena({
                       : "Ask AI Tutor: Why Did My Code Fail?"}
                   </Button>
                 </div>
+
+                {!resultState.passed && (() => {
+                  const firstFailed = resultState.caseLogs?.find((c) => !c.passed);
+                  const diag = translateExecutionError({
+                    lang: activeQuestion.lang,
+                    errorText: `${resultState.summary} ${resultState.details.join(" ")} ${resultState.stdout ?? ""}`,
+                    code: currentCode,
+                    failedCaseSummary: firstFailed
+                      ? `${firstFailed.inputSummary} Expected: ${firstFailed.expectedSummary} Yours: ${firstFailed.actualSummary}`
+                      : undefined,
+                  });
+                  return (
+                    <div className="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] p-3 space-y-1 text-xs">
+                      <p className="font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                        <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>
+                          {diag.errorType}
+                          {diag.lineHint ? ` (Line ${diag.lineHint})` : ""}
+                        </span>
+                      </p>
+                      <p className="text-[11.5px] font-medium text-[var(--ink)]">
+                        {diag.plainMeaning}
+                      </p>
+                      <p className="text-[11.5px] font-bold text-amber-900 dark:text-amber-200">
+                        Next step hint: {diag.socraticHint}
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {resultState.caseLogs && resultState.caseLogs.length > 0 ? (
                   <div className="space-y-1.5">

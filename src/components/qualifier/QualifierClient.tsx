@@ -41,6 +41,8 @@ import {
 } from "../../components/roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button } from "../../components/roleloop/ui";
+import { AptitudeShortcutsPanel } from "./AptitudeShortcutsPanel";
+import { APTITUDE_SHORTCUT_TOPICS } from "../../domain/aptitude-shortcuts";
 import { getUserPlanStatus } from "../../domain/plans";
 import {
   getQualifierWeekInfo,
@@ -62,7 +64,7 @@ import type {
 
 type QualifierView = "list" | "exam" | "review";
 type ReviewFilter = "all" | "wrong" | "aptitude" | "coding";
-type MockListFilter = "all" | "aptitude" | "technical" | "weak";
+type MockListFilter = "all" | "aptitude" | "technical" | "weak" | "shortcuts";
 
 function formatTimer(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -106,6 +108,14 @@ export function QualifierClient({
 
   const [view, setView] = useState<QualifierView>("list");
   const [mockFilter, setMockFilter] = useState<MockListFilter>("all");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "shortcuts") {
+      setMockFilter("shortcuts");
+    }
+  }, []);
   const [activeMockId, setActiveMockId] = useState<string>(weeklyMocks[0]!.id);
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -632,6 +642,7 @@ export function QualifierClient({
                       { id: "aptitude", label: "Aptitude", count: 15, icon: Brain },
                       { id: "technical", label: "Technical", count: 15, icon: Code2 },
                       { id: "weak", label: "Weak Spots", count: qualWeakItems.length, icon: RotateCcw },
+                      { id: "shortcuts", label: "Quant Shortcuts", count: APTITUDE_SHORTCUT_TOPICS.length, icon: BookOpen },
                     ] as const
                   ).map((tab) => {
                     const Icon = tab.icon;
@@ -718,7 +729,16 @@ export function QualifierClient({
               </section>
             )}
 
-            {/* Crisp 2-Column Assessment Cards Grid */}
+            {mockFilter === "shortcuts" ? (
+              <AptitudeShortcutsPanel
+                onStartAptitudeMock={() => {
+                  setMockFilter("aptitude");
+                  const firstMock = weeklyMocks[0];
+                  if (firstMock) startMockTest(firstMock);
+                }}
+              />
+            ) : (
+            /* Crisp 2-Column Assessment Cards Grid */
             <section
               data-tour="qf-launcher"
               className="grid grid-cols-1 md:grid-cols-2 gap-4"
@@ -938,9 +958,10 @@ export function QualifierClient({
                 );
               })}
             </section>
+            )}
 
             {/* Weak-Spots Spaced Repetition Card (shown below grid on All / Aptitude / Technical) */}
-            {mockFilter !== "weak" && (
+            {mockFilter !== "weak" && mockFilter !== "shortcuts" && (
               <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">

@@ -44,6 +44,7 @@ import {
   getProjectWorkspaceFiles,
 } from "../../domain/process-tracker";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
+import { translateExecutionError } from "../../domain/student-cockpit";
 import type {
   IdeFileLanguage,
   PreferredProjectLanguage,
@@ -1530,14 +1531,33 @@ export function MiniIdePanel({
                 className="p-3 text-xs font-mono overflow-y-auto"
               >
                 {runOutput ? (
-                  <pre
-                    className={`whitespace-pre-wrap text-[11px] ${
-                      runOutput.ok ? "text-[#6EE7B7]" : "text-[#FCA5A5]"
-                    }`}
-                  >
-                    [{runOutput.label}]{"\n"}
-                    {runOutput.text}
-                  </pre>
+                  <div className="space-y-2">
+                    <pre
+                      className={`whitespace-pre-wrap text-[11px] ${
+                        runOutput.ok ? "text-[#6EE7B7]" : "text-[#FCA5A5]"
+                      }`}
+                    >
+                      [{runOutput.label}]{"\n"}
+                      {runOutput.text}
+                    </pre>
+                    {!runOutput.ok && (() => {
+                      const diag = translateExecutionError({
+                        lang: preferredLanguage ?? activeFile?.language ?? "ts",
+                        errorText: `${runOutput.label} ${runOutput.text}`,
+                        code: activeFile?.content,
+                      });
+                      return (
+                        <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-2 font-sans text-[11px] space-y-0.5">
+                          <p className="font-bold text-amber-300">
+                            {diag.errorType}
+                            {diag.lineHint ? ` (Line ${diag.lineHint})` : ""} — Quick Fix Hint
+                          </p>
+                          <p className="text-[#E2E8F0]">{diag.plainMeaning}</p>
+                          <p className="text-amber-200 font-semibold">{diag.socraticHint}</p>
+                        </div>
+                      );
+                    })()}
+                  </div>
                 ) : (
                   <p className="text-[#858585]">
                     Press Run Code to view live console output.

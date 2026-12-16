@@ -1,12 +1,35 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BookOpen, CheckCircle2, Compass, Layers, Lightbulb, Loader2, Play, Sparkles, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  Bookmark,
+  Check,
+  CheckCircle2,
+  Compass,
+  Layers,
+  Lightbulb,
+  Loader2,
+  Play,
+  Sparkles,
+  Square,
+  Volume2,
+  XCircle,
+} from "lucide-react";
 import {
   buildLessonMultiExamples,
   buildZeroKnowledgeLessonPack,
   isActualSqlContext,
 } from "../../../domain/deep-teaching";
+import {
+  buildEverydaySimpleExplanation,
+  buildLessonAudioScript,
+  loadLessonBookmarks,
+  removeLessonBookmark,
+  saveLessonBookmarks,
+  upsertLessonBookmark,
+} from "../../../domain/student-cockpit";
 
 interface GlossaryRule {
   term: string;
@@ -163,13 +186,57 @@ export function BeginnerExplainCard({
   const [aiLoading, setAiLoading] = useState(false);
   const [activeTryId, setActiveTryId] = useState<"normal" | "empty" | "mistake">("normal");
   const [quickAnswerIdx, setQuickAnswerIdx] = useState<number | null>(null);
+  const [everydayMode, setEverydayMode] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [userScope, setUserScope] = useState("anon");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteSavedToast, setNoteSavedToast] = useState(false);
 
-  // Reset interactive zero-knowledge state whenever the active lesson, step, or topic changes
+  const bookmarkKey = useMemo(
+    () =>
+      `lesson_${(trackId || "general").toLowerCase()}_${(lessonTitle || "topic")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .slice(0, 48)}`,
+    [trackId, lessonTitle]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setSpeechSupported("speechSynthesis" in window);
+    let uid = "anon";
+    try {
+      const rawUser = window.localStorage.getItem("roleloop_user");
+      const u = rawUser ? (JSON.parse(rawUser) as { id?: string }) : null;
+      uid = u?.id || "anon";
+    } catch {
+      // ignore
+    }
+    setUserScope(uid);
+    const saved = loadLessonBookmarks(uid).find((b) => b.id === bookmarkKey);
+    setIsBookmarked(Boolean(saved));
+    setNoteDraft(saved?.note ?? "");
+    setNoteOpen(false);
+  }, [bookmarkKey]);
+
+  // Reset interactive zero-knowledge state & stop audio whenever the active lesson changes
   useEffect(() => {
     setAiReply(null);
     setAiLoading(false);
     setActiveTryId("normal");
     setQuickAnswerIdx(null);
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, [lessonTitle, searchSource, trackId]);
 
   const isSql = useMemo(
@@ -203,6 +270,62 @@ export function BeginnerExplainCard({
     zeroPack.tryCases.find((c) => c.id === activeTryId) ?? zeroPack.tryCases[0]!;
 
   const effectiveTitle = lessonTitle || matchedTerms[0]?.term || "Current Topic";
+
+  const everydayGuide = useMemo(
+    () =>
+      buildEverydaySimpleExplanation({
+        title: effectiveTitle,
+        trackId,
+        whatIsIt: deepExamples.whatIsIt,
+        whyTeamsUseIt: deepExamples.whyTeamsUseIt,
+      }),
+    [effectiveTitle, trackId, deepExamples.whatIsIt, deepExamples.whyTeamsUseIt]
+  );
+
+  function handleToggleSpeech() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const script = buildLessonAudioScript({
+      title: effectiveTitle,
+      whatIsIt: deepExamples.whatIsIt,
+      whyTeamsUseIt: deepExamples.whyTeamsUseIt,
+      realLifePicture: deepExamples.analogy,
+      commonMistake: deepExamples.mistake,
+    });
+    const utter = new SpeechSynthesisUtterance(script);
+    utter.rate = 1.0;
+    utter.onend = () => setIsSpeaking(false);
+    utter.onerror = () => setIsSpeaking(false);
+    setIsSpeaking(true);
+    window.speechSynthesis.speak(utter);
+  }
+
+  function handleSaveBookmarkNote(removeIfBookmarkedOnly = false) {
+    const current = loadLessonBookmarks(userScope);
+    if (removeIfBookmarkedOnly && isBookmarked && !noteDraft.trim()) {
+      const next = removeLessonBookmark(current, bookmarkKey);
+      saveLessonBookmarks(userScope, next);
+      setIsBookmarked(false);
+      setNoteOpen(false);
+      return;
+    }
+    const next = upsertLessonBookmark(current, {
+      id: bookmarkKey,
+      trackId: trackId || "general",
+      title: effectiveTitle,
+      note: noteDraft.trim() || stripBackticks(deepExamples.whatIsIt),
+      everydayTip: everydayGuide.dailyRule,
+    });
+    saveLessonBookmarks(userScope, next);
+    setIsBookmarked(true);
+    setNoteSavedToast(true);
+    window.setTimeout(() => setNoteSavedToast(false), 1800);
+  }
 
   async function askAiForSimpleExample() {
     setAiLoading(true);
@@ -249,7 +372,7 @@ export function BeginnerExplainCard({
 
   return (
     <div className="space-y-3 min-w-0">
-      {/* Header Bar with AI Simpler Button */}
+      {/* Header Bar with Listen, Everyday Simple Mode, Bookmark & AI Simpler Button */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <p className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-tight text-[var(--ink)]">
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC]">
@@ -257,16 +380,123 @@ export function BeginnerExplainCard({
           </span>
           Visual Breakdown · Step-by-Step Guide
         </p>
-        <button
-          type="button"
-          disabled={aiLoading}
-          onClick={() => void askAiForSimpleExample()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/8 hover:bg-[#4F46E5]/15 px-2.5 py-1 text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer disabled:opacity-60 transition-colors"
-        >
-          {aiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
-          {aiLoading ? "Explaining..." : "Explain Simpler + More Examples"}
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {speechSupported && (
+            <button
+              type="button"
+              onClick={handleToggleSpeech}
+              aria-pressed={isSpeaking}
+              title="Listen to plain-English audio explanation ($0 browser voice)"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                isSpeaking
+                  ? "border-rose-500 bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                  : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[#4F46E5]/40"
+              }`}
+            >
+              {isSpeaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3 w-3 text-[#4F46E5] dark:text-[#A5B4FC]" />}
+              <span>{isSpeaking ? "Stop" : "Listen"}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setEverydayMode((v) => !v)}
+            aria-pressed={everydayMode}
+            title="Show everyday campus/store analogy in super-simple English"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+              everydayMode
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-teal-500/50"
+            }`}
+          >
+            <Compass className="h-3 w-3" />
+            <span>Everyday Mode</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!isBookmarked && !noteOpen) {
+                handleSaveBookmarkNote(false);
+              }
+              setNoteOpen((v) => !v);
+            }}
+            aria-pressed={isBookmarked}
+            title="Bookmark topic & save quick personal note"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+              isBookmarked
+                ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-amber-500/50"
+            }`}
+          >
+            <Bookmark className={`h-3 w-3 ${isBookmarked ? "fill-current" : ""}`} />
+            <span>{isBookmarked ? "Saved" : "Note"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={aiLoading}
+            onClick={() => void askAiForSimpleExample()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/8 hover:bg-[#4F46E5]/15 px-2.5 py-1 text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer disabled:opacity-60 transition-colors"
+          >
+            {aiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+            {aiLoading ? "Explaining..." : "Explain Simpler + More Examples"}
+          </button>
+        </div>
       </div>
+
+      {everydayMode && (
+        <section className="rounded-xl border border-teal-500/35 bg-teal-500/[0.08] p-3 space-y-1.5 text-[11.5px] shadow-[var(--sh-sm)]">
+          <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+            Everyday Simple Mode · {everydayGuide.headline}
+          </p>
+          <p className="font-semibold text-[var(--ink)] leading-relaxed break-words">
+            {everydayGuide.simpleStory}
+          </p>
+          <p className="text-teal-800 dark:text-teal-200 font-bold">
+            Rule to remember: {everydayGuide.dailyRule}
+          </p>
+        </section>
+      )}
+
+      {noteOpen && (
+        <section className="rounded-xl border border-amber-500/35 bg-amber-500/[0.06] p-3 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+              Personal Cheat Note (Saved in Mistake Notebook)
+            </span>
+            {isBookmarked && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = removeLessonBookmark(loadLessonBookmarks(userScope), bookmarkKey);
+                  saveLessonBookmarks(userScope, next);
+                  setIsBookmarked(false);
+                  setNoteDraft("");
+                  setNoteOpen(false);
+                }}
+                className="text-[10.5px] font-bold text-rose-600 hover:underline cursor-pointer"
+              >
+                Remove Bookmark
+              </button>
+            )}
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder="Write 1 line to remember before interviews..."
+              className="rl-input !h-8 text-xs flex-1 min-w-0 bg-[var(--surface)]"
+            />
+            <button
+              type="button"
+              onClick={() => handleSaveBookmarkNote(false)}
+              className="inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--accent)] text-white px-3 h-8 text-xs font-extrabold cursor-pointer shrink-0"
+            >
+              {noteSavedToast ? <Check className="h-3.5 w-3.5" /> : null}
+              {noteSavedToast ? "Saved!" : "Save Note"}
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* SECTION 0: Plain "What Is This?" Intro (Mobile 360px + Desktop) */}
       <section className="rounded-xl border border-teal-500/25 bg-gradient-to-br from-teal-500/[0.06] via-[var(--surface)] to-[var(--surface)] p-3.5 space-y-2 shadow-[var(--sh-sm)] min-w-0">

@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { CodeEditorBox } from "../../components/roleloop/CodeEditorBox";
+import { GitLinuxLabPanel } from "../../components/playground/GitLinuxLabPanel";
+import { SystemDesignSimPanel } from "../../components/playground/SystemDesignSimPanel";
 import { LanguageIconBar, type LangIconId } from "../../components/roleloop/LanguageIconBar";
 import {
   LobbyTourButton,
@@ -289,6 +291,7 @@ export default function ZeroInstallPlaygroundPage() {
   const [snippetTitle, setSnippetTitle] = useState("");
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
   const [oaMode, setOaMode] = useState(false);
+  const [playgroundLabMode, setPlaygroundLabMode] = useState<"code" | "git_linux" | "sysdesign">("code");
   const [catalogSearch, setCatalogSearch] = useState("");
   const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [oaChallenges, setOaChallenges] = useState<PublicOaChallenge[]>([FALLBACK_OA_CHALLENGE]);
@@ -801,6 +804,50 @@ export default function ZeroInstallPlaygroundPage() {
       currentUser={playgroundUser}
     >
       <div className="space-y-3">
+        {/* Clean Top Lab Mode Switch (Code Debugger | Git & Linux Lab | System Design Sim) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="tablist"
+            aria-label="Playground lab mode"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1 shadow-[var(--sh-sm)]"
+          >
+            {(
+              [
+                { id: "code", label: "Code Debugger" },
+                { id: "git_linux", label: "Git & Linux Lab" },
+                { id: "sysdesign", label: "System Design Sim" },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={playgroundLabMode === m.id}
+                onClick={() => setPlaygroundLabMode(m.id)}
+                className={`h-8 px-3 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
+                  playgroundLabMode === m.id
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <Link
+            href="/challenges"
+            className="h-8 px-3 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] inline-flex items-center text-xs font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
+          >
+            Coding Arena &amp; 1v1 Duels →
+          </Link>
+        </div>
+
+        {playgroundLabMode === "git_linux" ? (
+          <GitLinuxLabPanel />
+        ) : playgroundLabMode === "sysdesign" ? (
+          <SystemDesignSimPanel />
+        ) : (
+        <>
         {/* Ultra-Clean Screenshot-1 Top Language Icon Strip + Quick Starters (Zero Stacked Cards) */}
         <div
           data-tour="pg-controls"
@@ -1667,6 +1714,8 @@ export default function ZeroInstallPlaygroundPage() {
             </Card>
           </div>
         </div>
+        </>
+        )}
         </>
         )}
       </div>

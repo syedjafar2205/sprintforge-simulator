@@ -1,17 +1,27 @@
 import fs from "node:fs";
 import path from "node:path";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
+import {
+  getProjectLogoMeta,
+  ProjectProductLogo,
+} from "../../src/components/roleloop/ProjectProductLogo";
+import { getProjectRoleReference } from "../../src/domain/process-tracker";
+import { getDetailedProjectSpec } from "../../src/domain/projects-100";
 import {
   buildDailySubItems,
   buildExpectedResultExample,
   buildPlainEnglishTaskGuide,
   buildSprintDailyTasks,
+  getAvailableStacksForRoleAndProject,
   getProjectRoadmap,
   getVisibleDailyState,
   MAX_PROJECTS,
   PROJECT_LANGUAGE_OPTIONS,
+  resolveEffectiveStackForRoleAndProject,
 } from "../../src/domain/progression";
-import type { PreferredProjectLanguage } from "../../src/domain/types";
+import type { PreferredProjectLanguage, RoleId } from "../../src/domain/types";
 import {
   getStudentDailyWorkspace,
   grantProAccessByEmail,
@@ -198,5 +208,176 @@ describe("Project Language Filtering & Language + Role-Aware Daily Work", () => 
     expect(src).toContain('aria-label="Filter projects by programming language"');
     expect(src).toContain("PROJECT_LANGUAGE_OPTIONS");
     expect(src).toContain("PREFERRED_LANGUAGE_OPTIONS");
+    expect(src).toContain("getAvailableStacksForRoleAndProject");
+    expect(src).toContain("ProjectProductLogo");
+  });
+
+  it("Fix #4: returns role-specific and project-viable stacks and hides switches for non-coding roles", () => {
+    const nonCodingRoles: RoleId[] = [
+      "ba",
+      "po",
+      "ui_ux",
+      "scrum_master",
+      "manual_qa",
+      "test_lead",
+      "prod_ops",
+    ];
+    for (const rId of nonCodingRoles) {
+      expect(getAvailableStacksForRoleAndProject(rId, 1)).toEqual([]);
+      expect(getAvailableStacksForRoleAndProject(rId, 101)).toEqual([]);
+    }
+    // Security hides switch on non-cyber commerce Project #1
+    expect(getAvailableStacksForRoleAndProject("security", 1)).toEqual([]);
+
+    // Backend gets only project-viable coding languages
+    expect(
+      getAvailableStacksForRoleAndProject("backend", 1).map((s) => s.id)
+    ).toEqual(["javascript", "python", "java"]);
+    expect(
+      getAvailableStacksForRoleAndProject("backend", 5).map((s) => s.id)
+    ).toEqual(["python"]);
+    expect(
+      getAvailableStacksForRoleAndProject("backend", 9).map((s) => s.id)
+    ).toEqual(["javascript", "java"]);
+
+    // Frontend gets single JS/TS stack
+    expect(getAvailableStacksForRoleAndProject("frontend", 1)).toEqual([
+      { id: "javascript", label: "JS / TypeScript", shortLabel: "JS / TS" },
+    ]);
+
+    // Designer shows multi-language API contracts on Project #1, hides on single-language Project #5
+    expect(
+      getAvailableStacksForRoleAndProject("designer", 1).map((s) => s.id)
+    ).toEqual(["javascript", "python", "java"]);
+    expect(getAvailableStacksForRoleAndProject("designer", 5)).toEqual([]);
+
+    // Automation QA shows ONLY Automation Test Stacks (never FastAPI / Spring Boot)
+    const qaStacksP1 = getAvailableStacksForRoleAndProject("auto_qa", 1);
+    expect(qaStacksP1).toEqual([
+      { id: "javascript", label: "JS/TS + Playwright", shortLabel: "JS Playwright" },
+      { id: "python", label: "Python + Playwright", shortLabel: "Python Playwright" },
+      { id: "java", label: "Java + Selenium", shortLabel: "Java Selenium" },
+    ]);
+    expect(
+      getAvailableStacksForRoleAndProject("auto_qa", 101).map((s) => s.shortLabel)
+    ).toEqual(["Python Playwright", "JS Playwright"]);
+
+    // Data Engineer & DevOps
+    expect(
+      getAvailableStacksForRoleAndProject("data_eng", 1).map((s) => s.id)
+    ).toEqual(["sql", "python"]);
+    expect(
+      getAvailableStacksForRoleAndProject("data_eng", 8).map((s) => s.id)
+    ).toEqual(["sql"]);
+    expect(
+      getAvailableStacksForRoleAndProject("devops", 105).map((s) => s.id)
+    ).toEqual(["cloud_devops", "python"]);
+    expect(
+      getAvailableStacksForRoleAndProject("devops", 1).map((s) => s.id)
+    ).toEqual(["cloud_devops", "python"]);
+    expect(
+      getAvailableStacksForRoleAndProject("devops", 6).map((s) => s.id)
+    ).toEqual(["cloud_devops"]);
+
+    // Default stack preservation for E2E compatibility
+    expect(resolveEffectiveStackForRoleAndProject("backend", 1, undefined)).toBe("javascript");
+    expect(resolveEffectiveStackForRoleAndProject("frontend", 1, undefined)).toBe("javascript");
+    expect(resolveEffectiveStackForRoleAndProject("auto_qa", 1, undefined)).toBe("javascript");
+    expect(resolveEffectiveStackForRoleAndProject("data_eng", 1, undefined)).toBe("sql");
+    expect(resolveEffectiveStackForRoleAndProject("ba", 1, "python")).toBeUndefined();
+  });
+
+  it("Fix #6: renders distinct inline SVG product logos for all 125 projects without errors", () => {
+    const archetypes = new Set<string>();
+    for (let num = 1; num <= MAX_PROJECTS; num++) {
+      const spec = getDetailedProjectSpec(num);
+      const meta = getProjectLogoMeta(num, spec.name, spec.domain);
+      archetypes.add(meta.archetype);
+      if (num <= 10 || num >= 101) {
+        const html = renderToStaticMarkup(
+          React.createElement(ProjectProductLogo, {
+            projectNumber: num,
+            name: spec.name,
+            domain: spec.domain,
+            size: "md",
+          })
+        );
+        expect(html).toContain("<svg");
+        expect(html).toContain(`data-project-logo="${num}"`);
+        expect(html).toContain(`data-archetype="${meta.archetype}"`);
+      }
+    }
+    expect(archetypes.size).toBeGreaterThanOrEqual(8);
+  });
+
+  it("Fix #7: aligns project-specific tasks, beginner steps, and Take Senior Help references to selected stack", () => {
+    // Automation QA with Python + Playwright on Project #4 (PulseCare Triage)
+    const pyQaTask = buildSprintDailyTasks(4, 1, "auto_qa", "express_5d", "python")[0];
+    expect(pyQaTask.title).toContain("PulseCare Triage");
+    expect(pyQaTask.plainEnglishSummary).toContain("/api/bookings");
+    expect(pyQaTask.bulletPoints?.join(" ")).toMatch(/Python Playwright.*pytest/i);
+    expect(pyQaTask.expectedResultExample).toMatch(/sync_playwright/);
+    expect(pyQaTask.expectedResultExample).toContain("/api/bookings");
+    expect(pyQaTask.subItems[0].steps).toHaveLength(4);
+
+    const pyQaRef = getProjectRoleReference({
+      projectNumber: 4,
+      sprintNumber: 1,
+      roleId: "auto_qa",
+      projectSlug: "medibook",
+      projectName: "PulseCare Triage",
+      taskTitle: pyQaTask.title,
+      roleName: "Automation Tester",
+      isCodingRole: true,
+      preferredLanguage: "python",
+      workingDay: 1,
+    });
+    expect(pyQaRef.filePath).toMatch(/_playwright_test\.py$/);
+    expect(pyQaRef.expectedOutput).toContain("Python + Playwright + pytest");
+    expect(pyQaRef.expectedOutput).toContain("/api/bookings");
+    expect(pyQaRef.referenceCode).toContain("from playwright.sync_api import sync_playwright");
+
+    // Automation QA with Java + Selenium on Project #2 (UPI PulseGuard)
+    const javaQaTask = buildSprintDailyTasks(2, 1, "auto_qa", "express_5d", "java")[0];
+    expect(javaQaTask.title).toContain("UPI PulseGuard");
+    expect(javaQaTask.expectedResultExample).toMatch(/WebDriver/);
+    expect(javaQaTask.expectedResultExample).toMatch(/By\.cssSelector/);
+    expect(javaQaTask.expectedResultExample).toMatch(/WebDriverWait/);
+    expect(javaQaTask.expectedResultExample).toMatch(/Assert\.assertEquals/);
+
+    const javaQaRef = getProjectRoleReference({
+      projectNumber: 2,
+      sprintNumber: 1,
+      roleId: "auto_qa",
+      projectSlug: "fintrack",
+      projectName: "UPI PulseGuard",
+      taskTitle: javaQaTask.title,
+      roleName: "Automation Tester",
+      isCodingRole: true,
+      preferredLanguage: "java",
+      workingDay: 1,
+    });
+    expect(javaQaRef.filePath).toMatch(/SeleniumTest\.java$/);
+    expect(javaQaRef.expectedOutput).toContain("Java + Selenium + TestNG");
+    expect(javaQaRef.referenceCode).toContain("WebDriverWait");
+
+    // Backend Java on Project #4 (PulseCare Triage) uses clinic_slots and /api/bookings
+    const javaBeRef = getProjectRoleReference({
+      projectNumber: 4,
+      sprintNumber: 1,
+      roleId: "backend",
+      projectSlug: "medibook",
+      projectName: "PulseCare Triage",
+      taskTitle: "Day 1: Build clinic booking API",
+      roleName: "Backend Developer",
+      isCodingRole: true,
+      preferredLanguage: "java",
+      workingDay: 1,
+    });
+    expect(javaBeRef.filePath).toMatch(/Controller\.java$/);
+    expect(javaBeRef.expectedOutput).toContain("/api/bookings");
+    expect(javaBeRef.expectedOutput).toContain("clinic_slots");
+    expect(javaBeRef.referenceCode).toContain("@RestController");
+    expect(javaBeRef.referenceCode).toContain("/api/bookings");
   });
 });

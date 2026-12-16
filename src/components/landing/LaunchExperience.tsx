@@ -1170,7 +1170,7 @@ export function LaunchExperience({
               <div className="space-y-2">
                 <Label>Verified Placement Outcomes</Label>
                 <h2 className="headline text-2xl sm:text-4xl">
-                  Graduate with a 100/100 ATS Resume &amp; Verified Certificate.
+                  Graduate with a 92/100 ATS Resume &amp; Verified Certificate.
                 </h2>
               </div>
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
@@ -1196,7 +1196,7 @@ export function LaunchExperience({
                     </div>
                   </div>
                   <span className="rounded-full border border-emerald-500/25 bg-[#ECFDF5] dark:bg-[#064E3B]/50 px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[#047857] dark:text-[#A7F3D0]">
-                    100 / 100 ATS READY
+                    92 / 100 ATS READY
                   </span>
                 </div>
 

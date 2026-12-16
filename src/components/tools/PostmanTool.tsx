@@ -20,9 +20,165 @@ interface HistoryEntry {
   url: string;
   status: number;
   time: string;
+  size: string;
   timestamp: string;
   body?: string;
+  responseBody: string;
 }
+
+export const INITIAL_API_HISTORY: HistoryEntry[] = [
+  {
+    id: "hist-seed-1",
+    method: "POST",
+    url: "https://api.roleloop.local/v1/checkout",
+    status: 201,
+    time: "24 ms",
+    size: "184 B",
+    timestamp: "Today · 10:42 AM",
+    body: '{\n  "productId": "prod_103",\n  "qty": 2,\n  "couponCode": "SAVE20"\n}',
+    responseBody: JSON.stringify(
+      {
+        ok: true,
+        orderId: "ord_9041",
+        status: "PAID",
+        totalPaise: 79840,
+        idempotent: false,
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: "hist-seed-2",
+    method: "POST",
+    url: "https://api.roleloop.local/v1/checkout?invalid=true",
+    status: 400,
+    time: "11 ms",
+    size: "126 B",
+    timestamp: "Today · 10:39 AM",
+    body: '{\n  "productId": "prod_103",\n  "qty": 0\n}',
+    responseBody: JSON.stringify(
+      {
+        error: "qty must be an integer greater than 0",
+        code: "INVALID_QTY",
+        field: "qty",
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: "hist-seed-3",
+    method: "GET",
+    url: "https://api.roleloop.local/v1/items?limit=20",
+    status: 200,
+    time: "18 ms",
+    size: "412 B",
+    timestamp: "Today · 10:31 AM",
+    responseBody: JSON.stringify(
+      {
+        items: [
+          { id: "prod_101", title: "Starter Kit", pricePaise: 29900, stock: 14 },
+          { id: "prod_103", title: "Pro Express", pricePaise: 49900, stock: 25 },
+        ],
+        limit: 20,
+        count: 20,
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: "hist-seed-4",
+    method: "GET",
+    url: "https://api.roleloop.local/v1/orders/ord_9041",
+    status: 401,
+    time: "7 ms",
+    size: "118 B",
+    timestamp: "Today · 10:18 AM",
+    responseBody: JSON.stringify(
+      {
+        error: "Missing or expired Bearer session token",
+        code: "UNAUTHORIZED",
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: "hist-seed-5",
+    method: "POST",
+    url: "https://api.roleloop.local/v1/checkout",
+    status: 429,
+    time: "5 ms",
+    size: "148 B",
+    timestamp: "Today · 10:12 AM",
+    body: '{\n  "productId": "prod_103",\n  "qty": 1\n}',
+    responseBody: JSON.stringify(
+      {
+        error: "Rate limit exceeded on burst window",
+        code: "RATE_LIMITED",
+        retryAfterSeconds: 18,
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: "hist-seed-6",
+    method: "PATCH",
+    url: "https://api.roleloop.local/v1/items/item_101",
+    status: 200,
+    time: "19 ms",
+    size: "132 B",
+    timestamp: "Yesterday · 06:15 PM",
+    body: '{\n  "pricePaise": 129900\n}',
+    responseBody: JSON.stringify(
+      {
+        ok: true,
+        itemId: "item_101",
+        pricePaise: 129900,
+        updated: true,
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: "hist-seed-7",
+    method: "GET",
+    url: "https://api.roleloop.local/v1/orders/ord_other_user",
+    status: 403,
+    time: "9 ms",
+    size: "129 B",
+    timestamp: "Yesterday · 05:50 PM",
+    responseBody: JSON.stringify(
+      {
+        error: "Forbidden: order belongs to another user",
+        code: "IDOR_BLOCKED",
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: "hist-seed-8",
+    method: "DELETE",
+    url: "https://api.roleloop.local/v1/cart/item_101",
+    status: 204,
+    time: "12 ms",
+    size: "64 B",
+    timestamp: "Yesterday · 04:22 PM",
+    responseBody: JSON.stringify(
+      {
+        deleted: true,
+        cartItemId: "item_101",
+      },
+      null,
+      2
+    ),
+  },
+];
 
 export interface PostmanToolProps {
   projectId: string;
@@ -100,7 +256,10 @@ export function PostmanTool({
   const [customCollections, setCustomCollections] = useState<CollectionRequest[]>([]);
   const [saveName, setSaveName] = useState("");
   const [showSaveForm, setShowSaveForm] = useState(false);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>(INITIAL_API_HISTORY);
+  const [selectedHistorySnapshot, setSelectedHistorySnapshot] = useState<HistoryEntry | null>(
+    INITIAL_API_HISTORY[0]
+  );
   const [resMode, setResMode] = useState<"pretty" | "raw" | "headers" | "cookies" | "tests">("pretty");
   const [snippetLang, setSnippetLang] = useState<"curl" | "fetch" | "axios">("curl");
 
@@ -213,51 +372,70 @@ export function PostmanTool({
     }`.trim();
   }, [snippetLang, resolvedUrl, httpMethod, headerRows, activeBodyPayload, headerFlags, authHeaderLine]);
 
+  const effectiveResponse = selectedHistorySnapshot
+    ? {
+        status: selectedHistorySnapshot.status,
+        time: selectedHistorySnapshot.time,
+        size: selectedHistorySnapshot.size,
+        body: selectedHistorySnapshot.responseBody,
+      }
+    : apiResponse;
+
   const assertionChecks = useMemo(() => {
-    if (!apiResponse) return [];
-    const parsedTime = Number.parseFloat(apiResponse.time) || 0;
+    if (!effectiveResponse) return [];
+    const parsedTime = Number.parseFloat(effectiveResponse.time) || 0;
     const expects400 = resolvedUrl.includes("invalid=true") || /"qty"\s*:\s*0/.test(reqBody);
     return [
       {
         name: "No HTTP 5xx Server Crash",
-        passed: apiResponse.status < 500,
-        detail: `status=${apiResponse.status}`,
+        passed: effectiveResponse.status < 500,
+        detail: `status=${effectiveResponse.status}`,
       },
       {
         name: expects400
           ? "Rejects Bad Input Safely with 400"
           : "Returns Expected Success Status",
         passed: expects400
-          ? apiResponse.status === 400
-          : apiResponse.status >= 200 && apiResponse.status < 300,
-        detail: `${apiResponse.status}`,
+          ? effectiveResponse.status === 400
+          : effectiveResponse.status >= 200 && effectiveResponse.status < 300,
+        detail: `${effectiveResponse.status}`,
       },
       {
         name: "Latency Under 200ms P95 SLA",
         passed: parsedTime < 200,
-        detail: apiResponse.time,
+        detail: effectiveResponse.time,
       },
       {
         name: `Custom Rule: ${scriptRuleKey}`,
-        passed: apiResponse.status < 500,
-        detail: `Evaluated (${apiResponse.status})`,
+        passed: effectiveResponse.status < 500,
+        detail: `Evaluated (${effectiveResponse.status})`,
       },
     ];
-  }, [apiResponse, resolvedUrl, reqBody, scriptRuleKey]);
+  }, [effectiveResponse, resolvedUrl, reqBody, scriptRuleKey]);
   const passedAssertionCount = assertionChecks.filter((a) => a.passed).length;
 
   function triggerExecute(url = resolvedUrl, method: HttpMethod = httpMethod, bodyStr = activeBodyPayload) {
+    setSelectedHistorySnapshot(null);
     onRunApi(url, method, bodyStr);
     const expectsErr = url.includes("invalid") || /"qty"\s*:\s*0/.test(bodyStr);
+    const nextStatus = expectsErr ? 400 : method === "POST" ? 201 : method === "DELETE" ? 204 : 200;
     setHistory((prev) => [
       {
         id: `hist-${Date.now()}`,
         method,
         url,
-        status: expectsErr ? 400 : method === "POST" ? 201 : method === "DELETE" ? 204 : 200,
+        status: nextStatus,
         time: "28 ms",
+        size: "180 B",
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
         body: bodyStr,
+        responseBody: JSON.stringify(
+          expectsErr
+            ? { error: "Validation failed", status: 400 }
+            : { ok: true, method, status: nextStatus },
+          null,
+          2
+        ),
       },
       ...prev.slice(0, 19),
     ]);
@@ -428,7 +606,7 @@ export function PostmanTool({
                       setHttpMethod(h.method);
                       setApiEndpoint(h.url);
                       if (h.body) setReqBody(h.body);
-                      onRunApi(h.url, h.method, h.body);
+                      setSelectedHistorySnapshot(h);
                     }}
                     className="w-full text-left rounded border border-[#333] bg-[#262626] hover:border-[#097BED] px-2.5 py-1.5 space-y-0.5 cursor-pointer"
                   >
@@ -782,7 +960,7 @@ export function PostmanTool({
                     { id: "cookies", label: "Cookies (1)" },
                     {
                       id: "tests",
-                      label: `Test Results ${apiResponse ? `(${passedAssertionCount}/${assertionChecks.length})` : ""}`,
+                      label: `Test Results ${effectiveResponse ? `(${passedAssertionCount}/${assertionChecks.length})` : ""}`,
                     },
                   ] as const
                 ).map((t) => (
@@ -804,22 +982,28 @@ export function PostmanTool({
                   </button>
                 ))}
               </div>
-              {apiResponse && (
+              {effectiveResponse && (
                 <div className="flex items-center gap-3 font-mono">
-                  <span className={apiResponse.status >= 400 ? "text-[#F87171] font-bold" : "text-[#6BDD9A] font-bold"}>
-                    {apiResponse.status}{" "}
-                    {apiResponse.status === 201
+                  <span className={effectiveResponse.status >= 400 ? "text-[#F87171] font-bold" : "text-[#6BDD9A] font-bold"}>
+                    {effectiveResponse.status}{" "}
+                    {effectiveResponse.status === 201
                       ? "Created"
-                      : apiResponse.status === 204
+                      : effectiveResponse.status === 204
                         ? "No Content"
-                        : apiResponse.status === 400
+                        : effectiveResponse.status === 400
                           ? "Bad Request"
-                          : apiResponse.status === 404
-                            ? "Not Found"
-                            : "OK"}
+                          : effectiveResponse.status === 401
+                            ? "Unauthorized"
+                            : effectiveResponse.status === 403
+                              ? "Forbidden"
+                              : effectiveResponse.status === 404
+                                ? "Not Found"
+                                : effectiveResponse.status === 429
+                                  ? "Too Many Requests"
+                                  : "OK"}
                   </span>
-                  <span className="text-[#9E9E9E]">{apiResponse.time}</span>
-                  <span className="text-[#9E9E9E]">{apiResponse.size}</span>
+                  <span className="text-[#9E9E9E]">{effectiveResponse.time}</span>
+                  <span className="text-[#9E9E9E]">{effectiveResponse.size}</span>
                 </div>
               )}
             </div>
@@ -827,7 +1011,7 @@ export function PostmanTool({
             <div className="flex-1 min-h-0 overflow-y-auto p-3">
               {resMode === "tests" ? (
                 <div className="space-y-1.5 font-mono text-[11px]">
-                  {!apiResponse ? (
+                  {!effectiveResponse ? (
                     <p className="text-[#9E9E9E]">Run a request with Send to evaluate live test assertions.</p>
                   ) : (
                     assertionChecks.map((chk) => (
@@ -860,7 +1044,7 @@ export function PostmanTool({
                     resMode === "raw" ? "whitespace-pre-wrap break-all" : "whitespace-pre"
                   }`}
                 >
-                  {apiResponse?.body ?? "// Click Send or select any Collection / History item to inspect live JSON response"}
+                  {effectiveResponse?.body ?? "// Click Send or select any Collection / History item to inspect live JSON response"}
                 </pre>
               )}
             </div>

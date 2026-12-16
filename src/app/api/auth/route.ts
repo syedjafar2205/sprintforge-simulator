@@ -9,7 +9,6 @@ import {
 import {
   CAMPUS_NAT_AUTH_IP_LIMIT,
   checkRateLimit,
-  DEFAULT_SESSION_TTL_MS,
   isHttpsRequest,
   isStrongPassword,
   isValidEmailAddress,
@@ -20,6 +19,7 @@ import {
   signSessionToken,
   timingSafeSecretEquals,
 } from "../../../domain/security";
+import { SESSION_COOKIE_TTL_MS } from "../../../domain/session-idle";
 import { getStudentSessionPlanClaim } from "../../../domain/plans";
 import type { CareerTrackId, Institution, User } from "../../../domain/types";
 import {
@@ -68,7 +68,7 @@ function getCookieOptions(request: Request) {
     secure: isHttpsRequest(request),
     sameSite: "lax" as const,
     path: "/",
-    maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
+    maxAge: Math.floor(SESSION_COOKIE_TTL_MS / 1000),
   };
 }
 
@@ -251,11 +251,14 @@ export async function POST(request: Request) {
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({
-          id: session.id,
-          type: session.type,
-          ...(studentPlanClaim ?? {}),
-        }),
+        signSessionToken(
+          {
+            id: session.id,
+            type: session.type,
+            ...(studentPlanClaim ?? {}),
+          },
+          SESSION_COOKIE_TTL_MS
+        ),
         getCookieOptions(request)
       );
       return res;
@@ -334,7 +337,7 @@ export async function POST(request: Request) {
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({ id: "superadmin", type: "superadmin" }),
+        signSessionToken({ id: "superadmin", type: "superadmin" }, SESSION_COOKIE_TTL_MS),
         getCookieOptions(request)
       );
       return res;
@@ -674,11 +677,14 @@ export async function POST(request: Request) {
       );
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({
-          id: result.user.id,
-          type: "student",
-          ...getStudentSessionPlanClaim(result.user),
-        }),
+        signSessionToken(
+          {
+            id: result.user.id,
+            type: "student",
+            ...getStudentSessionPlanClaim(result.user),
+          },
+          SESSION_COOKIE_TTL_MS
+        ),
         getCookieOptions(request)
       );
       return res;
@@ -743,11 +749,14 @@ export async function POST(request: Request) {
       });
       res.cookies.set(
         "roleloop_session",
-        signSessionToken({
-          id: onboardingResult.user.id,
-          type: "student",
-          ...getStudentSessionPlanClaim(onboardingResult.user),
-        }),
+        signSessionToken(
+          {
+            id: onboardingResult.user.id,
+            type: "student",
+            ...getStudentSessionPlanClaim(onboardingResult.user),
+          },
+          SESSION_COOKIE_TTL_MS
+        ),
         getCookieOptions(request)
       );
       return res;
@@ -784,11 +793,14 @@ export async function POST(request: Request) {
         const res = NextResponse.json({ user: stripPassword(user) });
         res.cookies.set(
           "roleloop_session",
-          signSessionToken({
-            id: user.id,
-            type: "student",
-            ...getStudentSessionPlanClaim(user),
-          }),
+          signSessionToken(
+            {
+              id: user.id,
+              type: "student",
+              ...getStudentSessionPlanClaim(user),
+            },
+            SESSION_COOKIE_TTL_MS
+          ),
           getCookieOptions(request)
         );
         return res;
@@ -881,7 +893,7 @@ export async function POST(request: Request) {
         const res = NextResponse.json({ institution: stripInstPassword(institution) });
         res.cookies.set(
           "roleloop_session",
-          signSessionToken({ id: institution.id, type: "institute" }),
+          signSessionToken({ id: institution.id, type: "institute" }, SESSION_COOKIE_TTL_MS),
           getCookieOptions(request)
         );
         return res;

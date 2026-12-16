@@ -60,6 +60,98 @@ const DEFAULT_LOCALE_BANK: Record<string, LocaleCopy> = {
   },
 };
 
+export interface CopyRevisionEntry {
+  id: string;
+  entryKey: string;
+  locale: string;
+  status: "Draft" | "Published";
+  headline: string;
+  subcopy: string;
+  cta: string;
+  time: string;
+  author: string;
+}
+
+export const PUBLISHED_COPY_REVISIONS: CopyRevisionEntry[] = [
+  {
+    id: "v1.6",
+    entryKey: "Checkout Error Copy",
+    locale: "en-IN",
+    status: "Published",
+    headline: "Please enter a valid item quantity (1 or more)",
+    subcopy: "Server guard blocked qty=0 before order submission. Adjust quantity to continue.",
+    cta: "Update Quantity →",
+    time: "Sprint 9 · 2 days ago",
+    author: "BA / PO",
+  },
+  {
+    id: "v1.5",
+    entryKey: "OTP Email Subject",
+    locale: "en-IN",
+    status: "Published",
+    headline: "Your 6-digit RoleLoop verification code (valid 10 mins)",
+    subcopy: "Enter this one-time code to activate your workspace session. Never share your OTP.",
+    cta: "Verify Account →",
+    time: "Sprint 8 · 1 week ago",
+    author: "Product Owner",
+  },
+  {
+    id: "v1.4",
+    entryKey: "Empty Cart Banner",
+    locale: "hi-IN",
+    status: "Published",
+    headline: "आपका कार्ट अभी खाली है · तेज़ चेकआउट शुरू करें",
+    subcopy: "सत्यापित स्प्रिंट पैक जोड़ें और तुरंत डिजिटल रसीद प्राप्त करें।",
+    cta: "कैटलॉग देखें →",
+    time: "Sprint 7 · 2 weeks ago",
+    author: "Localization",
+  },
+  {
+    id: "v1.3",
+    entryKey: "Refund Policy Note",
+    locale: "en-IN",
+    status: "Published",
+    headline: "100% Instant Reversal on Failed UPI Retries",
+    subcopy: "Idempotent order protection prevents duplicate debits; failed attempts auto-reverse within 15 mins.",
+    cta: "View Order Status →",
+    time: "Sprint 6 · 3 weeks ago",
+    author: "BA / PO",
+  },
+  {
+    id: "v1.2",
+    entryKey: "Checkout Hero (Tamil)",
+    locale: "ta-IN",
+    status: "Published",
+    headline: "விரைவு செக்அவுட் · ஒவ்வொரு ஸ்பிரிண்ட் டிக்கெட்டும் நேரத்தில்",
+    subcopy: "சரிபார்க்கப்பட்ட சர்வர் விலை மற்றும் உடனடி ஆர்டர் ரசீது.",
+    cta: "பணம் செலுத்தி உறுதி செய் →",
+    time: "Sprint 5 · 4 weeks ago",
+    author: "Localization",
+  },
+  {
+    id: "v1.1",
+    entryKey: "Checkout Hero (Telugu)",
+    locale: "te-IN",
+    status: "Published",
+    headline: "జీరో-వెయిట్ చెక్అవుట్ · ప్రతి స్ప్రింట్ టికెట్ పూర్తి చేయండి",
+    subcopy: "సర్వర్ ధర నిర్ధారణ మరియు తక్షణ ఆర్డర్ రసీదు.",
+    cta: "చెల్లించి నిర్ధారించండి →",
+    time: "Sprint 4 · 5 weeks ago",
+    author: "Localization",
+  },
+  {
+    id: "v1.0",
+    entryKey: "Launch Hero Banner",
+    locale: "en-IN",
+    status: "Published",
+    headline: "Zero-Wait Checkout · Ship Every Sprint Ticket",
+    subcopy: "Verified server pricing, instant order receipts, and 99.9% uptime SLA.",
+    cta: "Pay & Confirm →",
+    time: "Sprint 1 · 10 weeks ago",
+    author: "Product Owner",
+  },
+];
+
 const ASSET_BANNERS = [
   { id: "hero_gold", label: "Sprint Gold Banner", bg: "#FADD7C", text: "#111111" },
   { id: "express_dark", label: "Dark Express Slab", bg: "#181816", text: "#FFFFFF" },
@@ -102,18 +194,19 @@ export function ContentfulTool({
     "Practice production headless CMS modeling, localized copy editing, and SEO schemas inside RoleLoop Copy Studio."
   );
 
-  const [revisions, setRevisions] = useState<
-    Array<{ id: string; locale: string; status: "Draft" | "Published"; headline: string; subcopy: string; cta: string; time: string }>
-  >([
+  const [revisions, setRevisions] = useState<CopyRevisionEntry[]>(() => [
     {
-      id: "v3",
+      id: "v1.7-live",
+      entryKey: "Active Sprint Entry",
       locale: cmsLocale,
       status: cmsStatus,
       headline: cmsHeadline,
       subcopy: cmsSubcopy,
       cta: cmsCta,
-      time: "Initial version",
+      time: "Current Workspace",
+      author: "You",
     },
+    ...PUBLISHED_COPY_REVISIONS,
   ]);
 
   const [schemaFields, setSchemaFields] = useState<
@@ -166,13 +259,15 @@ export function ContentfulTool({
     });
     setRevisions((prev) => [
       {
-        id: `v${prev.length + 3}`,
+        id: `v1.${prev.length + 1}`,
+        entryKey: "Edited Entry",
         locale: cmsLocale,
         status: nextStatus,
         headline: cmsHeadline,
         subcopy: cmsSubcopy,
         cta: cmsCta,
         time: new Date().toLocaleTimeString(),
+        author: "You",
       },
       ...prev,
     ]);
@@ -509,18 +604,24 @@ export function ContentfulTool({
           <div className="bg-white dark:bg-[#161B22] rounded-lg border border-[#DCE4EC] dark:border-[#30363D] divide-y divide-slate-200 dark:divide-[#30363D]">
             {revisions.map((rev) => (
               <div key={rev.id} className="p-3.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
+                <div className="space-y-0.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-bold text-[#0073E6] dark:text-[#58A6FF]">{rev.id}</span>
+                    <span className="rounded bg-blue-50 dark:bg-[#1F6FEB]/20 text-[#0073E6] dark:text-[#58A6FF] px-1.5 py-0.5 text-[10px] font-bold">
+                      {rev.entryKey}
+                    </span>
                     <span className="rounded bg-slate-100 dark:bg-[#21262D] px-1.5 py-0.5 text-[10px] font-bold">
                       {rev.locale}
                     </span>
                     <span className="rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 text-[10px] font-bold">
                       {rev.status}
                     </span>
-                    <span className="text-[10px] text-slate-500 dark:text-[#8B949E]">{rev.time}</span>
+                    <span className="text-[10px] text-slate-500 dark:text-[#8B949E]">
+                      {rev.time} · {rev.author}
+                    </span>
                   </div>
                   <p className="font-semibold text-slate-800 dark:text-[#E6EDF3]">{rev.headline}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-[#8B949E] truncate">{rev.subcopy}</p>
                 </div>
                 <button
                   type="button"

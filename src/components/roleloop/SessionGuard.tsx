@@ -152,6 +152,8 @@ export function SessionGuard() {
 
     // Any real user activity ALWAYS extends active session instead of expiring mid-action!
     const handleUserActivity = (ev?: Event) => {
+      const win = window as Window & { __roleloopIdleDialogOpen?: boolean };
+      if (win.__roleloopIdleDialogOpen) return;
       if (loggingOutRef.current || !serverAuthenticatedRef.current) return;
       const t = Date.now();
       if (ev?.type === "mousemove") {
@@ -174,9 +176,15 @@ export function SessionGuard() {
 
     let lastFocusVerifyTs = 0;
     const onVisibility = () => {
+      const win = window as Window & {
+        __roleloopIdlePopupManaged?: boolean;
+        __roleloopIdleDialogOpen?: boolean;
+      };
+      if (win.__roleloopIdleDialogOpen) return;
       if (document.visibilityState === "visible" && serverAuthenticatedRef.current) {
         const t = Date.now();
         if (
+          !win.__roleloopIdlePopupManaged &&
           shouldTriggerIdleLogout({
             serverAuthenticated: true,
             nowMs: t,
@@ -250,6 +258,8 @@ export function SessionGuard() {
 
     // Enforce 5-minute INACTIVITY logoff ONLY while logged in with 0 activity
     const idleCheckTimer = setInterval(() => {
+      const win = window as Window & { __roleloopIdlePopupManaged?: boolean };
+      if (win.__roleloopIdlePopupManaged) return;
       if (loggingOutRef.current || !serverAuthenticatedRef.current) return;
       if (
         shouldTriggerIdleLogout({

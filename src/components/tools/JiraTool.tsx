@@ -47,6 +47,507 @@ const COLUMN_META: Array<{ id: ColId; title: string; wipLimit?: number }> = [
   { id: "done", title: "DONE" },
 ];
 
+export interface ArchivedSprintTicket {
+  key: string;
+  title: string;
+  description: string;
+  type: "Story" | "Bug" | "Task";
+  status: "Done" | "Verified";
+  points: number;
+  roleOwner: string;
+  qaNotes: string;
+}
+
+export interface ArchivedSprint {
+  id: string;
+  sprintNumber: number;
+  label: string;
+  goal: string;
+  completedDate: string;
+  tickets: ArchivedSprintTicket[];
+}
+
+export const PAST_SPRINTS_ARCHIVE: ArchivedSprint[] = [
+  {
+    id: "sprint-1",
+    sprintNumber: 1,
+    label: "Sprint 1 · Foundation & Auth",
+    goal: "Bootstrap repo structure, session cookies, and sign-in validation.",
+    completedDate: "12 weeks ago",
+    tickets: [
+      {
+        key: "RL-101",
+        title: "Scaffold workspace project healthcheck & env schema",
+        description: "Validate required runtime environment keys on boot with clear startup errors.",
+        type: "Task",
+        status: "Verified",
+        points: 3,
+        roleOwner: "DevOps",
+        qaNotes: "QA: Verified fast-fail error message when session secret is missing.",
+      },
+      {
+        key: "RL-102",
+        title: "Implement email OTP sign-in flow & 6-digit expiry guard",
+        description: "Enforce 10-minute OTP TTL and single-use verification lockouts.",
+        type: "Story",
+        status: "Done",
+        points: 5,
+        roleOwner: "Backend",
+        qaNotes: "Security: Confirmed expired and reused OTP codes return 401.",
+      },
+      {
+        key: "RL-103",
+        title: "Fix mobile 360px sign-in modal horizontal overflow",
+        description: "Prevent input widths from overflowing small Android viewports.",
+        type: "Bug",
+        status: "Verified",
+        points: 2,
+        roleOwner: "Frontend",
+        qaNotes: "Auto QA: Passed 360x800 layout audit with zero horizontal scroll.",
+      },
+    ],
+  },
+  {
+    id: "sprint-2",
+    sprintNumber: 2,
+    label: "Sprint 2 · Catalog & Schema",
+    goal: "Model products, inventory constraints, and responsive grid cards.",
+    completedDate: "11 weeks ago",
+    tickets: [
+      {
+        key: "RL-104",
+        title: "Create products & categories tables with positive price CHECK",
+        description: "Store prices in integer paise to prevent floating-point rounding drift.",
+        type: "Story",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Data Eng",
+        qaNotes: "DBA: Confirmed integer price_paise constraint rejects negative values.",
+      },
+      {
+        key: "RL-105",
+        title: "Build catalog filter chips & empty-state placeholder",
+        description: "Show clear retry CTA when filtered category returns zero items.",
+        type: "Story",
+        status: "Done",
+        points: 3,
+        roleOwner: "Frontend",
+        qaNotes: "UI/UX: Contrast and keyboard focus order signed off.",
+      },
+      {
+        key: "RL-106",
+        title: "Add GET /items pagination limit clamp (1..50)",
+        description: "Prevent unbounded ?limit=99999 queries from scanning entire catalog.",
+        type: "Bug",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Backend",
+        qaNotes: "Manual QA: Tested limit=0, limit=20, and limit=500 edge cases.",
+      },
+    ],
+  },
+  {
+    id: "sprint-3",
+    sprintNumber: 3,
+    label: "Sprint 3 · Cart State & Qty Guards",
+    goal: "Harden cart quantity boundaries and mobile drawer ergonomics.",
+    completedDate: "10 weeks ago",
+    tickets: [
+      {
+        key: "RL-107",
+        title: "Enforce integer qty > 0 in cart update endpoint",
+        description: "Reject decimals, zero, and negative quantities with 400 Bad Request.",
+        type: "Bug",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Backend",
+        qaNotes: "Auto QA: Regression test suite covers qty=0, -1, and 1.5.",
+      },
+      {
+        key: "RL-108",
+        title: "Build slide-over cart drawer with live subtotal breakdown",
+        description: "Sync item count badge and sticky checkout summary bar.",
+        type: "Story",
+        status: "Done",
+        points: 5,
+        roleOwner: "Frontend",
+        qaNotes: "UI/UX: Verified 44px touch targets on +/- stepper buttons.",
+      },
+      {
+        key: "RL-109",
+        title: "Write cart acceptance criteria & boundary test matrix",
+        description: "Document empty cart, out-of-stock, and max-per-order rules.",
+        type: "Task",
+        status: "Verified",
+        points: 2,
+        roleOwner: "BA / PO",
+        qaNotes: "Test Lead: All 8 matrix cases mapped to automated specs.",
+      },
+    ],
+  },
+  {
+    id: "sprint-4",
+    sprintNumber: 4,
+    label: "Sprint 4 · Coupons & Pricing Engine",
+    goal: "Server-side promo calculation and discount abuse protection.",
+    completedDate: "9 weeks ago",
+    tickets: [
+      {
+        key: "RL-110",
+        title: "Compute coupon discounts strictly on server from DB rules",
+        description: "Ignore client-supplied discount totals to prevent price tampering.",
+        type: "Story",
+        status: "Verified",
+        points: 8,
+        roleOwner: "Security",
+        qaNotes: "Security: Verified tampered payload totalPaise is ignored.",
+      },
+      {
+        key: "RL-111",
+        title: "Fix null item crash when promo reaches 100% cap",
+        description: "Guard against null line items inside calculateCartTotal reducer.",
+        type: "Bug",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Backend",
+        qaNotes: "Manual QA: Reproduced crash payload now returns safe 400 response.",
+      },
+      {
+        key: "RL-112",
+        title: "Localize coupon error messages across EN / HI / TA / TE",
+        description: "Publish expired and minimum-spend strings in Copy Studio.",
+        type: "Task",
+        status: "Done",
+        points: 2,
+        roleOwner: "BA / PO",
+        qaNotes: "PO: Verified all 4 locale strings fit within 2-line mobile alert.",
+      },
+    ],
+  },
+  {
+    id: "sprint-5",
+    sprintNumber: 5,
+    label: "Sprint 5 · Checkout & Idempotency",
+    goal: "Eliminate duplicate order charges under flaky mobile networks.",
+    completedDate: "8 weeks ago",
+    tickets: [
+      {
+        key: "RL-113",
+        title: "Require X-Idempotency-Key header on POST /checkout",
+        description: "Deduplicate identical payment retries within a 60-second window.",
+        type: "Story",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Backend",
+        qaNotes: "Auto QA: Parallel double-submit test produced exactly 1 order row.",
+      },
+      {
+        key: "RL-114",
+        title: "Disable Pay CTA while checkout request is in-flight",
+        description: "Show spinner and prevent accidental double-taps on slow 3G.",
+        type: "Bug",
+        status: "Done",
+        points: 2,
+        roleOwner: "Frontend",
+        qaNotes: "UI/UX: Verified button aria-busy state and disabled styling.",
+      },
+      {
+        key: "RL-115",
+        title: "Add composite index on orders(user_id, created_at)",
+        description: "Replace full table Seq Scan with sub-2ms Index Scan.",
+        type: "Task",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Data Eng",
+        qaNotes: "Data Eng: EXPLAIN ANALYZE latency dropped from 41ms to 1.4ms.",
+      },
+      {
+        key: "RL-116",
+        title: "Smoke test checkout rollback on simulated gateway timeout",
+        description: "Ensure inventory stock count rolls back cleanly on 504.",
+        type: "Task",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Manual QA",
+        qaNotes: "Manual QA: Stock count remained unchanged after 5 retry timeouts.",
+      },
+    ],
+  },
+  {
+    id: "sprint-6",
+    sprintNumber: 6,
+    label: "Sprint 6 · Order Receipts & Tracking",
+    goal: "Instant order confirmation view and ownership authorization checks.",
+    completedDate: "7 weeks ago",
+    tickets: [
+      {
+        key: "RL-117",
+        title: "Fix IDOR vulnerability on GET /orders/:id endpoint",
+        description: "Verify authenticated session userId owns the requested order.",
+        type: "Bug",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Security",
+        qaNotes: "Security: Cross-user order fetch now strictly returns 403 Forbidden.",
+      },
+      {
+        key: "RL-118",
+        title: "Design & build Order Receipt confirmation card",
+        description: "Display itemized paise totals, timestamp, and invoice download.",
+        type: "Story",
+        status: "Done",
+        points: 3,
+        roleOwner: "UI/UX",
+        qaNotes: "UI/UX: Matched spacing tokens and receipt contrast spec.",
+      },
+      {
+        key: "RL-119",
+        title: "Add order status timeline breadcrumbs & telemetry",
+        description: "Emit structured breadcrumbs for Placed -> Paid -> Fulfilled.",
+        type: "Task",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Prod Ops",
+        qaNotes: "Prod Ops: Confirmed trace spans appear in Bug Monitor.",
+      },
+    ],
+  },
+  {
+    id: "sprint-7",
+    sprintNumber: 7,
+    label: "Sprint 7 · Rate Limiting & Campus NAT",
+    goal: "Protect public endpoints without blocking shared campus Wi-Fi users.",
+    completedDate: "6 weeks ago",
+    tickets: [
+      {
+        key: "RL-120",
+        title: "Tune sliding-window rate limiter for shared campus NAT IPs",
+        description: "Separate authenticated user buckets from anonymous IP bursts.",
+        type: "Story",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Security",
+        qaNotes: "Prod Ops: False-positive 429 rate dropped to 0% in lab soak test.",
+      },
+      {
+        key: "RL-121",
+        title: "Return Retry-After header on 429 Too Many Requests",
+        description: "Help frontend surface friendly countdown banner instead of crash.",
+        type: "Task",
+        status: "Done",
+        points: 2,
+        roleOwner: "Backend",
+        qaNotes: "API Sandbox: Verified 429 payload includes retryAfterSeconds.",
+      },
+      {
+        key: "RL-122",
+        title: "Add automated burst test to CI pipeline",
+        description: "Assert burst threshold triggers 429 without any 5xx crash.",
+        type: "Task",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Auto QA",
+        qaNotes: "Auto QA: Runs cleanly under 400ms in Vitest suite.",
+      },
+    ],
+  },
+  {
+    id: "sprint-8",
+    sprintNumber: 8,
+    label: "Sprint 8 · Search & Query Performance",
+    goal: "Optimize slow analytics aggregations and catalog text search.",
+    completedDate: "5 weeks ago",
+    tickets: [
+      {
+        key: "RL-123",
+        title: "Eliminate N+1 product lookup inside order history API",
+        description: "Batch product joins in single SQL query with projection.",
+        type: "Bug",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Backend",
+        qaNotes: "Data Eng: Query count per request reduced from 21 to 1.",
+      },
+      {
+        key: "RL-124",
+        title: "Add category & status revenue GROUP BY reporting query",
+        description: "Provide daily GMV summary for finance and ops dashboards.",
+        type: "Story",
+        status: "Done",
+        points: 3,
+        roleOwner: "Data Eng",
+        qaNotes: "Data Eng: Verified totals match settled order ledger to the paisa.",
+      },
+      {
+        key: "RL-125",
+        title: "Debounce catalog search input (250ms) & cancel stale fetches",
+        description: "Prevent out-of-order search results flickering on slow 3G.",
+        type: "Bug",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Frontend",
+        qaNotes: "Manual QA: Verified AbortController cancels superseded requests.",
+      },
+    ],
+  },
+  {
+    id: "sprint-9",
+    sprintNumber: 9,
+    label: "Sprint 9 · Accessibility & Mobile Polish",
+    goal: "Achieve WCAG AAA text contrast and keyboard dialog trapping.",
+    completedDate: "4 weeks ago",
+    tickets: [
+      {
+        key: "RL-126",
+        title: "Trap keyboard focus & restore trigger on modal Escape",
+        description: "Ensure Tab cycling stays inside open dialogs for screen readers.",
+        type: "Story",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Frontend",
+        qaNotes: "Auto QA: E2E Tab focus-trap assertion passes across 8 cycles.",
+      },
+      {
+        key: "RL-127",
+        title: "Upgrade status pill contrast to >= 7:1 on mobile light mode",
+        description: "Adjust warning badge ink & background tokens in UI Spec.",
+        type: "Task",
+        status: "Done",
+        points: 2,
+        roleOwner: "UI/UX",
+        qaNotes: "UI/UX: Token audit reports 13.2:1 AAA contrast.",
+      },
+      {
+        key: "RL-128",
+        title: "Fix sticky error banner overlap above 360px Pay CTA",
+        description: "Reserve inline alert slot so primary button never jumps.",
+        type: "Bug",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Frontend",
+        qaNotes: "Manual QA: Zero layout shift verified on 360x800 Android.",
+      },
+    ],
+  },
+  {
+    id: "sprint-10",
+    sprintNumber: 10,
+    label: "Sprint 10 · Headless Copy & Localization",
+    goal: "Multi-locale transactional copy workflow and draft/publish gate.",
+    completedDate: "3 weeks ago",
+    tickets: [
+      {
+        key: "RL-129",
+        title: "Add en-IN reference diff toggle inside Copy Studio editor",
+        description: "Let translators inspect source English copy while editing HI/TA/TE.",
+        type: "Story",
+        status: "Done",
+        points: 3,
+        roleOwner: "BA / PO",
+        qaNotes: "PO: Reduced translation mismatch bugs by half in review.",
+      },
+      {
+        key: "RL-130",
+        title: "Block publishing when required headline or CTA is empty",
+        description: "Validate content schema limits before pushing live JSON.",
+        type: "Bug",
+        status: "Verified",
+        points: 3,
+        roleOwner: "Frontend",
+        qaNotes: "Auto QA: Publish button disables cleanly when headline > 80 chars.",
+      },
+      {
+        key: "RL-131",
+        title: "Standardize refund policy & OTP email subject templates",
+        description: "Add revision history snapshots for compliance audit trail.",
+        type: "Task",
+        status: "Verified",
+        points: 2,
+        roleOwner: "BA / PO",
+        qaNotes: "Test Lead: Version restore checked across all 4 locales.",
+      },
+    ],
+  },
+  {
+    id: "sprint-11",
+    sprintNumber: 11,
+    label: "Sprint 11 · Observability & Alerting",
+    goal: "Structured error traces, span waterfalls, and on-call runbooks.",
+    completedDate: "2 weeks ago",
+    tickets: [
+      {
+        key: "RL-132",
+        title: "Add span timing waterfall for checkout DB & middleware hops",
+        description: "Pinpoint latency spikes across coupon query and payment lock.",
+        type: "Story",
+        status: "Verified",
+        points: 5,
+        roleOwner: "DevOps",
+        qaNotes: "Prod Ops: Spans accurately break down 82ms request total.",
+      },
+      {
+        key: "RL-133",
+        title: "Redact authorization headers & tokens from error breadcrumbs",
+        description: "Scrub bearer tokens before shipping crash context to Bug Monitor.",
+        type: "Bug",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Security",
+        qaNotes: "Security: Confirmed zero raw credentials appear in captured traces.",
+      },
+      {
+        key: "RL-134",
+        title: "Document P0 incident triage checklist & regression stub generator",
+        description: "Require unit test reproduction before closing production alerts.",
+        type: "Task",
+        status: "Done",
+        points: 2,
+        roleOwner: "Scrum Master",
+        qaNotes: "Scrum Master: Adopted across all 14 squad roles.",
+      },
+    ],
+  },
+  {
+    id: "sprint-12",
+    sprintNumber: 12,
+    label: "Sprint 12 · Release Hardening & CI Gate",
+    goal: "Zero-regression pre-launch gate across unit, typecheck, and E2E.",
+    completedDate: "1 week ago",
+    tickets: [
+      {
+        key: "RL-135",
+        title: "Enforce strict TypeScript & ESLint security header CI gate",
+        description: "Block PR merge on any type error or missing CSP header.",
+        type: "Task",
+        status: "Verified",
+        points: 3,
+        roleOwner: "DevOps",
+        qaNotes: "DevOps: CI gate runs in under 11 seconds per commit.",
+      },
+      {
+        key: "RL-136",
+        title: "Resolve cart merge race condition on concurrent tab checkout",
+        description: "Use optimistic version check before deducting product inventory.",
+        type: "Bug",
+        status: "Verified",
+        points: 5,
+        roleOwner: "Backend",
+        qaNotes: "Auto QA: Concurrent promise race test leaves stock >= 0.",
+      },
+      {
+        key: "RL-137",
+        title: "Run full mobile 360px & tablet 768px E2E overflow sweep",
+        description: "Verify zero horizontal scroll across workspace and work tools.",
+        type: "Story",
+        status: "Done",
+        points: 3,
+        roleOwner: "Test Lead",
+        qaNotes: "Test Lead: 100% pass across all 17 routes.",
+      },
+    ],
+  },
+];
+
 export function JiraTool({
   projectName,
   sprintNumber,
@@ -66,7 +567,11 @@ export function JiraTool({
   setJiraComments,
   persistToolPatch,
 }: JiraToolProps) {
-  const [boardView, setBoardView] = useState<"sprint" | "backlog">("sprint");
+  const [boardView, setBoardView] = useState<"sprint" | "backlog" | "archive">("sprint");
+  const [selectedArchiveId, setSelectedArchiveId] = useState<string>("active");
+  const [selectedArchiveTicketKey, setSelectedArchiveTicketKey] = useState<string>(
+    PAST_SPRINTS_ARCHIVE[PAST_SPRINTS_ARCHIVE.length - 1].tickets[0].key
+  );
   const [issueType, setIssueType] = useState<"Story" | "Bug" | "Task">("Story");
   const [primaryLabel, setPrimaryLabel] = useState("sprint-goal");
   const [primaryAssignee, setPrimaryAssignee] = useState(`You (${roleLabel})`);
@@ -157,6 +662,18 @@ export function JiraTool({
   const selectedCompanion = companionTickets.find((c) => c.key === selectedTicketKey) ?? null;
   const isInspectingPrimary = !selectedCompanion;
 
+  const activeArchiveSprint =
+    selectedArchiveId === "active"
+      ? null
+      : PAST_SPRINTS_ARCHIVE.find((s) => s.id === selectedArchiveId) ?? PAST_SPRINTS_ARCHIVE[0];
+  const inspectedArchiveTicket = activeArchiveSprint
+    ? activeArchiveSprint.tickets.find((t) => t.key === selectedArchiveTicketKey) ??
+      activeArchiveSprint.tickets[0]
+    : null;
+  const archiveTotalPoints = activeArchiveSprint
+    ? activeArchiveSprint.tickets.reduce((sum, t) => sum + t.points, 0)
+    : 0;
+
   const totalPoints =
     jiraPoints + companionTickets.reduce((sum, item) => sum + item.points, 0);
   const donePoints =
@@ -211,18 +728,58 @@ export function JiraTool({
           <span className="font-bold tracking-tight text-sm">Sprint Board</span>
           <span className="opacity-70">/</span>
           <span>{projectName}</span>
-          <span className="bg-white/20 px-2 py-0.5 rounded">Sprint {sprintNumber}</span>
+          <select
+            aria-label="Switch sprint archive"
+            value={selectedArchiveId}
+            onChange={(e) => {
+              const nextId = e.target.value;
+              setSelectedArchiveId(nextId);
+              if (nextId === "active") {
+                setBoardView("sprint");
+              } else {
+                const found = PAST_SPRINTS_ARCHIVE.find((s) => s.id === nextId);
+                if (found?.tickets[0]) setSelectedArchiveTicketKey(found.tickets[0].key);
+                setBoardView("archive");
+              }
+            }}
+            className="bg-white/20 text-white border border-white/25 px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer"
+          >
+            <option value="active" className="text-[#172B4D] bg-white">
+              Sprint {sprintNumber} (Active)
+            </option>
+            {PAST_SPRINTS_ARCHIVE.map((sp) => (
+              <option key={sp.id} value={sp.id} className="text-[#172B4D] bg-white">
+                {sp.label} (Done)
+              </option>
+            ))}
+          </select>
           <div className="flex gap-1 ml-1">
-            {(["sprint", "backlog"] as const).map((v) => (
+            {(["sprint", "backlog", "archive"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
-                onClick={() => setBoardView(v)}
-                className={`px-2 py-0.5 rounded text-[11px] font-bold capitalize cursor-pointer ${
+                onClick={() => {
+                  if (v === "archive") {
+                    if (selectedArchiveId === "active") {
+                      const latestPast = PAST_SPRINTS_ARCHIVE[PAST_SPRINTS_ARCHIVE.length - 1];
+                      setSelectedArchiveId(latestPast.id);
+                      setSelectedArchiveTicketKey(latestPast.tickets[0].key);
+                    }
+                    setBoardView("archive");
+                  } else {
+                    setSelectedArchiveId("active");
+                    setBoardView(v);
+                  }
+                }}
+                className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer ${
                   boardView === v ? "bg-white text-[#0052CC]" : "bg-white/15 text-white"
                 }`}
               >
-                {v === "sprint" ? "Active Sprint" : "Backlog Queue"}
+                {v === "sprint"
+                  ? "Active Sprint"
+                  : v === "backlog"
+                    ? "Backlog Queue"
+                    : `Past Sprints (${PAST_SPRINTS_ARCHIVE.length})`}
               </button>
             ))}
           </div>
@@ -327,7 +884,134 @@ export function JiraTool({
         </form>
       )}
 
-      {boardView === "backlog" ? (
+      {boardView === "archive" && activeArchiveSprint ? (
+        <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3 p-3 sm:p-4 overflow-y-auto text-xs">
+          {/* Left: 12 Past Sprints List */}
+          <div className="lg:col-span-4 rounded bg-white border border-[#DFE1E6] p-3 space-y-2 overflow-y-auto max-h-64 lg:max-h-none">
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#DFE1E6]">
+              <p className="font-bold text-[11px] uppercase text-[#5E6C84]">
+                Completed Sprints ({PAST_SPRINTS_ARCHIVE.length})
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedArchiveId("active");
+                  setBoardView("sprint");
+                }}
+                className="rounded bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 text-[10px] font-bold cursor-pointer"
+              >
+                ← Active Sprint {sprintNumber}
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {PAST_SPRINTS_ARCHIVE.map((sp) => {
+                const pts = sp.tickets.reduce((s, t) => s + t.points, 0);
+                const selected = sp.id === activeArchiveSprint.id;
+                return (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedArchiveId(sp.id);
+                      if (sp.tickets[0]) setSelectedArchiveTicketKey(sp.tickets[0].key);
+                    }}
+                    className={`w-full text-left rounded border p-2 space-y-1 cursor-pointer ${
+                      selected
+                        ? "border-[#0052CC] bg-[#DEEBFF]/50"
+                        : "border-[#DFE1E6] bg-[#FAFBFC] hover:border-[#0052CC]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-[#172B4D]">{sp.label}</span>
+                      <span className="rounded bg-[#E3FCEF] text-[#006644] px-1.5 py-0.5 text-[10px] font-bold">
+                        {pts}/{pts} pts · 100%
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-[#5E6C84] line-clamp-1">{sp.goal}</p>
+                    <p className="text-[10px] text-[#5E6C84]">
+                      {sp.tickets.length} tickets · Shipped {sp.completedDate}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Center & Right: Selected Past Sprint Tickets + Inspector */}
+          <div className="lg:col-span-8 flex flex-col gap-3 min-w-0">
+            <div className="rounded bg-white border border-[#DFE1E6] p-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-bold text-sm text-[#172B4D]">
+                  {projectName} · {activeArchiveSprint.label}
+                </p>
+                <p className="text-[11px] text-[#5E6C84]">{activeArchiveSprint.goal}</p>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] font-bold">
+                <span className="rounded bg-[#E3FCEF] text-[#006644] px-2.5 py-1">
+                  Velocity: {archiveTotalPoints}/{archiveTotalPoints} pts (100% Done)
+                </span>
+                <span className="rounded bg-[#EBECF0] text-[#42526E] px-2 py-1">
+                  {activeArchiveSprint.completedDate}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 flex-1 min-h-0">
+              <div className="md:col-span-6 space-y-2">
+                {activeArchiveSprint.tickets.map((tk) => {
+                  const activeTk = inspectedArchiveTicket?.key === tk.key;
+                  return (
+                    <button
+                      key={tk.key}
+                      type="button"
+                      onClick={() => setSelectedArchiveTicketKey(tk.key)}
+                      className={`w-full text-left rounded bg-white border-2 p-2.5 space-y-1.5 cursor-pointer ${
+                        activeTk ? "border-[#0052CC] ring-2 ring-[#0052CC]/20" : "border-[#DFE1E6]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-bold text-[#0052CC]">{tk.key} · {tk.type}</span>
+                        <span className="rounded bg-[#E3FCEF] text-[#006644] px-1.5 py-0.5 font-bold">
+                          {tk.status} · {tk.points} pts
+                        </span>
+                      </div>
+                      <p className="font-bold text-xs text-[#172B4D]">{tk.title}</p>
+                      <p className="text-[10.5px] text-[#5E6C84]">Owner: {tk.roleOwner}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {inspectedArchiveTicket && (
+                <div className="md:col-span-6 rounded bg-white border border-[#DFE1E6] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-[#DFE1E6] pb-2">
+                    <span className="font-bold text-sm text-[#0052CC]">
+                      {inspectedArchiveTicket.key} ({inspectedArchiveTicket.type})
+                    </span>
+                    <span className="rounded bg-[#E3FCEF] text-[#006644] px-2 py-0.5 text-[10px] font-bold">
+                      {inspectedArchiveTicket.status}
+                    </span>
+                  </div>
+                  <h3 className="font-bold text-sm text-[#172B4D]">{inspectedArchiveTicket.title}</h3>
+                  <p className="text-[11px] text-[#42526E]">{inspectedArchiveTicket.description}</p>
+                  <div className="flex flex-wrap gap-2 text-[10.5px]">
+                    <span className="rounded bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 font-bold">
+                      Owner: {inspectedArchiveTicket.roleOwner}
+                    </span>
+                    <span className="rounded bg-[#EBECF0] text-[#172B4D] px-2 py-0.5 font-bold">
+                      {inspectedArchiveTicket.points} Story Points
+                    </span>
+                  </div>
+                  <div className="rounded bg-[#F4F5F7] border border-[#DFE1E6] p-2.5 space-y-1">
+                    <p className="text-[10px] font-bold uppercase text-[#5E6C84]">QA &amp; Review Sign-Off</p>
+                    <p className="text-[11px] text-[#172B4D]">{inspectedArchiveTicket.qaNotes}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : boardView === "backlog" ? (
         <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2 text-xs">
           <p className="font-bold text-[#5E6C84] uppercase text-[11px]">
             Sprint {sprintNumber} Backlog ({1 + filteredCompanions.length} Issues · Drag or click any issue)

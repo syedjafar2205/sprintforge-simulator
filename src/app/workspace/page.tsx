@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
+import { ProjectProductLogo } from "../../components/roleloop/ProjectProductLogo";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
@@ -32,7 +33,11 @@ import {
   PREFERRED_LANGUAGE_OPTIONS,
   PROJECT_LANGUAGE_META,
   PROJECT_LANGUAGE_OPTIONS,
+  getAvailableStacksForRoleAndProject,
+  getRoleAwareStackLabel,
+  hydrateDailyTaskForDisplay,
   matchesProjectLanguage,
+  resolveEffectiveStackForRoleAndProject,
 } from "../../domain/progression";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import {
@@ -534,6 +539,23 @@ function StrictRoleDailyWorkspaceContent() {
   const primarySubItem = selectedTask?.subItems[0] ?? null;
 
   const showCodeOrSqlEditor = isCodingRoleId(progress.roleId);
+  const availableStacks = getAvailableStacksForRoleAndProject(
+    progress.roleId,
+    progress.projectNumber
+  );
+  const effectiveStackLanguage = resolveEffectiveStackForRoleAndProject(
+    progress.roleId,
+    progress.projectNumber,
+    progress.preferredLanguage ?? activeLanguage
+  );
+  const displayTask =
+    selectedTask &&
+    ((availableStacks.length > 0 &&
+      effectiveStackLanguage &&
+      effectiveStackLanguage !== progress.preferredLanguage) ||
+      (availableStacks.length === 0 && Boolean(progress.preferredLanguage)))
+      ? hydrateDailyTaskForDisplay(selectedTask, effectiveStackLanguage)
+      : selectedTask;
 
   const editorLabel =
     progress.roleId === "data_eng"
@@ -550,11 +572,11 @@ function StrictRoleDailyWorkspaceContent() {
         : `Write or paste your ${roleDef.name} solution clearly here...`;
 
   const taskBullets: string[] =
-    selectedTask?.bulletPoints && selectedTask.bulletPoints.length >= 3
-      ? selectedTask.bulletPoints.slice(0, 3)
-      : selectedTask
+    displayTask?.bulletPoints && displayTask.bulletPoints.length >= 3
+      ? displayTask.bulletPoints.slice(0, 3)
+      : displayTask
         ? [
-            `Step 1: Solve "${selectedTask.title.replace(/^Day \d+:\s*/i, "")}" inside ${projectTrack.name.split(" ")[0]}.`,
+            `Step 1: Solve "${displayTask.title.replace(/^Day \d+:\s*/i, "")}" inside ${projectTrack.name.split(" ")[0]}.`,
             `Step 2: Reject empty, zero, or invalid inputs safely without crashes.`,
             `Step 3: Test normal and error cases in your tool first.`,
           ]
@@ -972,9 +994,16 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Minimal Single-Line Header: Active Project, Role & Build Language */}
+            {/* Minimal Single-Line Header: Active Project Logo, Role & Applicable Stack */}
             <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <ProjectProductLogo
+                  projectNumber={progress.projectNumber}
+                  name={projectTrack.name}
+                  domain={projectTrack.domain}
+                  size="xs"
+                  showMonogram={false}
+                />
                 <Mark color="surface">
                   Project {progress.projectNumber} · {projectTrack.name}
                 </Mark>
@@ -986,30 +1015,39 @@ function StrictRoleDailyWorkspaceContent() {
                       : `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`}
                 </Mark>
               </div>
-              <div
-                role="group"
-                aria-label="Workspace build language"
-                className="inline-flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold shrink-0"
-              >
-                {PREFERRED_LANGUAGE_OPTIONS.map((l) => {
-                  const isLangActive =
-                    (progress.preferredLanguage ?? activeLanguage) === l.id;
-                  return (
-                    <button
-                      key={l.id}
-                      type="button"
-                      onClick={() => void handleSetPreferredLanguage(l.id)}
-                      className={`h-6 px-2 rounded-md cursor-pointer transition-colors ${
-                        isLangActive
-                          ? "bg-[var(--accent)] text-white shadow-xs"
-                          : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {l.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
+              {availableStacks.length > 1 ? (
+                <div
+                  role="group"
+                  aria-label={
+                    progress.roleId === "auto_qa"
+                      ? "Automation test stack"
+                      : "Workspace build language"
+                  }
+                  className="inline-flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold shrink-0"
+                >
+                  {availableStacks.map((l) => {
+                    const isLangActive = effectiveStackLanguage === l.id;
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => void handleSetPreferredLanguage(l.id)}
+                        className={`h-6 px-2 rounded-md cursor-pointer transition-colors ${
+                          isLangActive
+                            ? "bg-[var(--accent)] text-white shadow-xs"
+                            : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {l.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : availableStacks.length === 1 ? (
+                <span className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink-2)] shrink-0">
+                  {availableStacks[0].label}
+                </span>
+              ) : null}
             </div>
 
             {bannerMsg && (
@@ -1204,9 +1242,17 @@ function StrictRoleDailyWorkspaceContent() {
                             </span>
                           </div>
 
-                          <h3 className="text-[14.5px] font-extrabold leading-snug text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
-                            {item.name}
-                          </h3>
+                          <div className="flex items-start gap-3">
+                            <ProjectProductLogo
+                              projectNumber={item.projectNumber}
+                              name={item.name}
+                              domain={item.domain}
+                              size="md"
+                            />
+                            <h3 className="text-[14.5px] font-extrabold leading-snug text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors min-w-0">
+                              {item.name}
+                            </h3>
+                          </div>
 
                           <p className="text-xs text-[var(--ink-2)] leading-relaxed line-clamp-2">
                             {item.featureScope}
@@ -1362,9 +1408,17 @@ function StrictRoleDailyWorkspaceContent() {
                     Free Day 1 · 5-Day Express
                   </Mark>
                 </div>
-                <h2 className="headline text-lg sm:text-xl text-[var(--ink)]">
-                  {starterProj.name}
-                </h2>
+                <div className="flex items-start gap-3">
+                  <ProjectProductLogo
+                    projectNumber={starterProj.projectNumber}
+                    name={starterProj.name}
+                    domain={starterProj.domain}
+                    size="md"
+                  />
+                  <h2 className="headline text-lg sm:text-xl text-[var(--ink)] min-w-0">
+                    {starterProj.name}
+                  </h2>
+                </div>
                 <p className="text-xs sm:text-sm text-[var(--ink-2)]">
                   {starterProj.coreLearning || starterProj.keyDeliverable || "Real-world commerce workflow with interactive code checks."}
                 </p>
@@ -1488,9 +1542,17 @@ function StrictRoleDailyWorkspaceContent() {
                               </Mark>
                             )}
                           </div>
-                          <h2 className="text-sm sm:text-base font-extrabold leading-snug text-[var(--ink)]">
-                            {item.name}
-                          </h2>
+                          <div className="flex items-start gap-2.5">
+                            <ProjectProductLogo
+                              projectNumber={item.projectNumber}
+                              name={item.name}
+                              domain={item.domain}
+                              size="sm"
+                            />
+                            <h2 className="text-sm sm:text-base font-extrabold leading-snug text-[var(--ink)] min-w-0">
+                              {item.name}
+                            </h2>
+                          </div>
                           <p className="text-xs text-[var(--ink-2)] line-clamp-2">
                             {item.coreLearning || item.keyDeliverable || "Real-world team scenario with interactive checks."}
                           </p>
@@ -1611,12 +1673,22 @@ function StrictRoleDailyWorkspaceContent() {
                       Change Project
                     </button>
                   </div>
-                  <h1 className="headline text-xl sm:text-2xl text-[var(--ink)]">
-                    Choose Your Team Role
-                  </h1>
-                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-                    Tap any role card below for <strong>{projectTrack.name}</strong>, then start Day 1.
-                  </p>
+                  <div className="flex items-center gap-3 pt-0.5">
+                    <ProjectProductLogo
+                      projectNumber={progress.projectNumber}
+                      name={projectTrack.name}
+                      domain={projectTrack.domain}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <h1 className="headline text-xl sm:text-2xl text-[var(--ink)]">
+                        Choose Your Team Role
+                      </h1>
+                      <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+                        Tap any role card below for <strong>{projectTrack.name}</strong>, then start Day 1.
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 <Button
@@ -1648,29 +1720,54 @@ function StrictRoleDailyWorkspaceContent() {
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line-soft)]">
-                <span className="text-[11px] font-extrabold text-[var(--ink-2)] mr-1">
-                  Programming Language:
-                </span>
-                {PREFERRED_LANGUAGE_OPTIONS.map((l) => {
-                  const isLangActive =
-                    (progress.preferredLanguage ?? activeLanguage) === l.id;
+              {(() => {
+                const step2Stacks = getAvailableStacksForRoleAndProject(
+                  pendingRoleId,
+                  progress.projectNumber
+                );
+                if (step2Stacks.length === 0) return null;
+                const step2Lang = resolveEffectiveStackForRoleAndProject(
+                  pendingRoleId,
+                  progress.projectNumber,
+                  progress.preferredLanguage ?? activeLanguage
+                );
+                if (step2Stacks.length === 1) {
                   return (
-                    <button
-                      key={l.id}
-                      type="button"
-                      onClick={() => void handleSetPreferredLanguage(l.id)}
-                      className={`rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-extrabold transition-colors cursor-pointer ${
-                        isLangActive
-                          ? "border-[var(--ink)] bg-[var(--accent)] text-white"
-                          : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
-                      }`}
-                    >
-                      {l.shortLabel}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line-soft)]">
+                      <span className="text-[11px] font-extrabold text-[var(--ink-2)] mr-1">
+                        {pendingRoleId === "auto_qa" ? "Automation Test Stack:" : "Tech Stack:"}
+                      </span>
+                      <span className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)]">
+                        {step2Stacks[0].label}
+                      </span>
+                    </div>
                   );
-                })}
-              </div>
+                }
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line-soft)]">
+                    <span className="text-[11px] font-extrabold text-[var(--ink-2)] mr-1">
+                      {pendingRoleId === "auto_qa" ? "Automation Test Stack:" : "Programming Language:"}
+                    </span>
+                    {step2Stacks.map((l) => {
+                      const isLangActive = step2Lang === l.id;
+                      return (
+                        <button
+                          key={l.id}
+                          type="button"
+                          onClick={() => void handleSetPreferredLanguage(l.id)}
+                          className={`rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-extrabold transition-colors cursor-pointer ${
+                            isLangActive
+                              ? "border-[var(--ink)] bg-[var(--accent)] text-white"
+                              : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
+                          }`}
+                        >
+                          {l.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </Card>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -2033,21 +2130,32 @@ function StrictRoleDailyWorkspaceContent() {
                   <div className="space-y-1.5 pb-3 border-b border-[var(--line-soft)]">
                     <Label>Simple Task</Label>
                     <h2 className="headline text-lg sm:text-xl leading-snug text-[var(--ink)]">
-                      {selectedTask.title}
+                      {displayTask?.title ?? selectedTask.title}
                     </h2>
                   </div>
 
                   <div className="space-y-2.5">
                     <Label>Task Explanation</Label>
                     <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                      {selectedTask.plainEnglishSummary || selectedTask.description}
+                      {displayTask?.plainEnglishSummary ||
+                        displayTask?.description ||
+                        selectedTask.plainEnglishSummary ||
+                        selectedTask.description}
                     </p>
                     {taskBullets.length > 0 && (
-                      <ul className="list-disc pl-5 text-xs sm:text-[13px] space-y-1.5 text-[var(--ink)] leading-relaxed">
-                        {taskBullets.map((bullet) => (
-                          <li key={bullet}>{bullet}</li>
+                      <ol className="space-y-1.5 text-xs sm:text-[13px] text-[var(--ink)] leading-relaxed">
+                        {taskBullets.map((bullet, idx) => (
+                          <li
+                            key={bullet}
+                            className="flex items-start gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-2"
+                          >
+                            <span className="mt-0.5 h-5 w-5 rounded-full bg-[#4F46E5]/15 text-[#4F46E5] dark:text-[#A5B4FC] font-mono text-[10px] font-black flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            <span className="min-w-0 break-words">{bullet}</span>
+                          </li>
                         ))}
-                      </ul>
+                      </ol>
                     )}
                   </div>
                 </div>
@@ -2069,7 +2177,9 @@ function StrictRoleDailyWorkspaceContent() {
                           Take Senior Help
                         </p>
                         <p className="text-[11px] text-[var(--ink-2)] truncate">
-                          Stuck? View expected output, step hints &amp; reference pattern
+                          {availableStacks.length > 0
+                            ? `${getRoleAwareStackLabel(progress.roleId, effectiveStackLanguage)} · Expected output, steps & reference`
+                            : `${roleDef.name} · Expected deliverable, steps & reference`}
                         </p>
                       </div>
                     </div>
@@ -2084,16 +2194,27 @@ function StrictRoleDailyWorkspaceContent() {
                   </button>
 
                   {seniorHelpOpen && (() => {
+                    const currentTask = displayTask ?? selectedTask;
+                    const stackBadgeLabel =
+                      availableStacks.length > 0
+                        ? getRoleAwareStackLabel(progress.roleId, effectiveStackLanguage)
+                        : roleDef.deliverableType;
                     const roleRef = getProjectRoleReference({
                       projectNumber: progress.projectNumber,
                       sprintNumber: progress.sprintNumber,
                       roleId: progress.roleId,
                       projectSlug: projectTrack.id,
                       projectName: projectTrack.name,
-                      taskTitle: selectedTask.title,
+                      taskTitle: currentTask.title,
                       roleName: roleDef.name,
                       isCodingRole: showCodeOrSqlEditor,
+                      preferredLanguage: effectiveStackLanguage,
+                      workingDay: currentTask.workingDayNumber ?? currentTask.calendarDay ?? 1,
                     });
+                    const beginnerSteps =
+                      currentTask.subItems[0]?.steps && currentTask.subItems[0].steps.length > 0
+                        ? currentTask.subItems[0].steps
+                        : taskBullets;
                     return (
                       <div className="p-3 sm:p-4 border-t border-[var(--line-soft)] space-y-3">
                         <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-1">
@@ -2123,25 +2244,23 @@ function StrictRoleDailyWorkspaceContent() {
                           <div className="space-y-2 text-xs text-[var(--ink-2)] leading-relaxed">
                             <p className="font-bold text-[var(--ink)] flex items-center gap-1.5">
                               <Sparkles className="h-3.5 w-3.5 text-[#4F46E5] shrink-0" />
-                              Exact Output Required to Unlock Submit ({roleRef.filePath}):
+                              Exact Output Required ({stackBadgeLabel} · {roleRef.filePath}):
                             </p>
                             <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 space-y-1.5 text-[11.5px]">
                               <p>
                                 <strong className="text-[var(--ink)]">Deliverable:</strong>{" "}
-                                {roleDef.name} — {selectedTask.title}
+                                {roleDef.name} ({stackBadgeLabel}) — {currentTask.title}
                               </p>
                             </div>
                             <pre className="rounded-xl border border-emerald-500/30 bg-[#0B1120] p-3 font-mono text-[11px] text-emerald-300 overflow-auto max-h-72 whitespace-pre-wrap leading-relaxed">
-                              {activeLanguage !== "javascript" && selectedTask.expectedResultExample
-                                ? selectedTask.expectedResultExample
-                                : roleRef.expectedOutput}
+                              {roleRef.expectedOutput}
                             </pre>
                           </div>
                         )}
 
                         {seniorHelpTab === "steps" && (
                           <ol className="space-y-2 text-xs text-[var(--ink-2)]">
-                            {taskBullets.map((b, i) => (
+                            {beginnerSteps.map((b, i) => (
                               <li
                                 key={i}
                                 className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2 flex items-start gap-2"
@@ -2161,18 +2280,14 @@ function StrictRoleDailyWorkspaceContent() {
                           <div className="space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <p className="text-[11px] font-semibold text-[var(--ink-2)] min-w-0 truncate">
-                                Exact reference ({PROJECT_LANGUAGE_META[progress.preferredLanguage ?? activeLanguage].shortLabel}) for{" "}
+                                Exact reference ({stackBadgeLabel}) for{" "}
                                 <strong className="text-[var(--ink)]">{roleRef.filePath}</strong>
                               </p>
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const refText =
-                                    activeLanguage !== "javascript" && selectedTask.expectedResultExample
-                                      ? selectedTask.expectedResultExample
-                                      : roleRef.referenceCode;
                                   if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                    void navigator.clipboard.writeText(refText);
+                                    void navigator.clipboard.writeText(roleRef.referenceCode);
                                     setRefCopied(true);
                                     window.setTimeout(() => setRefCopied(false), 1800);
                                   }
@@ -2193,9 +2308,7 @@ function StrictRoleDailyWorkspaceContent() {
                               </button>
                             </div>
                             <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-slate-100 overflow-auto max-h-72 leading-relaxed rl-code-scroll">
-                              {activeLanguage !== "javascript" && selectedTask.expectedResultExample
-                                ? selectedTask.expectedResultExample
-                                : roleRef.referenceCode}
+                              {roleRef.referenceCode}
                             </pre>
                           </div>
                         )}

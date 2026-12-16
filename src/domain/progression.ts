@@ -7,6 +7,7 @@ import {
 import {
   buildExpectedResultExample,
   buildPlainEnglishTaskGuide,
+  getDomainEntity,
   getLanguageStackLabel,
 } from "./expected-vault";
 import { getUserPlanStatus } from "./plans";
@@ -20,6 +21,7 @@ import type {
   PreferredProjectLanguage,
   ProjectLanguageId,
   RoleId,
+  RoleProjectStackOption,
   StudentProgress,
   User,
 } from "./types";
@@ -634,6 +636,132 @@ export function matchesProjectLanguage(
   return languages.includes(filter);
 }
 
+const CODING_STACK_OPT: Record<
+  "javascript" | "python" | "java" | "sql" | "cloud_devops",
+  RoleProjectStackOption
+> = {
+  javascript: { id: "javascript", label: "JS / TypeScript", shortLabel: "JS / TS" },
+  python: { id: "python", label: "Python", shortLabel: "Python" },
+  java: { id: "java", label: "Java", shortLabel: "Java" },
+  sql: { id: "sql", label: "SQL", shortLabel: "SQL" },
+  cloud_devops: { id: "cloud_devops", label: "Cloud & DevOps", shortLabel: "Cloud & DevOps" },
+};
+
+const AUTO_QA_STACK_OPT: Record<"javascript" | "python" | "java", RoleProjectStackOption> = {
+  javascript: { id: "javascript", label: "JS/TS + Playwright", shortLabel: "JS Playwright" },
+  python: { id: "python", label: "Python + Playwright", shortLabel: "Python Playwright" },
+  java: { id: "java", label: "Java + Selenium", shortLabel: "Java Selenium" },
+};
+
+/**
+ * Returns ONLY the tech/automation stacks genuinely applicable to the given Role + Project.
+ * Non-coding roles return [] so the UI hides irrelevant language switchers completely.
+ */
+export function getAvailableStacksForRoleAndProject(
+  roleId: RoleId,
+  projectNumber: number
+): RoleProjectStackOption[] {
+  const { languages: projLangs } = getProjectLanguages(projectNumber);
+  const spec = getDetailedProjectSpec(projectNumber);
+
+  switch (roleId) {
+    case "backend": {
+      const viableBackend = (["javascript", "python", "java"] as const).filter((lang) =>
+        projLangs.includes(lang)
+      );
+      if (viableBackend.length > 0) {
+        return viableBackend.map((lang) => CODING_STACK_OPT[lang]);
+      }
+      if (projLangs.includes("sql")) {
+        return [CODING_STACK_OPT.javascript, CODING_STACK_OPT.sql];
+      }
+      return [CODING_STACK_OPT.javascript];
+    }
+    case "frontend":
+      return [CODING_STACK_OPT.javascript];
+    case "designer": {
+      const contractLangs = (["javascript", "python", "java"] as const).filter((lang) =>
+        projLangs.includes(lang)
+      );
+      return contractLangs.length >= 2
+        ? contractLangs.map((lang) => CODING_STACK_OPT[lang])
+        : [];
+    }
+    case "auto_qa": {
+      const isPurePythonAiLab =
+        projectNumber > 100 && projLangs.length === 1 && projLangs[0] === "python";
+      if (isPurePythonAiLab) {
+        return [AUTO_QA_STACK_OPT.python, AUTO_QA_STACK_OPT.javascript];
+      }
+      return [AUTO_QA_STACK_OPT.javascript, AUTO_QA_STACK_OPT.python, AUTO_QA_STACK_OPT.java];
+    }
+    case "data_eng": {
+      const opts: RoleProjectStackOption[] = [CODING_STACK_OPT.sql];
+      if (projLangs.includes("python")) {
+        opts.push(CODING_STACK_OPT.python);
+      }
+      return opts;
+    }
+    case "devops": {
+      const opts: RoleProjectStackOption[] = [CODING_STACK_OPT.cloud_devops];
+      if (projLangs.includes("python") && projLangs.length > 1) {
+        opts.push(CODING_STACK_OPT.python);
+      }
+      return opts;
+    }
+    case "security": {
+      const isCyberCodeProject =
+        /\b(appsec|cyber|devsecops|security|crypto|rls|ssrf|firewall|sbom|zero trust)\b/i.test(
+          `${spec.domain} ${spec.name} ${spec.techStack.join(" ")}`
+        );
+      if (!isCyberCodeProject) return [];
+      const viableSec = (["javascript", "python", "java"] as const).filter((lang) =>
+        projLangs.includes(lang)
+      );
+      return viableSec.length >= 2 ? viableSec.map((lang) => CODING_STACK_OPT[lang]) : [];
+    }
+    case "ba":
+    case "po":
+    case "ui_ux":
+    case "scrum_master":
+    case "manual_qa":
+    case "test_lead":
+    case "prod_ops":
+    default:
+      return [];
+  }
+}
+
+export function resolveEffectiveStackForRoleAndProject(
+  roleId: RoleId,
+  projectNumber: number,
+  preferredLanguage?: PreferredProjectLanguage
+): PreferredProjectLanguage | undefined {
+  const stacks = getAvailableStacksForRoleAndProject(roleId, projectNumber);
+  if (stacks.length === 0) return undefined;
+  if (preferredLanguage && stacks.some((s) => s.id === preferredLanguage)) {
+    return preferredLanguage;
+  }
+  if (stacks.some((s) => s.id === "javascript")) {
+    return "javascript";
+  }
+  return stacks[0].id;
+}
+
+export function getRoleAwareStackLabel(
+  roleId: RoleId,
+  preferredLanguage?: PreferredProjectLanguage
+): string {
+  if (roleId === "auto_qa") {
+    if (preferredLanguage === "python") return "Python + Playwright";
+    if (preferredLanguage === "java") return "Java + Selenium";
+    if (preferredLanguage === "sql") return "SQL Integrity Check";
+    if (preferredLanguage === "cloud_devops") return "CI Smoke Playwright";
+    return "JS/TS + Playwright";
+  }
+  return getLanguageStackLabel(preferredLanguage);
+}
+
 export function getProjectTrack(projectNumber: number) {
   const track = PROJECT_TRACKS[(projectNumber - 1) % PROJECT_TRACKS.length];
   const tier = getProjectDifficulty(projectNumber);
@@ -1048,7 +1176,8 @@ function getLanguageAdaptedRoleContext(
   roleId: RoleId,
   focus: string,
   trackName: string,
-  preferredLanguage?: PreferredProjectLanguage
+  preferredLanguage?: PreferredProjectLanguage,
+  projectNumber = 1
 ): {
   toolLabel: string;
   actionVerb: string;
@@ -1057,7 +1186,17 @@ function getLanguageAdaptedRoleContext(
   verifyExample: string;
 } {
   const meta = ROLE_WORK_PLAYBOOK[roleId];
+  const e = getDomainEntity(projectNumber, trackName);
   if (!preferredLanguage) {
+    if (roleId === "auto_qa") {
+      return {
+        toolLabel: "PR Gate & JS/TS Playwright Suite",
+        actionVerb: `write JS/TS Playwright automated checks for ${e.uiItem} and ${e.endpoint}`,
+        coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => { await page.getByRole("button", { name: /${e.uiItem}/i }).click(); await expect(page.getByRole("alert")).toBeVisible(); });`,
+        negativeExample: `Assert ${e.badValue} triggers HTTP 400 and visible [role="alert"] error on ${e.shortName}.`,
+        verifyExample: `Ran JS/TS Playwright suite against ${e.endpoint}: happy + negative assertions green.`,
+      };
+    }
     return {
       toolLabel: meta.toolName,
       actionVerb: meta.plainActionVerb,
@@ -1066,25 +1205,25 @@ function getLanguageAdaptedRoleContext(
       verifyExample: meta.verifyExample,
     };
   }
-  const langLabel = getLanguageStackLabel(preferredLanguage);
+  const langLabel = getRoleAwareStackLabel(roleId, preferredLanguage);
 
   if (roleId === "backend") {
     if (preferredLanguage === "python") {
       return {
         toolLabel: "API Sandbox (Python FastAPI + pytest)",
-        actionVerb: "build Python FastAPI endpoint handlers that validate inputs (HTTP 400/422) and persist safely",
-        coreExample: `@router.post("/api/items", status_code=201)\ndef create_item(qty: int):\n    if qty <= 0:\n        raise HTTPException(status_code=400, detail="Quantity must be >= 1")\n    return {"ok": True}  # ${trackName}: ${focus}`,
-        negativeExample: "Reject `qty <= 0` or missing fields via Pydantic / `HTTPException(status_code=400)` before touching PostgreSQL.",
-        verifyExample: "Ran `pytest -q` and tested POST 201 + qty=0 (400) + unknown ID (404) in API Sandbox.",
+        actionVerb: `build Python FastAPI ${e.endpoint} handlers that validate ${e.field} (HTTP 400) and persist to ${e.table}`,
+        coreExample: `@router.post("${e.endpoint}", status_code=201)\ndef create_record(${e.field}: int):\n    if ${e.field} <= 0:\n        raise HTTPException(status_code=400, detail="Invalid ${e.field}: blocked ${e.badValue}")\n    return {"ok": True, "table": "${e.table}"}  # ${e.shortName}: ${focus}`,
+        negativeExample: `Reject ${e.badValue} via Pydantic / HTTPException(status_code=400) before touching ${e.table}.`,
+        verifyExample: `Ran pytest -q and tested ${e.endpoint} 201 + ${e.shortBad} (400) + unknown ID (404).`,
       };
     }
     if (preferredLanguage === "java") {
       return {
         toolLabel: "API Sandbox (Java Spring Boot + JUnit 5)",
-        actionVerb: "build Java Spring Boot @RestController endpoints with ResponseEntity 400 guards and safe persistence",
-        coreExample: `@PostMapping("/api/items")\npublic ResponseEntity<?> create(@RequestBody ItemReq req) {\n  if (req == null || req.qty() <= 0) return ResponseEntity.status(400).body(Map.of("error", "Quantity must be >= 1"));\n  return ResponseEntity.status(201).body(Map.of("ok", true)); // ${trackName}: ${focus}\n}`,
-        negativeExample: "Return `ResponseEntity.status(400)` for `qty <= 0` or blank fields; use parameterized JDBC/JPA queries.",
-        verifyExample: "Ran `mvn test` (JUnit 5) and verified 201 Created, 400 Bad Request, and 404 Not Found in API Sandbox.",
+        actionVerb: `build Java Spring Boot @RestController for ${e.endpoint} with ResponseEntity 400 guards`,
+        coreExample: `@PostMapping("${e.endpoint}")\npublic ResponseEntity<?> create(@RequestBody FeatureReq req) {\n  if (req == null || req.val() <= 0) return ResponseEntity.status(400).body(Map.of("error", "Invalid ${e.field}: ${e.badValue}"));\n  return ResponseEntity.status(201).body(Map.of("ok", true, "table", "${e.table}")); // ${e.shortName}: ${focus}\n}`,
+        negativeExample: `Return ResponseEntity.status(400) for ${e.badValue}; use parameterized JDBC/JPA on ${e.table}.`,
+        verifyExample: `Ran mvn test (JUnit 5) and verified ${e.endpoint} 201 Created, 400 Bad Request, and 404.`,
       };
     }
   }
@@ -1092,41 +1231,48 @@ function getLanguageAdaptedRoleContext(
   if (roleId === "auto_qa") {
     if (preferredLanguage === "python") {
       return {
-        toolLabel: "PR Gate & pytest / Selenium Suite",
-        actionVerb: "write automated Python pytest + Selenium/Playwright QA assertions (zero app implementation)",
-        coreExample: `def test_invalid_input_shows_error(driver):\n    res = requests.post("http://localhost:3000/api/items", json={"qty": 0})\n    assert res.status_code == 400\n    assert driver.find_element(By.CSS_SELECTOR, "[role='alert']").is_displayed()  # ${trackName}: ${focus}`,
-        negativeExample: "In pytest: assert BOTH happy-path HTTP 200/201 AND that qty=0 / empty payload triggers HTTP 400 + visible `[role='alert']`.",
-        verifyExample: "Ran `pytest -v` in CI: 4/4 Selenium + API assertions green with 0 flaky selectors.",
+        toolLabel: "PR Gate & Python Playwright + pytest Suite",
+        actionVerb: `write automated Python + Playwright QA assertions for ${e.endpoint} and ${e.uiItem} (zero app implementation)`,
+        coreExample: `import pytest\nfrom playwright.sync_api import sync_playwright, expect\n\n@pytest.mark.e2e\ndef test_${e.table}_invalid_shows_alert():\n    with sync_playwright() as p:\n        page = p.chromium.launch().new_page()\n        res = page.request.post("http://localhost:3000${e.endpoint}", data={"${e.field}": 0})\n        assert res.status == 400\n        expect(page.get_by_role("alert")).to_be_visible()  # ${e.shortName}: ${focus}`,
+        negativeExample: `In Python Playwright + pytest: assert BOTH happy-path 200/201 AND that ${e.badValue} triggers HTTP 400 + visible [role='alert'].`,
+        verifyExample: `Ran pytest -v (Python Playwright) in CI: ${e.uiItem} & ${e.endpoint} assertions green.`,
       };
     }
     if (preferredLanguage === "java") {
       return {
-        toolLabel: "PR Gate & TestNG / RestAssured Suite",
-        actionVerb: "write automated Java TestNG + RestAssured/Selenium QA assertions (zero app implementation)",
-        coreExample: `@Test\npublic void verifyErrorOnInvalidInput() {\n  int status = given().contentType("application/json").body("{\\"qty\\":0}").when().post("/api/items").then().extract().statusCode();\n  Assert.assertEquals(status, 400); // ${trackName}: ${focus}\n}`,
-        negativeExample: "In TestNG/RestAssured: assert happy path 200/201 AND assert `statusCode == 400` with visible UI error alert on invalid input.",
-        verifyExample: "Ran `mvn test` (TestNG + RestAssured): all positive & negative QA assertions passed green in CI.",
+        toolLabel: "PR Gate & Java Selenium + TestNG Suite",
+        actionVerb: `write automated Java + Selenium WebDriver QA assertions for ${e.uiItem} and ${e.endpoint} (zero app implementation)`,
+        coreExample: `@Test\npublic void verifyErrorOnInvalidInput() {\n  WebDriver driver = new ChromeDriver();\n  driver.get("http://localhost:3000");\n  driver.findElement(By.cssSelector("button")).click();\n  String alertText = new WebDriverWait(driver, Duration.ofSeconds(5)).until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']"))).getText();\n  Assert.assertEquals(alertText.isEmpty(), false); // ${e.shortName}: ${focus}\n}`,
+        negativeExample: `In Java Selenium + TestNG: assert happy path AND assert visible error alert via WebDriverWait for ${e.badValue}.`,
+        verifyExample: `Ran mvn test (Java Selenium + TestNG): ${e.uiItem} positive & negative QA checks green.`,
       };
     }
+    return {
+      toolLabel: "PR Gate & JS/TS Playwright Suite",
+      actionVerb: `write automated JS/TS Playwright QA assertions for ${e.uiItem} and ${e.endpoint}`,
+      coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => {\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n  await expect(page.getByRole("alert")).toBeVisible();\n});`,
+      negativeExample: `In JS/TS Playwright: assert BOTH valid ${e.endpoint} flow AND visible [role="alert"] on ${e.badValue}.`,
+      verifyExample: `Ran npx playwright test: ${e.uiItem} happy & negative assertions green.`,
+    };
   }
 
   if (roleId === "data_eng") {
     if (preferredLanguage === "python") {
       return {
         toolLabel: "SQL Lab & Python Data Pipeline",
-        actionVerb: "write Python data validation pipelines + PostgreSQL DDL/indexes for clean storage",
-        coreExample: `CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, amount_paise INT CHECK (amount_paise > 0)); -- Python psycopg pipeline: ${trackName} (${focus})`,
-        negativeExample: "Quarantine null or <= 0 rows in Python before parameterized `%s` PostgreSQL insert + CHECK constraints.",
-        verifyExample: "Verified Python pipeline ingestion + SQL `EXPLAIN ANALYZE` Index Scan (1.5ms).",
+        actionVerb: `write Python data validation pipelines + PostgreSQL DDL/indexes for ${e.table}`,
+        coreExample: `CREATE TABLE IF NOT EXISTS ${e.table} (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, ${e.field} INT CHECK (${e.field} > 0)); -- Python psycopg: ${e.shortName} (${focus})`,
+        negativeExample: `Quarantine null or ${e.shortBad} rows in Python before parameterized %s PostgreSQL insert into ${e.table}.`,
+        verifyExample: `Verified Python pipeline ingestion + SQL EXPLAIN ANALYZE Index Scan on ${e.table} (1.5ms).`,
       };
     }
     if (preferredLanguage === "java") {
       return {
         toolLabel: "SQL Lab & Java JDBC Pipeline",
-        actionVerb: "write Java JDBC PreparedStatement pipelines + PostgreSQL constraints and indexes",
-        coreExample: `CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, amount_paise INT CHECK (amount_paise > 0)); -- Java JDBC PreparedStatement: ${trackName} (${focus})`,
-        negativeExample: "Use JDBC `PreparedStatement` parameters (`?`) + SQL `CHECK` constraints to block bad rows and SQL injection.",
-        verifyExample: "Executed DDL + Java JDBC parameterized batch check + `EXPLAIN ANALYZE` Index Scan.",
+        actionVerb: `write Java JDBC PreparedStatement pipelines + PostgreSQL constraints on ${e.table}`,
+        coreExample: `CREATE TABLE IF NOT EXISTS ${e.table} (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, ${e.field} INT CHECK (${e.field} > 0)); -- Java JDBC: ${e.shortName} (${focus})`,
+        negativeExample: `Use JDBC PreparedStatement (?) + SQL CHECK constraints on ${e.table} to block ${e.badValue}.`,
+        verifyExample: `Executed DDL + Java JDBC batch check + EXPLAIN ANALYZE on ${e.table}.`,
       };
     }
   }
@@ -1135,19 +1281,19 @@ function getLanguageAdaptedRoleContext(
     if (preferredLanguage === "python") {
       return {
         toolLabel: "CI Gate (Python ruff + pytest + Docker)",
-        actionVerb: "configure Python CI checks (ruff, pytest), Docker health probes, and safe rollbacks",
-        coreExample: `jobs:\n  verify: steps: [run: "ruff check . && pytest -q", run: "curl -f /api/health"] # ${trackName}: ${focus}`,
-        negativeExample: "Block merge if `pytest` or `ruff` fails; auto-rollback container if `/api/health` returns non-200.",
-        verifyExample: "Verified GitHub Actions `ruff` + `pytest` + `/api/health` 200 OK green.",
+        actionVerb: `configure Python CI checks (ruff, pytest), ${e.endpoint} health probes, and safe rollbacks`,
+        coreExample: `jobs:\n  verify: steps: [run: "ruff check . && pytest -q", run: "curl -f /api/health"] # ${e.shortName}: ${focus}`,
+        negativeExample: `Block merge if pytest or ruff fails; auto-rollback if /api/health or ${e.endpoint} returns non-200.`,
+        verifyExample: `Verified GitHub Actions ruff + pytest + /api/health 200 OK green for ${e.shortName}.`,
       };
     }
     if (preferredLanguage === "java") {
       return {
         toolLabel: "CI Gate (Java Maven + JUnit + Docker)",
-        actionVerb: "configure Java Maven CI gates (mvn test/package), /api/health probes, and safe rollbacks",
-        coreExample: `jobs:\n  verify: steps: [run: "mvn test && mvn package -DskipTests", run: "curl -f /api/health"] # ${trackName}: ${focus}`,
-        negativeExample: "Block release if `mvn test` fails; rollback JVM artifact tag in <60s if `/api/health` degrades.",
-        verifyExample: "Verified Maven test/package pipeline + `/api/health` 200 OK green.",
+        actionVerb: `configure Java Maven CI gates (mvn test/package), /api/health probes, and safe rollbacks`,
+        coreExample: `jobs:\n  verify: steps: [run: "mvn test && mvn package -DskipTests", run: "curl -f /api/health"] # ${e.shortName}: ${focus}`,
+        negativeExample: `Block release if mvn test fails; rollback JVM artifact tag in <60s if /api/health degrades.`,
+        verifyExample: `Verified Maven test/package pipeline + /api/health 200 OK green for ${e.shortName}.`,
       };
     }
   }
@@ -1167,11 +1313,18 @@ function buildDailyLearnings(
   difficulty: ProjectDifficulty,
   workingDay: number,
   trackName = "This Product",
-  preferredLanguage?: PreferredProjectLanguage
+  preferredLanguage?: PreferredProjectLanguage,
+  projectNumber = 1
 ): string[] {
   const roleName = ROLE_CATALOG[roleId].name;
   const ladder = ROLE_LEARNING_LADDER[roleId];
-  const adapted = getLanguageAdaptedRoleContext(roleId, focus, trackName, preferredLanguage);
+  const adapted = getLanguageAdaptedRoleContext(
+    roleId,
+    focus,
+    trackName,
+    preferredLanguage,
+    projectNumber
+  );
   return [
     `In Simple Words (Day ${workingDay}): "${focus}" simply means ${adapted.actionVerb}.`,
     `Basic -> Advanced Progression (${difficulty} Level): Start by mastering the basics (${ladder.basic}) and grow toward senior work (${ladder.advanced}).`,
@@ -1186,21 +1339,30 @@ export function buildDailySubItems(
   focus: string,
   trackName = "this project",
   scenario = "Deliver reliable, bug-free features users can trust.",
-  preferredLanguage?: PreferredProjectLanguage
+  preferredLanguage?: PreferredProjectLanguage,
+  projectNumber = 1
 ): DailySubItem[] {
   const roleName = ROLE_CATALOG[roleId].name;
   const meta = ROLE_WORK_PLAYBOOK[roleId];
-  const adapted = getLanguageAdaptedRoleContext(roleId, focus, trackName, preferredLanguage);
-  const langTag = preferredLanguage ? ` (${getLanguageStackLabel(preferredLanguage)})` : "";
+  const e = getDomainEntity(projectNumber, trackName);
+  const adapted = getLanguageAdaptedRoleContext(
+    roleId,
+    focus,
+    trackName,
+    preferredLanguage,
+    projectNumber
+  );
+  const langTag = preferredLanguage ? ` (${getRoleAwareStackLabel(roleId, preferredLanguage)})` : "";
   return [
     {
       id: `${taskIdPrefix}-t1`,
       label: `1. Core Work (Simple Steps) — ${focus}${langTag}`,
-      promptHint: `${adapted.actionVerb} for "${trackName}".`,
+      promptHint: `${adapted.actionVerb} for "${e.shortName}".`,
       steps: [
-        `Read today's problem card above so you know WHY the team needs this (${scenario}).`,
-        `Click "Open Sprint Tool" at the top to launch ${adapted.toolLabel} and practice on real screens/data.`,
-        `Write your real ${roleName}${langTag} answer below for "${focus}" using exact rules, code, SQL, or checks—avoid 1-line guesses.`,
+        `Step 1 (Open Sprint Tool · ${e.shortName}): Open Sprint Tool (${adapted.toolLabel}) and spot the target (${e.endpoint} / ${e.uiItem}) in ${scenario}.`,
+        `Step 2 (Build Safe Core): Write your ${roleName}${langTag} solution handling valid input into ${e.table}.`,
+        `Step 3 (Block Mistakes): Guard against ${e.badValue} cleanly so the app never crashes.`,
+        `Step 4 (Verify): Run checks in ${adapted.toolLabel} and confirm both valid and error outputs match.`,
       ],
       exampleFormat: adapted.coreExample,
       status: "pending",
@@ -1334,7 +1496,9 @@ export function getUniqueDailyFocus(
   const baseTopic = templates[(workingDay - 1 + shift) % templates.length];
   const sprintMeta = SPRINT_FOCUS_STAGE_ANGLES[sprintNumber] ?? SPRINT_FOCUS_STAGE_ANGLES[1];
   const angle = sprintMeta.angles[(workingDay - 1) % sprintMeta.angles.length];
-  return `${baseTopic} · ${angle}`;
+  const spec = getDetailedProjectSpec(projectNumber);
+  const shortProj = spec.name.split(":")[0].trim();
+  return `${shortProj}: ${baseTopic} · ${angle}`;
 }
 
 export function resolveRichTaskDetails(params: {
@@ -1438,7 +1602,7 @@ export function buildSprintDailyTasks(
         isWeekend: false,
         roleId,
         title: `Day ${day}: ${focus}`,
-        description: `${track.name} · 5-Day Express (Project ${projectNumber}/${projectNumber <= FOUNDATION_EXPRESS_PROJECTS ? FOUNDATION_EXPRESS_PROJECTS : MAX_PROJECTS}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getLanguageStackLabel(preferredLanguage)}` : ""}.`,
+        description: `${track.name} · 5-Day Express (Project ${projectNumber}/${projectNumber <= FOUNDATION_EXPRESS_PROJECTS ? FOUNDATION_EXPRESS_PROJECTS : MAX_PROJECTS}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getRoleAwareStackLabel(roleId, preferredLanguage)}` : ""}.`,
         coreLearning: track.coreLearning,
         plainEnglishSummary: guide.plainEnglishSummary,
         learnings: buildDailyLearnings(
@@ -1447,7 +1611,8 @@ export function buildSprintDailyTasks(
           track.difficulty,
           day,
           track.name,
-          preferredLanguage
+          preferredLanguage,
+          projectNumber
         ),
         bulletPoints: guide.bulletPoints,
         expectedResultExample: buildExpectedResultExample(
@@ -1465,7 +1630,8 @@ export function buildSprintDailyTasks(
           focus,
           track.name,
           track.realWorldScenario,
-          preferredLanguage
+          preferredLanguage,
+          projectNumber
         ),
         status: "pending",
       });
@@ -1517,7 +1683,7 @@ export function buildSprintDailyTasks(
         isWeekend: false,
         roleId,
         title: `Day ${workingDay}: ${focus}`,
-        description: `${track.name} · Sprint ${sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getLanguageStackLabel(preferredLanguage)}` : ""}.`,
+        description: `${track.name} · Sprint ${sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getRoleAwareStackLabel(roleId, preferredLanguage)}` : ""}.`,
         coreLearning: track.coreLearning,
         plainEnglishSummary: guide.plainEnglishSummary,
         learnings: buildDailyLearnings(
@@ -1526,7 +1692,8 @@ export function buildSprintDailyTasks(
           track.difficulty,
           workingDay,
           track.name,
-          preferredLanguage
+          preferredLanguage,
+          projectNumber
         ),
         bulletPoints: guide.bulletPoints,
         expectedResultExample: buildExpectedResultExample(
@@ -1544,7 +1711,8 @@ export function buildSprintDailyTasks(
           focus,
           track.name,
           track.realWorldScenario,
-          preferredLanguage
+          preferredLanguage,
+          projectNumber
         ),
         status: "pending",
       });
@@ -1633,7 +1801,8 @@ export function hydrateDailyTaskForDisplay(
         focus,
         track.name,
         track.realWorldScenario,
-        preferredLanguage
+        preferredLanguage,
+        t.projectNumber
       ).map((freshSub, idx) => ({
         ...freshSub,
         status: t.subItems[idx]?.status ?? freshSub.status,
@@ -1647,7 +1816,8 @@ export function hydrateDailyTaskForDisplay(
         track.difficulty,
         wd,
         track.name,
-        preferredLanguage
+        preferredLanguage,
+        t.projectNumber
       )
     : t.learnings;
   return {
@@ -1655,8 +1825,8 @@ export function hydrateDailyTaskForDisplay(
     title: rich.title,
     description:
       t.projectNumber <= FOUNDATION_EXPRESS_PROJECTS
-        ? `${track.name} · 5-Day Express (Project ${t.projectNumber}/${FOUNDATION_EXPRESS_PROJECTS}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getLanguageStackLabel(preferredLanguage)}` : ""}.`
-        : `${track.name} · Sprint ${t.sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getLanguageStackLabel(preferredLanguage)}` : ""}.`,
+        ? `${track.name} · 5-Day Express (Project ${t.projectNumber}/${FOUNDATION_EXPRESS_PROJECTS}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getRoleAwareStackLabel(t.roleId, preferredLanguage)}` : ""}.`
+        : `${track.name} · Sprint ${t.sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getRoleAwareStackLabel(t.roleId, preferredLanguage)}` : ""}.`,
     coreLearning: rich.coreLearning,
     plainEnglishSummary: rich.plainEnglishSummary,
     learnings: refreshedLearnings,

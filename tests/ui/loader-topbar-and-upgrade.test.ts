@@ -403,6 +403,20 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     );
     expect(appShellRaw).toContain('aria-label="Help"');
     expect(appShellRaw).toContain("hideWordmarkOnXs");
+    expect(appShellRaw).toContain('aria-label="Log Out"');
+    expect(appShellRaw).toContain("flex flex-col gap-1.5");
+    expect(appShellRaw).toContain("p-1.5 space-y-0.5");
+    expect(appShellRaw).toContain('aria-label="Session Inactivity Check"');
+    expect(appShellRaw).toContain(
+      "Still working? You have been inactive for 5 minutes. Continue your session or log out safely."
+    );
+    expect(appShellRaw).toContain("Continue Session");
+    expect(appShellRaw).toContain('action: "refresh_session"');
+
+    expect(launchSrc).toContain("92/100 ATS Resume");
+    expect(launchSrc).toContain("92 / 100 ATS READY");
+    expect(launchSrc).not.toContain("100/100 ATS");
+    expect(launchSrc).not.toContain("100 / 100 ATS");
 
     const publicChromeRaw = fs.readFileSync(
       path.join(process.cwd(), "src/components/landing/PublicPageChrome.tsx"),

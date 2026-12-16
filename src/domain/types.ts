@@ -89,6 +89,12 @@ export type ProjectLanguageId =
 
 export type PreferredProjectLanguage = Exclude<ProjectLanguageId, "all">;
 
+export interface RoleProjectStackOption {
+  id: PreferredProjectLanguage;
+  label: string;
+  shortLabel: string;
+}
+
 export interface User {
   id: string;
   name: string;

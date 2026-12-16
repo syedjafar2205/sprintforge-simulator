@@ -13,6 +13,100 @@ export interface SentryToolProps {
   persistToolPatch: (patch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>) => void;
 }
 
+export interface ResolvedIncidentPostmortem {
+  id: string;
+  severity: "P0" | "P1" | "P2";
+  title: string;
+  endpoint: string;
+  fixPrTag: string;
+  resolvedAt: string;
+  rootCause: string;
+  resolutionNotes: string;
+}
+
+export const RESOLVED_INCIDENT_POSTMORTEMS: ResolvedIncidentPostmortem[] = [
+  {
+    id: "INC-098",
+    severity: "P0",
+    title: "Checkout 500 on null cart item when 100% promo applied",
+    endpoint: "POST /api/checkout",
+    fixPrTag: "PR #107 · fix/mobile-error-slot",
+    resolvedAt: "2 days ago",
+    rootCause: "calculateCartTotal() dereferenced item.pricePaise without filtering null promo entries.",
+    resolutionNotes: "Added null-safe reducer guard and 400 validation schema; regression test added in CI.",
+  },
+  {
+    id: "INC-097",
+    severity: "P1",
+    title: "Cross-user order receipt exposure via predictable order ID",
+    endpoint: "GET /api/orders/:id",
+    fixPrTag: "PR #105 · fix/orders-idor",
+    resolvedAt: "5 days ago",
+    rootCause: "Order lookup queried by id alone without verifying session.userId ownership.",
+    resolutionNotes: "Enforced WHERE id = $1 AND user_id = $2 plus 403 Forbidden audit logging.",
+  },
+  {
+    id: "INC-096",
+    severity: "P0",
+    title: "Duplicate UPI order charges on flaky 3G double-tap",
+    endpoint: "POST /api/checkout",
+    fixPrTag: "PR #104 · feat/idempotent-checkout",
+    resolvedAt: "1 week ago",
+    rootCause: "Retry requests lacked X-Idempotency-Key deduplication and button remained enabled in-flight.",
+    resolutionNotes: "Implemented 60s idempotency cache + disabled Pay CTA while request is pending.",
+  },
+  {
+    id: "INC-095",
+    severity: "P1",
+    title: "Campus lab Wi-Fi users throttled by shared NAT IP bucket",
+    endpoint: "POST /api/daily",
+    fixPrTag: "PR #106 · perf/campus-nat-limits",
+    resolvedAt: "2 weeks ago",
+    rootCause: "Strict per-IP limit (30 req/min) triggered false 429s when 40 students shared one router.",
+    resolutionNotes: "Split authenticated per-user rate bucket from anonymous NAT IP burst window.",
+  },
+  {
+    id: "INC-094",
+    severity: "P1",
+    title: "Zero & negative cart qty accepted causing negative totalPaise",
+    endpoint: "POST /api/cart",
+    fixPrTag: "PR #103 · fix/cart-qty-guard",
+    resolvedAt: "3 weeks ago",
+    rootCause: "Payload parsed Number(qty) without integer or > 0 boundary checks.",
+    resolutionNotes: "Enforced Number.isInteger(qty) && qty > 0 guard returning 400 Bad Request.",
+  },
+  {
+    id: "INC-093",
+    severity: "P2",
+    title: "Order history latency spike (>41ms) from full Seq Scan",
+    endpoint: "GET /api/orders",
+    fixPrTag: "PR #104 · feat/idempotent-checkout",
+    resolvedAt: "4 weeks ago",
+    rootCause: "Missing composite index on orders(user_id, created_at DESC).",
+    resolutionNotes: "Ran CREATE INDEX CONCURRENTLY; P95 query latency dropped from 41ms to 1.4ms.",
+  },
+  {
+    id: "INC-092",
+    severity: "P1",
+    title: "Floating-point rounding mismatch (₹0.01 drift) on coupon split",
+    endpoint: "POST /api/checkout",
+    fixPrTag: "PR #102 · feat/paise-schema",
+    resolvedAt: "5 weeks ago",
+    rootCause: "Rupee floats (e.g. 499.90 * 0.2) caused IEEE-754 precision mismatches at settlement.",
+    resolutionNotes: "Migrated catalog & ledger math strictly to integer paise with CHECK > 0.",
+  },
+  {
+    id: "INC-091",
+    severity: "P0",
+    title: "Expired 6-digit OTP codes accepted during concurrent verification",
+    endpoint: "POST /api/auth/verify",
+    fixPrTag: "PR #101 · feat/otp-lockout",
+    resolvedAt: "7 weeks ago",
+    rootCause: "Verification check compared OTP hash without enforcing expiresAt > NOW() and attempt lock.",
+    resolutionNotes: "Added atomic expiry check, single-use invalidation, and 5-attempt lockout.",
+  },
+];
+
 export function SentryTool({
   projectId,
   sentryResolved,
@@ -22,6 +116,7 @@ export function SentryTool({
   persistToolPatch,
 }: SentryToolProps) {
   const [selectedIssue, setSelectedIssue] = useState(0);
+  const [selectedPostmortemId, setSelectedPostmortemId] = useState<string | null>(null);
   const [assignedTo, setAssignedTo] = useState("You (On-Call)");
   const [severityFilter, setSeverityFilter] = useState<"ALL" | "FATAL" | "WARNING">("ALL");
   const [envFilter, setEnvFilter] = useState<"production" | "staging">("production");
@@ -95,6 +190,9 @@ export function SentryTool({
     [severityFilter]
   );
   const active = issues[selectedIssue] ?? visibleIssues[0] ?? issues[0];
+  const activePostmortem = selectedPostmortemId
+    ? RESOLVED_INCIDENT_POSTMORTEMS.find((inc) => inc.id === selectedPostmortemId) ?? null
+    : null;
   const visibleFrames = fullStack ? active.frames : active.frames.filter((f) => f.inApp);
   const currentOcc = active.occurrences[occurrenceIdx] ?? active.occurrences[0];
 
@@ -179,13 +277,14 @@ export function SentryTool({
           </p>
           {visibleIssues.map((iss) => {
             const origIdx = issues.findIndex((x) => x.id === iss.id);
-            const isSelected = active.id === iss.id;
+            const isSelected = !activePostmortem && active.id === iss.id;
             const maxBar = Math.max(...iss.bars);
             return (
               <button
                 key={iss.id}
                 type="button"
                 onClick={() => {
+                  setSelectedPostmortemId(null);
                   setSelectedIssue(origIdx);
                   setOccurrenceIdx(0);
                 }}
@@ -221,10 +320,91 @@ export function SentryTool({
               </button>
             );
           })}
+
+          <div className="pt-2 border-t border-[#3F335B] space-y-1.5">
+            <p className="text-[10px] font-bold uppercase text-[#A59BC4]">
+              Resolved Postmortems ({RESOLVED_INCIDENT_POSTMORTEMS.length})
+            </p>
+            {RESOLVED_INCIDENT_POSTMORTEMS.map((inc) => {
+              const selected = activePostmortem?.id === inc.id;
+              return (
+                <button
+                  key={inc.id}
+                  type="button"
+                  onClick={() => setSelectedPostmortemId(inc.id)}
+                  className={`w-full text-left rounded p-2 border transition-colors cursor-pointer space-y-1 ${
+                    selected
+                      ? "border-[#22C55E] bg-[#22C55E]/15"
+                      : "border-[#362D59] bg-[#1F1A2E] hover:border-[#22C55E]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                    <span className="rounded bg-[#22C55E]/20 text-[#86EFAC] px-1.5 py-0.5 font-mono font-bold">
+                      {inc.id} · RESOLVED
+                    </span>
+                    <span className="font-mono text-[#A59BC4]">{inc.severity} · {inc.resolvedAt}</span>
+                  </div>
+                  <p className="font-bold text-[11px] leading-snug text-[#E2E8F0]">{inc.title}</p>
+                  <p className="font-mono text-[9.5px] text-[#A59BC4] truncate">
+                    {inc.endpoint} · {inc.fixPrTag}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Right Issue Trace, Waterfall, Occurrences & Triage */}
         <div className="lg:col-span-8 p-4 flex flex-col gap-3 min-w-0 overflow-y-auto">
+          {activePostmortem ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#3F335B] pb-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-[#22C55E] text-[#111] px-2 py-0.5 font-mono text-[10px] font-bold">
+                      {activePostmortem.id} · RESOLVED POSTMORTEM
+                    </span>
+                    <span className="rounded bg-[#2B2240] text-[#D2C9F0] px-2 py-0.5 font-mono text-[10px] font-bold">
+                      {activePostmortem.severity}
+                    </span>
+                    <span className="text-[10.5px] text-[#A59BC4]">
+                      Closed {activePostmortem.resolvedAt}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-extrabold text-[#86EFAC]">{activePostmortem.title}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPostmortemId(null)}
+                  className="rounded border border-[#4C3F6B] bg-[#2B2240] hover:bg-[#3F335B] px-2.5 py-1 text-[10.5px] font-bold cursor-pointer"
+                >
+                  ← Back to Active Alerts
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-[11px]">
+                <div className="rounded border border-[#3F335B] bg-[#14111E] p-3 space-y-1">
+                  <span className="text-[9.5px] text-[#A59BC4] uppercase block">Affected Endpoint</span>
+                  <span className="text-[#FFA69E] font-bold">{activePostmortem.endpoint}</span>
+                </div>
+                <div className="rounded border border-[#3F335B] bg-[#14111E] p-3 space-y-1">
+                  <span className="text-[9.5px] text-[#A59BC4] uppercase block">Fix PR Tag</span>
+                  <span className="text-[#86EFAC] font-bold">{activePostmortem.fixPrTag}</span>
+                </div>
+              </div>
+
+              <div className="rounded border border-[#3F335B] bg-[#14111E] p-3 space-y-1">
+                <p className="text-[10px] font-bold uppercase text-[#A59BC4]">Root Cause Analysis</p>
+                <p className="text-xs text-[#E2E8F0] leading-relaxed">{activePostmortem.rootCause}</p>
+              </div>
+
+              <div className="rounded border border-[#22C55E]/40 bg-[#14111E] p-3 space-y-1">
+                <p className="text-[10px] font-bold uppercase text-[#86EFAC]">Resolution &amp; Prevention Notes</p>
+                <p className="text-xs text-[#D2C9F0] leading-relaxed">{activePostmortem.resolutionNotes}</p>
+              </div>
+            </div>
+          ) : (
+            <>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold text-[#FFA69E]">{active.title}</h3>
@@ -445,6 +625,8 @@ export function SentryTool({
               </button>
             </form>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>

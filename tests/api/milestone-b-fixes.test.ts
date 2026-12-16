@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { POST as postAuth } from "../../src/app/api/auth/route";
 import { POST as postContact } from "../../src/app/api/contact/route";
 import { GET as getGoogleOAuth } from "../../src/app/api/auth/google/route";
 import {
   createOAuthStateRedirect,
   verifyOAuthStateWithIntent,
 } from "../../src/domain/oauth";
+import { signSessionToken, verifySessionToken } from "../../src/domain/security";
 import {
   IDLE_TIMEOUT_MS,
+  SESSION_COOKIE_TTL_MS,
   shouldTriggerIdleLogout,
 } from "../../src/domain/session-idle";
 import { buildPlainEnglishTaskGuide } from "../../src/domain/expected-vault";
@@ -69,6 +72,8 @@ describe("Milestone B reliability, auth gates, idle session & support mailbox ro
   });
 
   it("enforces idle expiration strictly after confirmed login + 5m inactivity (never on Launch Page while browsing signed out)", () => {
+    expect(IDLE_TIMEOUT_MS).toBe(5 * 60 * 1000);
+    expect(SESSION_COOKIE_TTL_MS).toBe(15 * 60 * 1000);
     const now = 1_750_000_000_000;
     // Signed out on Launch Page with stale timestamp must NEVER expire
     expect(
@@ -180,5 +185,38 @@ describe("Milestone B reliability, auth gates, idle session & support mailbox ro
     expect(guide.plainEnglishSummary).toContain("Real Problem to Solve");
     expect(guide.bulletPoints).toHaveLength(3);
     expect(guide.bulletPoints[0]).toContain("Step 1");
+  });
+
+  it("refreshes valid session cookies via POST /api/auth action=refresh_session with 15m TTL and rejects unauthenticated refresh", async () => {
+    const unauthReq = new NextRequest("https://www.roleloop.in/api/auth", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "refresh_session" }),
+    });
+    const unauthRes = await postAuth(unauthReq);
+    expect(unauthRes.status).toBe(401);
+
+    const token = signSessionToken(
+      { id: "u-fe-1", type: "student", planState: "free" },
+      SESSION_COOKIE_TTL_MS
+    );
+    const refreshReq = new NextRequest("https://www.roleloop.in/api/auth", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: `roleloop_session=${token}`,
+      },
+      body: JSON.stringify({ action: "refresh_session" }),
+    });
+    const refreshRes = await postAuth(refreshReq);
+    expect(refreshRes.status).toBe(200);
+    const body = (await refreshRes.json()) as { ok?: boolean };
+    expect(body.ok).toBe(true);
+    const setCookie = refreshRes.headers.get("set-cookie") ?? "";
+    expect(setCookie).toContain("roleloop_session=v1.");
+    expect(setCookie).toContain(`Max-Age=${15 * 60}`);
+    const match = setCookie.match(/roleloop_session=([^;]+)/);
+    expect(match?.[1]).toBeTruthy();
+    expect(verifySessionToken(decodeURIComponent(match![1]!))?.id).toBe("u-fe-1");
   });
 });

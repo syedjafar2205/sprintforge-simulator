@@ -51,6 +51,76 @@ const SCHEMA_TABLES = [
   },
 ];
 
+export interface SqlExecLogEntry {
+  sql: string;
+  time: string;
+  duration: string;
+  summary: string;
+}
+
+export const INITIAL_SQL_EXEC_HISTORY: SqlExecLogEntry[] = [
+  {
+    sql: "CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, product_id TEXT NOT NULL, total_paise INT CHECK (total_paise > 0), status TEXT NOT NULL, created_at TIMESTAMP DEFAULT NOW());",
+    time: "Sprint 2 · 09:15 AM",
+    duration: "4.2 ms",
+    summary: "Migration 001 · Orders schema & positive paise check",
+  },
+  {
+    sql: "CREATE INDEX CONCURRENTLY idx_orders_user_created ON orders(user_id, created_at DESC);",
+    time: "Sprint 5 · 11:04 AM",
+    duration: "12.8 ms",
+    summary: "Migration 002 · Composite index without table lock",
+  },
+  {
+    sql: "EXPLAIN ANALYZE SELECT id, total_paise, status FROM orders WHERE user_id = 'u_101' ORDER BY created_at DESC;",
+    time: "Sprint 5 · 11:08 AM",
+    duration: "1.4 ms",
+    summary: "Index Scan verified (0 Seq Scans)",
+  },
+  {
+    sql: "INSERT INTO coupons (code, discount_pct, max_uses) VALUES ('BAD90', 90, 10);",
+    time: "Sprint 4 · 02:20 PM",
+    duration: "0.9 ms",
+    summary: "Constraint check test: blocked by CHECK (discount_pct <= 70)",
+  },
+  {
+    sql: "SELECT status, COUNT(*) AS order_count, SUM(total_paise) AS gross_paise FROM orders GROUP BY status;",
+    time: "Sprint 8 · 04:45 PM",
+    duration: "2.1 ms",
+    summary: "Analytics GROUP BY settlement totals",
+  },
+  {
+    sql: "SELECT o.id, p.title, o.total_paise, o.status FROM orders o INNER JOIN products p ON o.product_id = p.id LIMIT 20;",
+    time: "Sprint 8 · 05:12 PM",
+    duration: "1.8 ms",
+    summary: "Order + product projection join",
+  },
+  {
+    sql: "SELECT id, title, stock, price_paise FROM products WHERE stock = 0 ORDER BY id ASC;",
+    time: "Today · 09:40 AM",
+    duration: "1.1 ms",
+    summary: "Zero-stock catalog audit",
+  },
+];
+
+export const SAVED_SQL_QUERY_TABS: Array<{ id: string; title: string; sql: string }> = [
+  {
+    id: "q-mig-index",
+    title: "002_index.sql",
+    sql: "CREATE INDEX CONCURRENTLY idx_orders_user_id ON orders(user_id);\nEXPLAIN ANALYZE SELECT * FROM orders WHERE user_id = 'u_101';",
+  },
+  {
+    id: "q-analytics",
+    title: "revenue_group.sql",
+    sql: "SELECT status, COUNT(*) AS order_count, SUM(total_paise) AS gross_paise FROM orders GROUP BY status;",
+  },
+  {
+    id: "q-constraint",
+    title: "check_guard.sql",
+    sql: "SELECT code, discount_pct, max_uses FROM coupons WHERE discount_pct <= 70;",
+  },
+];
+
 export function DbStudioTool({
   sqlQuery,
   setSqlQuery,
@@ -65,9 +135,10 @@ export function DbStudioTool({
   const [copiedJson, setCopiedJson] = useState(false);
   const [queryTabs, setQueryTabs] = useState<Array<{ id: string; title: string; sql: string }>>([
     { id: "q-1", title: "Query 1", sql: sqlQuery },
+    ...SAVED_SQL_QUERY_TABS,
   ]);
   const [activeTabId, setActiveTabId] = useState("q-1");
-  const [execHistory, setExecHistory] = useState<Array<{ sql: string; time: string }>>([]);
+  const [execHistory, setExecHistory] = useState<SqlExecLogEntry[]>(INITIAL_SQL_EXEC_HISTORY);
 
   const visibleTables = useMemo(() => {
     const q = schemaSearch.trim().toLowerCase();
@@ -92,7 +163,12 @@ export function DbStudioTool({
     const activeSql = (overrideSql ?? sqlQuery).trim();
     if (activeSql) {
       setExecHistory((prev) => [
-        { sql: activeSql, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) },
+        {
+          sql: activeSql,
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          duration: "1.6 ms",
+          summary: "Live sandbox execution",
+        },
         ...prev.slice(0, 14),
       ]);
     }
@@ -150,7 +226,7 @@ export function DbStudioTool({
       <div className="bg-[#0D1117] border-b border-[#30363D] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
           <Database className="h-4 w-4 text-[#3FB950]" />
-          <span className="font-bold text-sm">RoleLoop SQL &amp; DB Studio</span>
+          <span className="font-bold text-sm">SQL Lab · RoleLoop DB Studio</span>
           <span className="rounded bg-[#238636]/20 text-[#3FB950] px-2 py-0.5 text-[10px] font-mono font-bold">
             PostgreSQL Engine (Read/Write Sandbox)
           </span>
@@ -202,7 +278,7 @@ export function DbStudioTool({
                   sidebarTab === t ? "bg-[#238636] text-white" : "bg-[#21262D] text-[#8B949E]"
                 }`}
               >
-                {t}
+                {t === "history" ? `History (${execHistory.length})` : t}
               </button>
             ))}
           </div>
@@ -303,7 +379,11 @@ export function DbStudioTool({
                       }}
                       className="w-full text-left rounded border border-[#30363D] bg-[#161B22] hover:border-[#58A6FF] p-2 space-y-0.5 cursor-pointer"
                     >
-                      <span className="text-[9px] text-[#8B949E] block">{item.time}</span>
+                      <div className="flex items-center justify-between gap-1 text-[9px] text-[#8B949E]">
+                        <span>{item.time}</span>
+                        <span className="text-[#3FB950]">{item.duration}</span>
+                      </div>
+                      <span className="block text-[9.5px] font-sans text-[#C9D1D9] truncate">{item.summary}</span>
                       <span className="text-[#58A6FF] line-clamp-2 break-all">{item.sql}</span>
                     </button>
                   ))}

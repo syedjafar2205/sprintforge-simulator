@@ -86,6 +86,125 @@ const ACCENT_SWATCHES = [
   { label: "Alert Rose", hex: "#F43F5E" },
 ];
 
+export interface SavedScreenVersion {
+  id: string;
+  version: string;
+  title: string;
+  artboard: ArtboardId;
+  viewport: "mobile" | "tablet" | "desktop";
+  componentState: "default" | "loading" | "error" | "empty";
+  author: string;
+  updatedAt: string;
+  summary: string;
+  tokens: {
+    paddingPx: number;
+    radiusPx: number;
+    gapPx: number;
+    accentHex: string;
+    contrast: string;
+  };
+  pins: Array<{ id: number; target: string; note: string; author: string }>;
+}
+
+export const SAVED_SCREEN_VERSIONS: SavedScreenVersion[] = [
+  {
+    id: "scr-v1-1",
+    version: "v1.1",
+    title: "v1.1 · Auth & OTP Sign-In",
+    artboard: "checkout",
+    viewport: "mobile",
+    componentState: "default",
+    author: "UI/UX Lead",
+    updatedAt: "Sprint 1 · Approved",
+    summary: "6-digit OTP verification sheet with 44px input height and resend countdown.",
+    tokens: { paddingPx: 14, radiusPx: 8, gapPx: 12, accentHex: "#FADD7C", contrast: "16.1:1 AAA" },
+    pins: [
+      { id: 1, target: "OTP Input", note: "Keep numeric keypad trigger on mobile browsers.", author: "UI/UX Lead" },
+      { id: 2, target: "Resend CTA", note: "Disable for 30s after dispatch to match rate limit.", author: "Security" },
+    ],
+  },
+  {
+    id: "scr-v1-2",
+    version: "v1.2",
+    title: "v1.2 · Catalog Grid & Filters",
+    artboard: "catalog",
+    viewport: "desktop",
+    componentState: "default",
+    author: "Product Designer",
+    updatedAt: "Sprint 2 · Approved",
+    summary: "Responsive 3-column product pack grid with stock pill and price alignment.",
+    tokens: { paddingPx: 16, radiusPx: 10, gapPx: 12, accentHex: "#3B82F6", contrast: "14.4:1 AAA" },
+    pins: [
+      { id: 1, target: "Price Tag", note: "Use tabular monospace numerals for paise alignment.", author: "Frontend" },
+      { id: 2, target: "Empty State", note: "Render reset-filters action when category count is 0.", author: "BA / PO" },
+    ],
+  },
+  {
+    id: "scr-v1-3",
+    version: "v1.3",
+    title: "v1.3 · Cart Drawer & Qty Guard",
+    artboard: "checkout",
+    viewport: "tablet",
+    componentState: "error",
+    author: "UI/UX Lead",
+    updatedAt: "Sprint 3 · Approved",
+    summary: "Slide-over drawer guarding qty >= 1 with inline stepper validation feedback.",
+    tokens: { paddingPx: 16, radiusPx: 10, gapPx: 10, accentHex: "#FADD7C", contrast: "13.2:1 AAA" },
+    pins: [
+      { id: 1, target: "Qty Stepper", note: "Prevent decrement below 1; show remove confirmation.", author: "Manual QA" },
+      { id: 2, target: "ErrorToast", note: "Display 400 Bad Request guard copy above primary CTA.", author: "Design QA" },
+    ],
+  },
+  {
+    id: "scr-v1-4",
+    version: "v1.4",
+    title: "v1.4 · Checkout & UPI State",
+    artboard: "checkout",
+    viewport: "mobile",
+    componentState: "loading",
+    author: "Frontend Lead",
+    updatedAt: "Sprint 5 · Approved",
+    summary: "Locked in-flight Pay CTA state preventing duplicate UPI submissions.",
+    tokens: { paddingPx: 16, radiusPx: 10, gapPx: 12, accentHex: "#10B981", contrast: "15.0:1 AAA" },
+    pins: [
+      { id: 1, target: "Pay & Confirm", note: "Lock CTA with spinner while X-Idempotency-Key request runs.", author: "Backend Lead" },
+      { id: 2, target: "Summary Card", note: "Display server-computed totalPaise before confirmation.", author: "Security" },
+    ],
+  },
+  {
+    id: "scr-v1-5",
+    version: "v1.5",
+    title: "v1.5 · Order Receipt & Tracking",
+    artboard: "success",
+    viewport: "desktop",
+    componentState: "default",
+    author: "Product Designer",
+    updatedAt: "Sprint 6 · Approved",
+    summary: "Verified order confirmation card with 12ms receipt badge and PDF action.",
+    tokens: { paddingPx: 18, radiusPx: 12, gapPx: 14, accentHex: "#10B981", contrast: "16.1:1 AAA" },
+    pins: [
+      { id: 1, target: "StatusBadge", note: "PAID pill must stay >= 7:1 contrast in dark & light themes.", author: "A11y Lead" },
+      { id: 2, target: "Invoice Button", note: "Min 44px touch target on mobile receipt drawer.", author: "UI/UX Lead" },
+    ],
+  },
+  {
+    id: "scr-v1-6",
+    version: "v1.6",
+    title: "v1.6 · Mobile 360px Error Banner",
+    artboard: "checkout",
+    viewport: "mobile",
+    componentState: "error",
+    author: "Design QA",
+    updatedAt: "Sprint 9 · Latest",
+    summary: "Reserved error banner slot ensuring zero button shift on 360px phones.",
+    tokens: { paddingPx: 12, radiusPx: 6, gapPx: 12, accentHex: "#FADD7C", contrast: "7.8:1 AAA" },
+    pins: [
+      { id: 1, target: "StatusBadge", note: "Ensure >= 4.5:1 text contrast on accent pills for mobile sunlight legibility.", author: "Design QA" },
+      { id: 2, target: "Primary CTA", note: "Minimum 44px touch height + disabled state during in-flight request.", author: "A11y Lead" },
+    ],
+  },
+];
+
 export function FigmaTool({
   projectName,
   figmaViewport,
@@ -97,11 +216,12 @@ export function FigmaTool({
   copyWithNotice,
 }: FigmaToolProps) {
   const [artboard, setArtboard] = useState<ArtboardId>("checkout");
+  const [selectedVersionId, setSelectedVersionId] = useState<string>("scr-v1-6");
   const [componentState, setComponentState] = useState<"default" | "loading" | "error" | "empty">(
     "error"
   );
   const [inspectFormat, setInspectFormat] = useState<"tailwind" | "css" | "tokens">("tailwind");
-  const [rightTab, setRightTab] = useState<"inspect" | "styles" | "pins">("inspect");
+  const [rightTab, setRightTab] = useState<"inspect" | "styles" | "pins" | "screens">("inspect");
   const [zoomPct, setZoomPct] = useState<ZoomLevel>(figmaZoom);
   const [showPins, setShowPins] = useState(true);
   const [hiddenLayers, setHiddenLayers] = useState<Record<string, boolean>>({});
@@ -130,6 +250,21 @@ export function FigmaTool({
     setPaddingPx(LAYER_TOKENS[layer].paddingPx);
     setRadiusPx(LAYER_TOKENS[layer].radiusPx);
   }
+
+  function loadSavedScreen(version: SavedScreenVersion) {
+    setSelectedVersionId(version.id);
+    setArtboard(version.artboard);
+    setFigmaViewport(version.viewport);
+    setComponentState(version.componentState);
+    setPaddingPx(version.tokens.paddingPx);
+    setRadiusPx(version.tokens.radiusPx);
+    setGapPx(version.tokens.gapPx);
+    setAccentHex(version.tokens.accentHex);
+    setPins(version.pins);
+  }
+
+  const activeScreenVersion =
+    SAVED_SCREEN_VERSIONS.find((v) => v.id === selectedVersionId) ?? SAVED_SCREEN_VERSIONS[5];
 
   function handleZoomChange(next: ZoomLevel) {
     setZoomPct(next);
@@ -189,9 +324,24 @@ export function FigmaTool({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 font-extrabold text-[#FFFFFF]">
             <Layers className="h-3.5 w-3.5 text-[#0D99FF]" />
-            UI Spec Studio
+            UI Spec Canvas
           </span>
           <span className="text-[#666]">|</span>
+          <select
+            aria-label="Load saved screen version"
+            value={selectedVersionId}
+            onChange={(e) => {
+              const found = SAVED_SCREEN_VERSIONS.find((v) => v.id === e.target.value);
+              if (found) loadSavedScreen(found);
+            }}
+            className="rounded border border-[#3E3E3E] bg-[#1E1E1E] px-2 py-1 text-[10px] font-bold text-[#9CDCFE]"
+          >
+            {SAVED_SCREEN_VERSIONS.map((ver) => (
+              <option key={ver.id} value={ver.id}>
+                {ver.title}
+              </option>
+            ))}
+          </select>
           <div className="inline-flex rounded bg-[#1E1E1E] p-0.5 border border-[#3E3E3E]">
             {(
               [
@@ -341,6 +491,35 @@ export function FigmaTool({
           </div>
 
           {/* Swatches */}
+          <div className="pt-3 border-t border-[#3E3E3E] space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#999]">
+              Saved Screens ({SAVED_SCREEN_VERSIONS.length})
+            </p>
+            <div className="space-y-1">
+              {SAVED_SCREEN_VERSIONS.map((ver) => {
+                const isVerActive = selectedVersionId === ver.id;
+                return (
+                  <button
+                    key={ver.id}
+                    type="button"
+                    onClick={() => loadSavedScreen(ver)}
+                    className={`w-full text-left rounded border px-2 py-1.5 text-[10px] cursor-pointer ${
+                      isVerActive
+                        ? "border-[#0D99FF] bg-[#0D99FF]/15 text-white"
+                        : "border-[#3E3E3E] bg-[#1E1E1E] text-[#CCC] hover:border-[#0D99FF]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 font-bold">
+                      <span className="truncate">{ver.title}</span>
+                      <span className="text-[9px] text-[#888] shrink-0">{ver.viewport}</span>
+                    </div>
+                    <span className="block text-[9px] text-[#999] truncate">{ver.updatedAt} · {ver.pins.length} pins</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="pt-3 border-t border-[#3E3E3E] space-y-1.5">
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#999]">
               Brand Swatches (Click to Copy)
@@ -517,6 +696,7 @@ export function FigmaTool({
             {(
               [
                 { id: "inspect", label: "Inspect", icon: Code2 },
+                { id: "screens", label: `Screens (${SAVED_SCREEN_VERSIONS.length})`, icon: Layers },
                 { id: "styles", label: "Style Lab", icon: Sliders },
                 { id: "pins", label: `Pins (${pins.length})`, icon: MessageSquare },
               ] as const
@@ -541,6 +721,46 @@ export function FigmaTool({
           </div>
 
           <div className="p-3 space-y-3 overflow-y-auto flex-1">
+            {rightTab === "screens" && (
+              <div className="space-y-2.5">
+                <div className="rounded border border-[#3E3E3E] bg-[#1E1E1E] p-2.5 space-y-1">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-bold text-[#0D99FF]">{activeScreenVersion.version} Active</span>
+                    <span className="text-[#6EE7B7] font-mono">{activeScreenVersion.tokens.contrast}</span>
+                  </div>
+                  <p className="font-bold text-white text-[11px]">{activeScreenVersion.title}</p>
+                  <p className="text-[10.5px] text-[#BBB]">{activeScreenVersion.summary}</p>
+                  <p className="text-[10px] font-mono text-[#9CDCFE]">
+                    padding: {activeScreenVersion.tokens.paddingPx}px · radius: {activeScreenVersion.tokens.radiusPx}px · gap: {activeScreenVersion.tokens.gapPx}px
+                  </p>
+                </div>
+
+                {SAVED_SCREEN_VERSIONS.map((ver) => (
+                  <button
+                    key={ver.id}
+                    type="button"
+                    onClick={() => loadSavedScreen(ver)}
+                    className={`w-full text-left rounded border p-2.5 space-y-1 cursor-pointer ${
+                      selectedVersionId === ver.id
+                        ? "border-[#0D99FF] bg-[#0D99FF]/15"
+                        : "border-[#3E3E3E] bg-[#1E1E1E] hover:border-[#0D99FF]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-bold text-white">{ver.title}</span>
+                      <span className="rounded bg-[#2C2C2C] px-1.5 py-0.5 font-mono text-[#9CDCFE]">
+                        {ver.viewport}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-[#BBB]">{ver.summary}</p>
+                    <p className="text-[9.5px] text-[#888]">
+                      {ver.author} · {ver.updatedAt} · {ver.pins.length} review pins
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {rightTab === "inspect" && (
               <>
                 <div className="rounded border border-[#3E3E3E] bg-[#1E1E1E] p-2.5 space-y-1.5">

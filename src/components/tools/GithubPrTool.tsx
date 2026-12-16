@@ -25,6 +25,177 @@ export interface GithubPrToolProps {
   persistToolPatch: (patch: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>) => void;
 }
 
+export interface MergedPrHistoryItem {
+  prNumber: number;
+  title: string;
+  branch: string;
+  authorRole: string;
+  mergedAt: string;
+  filesChanged: number;
+  stats: string;
+  ciBadge: string;
+  files: string[];
+  reviewComments: string[];
+}
+
+export const MERGED_PR_HISTORY: MergedPrHistoryItem[] = [
+  {
+    prNumber: 101,
+    title: "feat(auth): enforce 6-digit OTP expiry & 5-attempt lockout",
+    branch: "feat/otp-lockout",
+    authorRole: "Backend",
+    mergedAt: "10 weeks ago",
+    filesChanged: 4,
+    stats: "+68 -12",
+    ciBadge: "3/3 CI Checks Passed",
+    files: [
+      "src/app/api/auth/route.ts",
+      "src/domain/auth-otp.ts",
+      "tests/api/auth-otp-security.test.ts",
+      "src/components/auth/OtpDialog.tsx",
+    ],
+    reviewComments: [
+      "Security: Verified constant-time OTP comparison and 429 lockout after 5 invalid tries.",
+      "Auto QA: All 12 OTP boundary tests green in CI.",
+    ],
+  },
+  {
+    prNumber: 102,
+    title: "feat(db): add products price_paise integer check constraint",
+    branch: "feat/paise-schema",
+    authorRole: "Data Eng",
+    mergedAt: "9 weeks ago",
+    filesChanged: 3,
+    stats: "+39 -9",
+    ciBadge: "3/3 CI Checks Passed",
+    files: [
+      "db/migrations/001_products_schema.sql",
+      "src/domain/pricing.ts",
+      "tests/domain/sql-sandbox.test.ts",
+    ],
+    reviewComments: [
+      "Backend Lead: Integer paise removes float drift on GST & coupon math.",
+      "Data Eng: Verified constraint rejects negative price inserts cleanly.",
+    ],
+  },
+  {
+    prNumber: 103,
+    title: "fix(cart): reject qty <= 0 and non-integer quantities with 400",
+    branch: "fix/cart-qty-guard",
+    authorRole: "Backend",
+    mergedAt: "8 weeks ago",
+    filesChanged: 3,
+    stats: "+44 -7",
+    ciBadge: "4/4 CI Checks Passed",
+    files: [
+      "src/app/api/cart/route.ts",
+      "src/components/CartDrawer.tsx",
+      "tests/api/cart-guard.test.ts",
+    ],
+    reviewComments: [
+      "Manual QA: Confirmed qty=0, -2, and 1.5 all return HTTP 400 with clear JSON error.",
+      "UI/UX: Stepper button disables cleanly at qty === 1.",
+    ],
+  },
+  {
+    prNumber: 104,
+    title: "feat(checkout): wire X-Idempotency-Key deduplication & row lock",
+    branch: "feat/idempotent-checkout",
+    authorRole: "Backend",
+    mergedAt: "6 weeks ago",
+    filesChanged: 5,
+    stats: "+96 -14",
+    ciBadge: "4/4 CI Checks Passed",
+    files: [
+      "src/app/api/checkout/route.ts",
+      "src/domain/idempotency.ts",
+      "db/migrations/002_orders_index.sql",
+      "tests/api/checkout-idempotency.test.ts",
+      "src/components/CheckoutForm.tsx",
+    ],
+    reviewComments: [
+      "Prod Ops: Tested concurrent double-POST under 3G replay — single order row created.",
+      "Data Eng: Composite index on orders(user_id, created_at) dropped query time to 1.4ms.",
+    ],
+  },
+  {
+    prNumber: 105,
+    title: "fix(security): enforce session ownership check on GET /orders/:id",
+    branch: "fix/orders-idor",
+    authorRole: "Security",
+    mergedAt: "5 weeks ago",
+    filesChanged: 2,
+    stats: "+28 -4",
+    ciBadge: "3/3 CI Checks Passed",
+    files: [
+      "src/app/api/orders/[id]/route.ts",
+      "tests/security/orders-idor.test.ts",
+    ],
+    reviewComments: [
+      "Security: Cross-tenant read attempts now return 403 Forbidden instead of leaking order JSON.",
+      "Test Lead: Added negative ownership assertion to security CI gate.",
+    ],
+  },
+  {
+    prNumber: 106,
+    title: "perf(rate-limit): separate campus NAT IP window from user bucket",
+    branch: "perf/campus-nat-limits",
+    authorRole: "Prod Ops",
+    mergedAt: "4 weeks ago",
+    filesChanged: 3,
+    stats: "+51 -18",
+    ciBadge: "3/3 CI Checks Passed",
+    files: [
+      "src/middleware.ts",
+      "src/domain/rate-limit.ts",
+      "tests/domain/rate-limit.test.ts",
+    ],
+    reviewComments: [
+      "DevOps: Verified Retry-After header is populated on 429 responses.",
+      "Prod Ops: Lab Wi-Fi soak test passed with zero false-positive blocks.",
+    ],
+  },
+  {
+    prNumber: 107,
+    title: "fix(ui): eliminate 360px checkout error toast layout shift",
+    branch: "fix/mobile-error-slot",
+    authorRole: "Frontend",
+    mergedAt: "2 weeks ago",
+    filesChanged: 4,
+    stats: "+34 -15",
+    ciBadge: "3/3 CI Checks Passed",
+    files: [
+      "src/components/CheckoutAlert.tsx",
+      "src/components/CartDrawer.tsx",
+      "src/styles/tokens.css",
+      "e2e/mobile-overflow.spec.ts",
+    ],
+    reviewComments: [
+      "UI/UX: Matches v1.6 UI Spec Canvas 360px error banner placement.",
+      "Auto QA: Zero horizontal overflow on 360x800 and 375x812.",
+    ],
+  },
+  {
+    prNumber: 108,
+    title: "chore(ci): enforce strict TypeScript & CSP header merge gate",
+    branch: "chore/ci-strict-gate",
+    authorRole: "DevOps",
+    mergedAt: "5 days ago",
+    filesChanged: 3,
+    stats: "+47 -6",
+    ciBadge: "3/3 CI Checks Passed",
+    files: [
+      "src/domain/quality-gate.ts",
+      "next.config.ts",
+      "tests/security/api-hardening.test.ts",
+    ],
+    reviewComments: [
+      "DevOps: Strict tsc --noEmit + security headers suite passes in 10.3s.",
+      "Scrum Master: Signed off as baseline gate for Sprint 12 release.",
+    ],
+  },
+];
+
 const PR_FILES = [
   {
     path: "src/app/api/checkout/route.ts",
@@ -81,7 +252,12 @@ export function GithubPrTool({
   setGitMergeSolvedIds,
   persistToolPatch,
 }: GithubPrToolProps) {
-  const [prTab, setPrTab] = useState<"files" | "bug_review" | "git_lab" | "checks" | "commits" | "conversation">("files");
+  const [prTab, setPrTab] = useState<
+    "files" | "bug_review" | "git_lab" | "checks" | "commits" | "conversation" | "merged_history"
+  >("files");
+  const [selectedMergedPrNum, setSelectedMergedPrNum] = useState<number>(
+    MERGED_PR_HISTORY[MERGED_PR_HISTORY.length - 1].prNumber
+  );
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
   const [diffMode, setDiffMode] = useState<"unified" | "split">("unified");
   const [ciRunCount, setCiRunCount] = useState(1);
@@ -111,6 +287,9 @@ export function GithubPrTool({
   const changesBlocked = reviewVerdict === "request_changes";
 
   const activeFile = PR_FILES[selectedFileIdx] ?? PR_FILES[0];
+  const activeMergedPr =
+    MERGED_PR_HISTORY.find((p) => p.prNumber === selectedMergedPrNum) ??
+    MERGED_PR_HISTORY[MERGED_PR_HISTORY.length - 1];
   const activeBugPr =
     PR_BUG_REVIEW_CHALLENGES.find((c) => c.id === activeBugChallengeId) ??
     PR_BUG_REVIEW_CHALLENGES[0];
@@ -389,6 +568,7 @@ export function GithubPrTool({
           { id: "checks", label: "CI Checks (3/3 Passed)" },
           { id: "commits", label: "Commits (3)" },
           { id: "conversation", label: `Conversation (${prComments.length})` },
+          { id: "merged_history", label: `Merged PRs (${MERGED_PR_HISTORY.length})` },
         ].map((t) => (
           <button
             key={t.id}
@@ -839,6 +1019,98 @@ export function GithubPrTool({
                 <span className="text-[#8B949E] shrink-0">{c.who}</span>
               </div>
             ))}
+          </div>
+        )}
+
+        {prTab === "merged_history" && (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div className="md:col-span-5 rounded border border-[#30363D] bg-[#161B22] p-2.5 space-y-1.5 max-h-[380px] overflow-y-auto">
+              <p className="text-[10px] font-bold uppercase text-[#8B949E] px-1 pb-1">
+                Merged PR History (PR #101–#108)
+              </p>
+              {MERGED_PR_HISTORY.map((item) => {
+                const selected = item.prNumber === activeMergedPr.prNumber;
+                return (
+                  <button
+                    key={item.prNumber}
+                    type="button"
+                    onClick={() => setSelectedMergedPrNum(item.prNumber)}
+                    className={`w-full text-left rounded border p-2.5 space-y-1 cursor-pointer ${
+                      selected
+                        ? "border-[#8957E5] bg-[#8957E5]/15"
+                        : "border-[#30363D] bg-[#0D1117] hover:border-[#58A6FF]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                      <span className="font-mono font-bold text-[#A371F7]">
+                        PR #{item.prNumber} · Merged
+                      </span>
+                      <span className="rounded bg-[#238636]/25 text-[#3FB950] px-1.5 py-0.5 font-bold">
+                        {item.ciBadge}
+                      </span>
+                    </div>
+                    <p className="font-bold text-[#E6EDF3] text-[11px] leading-snug">{item.title}</p>
+                    <p className="text-[10px] text-[#8B949E]">
+                      {item.authorRole} · {item.filesChanged} files ({item.stats}) · {item.mergedAt}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="md:col-span-7 rounded border border-[#30363D] bg-[#161B22] p-3.5 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#30363D] pb-2.5">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[#8957E5] text-white px-2.5 py-0.5 text-[10px] font-bold">
+                      Merged · PR #{activeMergedPr.prNumber}
+                    </span>
+                    <span className="rounded bg-[#238636]/25 text-[#AFF5B4] px-2 py-0.5 text-[10px] font-bold">
+                      {activeMergedPr.ciBadge}
+                    </span>
+                  </div>
+                  <h3 className="font-bold text-sm text-[#E6EDF3]">{activeMergedPr.title}</h3>
+                  <p className="text-[10.5px] font-mono text-[#8B949E]">
+                    {activeMergedPr.branch} → main · Author: {activeMergedPr.authorRole} · {activeMergedPr.mergedAt}
+                  </p>
+                </div>
+                <span className="font-mono text-[11px] text-[#3FB950] font-bold">
+                  {activeMergedPr.filesChanged} files ({activeMergedPr.stats})
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase text-[#8B949E]">
+                  Changed Files ({activeMergedPr.files.length})
+                </p>
+                <div className="space-y-1 font-mono text-[11px]">
+                  {activeMergedPr.files.map((filePath) => (
+                    <div
+                      key={filePath}
+                      className="rounded border border-[#30363D] bg-[#0D1117] px-2.5 py-1.5 flex items-center gap-2 text-[#58A6FF]"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{filePath}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase text-[#8B949E]">
+                  Review Comments ({activeMergedPr.reviewComments.length})
+                </p>
+                {activeMergedPr.reviewComments.map((comment, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded border border-[#30363D] bg-[#0D1117] p-2.5 flex items-start gap-2 text-[11px] text-[#C9D1D9]"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-[#58A6FF] shrink-0 mt-0.5" />
+                    <span>{comment}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 

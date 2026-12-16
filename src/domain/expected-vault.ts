@@ -1,3 +1,4 @@
+import { getDetailedProjectSpec } from "./projects-100";
 import type { PreferredProjectLanguage, RoleId } from "./types";
 
 export type WorkInputMode = "code" | "sql" | "test_cases" | "notes";
@@ -269,7 +270,7 @@ export function getSemanticConceptClustersForRole(
           conceptName: "Test Steps / Assertions",
           synonyms: [
             "step", "given", "when", "then", "test(", "it(", "expect(", "assert", "page.", "verify", "check", "open", "click", "submit", "enter", "pass", "regression", "sign-off",
-            "@test", "def test_", "assertequals", "restassured", "pytest", "selenium", "status_code", "statuscode",
+            "@test", "def test_", "assertequals", "restassured", "pytest", "selenium", "playwright", "webdriver", "status_code", "statuscode",
           ],
           explanation: "Write clear test steps or automated assertions.",
           hint: "Describe what action you test and what result must happen.",
@@ -306,114 +307,377 @@ export function getSemanticConceptClustersForRole(
   }
 }
 
-interface ProjectDomainEntity {
+export interface ProjectDomainEntity {
+  shortName: string;
   table: string;
   endpoint: string;
   field: string;
   action: string;
   uiItem: string;
   badValue: string;
+  shortBad: string;
 }
 
-function getDomainEntity(projectNumber: number, trackName: string): ProjectDomainEntity {
-  const lower = trackName.toLowerCase();
-  if (lower.includes("fintrack") || lower.includes("wallet") || lower.includes("upi")) {
-    return {
-      table: "wallet_transfers",
-      endpoint: "/api/transfers",
-      field: "amountPaise",
-      action: "send UPI payment",
-      uiItem: "Transfer Amount",
-      badValue: "0 or negative ₹",
-    };
-  }
-  if (lower.includes("supportai") || lower.includes("rag")) {
-    return {
-      table: "knowledge_chunks",
-      endpoint: "/api/copilot/ask",
-      field: "question",
-      action: "ask support question",
-      uiItem: "Question Box",
-      badValue: "blank question or injected prompt",
-    };
-  }
-  if (lower.includes("medibook") || lower.includes("clinic")) {
-    return {
-      table: "appointments",
-      endpoint: "/api/bookings",
-      field: "slotId",
-      action: "book clinic slot",
-      uiItem: "Doctor Slot",
-      badValue: "already-booked slot or empty phone",
-    };
-  }
-  if (lower.includes("shieldml") || lower.includes("fraud")) {
-    return {
-      table: "risk_events",
-      endpoint: "/api/risk/score",
-      field: "txAmount",
-      action: "score transaction risk",
-      uiItem: "Risk Review Card",
-      badValue: "missing deviceId or negative amount",
-    };
-  }
-  if (lower.includes("edustream") || lower.includes("lms")) {
-    return {
-      table: "enrollments",
-      endpoint: "/api/lessons/complete",
-      field: "lessonId",
-      action: "mark lesson completed",
-      uiItem: "Complete Lesson Button",
-      badValue: "locked lessonId or blank studentId",
-    };
-  }
-  if (lower.includes("talentllm") || lower.includes("resume")) {
-    return {
-      table: "candidate_scores",
-      endpoint: "/api/resumes/match",
-      field: "resumeText",
-      action: "match candidate skills",
-      uiItem: "Resume Analyzer",
-      badValue: "empty resume text or oversized payload",
-    };
-  }
-  if (lower.includes("fleetops") || lower.includes("delivery")) {
-    return {
-      table: "shipments",
-      endpoint: "/api/shipments/status",
-      field: "otpCode",
-      action: "confirm package delivery",
-      uiItem: "Delivery Status Card",
-      badValue: "wrong OTP or missing trackingId",
-    };
-  }
-  if (lower.includes("docvault") || lower.includes("health")) {
-    return {
-      table: "medical_reports",
-      endpoint: "/api/reports/upload",
-      field: "fileSizeBytes",
-      action: "upload lab report securely",
-      uiItem: "Report Uploader",
-      badValue: "corrupt file type or >10MB file",
-    };
-  }
-  if (lower.includes("eventpass") || lower.includes("ticketing")) {
-    return {
-      table: "seat_holds",
-      endpoint: "/api/tickets/reserve",
-      field: "seatCount",
-      action: "reserve event seats",
-      uiItem: "Seat Picker",
-      badValue: "0 seats or expired 10-min hold",
-    };
-  }
-  return {
-    table: projectNumber <= 10 ? "cart_items" : "orders",
-    endpoint: "/api/orders",
+const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
+  1: {
+    shortName: "ShopFast",
+    table: "cart_items",
+    endpoint: "/api/checkout",
     field: "qty",
-    action: "place product order",
-    uiItem: "Buy Button",
+    action: "complete flash-sale checkout",
+    uiItem: "Buy Sneakers Button",
+    badValue: "0 qty or expired coupon",
+    shortBad: "0 qty",
+  },
+  2: {
+    shortName: "UPI PulseGuard",
+    table: "upi_ledger",
+    endpoint: "/api/upi/pay",
+    field: "amountPaise",
+    action: "send UPI payment",
+    uiItem: "Pay Now Button",
+    badValue: "0/negative paise or double tap",
+    shortBad: "0 paise",
+  },
+  3: {
+    shortName: "DocuTruth RAG",
+    table: "policy_citations",
+    endpoint: "/api/rag/ask",
+    field: "question",
+    action: "verify policy citation",
+    uiItem: "Ask Policy Button",
+    badValue: "blank question or ungrounded claim",
+    shortBad: "blank query",
+  },
+  4: {
+    shortName: "PulseCare",
+    table: "clinic_slots",
+    endpoint: "/api/bookings",
+    field: "slotId",
+    action: "book clinic slot",
+    uiItem: "Book Slot Button",
+    badValue: "double-booked slot or blank phone",
+    shortBad: "booked slot",
+  },
+  5: {
+    shortName: "VeriPay RiskGuard",
+    table: "risk_events",
+    endpoint: "/api/risk/score",
+    field: "txAmountPaise",
+    action: "score transaction velocity",
+    uiItem: "Verify Card Button",
+    badValue: "missing deviceId or negative amount",
+    shortBad: "0 amount",
+  },
+  6: {
+    shortName: "RuralLearn",
+    table: "quiz_checkpoints",
+    endpoint: "/api/quiz/sync",
+    field: "answerCount",
+    action: "sync offline quiz answers",
+    uiItem: "Sync Quiz Button",
+    badValue: "empty answers or stale checkpoint",
+    shortBad: "empty quiz",
+  },
+  7: {
+    shortName: "FairHire AI",
+    table: "candidate_evals",
+    endpoint: "/api/resumes/screen",
+    field: "skillScore",
+    action: "redact PII and score skills",
+    uiItem: "Screen Resume Button",
+    badValue: "empty resume or raw PII leak",
+    shortBad: "empty resume",
+  },
+  8: {
+    shortName: "ColdChain Alert",
+    table: "sensor_alerts",
+    endpoint: "/api/coldchain/ping",
+    field: "tempCelsius",
+    action: "flag truck cooling drift",
+    uiItem: "Acknowledge Alert Button",
+    badValue: "missing truckId or >8C breach",
+    shortBad: ">8C temp",
+  },
+  9: {
+    shortName: "MediSafe Vault",
+    table: "lab_share_tokens",
+    endpoint: "/api/vault/share",
+    field: "ttlHours",
+    action: "issue expiring lab report link",
+    uiItem: "Share Report Button",
+    badValue: "expired link or unauthorized viewer",
+    shortBad: "expired link",
+  },
+  10: {
+    shortName: "CrowdPass",
+    table: "seat_leases",
+    endpoint: "/api/tickets/hold",
+    field: "seatCount",
+    action: "hold concert seats fairly",
+    uiItem: "Hold Seats Button",
+    badValue: "0 seats or scalper cap >4",
+    shortBad: "0 seats",
+  },
+  101: {
+    shortName: "AI Live #1",
+    table: "rag_citations",
+    endpoint: "/api/ai/rag",
+    field: "threshold",
+    action: "rank grounded policy chunks",
+    uiItem: "Run RAG Search",
+    badValue: "empty query or low similarity",
+    shortBad: "empty query",
+  },
+  102: {
+    shortName: "AI Live #2",
+    table: "firewall_logs",
+    endpoint: "/api/ai/firewall",
+    field: "riskScore",
+    action: "block prompt injection attacks",
+    uiItem: "Inspect Prompt Button",
+    badValue: "jailbreak override or Base64 payload",
+    shortBad: "jailbreak input",
+  },
+  103: {
+    shortName: "AI Live #3",
+    table: "tool_dispatches",
+    endpoint: "/api/ai/tools",
+    field: "toolName",
+    action: "validate tool JSON schema",
+    uiItem: "Dispatch Tool Button",
+    badValue: "malformed JSON or blocked delete tool",
+    shortBad: "bad JSON",
+  },
+  104: {
+    shortName: "AI Live #4",
+    table: "pii_redactions",
+    endpoint: "/api/ai/dpdp-redact",
+    field: "maskedCount",
+    action: "scrub Aadhaar and PAN PII",
+    uiItem: "Scrub PII Button",
+    badValue: "raw Aadhaar or unmasked UPI",
+    shortBad: "raw PII",
+  },
+  105: {
+    shortName: "AI Live #5",
+    table: "token_budgets",
+    endpoint: "/api/ai/budget-guard",
+    field: "tokenCount",
+    action: "halt runaway agent loops",
+    uiItem: "Check Budget Button",
+    badValue: "loop depth >5 or 0 budget",
+    shortBad: "loop spike",
+  },
+  106: {
+    shortName: "AI Live #6",
+    table: "semantic_cache",
+    endpoint: "/api/ai/cache",
+    field: "similarityScore",
+    action: "serve semantic cache hits",
+    uiItem: "Query Cache Button",
+    badValue: "empty prompt or stale user key",
+    shortBad: "empty prompt",
+  },
+  107: {
+    shortName: "AI Live #7",
+    table: "eval_runs",
+    endpoint: "/api/ai/evals",
+    field: "passRate",
+    action: "run prompt regression evals",
+    uiItem: "Run Eval Gate",
+    badValue: "below-threshold score or empty suite",
+    shortBad: "failing eval",
+  },
+  108: {
+    shortName: "AI Live #8",
+    table: "triage_routes",
+    endpoint: "/api/ai/triage",
+    field: "confidence",
+    action: "route high-risk tickets",
+    uiItem: "Route Ticket Button",
+    badValue: "missing ticket or low confidence",
+    shortBad: "low confidence",
+  },
+  109: {
+    shortName: "AI Live #9",
+    table: "patch_audits",
+    endpoint: "/api/ai/patch-audit",
+    field: "severityCount",
+    action: "scan AI code patches",
+    uiItem: "Scan Patch Button",
+    badValue: "SQL injection or leaked secret",
+    shortBad: "unsafe patch",
+  },
+  110: {
+    shortName: "AI Live #10",
+    table: "ats_scores",
+    endpoint: "/api/ai/ats-score",
+    field: "evidenceScore",
+    action: "score STAR interview evidence",
+    uiItem: "Score Answer Button",
+    badValue: "vague buzzwords or empty answer",
+    shortBad: "empty answer",
+  },
+};
+
+function makeShortName(name: string, projectNumber: number): string {
+  const prefix = name.split(":")[0]?.trim() || `Project ${projectNumber}`;
+  if (projectNumber > 100) {
+    return `AI Live #${projectNumber - 100}`;
+  }
+  const words = prefix.split(/\s+/).filter(Boolean);
+  return words.slice(0, 2).join(" ");
+}
+
+export function getDomainEntity(
+  projectNumber: number,
+  trackName = ""
+): ProjectDomainEntity {
+  const exact = EXACT_PROJECT_ENTITIES[projectNumber];
+  if (exact) return exact;
+
+  const spec =
+    projectNumber >= 1 && projectNumber <= 125
+      ? getDetailedProjectSpec(projectNumber)
+      : null;
+  const effectiveName = spec?.name ?? trackName;
+  const baseTrack = spec?.baseTrackId ?? "";
+  const shortName = makeShortName(effectiveName, projectNumber);
+  const lower = `${effectiveName} ${spec?.domain ?? ""} ${trackName}`.toLowerCase();
+
+  if (projectNumber > 100) {
+    const slug = `ai-${projectNumber}`;
+    return {
+      shortName,
+      table: `ai_lab_${projectNumber}_runs`,
+      endpoint: `/api/ai-lab/${slug}`,
+      field: "score",
+      action: `run ${shortName} safety guardrail`,
+      uiItem: `Run ${shortName}`,
+      badValue: "empty payload or policy violation",
+      shortBad: "bad payload",
+    };
+  }
+
+  if (baseTrack === "fintrack" || /\b(upi|wallet|payout|ledger|fx|rent|gst|loan|sub|bill|clearing)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "ledger_entries",
+      endpoint: `/api/fintech/p${projectNumber}`,
+      field: "amountPaise",
+      action: "process verified payment entry",
+      uiItem: `${shortName} Submit`,
+      badValue: "0 or negative paise amount",
+      shortBad: "0 paise",
+    };
+  }
+  if (baseTrack === "supportai" || /\b(rag|prompt|copilot|triage|guardrail|citation|mcp|incident)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "ai_guard_events",
+      endpoint: `/api/copilot/p${projectNumber}`,
+      field: "queryText",
+      action: "validate AI guardrail response",
+      uiItem: `${shortName} Run`,
+      badValue: "blank prompt or unsafe override",
+      shortBad: "blank prompt",
+    };
+  }
+  if (baseTrack === "medibook" || /\b(clinic|hospital|icu|blood|drug|lab|teleconsult|fhir|surge)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "clinical_records",
+      endpoint: `/api/clinic/p${projectNumber}`,
+      field: "patientSlotId",
+      action: "verify safe clinical workflow",
+      uiItem: `${shortName} Confirm`,
+      badValue: "conflicting slot or missing ID",
+      shortBad: "missing ID",
+    };
+  }
+  if (baseTrack === "shieldml" || /\b(fraud|risk|voice|cloudwaste|canary|bot|abuse|telemetry)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "risk_signals",
+      endpoint: `/api/risk/p${projectNumber}`,
+      field: "riskScore",
+      action: "evaluate risk guardrails",
+      uiItem: `${shortName} Check`,
+      badValue: "missing signal or negative score",
+      shortBad: "bad signal",
+    };
+  }
+  if (baseTrack === "edustream" || /\b(learn|a11y|caption|exam|bitrate|sandbox|collab|cdn)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "learning_sessions",
+      endpoint: `/api/learn/p${projectNumber}`,
+      field: "checkpointId",
+      action: "sync learning checkpoint",
+      uiItem: `${shortName} Save`,
+      badValue: "empty submission or stale version",
+      shortBad: "empty input",
+    };
+  }
+  if (baseTrack === "talentllm" || /\b(hire|skill|shift|eval|bias|resume)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "evaluation_records",
+      endpoint: `/api/evals/p${projectNumber}`,
+      field: "scoreValue",
+      action: "run fair rubric evaluation",
+      uiItem: `${shortName} Evaluate`,
+      badValue: "blank input or bias violation",
+      shortBad: "blank input",
+    };
+  }
+  if (baseTrack === "fleetops" || /\b(fleet|coldchain|metro|food|evgrid|agri|flood|eta|geo|hub|dock|crisis)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "dispatch_events",
+      endpoint: `/api/dispatch/p${projectNumber}`,
+      field: "routeUnits",
+      action: "update live dispatch state",
+      uiItem: `${shortName} Dispatch`,
+      badValue: "missing routeId or invalid units",
+      shortBad: "bad route",
+    };
+  }
+  if (baseTrack === "docvault" || /\b(vault|phish|consent|secret|tenant|webhook|keyrotate|audit|zerotrust|sbom)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "security_audits",
+      endpoint: `/api/security/p${projectNumber}`,
+      field: "tokenTtl",
+      action: "enforce security audit policy",
+      uiItem: `${shortName} Verify`,
+      badValue: "tampered token or missing auth",
+      shortBad: "bad token",
+    };
+  }
+  if (baseTrack === "eventpass" || /\b(pass|ticket|escrow|tokenbucket|seatlock|waitroom|scalp|load|canary)\b/.test(lower)) {
+    return {
+      shortName,
+      table: "ticket_leases",
+      endpoint: `/api/events/p${projectNumber}`,
+      field: "seatQty",
+      action: "reserve fair event allocation",
+      uiItem: `${shortName} Reserve`,
+      badValue: "0 seats or expired lease",
+      shortBad: "0 seats",
+    };
+  }
+
+  return {
+    shortName,
+    table: projectNumber <= 10 ? "cart_items" : "orders",
+    endpoint: `/api/commerce/p${projectNumber}`,
+    field: "qty",
+    action: "complete commerce order",
+    uiItem: `${shortName} Checkout`,
     badValue: "0 qty or sold-out stock",
+    shortBad: "0 qty",
   };
 }
 
@@ -466,162 +730,155 @@ export function buildPlainEnglishTaskGuide(params: {
   } = params;
   const e = getDomainEntity(projectNumber, trackName);
   const langLabel = preferredLanguage ? getLanguageStackLabel(preferredLanguage) : null;
-  const firstScenarioSentence = (scenario ?? "")
+  const rawFirst = (scenario ?? "")
     .split(/(?<=[.!?])\s+/)[0]
-    ?.replace(/\.+$/, "")
+    ?.replace(/[.!?]+$/g, "")
+    .replace(/\b(Node|Next|React)\.js\b/gi, "$1JS")
+    .replace(/\./g, "")
     .trim();
-  const sprintPhaseNote =
+  const sprintPhaseNote = (
     sprintNumber === 1
-      ? `Build the safe core flow for ${e.endpoint} inside ${trackName}${langLabel ? ` (${langLabel} track)` : ""}.`
+      ? `Build the safe core flow for ${e.endpoint} inside ${e.shortName}${langLabel ? ` (${langLabel})` : ""}`
       : sprintNumber === 2
-        ? `Block bad mistakes like ${e.badValue} calmly before saving${langLabel ? ` (${langLabel})` : ""}.`
+        ? `Block bad mistakes like ${e.badValue} calmly before saving${langLabel ? ` (${langLabel})` : ""}`
         : sprintNumber === 3
-          ? `Connect UI, ${e.endpoint}, and saved ${e.table} cleanly${langLabel ? ` using ${langLabel}` : ""}.`
+          ? `Connect UI, ${e.endpoint}, and saved ${e.table} cleanly${langLabel ? ` using ${langLabel}` : ""}`
           : sprintNumber === 4
-            ? `Speed up lookups and lock down user safety guards${langLabel ? ` in ${langLabel}` : ""}.`
-            : `Keep ${trackName} fast and steady under heavy real traffic${langLabel ? ` (${langLabel})` : ""}.`;
+            ? `Speed up lookups and lock down safety guards${langLabel ? ` in ${langLabel}` : ""}`
+            : `Keep ${e.shortName} fast and steady under heavy real traffic${langLabel ? ` (${langLabel})` : ""}`
+  ).replace(/[.!?]+/g, "");
 
-  const plainEnglishSummary = firstScenarioSentence
-    ? `Real Problem to Solve (Day ${workingDay}): ${firstScenarioSentence}. ${sprintPhaseNote}`
-    : `Real Problem to Solve (Day ${workingDay}): Protect ${trackName} when users ${e.action}. ${sprintPhaseNote}`;
+  const plainEnglishSummary = rawFirst
+    ? `Real Problem to Solve (Day ${workingDay}): ${rawFirst}. ${sprintPhaseNote}.`
+    : `Real Problem to Solve (Day ${workingDay}): Protect ${e.shortName} when users ${e.action}. ${sprintPhaseNote}.`;
 
-  let b1 = `Step 1: Build the core flow inside ${e.endpoint} safely.`;
-  let b2 = `Step 2: Block invalid or zero inputs without app crashes.`;
-  let b3 = `Step 3: Test normal and error cases inside your tool.`;
+  let b1 = `Step 1: Build core flow inside ${e.endpoint}.`;
+  let b2 = `Step 2: Reject ${e.shortBad} without app crashes.`;
+  let b3 = `Step 3: Test happy and error cases cleanly.`;
 
   switch (roleId) {
     case "ba":
-      b1 = `Step 1: Write plain yes/no rules for "${e.uiItem}"${langLabel ? ` (${langLabel} team spec)` : ""}.`;
-      b2 = `Step 2: Define how the app blocks invalid or empty inputs.`;
-      b3 = `Step 3: Separate Sprint ${sprintNumber} must-haves from future ideas.`;
+      b1 = `Step 1: Write ${e.shortName} rules for ${e.uiItem}.`;
+      b2 = `Step 2: Define error behavior when ${e.shortBad} occurs.`;
+      b3 = `Step 3: List Sprint ${sprintNumber} scope and exclusions.`;
       break;
     case "po":
-      b1 = `Step 1: Frame a clear user story for "${e.uiItem}"${langLabel ? ` (${langLabel} delivery)` : ""}.`;
-      b2 = `Step 2: Add Given/When/Then checks for normal and broken flows.`;
-      b3 = `Step 3: Ensure failed actions explain next steps without losing work.`;
+      b1 = `Step 1: Frame ${e.shortName} story for ${e.uiItem}.`;
+      b2 = `Step 2: Add Given/When/Then checks for ${e.shortBad}.`;
+      b3 = `Step 3: Ensure failed ${e.endpoint} keeps user data.`;
       break;
     case "ui_ux":
-      b1 = `Step 1: Sketch a 360px phone and laptop layout clearly.`;
-      b2 = `Step 2: Plan Loading, Empty, and clean Error alert states.`;
-      b3 = `Step 3: Check button tap size and light/dark contrast cleanly.`;
+      b1 = `Step 1: Sketch ${e.shortName} 360px phone and desktop screens.`;
+      b2 = `Step 2: Plan Loading, Empty, and ${e.shortBad} error alert.`;
+      b3 = `Step 3: Check ${e.uiItem} tap target and contrast.`;
       break;
     case "designer":
       b1 =
         preferredLanguage === "python"
-          ? `Step 1: Define FastAPI/Pydantic JSON request & reply shapes for ${e.endpoint}.`
+          ? `Step 1: Define FastAPI JSON schema for ${e.endpoint}.`
           : preferredLanguage === "java"
-            ? `Step 1: Define Spring Boot DTO/OpenAPI JSON request & reply shapes for ${e.endpoint}.`
-            : `Step 1: Define clear JSON request and reply shapes for ${e.endpoint}.`;
-      b2 = `Step 2: Map 200/201 success vs clear 400/404/409 error codes.`;
-      b3 = `Step 3: Match field names across UI, API, and ${e.table}.`;
+            ? `Step 1: Define Spring Boot DTO schema for ${e.endpoint}.`
+            : `Step 1: Define JSON request/reply schema for ${e.endpoint}.`;
+      b2 = `Step 2: Map 200/201 success vs 400/409 error codes.`;
+      b3 = `Step 3: Match ${e.field} across UI, API, and ${e.table}.`;
       break;
     case "scrum_master":
-      b1 = `Step 1: Review team progress across Build, Review, and Test.`;
-      b2 = `Step 2: Unblock waiting teammates using shared mock sample payloads.`;
-      b3 = `Step 3: Lock crisp Day ${workingDay} action owners before closing.`;
+      b1 = `Step 1: Review ${e.shortName} progress across Build and QA.`;
+      b2 = `Step 2: Unblock teammates using sample ${e.endpoint} payloads.`;
+      b3 = `Step 3: Assign Day ${workingDay} action owners cleanly.`;
       break;
     case "frontend":
-      b1 =
-        preferredLanguage === "python"
-          ? `Step 1: Build clean UI state for "${e.uiItem}" wired to Python FastAPI ${e.endpoint}.`
-          : preferredLanguage === "java"
-            ? `Step 1: Build clean UI state for "${e.uiItem}" wired to Java Spring Boot ${e.endpoint}.`
-            : `Step 1: Build clean UI state for "${e.uiItem}" in ${trackName.split(" ")[0]}.`;
-      b2 = `Step 2: Disable submit while loading and show clear red errors.`;
-      b3 = `Step 3: Check buttons and cards never clip on 390px phones.`;
+      b1 = `Step 1: Build ${e.uiItem} UI calling ${e.endpoint}.`;
+      b2 = `Step 2: Disable button while loading; show ${e.shortBad} alert.`;
+      b3 = `Step 3: Verify ${e.shortName} fits 375px phones cleanly.`;
       break;
     case "backend":
       if (preferredLanguage === "python") {
-        b1 = `Step 1: Implement Python FastAPI endpoint handler for ${e.endpoint}.`;
-        b2 = `Step 2: Validate ${e.field} with Pydantic / HTTPException(400) before DB writes.`;
-        b3 = `Step 3: Persist safely into ${e.table} and verify with pytest.`;
+        b1 = `Step 1: Build Python FastAPI handler for ${e.endpoint}.`;
+        b2 = `Step 2: Guard ${e.shortBad} with Pydantic and HTTPException(400).`;
+        b3 = `Step 3: Save into ${e.table} and verify with pytest.`;
       } else if (preferredLanguage === "java") {
-        b1 = `Step 1: Implement Java Spring Boot @RestController handler for ${e.endpoint}.`;
-        b2 = `Step 2: Guard bad ${e.field} inputs early with ResponseEntity HTTP 400.`;
-        b3 = `Step 3: Persist safely into ${e.table} via parameterized SQL and verify with JUnit.`;
+        b1 = `Step 1: Build Java Spring Boot controller for ${e.endpoint}.`;
+        b2 = `Step 2: Return ResponseEntity 400 on ${e.shortBad}.`;
+        b3 = `Step 3: Save into ${e.table} and verify with JUnit.`;
       } else if (preferredLanguage === "sql") {
-        b1 = `Step 1: Build transactional backend handler for ${e.endpoint} targeting ${e.table}.`;
-        b2 = `Step 2: Enforce atomic SQL WHERE guards and return HTTP 400 on bad ${e.field}.`;
-        b3 = `Step 3: Verify commit/rollback and constraints cleanly.`;
+        b1 = `Step 1: Build ${e.endpoint} handler targeting ${e.table}.`;
+        b2 = `Step 2: Reject ${e.shortBad} with 400 before DB write.`;
+        b3 = `Step 3: Verify atomic SQL commit and rollback.`;
       } else if (preferredLanguage === "cloud_devops") {
-        b1 = `Step 1: Implement containerized backend handler for ${e.endpoint} with /api/health probe.`;
-        b2 = `Step 2: Reject invalid ${e.field} early with HTTP 400 and structured JSON logs.`;
-        b3 = `Step 3: Verify graceful error handling and readiness on staging.`;
+        b1 = `Step 1: Build ${e.endpoint} service with /api/health probe.`;
+        b2 = `Step 2: Reject ${e.shortBad} with 400 JSON logs.`;
+        b3 = `Step 3: Verify ${e.table} persistence on staging.`;
       } else {
-        b1 = `Step 1: Write clean Node/TypeScript API handler code in ${e.endpoint}.`;
-        b2 = `Step 2: Reject invalid or empty input early with HTTP 400.`;
-        b3 = `Step 3: Save safely into ${e.table} and verify both paths.`;
+        b1 = `Step 1: Write TS/JS API handler for ${e.endpoint}.`;
+        b2 = `Step 2: Reject ${e.shortBad} early with HTTP 400.`;
+        b3 = `Step 3: Save cleanly into ${e.table} and verify.`;
       }
       break;
     case "data_eng":
       if (preferredLanguage === "python") {
-        b1 = `Step 1: Write Python data pipeline & SQL DDL/query for ${e.table}.`;
-        b2 = `Step 2: Quarantine null or negative ${e.field} rows using CHECK rules.`;
-        b3 = `Step 3: Run parameterized psycopg query with indexes and LIMIT.`;
+        b1 = `Step 1: Write Python pipeline and SQL for ${e.table}.`;
+        b2 = `Step 2: Block ${e.shortBad} rows via CHECK rules.`;
+        b3 = `Step 3: Run parameterized psycopg query with indexes.`;
       } else if (preferredLanguage === "java") {
-        b1 = `Step 1: Write Java JDBC PreparedStatement & SQL schema checks for ${e.table}.`;
-        b2 = `Step 2: Enforce NOT NULL and CHECK (${e.field} > 0) database constraints.`;
-        b3 = `Step 3: Verify indexed query speed with EXPLAIN ANALYZE.`;
+        b1 = `Step 1: Write Java JDBC SQL schema for ${e.table}.`;
+        b2 = `Step 2: Enforce NOT NULL and CHECK (${e.field} > 0).`;
+        b3 = `Step 3: Verify index speed via EXPLAIN ANALYZE.`;
       } else {
-        b1 = `Step 1: Write clean PostgreSQL DDL or queries for ${e.table}.`;
-        b2 = `Step 2: Block bad rows using NOT NULL and CHECK rules.`;
-        b3 = `Step 3: Add indexes or LIMIT guards for fast 1ms queries.`;
+        b1 = `Step 1: Create PostgreSQL table and constraints for ${e.table}.`;
+        b2 = `Step 2: Block ${e.shortBad} via NOT NULL and CHECK.`;
+        b3 = `Step 3: Add B-Tree index and LIMIT for speed.`;
       }
       break;
     case "security":
-      b1 = `Step 1: Audit ${e.endpoint}${langLabel ? ` (${langLabel})` : ""} for auth bypass or URL tampering.`;
-      b2 = `Step 2: Read user identity only from signed session cookies.`;
-      b3 = `Step 3: Enforce parameterized SQL, output sanitization, and rate limits.`;
+      b1 = `Step 1: Audit ${e.endpoint} for auth bypass or tampering.`;
+      b2 = `Step 2: Read user identity only from signed sessions.`;
+      b3 = `Step 3: Parameterize ${e.table} SQL and rate limits.`;
       break;
     case "manual_qa":
-      b1 = `Step 1: Test the normal happy path${langLabel ? ` on ${e.endpoint} (${langLabel})` : ""} cleanly end to end.`;
-      b2 = `Step 2: Break it with zero, blank inputs, and double-taps.`;
-      b3 = `Step 3: Log crisp Expected vs Actual checks on 390px screens.`;
+      b1 = `Step 1: Test ${e.uiItem} happy path on ${e.endpoint}.`;
+      b2 = `Step 2: Break it with ${e.shortBad} and double-taps.`;
+      b3 = `Step 3: Log Expected vs Actual on 375px screens.`;
       break;
     case "auto_qa":
       if (preferredLanguage === "python") {
-        b1 = `Step 1: Write Python pytest + Selenium/Playwright QA test script for ${e.endpoint}.`;
-        b2 = `Step 2: Assert invalid ${e.field} (${e.badValue}) triggers HTTP 400 and visible alert.`;
-        b3 = `Step 3: Run pytest -v regression suite cleanly in CI.`;
+        b1 = `Step 1: Write Python Playwright + pytest test for ${e.endpoint}.`;
+        b2 = `Step 2: Assert ${e.shortBad} shows 400 and visible alert.`;
+        b3 = `Step 3: Run pytest Playwright checks in CI.`;
       } else if (preferredLanguage === "java") {
-        b1 = `Step 1: Write Java TestNG + RestAssured/Selenium QA automation test for ${e.endpoint}.`;
-        b2 = `Step 2: Assert bad input (${e.badValue}) returns status 400 and visible error message.`;
-        b3 = `Step 3: Run mvn test regression suite cleanly in CI.`;
+        b1 = `Step 1: Write Java Selenium + TestNG test for ${e.endpoint}.`;
+        b2 = `Step 2: Assert ${e.shortBad} returns 400 and alert.`;
+        b3 = `Step 3: Run mvn test Selenium regression suite.`;
       } else {
-        b1 = `Step 1: Automate user clicks and Playwright/API assertions with stable selectors.`;
-        b2 = `Step 2: Assert bad input triggers a visible error alert safely.`;
-        b3 = `Step 3: Run both happy and failure checks cleanly in CI.`;
+        b1 = `Step 1: Write JS Playwright test clicking ${e.uiItem}.`;
+        b2 = `Step 2: Assert ${e.shortBad} shows visible role alert.`;
+        b3 = `Step 3: Run Playwright happy and error checks.`;
       }
       break;
     case "test_lead":
-      b1 =
-        preferredLanguage === "python"
-          ? `Step 1: Review manual matrix results and pytest CI test logs.`
-          : preferredLanguage === "java"
-            ? `Step 1: Review manual matrix results and TestNG/RestAssured CI logs.`
-            : `Step 1: Review manual matrix results and automated test logs.`;
-      b2 = `Step 2: Verify edge cases, double-click safety, and phone responsiveness.`;
-      b3 = `Step 3: Sign off Day ${workingDay} release readiness with zero blockers.`;
+      b1 = `Step 1: Review ${e.shortName} manual and CI test logs.`;
+      b2 = `Step 2: Verify ${e.shortBad} handling and 375px layout.`;
+      b3 = `Step 3: Sign off ${e.endpoint} with zero blockers.`;
       break;
     case "devops":
       if (preferredLanguage === "python") {
-        b1 = `Step 1: Wire CI steps for ruff lint, pytest, and Python container build.`;
-        b2 = `Step 2: Confirm /api/health returns 200 OK before rollout.`;
-        b3 = `Step 3: Keep 1-click safe rollback ready if error rates spike.`;
+        b1 = `Step 1: Wire CI for ruff, pytest, and Docker.`;
+        b2 = `Step 2: Verify /api/health and ${e.endpoint} return 200.`;
+        b3 = `Step 3: Keep 1-click rollback ready for ${e.shortName}.`;
       } else if (preferredLanguage === "java") {
-        b1 = `Step 1: Wire CI steps for mvn test, mvn package, and JVM container build.`;
-        b2 = `Step 2: Confirm /api/health returns 200 OK before rollout.`;
-        b3 = `Step 3: Keep 1-click safe rollback ready if error rates spike.`;
+        b1 = `Step 1: Wire CI for mvn test and package.`;
+        b2 = `Step 2: Verify /api/health and ${e.endpoint} return 200.`;
+        b3 = `Step 3: Keep 1-click rollback ready for ${e.shortName}.`;
       } else {
-        b1 = `Step 1: Wire automated typecheck, test, and build verification steps.`;
-        b2 = `Step 2: Confirm /api/health returns 200 OK before rollout.`;
-        b3 = `Step 3: Keep 1-click safe rollback ready if error rates spike.`;
+        b1 = `Step 1: Wire lint, unit test, and build gates.`;
+        b2 = `Step 2: Verify /api/health and ${e.endpoint} return 200.`;
+        b3 = `Step 3: Keep 1-click rollback ready for ${e.shortName}.`;
       }
       break;
     case "prod_ops":
-      b1 = `Step 1: Watch uptime, latency, and /api/health metrics post-deploy${langLabel ? ` (${langLabel} service)` : ""}.`;
-      b2 = `Step 2: Spot HTTP 5xx bursts and stack traces early.`;
-      b3 = `Step 3: Follow calm rollback and fix notes in your monitor.`;
+      b1 = `Step 1: Watch ${e.endpoint} uptime and /api/health metrics.`;
+      b2 = `Step 2: Spot 5xx bursts caused by ${e.shortBad}.`;
+      b3 = `Step 3: Follow calm rollback notes for ${e.shortName}.`;
       break;
   }
 
@@ -673,10 +930,10 @@ export function buildExpectedResultExample(
         return `// ${tag}\n// Backend Transactional Service + PostgreSQL guard on ${e.table}\nexport async function handleTransaction(input: { ${e.field}: number; userId: string }) {\n  if (!input || input.${e.field} <= 0) {\n    return { status: 400, error: "Blocked ${e.badValue} before SQL transaction." };\n  }\n  // Parameterized SQL: INSERT INTO ${e.table} (user_id, ${e.field}) VALUES ($1, $2) RETURNING id;\n  return { status: 201, ok: true, table: "${e.table}" };\n}`;
       }
       if (preferredLanguage === "cloud_devops") {
-        return `// ${tag}\n// Backend Service Handler with /api/health readiness and HTTP 400 input guard\nexport async function POST(req: Request) {\n  const body = await req.json().catch(() => null);\n  const val = Number(body?.${e.field});\n  if (!body || !Number.isFinite(val) || val <= 0) {\n    return Response.json({ error: "Invalid ${e.field} (${e.badValue})" }, { status: 400 });\n  }\n  return Response.json({ ok: true, table: "${e.table}", health: "200 OK" }, { status: 201 });\n}`;
+        return `// ${tag}\n// Backend Service Handler with /api/health readiness and HTTP 400 input guard\nexport async function POST(req: Request) {\n  const body = await req.json().catch(() => null);\n  const rawVal = body?.${e.field} ?? body?.qty;\n  const val = typeof rawVal === "string" ? (rawVal.trim().length > 0 ? 1 : 0) : Number(rawVal);\n  if (!body || !Number.isFinite(val) || val <= 0) {\n    return Response.json({ error: "Invalid ${e.field} (${e.badValue})" }, { status: 400 });\n  }\n  return Response.json({ ok: true, table: "${e.table}", health: "200 OK" }, { status: 201 });\n}`;
       }
       if (workingDay % 3 === 1) {
-        return `// ${tag}\n// Goal: Save valid data safely, and stop bad input (${e.badValue}) early.\nexport async function POST(req: Request) {\n  // Step 1: Read the JSON data sent by the user's browser\n  const body = await req.json();\n  const val = Number(body?.${e.field});\n\n  // Step 2: Check for missing, 0, or invalid values BEFORE touching the database\n  if (!body || !Number.isFinite(val) || val <= 0) {\n    return Response.json(\n      { error: "Please send a valid ${e.field} (blocked ${e.badValue})." },\n      { status: 400 } // 400 means 'Bad Input' — safe, friendly rejection!\n    );\n  }\n\n  // Step 3: Everything looks good -> confirm creation cleanly in ${e.table}\n  return Response.json({ ok: true, table: "${e.table}", sprint: ${sprintNumber} }, { status: 201 });\n}`;
+        return `// ${tag}\n// Goal: Save valid data safely, and stop bad input (${e.badValue}) early.\nexport async function POST(req: Request) {\n  // Step 1: Read the JSON data sent by the user's browser\n  const body = await req.json();\n  const rawVal = body?.${e.field} ?? body?.qty;\n  const val = typeof rawVal === "string" ? (rawVal.trim().length > 0 ? 1 : 0) : Number(rawVal);\n\n  // Step 2: Check for missing, 0, or invalid values BEFORE touching the database\n  if (!body || !Number.isFinite(val) || val <= 0) {\n    return Response.json(\n      { error: "Please send a valid ${e.field} (blocked ${e.badValue})." },\n      { status: 400 } // 400 means 'Bad Input' — safe, friendly rejection!\n    );\n  }\n\n  // Step 3: Everything looks good -> confirm creation cleanly in ${e.table}\n  return Response.json({ ok: true, table: "${e.table}", sprint: ${sprintNumber} }, { status: 201 });\n}`;
       }
       if (workingDay % 3 === 2) {
         return `// ${tag}\n// Goal: Read a safe, limited list of rows from ${e.table} (never freeze the DB with 1M rows!).\nexport async function GET(req: Request) {\n  // Step 1: Read query limit from URL (for example ?limit=10)\n  const url = new URL(req.url);\n\n  // Step 2: Force 'limit' safely between 1 and 50 even if user sends ?limit=99999 or -5\n  const rawLimit = Number(url.searchParams.get("limit") ?? 10);\n  const limit = Math.min(50, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 10));\n\n  // Step 3: Return clean 200 OK JSON safely from ${e.table}\n  return Response.json(\n    { ok: true, items: [], limit, endpoint: "${e.endpoint}" },\n    { status: 200 }\n  );\n}`;
@@ -710,18 +967,18 @@ export function buildExpectedResultExample(
       return `Manual QA Step-by-Step Test Plan (${tag}):\n1. Happy Path (Normal Use):\n   - Action: Open "${e.uiItem}" and ${e.action} using valid data.\n   - Expected Result: Save succeeds cleanly with HTTP 200/201 and confirmation text appears.\n   - Actual Result: Matched expected behavior — no console errors.\n2. Mistake / Boundary Check:\n   - Action: Enter ${e.badValue} and click submit fast twice.\n   - Expected Result: Second click is blocked while loading, and a friendly warning explains how to fix it (zero 500 crash).\n3. Mobile Width (360px/375px):\n   - Check that no button or card overflows off the right side of the phone screen.`;
     case "auto_qa":
       if (preferredLanguage === "python") {
-        return `# ${tag}\n# Python Automation QA (pytest + Selenium): test API error & visible UI alert.\nimport pytest\nimport requests\nfrom selenium.webdriver.common.by import By\n\ndef test_${e.table}_rejects_invalid_and_shows_alert(driver):\n    bad_res = requests.post("http://localhost:3000${e.endpoint}", json={"${e.field}": 0})\n    assert bad_res.status_code == 400, "Expected 400 error for ${e.badValue}"\n\n    driver.get("http://localhost:3000")\n    driver.find_element(By.CSS_SELECTOR, "button").click()\n    assert driver.find_element(By.CSS_SELECTOR, "[role='alert']").is_displayed()`;
+        return `# ${tag}\n# Python + Playwright QA (pytest): verify ${e.endpoint} & visible ${e.uiItem} alert.\nimport pytest\nfrom playwright.sync_api import sync_playwright, expect\n\n@pytest.mark.e2e\ndef test_${e.table}_rejects_invalid_and_shows_alert():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        page = browser.new_page()\n        page.goto("http://localhost:3000")\n        res = page.request.post("http://localhost:3000${e.endpoint}", data={"${e.field}": 0})\n        assert res.status == 400, "Expected 400 error for ${e.badValue}"\n        page.get_by_role("button", name="${e.uiItem}").click()\n        expect(page.get_by_role("alert")).to_be_visible()\n        browser.close()`;
       }
       if (preferredLanguage === "java") {
-        return `// ${tag}\n// Java Automation QA (TestNG + RestAssured / Selenium): verify error handling & UI alert.\nimport org.testng.Assert;\nimport org.testng.annotations.Test;\nimport static io.restassured.RestAssured.given;\n\npublic class FeatureAutomationQaTest {\n  @Test\n  public void testInvalidInputReturns400ErrorAndShowsAlert() {\n    int statusCode = given()\n        .contentType("application/json")\n        .body("{\\"${e.field}\\": 0}")\n        .when().post("${e.endpoint}")\n        .then().extract().statusCode();\n    Assert.assertEquals(statusCode, 400, "Expected 400 error for ${e.badValue}");\n  }\n}`;
+        return `// ${tag}\n// Java + Selenium QA (TestNG): verify ${e.uiItem} error handling & alert on ${e.endpoint}.\nimport java.time.Duration;\nimport org.openqa.selenium.By;\nimport org.openqa.selenium.WebDriver;\nimport org.openqa.selenium.chrome.ChromeDriver;\nimport org.openqa.selenium.support.ui.ExpectedConditions;\nimport org.openqa.selenium.support.ui.WebDriverWait;\nimport org.testng.Assert;\nimport org.testng.annotations.Test;\n\npublic class ${e.shortName.replace(/[^a-zA-Z0-9]/g, "")}SeleniumTest {\n  @Test\n  public void testInvalidInputReturns400ErrorAndShowsAlert() {\n    WebDriver driver = new ChromeDriver();\n    driver.get("http://localhost:3000");\n    driver.findElement(By.cssSelector("button")).click();\n    String alertText = new WebDriverWait(driver, Duration.ofSeconds(5))\n        .until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']")))\n        .getText();\n    Assert.assertEquals(alertText.isEmpty(), false, "Expected visible alert for ${e.badValue}");\n    driver.quit();\n  }\n}`;
       }
       if (preferredLanguage === "sql") {
         return `-- ${tag}\n-- Automation QA Data Integrity Assertion Script (verify constraints block ${e.badValue})\n-- Expected: constraint violation prevents 0/negative rows in ${e.table}\nSELECT COUNT(*) AS invalid_rows FROM ${e.table} WHERE ${e.field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)} <= 0; -- ASSERT invalid_rows = 0`;
       }
       if (preferredLanguage === "cloud_devops") {
-        return `// ${tag}\n// Automation QA CI Smoke Spec: verify staging endpoint & 400 error guard before deploy.\ntest("staging ${e.endpoint} rejects ${e.badValue} with 400", async ({ request }) => {\n  const res = await request.post("${e.endpoint}", { data: { ${e.field}: 0 } });\n  expect(res.status()).toBe(400);\n});`;
+        return `// ${tag}\n// Automation QA CI Smoke Spec: verify staging ${e.endpoint} & 400 error guard before deploy.\ntest("staging ${e.endpoint} rejects ${e.badValue} with 400", async ({ request }) => {\n  const res = await request.post("${e.endpoint}", { data: { ${e.field}: 0 } });\n  expect(res.status()).toBe(400);\n});`;
       }
-      return `// ${tag}\n// Goal: Automatically click, test failure state, and assert the warning appears on screen.\ntest("${focus} shows clear error on bad input and succeeds cleanly", async ({ page }) => {\n  // Step 1: Click the main action button on screen\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n\n  // Step 2: Check that bad input (${e.badValue}) triggers a visible friendly alert box (never silent failure)\n  await expect(page.getByRole("alert")).toBeVisible();\n});`;
+      return `// ${tag}\n// JS/TS + Playwright QA: click ${e.uiItem}, verify ${e.endpoint} & assert error alert.\ntest("${e.shortName}: ${focus} shows clear error on ${e.shortBad}", async ({ page }) => {\n  // Step 1: Click ${e.uiItem} on screen\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n\n  // Step 2: Check that bad input (${e.badValue}) triggers a visible friendly alert box (never silent failure)\n  await expect(page.getByRole("alert")).toBeVisible();\n});`;
     case "designer":
       return `API Contract Specification (${tag}):\n- Purpose: Handle "${focus}" inside ${trackName}.\n- Address: POST ${e.endpoint}\n- What Browser Sends (Request JSON): { "${e.field}": 2, "note": "valid input" }\n  (Note: userId comes safely from server login cookie, never trusted from client body!)\n- Success Reply: 200 OK / 201 Created -> { ok: true, id: "rec_101" }\n- Error Replies:\n  - 400 Bad Request -> when user sends ${e.badValue}\n  - 409 Conflict -> if user already submitted the exact same duplicate action`;
     case "ui_ux":
@@ -745,7 +1002,7 @@ export function buildExpectedResultExample(
     case "scrum_master":
       return `Daily Team Sync & Unblock Summary (${tag}):\n- Sprint ${sprintNumber} Focus: Keep "${focus}" flowing smoothly across Design -> Code -> QA -> Deploy.\n- Active Unblock Plan: If ${e.endpoint} fields or ${e.table} sample rows are still finalizing, share an agreed sample JSON right away so Frontend & QA never sit idle.\n- Today's Finish Goal: Complete Day ${workingDay} code review & QA checks with zero open blockers.`;
     case "test_lead":
-      return `QA Lead Final Release Sign-Off (${tag}):\n1. Confirm "${focus}" passes normal usage (${e.action}) AND failure handling (${e.badValue}).\n2. Verify automated test suite (${preferredLanguage === "python" ? "pytest" : preferredLanguage === "java" ? "TestNG/RestAssured" : "Playwright"}), phone layout (375px), and double-click protection all passed green.\n3. Sign-Off Decision: Approve Sprint ${sprintNumber} Day ${workingDay} for launch with zero open P0/P1 blocking bugs on ${e.endpoint}.`;
+      return `QA Lead Final Release Sign-Off (${tag}):\n1. Confirm "${focus}" passes normal usage (${e.action}) AND failure handling (${e.badValue}).\n2. Verify automated test suite (${preferredLanguage === "python" ? "Python Playwright / pytest" : preferredLanguage === "java" ? "Java Selenium / TestNG" : "JS/TS Playwright"}), phone layout (375px), and double-click protection all passed green.\n3. Sign-Off Decision: Approve Sprint ${sprintNumber} Day ${workingDay} for launch with zero open P0/P1 blocking bugs on ${e.endpoint}.`;
   }
 }
 

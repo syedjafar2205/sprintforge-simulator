@@ -1,5 +1,7 @@
 import { AI_LIVE_LAB_SPECS, isAiLiveLabProject } from "./ai-live-labs";
+import { buildExpectedResultExample, getDomainEntity } from "./expected-vault";
 import type {
+  PreferredProjectLanguage,
   ProcessAuditEntry,
   ProcessStageId,
   ProcessStageState,
@@ -204,6 +206,8 @@ export function getProjectRoleReference(params: {
   taskTitle: string;
   roleName: string;
   isCodingRole: boolean;
+  preferredLanguage?: PreferredProjectLanguage;
+  workingDay?: number;
 }): RoleTaskReferenceInfo {
   const {
     projectNumber,
@@ -214,49 +218,111 @@ export function getProjectRoleReference(params: {
     taskTitle,
     roleName,
     isCodingRole,
+    preferredLanguage,
+    workingDay = 1,
   } = params;
 
+  const safeSlug = projectSlug.replace(/[^a-zA-Z0-9_-]/g, "_") || "sprint_app";
+  const compName = pascalCase(safeSlug) || "SprintFeature";
+  const e = getDomainEntity(projectNumber, projectName);
+  const cleanFocus = taskTitle.replace(/^Day \d+:\s*/i, "").trim() || taskTitle;
+  const referenceCode = buildExpectedResultExample(
+    projectNumber,
+    roleId,
+    cleanFocus,
+    projectName,
+    sprintNumber,
+    workingDay,
+    preferredLanguage
+  );
+
   if (!isCodingRole) {
-    const template = `Deliverable: ${roleName} — ${taskTitle}\nProject: #${projectNumber} ${projectName} (Sprint ${sprintNumber})\n\n1. Happy Path Acceptance Rules:\n- Core user flow completes cleanly with valid inputs and clear status feedback.\n\n2. Edge Cases & Error Guards:\n- Reject empty, invalid, or zero values clearly without silent failures or UI overlap on 360px mobile.\n\n3. Expected vs Actual Verification:\n- Expected: All functional, edge-case, and mobile responsiveness criteria pass before ship.\n- Actual: Verified cleanly against today's sprint acceptance checks.`;
     return {
-      filePath: `${roleId}_deliverable.md`,
+      filePath: `${safeSlug}_${roleId}_deliverable.md`,
       language: "md",
-      referenceCode: template,
-      expectedOutput: `Verified ${roleName} deliverable (5+ structured words, happy path + edge cases + verification steps covered) -> Submit Work unlocks.`,
+      referenceCode,
+      expectedOutput: `[${roleName} Deliverable Check — ${e.shortName}]\n• Covers ${e.uiItem} & ${e.endpoint}\n• Includes happy path + edge guard (${e.badValue}) + verification steps\n\n✓ Click Run & Verify Output (>= 25 chars, 5+ words) -> Submit Work unlocks!`,
     };
   }
 
-  const repoFiles = getProjectWorkspaceFiles({
-    projectNumber,
-    sprintNumber,
-    roleId,
-    projectSlug,
-    projectName,
-  });
-  const defIdx = getDefaultRoleRepoFileIndex(repoFiles, roleId);
-  const targetFile = repoFiles[defIdx] ?? repoFiles[0];
-  const compMatch = targetFile?.content.match(/(?:export\s+)?function\s+([A-Z]\w*)\s*\(/);
-  const compLabel = compMatch?.[1] ?? projectName;
+  let filePath = `backend/${safeSlug}_route.ts`;
+  let language = "ts";
+  let expectedOutput = `Click Run Code — all automated runtime & edge-case checks for ${e.shortName} must pass to unlock Submit Work.`;
 
-  let expectedOutput = `Click Run Code — all automated runtime & edge-case checks must pass to unlock Submit Work.`;
-  if (targetFile?.language === "tsx") {
-    expectedOutput = `[React TSX Preview Runtime]\nRendered <${compLabel} /> cleanly:\n• Stock / normal state -> Interactive UI & accessible semantics verified\n• Stock <= 0 / loading / error state -> Safe fallback guard active\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
-  } else if (targetFile?.language === "sql" || roleId === "data_eng") {
-    expectedOutput = `[PostgreSQL Sandbox]\nCREATE TABLE / INDEX / SELECT executed cleanly\n✓ SQL parser & execution check passed\n✓ Table constraints & index verified\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+  if (roleId === "frontend") {
+    filePath = `frontend/${compName}Card.tsx`;
+    language = "tsx";
+    expectedOutput = `[React TSX Preview Runtime — ${e.shortName}]\nRendered <${compName}Card /> (${e.uiItem}):\n• Valid click -> calls ${e.endpoint} cleanly\n• Loading / ${e.shortBad} -> button disabled + role="alert" error shown\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+  } else if (roleId === "data_eng") {
+    if (preferredLanguage === "python") {
+      filePath = `db/${safeSlug}_pipeline.py`;
+      language = "python";
+      expectedOutput = `[Python psycopg + PostgreSQL — ${e.shortName}]\nCREATE TABLE / INDEX on ${e.table} executed cleanly\n✓ Quarantined ${e.shortBad} rows before parameterized insert\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+    } else if (preferredLanguage === "java") {
+      filePath = `db/${compName}Pipeline.java`;
+      language = "java";
+      expectedOutput = `[Java JDBC + PostgreSQL — ${e.shortName}]\nPreparedStatement + CHECK (${e.field} > 0) on ${e.table} verified\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+    } else {
+      filePath = `db/001_${safeSlug}.sql`;
+      language = "sql";
+      expectedOutput = `[PostgreSQL Sandbox — ${e.shortName}]\nCREATE TABLE / INDEX / SELECT on ${e.table} executed cleanly\n✓ CHECK & NOT NULL constraints on ${e.field} verified\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+    }
   } else if (roleId === "auto_qa") {
-    expectedOutput = `[JS/TS Web Worker]\nPASS: Happy path creates resource with 201\nPASS: Negative / zero guard rejects with 400 error\n\n✓ Expected output matched (2/2 checks passed) — Submit Work unlocked!`;
+    if (preferredLanguage === "python") {
+      filePath = `tests/${safeSlug}_playwright_test.py`;
+      language = "python";
+      expectedOutput = `[Python + Playwright + pytest — ${e.shortName}]\npytest -v tests/${safeSlug}_playwright_test.py\nPASSED test_${e.table}_rejects_invalid_and_shows_alert\n• POST ${e.endpoint} (${e.shortBad}) -> 400\n• ${e.uiItem} -> expect(page.get_by_role("alert")).to_be_visible()\n\n✓ Expected output matched (2/2 checks passed) — Submit Work unlocked!`;
+    } else if (preferredLanguage === "java") {
+      filePath = `tests/${compName}SeleniumTest.java`;
+      language = "java";
+      expectedOutput = `[Java + Selenium + TestNG — ${e.shortName}]\nmvn test -Dtest=${compName}SeleniumTest\nTests run: 2, Failures: 0\n• WebDriverWait + By.cssSelector("[role='alert']") verified for ${e.uiItem}\n• Assert.assertEquals error guard verified for ${e.shortBad}\n\n✓ Expected output matched (2/2 checks passed) — Submit Work unlocked!`;
+    } else if (preferredLanguage === "sql") {
+      filePath = `tests/${safeSlug}_integrity.sql`;
+      language = "sql";
+      expectedOutput = `[SQL QA Integrity Check — ${e.shortName}]\nSELECT COUNT(*) AS invalid_rows FROM ${e.table} -> 0\n\n✓ Expected output matched — Submit Work unlocked!`;
+    } else {
+      filePath = `tests/${safeSlug}.spec.ts`;
+      language = "ts";
+      expectedOutput = `[JS/TS + Playwright — ${e.shortName}]\nnpx playwright test tests/${safeSlug}.spec.ts\nPASS: ${e.uiItem} flow on ${e.endpoint}\nPASS: ${e.shortBad} triggers visible [role="alert"]\n\n✓ Expected output matched (2/2 checks passed) — Submit Work unlocked!`;
+    }
   } else if (roleId === "devops") {
-    expectedOutput = `[JS/TS Web Worker]\nPipeline Ready: true\nHealth Probe -> { ok: true, health: "200 OK" }\nFailure Rollback -> { ok: false, action: "rollback triggered", status: 503 }\n\n✓ Expected output matched (2/2 checks passed) — Submit Work unlocked!`;
-  } else if (isAiLiveLabProject(projectNumber)) {
-    expectedOutput = `[JS/TS Web Worker]\nAI pipeline function executed cleanly with valid & safety-guarded outputs\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
-  } else {
-    expectedOutput = `[JS/TS Web Worker]\nPOST happy -> { status: 201, body: { ok: true, itemId: "item_101", qty: 2 } }\nPOST qty=0 -> { status: 400, body: { error: "Invalid itemId or quantity must be > 0" } }\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+    if (preferredLanguage === "python") {
+      filePath = `.github/workflows/${safeSlug}-python.yml`;
+      language = "yaml";
+      expectedOutput = `[Python CI Gate — ${e.shortName}]\nruff check . && pytest -q -> PASS\nGET /api/health & ${e.endpoint} -> 200 OK\n\n✓ Expected output matched (2/2 checks passed) — Submit Work unlocked!`;
+    } else if (preferredLanguage === "java") {
+      filePath = `.github/workflows/${safeSlug}-java.yml`;
+      language = "yaml";
+      expectedOutput = `[Java Maven CI Gate — ${e.shortName}]\nmvn test && mvn package -> PASS\nGET /api/health -> 200 OK\n\n✓ Expected output matched (2/2 checks passed) — Submit Work unlocked!`;
+    } else {
+      filePath = `devops/${safeSlug}_ci.yml`;
+      language = "yaml";
+      expectedOutput = `[Cloud & DevOps CI Gate — ${e.shortName}]\nnpm run lint && npm test && npm run build -> PASS\nGET /api/health & ${e.endpoint} -> 200 OK (rollback ready)\n\n✓ Expected output matched (2/2 checks passed) — Submit Work unlocked!`;
+    }
+  } else if (roleId === "backend") {
+    if (preferredLanguage === "python") {
+      filePath = `backend/${safeSlug}_router.py`;
+      language = "python";
+      expectedOutput = `[Python FastAPI + pytest — ${e.shortName}]\nPOST ${e.endpoint} valid -> 201 { ok: true, table: "${e.table}" }\nPOST ${e.endpoint} (${e.shortBad}) -> 400 HTTPException\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+    } else if (preferredLanguage === "java") {
+      filePath = `backend/${compName}Controller.java`;
+      language = "java";
+      expectedOutput = `[Java Spring Boot + JUnit 5 — ${e.shortName}]\nPOST ${e.endpoint} valid -> 201 Created (${e.table})\nPOST ${e.endpoint} (${e.shortBad}) -> 400 ResponseEntity\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+    } else if (preferredLanguage === "sql") {
+      filePath = `backend/${safeSlug}_tx.ts`;
+      language = "ts";
+      expectedOutput = `[Transactional Backend + PostgreSQL — ${e.shortName}]\nINSERT INTO ${e.table} valid -> 201 Created\n${e.shortBad} -> 400 Rollback Guard\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+    } else {
+      filePath = `backend/${safeSlug}_route.ts`;
+      language = "ts";
+      expectedOutput = `[JS/TS Web Worker — ${e.shortName}]\nPOST ${e.endpoint} valid -> 201 { ok: true, table: "${e.table}" }\nPOST ${e.endpoint} (${e.shortBad}) -> 400 Bad Request\n\n✓ Expected output matched (3/3 checks passed) — Submit Work unlocked!`;
+    }
   }
 
   return {
-    filePath: targetFile?.path ?? "solution.ts",
-    language: targetFile?.language ?? "ts",
-    referenceCode: targetFile?.content ?? "",
+    filePath,
+    language,
+    referenceCode,
     expectedOutput,
   };
 }

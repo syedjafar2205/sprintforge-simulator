@@ -3,8 +3,14 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Code2, GitBranch, HelpCircle, Kanban, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Workflow, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, GitBranch, HelpCircle, Kanban, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
+import {
+  IDLE_HEARTBEAT_INTERVAL_MS,
+  IDLE_TIMEOUT_MS,
+  isPublicUnauthenticatedPath,
+  shouldTriggerIdleLogout,
+} from "../../domain/session-idle";
 import type { AppNotification, User } from "../../domain/types";
 import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
@@ -12,6 +18,7 @@ import { ExploreMenu } from "./ExploreMenu";
 import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
 import { RoleLoopBrand } from "./RoleLoopLogo";
+import { ProjectProductLogo } from "./ProjectProductLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
@@ -209,13 +216,13 @@ function SidebarNavLinks({
   ];
 
   return (
-    <div className="flex-1 flex flex-col justify-between gap-2">
+    <div className="flex flex-col gap-1.5">
       {groups.map((grp) => {
         const GroupIcon = grp.icon;
         return (
           <div
             key={grp.label}
-            className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1.5 space-y-1"
+            className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1.5 space-y-0.5"
           >
             <div className="px-2 py-1 flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
               <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
@@ -282,11 +289,19 @@ export function AppShell({
     razorpayConfigured?: boolean;
   } | null>(null);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [idleWarningOpen, setIdleWarningOpen] = useState(false);
+  const [idleRefreshing, setIdleRefreshing] = useState(false);
   const upgradeDialogRef = useRef<HTMLDivElement | null>(null);
   const helpDialogRef = useRef<HTMLDivElement | null>(null);
+  const idleDialogRef = useRef<HTMLDivElement | null>(null);
+  const idleWarningOpenRef = useRef(false);
+  idleWarningOpenRef.current = idleWarningOpen;
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastServerRefreshRef = useRef<number>(Date.now());
 
   useDialogFocusTrap(upgradeModalOpen, upgradeDialogRef, undefined, () => setUpgradeModalOpen(false));
   useDialogFocusTrap(helpModalOpen, helpDialogRef, undefined, () => setHelpModalOpen(false));
+  useDialogFocusTrap(idleWarningOpen, idleDialogRef);
 
   async function openUpgradeModal() {
     setUpgradeModalOpen(true);
@@ -485,6 +500,168 @@ export function AppShell({
   }
 
   const effectiveUser = currentUser ?? savedUser;
+  const isAuthenticatedShell =
+    Boolean(effectiveUser) && !isPublicUnauthenticatedPath(pathname);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const win = window as Window & {
+      __roleloopIdlePopupManaged?: boolean;
+      __roleloopIdleDialogOpen?: boolean;
+    };
+    win.__roleloopIdleDialogOpen = idleWarningOpen;
+    return () => {
+      win.__roleloopIdleDialogOpen = false;
+    };
+  }, [idleWarningOpen]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const win = window as Window & {
+      __roleloopIdlePopupManaged?: boolean;
+      __roleloopIdleDialogOpen?: boolean;
+    };
+    if (!isAuthenticatedShell) {
+      win.__roleloopIdlePopupManaged = false;
+      setIdleWarningOpen(false);
+      return;
+    }
+
+    win.__roleloopIdlePopupManaged = true;
+    const nowInit = Date.now();
+    try {
+      const existing = Number(localStorage.getItem("roleloop_last_active") || "0");
+      if (Number.isFinite(existing) && existing > 0) {
+        lastActivityRef.current = existing;
+      } else {
+        lastActivityRef.current = nowInit;
+        localStorage.setItem("roleloop_last_active", String(nowInit));
+      }
+    } catch {
+      lastActivityRef.current = nowInit;
+    }
+
+    let lastScrollWriteTs = 0;
+    const handleActivity = (ev?: Event) => {
+      if (idleWarningOpenRef.current) return;
+      const now = Date.now();
+      lastActivityRef.current = now;
+      if (ev?.type === "scroll") {
+        if (now - lastScrollWriteTs < 5_000) return;
+        lastScrollWriteTs = now;
+      }
+      try {
+        localStorage.setItem("roleloop_last_active", String(now));
+      } catch {
+        // ignore storage errors
+      }
+      if (now - lastServerRefreshRef.current >= IDLE_HEARTBEAT_INTERVAL_MS) {
+        lastServerRefreshRef.current = now;
+        void fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "refresh_session" }),
+        }).catch(() => {});
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      "pointerdown",
+      "keydown",
+      "touchstart",
+      "click",
+    ];
+    for (const ev of events) {
+      window.addEventListener(ev, handleActivity, { passive: true });
+    }
+    window.addEventListener("scroll", handleActivity, {
+      passive: true,
+      capture: true,
+    });
+
+    const intervalId = window.setInterval(() => {
+      if (idleWarningOpenRef.current) return;
+      const now = Date.now();
+      let storedTs = 0;
+      try {
+        storedTs = Number(localStorage.getItem("roleloop_last_active") || "0");
+      } catch {
+        storedTs = 0;
+      }
+      const lastActivityMs =
+        Number.isFinite(storedTs) && storedTs > 0
+          ? storedTs
+          : lastActivityRef.current;
+
+      if (
+        shouldTriggerIdleLogout({
+          serverAuthenticated: true,
+          nowMs: now,
+          lastActivityMs,
+          idleTimeoutMs: IDLE_TIMEOUT_MS,
+        })
+      ) {
+        setIdleWarningOpen(true);
+      } else if (
+        lastActivityMs > lastServerRefreshRef.current &&
+        now - lastServerRefreshRef.current >= IDLE_HEARTBEAT_INTERVAL_MS
+      ) {
+        lastServerRefreshRef.current = now;
+        void fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "refresh_session" }),
+        }).catch(() => {});
+      }
+    }, 10_000);
+
+    return () => {
+      win.__roleloopIdlePopupManaged = false;
+      for (const ev of events) {
+        window.removeEventListener(ev, handleActivity);
+      }
+      window.removeEventListener("scroll", handleActivity, {
+        capture: true,
+      });
+      window.clearInterval(intervalId);
+    };
+  }, [isAuthenticatedShell, pathname]);
+
+  async function handleContinueSession() {
+    if (idleRefreshing) return;
+    setIdleRefreshing(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "refresh_session" }),
+      });
+      if (res.status === 401) {
+        await handleUniversalSignOut();
+        return;
+      }
+      const now = Date.now();
+      lastActivityRef.current = now;
+      lastServerRefreshRef.current = now;
+      try {
+        localStorage.setItem("roleloop_last_active", String(now));
+      } catch {
+        // ignore storage errors
+      }
+      setIdleWarningOpen(false);
+    } catch {
+      const now = Date.now();
+      lastActivityRef.current = now;
+      try {
+        localStorage.setItem("roleloop_last_active", String(now));
+      } catch {
+        // ignore storage errors
+      }
+      setIdleWarningOpen(false);
+    } finally {
+      setIdleRefreshing(false);
+    }
+  }
 
   const effectivePortfolioUsername =
     portfolioUsername !== "priya_strict"
@@ -653,7 +830,7 @@ export function AppShell({
       </div>
 
       <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2 min-h-0">
-        <div className="min-h-full flex flex-col justify-between gap-2">
+        <div className="flex flex-col gap-1.5">
           {(() => {
             const rawTitle = getMainProjectName(groupName);
             const cleanTitle = rawTitle
@@ -680,12 +857,20 @@ export function AppShell({
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-1.5">
-                  <p
-                    className="text-[12.5px] font-extrabold leading-tight truncate text-white"
-                    title={groupName}
-                  >
-                    {cleanTitle || "ShopFast Commerce"}
-                  </p>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <ProjectProductLogo
+                      projectNumber={phaseNumber}
+                      name={cleanTitle || "ShopFast Commerce"}
+                      size="xs"
+                      showMonogram={false}
+                    />
+                    <p
+                      className="text-[12.5px] font-extrabold leading-tight truncate text-white"
+                      title={groupName}
+                    >
+                      {cleanTitle || "ShopFast Commerce"}
+                    </p>
+                  </span>
                   <ChevronRight className="h-3.5 w-3.5 text-white/60 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5" />
                 </div>
               </Link>
@@ -722,8 +907,8 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Compact Pinned Footer: Plan & Billing (Help lives in Top Header Bar) */}
-      <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2">
+      {/* Compact Pinned Footer: Plan & Billing + Log Out (Help lives in Top Header Bar) */}
+      <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2 space-y-1.5">
         <Link
           href="/pricing"
           onClick={() => setMobileOpen(false)}
@@ -749,6 +934,19 @@ export function AppShell({
             {isProLocked ? "Upgrade" : "Pro"}
           </span>
         </Link>
+        {pathname !== "/" && (
+          <button
+            type="button"
+            onClick={() => void handleUniversalSignOut()}
+            aria-label="Log Out"
+            className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-rose-500/20 hover:border-rose-400/40 px-2.5 py-1.5 text-white/90 hover:text-white text-[12px] font-bold transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Log Out</span>
+            </span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -1052,6 +1250,48 @@ export function AppShell({
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {idleWarningOpen && (
+        <div
+          ref={idleDialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Session Inactivity Check"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-[var(--ink)]/55 backdrop-blur-md p-4"
+        >
+          <div className="w-full max-w-md rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-6 shadow-[var(--sh-xl)] space-y-4">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                Session Inactivity Check
+              </span>
+              <h2 className="text-lg font-extrabold text-[var(--ink)] tracking-tight">
+                Session Timeout Check
+              </h2>
+              <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
+                Still working? You have been inactive for 5 minutes. Continue your session or log out safely.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => void handleUniversalSignOut()}
+                className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] hover:bg-[var(--paper-2)] px-4 py-2 text-sm font-bold text-[var(--ink)] transition-colors cursor-pointer"
+              >
+                Log Out
+              </button>
+              <button
+                type="button"
+                disabled={idleRefreshing}
+                onClick={() => void handleContinueSession()}
+                className="rounded-[var(--r-sm)] border border-[#4F46E5] bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-sm font-bold text-white transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {idleRefreshing ? "Continuing..." : "Continue Session"}
+              </button>
             </div>
           </div>
         </div>

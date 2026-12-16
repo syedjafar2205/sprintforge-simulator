@@ -132,6 +132,9 @@ export interface WorkflowNodeConfig {
   stickyColor?: "amber" | "emerald" | "sky" | "violet" | "rose";
   stickyWidth?: number;
   stickyHeight?: number;
+
+  // Optional custom UI brand/channel icon identifier ("auto", "whatsapp", "slack", "github", etc.)
+  brandIcon?: string;
 }
 
 export interface WorkflowGraphNode {

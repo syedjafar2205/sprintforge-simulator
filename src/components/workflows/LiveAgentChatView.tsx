@@ -15,6 +15,7 @@ import {
   User,
 } from "lucide-react";
 import { extractAgentReplyPayload } from "../../domain/workflows/extract-reply";
+import { WorkflowNodeLogo } from "./WorkflowNodeLogo";
 
 interface ChatMessage {
   id: string;
@@ -269,9 +270,12 @@ export function LiveAgentChatView({
             {/* WhatsApp Header */}
             <div className="bg-[#075E54] px-4 py-3 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="h-9 w-9 rounded-full bg-emerald-400/20 border border-emerald-200/40 flex items-center justify-center shrink-0">
-                  <Bot className="h-5 w-5 text-white" />
-                </div>
+                <WorkflowNodeLogo
+                  kind="trigger_webhook"
+                  label="WhatsApp"
+                  size="lg"
+                  rounded="full"
+                />
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold text-white truncate">{workflowName}</p>
                   <p className="text-[10px] text-emerald-100/85">

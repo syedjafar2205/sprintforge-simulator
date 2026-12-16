@@ -30,6 +30,11 @@ import type {
   WorkflowStepLogRecord,
   WorkflowWebhookRecord,
 } from "../../domain/workflows/types";
+import {
+  WORKFLOW_ICON_CHOICES,
+  WorkflowNodeLogo,
+  type WorkflowBrandIconId,
+} from "./WorkflowNodeLogo";
 
 export interface NodeInspectorPanelProps {
   node: WorkflowGraphNode | null;
@@ -1258,6 +1263,41 @@ export function NodeInspectorPanel({
 
       <div className="space-y-1.5">
         <label className="block text-[11px] font-bold text-[var(--ink-2)]">
+          Node Logo / Service Icon (Free Brand Badges)
+        </label>
+        <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+          {WORKFLOW_ICON_CHOICES.map((opt) => {
+            const active = (cfg.brandIcon ?? "auto") === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => updateConfig({ brandIcon: opt.id === "auto" ? undefined : opt.id })}
+                className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 text-[9.5px] font-bold cursor-pointer transition-colors ${
+                  active
+                    ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5]"
+                    : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--line-mid)]"
+                }`}
+              >
+                <WorkflowNodeLogo
+                  kind={node.kind}
+                  label={opt.id === "auto" ? node.label : opt.label}
+                  config={
+                    opt.id === "auto"
+                      ? { ...cfg, brandIcon: undefined }
+                      : { ...cfg, brandIcon: opt.id as WorkflowBrandIconId }
+                  }
+                  size="sm"
+                />
+                <span className="truncate w-full text-center">{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="block text-[11px] font-bold text-[var(--ink-2)]">
           Node Note
         </label>
         <textarea
@@ -1289,11 +1329,14 @@ export function NodeInspectorPanel({
             <label className="block font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1">
               Node ({node.id})
             </label>
-            <input
-              value={node.label}
-              onChange={(e) => onChangeNode(node.id, { label: e.target.value })}
-              className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs font-bold text-[var(--ink)]"
-            />
+            <div className="flex items-center gap-2">
+              <WorkflowNodeLogo kind={node.kind} label={node.label} config={cfg} size="md" />
+              <input
+                value={node.label}
+                onChange={(e) => onChangeNode(node.id, { label: e.target.value })}
+                className="flex-1 min-w-0 h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs font-bold text-[var(--ink)]"
+              />
+            </div>
           </div>
           {onOpenModal && (
             <button
@@ -1410,6 +1453,7 @@ export function NodeInspectorPanel({
         {/* Modal Top Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--line-soft)] bg-[var(--paper-2)] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
+            <WorkflowNodeLogo kind={node.kind} label={node.label} config={cfg} size="md" />
             <input
               aria-label="Edit node title"
               value={node.label}

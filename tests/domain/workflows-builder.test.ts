@@ -37,6 +37,10 @@ import {
 } from "../../src/domain/workflows/templates";
 import { resolveWorkflowTenantId } from "../../src/domain/workflows/types";
 import {
+  resolveNodeVisualIdentity,
+  WORKFLOW_ICON_CHOICES,
+} from "../../src/components/workflows/WorkflowNodeLogo";
+import {
   activateStudentProSubscription,
   registerStudent,
   resetStoreForTests,
@@ -931,5 +935,38 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     });
     expect(legacyRun.run.status).toBe("success");
     expect((legacyRun.steps[1]?.output as { simulatedSink?: boolean })?.simulatedSink).toBe(true);
+  });
+
+  it("resolves authentic service brand icons for WhatsApp, GitHub, Email, JS, AI Agent, and custom overrides", () => {
+    expect(
+      resolveNodeVisualIdentity({ kind: "trigger_webhook", label: "WhatsApp Webhook" }).iconId
+    ).toBe("whatsapp");
+    expect(
+      resolveNodeVisualIdentity({ kind: "action_output", label: "Send WhatsApp Reply" }).iconId
+    ).toBe("whatsapp");
+    expect(
+      resolveNodeVisualIdentity({ kind: "trigger_webhook", label: "GitHub PR Trigger" }).iconId
+    ).toBe("github");
+    expect(
+      resolveNodeVisualIdentity({ kind: "action_email", label: "Send Confirmation Email" }).iconId
+    ).toBe("email");
+    expect(
+      resolveNodeVisualIdentity({ kind: "logic_code", label: "Format Digest" }).iconId
+    ).toBe("javascript");
+    expect(
+      resolveNodeVisualIdentity({
+        kind: "ai_agent",
+        label: "WhatsApp Support Agent",
+        config: { provider: "chat_v1", model: "openai/gpt-oss-20b" },
+      }).iconId
+    ).toBe("ai_lightning");
+    expect(
+      resolveNodeVisualIdentity({
+        kind: "action_http",
+        label: "Custom Step",
+        config: { brandIcon: "slack" },
+      }).iconId
+    ).toBe("slack");
+    expect(WORKFLOW_ICON_CHOICES.length).toBeGreaterThanOrEqual(15);
   });
 });

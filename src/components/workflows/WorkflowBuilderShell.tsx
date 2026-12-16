@@ -78,6 +78,7 @@ import { InteractiveWorkflowEdge, type InteractiveEdgeData } from "./Interactive
 import { NodeInspectorPanel } from "./NodeInspectorPanel";
 import { StickyCanvasNode } from "./StickyCanvasNode";
 import { WorkflowCanvasNode, type CanvasNodeData } from "./WorkflowCanvasNode";
+import { WorkflowNodeLogo } from "./WorkflowNodeLogo";
 import { WorkflowVaultModal } from "./WorkflowVaultModal";
 
 const NODE_TYPES: NodeTypes = {
@@ -1973,14 +1974,22 @@ export function WorkflowBuilderShell() {
                               key={item.kind}
                               type="button"
                               onClick={() => handleAddNodeFromPalette(item)}
-                              className="w-full text-left rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/50 hover:bg-[#4F46E5]/[0.06] p-2 transition-colors cursor-pointer"
+                              className="w-full text-left rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/50 hover:bg-[#4F46E5]/[0.06] p-2 transition-colors cursor-pointer flex items-start gap-2"
                             >
-                              <p className="text-[11.5px] font-extrabold text-[var(--ink)]">
-                                + {item.label}
-                              </p>
-                              <p className="text-[10px] text-[var(--ink-3)] leading-snug line-clamp-2">
-                                {item.description}
-                              </p>
+                              <WorkflowNodeLogo
+                                kind={item.kind}
+                                label={item.label}
+                                config={item.defaultConfig}
+                                size="sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[11.5px] font-extrabold text-[var(--ink)]">
+                                  + {item.label}
+                                </p>
+                                <p className="text-[10px] text-[var(--ink-3)] leading-snug line-clamp-2">
+                                  {item.description}
+                                </p>
+                              </div>
                             </button>
                           ))}
                         </div>
@@ -2045,9 +2054,15 @@ export function WorkflowBuilderShell() {
                           key={item.kind}
                           type="button"
                           onClick={() => handleAddNodeFromPalette(item)}
-                          className="w-full text-left rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-2 text-xs font-bold"
+                          className="w-full text-left rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-2 text-xs font-bold flex items-center gap-2"
                         >
-                          + {item.label}
+                          <WorkflowNodeLogo
+                            kind={item.kind}
+                            label={item.label}
+                            config={item.defaultConfig}
+                            size="sm"
+                          />
+                          <span>+ {item.label}</span>
                         </button>
                       ))}
                     </div>

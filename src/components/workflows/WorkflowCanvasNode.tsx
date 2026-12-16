@@ -3,32 +3,14 @@
 import React from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import {
-  Bot,
-  Braces,
   CheckCircle2,
-  ClipboardList,
-  Clock,
-  Code2,
-  Cpu,
-  Database,
-  GitBranch,
-  GitMerge,
-  Globe,
   Loader2,
-  Mail,
   Pin,
   Play,
-  Plug,
   Plus,
   Power,
-  Repeat,
-  Send,
   Sliders,
-  Sparkles,
   Trash2,
-  Webhook,
-  Workflow,
-  Wrench,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -38,6 +20,7 @@ import type {
   WorkflowNodeRuntimeSettings,
   WorkflowStepStatus,
 } from "../../domain/workflows/types";
+import { resolveNodeVisualIdentity, WorkflowNodeLogo } from "./WorkflowNodeLogo";
 
 export interface CanvasNodeData extends Record<string, unknown> {
   label: string;
@@ -61,38 +44,31 @@ export interface CanvasNodeData extends Record<string, unknown> {
   onDeleteNode?: (nodeId: string) => void;
 }
 
-const KIND_STYLES: Record<
-  WorkflowNodeKind,
-  {
-    badge: string;
-    strip: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }
-> = {
-  trigger_manual: { badge: "Manual Trigger", strip: "bg-sky-500", icon: Play },
-  trigger_webhook: { badge: "Webhook Trigger", strip: "bg-sky-600", icon: Webhook },
-  trigger_form: { badge: "Hosted Form", strip: "bg-cyan-600", icon: ClipboardList },
-  trigger_cron: { badge: "Cron Schedule", strip: "bg-indigo-500", icon: Clock },
-  trigger_event: { badge: "RoleLoop Event", strip: "bg-emerald-500", icon: Sparkles },
-  ai_agent: { badge: "AI Agent", strip: "bg-[#4F46E5]", icon: Bot },
-  sub_model: { badge: "Chat Model", strip: "bg-indigo-600", icon: Cpu },
-  sub_memory: { badge: "Memory", strip: "bg-violet-600", icon: Database },
-  sub_tool: { badge: "Agent Tool", strip: "bg-teal-600", icon: Wrench },
-  sub_mcp: { badge: "MCP Server", strip: "bg-fuchsia-600", icon: Plug },
-  logic_if: { badge: "If / Else", strip: "bg-amber-500", icon: GitBranch },
-  logic_switch: { badge: "Switch Router", strip: "bg-amber-600", icon: GitBranch },
-  logic_code: { badge: "Code Script", strip: "bg-slate-700", icon: Code2 },
-  logic_loop: { badge: "Loop Batch", strip: "bg-orange-500", icon: Repeat },
-  logic_merge: { badge: "Merge", strip: "bg-amber-700", icon: GitMerge },
-  logic_delay: { badge: "Wait / Delay", strip: "bg-slate-600", icon: Clock },
-  logic_transform: { badge: "Edit Fields", strip: "bg-violet-500", icon: Braces },
-  action_http: { badge: "HTTP Request", strip: "bg-emerald-600", icon: Globe },
-  action_connector: { badge: "REST Connector", strip: "bg-emerald-700", icon: Plug },
-  action_email: { badge: "Send Email", strip: "bg-rose-600", icon: Mail },
-  action_subworkflow: { badge: "Sub-Workflow", strip: "bg-indigo-700", icon: Workflow },
-  action_roleloop: { badge: "RoleLoop Action", strip: "bg-indigo-600", icon: Sparkles },
-  action_output: { badge: "Respond / Output", strip: "bg-teal-600", icon: Send },
-  sticky_note: { badge: "Sticky Note", strip: "bg-amber-400", icon: Sparkles },
+const KIND_STYLES: Record<WorkflowNodeKind, { badge: string }> = {
+  trigger_manual: { badge: "Manual Trigger" },
+  trigger_webhook: { badge: "Webhook Trigger" },
+  trigger_form: { badge: "Hosted Form" },
+  trigger_cron: { badge: "Cron Schedule" },
+  trigger_event: { badge: "RoleLoop Event" },
+  ai_agent: { badge: "AI Agent" },
+  sub_model: { badge: "Chat Model" },
+  sub_memory: { badge: "Memory" },
+  sub_tool: { badge: "Agent Tool" },
+  sub_mcp: { badge: "MCP Server" },
+  logic_if: { badge: "If / Else" },
+  logic_switch: { badge: "Switch Router" },
+  logic_code: { badge: "Code Script" },
+  logic_loop: { badge: "Loop Batch" },
+  logic_merge: { badge: "Merge" },
+  logic_delay: { badge: "Wait / Delay" },
+  logic_transform: { badge: "Edit Fields" },
+  action_http: { badge: "HTTP Request" },
+  action_connector: { badge: "REST Connector" },
+  action_email: { badge: "Send Email" },
+  action_subworkflow: { badge: "Sub-Workflow" },
+  action_roleloop: { badge: "RoleLoop Action" },
+  action_output: { badge: "Respond / Output" },
+  sticky_note: { badge: "Sticky Note" },
 };
 
 const PROVIDER_DISPLAY: Record<string, string> = {
@@ -105,7 +81,11 @@ const PROVIDER_DISPLAY: Record<string, string> = {
 export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
   const nodeData = data as CanvasNodeData;
   const meta = KIND_STYLES[nodeData.kind] ?? KIND_STYLES.action_http;
-  const Icon = meta.icon;
+  const identity = resolveNodeVisualIdentity({
+    kind: nodeData.kind,
+    label: nodeData.label,
+    config: nodeData.config,
+  });
   const isTrigger = nodeData.kind.startsWith("trigger_");
   const isSubNode = nodeData.kind.startsWith("sub_");
   const isAgent = nodeData.kind === "ai_agent";
@@ -137,11 +117,13 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
         <div
           className={`h-12 w-12 rounded-full border-2 bg-[var(--surface)] shadow-[var(--sh-sm)] flex items-center justify-center transition-all ${borderClass}`}
         >
-          <span
-            className={`h-8 w-8 rounded-full ${meta.strip} text-white flex items-center justify-center`}
-          >
-            <Icon className="h-4 w-4" />
-          </span>
+          <WorkflowNodeLogo
+            kind={nodeData.kind}
+            label={nodeData.label}
+            config={nodeData.config}
+            size="lg"
+            rounded="full"
+          />
         </div>
         <span className="mt-1 max-w-[115px] truncate rounded bg-[var(--surface)]/95 px-1.5 py-0.5 text-[10.5px] font-extrabold text-[var(--ink)] border border-[var(--line-soft)] shadow-xs">
           {nodeData.label}
@@ -260,23 +242,24 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
       <div
         className={`h-1.5 w-full ${
           isTrigger ? "rounded-tl-[22px] rounded-tr-[10px]" : "rounded-t-[10px]"
-        } ${meta.strip}`}
+        } ${identity.stripClass}`}
       />
 
       <div className="p-2.5 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`h-7 w-7 rounded-lg ${meta.strip} text-white flex items-center justify-center shrink-0`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-            </span>
+            <WorkflowNodeLogo
+              kind={nodeData.kind}
+              label={nodeData.label}
+              config={nodeData.config}
+              size="md"
+            />
             <div className="min-w-0">
               <p className="text-xs font-extrabold text-[var(--ink)] truncate">
                 {nodeData.label}
               </p>
               <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--ink-3)] truncate">
-                {meta.badge}
+                {identity.badgeLabel ?? meta.badge}
                 {isDisabled ? " · MUTED" : ""}
               </p>
             </div>

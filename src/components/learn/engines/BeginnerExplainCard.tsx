@@ -298,7 +298,15 @@ export function BeginnerExplainCard({
       commonMistake: deepExamples.mistake,
     });
     const utter = new SpeechSynthesisUtterance(script);
-    utter.rate = 1.0;
+    utter.lang = "en-IN";
+    utter.rate = 0.96;
+    const voices = window.speechSynthesis.getVoices?.() ?? [];
+    const indianVoice =
+      voices.find((v) => /en[-_]IN/i.test(v.lang)) ??
+      voices.find((v) => /(india|heera|neerja|ravi|prabhat)/i.test(v.name));
+    if (indianVoice) {
+      utter.voice = indianVoice;
+    }
     utter.onend = () => setIsSpeaking(false);
     utter.onerror = () => setIsSpeaking(false);
     setIsSpeaking(true);

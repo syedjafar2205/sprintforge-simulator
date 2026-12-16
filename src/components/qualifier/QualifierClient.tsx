@@ -109,6 +109,25 @@ export function QualifierClient({
   const [view, setView] = useState<QualifierView>("list");
   const [mockFilter, setMockFilter] = useState<MockListFilter>("all");
 
+  function exitFullscreenSafe() {
+    if (typeof document === "undefined") return;
+    const doc = document as Document & { webkitExitFullscreen?: () => Promise<void> | void };
+    if (doc.fullscreenElement) {
+      doc.exitFullscreen?.().catch(() => {});
+    } else if ((doc as unknown as { webkitFullscreenElement?: Element | null }).webkitFullscreenElement) {
+      Promise.resolve(doc.webkitExitFullscreen?.()).catch(() => {});
+    }
+  }
+
+  useEffect(() => {
+    if (view !== "exam") {
+      exitFullscreenSafe();
+    }
+    return () => {
+      exitFullscreenSafe();
+    };
+  }, [view]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -1111,7 +1130,10 @@ export function QualifierClient({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setView("list")}
+                  onClick={() => {
+                    exitFullscreenSafe();
+                    setView("list");
+                  }}
                   className="inline-flex items-center justify-center h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-2)] transition-colors cursor-pointer"
                 >
                   Exit

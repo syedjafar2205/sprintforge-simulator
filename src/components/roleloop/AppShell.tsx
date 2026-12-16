@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, GitBranch, HelpCircle, Kanban, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Workflow, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, FolderKanban, GraduationCap, HelpCircle, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import {
   IDLE_HEARTBEAT_INTERVAL_MS,
@@ -168,18 +168,24 @@ function SidebarNavLinks({
             ? pathname === "/workspace" && tabParam !== "roadmap"
             : pathname.startsWith(item.href);
     const isNew = newHrefs.has(item.href);
+    const ItemIcon = item.icon;
     return (
       <Link
         key={item.href + item.label}
         href={item.href}
         onClick={() => onNavigate(item.href)}
-        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[4px] text-[12px] leading-tight transition-colors no-underline ${
+        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[5px] text-[13px] leading-tight transition-colors no-underline ${
           isActive
             ? "bg-white text-[#1B1B4B] font-extrabold shadow-sm"
-            : "text-white/85 font-semibold hover:bg-white/10 hover:text-white"
+            : "text-white/90 font-semibold hover:bg-white/10 hover:text-white"
         }`}
       >
-        <span className="min-w-0 flex-1 flex items-center gap-1.5">
+        <span className="min-w-0 flex-1 flex items-center gap-2">
+          <ItemIcon
+            className={`h-4 w-4 shrink-0 ${
+              isActive ? "text-[#4F46E5]" : "text-[#A5B4FC]"
+            }`}
+          />
           <span className="truncate">{item.label}</span>
           {isNew && !isActive && (
             <span className="rounded bg-[#7C3AED] px-1.5 py-0.5 text-[9.5px] font-bold text-white leading-none shrink-0">
@@ -677,7 +683,7 @@ export function AppShell({
     {
       href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
       label: "Visual Learning Hub",
-      icon: BookOpen,
+      icon: Layers,
       color: "pink",
       section: "LEARN & BUILD LABS",
       locked: isProLocked && !starterVisualAllowed,
@@ -699,7 +705,7 @@ export function AppShell({
     {
       href: "/challenges",
       label: "Coding Arena",
-      icon: Terminal,
+      icon: Trophy,
       color: "cyan",
       section: "LEARN & BUILD LABS",
       locked: false,
@@ -708,7 +714,7 @@ export function AppShell({
     {
       href: "/playground",
       label: "Coding Playground",
-      icon: Code2,
+      icon: Terminal,
       color: "cyan",
       section: "LEARN & BUILD LABS",
       badge: isProLocked ? "Browser IDE Free" : undefined,
@@ -716,7 +722,7 @@ export function AppShell({
     {
       href: "/workspace?tab=roadmap",
       label: "My Projects",
-      icon: Map,
+      icon: FolderKanban,
       color: "orange",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
@@ -725,7 +731,7 @@ export function AppShell({
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
       label: "My Team",
-      icon: GitBranch,
+      icon: Users,
       color: "lavender",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
@@ -734,7 +740,7 @@ export function AppShell({
     {
       href: "/workspace",
       label: "My Work",
-      icon: Kanban,
+      icon: Code2,
       color: "blue",
       section: "HOME",
       badge: isProLocked ? "Project 1 · Days 1–5" : undefined,
@@ -760,7 +766,7 @@ export function AppShell({
     {
       href: "/agent-guide",
       label: "Agent Guide",
-      icon: BookOpen,
+      icon: GraduationCap,
       color: "blue",
       section: "LEARN & BUILD LABS",
     },
@@ -776,7 +782,7 @@ export function AppShell({
     {
       href: "/interviews",
       label: "Interview Prep",
-      icon: Briefcase,
+      icon: Mic,
       color: "blue",
       section: "MY WORK & REPORTS",
       badge: "4 Rounds · Tech to HR",
@@ -919,8 +925,8 @@ export function AppShell({
           }`}
         >
           <span className="flex items-center gap-2 min-w-0">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-            <span className="truncate text-[12.5px]">Plan &amp; Billing</span>
+            <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+            <span className="truncate text-[13px]">Plan &amp; Billing</span>
           </span>
           <span
             className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider ${
@@ -939,10 +945,10 @@ export function AppShell({
             type="button"
             onClick={() => void handleUniversalSignOut()}
             aria-label="Log Out"
-            className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-rose-500/20 hover:border-rose-400/40 px-2.5 py-1.5 text-white/90 hover:text-white text-[12px] font-bold transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-rose-500/20 hover:border-rose-400/40 px-2.5 py-1.5 text-white/90 hover:text-white text-[13px] font-bold transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2 min-w-0">
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              <LogOut className="h-4 w-4 shrink-0" />
               <span className="truncate">Log Out</span>
             </span>
           </button>
